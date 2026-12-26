@@ -347,3 +347,40 @@ test('Yishun separates two street stops from four alighting and eight boarding b
   }
   expect(errors).toEqual([]);
 });
+
+test('temporary stops on 851 use the kerb on Rochor Road and the diversion on Thomson Road', async ({ page }) => {
+  test.setTimeout(180000);
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await enter(page, '&bus=851&dir=1&ride=0&stop=9&time=day');
+  for (const [id, index, label, x, z, services, mode] of [
+    ['07551', 15, '福禄寿大厦临时站', 3851.07, 5255.72, 7, '驾驶'],
+    ['51011', 24, '汤申路施工改道', 2221.71, 2419.68, 14, '搭乘'],
+  ] as const) {
+    await page.keyboard.press('5');
+    const row = page.locator('#rows .row').filter({ hasText: id });
+    await row.getByRole('button', { name: '选为起点' }).click();
+    await page.getByRole('button', { name: '步行前往 ' + id + ' 候车区' }).click();
+    const wait = (await state(page)).foot;
+    expect(wait.waiting).toBe(id);
+    expect(wait.x).toBeCloseTo(x, 1);
+    expect(wait.z).toBeCloseTo(z, 1);
+    expect(wait.y).toBeCloseTo(1.82, 2);
+    await page.reload();
+    await expect(page.locator('#loader')).toBeHidden({ timeout: 65000 });
+    expect((await state(page)).foot).toMatchObject({ x: wait.x, z: wait.z, waiting: id });
+    await page.keyboard.press('f');
+    const rows = page.locator('#rows');
+    await expect(rows).toContainText(label);
+    await expect(rows).toContainText('候车位置距站表参考点');
+    const choices = rows.locator('.row em');
+    await expect(choices).toHaveCount(services);
+    await choices.filter({ hasText: /^851$/ }).click();
+    await page.locator('.routeAct button').filter({ hasText: mode }).click();
+    const saved = await state(page);
+    expect(saved.b).toMatchObject({ no: '851', dir: 1, index, stopId: id, auto: mode === '搭乘' });
+    expect(saved.roadRev).toBe(30);
+    expect(Math.hypot(saved.car.x - x, saved.car.z - z)).toBeLessThan(5);
+  }
+  expect(errors).toEqual([]);
+});

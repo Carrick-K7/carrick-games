@@ -340,6 +340,9 @@ export function roadStrip(s,detail,signs,tree,overlaps){
  const from=joint(x,z),to=joint(x+u*len,z+v*len)
  const continuation=merge?[merge.to??merge.from]:bridge&&(from||to)?[...(from||[]),...(to||[])].filter(j=>{
   const next=db.roads[j]
+  // Both single-lane flyovers end at the same two-lane merge.
+  // Treat the neighbouring ramp as occupied pavement there.
+  if(id===8836&&j===8837||id===8837&&j===8836)return false
   return next!==way&&next[3]&2&&next[4]===name&&next[1]===width&&
    next.deck?.some(p=>p[3]*u+p[4]*v>.95&&min(hypot(p[1]-x,p[2]-z),hypot(p[1]-x-u*len,p[2]-z-v*len))<16)
  }):null
@@ -410,29 +413,32 @@ export function roadStrip(s,detail,signs,tree,overlaps){
    strip(r-2.24,r-2.37,0,len,1.12,silver)
    continue
   }
+  // The single-lane Thomson loop has a narrow strip of paved shoulder.
+  // Allow for the overhang on its outside bends and into the merge.
+  const rail=bridge&&(id===6628||id===8836)?r+d*.56:r
   const ranges=[]
   let begin=null
   const slices=Math.max(1,Math.ceil(len/2.7))
   for(let i=0;i<=slices;i++){
    const t=min(len,(i+.5)*len/slices)
-   const [cx,cy,cz]=p(t,r+d*.43,0)
-   const clear=bridge||[i,i+.5,i+1].every(j=>{
+   const [cx,cy,cz]=p(t,rail+d*.43,0)
+   const clear=bridge&&!(id===4925&&start<20)||[i,i+.5,i+1].every(j=>{
     const [X,,Z]=p(j*len/slices,r+d*1.02,0)
     return !coachPath(X,Z,.54)
    })
    const ok=i<slices&&!overlaps(id,cx,cy-(bridge?3.25:0),cz,.78,cy,continuation)&&!apronGap(...p(t,r+d*.48,0))&&
     clear&&(!(bridge||kind<2||flags&8)||[0,.25,.5,.75,1].every(k=>
-     !overlaps.sweep(s,...p((i+k)*len/slices,r+d*.29,0))))
+     !overlaps.sweep(s,...p((i+k)*len/slices,rail+d*.29,0))))
    if(ok&&begin==null)begin=i*len/slices
    if(!ok&&begin!=null){ranges.push([begin,i*len/slices]);begin=null}
   }
   for(const [lo,hi] of ranges){
    if(bridge){
-    strip(r,r+d*.55,lo,hi,h-.02,0xa4a69f)
-    side(r+d*.39,r+d*.39,lo,hi,-.32,.89,0x939f9e)
-    side(r+d*.402,r+d*.402,lo,hi,-.25,-.14,0x5c6c73)
-    side(r+d*.39,r+d*.39,lo,hi,.83,.92,silver)
-    strip(r+d*.23,r+d*.49,lo,hi,.92,0xced0c8)
+    strip(r,rail+d*.55,lo,hi,h-.02,0xa4a69f)
+    side(rail+d*.39,rail+d*.39,lo,hi,-.32,.89,0x939f9e)
+    side(rail+d*.402,rail+d*.402,lo,hi,-.25,-.14,0x5c6c73)
+    side(rail+d*.39,rail+d*.39,lo,hi,.83,.92,silver)
+    strip(rail+d*.23,rail+d*.49,lo,hi,.92,0xced0c8)
    }else if(type<=5&&!(flags&4)){
     const curbStart=max(lo,a?min(a+.65,len):0),curbEnd=min(hi,b?max(0,len-b-.65):len)
     const walk=t[d<0?22:23]||t[10]

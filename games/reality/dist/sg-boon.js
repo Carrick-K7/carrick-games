@@ -1,6 +1,8 @@
 // Local metres. Origins fitted to the two surveyed service lanes at 22009.
 // Berth assignments and public wayfinding sources / limitations in DATA.md.
 // OSM-derived alignments are distributed under ODbL 1.0 with the other data.
+import {turns} from './sg-stand-plan.js'
+import {coachBends} from './sg-ntu-turns.js'
 export const origin=[-12746.6,1182.5,-.34557]
 const [X,Z,A]=origin,c=Math.cos(A),s=Math.sin(A)
 export const world=(u,v)=>[X+c*u-s*v,Z+s*u+c*v]
@@ -72,6 +74,23 @@ export function inConcourse(u,v){
 }
 // Pass only through the modelled openings of the mall / EW27. Never bypass
 // collisions with the neighbouring buildings or the service islands.
+export function boonPassage(passage){
+ // The shop edge in sg-underpass.py was inferred from the former
+ // approach. Give the new B4 turn a rounded inside corner. Rendering
+ // and solid geometry both use this same ground-floor outline.
+ const [name,rings,columns,lights]=passage
+ const rooms=rings.map(([p,...holes])=>{
+  const [u,v]=uv(p[0],p[1])
+  if(Math.hypot(u-41.65,v+4.99)>.12)return [p,...holes]
+  const arc=[]
+  for(let i=0;i<=10;i++){
+   const a=i*Math.PI/20
+   arc.push(...world(32.1+9.66*Math.sin(a),-14.62+9.66*Math.cos(a)))
+  }
+  return [[...arc.slice(-2),...p.slice(2,-2),...arc],...holes]
+ })
+ return [name,rooms,columns,lights]
+}
 export function passage(x,z,b){
  if(!closeToBL(x,z))return null
  const [u,v]=uv(x,z)
@@ -183,10 +202,22 @@ export function boonLink(link,no,from,to){
   const j=after(0,(u,v)=>u>34&&u<40&&v< -104&&v> -110)
   const east=after(0,(u,v)=>u>53&&u<60&&v< -95&&v> -100)
   if(j===-1&&east===-1)return link
-  q.push(...link.slice(0,(j===-1?east:j)+2))
+  // The coach reaches the alighting lane from either side of St 64.
+  // Round the same mapped corners on every line sharing that approach.
+  let approach=link.slice(0,(j===-1?east:j)+2)
+  if(no==='179A')approach=coachBends(turns(approach,[[-139175,7212,13],[-135794,11091,12.4]]))
+  if(no!=='179')approach=turns(approach,[[-129131,11296,11.6],[-129185,9846,12]])
+  q.push(...approach)
   for(const [u,v]of j===-1?[[52,-97.1],[49,-95.3],[47,-92.5],[46.2,-88.3]]:[[40.3,-106.2],[43.5,-103.7],[45.6,-100.3],[46,-96.3]])add(u,v)
   if(thru){
-   add(46.4,-11);add(45.7,-7);add(43.5,-3.4);add(40,-.9);add(36,0)
+   // 79 bypasses the drop-off doors. Keep both the tail on entry
+   // and the front overhang on exit clear of the glass corner.
+   add(44.95,-48)
+   for(let i=0;i<=14;i++){
+    const a=Math.PI*i/28
+    add(34.15+10.8*Math.cos(a),-12.45+10.8*Math.sin(a))
+   }
+   add(22,-1.55);add(12,-.8);add(3,0)
    add(gateX(k)+4.95,0)
   }else{
    // No verified permanent per-line alighting assignments. Four open positions

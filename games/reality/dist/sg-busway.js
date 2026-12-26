@@ -13,9 +13,18 @@ let profiles=new WeakMap()
 const sections=new Map([
  ['75/0',['44989',0,'44069',70]],
  ['75/1',['43991',70,'43991',0]],
- ['5/1',['51011',270,'51011',155]],
+ ['5/1',['50051',18,'52071',18]],
+ ['129/1',['50169',18,'52071',18]],
+ ['130/1',['50169',18,'51021',18]],
+ ['851/1',['01112',18,'07531',18,'50051',18,'51021',18]],
  ['21/0',['52049',10,'52119',15]],
- ['48/0',['07551',150,'07551',110]],
+ // Each distinct path from the previous stop protects its turn into
+ // Boon Lay. The 79 continues past B4 rather than finishing there.
+ ['79/0',['22491',12,'22499',12]],
+ ['179A/0',['27261',12,'22009',0]],
+ ['192/1',['22259',12,'22009',0]],
+ ['181/1',['22449',12,'22009',0]],
+ ['241/0',['22509',12,'22009',0]],
  // The Kranji Loop right turn, the last bend of the return and the
  // counterflow through Bukit Purmei use the same measured swept width.
  ['925A/0',['49111',24,'49259',35]],
@@ -36,7 +45,7 @@ const sections=new Map([
  ['74/1',['11379',0,'11381',38]],
  ['502A/0',['22609',0,'22191',37]],
  ['185/1',['22199',40,'22609',0]],
- ['48/0',['84299',0,'84431',39]],
+ ['48/0',['84299',0,'84431',39,'01541',18,'07531',18]],
  ['48/1',['84439',40,'84299',0]]
 ])
 
@@ -54,7 +63,7 @@ export function prepareBusway(){
   if(!trip)continue
   if(full)sample(trip,0,trip.total)
   for(let i=0;i<(section?.length||0);i+=4){
-   const first=trip.list.find(p=>p.id===section[i]),last=trip.list.find(p=>p.id===section[i+2])
+   const first=trip.list.find(p=>p.id===section[i]),last=trip.list.find(p=>p.id===section[i+2]&&p.d>=first?.d)
    if(first&&last)sample(trip,first.d-section[i+1],last.d+section[i+3])
   }
   // Each direction of a loop may have a different entrance. Include a

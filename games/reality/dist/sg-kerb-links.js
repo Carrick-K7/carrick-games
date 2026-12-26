@@ -1,6 +1,7 @@
 // © OpenStreetMap contributors, ODbL. Local decimetres, as in links.bin.
 // Lane centres and turn envelopes are estimates. Stop pins and published
 // stop order stay unchanged. See qa/service-alignments.md for sources.
+import {turns} from './sg-stand-plan.js'
 // Right turn from Kranji Rd, then the eastern limb of Kranji Loop.
 const kranjiOut=[
  -71820,-91188,-71878,-91472,-71903,-91625,-71903,-91703,-71923,-91796,
@@ -114,6 +115,25 @@ function matches(a,k,i){
 }
 export function approach(links,link,ids,i,previous){
  const from=ids[i-1],to=ids[i]
+ // Approach the temporary stops along the directed carriageway.
+ // The old Rochor turn doubled back across a short connector.
+ if(to==='51011'&&link.includes(24376))return turns(link,[[24376,26237,13.6]])
+ if(from==='51011'){
+  // Stay on the shared Thomson carriageway until the PIE ramp
+  // separates. Its first deck strip is centred at 2243.8,2272.3.
+  const j=link.indexOf(22402)
+  if(j>=2&&link[j+1]===22936){
+   if(to==='52071'&&link[j+4]===22303)
+    return turns([...link.slice(0,j),22445,22936,22438,22723,...link.slice(j+4)],[[22438,22723,13.6]])
+   if(to==='51021'&&link[j+8]===22290)
+    return [...link.slice(0,j),22444,22936,22430,22723,22408,22610,22335,22470,...link.slice(j+10)]
+  }
+ }
+ if(to==='07551'){
+  const j=link.indexOf(39777)
+  if(j>=2&&link[j+1]===54535&&link[j+2]===39812&&link[j+4]===39701)
+   return turns([...link.slice(0,j),39742,54486,...link.slice(j+6)],[[39742,54486,14]])
+ }
  if(from==='49111'&&to==='49259')return kranjiOut
  if(from==='49251'&&to==='49119')return kranjiBack
  if(from==='14389'&&to==='14381')return purmei

@@ -77,6 +77,15 @@ for(const [k,s] of slip.dist.entries()){
  const d=min(s,slip.dist.at(-1)-s)
  if(d>0&&d<40)level[slip.ids[k]]+=d/11*(1-d/40)**2
 }
+// Thomson Rd to PIE. Round the two ends of the raised loop into
+// the grade of each ramp while leaving the common endpoints fixed.
+for(const i of [8836,3961]){
+ const {ids,dist}=lines[i]
+ for(const [k,s]of dist.entries()){
+  const d=i===8836?s:dist.at(-1)-s
+  if(d>0&&d<48)level[ids[k]]+=d/11*(1-d/48)**2
+ }
+}
 // Bukit Batok: the bridge 612900763 starts at the garage above the
 // southern bus driveway. The two are nearly parallel, so a centreline
 // intersection test cannot detect the clearance at the bottom bend.
@@ -117,6 +126,13 @@ sharedPaving([9631,-4],[15,-3],[121180,0,2])
 // becomes 9027 while the other three lanes rise on 16950. Ramp
 // centres are only 5 m apart after 11 m of diverging pavement.
 sharedPaving([9027,1,3],[16950,1,2])
+// At Thomson Rd the first 9.6 m of the slip road lie inside
+// the carriageway. Lift both ribbons together before they diverge.
+sharedPaving([6628,0,2],[4925,0,2])
+// The first bend carries three axles across two consecutive
+// strips. Ease onto the bank and off the through carriageway.
+level[lines[6628].ids[2]]=1.46
+for(const [i,y]of [.94,.552,.185].entries())level[lines[4925].ids[i+2]]=y
 // Four short service-road ramps fold back over their own approach. Keep
 // sufficient headroom for ordinary cars. Do not route coaches under them.
 const counts=crossings(db,tiles,nearby,refs,(type,r)=>{

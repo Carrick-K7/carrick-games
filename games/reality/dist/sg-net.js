@@ -8,7 +8,7 @@ import {coveredPlatforms} from './sg-ntu-bays.js'
 import {canopy,canopySolid,linkCanopy} from './sg-canopy.js'
 import {arcMark,platformMark} from './sg-arc.js'
 import {kerb,pioneerStops} from './sg-kerbs.js'
-import {blSpots,passage,boonLink} from './sg-boon.js'
+import {blSpots,passage,boonLink,boonPassage} from './sg-boon.js'
 import {aprons} from './sg-aprons.js'
 import {woodLinks} from './sg-wood-data.js'
 import {woodPath} from './sg-wood-path.js'
@@ -230,6 +230,7 @@ export function indexData([names,roads,signals,runways],blocks,[ground,coast,wat
   // Underground station outlines are retained for source lookup. Their
   // surface exits and bus apron have separate footprints.
   b.passage=b.source===4?null:passages[ix]
+  if(ix===123909&&b.passage?.[0]==='Boon Lay Int')b.passage=boonPassage(b.passage)
   terminalHall(ix,b)
   if(b.passage){b[1]=Math.max(70,b[1]);b[2]=62;b.peak=Math.max(b[1],b.peak??0)}
   b.sg=estates[bi[ix++]]

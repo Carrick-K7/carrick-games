@@ -1,6 +1,7 @@
 import {cargoZone,cargoStop,cargoService} from './sg-airline.js'
 import {db,busTrip,track,onTrack,distTo,nearRoad,drivingDeck,roadPitch} from './sg-net.js'
 import {busPose} from './sg-service.js'
+import {supportCoach} from './sg-coach-grade.js'
 import {vehicle,pace,firstBoarding,runKey,timetable,selectedRun} from './sg-dispatch.js'
 import {depot,lastPublic} from './sg-depots.js'
 import {restoreLine} from './sg-detour.js'
@@ -17,7 +18,7 @@ export function saveSingapore(journey,{car,foot,bus,fare,hour,virtualTime,mouse,
  }
  if(fare){const {seg,...rest}=fare;j=rest}
  try{
-  return journey.write(JSON.stringify({roadRev:29,rain:weather.rain,car,foot,b,j,hour,virtualTime,mouse,sound,level,sensitivity,viewMode,pan,tilt,zoom}))
+  return journey.write(JSON.stringify({roadRev:30,rain:weather.rain,car,foot,b,j,hour,virtualTime,mouse,sound,level,sensitivity,viewMode,pan,tilt,zoom}))
  }catch{return false}
 }
 export function readSingapore(journey){
@@ -30,6 +31,7 @@ export function readSingapore(journey){
  car={...s.car,v:0,throttle:0,steer:0,gear:undefined,blink:0,flash:false};foot=s.foot
  ;({hour=-1,mouse=false,sound=true,viewMode=0,pan=0,tilt=0,zoom=1}=s)
  virtualTime=Number.isFinite(s.virtualTime)?s.virtualTime:null
+ const oldPaving=(s.roadRev||0)<30
  if(s.b){
   const l=db.lines.find(v=>v[0]===s.b.no&&v[1]===s.b.dir)
   if(!l||!Number.isInteger(s.b.index)||!Number.isFinite(s.b.at))return false
@@ -100,7 +102,15 @@ export function readSingapore(journey){
   const atOldDoor=foot&&distTo(foot,car)<14
   // Stay inside the same stop pair when a turn or a fork changes its
   // length. A manually steered bus keeps its precise world pose.
-  const approach=!s.b.approachRev&&trip.approachFrom!=null&&bus.index>=trip.approachFrom
+  // A driver can still be standing at the former pole. When the
+  // saved odometer already reproduces that position, retain it.
+  const atPole=oldPaving&&target.platform&&['51011','07551'].includes(target.id)&&distTo(car,busPose(bus,bus.at))<.01
+  const approach=!atPole&&!s.b.approachRev&&trip.approachFrom!=null&&bus.index>=trip.approachFrom
+  // Some journeys already carry the first approach revision. The
+  // new B4 turn and temporary-stop links alter subsequent distances.
+  const offsets=oldPaving&&!atPole&&bus.list.some((q,i)=>i>0&&i<=bus.index&&
+   (q.id==='22009'&&!q.east&&bus.no!=='179'||q.id==='07551'&&bus.list[i-1].id==='01112'||
+    q.id==='51011'&&bus.list[i-1].id==='50169'||bus.list[i-1].id==='51011'))
   // Keep manually steered buses in place. A passenger crossing the
   // library fork follows the new kerb on their original stop pair.
   const library=!s.b.libraryRev&&bus.list.some((q,i)=>i<=bus.index&&i>0&&
@@ -108,7 +118,7 @@ export function readSingapore(journey){
   // A turn can change the odometer before the first passenger stop
   // or on the 911/912/913 cross-town link while its berth stays fixed.
   const wood=!s.b.woodRev&&bus.wood?.length&&bus.wood.some(([from])=>from<=target.d)
-  const reroute=upgraded||wood||library||approach||campus||oldGali||movedStop||airline||interchanged||(s.b.rev||0)<changed&&trip.surfaceFrom!=null&&bus.index>=trip.surfaceFrom
+  const reroute=upgraded||offsets||wood||library||approach||campus||oldGali||movedStop||airline||interchanged||(s.b.rev||0)<changed&&trip.surfaceFrom!=null&&bus.index>=trip.surfaceFrom
   if(reroute){
    const start=bus.list[bus.index-1]?.d??0
    bus.at=held?target.d:onTrack(bus.seg,car,start,target.d)?.d??start
@@ -204,6 +214,21 @@ export function readSingapore(journey){
   const q=nearRoad(car.x,car.z)
   if(q?.w.tunnel&&q.d<q.w[1]*.05&&Math.abs(Math.cos(q.h-car.h))>.82){
    car.elev=q.elev+.073;car.pitch=roadPitch(q.s,car.h)
+  }
+ }
+ // Thomson Rd shares an elevated strip with the PIE ramp. Refit only
+ // a previous vehicle on one of the six changed ways. Another deck
+ // may pass through the same map coordinates.
+ if(oldPaving&&db&&!car.parked){
+  const q=drivingDeck(car.x,car.z,car.elev-.073,car.h)
+  if(q&&[3961,4925,6628,8836,92548,110714].includes(q.s[0])){
+   if(bus?.auto){
+    const p=busPose(bus,bus.at,car.model)
+    car.elev=p.elev;car.pitch=p.pitch
+   }else{
+    car.elev=q.elev+.073;car.pitch=roadPitch(q.s,car.h)
+    if(bus)supportCoach(car,car.x,car.z,car.h,q)
+   }
   }
  }
  // A previous save may refer to the old heights at a flyover seam. Keep
