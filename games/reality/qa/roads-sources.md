@@ -77,3 +77,17 @@ node check-singapore.mjs
 npm run build -- reality
 CG_APPS=reality CG_PREVIEW_PORT=5322 flock /tmp/carrick-reality-swarm-browser.lock node tests/with-browser-lock.mjs node node_modules/@playwright/test/cli.js test --workers=1 games/reality/tests/road-guidance.spec.ts
 ```
+
+## 实际车流与转向
+
+用 [OSM 车道标记](https://wiki.openstreetmap.org/wiki/Key:turn) 配合同一个节点的实际驶出方向区分岔口。预告箭头在拓宽段重复时保留后续车道，分隔式路口在远端计算转弯。错过并线距离的车辆改走同车道允许的分支。车辆遇到接下来 165 米范围内的专用道、门禁或禁转时，先检查分岔是否还有可走的路线。未来时段变更会再次检查已规划的部分，已进入当前车道的车辆可以驶离。弯道半径、并线时间和驾驶倾向为游戏模拟。
+
+```sh
+node check-road-flow.mjs
+node check-sg-signals.mjs
+node check-sg-services.mjs
+node check-sg-clearance.mjs
+node check-179.mjs
+```
+
+上述复核包括 Jurong West Street 63 的转向袋、Pioneer Road North 双向和 PIE 分流、Nanyang Drive 环岛与 Clementi Road 的高峰公交车道。实车检查覆盖转弯控制、按时段变更的车道、道路上的连续位置、已生成的弧线中心和 179 车身与附近车辆的间隙。全岛路口、实体边界及各车型转弯余量另行登记。

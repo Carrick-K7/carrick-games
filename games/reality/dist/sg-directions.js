@@ -93,7 +93,7 @@ export function nextArcs(graph,a,context,o,accept){
   // A virtual U-turn made from two disconnected carriageways happens
   // only if an explicit reversing slip or traffic island connects them.
   if(o.bit!==8&&abs(angle)>2.85&&a.id!==b.id)continue
-  const lanes=laneChoices(a.w,a.to,a.m,w,angle,o)
+  const lanes=laneChoices(a.w,a.to,a.m,w,angle,o,m,context)
   if(!lanes||!openLanes(w,m,o))continue
   const state=w===a.w||o.bit===8?context:advanceTurn(context,w[8])
   accept(b,state,lanes,angle)

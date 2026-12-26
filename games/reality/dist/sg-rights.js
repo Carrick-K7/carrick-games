@@ -1,6 +1,7 @@
 // Mode-specific access for route suggestions and simulated drivers.
 // No state in this module takes control of a player's pedals or steering.
 import {windows,permissions,roadRules,laneRules,controls,viaNode,viaWay} from './sg-rule-data.js'
+import {db,junctionKey} from './sg-net.js'
 import {dayMS,localNow,minuteAt,isPublicHoliday} from './sg-dispatch.js'
 const CAR=1,TAXI=2,BUS=4,FOOT=8,ONLY=16
 const modeBits={car:CAR,taxi:TAXI,bus:BUS,foot:FOOT}
@@ -164,26 +165,133 @@ export function arrows(w,m){
  if(markers.length!==laneCount(w,m))return null
  return markers.map(s=>s.split(';').reduce((n,k)=>n|(labels[k]||0),0))
 }
-// Entry arms may have intermediate survey nodes just before an actual
-// intersection. Apply the turn arrows at its end, not to those vertices.
-export function laneChoices(w,j,m,b,angle,o){
- let pass=openLanes(w,m,o)
- if(o.bit===FOOT||j!==(m===1?w[5].length-2:0))return pass
+// A slip starts almost parallel to the main road. Classifying both by
+// a fixed angle makes through-only lanes feed a turn. At a true fork,
+// compare the directions of *all* outgoing arms, including splits at an
+// interior OSM node. Each node is resolved once per approach direction.
+const markedArms=new WeakMap()
+function markedJunctions(){
+ // Drawing and ambient driving use the main network only. Lane guidance
+ // must also include the direction of a service entrance or car park.
+ if(db.markedJoints)return db.markedJoints
+ const map=new Map()
+ for(const w of db.roads){
+  if(!w.sg?.[1]&&!w.sg?.[2])continue
+  for(let j=0;j<w[5].length;j+=2){
+   const key=junctionKey(w,j)
+   if(!map.has(key))map.set(key,[])
+  }
+ }
+ for(const w of db.roads){
+  for(let j=0;j<w[5].length;j+=2){
+   const q=map.get(junctionKey(w,j))
+   if(!q)continue
+   q.push(w[8])
+   if(j&&j<w[5].length-2)q.push(w[8])
+  }
+ }
+ return db.markedJoints=map
+}
+function split(w,j,m,signs){
+ let cache=markedArms.get(w)
+ if(!cache){cache=new Map();markedArms.set(w,cache)}
+ const at=j+(m<0?1:0)
+ if(cache.has(at))return cache.get(at)
+ const key=junctionKey(w,j),ids=markedJunctions().get(key)
+ const a=w[5],x=a[j],z=a[j+1],u=x-a[j-2*m],v=z-a[j-2*m+1]
+ const list=[]
+ if(ids)for(const id of new Set(ids)){
+  const b=db.roads[id],p=b[5]
+  for(let k=0;k<p.length;k+=2){
+   if(p[k]!==x||p[k+1]!==z||junctionKey(b,k)!==key)continue
+   for(const d of [1,-1]){
+    if(b===w&&m!==d||d<0&&b[3]&1)continue
+    const q=k+2*d
+    if(q<0||q>=p.length)continue
+    const dx=p[q]-x,dz=p[q+1]-z
+    if(!dx&&!dz)continue
+    const angle=Math.atan2(u*dz-v*dx,u*dx+v*dz)
+    const same=b===w||w[4]&&b[4]===w[4]&&w[0]===b[0]
+    list.push({b,d,angle,score:Math.abs(angle)-(same?.27:0)})
+   }
+  }
+ }
+ const straight=list.reduce((a,b)=>a&&a.score<b.score?a:b,null)
+ const through=signs.some(s=>!s||s&2)&&straight?.score<.56?straight:null
+ let sides=0
+ for(const r of list){
+  const dir=r===through?2:Math.abs(r.angle)>2.57?8:r.angle<(through?.angle??0)?1:4
+  sides|=dir
+  let mask=0
+  for(let i=0;i<signs.length;i++)if(!signs[i]||signs[i]&dir)mask|=1<<i
+  r.mask=mask
+ }
+ if(through){
+  const b=through.b,later=arrows(b,through.d)
+  let mask=through.mask
+  // A pocket can open one split before its turn. Preserve that lane
+  // past the first split if its arrow continues into the next section.
+  if(later)for(let i=0;i<signs.length;i++){
+   if(later.some(r=>r&signs[i]&~sides))mask|=1<<i
+  }
+  through.mask=mask
+ }
+ cache.set(at,list)
+ return list
+}
+// The near half of a divided junction can only be crossed in one
+// direction. A right-turn pocket feeds the *far* carriageway. Return
+// the distinct masks that still apply at the second node.
+export function deferredArrow(w,j,m,b,d,angle,o,context){
+ if(w===b||Math.abs(angle)>.48||b[7]>30||b.sg[8]==='roundabout'||arrows(b,d))return null
+ const signs=arrows(w,m)
+ if(!signs||!signs.some(s=>s&5)||!signs.some(s=>s&2))return null
+ if(b[4]!==w[4]||b[0]!==w[0])return null
+ const arms=split(w,j,m,signs)
+ if(arms.some(r=>r.b!==b&&Math.abs(r.angle)<2.85&&wayOpen(r.b,r.d,o)&&
+   turnOpen(w,j,m,r.b,r.d,context,o)&&openLanes(r.b,r.d,o)))return null
+ const tail=d>0?b[5].length-2:0
+ const far=markedJunctions().get(junctionKey(b,tail))||db.joints.get(junctionKey(b,tail))
+ return far?.length>=3?signs:null
+}
+export function laneChoices(w,j,m,b,angle,o,d=1,context=0){
+ const pass=openLanes(w,m,o)
+ if(o.bit===FOOT||!pass)return pass
  const signs=arrows(w,m)
  if(!signs)return pass
- const straight=Math.abs(angle)<.47
- const dir=angle<0?1:4
- const kind=Math.abs(angle)>2.57?8:straight?2:dir
- const link=b[3]&8&&!(w[3]&8)
- let matching=0
- for(let i=0;i<signs.length;i++){
-  const bits=signs[i]
-  if(!bits||bits&kind||straight&&link&&bits&dir||
-     Math.abs(angle)<.91&&(bits&2)&&w[4]===b[4])matching|=1<<i
+ // At a roundabout every signed exit starts by joining the circulating
+ // lane. The exit itself is selected farther around the ring.
+ if(w.sg[8]!=='roundabout'&&b.sg[8]==='roundabout')return pass
+ const joint=markedJunctions().get(junctionKey(w,j))
+ if(!joint||joint.length<2)return pass
+ // Turn markings often repeat on each surveyed section of a widening
+ // approach. The entrance to the next section is not a turning decision.
+ if(joint.length===2&&Math.abs(angle)<.47&&w[0]===b[0]&&w[4]===b[4])return pass
+ const arms=split(w,j,m,signs)
+ const arm=arms.find(r=>r.b===b&&r.d===d)
+ if(!arm)return 0
+ if(deferredArrow(w,j,m,b,d,angle,o,context))return pass
+ if(arm.mask)return pass&arm.mask
+ // At a divided crossing the lane arrows may point to a movement
+ // beyond the near carriageway. Keep them through a compulsory section.
+ // The actual one-way, gate and via-way rules still apply to every arc.
+ let n=0,left=null,right=null,front=null
+ for(const r of arms){
+  if(Math.abs(r.angle)>2.85||!wayOpen(r.b,r.d,o)||!turnOpen(w,j,m,r.b,r.d,context,o)||!openLanes(r.b,r.d,o))continue
+  if(r.mask)return 0
+  if(!left||r.angle<left.angle)left=r
+  if(!right||r.angle>right.angle)right=r
+  if(!front||r.score<front.score)front=r
+  n++
  }
- // A short approach slip with no outgoing alternative can carry e.g.
- // a painted left arrow before its centreline begins to curve.
- if(!matching&&straight&&(link&&signs.every(r=>r&dir)||
-    w[4]&&w[4]===b[4]&&w[0]===b[0]&&!(b[3]&8)))matching=pass
- return pass&matching
+ // A single 'through' arrow on a one-lane driveway can't assign lanes
+ // at the T junction at its other end.
+ if(n===1||signs.length===1&&signs[0]===2)return pass
+ // A curved two-way fork can have both exits to the same side of the
+ // incoming tangent. Their relative order still determines the arrows.
+ let result=0
+ for(let i=0;i<signs.length;i++){
+  if(arm===left&&signs[i]&1||arm===right&&signs[i]&4||arm===front&&signs[i]&2)result|=1<<i
+ }
+ return pass&result
 }

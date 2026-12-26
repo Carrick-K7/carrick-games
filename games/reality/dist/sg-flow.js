@@ -2,22 +2,54 @@
 // never recycled at the end of a short way. Only simulated traffic queues.
 import {indexSignals,signalPhase} from './sg-signals.js'
 import {recordArc} from './sg-running.js'
-import {db,nearby,roadPitch,junctionKey} from './sg-net.js'
+import {db,nearby,roadPitch,junctionKey,drivingDeck,inBlock} from './sg-net.js'
+import {routeOptions,advanceTurn,turnOpen,controlOpen,wayOpen,openLanes,laneChoices,offset,arrows,deferredArrow} from './sg-rights.js'
+import {localNow} from './sg-dispatch.js'
 import {nanyangFlare,atPioneerBox,pioneerBox} from './sg-ntu-turns.js'
 const {min,max,sin,cos,abs,hypot,round,atan2}=Math
 const node=(x,z)=>round(x*10)+round(z*10)*1000000
 let pool=[],lastTime=-1,next=0,previous=null,serial=0,random=4036
-let lights=new Map()
+let lights=new Map(),rules,minute
+function selectLane(mask,lane){
+ if(mask&(1<<lane))return lane
+ for(let i=1;i<=24;i++){
+  if(lane>=i&&mask&(1<<(lane-i)))return lane-i
+  if(lane+i<25&&mask&(1<<(lane+i)))return lane+i
+ }
+ return -1
+}
+function updateAccess(now){
+ const stamp=Math.floor(now/60000)
+ if(stamp===minute)return
+ minute=stamp
+ rules=routeOptions({mode:'car',now})
+ // A time change must also apply to the future legs already buffered by
+ // an approaching vehicle. It may clear its current lane, but must stop
+ // before a newly closed gate, lane or turning movement.
+ for(const a of pool){
+  a.restrictedAt=Infinity
+  for(let i=0;i<a.legs.length;i++){
+   const p=a.legs[i],b=a.legs[i+1]
+   if(p.end<=a.d)continue
+   if(p.start>a.d&&(!wayOpen(p.w,p.m,rules)||!(openLanes(p.w,p.m,rules)&(1<<p.lane)))){
+    a.restrictedAt=p.start-4;break
+   }
+   if(b&&(!controlOpen(junctionKey(p.w,p.j),rules)||!turnOpen(p.w,p.j,p.m,b.w,b.m,p.context,rules))){
+    a.restrictedAt=p.end-4;break
+   }
+  }
+ }
+}
 const rand=()=>((random=Math.imul(random,1664525)+1013904223>>>0)/4294967296)
 const routable=w=>w[0]<=5&&!(w[3]&16)&&(!(w[3]&4)||w.tunnel)&&w[1]>=38&&((w[3]&1)||w[2]>1)
 export {signalPhase}
 export function prepareFlow(){
  indexSignals(db.signals)
- lights.clear()
+ lights.clear();minute=undefined
  for(const s of db.signals)lights.set(node(s[0],s[1]),s)
  pool=[];previous=null;lastTime=-1;next=0;serial=0;random=4036
 }
-function continuation(leg){
+function continuation(leg,probe){
  const {w,m,u,v}=leg,a=w[5]
  let j=leg.j
  // Consecutive source nodes less than 10 cm apart can share a rendered
@@ -25,21 +57,54 @@ function continuation(leg){
  while(j+2*m>=0&&j+2*m<a.length&&a[j]===a[j+2*m]&&a[j+1]===a[j+2*m+1])j+=2*m
  const x=a[j],z=a[j+1]
  const join=junctionKey(w,j),list=db.joints.get(join)
+ if(!controlOpen(join,rules))return null
  const ring=w.sg[8]==='roundabout'
  let best=-Infinity,choice=null
  function consider(b,start,d){
+  if(probe&&choice)return
   const p=b[5],k=start+d*2
   if(k<0||k>=p.length||d<0&&b[3]&1)return
   const dx=p[k]-x,dz=p[k+1]-z,L=hypot(dx,dz)
   if(L<.02)return
   const dot=(dx*u+dz*v)/L
   const exit=ring&&b.sg[8]!=='roundabout'
-  if(dot<(exit?-.83:-.39))return
+  if(dot<(exit?-.83:-.39)||!wayOpen(b,d,rules)||!turnOpen(w,j,m,b,d,leg.context,rules))return
+  const angle=atan2(u*dz-v*dx,dx*u+dz*v)
+  const final=j===(m===1?w[5].length-2:0)
+  if(leg.pending&&final&&!(leg.pending&(abs(angle)<.48?2:angle<0?1:4)))return
+  const allowed=laneChoices(w,j,m,b,angle,rules,d,leg.context),out=openLanes(b,d,rules)
+  if(!allowed||!out)return
+  const lane=selectLane(allowed,leg.lane),change=abs(lane-leg.lane)
+  // A short approach cannot accommodate a last-second lane change. A
+  // driver already in the wrong lane must take another legal exit.
+  if(change&&leg.l<15+12*change)return
+  // At a widening section retain the closest physical lane. Keeping
+  // index zero when both turn pockets open would force a left turn.
+  const near=round((.5-offset(w,lane)*10/b[1])*b[2]-.5)
+  const low=31-Math.clz32(allowed&-allowed),high=31-Math.clz32(allowed)
+  const last=31-Math.clz32(out)
+  const aligned=high-low===last?lane-low:angle<-.68?0:angle>.68?last:near
+  const merge=selectLane(out,max(0,min(last,aligned)))
+  const pending=leg.pending&&!final?leg.pending:deferredArrow(w,j,m,b,d,angle,rules,leg.context)?.[lane]
+  const candidate={w:b,m:d,j:k,x,z,l:L,u:dx/L,v:dz/L,lane:merge,pending,
+   context:b===w?leg.context:advanceTurn(leg.context,b[8]),entry:lane}
+  // A slip can become bus-only beyond the first surveyed section.
+  // Check for a continuous legal path before committing to the split.
+  // This never bypasses the controls at any intermediate vertex.
+  if(probe){
+   if(probe.metres<=L||probe.depth>=55||continuation(candidate,{metres:probe.metres-L,depth:probe.depth+1}))choice=candidate
+   return
+  }
+  if(list?.length>2&&L<165&&!continuation(candidate,{metres:165-L,depth:1}))return
   // Continuously taking the straightest segment locks every car on the
   // circulating lane. Choose an exit and count actual branches, not nodes.
-  const leave=exit&&(leg.exits>=1||rand()<.51)
+  const leave=exit&&(leg.wanted!=null?(leg.exits||0)>=leg.wanted:leg.exits>=1||rand()<.51)
   const rank=dot*2.3+(b[4]&&w[4]===b[4]?.65:0)-abs(w[0]-b[0])*.26+(list?rand()*.85:0)+(leave?6:0)
-  if(rank>best){best=rank;choice={w:b,m:d,j:k,x,z,l:L,u:dx/L,v:dz/L}}
+  const value=rank-change*.7
+  if(value>best){
+   best=value
+   choice=candidate
+  }
   if(exit)passed=true
  }
  let passed=false
@@ -52,7 +117,15 @@ function continuation(leg){
    consider(b,i,1);consider(b,i,-1)
   }
  }
- if(choice&&ring)choice.exits=(leg.exits||0)+Number(passed)
+ if(!probe&&choice&&choice.w.sg[8]==='roundabout'){
+  if(ring){
+   choice.exits=(leg.exits||0)+Number(passed)
+   choice.wanted=leg.wanted
+  }else{
+   const aim=arrows(w,m)?.[choice.entry]
+   choice.wanted=aim===1?0:aim===2?1:aim===4?2:null
+  }
+ }
  return choice
 }
 function pathFrom(s,t,m){
@@ -70,10 +143,28 @@ function pathFrom(s,t,m){
  }
  return leg
 }
-function lane(w,m,band){
- const count=w[3]&1?w[2]:m===1?w.sg[15]||Math.ceil(w[2]/2):w[2]-(w.sg[15]||Math.ceil(w[2]/2))
- const right=band&&count>1&&(w[3]&1||w[2]>=4)?1:0
- return w[1]*.05-(right+.5)*w[1]*.1/w[2]
+function bend(q,k){
+ // A quadratic curve is tangent to both lane centre lines. Use the
+ // same continuous motion for collision forecasts and the rendered car.
+ const t=.5+.5*k/q.r
+ return [q.x+q.r*(t*t*q.u-(1-t)*(1-t)*q.a),q.z+q.r*(t*t*q.v-(1-t)*(1-t)*q.b)]
+}
+function corner(prev,p){
+ if(!prev||prev.change||p.change)return
+ const dot=prev.u*p.u+prev.v*p.v
+ if(dot>.987||dot<-.83)return
+ let r=min(10.5,prev.l*.44,p.l*.44,6.2*Math.sqrt(2*(1-dot))/(1+dot))
+ const deck=p.w.deck?.find(s=>p.from<=s[8]+s[5])
+ const y=deck?deck[6]+(deck[7]-deck[6])*max(0,min(1,(p.from-deck[8])/deck[5])):0
+ for(;r>.38;r*=.71){
+  const q={x:p.x,z:p.z,a:prev.u,b:prev.v,u:p.u,v:p.v,r}
+  let clear=true
+  for(let j=0,n=Math.ceil(2*r/.8);j<=n&&clear;j++){
+   const [x,z]=bend(q,r*(2*j/n-1))
+   if(inBlock(x,z,y)||!drivingDeck(x,z,y,atan2(p.u,-p.v)))clear=false
+  }
+  if(clear){prev.outCurve=p.inCurve=q;return}
+ }
 }
 function extend(a){
  let k=0
@@ -82,8 +173,9 @@ function extend(a){
   if(!p){a.end=true;return}
   const b=continuation(p)
   const x=p.w[5][p.j],z=p.w[5][p.j+1]
-  const r=lane(p.w,p.m,a.band)+nanyangFlare(x,z,p.u,p.v)
-  const diff=b?lane(b.w,b.m,a.band)+nanyangFlare(x,z,b.u,b.v):r
+  const lane=b?.entry??p.lane
+  const r=offset(p.w,lane)+nanyangFlare(x,z,p.u,p.v)
+  const diff=b?offset(b.w,b.lane)+nanyangFlare(x,z,b.u,b.v):r
   const target=b?min(r+.9,max(r-.9,diff)):r
   // The lane at a roundabout mouth is offset by the full approach
   // width. Averaging with the ring's zero offset makes opposite cars
@@ -100,7 +192,9 @@ function extend(a){
    const light=lights.get(node(x,z))
    const key=junctionKey(p.w,p.j),junction=db.joints.get(key)
    const crossing=junction?.length>2?key:null
-   const leg={x:a.x1,z:a.z1,u:(xx-a.x1)/l,v:(zz-a.z1)/l,l,start:a.total,end:a.total+l,light,w:p.w,crossing}
+   const leg={x:a.x1,z:a.z1,u:(xx-a.x1)/l,v:(zz-a.z1)/l,l,start:a.total,end:a.total+l,light,w:p.w,crossing,
+    m:p.m,j:p.j,lane,fromLane:p.lane,context:p.context}
+   if(p.lane!==lane)leg.change=offset(p.w,lane)-offset(p.w,p.lane)
    // Two entry lanes can feed a single circulating lane. A pair of cars
    // heading in parallel at the give-way line will then meet nose to nose.
    if(enter&&b.w.sg[8]==='roundabout'&&b.w[2]===1&&p.w[2]>1)leg.funnel=true
@@ -136,6 +230,7 @@ function extend(a){
     leg.to=p.w.offsets[p.j/2]??p.w[7]
     leg.from=leg.to-p.l*p.m
    }
+   corner(a.legs.at(-1),leg)
    a.legs.push(leg)
    a.total+=l;a.x1=xx;a.z1=zz
   }
@@ -231,6 +326,12 @@ function junctionQueues(pool,time){
 function at(a,d){
  const p=a.legs.find(e=>e.end>=d)??a.legs.at(-1)
  const t=min(p.l,max(0,d-p.start))
+ if(p.inCurve&&t<p.inCurve.r)return bend(p.inCurve,t)
+ if(p.outCurve&&p.l-t<p.outCurve.r)return bend(p.outCurve,t-p.l)
+ if(p.change){
+  const f=t/p.l,k=max(0,min(1,(f-.07)*1.65)),w=p.change*(k*k*(3-2*k)-f)
+  return [p.x+p.u*t+p.v*w,p.z+p.v*t-p.u*w]
+ }
  return [p.x+p.u*t,p.z+p.v*t]
 }
 function separateLanes(a,p,b,q){
@@ -289,7 +390,7 @@ function pose(a){
  a.x=x*.7+x0*.15+x1*.15;a.z=z*.7+z0*.15+z1*.15
  a.h=atan2(x1-x0,z0-z1)
  const leg=a.legs.find(e=>e.end>=a.d)??a.legs.at(-1)
- a.w=leg.w
+ a.w=leg.w;a.lane=leg.lane;a.band=leg.lane>0
  // Remain on the chosen flyover even when an at-grade road is closer.
  // At crossings a nearest-road query could put a car below its own deck.
  a.elev=.073;a.pitch=0
@@ -312,7 +413,10 @@ function seed(c,initial,time,obstacles){
     const t=(i+.13+rand()*.74)*l/n,dx=x+u*t-c.x,dz=z+v*t-c.z
     const d=hypot(dx,dz),forward=dx*sin(c.h)-dz*cos(c.h)
     if(d>350||d<(initial?14:forward>0?258:141))continue
-    for(const m of (w[3]&1?[1]:[-1,1]))offers.push({s,t,m,score:d+rand()*126-forward*.3+w[0]*9})
+    for(const m of (w[3]&1?[1]:[-1,1])){
+     const score=d+rand()*126-forward*.3+w[0]*9
+     if(wayOpen(w,m,rules)&&openLanes(w,m,rules))offers.push({s,t,m,score})
+    }
    }
   }
  },2)
@@ -322,13 +426,16 @@ function seed(c,initial,time,obstacles){
   if(pool.length>=38||added>=(initial?38:5))break
   const p=pathFrom(v.s,v.t,v.m)
   if(!p)continue
-  const band=rand()>.48||!!p.w.sg[3],r=lane(p.w,p.m,band)+nanyangFlare(p.x,p.z,p.u,p.v)
+  const band=rand()>.48||!!p.w.sg[3]
+  p.lane=selectLane(openLanes(p.w,p.m,rules),band&&(p.w[3]&1||p.w[2]>=4)?1:0)
+  p.context=advanceTurn(0,p.w[8])
+  const r=offset(p.w,p.lane)+nanyangFlare(p.x,p.z,p.u,p.v)
   const x=p.x+p.v*r,z=p.z-p.u*r
   if(atPioneerBox(x,z)&&!(p.w[3]&6))continue
   if(pool.some(a=>hypot(a.x-x,a.z-z)<(a.w===p.w?17:9)))continue
   const a={id:++serial,band,x1:x,z1:z,d:0,next:p,total:0,legs:[],end:false,v:4+rand()*4,pace:.7+.26*rand(),elev:.073,brake:false}
   extend(a)
-  if(a.total<51)continue
+  if(a.total<51||a.end)continue
   pose(a)
   if(obstacles.some(b=>abs(b.elev-a.elev)<2.4&&hypot(b.x-a.x,b.z-a.z)<12))continue
   pool.push(a);added++
@@ -339,6 +446,7 @@ export function stepTraffic(c,time,obstacles=[],preview,now,forecasts){
  let dt=spawn?0:min(.36,time-lastTime)
  previous={x:c.x,z:c.z};lastTime=time
  if(spawn)pool=[]
+ updateAccess(now??localNow())
  // At a dead end the car stays stopped until it leaves the visible area.
  pool=pool.filter(a=>hypot(c.x-a.x,c.z-a.z)<390)
  if(spawn||time>next){seed(c,spawn,time,obstacles);next=time+.94}
@@ -349,7 +457,7 @@ export function stepTraffic(c,time,obstacles=[],preview,now,forecasts){
   for(const a of pool){
    extend(a)
    const w=a.w,speed=(w.sg[0]||[82,66,53,47,42,32][w[0]])/3.6*a.pace
-   let target=speed,remaining=min(a.giveWay,a.end?a.total-a.d:1e3)
+   let target=speed,remaining=min(a.giveWay,a.end?a.total-a.d:1e3,max(0,(a.restrictedAt??Infinity)-a.d))
    if(w.sg[8]==='roundabout')target=min(target,5.4)
    const u=sin(a.h),v=-cos(a.h)
    for(const p of a.legs){
