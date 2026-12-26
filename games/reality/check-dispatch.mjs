@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
-import {calendar} from './dist/sg-times.js'
+import {calendar} from './dist/sg-dispatch.js'
 import {assignments} from './dist/sg-assignments.js'
 import {runsOn,specialDay,vehicle,timetable,nextRun,active,dayType,frequency,hm,pace,exactCount,minuteAt,dayMS,fullRosters} from './dist/sg-dispatch.js'
 import {indexData,busTrip,tiles,nearRoad} from './dist/sg-net.js'
@@ -32,11 +32,15 @@ assert(!active(timetable('660',0),mon+460*60000,99))
 assert.equal(nextRun(timetable('660',0),mon+491*60000).ts,mon+dayMS+440*60000)
 assert.equal(nextRun(timetable('660',0),dates[0],440).ts,dates[0]+3*dayMS+440*60000)
 let weekend=0,weekendExact=0;const totals={},grades={},lines=new Set(),modelTypes=new Set(),unresolved=new Set(),allDirs=new Set(),pairs=new Set()
-let served=0,visits=0,mismatch=0,dated=0,unaligned=0,covered=0
+let served=0,visits=0,mismatch=0,dated=0,academic=0,unaligned=0,covered=0
 for(const route of db.lines){
  const [no,d,,ids]=route,row=timetable(no,d)
  assert(assignments[no].operator)
  if(!row.times)continue
+ // Compare the unchanged December baseline and the additional school services
+ // on their respective operating days. All 49 term trips get the same tests.
+ const mon=row.term?Date.UTC(2027,0,11):Date.UTC(2026,11,21),sat=mon-2*dayMS
+ if(row.term)assert.deepEqual(runsOn(row,Date.UTC(2026,11,21)),[])
  assert(row.lta)
  assert.deepEqual(row.windows[0],[row.times[0],row.times.at(-1)])
  for(let day of [sat,sat+dayMS]){
@@ -85,7 +89,7 @@ for(const route of db.lines){
    if(step<119)assert.equal(c.travel,0)
   }
   assert.equal(b.index,1);assert.equal(c.open,false)
-  assert.equal(c.door,0);dated++
+  assert.equal(c.door,0);if(row.term)academic++;else dated++
  }
 }
 assert(exactCount>=30&&lines.size===exactCount)
@@ -94,10 +98,10 @@ for(const n of fullRosters)for(const dir of [0,1]){
  const r=timetable(n,dir)
  if(!db.lines.some(l=>l[0]===n&&l[1]===dir))continue
  assert(r.times&&!r.review)
- assert(r.times.every(m=>vehicle(n,m,dir,mon).grade==='trip'))
+ assert(r.times.every(m=>vehicle(n,m,dir,r.term?Date.UTC(2027,0,11):mon).grade==='trip'))
 }
 for(let [no,dir]of db.lines)if(lines.has(no))assert(allDirs.has(no+'/'+dir))
-assert.equal(weekend,163);assert.equal(dated,463)
+assert.equal(weekend,163);assert.equal(dated,463);assert.equal(academic,49)
 assert.equal(unaligned,0)
 assert.equal(vehicle('925A',421,0,sat).model,'A22')
 assert.equal(vehicle('925A',420,0,mon).model,'Citaro')
