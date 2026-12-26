@@ -43,6 +43,11 @@ const paths: Record<string, string> = {
   spin: 'M4 10a8 8 0 1 1 1 7M4 4v6h6',
   pin: 'M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 0 1 14 0M14 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   heart: 'M12 21L3 12C-2 5 7 0 12 6c5-6 14-1 9 6z',
+  family: 'M3 10l9-7 9 7M5 10v10h14V10M12 17l-3-3c-2-3 1-5 3-3 2-2 5 0 3 3z',
+  school: 'M2 9l10-5 10 5-10 5zM6 11v6q6 4 12 0v-6M22 9v8',
+  career: 'M3 7h18v13H3zM8 7V4h8v3M3 12q9 4 18 0M12 13v3',
+  book: 'M12 6q-5-3-10-1v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+  forward: 'M4 12h16m-6-6 6 6-6 6',
   full: 'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6',
   follow:
     'M12 2v4m0 12v4M2 12h4m12 0h4M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',

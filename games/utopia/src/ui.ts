@@ -1,5 +1,6 @@
 import metadata from '../package.json' with { type: 'json' }
 import { socialCard } from './social.ts'
+import { lifeCard, schoolName, schoolOf, student } from './lifePanel.ts'
 import { play } from './pets.ts'
 import { cycleArea } from './cycleArt.ts'
 import { inside } from './map.ts'
@@ -213,7 +214,7 @@ export class Interface {
           p.job +
           p.hobby +
           this.address(p) +
-          (p.work ? address(p.work) : '') +
+          (student(p) ? schoolName(p) : p.work ? address(p.work) : '') +
           (p.gate ? '北河线' + stops[p.gate.station].name : '') +
           p.dest +
           p.action
@@ -233,7 +234,7 @@ export class Interface {
           '</strong>　' +
           p.job +
           '<small>' +
-          this.address(p) +
+          this.address(p) + (schoolOf(p) ? ' · 就读于' + schoolName(p) : '') +
           '</small></span><i id="live' +
           p.id +
           '">' +
@@ -293,6 +294,12 @@ export class Interface {
       (key) => {
         this.panel = ''
         navigate(g, key, (k) => this.action(k))
+      },
+      false,
+      () => {
+        const saved = g.save()
+        this.refresh()
+        return saved
       },
     )
     this.catalog = new Catalog(by('atlas') as HTMLDialogElement, (record) => {
@@ -367,10 +374,11 @@ export class Interface {
       const books = w.lots.some((l) => l.kind === 'library')
       html =
         header('漫游晴屿湾') +
-        '<div class="row">' +
+        '<div class="row lifeEntry">' +
         btn('board-7', '南湾乐园与近海', 'pin', 'cta') +
         btn('board-5', '澄光机器人', 'layers', 'ghost') +
         btn('board-10', '生活手记与小狗', 'heart', 'ghost') +
+        btn('life', '家庭人生', 'family', 'ghost') +
         '</div>' +
         '<div class="row gap">' +
         btn('goto-site0', '自动化工厂', '', 'ghost') +
@@ -568,6 +576,7 @@ export class Interface {
           ['旋转建筑', 'R'],
           ['筑路 / 取消起点', 'L / Esc'],
           ['交通管理 / 切换工具', 'J / 1–5'],
+          ['家庭人生', 'K'],
           ['建筑总览', 'G'],
           ['撤销 / 重做', 'Ctrl + Z / Y'],
           ['隐藏 / 显示界面', 'H'],
@@ -607,7 +616,7 @@ export class Interface {
     } else if (this.panel === 'census') {
       html =
         header('居民名册') +
-        '<input id="tenantSearch" type="search" placeholder="姓名、职业、住址、工作地或北河线" aria-label="查找居民" autocomplete="off"><div id="censusList"></div>'
+        '<input id="tenantSearch" type="search" placeholder="姓名、职业、住址、学校或工作地" aria-label="查找居民" autocomplete="off"><div id="censusList"></div>'
     } else if (this.panel === 'data') {
       html =
         header('城市运行') +
@@ -620,7 +629,7 @@ export class Interface {
         ]
           .map(([i, j]) => '<div>' + i + '<b>' + j + '</b></div>')
           .join('')}</div>
-    <div class="row">${btn('catalog', '建筑总览', 'catalog', 'ghost')}${btn('census', '居民名册', 'people', 'ghost')}</div>
+    <div class="row lifeEntry">${btn('catalog', '建筑总览', 'catalog', 'ghost')}${btn('census', '居民名册', 'people', 'ghost')}${btn('life', '家庭人生', 'family', 'ghost')}</div>
     <h4 class="bet">中环通勤 <b id="cbdJobs"></b></h4>
     <div class="jobs"><div>北郊通勤<b id="workers"></b></div><div>乘车中<b id="ontrain"></b></div><div>已到岗<b id="working"></b></div></div>
     <div class="row gap">${btn('commute', '跟随通勤者', 'people', 'ghost')}${btn('train-3', '跟随北河线', 'train', 'ghost')}</div>
@@ -726,12 +735,12 @@ export class Interface {
 
       let ps: (string | number)[][] = res
         ? [
-            ['年龄与职业', a.age + ' 岁 · ' + a.job],
+            ['年龄与身份', '<span id="residentRole"></span>'],
             ['爱好', a.hobby],
             ['住所', '<button class="placeLink" data-do="visitHome" id="lives" title="定位住宅"></button>'],
             [
-              '工作地',
-              '<button class="placeLink" data-do="visitWork" id="works" title="定位工作地"></button>',
+              '<span id="residentPlace"></span>',
+              '<button class="placeLink" data-do="visitWork" id="works"></button>',
             ],
           ]
         : []
@@ -1270,15 +1279,25 @@ export class Interface {
         const own = w.drivers.owners.get(a.id)
         const ride = a.cab ?? (a === w.trip.owner ? w.trip.car : undefined)
         const links =
+          lifeCard(w, a) +
           socialCard(w, a) +
           (ride ? btn('goto-c' + ride.id, '定位 · ' + ride.name, 'car', 'ghost') : '') +
           (own && own !== ride ? btn('goto-c' + own.id, '家庭车 · ' + own.name, 'car', 'ghost') : '')
         const box = by('rideLinks')
         if (box && box.dataset.html !== links) box.innerHTML = box.dataset.html = links
         put('lives', this.address(a))
+        put('residentRole', a.age + ' 岁 · ' + a.job)
+        put('residentPlace', student(a) ? '学习地点' : '工作地')
+        const link = by('works') as HTMLButtonElement
+        if (link) {
+          link.disabled = student(a) && !schoolOf(a)
+          link.title = student(a) ? '定位学校' : '定位工作地'
+        }
         put(
           'works',
-          a.farm !== undefined
+          student(a)
+            ? schoolName(a)
+            : a.farm !== undefined
             ? '禾风岛 · 海风农场'
             : remoteWork(a)
               ? '居家办公'
@@ -1401,9 +1420,9 @@ export class Interface {
       else c.street?.facePet(x === 'ball' ? { ...play, back: 2.48 } : play)
       return
     }
-    if (a === 'journal') {
-      this.board.resident = i
-      this.action('board-10')
+    if (a === 'journal' || a === 'life') {
+      this.board.resident = Number.isInteger(i) ? i : o && !isLot(o) && o.type === 'person' ? o.id : undefined
+      this.action(a === 'life' ? 'board-11' : 'board-10')
       return
     }
     if (a === 'board') {
@@ -1568,7 +1587,8 @@ export class Interface {
       case 'visitWork': {
         if (!o || isLot(o) || o.type !== 'person') break
         const resident = o as Person
-        const place = a === 'visitHome' || remoteWork(resident) ? resident.home : resident.work
+        const place = a === 'visitHome' ? resident.home
+          : student(resident) ? schoolOf(resident) : remoteWork(resident) ? resident.home : resident.work
         if (!place) break
         if (resident.farm === undefined) {
           g.follow(place)
@@ -2335,6 +2355,13 @@ export class Interface {
     )
     addEventListener('keydown', (e) => {
       if (this.board.open) {
+        if (e.code === 'KeyK' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat &&
+            (e.target as Element)?.tagName !== 'INPUT') {
+          e.preventDefault()
+          if (this.board.tab === 11) this.board.close()
+          else this.board.show(11)
+          return
+        }
         if (
           e.code === 'Escape' ||
           (e.code === 'KeyM' && (e.target as Element)?.tagName !== 'INPUT' && !e.repeat)
@@ -2500,6 +2527,7 @@ export class Interface {
         Home: 'home',
         KeyT: 'tour',
         KeyM: 'board',
+        KeyK: 'life',
         KeyB: 'build',
         KeyL: 'plan',
         KeyJ: 'traffic',

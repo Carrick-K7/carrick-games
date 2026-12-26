@@ -387,13 +387,14 @@ export function move(k: Kit, w: Simulation, cam: PerspectiveCamera, street: Stre
   }
   if (enclosed) {
     const j = street?.unit ?? w.rooms.watching?.visit?.unit ?? 0
+    const floor = street?.upstairs ? 1 : w.rooms.watching?.visit?.floor ?? 0
     if (dwelling(enclosed)) {
       household(k, w, enclosed, j)
-      const pet = !street?.upstairs && w.pets.at(enclosed, j)
+      const pet = !floor && w.pets.at(enclosed, j)
       if (pet) petScene(k, pet)
     } else building(k, enclosed)
     for (const p of w.rooms.blocks.get(enclosed.id) ?? [])
-      if (p.visit?.unit === j && !p.visit.waiting && visible(p, 1.84))
+      if (p.visit?.unit === j && (p.visit.floor ?? 0) === floor && !p.visit.waiting && visible(p, 1.84))
         pedestrian(k, p, 4, false, w.t, cafeHands(cafe, p.id))
     k.flush()
     return
@@ -403,7 +404,7 @@ export function move(k: Kit, w: Simulation, cam: PerspectiveCamera, street: Stre
   for (const c of w.cars) if (c !== w.driver && visible(c, 3.2)) car(k, c, near(c, 50), !near(c, 132))
   if (near(w.breakfast.truck, 80) && visible(w.breakfast.truck, 32)) courier(k, w.breakfast)
   for (const p of w.people)
-    if ((!p.hidden || (p.visit && near(p, 28))) && visible(p, 1.84))
+    if ((!p.hidden || (p.visit && !p.visit.waiting && near(p, 28))) && visible(p, 1.84))
       pedestrian(
         k,
         p,
@@ -430,7 +431,7 @@ export function move(k: Kit, w: Simulation, cam: PerspectiveCamera, street: Stre
   if (current && dwelling(current)) {
     const j = street?.unit ?? w.rooms.watching?.visit?.unit ?? 0
     household(k, w, current, j)
-    const pet = !street?.upstairs && w.pets.at(current, j)
+    const pet = !street?.upstairs && !w.rooms.watching?.visit?.floor && w.pets.at(current, j)
     if (pet) petScene(k, pet)
   }
   if (street?.car) cabin(k, street)

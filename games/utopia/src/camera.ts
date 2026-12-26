@@ -5,6 +5,7 @@ import { spots, type Experience } from './leisure.ts'
 import { isSite } from './quarters.ts'
 import { local, street } from './interiors.ts'
 import { unit, dwelling, entrance } from './units.ts'
+import { asleep, cushionTop, stature, upperFloor } from './childhood.ts'
 import { pony, arena, type Activity, type Rides } from './rides.ts'
 import { trailLength, ferry, gondola, ridgeY } from './places.ts'
 import { lotAngle, zoneYaw } from './curves.ts'
@@ -210,7 +211,7 @@ export class CameraRig {
       this.following = t
       this.offset = followOffset
       this.tilt = 0
-      this.goal.d = t.type === 'train' ? 29 : t.type === 'car' ? 12 : 7.3
+      this.goal.d = t.type === 'train' ? 29 : t.type === 'car' ? 12 : 7.3 * Math.max(0.78, stature((t as Person).age))
     }
   }
   // For a selected building, compare the view from each street corner.
@@ -258,7 +259,7 @@ export class CameraRig {
     if (this.following !== p) this.focus(p)
     this.frontView = true
     const umbrella = (weather === 2 || weather === 3) && p.id % 5 !== 0
-    this.goal.d = umbrella ? 2.98 : 2.36
+    this.goal.d = (umbrella ? 2.98 : 2.36) * Math.max(0.72, stature(p.age))
     this.tilt = -0.344
     // Prefer a three-quarter view. At a stop or on a tree-lined street try
     // the other shoulder first if the line of sight crosses a post.
@@ -387,13 +388,22 @@ export class CameraRig {
         const bedroom = house && back > 3.5
         const byDoor = house && back < 1.38 && (v.x - u.x) * u.mirror < 0.31
         const side = u.mirror * (u.w * 0.5 - 0.36)
-        const eye = house
+        const young = p.age < 18
+        const close = young && house && v.seated
+        const eye = v.floor
+          ? street(v.l, u.x - 0.65 * side, u.front - 0.74)
+          : close
+            ? street(v.l, u.x + u.mirror * Math.max(-0.65, u.w / 2 - 2.33), u.front - 0.87)
+          : house
           ? street(v.l, u.x + (byDoor ? side : -side), u.front - (bedroom ? 3.72 : byDoor ? 3.13 : 0.34))
           : lib
             ? street(v.l, v.x < 0 ? 1.32 : -1.32, 1.62)
             : street(v.l, v.x > 0 ? -2.49 : 2.49, 1.68)
-        const target = { x: p.x, y: p.y + 0.58, z: p.z }
-        this.cam.position.set(eye.x, house ? 1.57 : 1.62, eye.z)
+        const height = young && !asleep(v)
+          ? v.seated ? cushionTop(v) + 0.32 * stature(p.age) : p.y + 0.58 * stature(p.age)
+          : p.y + 0.58
+        const target = { x: p.x, y: height, z: p.z }
+        this.cam.position.set(eye.x, v.floor ? 1.57 + upperFloor : close ? 1.33 : house ? 1.57 : 1.62, eye.z)
         this.cam.lookAt(target.x, target.y, target.z)
         this.cam.rotateY(clamp(this.offset - (this.frontView ? pi : followOffset), -0.64, 0.64) * 0.35)
         if (this.cam.near !== 0.055 || this.cam.fov !== 64) {
@@ -484,7 +494,7 @@ export class CameraRig {
       const umbrella = person && this.frontView && (w.weather === 2 || w.weather === 3) && person.id % 5 !== 0
       g.x = f.x + (person?.ox ?? 0)
       g.z = f.z + (person?.oz ?? 0)
-      g.y = f.y + (f.type === 'train' ? 1.09 : person ? (umbrella ? 0.8 : 0.588) : 0.71)
+      g.y = f.y + (f.type === 'train' ? 1.09 : person ? (umbrella ? 0.8 : 0.588) * stature(person.age) : 0.71)
       g.yaw = f.a - pi / 2 + this.offset
       g.pitch = clamp((f.type === 'train' ? 0.35 : 0.455) + this.tilt, 0.072, 1.52)
       if (person?.home && !person.hidden && dwelling(person.home)) {
@@ -534,7 +544,7 @@ export class CameraRig {
         g.pitch = 0.33
         g.yaw = f.a + this.offset + 0.32
       } else if (person?.gate && g.d >= 25.8) g.d = 8.4
-      if (person?.hidden && person.at && !person.visit) {
+      if (person?.hidden && person.at && (!person.visit || person.visit.waiting)) {
         if (!this.indoorDistance) this.indoorDistance = g.d
         const l = person.at
         g.x = l.x
@@ -632,7 +642,7 @@ export class CameraRig {
     if (lotsOnly) return result
     let score = 1
     const probe = (a: Actor, px: number, pz: number, r: number) => {
-      const y0 = a.y + (a.type === 'train' ? 1 : 0.57),
+      const y0 = a.y + (a.type === 'train' ? 1 : a.type === 'person' ? 0.57 * stature((a as Person).age) : 0.57),
         q = this.screen(px, y0, pz)
       if (!q.show) return
       const d = at.set(px, y0, pz).distanceTo(ray.origin)
@@ -649,7 +659,7 @@ export class CameraRig {
         probe(t, p.x, p.z, 1.72)
       }
     for (const c of w.cars) probe(c, c.x, c.z, 1.5)
-    for (const p of w.people) if (!p.hidden) probe(p, p.x + p.ox, p.z + p.oz, 0.89)
+    for (const p of w.people) if (!p.hidden) probe(p, p.x + p.ox, p.z + p.oz, 0.89 * Math.max(0.74, stature(p.age)))
     // A train or a resident takes precedence over the station behind them.
     if (!result || isLot(result)) {
       const stationBox = (id: number, X: number, Y: number, Z: number, W: number, H: number, D: number) => {

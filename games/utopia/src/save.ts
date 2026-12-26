@@ -3,8 +3,7 @@ import type { Away } from './journey.ts'
 import type { Pocket } from './venues.ts'
 import { designCount } from './designs.ts'
 import { zoning, floors } from './growth.ts'
-import { homesteads } from './islanders.ts'
-import { citizens } from './fleet.ts'
+import { foundingPopulation, parseLife, type LifeState } from './households.ts'
 import { project } from './curves.ts'
 import { plans, addSites, suburbs, sample, check, type Lot } from './city.ts'
 import type { Profile, Entry } from './routines.ts'
@@ -26,6 +25,7 @@ export type State = {
   buildings: Lot[]
   roads?: readonly RoadLink[]
   mobility?: Mobility
+  life?: LifeState
   time: number
   weather: number
   locked: boolean
@@ -146,6 +146,10 @@ export function parse(json: string): State {
   const upgrade = (!o.utopia || !o.north || o.format === 'TINY-01') && lots.length > 0
   if (upgrade) addSites(lots)
   const mobility = parseMobility(o.mobility, roads, lots, fixedLights)
+  const life = parseLife(o.life)
+  const residents = life?.rows.length ?? foundingPopulation
+  if (life && (!Array.isArray(o.profiles) || o.profiles.length !== residents))
+    throw Error('家庭档案与居民名册不一致')
   return {
     format: 'TINY-05',
     layout: 2,
@@ -153,7 +157,7 @@ export function parse(json: string): State {
     utopia: 1,
     ...(Array.isArray(o.profiles)
       ? {
-          profiles: o.profiles.slice(0, citizens + homesteads.length).map((p: Profile) => ({
+          profiles: o.profiles.slice(0, residents).map((p: Profile) => ({
             home: Number.isInteger(p?.home) ? p.home : 0,
             loan: p?.loan === true,
             bought: typeof p?.bought === 'string' ? p.bought.slice(0, 16) : undefined,
@@ -203,6 +207,7 @@ export function parse(json: string): State {
     buildings: lots,
     ...(roads.length ? { roads } : {}),
     ...(configured(mobility) ? { mobility } : {}),
+    ...(life ? { life } : {}),
     time: o.time,
     breakfast: o.breakfast,
     social: o.social,
@@ -214,7 +219,7 @@ export function parse(json: string): State {
     locked: !!o.locked,
     weather: [0, 1, 2, 3, 4].includes(o.weather) ? o.weather : 0,
     favorites: Array.isArray(o.favorites)
-      ? o.favorites.filter((n: number) => Number.isInteger(n) && n >= 0 && n < citizens + homesteads.length)
+      ? o.favorites.filter((n: number) => Number.isInteger(n) && n >= 0 && n < residents)
       : [],
     quality: [0, 1, 2].includes(o.quality) ? o.quality : 2,
     dof: o.dof !== false,
@@ -282,6 +287,7 @@ export function snapshot(w: Simulation, stars: Set<number>, quality: number, dof
     buildings: w.lots,
     ...(w.roads?.length ? { roads: w.roads } : {}),
     ...(w.mobility && configured(w.mobility) ? { mobility: w.mobility } : {}),
+    life: w.life?.snapshot(),
     time: w.minutes,
     breakfast: w.breakfast.save(w),
     social: w.social.snapshot(),
@@ -303,7 +309,7 @@ export function snapshot(w: Simulation, stars: Set<number>, quality: number, dof
 export function restoreCity(s: State, previous?: Simulation) {
   const oldDay = (s.breakfast as { day?: number } | undefined)?.day
   const calendar = s.social ?? (oldDay ? { day: oldDay } : undefined)
-  const w = new Simulation(s.buildings, s.time, s.weather, s.profiles, calendar, s.roads, s.mobility)
+  const w = new Simulation(s.buildings, s.time, s.weather, s.profiles, calendar, s.roads, s.mobility, s.life)
   w.locked = s.locked
   w.growth = s.growth
   Object.assign(w.rooms.pocket, s.pocket)

@@ -136,11 +136,11 @@ export class Breakfast {
       c.name = '冷链配送车 117'
       this.place(c, false)
     }
-    this.worker = l ? w.people.find((p) => p.work === l) : undefined
+    this.worker = l ? w.people.find((p) => p.age >= 18 && p.work === l) : undefined
     this.guest = l
-      ? (w.people.find((p) => p.id === 269 && p.home && !p.gate && p.work !== l) ??
+      ? (w.people.find((p) => p.id === 269 && p.age >= 18 && p.home && !p.gate && p.work !== l) ??
         w.people.find(
-          (p) => p.home && !p.gate && p.work !== l && p.farm === undefined && dist(l, p.home) < 100,
+          (p) => p.age >= 18 && p.home && !p.gate && p.work !== l && p.farm === undefined && dist(l, p.home) < 100,
         ))
       : undefined
     if (previous && previous !== l) {
@@ -210,7 +210,7 @@ export class Breakfast {
     return m >= this.morningAt && m < 578
   }
   schedule(p: Person, m: number, s: ReturnType<typeof routine>) {
-    if (!this.shop || p !== this.guest || p.skip === this.shop || !this.breakfastTime(m)) return s
+    if (p.age < 18 || !this.shop || p !== this.guest || p.skip === this.shop || !this.breakfastTime(m)) return s
     return {
       ...s,
       time: this.morningAt,

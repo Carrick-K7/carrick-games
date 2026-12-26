@@ -9,6 +9,8 @@ import { unitCount } from '../src/units.ts'
 let w = new Simulation(sample(), 0)
 const weather = mock.method(Math, 'random', rand(8171))
 let social = w.social
+const founders = w.people.length
+assert.equal(founders, 536)
 const initialPairs = new Map(social.buddies)
 const home = new Map(w.people.map((p) => [p.id, p.home.id]))
 let rain = 0,
@@ -52,7 +54,9 @@ for (let day = 1; day <= 7; day++) {
         const kin = social.family.get(p.id) ?? []
         for (const id of kin) {
           const q = w.profiles[id]
-          assert(q.home === p.home && p.id % unitCount(p.home) === q.id % unitCount(q.home))
+          const sameDoor = q.home === p.home && p.id % unitCount(p.home) === q.id % unitCount(q.home)
+          assert(sameDoor || w.life.kin(p.id).includes(id))
+          if (w.life.household(w, p.id).includes(id)) assert(sameDoor)
           assert.notEqual(social.buddies.get(p.id), id)
         }
       }
@@ -62,8 +66,11 @@ for (let day = 1; day <= 7; day++) {
       const resumed = restoreCity(parse(data))
       assert.deepEqual(resumed.social.snapshot(), social.snapshot(), 'calendar after reload')
       assert.deepEqual(resumed.social.family, social.family)
-      assert.equal(resumed.people.length, 536)
-      assert.equal(new Set(resumed.people.map((p) => p.id)).size, 536)
+      const births = w.life.events.filter((e) => e.kind === 'birth').length
+      assert.equal(resumed.people.length, founders + births)
+      assert.equal(new Set(resumed.people.map((p) => p.id)).size, founders + births)
+      assert.deepEqual(resumed.life.snapshot(), w.life.snapshot())
+      assert.equal(resumed.life.quarter, day - 1)
       console.log('snapshot', day, data.length)
       if (resume) {
         w = resumed

@@ -1,5 +1,6 @@
 import type { Simulation } from './simulation.ts'
 import { socialPage } from './social.ts'
+import { LifePanel, schoolName, student } from './lifePanel.ts'
 import { breakfastBoard, previewDeparture } from './breakfastBoard.ts'
 import { balance, balanceAction } from './balance.ts'
 import { inventory, miniMap } from './catalog.ts'
@@ -32,11 +33,12 @@ const tabs = [
   '早餐配送',
   '循环供给',
   '生活手记',
+  '家庭人生',
 ]
-const symbols = ['chart', 'people', 'build', 'car', 'train', 'layers', 'sun', 'pin', 'time', 'grow', 'heart']
+const symbols = ['chart', 'people', 'build', 'car', 'train', 'layers', 'sun', 'pin', 'time', 'grow', 'heart', 'family']
 const header = [
   '',
-  '姓名|职业|住所|当前活动|目的地',
+  '姓名|身份|住所|当前活动|目的地',
   '建筑|片区|类别|状态|住户',
   '车号|车型|驾驶者|当前活动|目的地',
   '线路 / 场站|类型|位置 / 方向|运行状态|载客 / 已停',
@@ -58,12 +60,12 @@ function table(w: Simulation, tab: number): Row[] {
       key: 'p' + p.id,
       fields: [
         p.name,
-        p.job,
+        student(p) ? p.job + ' · ' + schoolName(p) : p.job,
         p.farm !== undefined ? '禾风岛 · 农舍 ' + (p.farm + 1) : p.home ? address(p.home) : '—',
         p.action,
         p.dest,
       ],
-      group: p.cab
+      group: student(p) ? (p.age < 6 ? '学龄前' : '学生') : p.cab
         ? '打车'
         : w.fleet.eligible(w, p)
           ? '可叫车'
@@ -76,7 +78,7 @@ function table(w: Simulation, tab: number): Row[] {
                 : p.at === p.work
                   ? '在岗'
                   : '外出',
-      extra: p.hobby + ' ' + (p.work ? address(p.work) : '') + ' ' + p.id,
+      extra: p.hobby + ' ' + (p.work && p.age >= 18 ? address(p.work) : '') + ' ' + p.id,
     }))
   if (tab === 2)
     return inventory(w.lots).map((i) => ({
@@ -250,7 +252,7 @@ function overview(w: Simulation) {
     .replace('id="atlasLocator"', 'style="display:none"')
   return (
     '<div class="bRoutes">' +
-    [8, 9, 10].map((i) => btn('tab' + i, icon(symbols[i], 16) + tabs[i])).join('') +
+    [8, 9, 10, 11].map((i) => btn('tab' + i, icon(symbols[i], 16) + tabs[i])).join('') +
     '</div>' +
     '<div class="bStats">' +
     metric('tab1', '常住居民', fmt(w.people.length), live + ' 人在途', 'people') +
@@ -378,6 +380,8 @@ export class Board {
   open = false
   tab = 0
   resident?: number
+  private life = new LifePanel()
+  private lifeMarkup = ''
   page = 0
   group = ''
   term = ''
@@ -388,6 +392,7 @@ export class Board {
     public getWorld: () => Simulation,
     public visit: (key: string) => void,
     public standby = false,
+    private saveChanges?: () => boolean,
   ) {
     el.className = 'cuBoard'
     el.hidden = true
@@ -422,6 +427,18 @@ export class Board {
     }
     if (cmd.startsWith('tab')) {
       this.show(+cmd.slice(3))
+      return
+    }
+    if (cmd === 'life-open' || cmd === 'life-journal') {
+      this.show(cmd === 'life-open' ? 11 : 10)
+      return
+    }
+    if (cmd.startsWith('life-')) {
+      if (this.tab !== 11) return
+      const target = this.life.action(w, cmd, this.standby ? undefined : this.saveChanges)
+      this.draw()
+      if (target === 'top') this.el.querySelector('.bScroll')!.scrollTop = 0
+      else if (target) this.el.querySelector(target)?.scrollIntoView?.({ block: 'nearest' })
       return
     }
     if (cmd.startsWith('sky')) w.supply.setWeather(w, +cmd.slice(3) - 1)
@@ -473,6 +490,8 @@ export class Board {
     this.el.hidden = false
     this.group = this.term = ''
     this.tab = tab
+    this.lifeMarkup = ''
+    if (tab === 11) this.life.show(this.getWorld(), this.resident)
     this.page = 0
     const list = tab > 0 && tab < 6
     this.el.innerHTML =
@@ -501,7 +520,12 @@ export class Board {
       }
     this.draw()
     this.el.querySelector<HTMLButtonElement>('.bClose')?.setAttribute('aria-label', '关闭看板')
-    this.el.querySelector('nav .on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    const strip = this.el.querySelector('nav')!
+    const active = strip.querySelector<HTMLElement>('.on')
+    if (active && strip.scrollWidth > strip.clientWidth) {
+      const { left, width } = active.getBoundingClientRect()
+      strip.scrollLeft += left - strip.getBoundingClientRect().left - (strip.clientWidth - width) / 2
+    }
   }
   tick(now: number) {
     if (this.open && now - this.last > 1250 && !this.el.querySelector('button:active')) {
@@ -521,6 +545,13 @@ export class Board {
       clock(w.minutes)
     let html = ''
     if (tab === 0) html = overview(w)
+    else if (tab === 11) {
+      html = this.life.render(w, this.standby || !this.saveChanges)
+      this.resident = this.life.id
+      // Keep keyboard focus and the housing list intact while the board clock ticks.
+      if (this.lifeMarkup === html) return
+      this.lifeMarkup = html
+    }
     else if (tab === 10) html = socialPage(w, this.resident)
     else if (tab === 9) html = balance(w)
     else if (tab === 8) html = breakfastBoard(w)
@@ -627,6 +658,7 @@ export class Board {
     if (tab === 10) {
       const id = body.querySelector<HTMLElement>('.scJournal')?.dataset.resident
       this.resident = id === undefined ? undefined : Number(id)
+      body.querySelector('.scPortrait')?.insertAdjacentHTML('beforeend', btn('life-open', icon('family', 16) + '家庭人生'))
     }
     body.querySelectorAll(scrollable).forEach((e, i) => {
       if (offsets[i]) e.scrollLeft = offsets[i]

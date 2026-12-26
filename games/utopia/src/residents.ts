@@ -7,6 +7,7 @@ import * as T from 'three'
 import { Kit, custom, cream, ink, iron } from './kit.ts'
 import { sin, cos, pi, rand } from './math.ts'
 import type { Person } from './simulation.ts'
+import { asleep, cushionTop, headRatio, homeToy, schoolBag, stature } from './childhood.ts'
 
 const coat = custom(
   new T.LatheGeometry(
@@ -43,7 +44,9 @@ const shade = custom(
     16,
   ),
 )
-const scale = new T.Vector3()
+const scale = new T.Vector3(),
+  frame = new T.Matrix4(),
+  translate = new T.Matrix4()
 const shell = 0xfaf2d9,
   pupil = 0x282330,
   charcoal = 0x29344a
@@ -56,6 +59,7 @@ function outfit(p: Person) {
   const r = rand((p.id + 1) * 614657)
   const choose = (colors: number[]) => colors[Math.floor(r() * colors.length)]
   return {
+    senior: p.age > 58,
     height: 0.923 + r() * 0.115,
     skin: choose(skins),
     hair: p.age > 58 && r() < 0.64 ? 0x827c79 : choose(hairs),
@@ -69,8 +73,12 @@ function outfit(p: Person) {
   }
 }
 function head(k: Kit, p: Person, look: ReturnType<typeof outfit>, y: number, time: number) {
-  const { style, skin, hair, glasses, accent } = look
-  const blink = (time + p.id * 0.421) % (3.4 + (p.id % 6) * 0.34) < 0.113
+  const { skin, hair } = look
+  const school = p.age >= 6 && p.age < 12 && !p.visit
+  const style = school ? 3 : p.age < 6 ? 2 : look.style
+  const accent = school ? 0xffcd4d : look.accent
+  const glasses = p.age >= 6 && look.glasses && !asleep(p.visit)
+  const blink = asleep(p.visit) || (time + p.id * 0.421) % (3.4 + (p.id % 6) * 0.34) < 0.113
   k.add(face, 0.024, y, 0, 0.338, 0.362, 0.37, skin, 12)
   // Sculpt the hairline independently of the face to keep the eyebrows clear.
   k.add(cap, -0.006, y + 0.047, 0, 0.391, 0.346, 0.414, hair, 0, 0, 0, 0.075)
@@ -144,45 +152,49 @@ function umbrella(k: Kit, x: number, y: number, z: number, c: number, close: boo
 }
 export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, time: number,hands?:CafeHands) {
   let look = looks.get(p.id)
-  if (!look) {
+  if (!look || look.senior !== (p.age > 58)) {
     look = outfit(p)
     looks.set(p.id, look)
   }
-  const { skin, hair, height, accent, pants, jacket, bag, shoes } = look
+  const { skin, hair, accent, pants, jacket, bag, shoes } = look
+  const young = p.age < 18, school = p.age >= 6 && p.age < 12
+  const growth = stature(p.age), height = look.height * growth
+  const asleepNow = asleep(p.visit)
   const seated = p.visit?.seated,
     working = p.visit?.employee && p.visit.still
   const cloth = p.clothes,
     near = distance2 < 17 * 17,
     wet = rain && p.id % 5 !== 0
-  const phase = p.walk * 1.36,
+  const phase = p.walk * 1.36 / Math.max(0.65, growth),
     moving = p.speed > 0.01,
     sw = moving ? sin(phase) : 0
-  // The top of each cushion supports the underside of the thighs. Shoes
-  // remain on the floor for both tall and short residents.
-  const room = p.visit?.l.kind
-  const cushion = room === 'villa' || room === 'flats' ? (p.visit?.seat === 0 ? 0.48 : 0.555)
-    : room === 'clinic' ? 0.48 : 0.452
-  const baseY = seated ? cushion - (0.39 - 0.057) * height : p.y
+  // Anchor the hips on the cushion. A child's legs can hang over the
+  // edge without stretching the shin to the floor.
+  const baseY = seated ? cushionTop(p.visit!) - (0.39 - 0.057) * height : p.y
   k.at(p.x + p.ox, baseY, p.z + p.oz, p.a)
-  if (p.visit?.phase === '就寝休息' && p.visit.still) {
+  if (asleepNow && p.visit) {
     // Rest the heels on the duvet, inclining the back towards the pillows.
     // A horizontal pose at head height leaves the legs floating in the air.
     const angle = p.a - p.visit.a,
-      feet = 0.51 * height,
-      duvet = 0.231 + 0.37 + 0.133 / 2
+      feet = 0.51 * height - (1 - growth) * 0.19,
+      duvet = p.y - 0.004 + 0.37 + 0.133 / 2
     k.at(p.x + feet * sin(angle), duvet + 0.058 * height, p.z + feet * cos(angle), angle - pi / 2)
       .grade(pi / 2 - 0.19)
   }
   k.base.scale(scale.set(height, height, height))
+  const ratio = headRatio(p.age)
   if (distance2 > 47 * 47) {
     k.box(0, 0.522, 0, 0.223, 0.345, 0.298, cloth)
-    k.ball(0.024, 0.823, 0, 0.343, 0.344, 0.362, skin, 12)
-    k.ball(-0.022, 0.928, 0, 0.387, 0.218, 0.389, hair)
-    k.box(0, 0.194, 0, 0.148 + Math.abs(sw) * 0.121, 0.383, 0.222, pants)
+    k.ball(0.024, 0.823, 0, 0.343 * ratio, 0.344 * ratio, 0.362 * ratio, skin, 12)
+    k.ball(-0.022, 0.928, 0, 0.387 * ratio, 0.218 * ratio, 0.389 * ratio, school ? 0xffcd4d : hair)
+    // Keep the distant silhouette above the seat. The sleeping pose already
+    // inherits its rotation from the bed frame.
+    if (seated) k.box(0.111, 0.39, 0, 0.336, 0.11, 0.222, pants)
+    else k.box(0, 0.194, 0, 0.148 + Math.abs(sw) * 0.121, 0.383, 0.222, pants)
     if (wet) umbrella(k, 0.15, 0.501, 0.16, cloth, false)
     return
   }
-  if (p.farm !== undefined) {
+  if (!young && p.farm !== undefined) {
     if (!wet) {
       k.cyl(0, 1.04, 0, 0.67, 0.034, 0xecc074)
       k.add('cone', 0, 1.127, 0, 0.51, 0.174, 0.51, 0xd09a4f)
@@ -197,16 +209,39 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     y = 0.825 + bob
   k.add(coat, 0, 0.526 + bob, 0, 0.252, 0.34, 0.331, cloth)
   k.cyl(0.012, 0.696 + bob, 0, 0.124, 0.122, skin, 12)
+  if (young) {
+    frame.copy(k.base)
+    k.base.multiply(translate.makeTranslation(0, y, 0))
+    k.base.scale(scale.set(ratio, ratio, ratio))
+    k.base.multiply(translate.makeTranslation(0, -y, 0))
+  }
   if (near) head(k, p, look, y, time)
   else {
     k.ball(0.022, y, 0, 0.338, 0.362, 0.37, skin, 12)
     k.ball(-0.016, y + 0.103, 0, 0.405, 0.215, 0.405, hair)
     k.ball(-0.106, y + 0.017, 0, 0.223, 0.292, 0.377, hair)
-    if (look.style === 3) k.ball(0.074, y + 0.124, 0, 0.431, 0.148, 0.428, accent)
+    if (look.style === 3 || (school && !p.visit))
+      k.ball(0.074, y + 0.124, 0, 0.431, 0.148, 0.428, school ? 0xffcd4d : accent)
     if ([1, 4, 6].includes(look.style)) k.ball(-0.143, y + 0.15, 0, 0.192, 0.174, 0.166, hair)
     for (const s of [-1, 1]) k.ball(0.179, y - 0.009, 0.069 * s, 0.021, 0.043, 0.031, pupil)
   }
-  if (near) {
+  if (young) {
+    k.base.copy(frame)
+    if (p.age < 6) {
+      k.add('round', 0.094, 0.482 + bob, 0, 0.082, 0.223, 0.246, 0x448a96)
+      for (const s of [-1, 1]) {
+        k.rod(0.124, 0.558 + bob, s * 0.074, 0.011, 0.662 + bob, s * 0.115, 0.041, 0x448a96)
+        k.ball(0.128, 0.562 + bob, s * 0.073, 0.026, 0.031, 0.031, 0xffd669)
+      }
+    } else {
+      k.add('round', 0.109, 0.536 + bob, 0, 0.032, 0.274, 0.087, shell)
+      k.cyl(0, 0.658 + bob, 0, 0.198, 0.05, school ? 0xdf5b46 : charcoal)
+      k.box(0.12, 0.562 + bob, 0.062, 0.022, 0.043, 0.049, school ? shell : accent)
+      if (near) k.box(0.135, 0.575 + bob, 0.062, 0.012, 0.009, 0.045, school ? 0x367196 : shell)
+    }
+    if (!p.visit && p.age >= 6) schoolBag(k, school, near, accent, bob)
+    if (seated && p.visit) homeToy(k, p.age, p.visit.phase, time, bob)
+  } else if (near) {
     k.cyl(0.009, 0.682 + bob, 0, 0.158, 0.045, jacket === 0 ? accent : shell)
     if (jacket === 0) {
       k.add('disc', 0.012, 0.642 + bob, 0, 0.253, 0.063, 0.336, accent)
@@ -231,11 +266,11 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     }
     k.add('c', 0, 0.368 + bob, 0, 0.222, 0.041, 0.291, jacket === 2 ? accent : cloth)
   }
-  if (p.visit?.employee) {
+  if (!young && p.visit?.employee) {
     k.add('round', 0.116, 0.508, 0.001, 0.042, 0.318, 0.265, p.visit.l.kind === 'clinic' ? cream : 0x20756d)
     k.box(0.148, 0.572, 0.059, 0.018, 0.04, 0.078, 0xffd898)
   }
-  if (!p.visit && (bag === 0 || bag === 1)) {
+  if (!young && !p.visit && (bag === 0 || bag === 1)) {
     k.add('round', -0.146, 0.517 + bob, 0, 0.145, 0.278, 0.241, accent)
     if (near) {
       k.add('round', -0.221, 0.475 + bob, 0, 0.037, 0.117, 0.19, jacket === 4 ? charcoal : accent)
@@ -249,8 +284,8 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     const swing = s * sw,
       lift = moving ? Math.max(0, cos(phase) * s) : 0
     const z = 0.073 * s,
-      foot = seated ? 0.25 : swing * 0.136,
-      ankle = seated ? 0.078 + (p.y - baseY) / height : 0.078 + 0.076 * lift,
+      foot = seated ? 0.25 + (young ? 0.023 * sin(2.7 * time + p.id + s) : 0) : swing * 0.136,
+      ankle = seated ? 0.078 + (young ? Math.max(0, p.y - baseY) : p.y - baseY) / height : 0.078 + 0.076 * lift,
       knee = seated ? 0.222 : foot * 0.46 + 0.053 * lift + 0.006,
       kneeH = seated ? 0.386 : 0.239 + lift * 0.028
     // Articulated knees, heel lift, a separate sole and a cuff.
@@ -265,11 +300,11 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
       k.box(foot + 0.092, ankle + 0.011, z, 0.013, 0.01, 0.061, shell)
     }
     if(hands) {cafeArm(k,hands,s,skin,cloth); continue}
-    if (!moving && !wet && !p.visit && hobbyHands(k, p, s, bob, time, cloth, skin, near)) continue
+    if (!young && !moving && !wet && !p.visit && hobbyHands(k, p, s, bob, time, cloth, skin, near)) continue
     const hold = wet && s === 1,
       armZ = s * 0.181,
       elbow = working || seated ? 0.076 : hold ? 0.037 : -0.066 * swing - 0.017,
-      hand = working || seated ? 0.228 + 0.036 * sin(time * 3 + s) : hold ? 0.166 : -swing * 0.131 + 0.025,
+      hand = young && seated ? 0.202 + 0.016 * sin(time * 2 + s) : working || seated ? 0.228 + 0.036 * sin(time * 3 + s) : hold ? 0.166 : -swing * 0.131 + 0.025,
       handY =
         (working
           ? 0.58 + 0.066 * sin(time * 4 + s)

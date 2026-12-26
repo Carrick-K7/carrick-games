@@ -1,0 +1,457 @@
+/* Keep the last board tabs reachable when the route strip is shown. */
+.cuBoard .bPanel nav {
+  gap: clamp(7px, .85vw, 14px);
+}
+@media (max-width: 1250px) {
+  .cuBoard .bRoutes {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0,1fr));
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .cuBoard .bRoutes button {
+    background: #e1f3e9;
+    color: #125d57;
+    font-size: 13px;
+    gap: 5px;
+  }
+}
+@media (max-width: 500px) {
+  .cuBoard .bRoutes {
+    grid-template-columns: repeat(2, minmax(0,1fr));
+  }
+}
+#panel.explore .lifeEntry {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+}
+#panel.data .lifeEntry button {
+  padding-inline: 3px;
+}
+@media (max-width: 370px) {
+  #panel.data .lifeEntry svg {
+    display: none;
+  }
+}
+#rideLinks .scInline + .scInline {
+  margin-top: 6px;
+}
+
+.lifePage {
+  --bay: #18695b;
+  --light: #9ae1c6;
+  color: #173e44;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.lifePage[data-season='1'] {
+  --bay: #1a6b81;
+  --light: #8cdcdf;
+}
+.lifePage[data-season='2'] {
+  --bay: #8d543e;
+  --light: #ffd39b;
+}
+.lifePage[data-season='3'] {
+  --bay: #415e86;
+  --light: #c7e1ff;
+}
+.lifePage button {
+  font-size: 14px;
+  gap: 6px;
+}
+.lifePage .lifePrimary,
+.lifePage .lifeSoft,
+.lifePage .lifeMeet {
+  min-height: 38px;
+  padding: 6px 13px;
+  border-radius: 11px;
+  white-space: nowrap;
+  font-weight: 600;
+  background: #13786e;
+  color: white;
+}
+.lifePage .lifeSoft {
+  background: #e1f1eb;
+  color: #165c55;
+}
+.lifePage .lifePrimary:hover {
+  background: #125f58;
+}
+.lifePage .lifeSoft:hover {
+  background: #cce8dd;
+}
+.lifePage .lifeLink {
+  color: #107268;
+  min-height: 30px;
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.lifeCalendar, .lifeCalendar b, .lifeControls, .lifePair, .lifeIntro,
+.lifeXp, .lifeKin, .lifeChoice {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.lifeCalendar {
+  margin: 0 0 14px;
+}
+.lifeCalendar b {
+  font-size: 18px;
+  color: var(--bay);
+  margin-right: 6px;
+  white-space: nowrap;
+}
+#lifeStatus {
+  flex: 1;
+  color: #47676b;
+  font-size: 13px;
+}
+.lifeGrid {
+  display: grid;
+  grid-template-columns: minmax(0,1.42fr) minmax(0,.92fr) minmax(0,1fr);
+  gap: 14px;
+}
+.lifePage h3 {
+  justify-content: flex-start;
+  gap: 7px;
+}
+.lifePage h3 > svg {
+  color: #13786e;
+}
+.lifePage h3 > :is(small,button):last-child {
+  margin-left: auto;
+}
+.lifePage .lifeScene {
+  position: relative;
+  padding: 15px 17px;
+  color: white;
+  background:
+    radial-gradient(ellipse 58% 42% at 104% 73%, #fff6c40c 58%, transparent 59%),
+    radial-gradient(ellipse 63% 47% at 3% 80%, #072d321c 59%, transparent 60%),
+    linear-gradient(140deg,#103d48,var(--bay));
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+.lifeControls {
+  gap: 3px;
+}
+.lifeControls button {
+  padding: 4px 6px;
+  font-size: 13px;
+  min-width: 33px;
+}
+.lifeControls button:last-child {
+  margin-left: auto;
+  color: #fcdfa2;
+}
+.lifeControls button:hover,
+.lifePair button:hover {
+  background: #ffffff19;
+}
+.lifePair {
+  justify-content: space-evenly;
+  gap: 1px;
+}
+.lifePair .lifePerson {
+  flex-direction: column;
+  flex: 1;
+  padding: 5px 0;
+  gap: 4px;
+}
+.lifeAvatar {
+  width: clamp(60px,5.5vw,81px);
+  flex: none;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #ffffff2e;
+}
+.lifePerson.primary .lifeAvatar {
+  box-shadow: 0 0 0 3px #ffe1a4;
+}
+.lifePerson strong {
+  font-size: 19px;
+  margin-top: 3px;
+  letter-spacing: 1px;
+}
+.lifePage .lifePerson small {
+  color: #e3f2ec;
+  font-size: 13px;
+}
+.lifePerson span {
+  font-size: 12px;
+  color: #ffdfa4;
+}
+.lifeBond {
+  display: grid;
+  justify-items: center;
+  min-width: 44px;
+  gap: 4px;
+  color: #ffdda0;
+  font-size: 13px;
+}
+.lifeProgress {
+  display: flex;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.lifeProgress li {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  position: relative;
+  gap: 6px;
+  font-size: 12px;
+  color: #d1e1dd;
+}
+.lifeProgress li::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffffff42;
+}
+.lifeProgress li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 7px);
+  width: calc(100% - 14px);
+  height: 2px;
+  background: #ffffff35;
+}
+.lifeProgress .passed::before,
+.lifeProgress li.passed::after {
+  background: var(--light);
+}
+.lifeProgress li[aria-current] {
+  color: #ffdfa4;
+  font-weight: 650;
+}
+.lifeProgress li[aria-current]::before {
+  background: #ffdf9e;
+  box-shadow: 0 0 0 4px #ffdf9e27;
+}
+.lifeIntro {
+  padding: 10px;
+  background: #082e3b56;
+  border-radius: 13px;
+  color: #f4f9f3;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.lifeIntro span {
+  flex: 1;
+}
+.lifePage .lifeMeet {
+  background: #ffdfa3;
+  color: #163e41;
+}
+.lifePage .lifeMeet:hover {
+  background: #ffefca;
+}
+.lifeCareer, .lifeHome {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.lifeCareer strong {
+  font-size: 23px;
+}
+.lifeXp {
+  justify-content: space-between;
+  margin-top: 18px;
+}
+.lifeCareer progress {
+  width: 100%;
+  height: 10px;
+  margin: 9px 0 20px;
+  appearance: none;
+  border: none;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #e1efeb;
+  accent-color: #238b77;
+}
+.lifeCareer progress::-webkit-progress-bar {
+  background: #e1efeb;
+}
+.lifeCareer progress::-webkit-progress-value {
+  background: #238b77;
+}
+.lifeCareer .lifePrimary,
+.lifeHome > .lifeSoft {
+  margin-top: auto;
+}
+.lifeCareer > small {
+  margin-top: 9px;
+}
+.lifeHome > .lifeLink {
+  margin-bottom: 12px;
+}
+.lifeModel {
+  display: block;
+  position: relative;
+  width: 73px;
+  height: 72px;
+  flex: none;
+  background: #edf5ef;
+  border-radius: 15px;
+}
+.lifeRelatives {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 14px;
+}
+.lifeRelatives .lifeKin {
+  background: #f2f6f2;
+  gap: 10px;
+  padding: 7px;
+  text-align: left;
+}
+.lifeKin:hover {
+  background: #e9f2ea;
+}
+.lifeKin .lifeAvatar {
+  width: 40px;
+}
+.lifeKin span {
+  flex: 1;
+}
+.lifePage small {
+  display: block;
+  font-size: 12px;
+  font-weight: 450;
+  color: #4c6b6c;
+}
+#lifeHomes {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 6px 20px;
+}
+.lifeHomeHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  grid-column: 1/-1;
+}
+.lifeChoice {
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid #dfebe6;
+}
+.lifeChoice .lifePrimary {
+  min-height: 34px;
+  padding: 4px 9px;
+}
+#lifeEvents {
+  grid-column: 1/-1;
+}
+#lifeEvents ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 4px 18px;
+}
+#lifeEvents li {
+  display: grid;
+  grid-template-columns: 18px auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding-block: 9px;
+  border-top: 1px solid #e4efea;
+  overflow-wrap: anywhere;
+}
+#lifeEvents li svg {
+  color: #13786e;
+}
+#lifeEvents time {
+  color: #506a70;
+  font-size: 12px;
+}
+#lifeEvents .lifeSoft {
+  margin-top: 12px;
+}
+@media (max-width: 1090px) {
+  .lifeGrid {
+    grid-template-columns: minmax(0,1.15fr) minmax(0,1fr);
+  }
+  .lifePage .lifeScene {
+    grid-row: span 2;
+  }
+  #lifeEvents ol, #lifeHomes {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 800px) {
+  .lifeCalendar {
+    flex-wrap: wrap;
+  }
+  .lifeCalendar b {
+    margin-right: auto;
+  }
+  #lifeStatus {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 710px) {
+  .lifeGrid {
+    grid-template-columns: 100%;
+    gap: 10px;
+  }
+  .lifePage .lifeScene {
+    grid-row: auto;
+    padding: 11px;
+    gap: 10px;
+  }
+  .lifeCalendar {
+    margin-bottom: 10px;
+    gap: 5px;
+  }
+  .lifeCalendar b {
+    font-size: 16px;
+    gap: 5px;
+  }
+  .lifePage .lifePrimary, .lifePage .lifeSoft, .lifePage .lifeMeet {
+    padding-inline: 10px;
+  }
+  .lifePerson strong {
+    font-size: 17px;
+  }
+  .lifeIntro {
+    flex-wrap: wrap;
+  }
+  .lifeIntro span {
+    min-width: 145px;
+  }
+  #lifeEvents li {
+    grid-template-columns: 18px 1fr auto;
+    gap: 3px 8px;
+  }
+  #lifeEvents span {
+    grid-column: 2;
+  }
+  #lifeEvents li button {
+    grid-column: 3;
+    grid-row: 1/3;
+  }
+}
+@media (max-width: 350px) {
+  .lifePage .lifeMeet svg,
+  #panel.explore .row button svg {
+    display: none;
+  }
+  .lifeIntro span {
+    min-width: 124px;
+  }
+}
