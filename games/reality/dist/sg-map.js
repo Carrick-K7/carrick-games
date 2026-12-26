@@ -21,7 +21,7 @@ const text=(tag,s,cls='')=>{let e=document.createElement(tag);e.className=cls;e.
 const button=(s,fn,cls='')=>{let e=text('button',s,cls);e.onclick=fn;return e}
 const full={x:1650,z:1220,span:58000},center={...full}
 const stopCounts=new Map(),stopServices=new Map()
-const norm=s=>s.toLowerCase().replace(/[\s.,·\-'/]/g,'')
+const norm=s=>s.toLowerCase().replace(/[\s.,·#\-'/]/g,'')
 const priority=['95','179','123','199','36','96','151','10','14','97','50','7','30','858']
 const hints={95:'NUS · 国大',179:'NTU · 南大',123:'Sentosa · 圣淘沙',199:'NTU · 南大',36:'樟宜机场',96:'NUS · 国大'}
 let atlas,groups,callbacks,tab='places',route=null,pin=null,hits=[],drag,mapView,pick=0
@@ -356,7 +356,7 @@ function locate(t,zoom=true){
  }
  redraw()
 }
-function go(t){if(callbacks.travel(t)!==false){cancelGuide();panel.close()}else $('pin').replaceChildren(text('span','附近没有可到达的陆地，请重新选点'))}
+function go(t){if(callbacks.travel(t)!==false){cancelGuide();panel.close()}else $('pin').replaceChildren(text('span',t.site?'该建筑外尚无可确认的步行落点':t.road!=null?'该路段当前没有开放的行车落点':'附近没有可到达的陆地，请重新选点'))}
 function reset(){pending++;pin=null;$('pin').hidden=true;Object.assign(center,full);redraw()}
 export function kerbServices(id){
  const k=kerb(id)
@@ -671,6 +671,13 @@ function renderList(){
  }
  function more(start=0){
   for(let t of list.slice(start,start+85)){
+   if(t.site){
+    // Only resolve the visible page. Keep the source POI for sorting, and
+    // use the same reachable kerb for the map pin and route planner.
+    const point=streetArrival(t)
+    if(!point)continue
+    t={...t,...point,sub:t.sub+' · '+point.entrance}
+   }
    if(t.line){
     const r=text('div','','row'),a=button('',()=>{let trip=busTrip(t.line);if(trip)routeDetails(trip)})
     const desc=text('span',t.name);desc.append(text('small',t.sub));a.append(text('em',t.line[0]),desc);r.append(a);rows.append(r)
@@ -680,7 +687,7 @@ function renderList(){
   if(start+85<list.length){let next=button('显示更多',()=>{next.remove();more(start+85)});rows.append(next)}
  }
  more();rows.scrollTop=0
- if(!list.length)rows.append(text('p','未找到匹配项，试试英文路名或公交编号。','note'))
+ if(!list.length||!rows.querySelector('.row,button'))rows.append(text('p','未找到匹配项，试试英文路名或公交编号。','note'))
  redraw()
 }
 function switchTab(t){
@@ -709,6 +716,8 @@ export function openAtlas(t='places',trip=null){
  }
 }
 export function preferences(){show(true)}
+import {streetLabel} from './sg-property.js'
+import {streetArrival} from './sg-arrival.js'
 export function setupMap(api){
  callbacks=api;atlas=overview()
  guideHint=button('',()=>openAtlas(),'chip')
@@ -735,11 +744,15 @@ export function setupMap(api){
   const local=terminal(id)?.title||(id==='74009'?'淡滨尼北巴士转换站':'')
   return index({...s,...kerb(id)?.wait,sub:(local?local+' · ':'')+(depot(id)?'仅调度 · 参看线路上车点 · ':id==='07551'?'福禄寿大厦 · ':id==='27211'?'李伟南图书馆 · NTU · ':'')+s.street+' · '+id+'　'+[...stopCounts.get(id)||[]].join(' / ')})
  })
- const poi=db.places.map(([name,zh,cat,x,z])=>index({name,zh,x,z,sub:(zh?name+' · ':'')+cat.replaceAll('_',' ')}))
+ const poi=db.places.map(p=>{
+  const [name,zh,cat,x,z]=p,site=p.site
+  const address=site?streetLabel(db,site):''
+  return index({name,zh,x,z,site,address,sub:(zh?name+' · ':'')+(address?address+' · ':'')+cat.replaceAll('_',' ')})
+ })
  for(let [code,name,zh,x,z]of stations)poi.unshift(index({name:code+' · '+name,zh,x,z,sub:code+'  '+name+'  '+zh+'站'}))
  for(let [id,w]of db.roadIndex){
   const a=w[5],i=2*Math.floor(a.length/4)
-  poi.push(index({name:db.names[id],x:a[i],z:a[i+1],sub:'道路'}))
+  poi.push(index({name:db.names[id],x:a[i],z:a[i+1],road:w[8],sub:'道路'}))
  }
  for(let [name,sub,x,z]of db.zones){
   const district=db.areas?.at(x,z)

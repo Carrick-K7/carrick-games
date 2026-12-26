@@ -16,3 +16,12 @@ OSM 数据 © OpenStreetMap contributors，ODbL 1.0。HDB、URA、NEA 数据采�
 ```sh
 python3 qa/sg-addresses.py /path/to/sg-261216.osm.pbf /path/to/blocks-hdb.csv /tmp/sg-address-review
 ```
+
+## 2026 年 12 月 27 日复核
+
+在游戏目录运行 `node check-sg-fronts.mjs`。网页路径由 `tests/sg-frontage.spec.ts` 核对。
+
+- 路侧布置以外墙方向、路名、门点、楼号及行车净空选择。若墙外整条通道已被其他楼栋占据，重新选面。初检 58 处店屋的共用墙被当作外墙。保留建筑轮廓，调整后可沿 2,677 段有足够净宽的保护建筑连廊行走。按 18 厘米的实际玩家步长检查，不计入缺少适用外墙或需要绕至其他街面的建筑。
+- [URA 店屋构造](https://www.ura.gov.sg/conservation/conservation-resources/understanding-the-shophouse/)作为檐口、窗扇、柱廊和地砖的建筑参考。73 面合并外墙在屋内 1.6 米、3.2 米或 0.55 米处与保护地块相交，沿相邻投影间距分段。测不到分界时不猜测新的地块。9,637 栋有住宅用途的组屋和 820 栋停车楼进入临街面检查。街段色带按楼龄模拟，明确楼色优先。侧面百叶间不代表经过现场复核的垃圾房。
+- 检查 11,572 个营业点与熟食中心。1,156 处到地图入口，1,482 处到店面外，8,818 处到同栋建筑外侧，5 处使用中心点。另有 111 处没有安全的步行落点，搜索列表不提供直达。与门点的物理关系、招牌在店铺投影范围内、步行可往返和实际营业是不同的判断。1,483 块招牌按同址同侧的临街点投影，偏移小于 54 厘米。标明楼上或地下、远离墙面、在转角另一侧、名称重叠的位置不安排店招。现实招牌的精确安装位置仍待逐店核对。
+- 检查 Orchard Road、East Coast Parkway、Boon Lay Way、Nanyang Drive、Cross Street 和 Marina Coastal Expressway，验证车头、车身中心、车尾位于同一路段。以当前游戏时刻、车道限制、道路方向和所在桥面选择车辆位置。

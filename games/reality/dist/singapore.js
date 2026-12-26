@@ -28,6 +28,8 @@ import {pedestrianExit,nearParked} from './sg-garage-walk.js'
 import {observe,locateLot} from './parking.js'
 import {drawLots} from './lot-model.js'
 import {onGround} from './sg-hills.js'
+import {roadArrival} from './sg-arrival.js'
+import {routeOptions} from './sg-rights.js'
 import {walkStep} from './sg-walk.js'
 import {mountParking} from './parking-ui.js'
 import {localNow,midnight,minuteAt,hm,vehicle,departureState,timetable,selectedRun,nextRun,dateStr,methodLabel,runKey,prepareDispatch,punctuality} from './sg-dispatch.js'
@@ -111,7 +113,9 @@ function travel(t){
  if(roadside)t={...t,...roadside.wait,eye:roadside.wait.y??1.67,...(t.id==='27211'?{h:lwn[2]-PI/2,eye:1.82}:{})}
  if(t.id==='22009'&&Number.isInteger(t.gate))t={...t,...boardingPoint(t.gate)}
  if(t.id==='22009'&&t.alight&&!t.east){const [x,z]=world(52,uv(t.bay.x,t.bay.z)[1]);t={...t,x,z,eye:1.67,h:origin[2]+PI,concourse:true}}
- const q=parking(t.x,t.z)
+ if(t.site&&!t.entrance)return false
+ const q=t.road!=null?roadArrival(t,routeOptions({now:gameNow()})):parking(t.x,t.z)
+ if(t.road!=null&&!q)return false
  const ok=!!roadside||t.eye<0||dry(t.x,t.z)&&!inBlock(t.x,t.z)
  if(!t.slug&&(!q||q.d>500)&&!ok)return false
  stop()
@@ -124,6 +128,7 @@ function travel(t){
  }
  resetCam();save()
  if(ready&&restricted)toast('已到 95131 Police Pass Off　·　机场货运区限制通行',4900)
+ else if(ready&&t.site)toast((t.zh||t.name)+' · '+t.address+' · '+t.entrance,4800)
  else if(ready&&site)toast(t.stand&&!t.stand.arrival?t.stand.label+'　·　F 选择线路':'沿黄色引导带步行到上车位　·　5 查看线路')
  else if(ready&&roadside)toast(t.name+'　·　F 选择经停线路　·　1 出租车')
  else if(ready&&t.concourse)toast('沿地面指引到站台　·　F 搭乘　·　5 选择班次')
