@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
-import {AudioEngine} from '../dist/sound.js?v=2.15.0'
-import {cues} from '../dist/cues.js?v=2.15.0'
-import {kits,galleryItems,cycleCues} from '../dist/world.js?v=2.15.0'
-import {secondaries} from '../dist/loadout.js?v=2.15.0'
-import {cuesForLoad} from '../dist/handling.js?v=2.15.0'
-import {Round} from '../dist/sim.js?v=2.15.0'
+import {AudioEngine} from '../dist/sound.js?v=2.16.1'
+import {cues} from '../dist/cues.js?v=2.16.1'
+import {kits,galleryItems,cycleCues} from '../dist/world.js?v=2.16.1'
+import {secondaries} from '../dist/loadout.js?v=2.16.1'
+import {cuesForLoad} from '../dist/handling.js?v=2.16.1'
+import {Round} from '../dist/sim.js?v=2.16.1'
 const dir=new URL('../tools/stems/foley/',import.meta.url)
 const src=JSON.parse(readFileSync(new URL('sources.json',dir)))
 const credits=readFileSync(new URL('../dist/art/AUDIO-CREDITS.txt',import.meta.url),'utf8')
@@ -55,7 +55,7 @@ for(const id of galleryItems){
   compare(beats,trace);count++
  }
 }
-assert.equal(count,12);assert.equal(unique.size,88)
+assert.equal(count,19);assert.equal(unique.size,88)
 assert.equal(cuesForLoad.length,6);assert.equal(cycleCues.length,4)
 for(const key of ['switch','cancelHands','death','set','respawn','end']){
  const s=new AudioEngine({mute:true})

@@ -7,7 +7,7 @@
 #startup span{display:flex;align-items:center;gap:1.25em;margin-top:clamp(20px,3vh,36px);color:var(--paper);font-size:clamp(13px,1.08vw,20px);letter-spacing:.18em;text-shadow:0 2px 4px #06101d}
 #startup span::before{content:"";height:2px;width:22%;background:linear-gradient(90deg,#ffc1393d,#ffd167,#ffc1393d) 0 0/200% 100%;animation:load 1.3s linear infinite}
 @media(prefers-reduced-motion:reduce){#startup span::before{animation:none}}
-#keyart{background:url(art/lobby.webp?v=2.15.0) 68% 34%/cover no-repeat;transition:filter .32s}
+#keyart{background:url(art/lobby.webp?v=2.16.1) 68% 34%/cover no-repeat;transition:filter .32s}
 #shade{pointer-events:none;background:linear-gradient(180deg,#030f19cb,transparent 21%,transparent 70%,#020c14dc),linear-gradient(90deg,#07172262 0%,#07182338 35%,transparent 65%)}
 #embers{opacity:.8}
 header{height:var(--navHeight);top:0;gap:clamp(27px,3.15vw,68px);border-bottom:1px solid var(--hair)}
@@ -86,8 +86,8 @@ footer .build{color:#c2cfd3;font:700 clamp(14px,1.05vw,20px) Barlow,sans-serif;l
 .dialog .close{top:clamp(16px,2.12vw,44px);right:clamp(16px,2vw,44px)}
 .dialog .primary,.armory .primary{clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
 #notice{background:#081922ef;color:var(--paper);border-left:3px solid var(--signal)}
-#loading.compact{background-image:linear-gradient(90deg,#06131df2,#0d1d2887 47%,transparent 80%),url(art/lobby.webp?v=2.15.0)}
-#loading{background:linear-gradient(90deg,#06131df2,#0d1d2887 47%,transparent 80%),url(art/breakline.webp?v=2.15.0) 65% 40%/cover;align-items:start;gap:0;padding:var(--side)}
+#loading.compact{background-image:linear-gradient(90deg,#06131df2,#0d1d2887 47%,transparent 80%),url(art/lobby.webp?v=2.16.1)}
+#loading{background:linear-gradient(90deg,#06131df2,#0d1d2887 47%,transparent 80%),url(art/breakline.webp?v=2.16.1) 65% 40%/cover;align-items:start;gap:0;padding:var(--side)}
 #loading img{position:absolute;top:7vh;left:var(--side);width:clamp(170px,16vw,340px)}
 #loadingMeta{font-weight:650;color:var(--signal);font-size:clamp(16px,1.25vw,25px);letter-spacing:.05em}
 #loading b{font-size:clamp(42px,6vw,110px);letter-spacing:.07em}
@@ -298,91 +298,185 @@ footer .build{color:#c2cfd3;font:700 clamp(14px,1.05vw,20px) Barlow,sans-serif;l
 /* Rack and attachment sockets */
 #mobile [data-key=laser]{top:5%;left:calc(3% + var(--gap))}
 #mobile [data-key=laser][aria-pressed=true]{background:#133f2ebd;border-color:#98efa6;color:#b7ffca}
-.rack:has(.bench){grid-template-rows:auto minmax(0,1fr) auto auto;padding:clamp(10px,1.7vh,26px) clamp(12px,1.6vw,32px);background:radial-gradient(ellipse at 46% 40%,#778c97,#304957f9 61%,#152632fc)}
+#page.armory{--leave:clamp(6px,1.85vh,24px);top:calc(var(--navHeight) + var(--leave));height:calc(100% - var(--navHeight) - var(--footHeight) - var(--leave) * 2);gap:var(--leave)}
+.weaponPicker{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;min-width:0}
+.weaponTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;margin-bottom:.55vh}
+.weaponTabs button{font-weight:550;gap:.55em;background:#183144e6;color:#c3d1d8;font-size:clamp(12px,1.76vh,20px);height:clamp(30px,4.6vh,58px)}
+.weaponTabs b{font:700 1.1em/1 Barlow,sans-serif;color:var(--signal)}
+.weaponTabs [aria-pressed=true],.weaponTabs button:hover{background:#354954;color:#ffe0a1;box-shadow:inset 0 -2px #efb850}
+.weaponPicker.more:after{content:'';position:absolute;bottom:0;inset-inline:0;height:21px;background:linear-gradient(transparent,#09151ff2);pointer-events:none}
+.locker aside{scrollbar-color:#718896 #0f202b}
+.rack:has(.bench){grid-template-rows:auto minmax(0,1fr) auto auto;padding:clamp(9px,1.36vh,22px) clamp(10px,1.3vw,28px);background:radial-gradient(ellipse at 48% 36%,#91a6ad,#304959 58%,#0d1d29 97%);border:1px solid #b4d1df35}
+.rack:has(.bench) .plate>div:first-child{display:grid;grid-template-columns:auto 1fr;align-items:center;min-width:0}
+.rack:has(.bench) .eyebrow{grid-column:1/-1;font-size:clamp(12px,min(1.1vw,1.62vh),20px);letter-spacing:.06em}
+.rack:has(.bench) h2{line-height:1.22;margin:0 .55em 0 0;font-size:clamp(23px,min(2.75vw,4.7vh),58px);white-space:nowrap}
+.rack:has(.bench) .voiceCredit{line-height:1.5;color:#d4e3e9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rack:has(.bench) .ratings{flex:none}
+.rack:has(.bench) .ratings .bar{line-height:1.35;margin:.24em 0}
 .rack:has(.bench) .poses{gap:clamp(4px,.54vw,12px)}
-.rack:has(.bench) .poses button{padding-inline:clamp(7px,1.28vw,27px);height:clamp(30px,4.1vh,47px);font-size:clamp(12px,min(1.12vw,1.65vh),18px)}
-.bench{margin-top:clamp(8px,1.6vh,23px);border-top:1px solid #b1d2e940;min-width:0}
-.benchHead{display:flex;align-items:center;gap:1em;min-height:clamp(32px,4.8vh,61px);font-size:clamp(12px,min(1vw,1.59vh),19px);white-space:nowrap;color:#d3e2ea}
-.benchHead b{color:#fbca70;font-weight:600;font-variant-numeric:tabular-nums}
-.benchHead output{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;letter-spacing:.02em}
-.benchHead button{padding:.35em .05em;font-weight:600}
-.benchHead button:disabled{opacity:.45;pointer-events:none}
-.sockets{display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;gap:clamp(4px,.43vw,10px)}
-.sockets button{position:relative;display:grid;grid-template-rows:1fr auto;gap:2px;height:clamp(65px,9.55vh,127px);padding:1.24em 0 .38em;font-size:clamp(12px,min(1.09vw,1.74vh),19px);color:#e6eff3;background:linear-gradient(145deg,#132937c4,#081520e0);border:1px solid #b8cdd649}
-.sockets span,.sockets button:after{position:absolute;top:.34em;left:.62em;font-size:.84em;color:#a6bfcc}
-.sockets button:after{content:'+';left:auto;right:.4em;top:.17em;font-size:1.14em}
-.sockets svg{color:#c9dbe2;width:100%;height:100%;min-height:0;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round;fill:none}
-.sockets strong{font-weight:550;line-height:1.36}
-.sockets button:hover,.sockets button:focus-visible{border-color:#e6c478;background-color:#435566}
-.sockets [aria-pressed=true]{border-color:#eac06bb0;box-shadow:inset 0 -2px #f4bd50;background:linear-gradient(150deg,#635132df,#262b2bed 86%);color:#ffe4ab}
-.sockets [aria-pressed=true] :is(svg,span){color:#ffdb90}
-.sockets button[aria-pressed=true]:after{content:'✓';color:#ffd37a}
+.rack:has(.bench) .poses button{padding-inline:clamp(7px,1.28vw,27px);height:clamp(30px,4vh,45px);font-size:clamp(12px,min(1.12vw,1.65vh),18px)}
+.rack:has(.bench) .stage:before,.rack:has(.bench) .stage:after{content:'';position:absolute;top:50%;width:clamp(12px,1.25vw,24px);height:1px;background:#d7e9ee54;pointer-events:none}
+.rack:has(.bench) .stage:after{right:0}
+.rack:has(.bench) .stage:has(+.poses [aria-pressed=true]):before,.rack:has(.bench) .stage:has(+.poses [aria-pressed=true]):after{display:none}
+.bench{container-type:inline-size;min-width:0;margin-top:clamp(7px,1.35vh,19px);border-top:1px solid #c5e4ef4d;font-size:clamp(12px,min(1.04vw,1.72vh),19px);font-variant-numeric:tabular-nums;color:#e3edf1}
+.bench button:focus-visible{outline-offset:-2px}
+.benchHead,.builds{display:flex;align-items:center}
+.benchHead{min-height:clamp(35px,5.15vh,63px);gap:1em;font-size:.96em;white-space:nowrap}
+.benchHead b{color:#ffd482;font-weight:650;letter-spacing:.05em}
+.benchHead output{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.builds{gap:3px}
+.builds button{padding:.42em .72em;font-size:1em;font-weight:550;background:#bcdfed13;color:#ecf2f4}
+.builds button:is(:hover,[aria-pressed=true]){color:#ffdc8b;background:#e5b45435}
+.builds button:disabled{opacity:.42;pointer-events:none}
+.slotBar,.partRail{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
+.sockets{display:contents}
+.slotBar button,.partRail button{position:relative;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);justify-items:start;grid-template-rows:1fr 1fr;text-align:left;line-height:1.2;column-gap:.6em;row-gap:.2em;padding:.45em .7em;color:#e8f0f3}
+.slotBar button{height:clamp(51px,7.1vh,94px);border:1px solid #a6c5d13b;background:#0b1a24c7}
+.slotBar svg,.partRail svg{grid-row:1/-1;fill:none;stroke:currentColor;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round;color:#bed1da;width:2.65em;height:1.9em;pointer-events:none}
+.slotBar span{align-self:end;font-size:.88em;color:#b1c6d0}
+.slotBar strong{align-self:start;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.slotBar button[aria-pressed=false]:not([data-mod="1"]) strong{color:#becfd7;font-weight:500}
+.slotBar [aria-pressed=true] :is(svg,strong){color:#ffda89}
+.slotBar [aria-pressed=true]:after{content:"";position:absolute;right:.55em;top:.56em;width:.42em;height:.42em;background:#ffca65;transform:rotate(45deg)}
+.slotBar [aria-expanded=true]{border-color:#efc06b;background:linear-gradient(120deg,#83673772,#10212ed1);box-shadow:inset 0 -2px #ffca63}
+.slotBar [aria-expanded=true] span{color:#fff}
+.partRail{margin-top:4px;gap:1px;background:#a0bfd132}
+.partRail button{height:clamp(47px,6.55vh,80px);background:#142a38;grid-template-columns:auto auto;justify-content:center;column-gap:.35em;row-gap:.22em;padding:.4em .25em}
+.partRail svg{width:2.35em;height:1.6em;stroke-width:1.3}
+.partRail circle{stroke:none}
+.partRail span{align-self:end;font-weight:600}
+.partRail small{align-self:start;font-size:.85em;color:#9ce5c9}
+.partRail small:before{content:attr(data-gain)}
+.partRail small[data-extra]:after{content:attr(data-extra);margin-left:.67em}
+.partRail small[data-extra*="瞄速 −"]:after,.partRail small[data-extra*="换弹 +"]:after,.partRail small[data-gain*="瞄速 −"]{color:#ffa980}
+.partRail :is([data-sight="0"],[data-sight="128"],[data-part="empty"]) small{color:#becfd7}
+.partRail [aria-pressed=true]{background:linear-gradient(110deg,#5b4b30,#302f2b);box-shadow:inset 0 -2px #ffc85e}
+.partRail [aria-pressed=true] :is(span,svg){color:#ffda89}
+.slotBar button:is(:hover,:focus-visible),.partRail button:is(:hover,:focus-visible){outline:1px solid #ffd888aa;outline-offset:-1px;color:white;background-color:#305061}
+@container (max-width:795px){
+ .benchHead{gap:.68em;font-size:12px}
+ .builds button{padding-inline:.58em}
+ .slotBar button{column-gap:.45em;padding-inline:.55em}
+ .slotBar svg{width:2.35em}
+ .partRail:not(.sightRail) svg{width:2.2em}
+}
+@container (max-width:685px){
+ .slotBar button,.partRail button{grid-template-columns:minmax(0,1fr);justify-items:center;padding-inline:2px;justify-content:center}
+ .slotBar svg,.partRail svg{display:none}
+ .benchHead,.slotBar,.partRail{font-size:11px}
+ .builds button{padding-inline:.48em}
+ .slotBar strong{font-size:1em}
+ .benchHead{gap:.45em}
+}
+@container (max-width:531px){
+ .slotBar,.partRail{gap:2px}
+ .slotBar button[aria-pressed=true]:after{width:.31em;height:.31em;right:.32em;top:.46em}
+ .partRail small[data-extra]:after{margin-left:.35em}
+ .partRail:not(.sightRail) small{font-size:9px}
+}
+@container (max-width:450px){
+ .benchHead{display:grid;grid-template-columns:1fr auto;gap:0 .6em;padding:.2em 0}
+ .benchHead output{grid-column:1/-1;grid-row:2;line-height:1.92}
+ .builds button{padding:.55em .76em;min-height:32px}
+ .partRail{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .partRail:is(.sightRail,:has(>:last-child:nth-child(3))){grid-template-columns:repeat(3,minmax(0,1fr))}
+ .partRail.sightRail:has(>:last-child:nth-child(5)) button:first-child{grid-row:span 2;height:auto}
+ .partRail.sightRail:has(>:last-child:nth-child(5)) button:first-child svg{display:block;grid-row:1;height:1.75em;align-self:end}
+ .partRail.sightRail:has(>:last-child:nth-child(5)) button:first-child small{display:none}
+ .partRail.sightRail:has(>:last-child:nth-child(5)) button:first-child span{align-self:start}
+ .slotBar button,.partRail button{height:43px;row-gap:.19em;padding-block:.36em}
+ .slotBar button{font-size:10px}
+ .slotBar span{font-size:1em}
+ .partRail button{padding-inline:0}
+ .partRail small,.partRail:not(.sightRail) small{font-size:10px}
+ .partRail:has(>:last-child:nth-child(3)) button{height:88px;grid-template-rows:2fr 1fr 2fr;align-items:center}
+ .partRail:has(>:last-child:nth-child(3)) button svg{display:block;grid-row:1;align-self:end}
+ .partRail:has(>:last-child:nth-child(3)) small[data-extra]:after{display:block;margin:0}
+}
+@media(orientation:landscape){
+ .locker{grid-template-columns:minmax(190px,27%) minmax(0,1fr);gap:1.5vw}
+ .pick{flex-basis:clamp(32px,4vh,53px)}
+ .slot h3{flex-basis:clamp(24px,3.4vh,44px);position:sticky;top:0;background:#0e202b;z-index:1}
+}
 @media(orientation:landscape) and (max-height:660px){
- .rack:has(.bench){padding:6px 11px}
+ .rack:has(.bench){padding:5px 9px}
  .rack:has(.bench) .eyebrow{display:none}
  .rack:has(.bench) h2{font-size:22px}
  .bench{margin-top:5px}
- .benchHead{min-height:27px;font-size:11px;gap:.7em}
- .sockets button{height:47px;font-size:11px;padding:1em 0 .16em}
- .rack:has(.bench) .poses button{height:25px;font-size:11px;padding-inline:1.1vw}
+ .benchHead{min-height:29px;gap:.5em;font-size:11px}
+ .slotBar button,.partRail button{height:39px;font-size:11px;padding-block:.26em}
+ .rack:has(.bench) .poses button{height:26px;font-size:11px;padding-inline:1.06vw}
+ .armory .dispatch .primary,.armory .listen button{height:35px}
+ .pick{flex-basis:29px}
 }
-@media(orientation:landscape) and (max-height:470px){
- .rack:has(.bench) .voiceCredit,.sockets svg{display:none}
- .sockets button{height:34px;display:flex;align-items:flex-end}
- .sockets span{top:.1em}
+@media(orientation:landscape) and (max-height:475px){
+ .locker{grid-template-columns:minmax(120px,27%) minmax(0,1fr)}
+ .weaponTabs button{font-size:10px;height:25px;gap:.3em}
+ .benchHead{display:flex;padding:0}
+ .benchHead output{line-height:1.3}
+ .builds button{padding:.45em}
+ .rack:has(.bench) .voiceCredit,.partRail small,.slotBar svg,.partRail svg{display:none}
+ .rack:has(.bench) .plate{height:23px}
+ .builds button{min-height:24px}
  .bench{margin-top:3px}
- .benchHead{min-height:23px}
+ .benchHead{min-height:25px;font-size:10px}
+ .slotBar button,.partRail button{height:28px;display:flex;justify-content:center;padding:0;column-gap:.3em;font-size:10px}
+ .slotBar span,.slotBar strong,.partRail span{align-self:center}
+ .slotBar strong{display:none}
+ .slotBar button span{font-size:11px}
+ .slotBar button[aria-pressed=true] span{color:#ffd580}
+ .slotBar [aria-expanded=true] span{font-weight:600;color:white}
+ .partRail{display:flex;gap:1px;margin-top:2px}
+ .partRail button{flex:1 0 auto}
+ .partRail.sightRail:has(>:last-child:nth-child(5)) button:first-child{grid-row:1;height:28px}
+ .partRail.sightRail:has(>:last-child:nth-child(5)) button:first-child span{align-self:center}
+ .partRail.sightRail:has(>:last-child:nth-child(5)) button:first-child svg,.partRail:has(>:last-child:nth-child(3)) button svg{display:none}
+ .partRail:has(>:last-child:nth-child(3)) button{height:28px}
  .rack:has(.bench) h2{font-size:17px}
- .rack:has(.bench) .poses button{height:22px}
+ .rack:has(.bench) .poses button{height:23px}
+ .armory .dispatch .primary,.armory .listen button{height:30px}
 }
-@media(max-width:950px){
- .benchHead{font-size:11px;gap:.75em}
- .sockets :is(strong,span){font-size:10px}
- .sockets button{font-size:11px}
+@media(orientation:landscape) and (max-width:700px){
+ .weaponTabs b{display:none}
+ .rack:has(.bench){grid-template-rows:minmax(0,1fr) auto auto;position:relative}
+ .rack:has(.bench) .plate{position:absolute;inset:2px auto auto 9px;pointer-events:none}
+ .benchHead output{font-size:0}
+ .benchHead output:before{content:attr(data-compact);font-size:10px}
+ .slotBar button{height:27px}
+ .rack:has(.bench) .poses button{font-size:10px;padding-inline:.8vw}
+ .armory .dispatch{gap:4px}
+ .armory .listen button{font-size:10px;padding-inline:4px}
+ .armory .dispatch .primary{padding-inline:.3em;min-width:97px}
 }
 @media(orientation:portrait){
- #page.armory{display:flex;flex-direction:column;justify-content:flex-start;overflow-y:auto;overscroll-behavior:contain;padding-bottom:5px}
- .locker{display:flex;flex-direction:column;flex:none}
- .locker :is(aside,.rack){flex:none}
- .armory .dispatch{gap:7px;padding-bottom:3px}
+ #page.armory{display:flex;flex-direction:column;justify-content:flex-start;overflow-y:auto;overscroll-behavior:contain;--leave:clamp(5px,1.04vh,18px)}
+ .locker{display:flex;flex:1 0 auto;flex-direction:column;gap:var(--leave)}
+ .weaponPicker{display:block;order:2}
+ .weaponTabs,.weaponPicker.more:after{display:none}
+ .locker aside{display:grid;grid-template-columns:minmax(0,1fr);gap:3px}
+ .locker .slot:not(:last-child){mask-image:linear-gradient(to left,transparent,#000 12px)}
+ .locker .slot{display:flex;overflow-x:auto;gap:3px;scroll-padding-left:21px;scrollbar-width:none;overscroll-behavior:contain;scroll-snap-type:x proximity}
+ .locker .slot h3{position:sticky;left:0;z-index:1;display:grid;place-items:center;flex:0 0 21px;font-size:0;line-height:0;background:#152631;border:0;padding:0}
+ .locker .slot h3 b{font-size:14px;line-height:1}
+ .locker .slot:last-child .pick{flex:auto}
+ .slot .pick{flex:0 0 clamp(84px,25vw,158px);height:clamp(41px,5.65vh,76px);font-size:clamp(11px,2.9vw,17px);scroll-snap-align:center}
+ .armory .dispatch{gap:5px;flex:none}
  .armory .dispatch .primary{height:42px}
- .armory .listen button{font-size:clamp(10px,2.95vw,14px);padding:0;height:36px}
+ .armory .listen button{font-size:clamp(10px,2.95vw,14px);padding:0;height:33px}
  .armory .listen{gap:4px}
- .rack{min-height:clamp(290px,45vh,560px)}
- .rack:has(.bench){min-height:clamp(326px,39.5vh,620px);padding:10px 9px}
- .rack:has(.bench) .poses button{font-size:11px;padding-inline:1.4vw}
- .benchHead{display:grid;grid-template-columns:1fr auto auto;gap:0 1em;padding:4px 0}
- .benchHead output{grid-column:1/-1;grid-row:2;white-space:normal;min-height:2.8em;line-height:1.4}
- .bench{margin-top:8px}
- .sockets button{height:58px}
- .sockets span{left:.34em}
- .sockets button:after{right:.2em}
+ .rack{min-height:clamp(232px,41vh,560px);flex:1 0 auto}
+ .rack:has(.bench){min-height:0;grid-template-rows:auto minmax(clamp(92px,27vw,244px),1fr) auto auto;padding:8px}
+ .rack:has(.bench) .plate>div:first-child{width:100%}
+ .rack:has(.bench) .poses button{font-size:11px;padding-inline:1.3vw}
+ .rack:has(.bench) .voiceCredit{font-size:10px;justify-self:end}
+ .bench{margin-top:6px}
 }
 @media(max-width:385px){
- .sockets strong{font-size:9px}
- .sockets{gap:2px}
- .rack:has(.bench) .poses button{font-size:10px;padding-inline:1vw}
-}
-
-.sightRail{display:flex;align-items:stretch;margin:0 0 clamp(6px,1vh,12px);gap:1px;border:1px solid #a6c6d34f;color:#d3e1e8;background:#0719248f;font-size:clamp(12px,min(1.1vw,1.64vh),19px)}
-.sightRail span{display:grid;place-items:center;padding:0 1.4em;color:#a6bfcc;font-size:.92em}
-.sightRail button{flex:1;position:relative;background:#28414e9e;min-width:0;line-height:1.2;height:clamp(28px,4.1vh,51px);font-weight:550;white-space:nowrap;padding:0}
-.sightRail button:is(:hover,:focus-visible){color:#fff;background-color:#49606c}
-.sightRail [aria-pressed=true]{color:#ffe1a0;background:linear-gradient(120deg,#685433bf,#383632c9);box-shadow:inset 0 -2px #ebbe69}
-.sightRail [aria-pressed=true]:before{content:"";display:inline-block;margin-right:.65em;width:.4em;height:.4em;border-radius:50%;background:#f1c16b;vertical-align:.14em}
-@media(max-height:700px),(max-width:950px){
- .sightRail{font-size:11px;margin-bottom:5px}
- .sightRail button{height:25px}
- .sightRail span{padding:0 .85em}
-}
-@media(max-height:490px),(max-width:720px){
- .sightRail{font-size:10px;margin-bottom:3px}
- .sightRail span,.sightRail [aria-pressed=true]:before{display:none}
- .sightRail button{height:21px;flex-basis:auto}
-}
-@media(max-width:750px) and (orientation:portrait){
- .rack:has(.bench){min-height:clamp(376px,45vh,620px)}
- .sightRail button{height:31px}
+ .rack:has(.bench) .poses button{font-size:10px;padding-inline:.9vw}
+ .rack:has(.bench) h2{font-size:19px}
+ .rack:has(.bench) .voiceCredit{letter-spacing:0}
+ .builds button{padding-inline:.53em}
+ .benchHead output{font-size:10px}
 }
 #mobile [data-key=inspect]{top:5%;left:calc(3% + var(--gap))}
 #mobile [data-key=prone][aria-pressed=true]{color:#ffe1a1;border-color:#edc381;background:#54412ad1}

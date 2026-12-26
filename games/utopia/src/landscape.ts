@@ -9,14 +9,14 @@ import { highlands } from './heights.ts'
 import { hills, headland } from './map.ts'
 import { airport } from './airport.ts'
 import { viaduct } from './viaduct.ts'
-import { avenues, island } from './avenues.ts'
+import { avenues, island, signalMast } from './avenues.ts'
 import { districtTerrain, inBridgeReserve } from './districtArt.ts'
 import { bearing, eastWest, project, nearest, near } from './curves.ts'
 import { phase, signalized, greenEnd, yieldsToMain } from './map.ts'
 import { overpasses } from './bridgeModels.ts'
 import * as T from 'three'
 import { Kit, cream, iron, ink, paper, glass, gold, sign, land, custom, labels } from './kit.ts'
-import { edges, nodes, east, west, rail, between, length, stations, green, segmentDist } from './map.ts'
+import { edges, nodes, east, west, rail, between, length, stations, green, segmentDist, type RoadNetwork } from './map.ts'
 import { sin, cos, rand, pick, TAU, pi } from './math.ts'
 import { tree, shrub, palm, woodland } from './botany.ts'
 export { tree, shrub } from './botany.ts'
@@ -89,31 +89,26 @@ function roads(k: Kit, r: () => number) {
       if (yieldsToMain(n, b)) {
         for (let j = -2; j <= 2; j++) k.box(4.92, 0.117, -1.43 + j * 0.49, 0.135, 0.02, 0.296, cream)
       }
-      if (signalized(n)) {
-        k.box(4.94, 0.117, -1.43, 0.13, 0.02, 2.62, paper)
-        k.cyl(3.29, 0.95, -3.31, 0.058, 1.86, ink)
-        k.box(3.29, 1.85, -3.31, 0.14, 0.47, 0.195, 0x263442)
-        k.near = true
-        k.cyl(3.29, 0.31, -3.31, 0.119, 0.275, iron)
-        for (let j = -1; j < 2; j++) {
-          k.add('c', 3.37, 1.85 + j * 0.142, -3.31, 0.116, 0.03, 0.116, 0x15212a, 0, 0, 0, pi / 2)
-          k.box(3.39, 1.917 + j * 0.142, -3.31, 0.11, 0.017, 0.157, ink)
-        }
-        k.near = false
-      }
+      if (signalized(n)) signalMast(k)
     }
   }
   k.at()
 }
-export function signals(k: Kit, t: number, visible: (n: (typeof nodes)[number]) => boolean = () => true) {
-  for (const n of nodes)
-    if (signalized(n) && visible(n))
-      for (const id of n.next) {
-        const b = nodes[id]
+export function signals(
+  k: Kit,
+  t: number,
+  visible: (n: (typeof nodes)[number]) => boolean = () => true,
+  network?: RoadNetwork,
+) {
+  const junctions = network?.nodes ?? nodes
+  for (const n of junctions)
+    if (signalized(n, network) && visible(n))
+      for (const id of n.custom ? n.drives : n.next) {
+        const b = junctions[id]
         k.at(n.center.x, 0, n.center.z, bearing(n, b))
-        const go = green(n, t, eastWest(n, b))
+        const go = green(n, t, eastWest(n, b), network)
         const stage = phase(n, t)
-        const amber = go && stage > greenEnd(n, eastWest(n, b)) - 1.15
+        const amber = go && stage > greenEnd(n, eastWest(n, b), network) - 1.15
         k.add(
           'c',
           3.39,

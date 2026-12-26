@@ -2,6 +2,7 @@
 import { parseHTML } from 'linkedom'
 import * as T from 'three'
 import { Blueprint } from '../src/blueprint.ts'
+import { TrafficEditor } from '../src/trafficEditor.ts'
 import assert from 'node:assert/strict'
 const { window, document } = parseHTML(
   '<html><body><canvas id="game"></canvas><main id="ui"></main></body></html>',
@@ -40,6 +41,7 @@ Object.assign(g, {
   scene: kit(),
   streets: kit(),
   plan: new Blueprint(),
+  traffic: new TrafficEditor(),
   evolving: kit(),
   dynamic: kit(),
   preview: kit(),

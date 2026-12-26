@@ -5,9 +5,17 @@ import { between, len, networkAt, type Node, type RoadNetwork } from './map.ts'
 import { clamp, dist } from './math.ts'
 import type { Car, Simulation } from './simulation.ts'
 
+export function speedFactor(a: Node, b: Node) {
+  if (isSlip(a, b)) return 1.21
+  if (through(a, b)) return 1.95
+  const e = between(a, b)
+  return e?.raised ? 1.7 : e?.rapid ? 1.45 : 1
+}
+
 // Time cost includes an intersection, with a discount for the faster links.
 export function cost(a: Node, b: Node) {
-  return len(a, b) * (through(a, b) ? 0.68 : isSlip(a, b) || between(a, b)?.rapid ? 0.81 : 1) + 5
+  const e = between(a, b)
+  return len(a, b) * (through(a, b) ? 0.68 : e?.raised ? 0.72 : isSlip(a, b) || e?.rapid ? 0.81 : 1) + 5
 }
 function distances(nodes: Node[], driving: boolean) {
   const table = nodes.map((a) => {
@@ -43,12 +51,12 @@ function build({ nodes }: RoadNetwork) {
 }
 // A preview only needs geometry. Allocate distances and lane curves on first
 // simulation use, and release them with the instance on each street edit.
-const tables = new WeakMap<RoadNetwork, ReturnType<typeof build>>()
+const tables = new WeakMap<RoadNetwork['nodes'], ReturnType<typeof build>>()
 export function routing(network: RoadNetwork) {
-  let result = tables.get(network)
+  let result = tables.get(network.nodes)
   if (!result) {
     result = build(network)
-    tables.set(network, result)
+    tables.set(network.nodes, result)
   }
   return result
 }
@@ -120,7 +128,7 @@ export function streetEdit(w: Simulation, previous: Simulation, delivery = false
       }
     }
     for (const e of edges) {
-      if (e.walkOnly || through(e.a, e.b)) continue
+      if (e.walkOnly || e.raised || through(e.a, e.b)) continue
       if (e.maxX + best < c.x || e.minX - best > c.x || e.maxZ + best < c.z || e.minZ - best > c.z) continue
       tryLane(e.a, e.b)
       tryLane(e.b, e.a)

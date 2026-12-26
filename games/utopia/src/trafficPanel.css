@@ -1,0 +1,146 @@
+#vertical [data-do='traffic'] {
+  flex-direction: column;
+  width: 40px;
+  height: 48px;
+  gap: 1px;
+  background: #e3eff5;
+  color: #23536a;
+  font-size: 12px;
+  font-weight: 600;
+}
+#vertical [data-do='traffic']:hover {
+  background: #cce3ec;
+}
+#trafficEditor {
+  width: min(628px, 100vw - 2 * var(--pad));
+}
+#trafficEditor .planTools {
+  grid-template-columns: repeat(5, 1fr);
+}
+#trafficEditor .planTools button {
+  height: 49px;
+  --zone: #185f76;
+}
+#trafficEditor .planTools [data-do='trafficTool-heat'] {
+  --zone: #10756e;
+}
+#trafficEditor .planTools [data-do='trafficTool-signal'] {
+  --zone: #9d6017;
+}
+#trafficEditor header {
+  margin-bottom: 3px;
+}
+.trafficFocus,
+.trafficReadout,
+#trafficLegend,
+#trafficLegend span,
+#trafficTiming {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.trafficFocus {
+  flex: 1;
+  gap: 3px;
+}
+.trafficFocus button {
+  color: #31505b;
+  padding-inline: 10px;
+  font-size: 13px;
+}
+.trafficFocus [data-do='trafficFocus-busy'] {
+  color: #a54b2c;
+}
+.trafficReadout {
+  background: #e9f2f1;
+  color: #28464e;
+  gap: 8px;
+  min-height: 29px;
+  padding: 3px 5px;
+  margin-bottom: 5px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#trafficSummary {
+  text-align: center;
+}
+#trafficLegend {
+  gap: 10px;
+  white-space: nowrap;
+  font-size: 11px;
+}
+#trafficLegend span {
+  gap: 4px;
+}
+#trafficLegend span::before {
+  content: '';
+  width: 13px;
+  height: 6px;
+  border-radius: 2px;
+  background: #82a5ba;
+}
+#trafficLegend span:nth-child(2)::before {
+  background: #0cd6a3;
+}
+#trafficLegend span:nth-child(3)::before {
+  background: #ffae27;
+}
+#trafficLegend span:nth-child(4)::before {
+  background: #ff4a37;
+}
+#trafficTiming {
+  width: 100%;
+  gap: 2px;
+}
+#trafficTiming button {
+  flex: 1;
+  min-height: 32px;
+  border-radius: 8px;
+}
+#trafficTiming button[aria-pressed='true'] {
+  background: #fff;
+  box-shadow: 0 1px 5px #10354119;
+  color: #11645c;
+}
+@media (max-width: 580px) {
+  .trafficFocus {
+    gap: 0;
+  }
+  .trafficFocus button {
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+  .trafficFocus button svg {
+    display: none;
+  }
+  .trafficReadout {
+    flex-direction: column;
+    gap: 1px;
+    line-height: 1.4;
+  }
+}
+@media (max-height: 540px) {
+  #trafficEditor {
+    bottom: 6px;
+    padding: 4px;
+  }
+  #trafficEditor button,
+  #trafficEditor .planTools button {
+    flex-direction: row;
+    gap: 4px;
+    font-size: 12px;
+    height: 32px;
+    min-height: 32px;
+  }
+  #trafficEditor .trafficReadout {
+    min-height: 22px;
+    margin-bottom: 3px;
+    padding-block: 2px;
+    font-size: 11px;
+  }
+  #trafficTiming button {
+    height: 28px;
+    min-height: 28px;
+  }
+}

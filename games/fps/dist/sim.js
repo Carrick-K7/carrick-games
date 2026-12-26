@@ -1,26 +1,30 @@
-import {prepareArmor,damageArmor,launcher,armorHP,advanceRockets,launch,trackArmor,hull} from './armor.js?v=2.15.0'
-import {deploy} from './spawn.js?v=2.15.0'
-import {Inspection} from './inspection.js?v=2.15.0'
-import {rememberFall,updateFallen} from './fallen.js?v=2.15.0'
-import {readMods,validMask,customize,support,dispersion} from './attachments.js?v=2.15.0'
-import {choose,equipped,loadout,orderFor,knifeTime,groupIndex} from './loadout.js?v=2.15.0'
-import {planFootsteps,createFootstepState,stepSurface,FOOTSTEP_HEARING_RADIUS} from './footsteps.js?v=2.15.0'
-import {firstContact} from './body.js?v=2.15.0'
-import {newPersonality,reactionDelay} from './bot-personality.js?v=2.15.0'
-import {spanAt,overhang} from './elevation.js?v=2.15.0'
-import {cast,advanceHands,advanceProp,dropArmed,loadPlan,extract} from './handling.js?v=2.15.0'
-import {height,resetPosture,posture,slideVelocity,slideTravel,lean} from './posture.js?v=2.15.0'
-import {planControl} from './control.js?v=2.15.0'
-import {interiorRoof,galleries} from './gallery.js?v=2.15.0'
-import {roofs,stairCeiling} from './roofs.js?v=2.15.0'
-import {deckAt} from './layout.js?v=2.15.0'
-import {advanceGait} from './motion.js?v=2.15.0';
-import {makePort,Navigation,clear,free,move,dist,trace,kits,mobility,clamp,cycleCues,surfaceOf} from './world.js?v=2.15.0';
+import {prepareArmor,damageArmor,launcher,armorHP,advanceRockets,launch,trackArmor,hull} from './armor.js?v=2.16.1'
+import {deploy} from './spawn.js?v=2.16.1'
+import {Inspection} from './inspection.js?v=2.16.1'
+import {rememberFall,updateFallen} from './fallen.js?v=2.16.1'
+import {readMods,validMask,customize,support,dispersion,aimRate} from './attachments.js?v=2.16.1'
+import {choose,equipped,loadout,orderFor,knifeTime,groupIndex} from './loadout.js?v=2.16.1'
+import {planFootsteps,createFootstepState,stepSurface,FOOTSTEP_HEARING_RADIUS} from './footsteps.js?v=2.16.1'
+import {firstContact} from './body.js?v=2.16.1'
+import {newPersonality,reactionDelay} from './bot-personality.js?v=2.16.1'
+import {spanAt,overhang} from './elevation.js?v=2.16.1'
+import {cast,advanceHands,advanceProp,dropArmed,loadPlan,extract} from './handling.js?v=2.16.1'
+import {height,resetPosture,posture,slideVelocity,slideTravel,lean} from './posture.js?v=2.16.1'
+import {planControl} from './control.js?v=2.16.1'
+import {interiorRoof,galleries} from './gallery.js?v=2.16.1'
+import {roofs,stairCeiling} from './roofs.js?v=2.16.1'
+import {deckAt} from './layout.js?v=2.16.1'
+import {advanceGait} from './motion.js?v=2.16.1';
+import {makePort,Navigation,clear,free,move,dist,trace,kits,mobility,clamp,cycleCues,surfaceOf} from './world.js?v=2.16.1';
 const names='Kiro Atlas Specter Fox Crane Echo Drift Orion Reign Mako Wisp Ember Bolt Juno Dusk Vega Flint Zephyr Frost Cairo Ash Raven Tide Rune Blink Bear North Mars Strom Pike Ace'.split(' ');
 export const forward=(yaw,pitch=0)=>({x:Math.sin(yaw)*Math.cos(pitch),y:Math.sin(pitch),z:-Math.cos(yaw)*Math.cos(pitch)});
-import {beginMatch,checkMatch,scoreDown,nextSet,chooseLane,modeGoal,issueBomb,syncOperator} from './matches.js?v=2.15.0'
+import {beginMatch,checkMatch,scoreDown,nextSet,chooseLane,modeGoal,issueBomb,syncOperator} from './matches.js?v=2.16.1'
 export const redeployTime=5
 export const walkSpeed=5.65,sprintSpeed=8.9
+// A fixed roster keeps drop, shot and replay IDs stable across respawns.
+// The two 16-player squads carry all 17 selectable firearms between them.
+const squadArms=[0,1,8,7,0,16,17,13,6,2,14,5,15,3,20,9,
+                 0,1,8,7,14,16,17,13,18,2,19,5,15,3,20,9]
 
 export class Round{
  constructor(config={},event=()=>{}){
@@ -61,7 +65,7 @@ export class Round{
  get pendingSecondary(){return this.pending.secondary}
  get pendingSidearm(){return this.pending.sidearm}
  get number(){return this.slotOrder.indexOf(this.slot)+1}
- get canSelectFire(){return !this.p.ride&&[0,1,7,8,13].includes(this.activeKit)}
+ get canSelectFire(){return !this.p.ride&&groupIndex(this.activeKit)===0&&!this.gun.single}
  get isSingle(){return !!(this.gun.single||this.gun.bolt||this.singleIds.has(this.activeKit))}
  toggleFireMode(){
   if(this.operator===this.p)return
@@ -162,7 +166,7 @@ export class Round{
   a.specialist=!this.format&&a.team!==this.team&&a.i%4===0
   a.tracking=a.nextRocket=0
   a.steps=createFootstepState(a,a.i%2?'R':'L')
-  a.voice=[0,1,8,7,0,8,1,13,6,2,8,5,0,3,7,9][a.i%16];a.until=0;a.blockedLane=false
+  a.voice=squadArms[a.i];a.until=0;a.blockedLane=false
   if(a.i){
    const gun=kits[a.voice]
    a.stride*=mobility(gun)
@@ -391,7 +395,7 @@ export class Round{
    if(!this.swap&&!this.cycling)this.event('shoulder',{raised:this.shouldered})
   }
   // Exact critically damped spring, preserving speed across a reversal.
-  const goal=aimTarget?1:0,omega=this.swap?45:(this.gun.bolt?25:this.gun.scope?28:33)*(this.gun.handling??1)
+  const goal=aimTarget?1:0,omega=this.swap?45:aimRate(this.gun)
   const y=this.ads-goal,dy=this.aimRate+omega*y,fall=Math.exp(-omega*dt)
   this.ads=clamp(goal+(y+dy*dt)*fall)
   this.aimRate=(this.aimRate-omega*dy*dt)*fall

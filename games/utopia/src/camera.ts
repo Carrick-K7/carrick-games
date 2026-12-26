@@ -322,7 +322,7 @@ export class CameraRig {
     }
     if (this.tour || this.airwatch) this.stop()
     const v = this.goal
-    const target = clamp(v.d * Math.exp(clamp(n, -250, 250) * 0.00134), 2.1, 1184)
+    const target = clamp(v.d * Math.exp(clamp(n, -250, 250) * 0.00134), 2.1, Math.max(v.d, 1184))
     if (!this.following) {
       const ratio = 1 - target / v.d
       const p = this.ground(x, y)

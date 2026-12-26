@@ -1,27 +1,27 @@
-import {demolitionArt} from './demolition-art.js?v=2.15.0'
-import {rocketArt} from './rocket-art.js?v=2.15.0'
-import {deathView} from './fallen.js?v=2.15.0'
-import {fitModel,paintGlass} from './mounts.js?v=2.15.0'
-import {kits} from './world.js?v=2.15.0'
-import {createResolutionController} from './resolution-controller.js?v=2.15.0'
-import {createRenderDiagnostics} from './render-diagnostics.js?v=2.15.0'
-import {overhang} from './elevation.js?v=2.15.0'
-import {cast,castPose} from './handling.js?v=2.15.0'
-import {Daylight} from './daylight.js?v=2.15.0'
-import {Ruins} from './ruins.js?v=2.15.0'
-import {finish} from './finish.js?v=2.15.0'
-import {roomAt} from './layout.js?v=2.15.0'
-import {Contacts} from './contact.js?v=2.15.0'
-import {createLights} from './relight.js?v=2.15.0'
-import {Raster} from './raster.js?v=2.15.0';
+import {demolitionArt} from './demolition-art.js?v=2.16.1'
+import {rocketArt} from './rocket-art.js?v=2.16.1'
+import {deathView} from './fallen.js?v=2.16.1'
+import {fitModel,paintGlass} from './mounts.js?v=2.16.1'
+import {kits} from './world.js?v=2.16.1'
+import {createResolutionController} from './resolution-controller.js?v=2.16.1'
+import {createRenderDiagnostics} from './render-diagnostics.js?v=2.16.1'
+import {overhang} from './elevation.js?v=2.16.1'
+import {cast,castPose} from './handling.js?v=2.16.1'
+import {Daylight} from './daylight.js?v=2.16.1'
+import {Ruins} from './ruins.js?v=2.16.1'
+import {finish} from './finish.js?v=2.16.1'
+import {roomAt} from './layout.js?v=2.16.1'
+import {Contacts} from './contact.js?v=2.16.1'
+import {createLights} from './relight.js?v=2.16.1'
+import {Raster} from './raster.js?v=2.16.1';
 import * as T from './vendor/three.module.js';
-import {clamp,rand,dist} from './world.js?v=2.15.0';
-import {V,PI,paint,glow,flame} from './geo.js?v=2.15.0';
-import {infantry,dress,environment,collect,finishProp} from './collection.js?v=2.15.0';
-import {Carriage,viewmodel,poseHands,rover,helicopter} from './models.js?v=2.15.0';
-import {terrain} from './port.js?v=2.15.0';
+import {clamp,rand,dist} from './world.js?v=2.16.1';
+import {V,PI,paint,glow,flame} from './geo.js?v=2.16.1';
+import {infantry,dress,environment,collect,finishProp} from './collection.js?v=2.16.1';
+import {Carriage,viewmodel,poseHands,rover,helicopter} from './models.js?v=2.16.1';
+import {terrain} from './port.js?v=2.16.1';
 
-import {prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.15.0'
+import {prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.16.1'
 export const loadImages=(which='catalog',ids=[],progress)=>prepare(which,ids,progress)
 function lights(s){
  s.add(new T.HemisphereLight(0xd9eaff,0xa9a098,1.69));
@@ -62,7 +62,8 @@ export class Display{
   this.hawks=[helicopter(this.materials,this.soft?0:2),helicopter(this.materials,this.soft?0:2)];for(const a of this.hawks)this.s.add(a.heli);
   this.contacts=new Contacts(this.s);this.ruins=new Ruins(this.s,this.soft);this.lastChip=-1;this.impactT=-10;this.push=0
   this.mods=r.mods;this.guns=new Map();this.held=null;this.triedDetail=new Set();this.finishes=new Set()
-  for(const id of r.items)this.equip(id)
+  // Every field model is available already. Build a view rig and request its
+  // optional close-up only when that weapon is drawn.
   this.flashTex=glow();this.smokeTex=glow('smoke');
   this.spark=(color,alpha,mode=0)=>new T.Sprite(new T.SpriteMaterial({map:mode?this.smokeTex:this.flashTex,color,transparent:true,opacity:alpha,depthWrite:false,blending:mode?T.NormalBlending:T.AdditiveBlending}));
   this.rocketry=rocketArt(this)
@@ -96,12 +97,12 @@ export class Display{
   this.shake=0;this.dynamic=1;this.stamp=0;this.n=0;this.scale=0;
  }
  equip(id){
-  if(!this.saveData&&!this.soft&&propAtlas(id)&&!this.finishes.has(id)){
+  const sharp=this.cfg.quality!==0&&(!this.soft||this.cfg.quality===2)
+  if(sharp&&!this.saveData&&!this.soft&&propAtlas(id)&&!this.finishes.has(id)){
    this.finishes.add(id)
    propDetail(id).then(art=>finishProp(this.materials,art,propAtlas(id)))
   }
-  const sharp=!this.soft||this.cfg.quality===2
-  let level=sharp&&this.materials.assets['gear'+id+'_2']?2:1
+  const level=sharp&&this.materials.assets['gear'+id+'_2']?2:1
   if(!this.saveData&&sharp&&!kits[id].melee&&level===1&&!this.triedDetail.has(id)){
    this.triedDetail.add(id)
    detailFor(id).then(a=>{if(!a)setTimeout(()=>this.triedDetail.delete(id),9000)})
@@ -126,9 +127,17 @@ export class Display{
    let gun=this.loot.find(o=>!o.visible&&o.name===key)
    if(!gun){
     gun=new T.Group();gun.name=key
-    const mesh=collect(this.materials,key)
+    // Use the same collapsed factory parts as the rack. A raw mesh merge
+    // would also draw hidden spares, staging props and an extra sight.
+    const mesh=viewmodel(q.id,this.materials,true,1)
     mesh.rotation.z=PI/2
-    const box=new T.Box3().setFromObject(mesh)
+    mesh.updateMatrixWorld(true)
+    const box=new T.Box3(),scratch=new T.Box3()
+    mesh.traverseVisible(o=>{
+     if(!o.isMesh)return
+     if(!o.geometry.boundingBox)o.geometry.computeBoundingBox()
+     box.union(scratch.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld))
+    })
     mesh.position.copy(box.getCenter(V()).negate());mesh.position.y=-box.min.y
     gun.add(mesh);this.s.add(gun);this.loot.push(gun)
    }

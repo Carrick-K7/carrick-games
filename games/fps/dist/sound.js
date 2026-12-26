@@ -1,23 +1,35 @@
-import {inspectDuration} from './inspection.js?v=2.15.0'
-import {tricks} from './tricks.js?v=2.15.0'
-import {knifeTime} from './loadout.js?v=2.15.0'
-import {footstepAudibility} from './footsteps.js?v=2.15.0'
-import {loadBank} from './preparation.js?v=2.15.0'
-import {overhang} from './elevation.js?v=2.15.0'
-import {Score,scoreScene} from './score.js?v=2.15.0'
-import {roomAt,deckAt,halls} from './layout.js?v=2.15.0'
-import {rand,dist,clamp,kits,trace,cycleCues} from './world.js?v=2.15.0'
-import {loadPlan} from './handling.js?v=2.15.0'
-import {cues} from './cues.js?v=2.15.0'
-import {fieldCues} from './field-cues.js?v=2.15.0'
+import {inspectDuration} from './inspection.js?v=2.16.1'
+import {tricks} from './tricks.js?v=2.16.1'
+import {knifeTime} from './loadout.js?v=2.16.1'
+import {footstepAudibility} from './footsteps.js?v=2.16.1'
+import {loadBank} from './preparation.js?v=2.16.1'
+import {overhang} from './elevation.js?v=2.16.1'
+import {Score,scoreScene} from './score.js?v=2.16.1'
+import {roomAt,deckAt,halls} from './layout.js?v=2.16.1'
+import {rand,dist,clamp,kits,trace,cycleCues} from './world.js?v=2.16.1'
+import {loadPlan} from './handling.js?v=2.16.1'
+import {cues} from './cues.js?v=2.16.1'
+import {fieldCues} from './field-cues.js?v=2.16.1'
 
-// The QBZ uses existing recordings at a lighter pitch, with a short secondary attack.
-export const layers=kits.map((_,i)=>i===13?0:i)
+// Original layered effects from the existing stereo/compact banks. Reuse
+// each weapon's body and reflection in the world, keep accents local.
+const mixes={
+ 13:{body:0,pitch:1.125,accent:1,rate:.93,tail:8,load:0},
+ 14:{body:7,pitch:1.145,accent:0,rate:1.19,tail:1,load:0},
+ 15:{body:0,pitch:.964,accent:7,rate:1.12,tail:6,load:8},
+ 16:{body:1,pitch:1.163,accent:3,rate:1.11,tail:3,load:8},
+ 17:{body:8,pitch:1.212,accent:1,rate:1.17,tail:1,load:1},
+ 18:{body:6,pitch:1.097,accent:0,rate:.87,tail:2,load:2},
+ 19:{body:2,pitch:1.057,accent:6,rate:.92,tail:5,load:8},
+ 20:{body:7,pitch:.89,accent:6,rate:1.13,tail:0,load:7}
+}
+export const layers=kits.map((_,i)=>mixes[i]?.body??i)
 const tone=[
  [1.02,.24],[.96,.18],[1.065,.343],[.956,.167],[1.03,.315],
- [1.14,.204],[1,.251],[.948,.219],[.948,.193],[1.038,.202],null,null,null,[.91,.176]
+ [1.14,.204],[1,.251],[.948,.219],[.948,.193],[1.038,.202],null,null,null,[.91,.176],
+ [.90,.189],[.92,.213],[.89,.137],[.91,.163],[.951,.248],[.997,.285],[.904,.235]
 ]
-const stamp=id=>id===4?'long':'trail'+(id===13?8:id)
+export const shotTail=id=>id===4?'long':'trail'+(mixes[id]?.tail??id)
 const surfaceLevel={metal:.267,timber:.37,stone:.322,dirt:.27}
 const panOf=(a,b)=>Math.sin(Math.atan2(b.x-a.x,a.z-b.z)-a.yaw)
 // Allow extra headroom when a close transient, a confirmation and AI voices coincide.
@@ -192,7 +204,7 @@ export class AudioEngine{
  direct(id,r,at=this.now,gun=r?.gun||kits[id]){
   this.score?.duck(at,.44,.19)
   const quiet=gun.suppressed
-  const [vol,air]=tone[id],pitch=rand(.994,1.006)*(id===13?1.125:1),tail=stamp(id),speed=id===4?.79:1
+  const [vol,air]=tone[id],pitch=rand(.994,1.006)*(mixes[id]?.pitch??1),tail=shotTail(id),speed=id===4?.79:1
   if(!this.bank){
    if(quiet){this.note(2100,370,.23,.11,0,0,true);this.note(122,66,.13,.135);return}
    this.note(8400*speed,530,.72,.21,0,0,true);this.note(167*speed,51,.36,.22);return
@@ -211,7 +223,12 @@ export class AudioEngine{
    this.last=at;return
   }
   this.previousSelf=this.voice('fire'+layers[id],vol*(burst?.924:1),at,0,pitch,'self')
-  if(id===13)this.voice('fire1',burst?.14:.19,at+.007,.05,.93,'self',4800)
+  const mix=mixes[id]
+  if(mix&&this.active.size<44){
+   const accent=this.voice('fire'+mix.accent,burst?.14:.19,at+.007,.05,mix.rate,'self',4800)
+   // Stop overlapping secondary bodies from building up under sustained fire.
+   this.fade(accent,at+.042,.046)
+  }
   if(this.room>=0&&this.active.size<44){
    const size=halls[this.room]?.h??this.bridgeHeight??4.5
    this.voice(tail,burst?.115:.23,at+.0046*size,.28,.935*pitch,'return',3850)
@@ -235,8 +252,13 @@ export class AudioEngine{
   if(quiet){gain*=.35;blocked=true}
   const distanceMix=clamp((distance-5)/50),amp=gain*(blocked?.215:.5)/(1+distance*.069)
   const arrival=at+.00285*distance,cutoff=blocked?1080:Math.max(1680,10800-distance*165)
-  this.voice('fire'+layers[id],amp*(1-.64*distanceMix),arrival,pan,rand(.987,1.013)*(id===13?1.125:1),'world',cutoff)
-  if(this.active.size<46)this.voice(stamp(id),amp*(.22+distanceMix*.71),arrival+.012,pan*.63,1,'world',cutoff*.77)
+  this.voice('fire'+layers[id],amp*(1-.64*distanceMix),arrival,pan,rand(.987,1.013)*(mixes[id]?.pitch??1),'world',cutoff)
+  if(this.active.size<46){
+   // Shorter, quieter reflections stay lighter at distance too. Otherwise
+   // the dry channel recedes while fast overlapping tails keep building.
+   const wet=Math.min(1,tone[id][1]/.19)
+   this.voice(shotTail(id),amp*wet*(.22+distanceMix*.71),arrival+.012,pan*.63,1,'world',cutoff*.77)
+  }
  }
  confirm(e,at){
   if(this.cfg.feedback===0)return
@@ -291,14 +313,14 @@ export class AudioEngine{
  loadBeat(id,name,when,empty=false){
   const at=this.beatTime(when)
   const play=(key,volume,pan,after=0)=>this.handVoice(key,volume,at+after,pan)
-  const accent=(volume,pan)=>play('load'+layers[id]+'-'+name,volume,pan)
+  const accent=(volume,pan)=>play('load'+(mixes[id]?.load??id)+'-'+name,volume,pan)
   switch(name){
    case 'load':play('sleeve',.09,.08);break
    case 'catch':accent(.251,-.12);break
    case 'free':
     accent(.347,-.15);play('sleeve',.084,-.28,.043)
     break
-   case 'pouch':play('sleeve',id===7?.17:.137,-.34);break
+   case 'pouch':play('sleeve',id===7||id===20?.17:.137,-.34);break
    case 'cloth':play('sleeve',.068,-.17,.032);break
    case 'loaded':accent(.519,.028);break
    case 'recover':accent(.203,.117);play('sleeve',.089,.096,.024);break
@@ -374,7 +396,7 @@ export class AudioEngine{
   }
   if(kits[id]?.melee&&['swing','contact','inspect'].includes(mode))this.bladeCue(mode,id,start,-1,mode==='inspect'?((this.trickIndex=(this.trickIndex??-1)+1)%3):0)
   else if(mode==='fire'||mode==='room'||mode==='far'){
-   const count=id===0||id===8||id===13?3:id===1||id===7?4:1
+   const count=gun.single||gun.bolt?1:gun.interval<=.074||id===20?4:3
    const {x,z,w,d,h}=halls[1]
    const demo=this.room===1?{p:{x,z:z+4,yaw:0},eye:1.61,
     boxes:[-1,1].map(s=>({minX:x+s*w/2-.23,maxX:x+s*w/2+.23,minZ:z-d/2,maxZ:z+d/2,y:0,top:h}))}:null

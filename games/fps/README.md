@@ -1,6 +1,6 @@
 # Carrick FPS
 
-当前版本 2.15.0
+当前版本 2.16.1
 
 《Carrick FPS》延续同一张原创东岬港。单人游玩，其他席位由 AI 控制。大厅可选模式、阵营和难度，装备、设置、战绩和回放共用。三个装备栏各自保留选择。角色与阵营不限制配装。
 
@@ -13,6 +13,18 @@ VERSION 是游戏版本的唯一来源。用 `node tools/version.mjs --patch` �
 ## 运行与测试
 
 使用静态 HTTP 服务打开 dist 目录。游戏没有后端依赖，不使用远程素材。使用 Node.js 22 或更高版本执行 `node tools/verify.mjs` 检查资源、模块、回归和测试前后的完整性。安装测试依赖 node-web-audio-api 2.3.0 后运行 `node tools/verify.mjs --mix --report quality.json`，可一并检验离线声音链并记录文件清单。任何 art 二进制或音频资源变更之后应运行 `node tools/resources.mjs`。
+
+## 2.16.1　仰视画面
+
+- 修复软件渲染下大幅仰视时，天空边缘拉成长条的问题。沿用现有天空贴图，在解码时处理顶部过渡。瞄具反光和天空共用缓存。低清纹理更新为完整纹理后继续保留过渡。
+
+## 2.16.0　武器库与作战装备
+
+- 1 号槽新增 M4A1、AUG A1、MP5K、P90、QJY-201。2 号槽新增 QBU-191 和 QBU-88，与栓动狙击枪和手枪共用。3 号槽仍选刀，5 键仍为突破模式的 RPG。11 种主武器、6 种副武器和两把刀组成 132 种配装。
+- 17 把枪分别保存配件。选择瞄具、枪口、下挂或握把、激光、供弹和枪托，手枪没有枪托槽。新选项包括垂直握把、握把贴、快拔底板、贴腮垫和 DBAL-A3。装配时显示后坐、瞄速、容量和换弹时间。可用「突击」「稳射」快速配装，再逐项替换。所有枪都能选 VMX。点「瞄准」查看实机视野。重部署的改装在重新出场时生效。
+- 入口示例为 `#armory/m4a1`、`#armory/aug`、`#armory/mp5k`、`#armory/p90`、`#armory/qbu191`、`#armory/qbu88` 和 `#armory/qjy201`。直接预览不改变原配装。不同的供弹动作、弹药回收、背包、手套和布料细节均在本游戏内渲染。原有存档键、录像的武器编号和配件选择继续有效。
+- [模型来源与重建说明](tools/props/README.md)记录 13 份项目方原稿和各自的处理方式。高清近景按当前选择加载，等待时可以旋转模型、改装和试瞄。装配、贴图、近景和首局压缩包共用网格解码器。武器声来自本游戏已授权的样本，详见[声音来源](dist/art/AUDIO-CREDITS.txt)。
+- 界面设计参考[《战地 6》的按枪配装](https://www.ea.com/games/battlefield/battlefield-6/news/loadout-creation-and-weapon-classes)、[《三角洲行动》的配装预览](https://store.steampowered.com/news/app/2507950?emclan=103582791474572018&emgid=499436070246548641&l=english)和[《使命召唤》的性能对比](https://www.callofduty.com/blog/2024/10/call-of-duty-black-ops-6-launch-comms-weapons-attachments-intel)。界面、剪影和配件均由本项目制作，游戏属性仅用于虚拟对战。
 
 ## 2.15.0　QBZ-191
 

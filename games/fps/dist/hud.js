@@ -1,21 +1,21 @@
-import {roofs,roofAt} from './roofs.js?v=2.15.0'
-import {armorHP} from './armor.js?v=2.15.0'
-import {cast,fuseLeft} from './handling.js?v=2.15.0'
-import {support,sightName} from './attachments.js?v=2.15.0'
-import {badges} from './ui.js?v=2.15.0'
+import {roofs,roofAt} from './roofs.js?v=2.16.1'
+import {armorHP} from './armor.js?v=2.16.1'
+import {cast,fuseLeft} from './handling.js?v=2.16.1'
+import {support,sightName} from './attachments.js?v=2.16.1'
+import {badges} from './ui.js?v=2.16.1'
 const icons=new Map()
 function itemGlyph(c,id,x,y,scale,tint){
  if(typeof Path2D==='undefined'||!badges[id])return
  if(!icons.has(id))icons.set(id,new Path2D(badges[id]))
  c.save();c.translate(x,y);c.scale(scale,scale);c.fillStyle=tint;c.fill(icons.get(id),'evenodd');c.restore()
 }
-import {formats,stations,sideName} from './matches.js?v=2.15.0'
-import {spans,spanAt,overhang,dispatch,dispatchFloor} from './elevation.js?v=2.15.0'
-import {coast,sectorName,tracks} from './harbour.js?v=2.15.0'
-import {Confirmation,DamageIndicator} from './confirmation.js?v=2.15.0'
-import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.15.0'
-import {roomAt,deckAt} from './layout.js?v=2.15.0'
-import {clamp,zones,dist,clear,kits} from './world.js?v=2.15.0';
+import {formats,stations,sideName} from './matches.js?v=2.16.1'
+import {spans,spanAt,overhang,dispatch,dispatchFloor} from './elevation.js?v=2.16.1'
+import {coast,sectorName,tracks} from './harbour.js?v=2.16.1'
+import {Confirmation,DamageIndicator} from './confirmation.js?v=2.16.1'
+import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.16.1'
+import {roomAt,deckAt} from './layout.js?v=2.16.1'
+import {clamp,zones,dist,clear,kits} from './world.js?v=2.16.1';
 const PI=Math.PI,blue='#5ad8ff',green='#6af0ad',red='#ff694d',white='#f5fafc',gray='#b6c4ce',dark='#07141cba',gold='#ffc33b';
 const font='Arial,"Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 const time=t=>String(Math.max(0,t/60|0)).padStart(2,'0')+':'+String(Math.max(0,t%60|0)).padStart(2,'0');
@@ -256,8 +256,9 @@ export function drawSight(c,x,y,w,h,r){
    const u=x+h*.018/Math.max(d,1),v=y+h*.027/Math.max(d,1)
    c.save();c.globalAlpha=(1-r.ads/.62)*clamp(1-d/100)
    const flare=c.createRadialGradient(u,v,0,u,v,size*4)
-   flare.addColorStop(0,'#caffab');flare.addColorStop(.23,'#73ff54cf');flare.addColorStop(1,'#40f13300')
-   circle(c,u,v,size*4,flare);circle(c,u,v,size*.55,'#e6ffcf');c.restore()
+   const tint=g.laserColor??'#73ff54'
+   flare.addColorStop(0,'#ffffff');flare.addColorStop(.23,tint+'cf');flare.addColorStop(1,tint+'00')
+   circle(c,u,v,size*4,flare);circle(c,u,v,size*.55,'#ffffff');c.restore()
   }
  }
  // Iron sights are entirely physical. No HUD graphics on the open sight line.
@@ -276,8 +277,8 @@ export function drawSight(c,x,y,w,h,r){
   c.restore()
   return
  }
- const green=g.reticle==='green',ring=green||g.reticle==='ring'
- const s=clamp(h/720,.38,2.25),radius=green?10.5:14,color=green?'#67f28d':'#ff4328'
+ const green=g.reticle==='green',ring=green||g.reticle==='ring',stockRing=g.factory&&ring&&!(g.mask&1)
+ const s=clamp(h/720,.38,2.25),radius=stockRing?10:green?10.5:14,color=stockRing?'#ffad57':green?'#67f28d':'#ff4328'
  c.translate(x,y);c.scale(s,s)
  const tint=c.createRadialGradient(0,0,0,0,0,radius)
  tint.addColorStop(0,color+'77');tint.addColorStop(.45,color+'20');tint.addColorStop(1,color+'00')
@@ -285,7 +286,7 @@ export function drawSight(c,x,y,w,h,r){
  c.shadowColor=color;c.shadowBlur=2*s
  if(ring){
   circle(c,0,0,radius,color,green?1.2:1.38)
-  for(let j=0;j<4;j++){line(c,0,radius,0,radius+(green?2.8:5),color,1.5);c.rotate(PI/2)}
+  if(!stockRing)for(let j=0;j<4;j++){line(c,0,radius,0,radius+(green?2.8:5),color,1.5);c.rotate(PI/2)}
  }
  circle(c,0,0,ring?1.65:2.45,green?'#39e579':'#ff2911')
  circle(c,0,0,ring?.72:1.05,green?'#d0ffcd':'#ffce93')
@@ -307,11 +308,15 @@ function glass(c,x,y,w,h,r){
  if(recoil)circle(c,x,y,radius,'rgba(255,192,110,'+(.094*recoil**3)+')')
  c.translate(x,y)
  const mode=r.visualGun.reticle
- if(mode==='chevron'||mode==='grid'||mode==='mil'||mode==='horse'){
+ if(mode==='chevron'||mode==='grid'||mode==='mil'||mode==='horse'||mode==='annulus'){
   const scale=radius/300
   c.scale(scale,scale)
   const tone='#141719',light='#f14d20'
-  if(mode==='horse'){
+  if(mode==='annulus'){
+   circle(c,0,0,16,'#f7edca99',5.4)
+   circle(c,0,0,16,tone,3.8)
+   circle(c,0,0,1.65,tone)
+  }else if(mode==='horse'){
    for(const side of [-1,1]){
     line(c,side*300,0,side*91,0,tone,3.4)
     line(c,side*91,0,side*46,0,tone,1.32)
@@ -396,13 +401,15 @@ function woundEdges(c,w,h,r){
 const feedShapes={
  0:[117,46,.32],1:[115,47,.33],2:[118,41,.35],3:[115,45,.38],4:[121,44,.31],
  5:[118,41,.35],6:[118,42,.33],7:[118,44,.33],8:[113,45,.32],9:[115,44,.38],
- 10:[118,43,.29],11:[120,43,.27],13:[118,43,.31],frag:[117,46,.35],rpg:[118,42,.33]
+ 10:[118,43,.29],11:[120,43,.27],13:[118,43,.31],14:[118,42,.30],
+ 15:[117,43,.31],16:[118,43,.32],17:[116,45,.30],18:[118,41,.32],
+ 19:[118,43,.34],20:[118,42,.33],frag:[117,46,.35],rpg:[118,42,.33]
 }
 function killRow(c,k,r,w,i){
  const age=r.time-k.t,own=k.a===r.p&&k.v!==r.p
  const key=k.source===12||k.source==='rpgBlast'?'rpg':k.source
  const [cx,cy,scale]=feedShapes[key]||feedShapes[0]
- const half=key==='frag'?11:key===3||key===9?24:key===11?26:Math.ceil(113*scale)
+ const half=key==='frag'?11:key===3||key===9?24:key===11?26:key===16?22:key===17?29:Math.ceil(113*scale)
  const accent=k.head?'#ffcf6a':own?'#ffffff':'#e1e9ed'
  const tint=a=>a===r.p?'#fff3cd':a.team===r.team?'#a3dcff':'#ffad97'
  c.save()
@@ -683,7 +690,7 @@ export class Interface{
     fill(c,-228,-76,228,76+extra,plate)
     hud(r.gun.name,-213,-59,18,white,'left','Barlow,'+font)
     const status=support(r)>.9?'脚架展开':r.gun.mask?sightName(r.gun)+(r.gun.laser?(r.laserOn?' · L 开':' · L 关'):''):r.gun.type
-    hud(p.ride?'车载炮':status,-14,-59,13,r.laserOn?green:'#c7d6df','right')
+    hud(p.ride?'车载炮':status,-14,-59,13,r.laserOn?r.gun.laserColor??green:'#c7d6df','right')
     if(r.launcher){
      const waiting=r.rpgReady-t
      hud(String(r.rounds).padStart(2,'0'),-214,-27,41,r.rounds?white:gold,'left','Barlow')

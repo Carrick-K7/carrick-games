@@ -1,4 +1,4 @@
-import { edges, nodes, type Node } from './map.ts'
+import { edges, nodes, type Node, type Edge, type RoadNetwork } from './map.ts'
 import { dist, type Point } from './math.ts'
 import { localPoint, near, nearest, offset } from './curves.ts'
 import { halfCycle, pavement, type Landing, type Shaft } from './stationAccess.ts'
@@ -26,15 +26,57 @@ function crossing(n: Node) {
   return { n, lifts, name: n.footbridge! }
 }
 export const bridges = nodes.filter((n) => n.footbridge).map(crossing)
-const roads = edges.filter((e) => e.rapid)
-type Bridge = (typeof bridges)[number]
+export type Bridge = (typeof bridges)[number]
+type Facilities = { bridges: Bridge[]; roads: Edge[]; ramps: Edge[] }
+const city: Facilities = { bridges, roads: edges.filter((e) => e.rapid), ramps: [] }
+const byNetwork = new WeakMap<RoadNetwork, Facilities>()
 
-export function protectedRoad(p: Point) {
+// Keep shaft identity stable throughout a trip, including two linked
+// crossings. A new edit creates a new network and retires the old one.
+function facilities(network?: RoadNetwork) {
+  if (!network || network.nodes === nodes) return city
+  let result = byNetwork.get(network)
+  if (!result) {
+    result = {
+      bridges: bridges.concat(network.nodes.filter((n) => n.custom && n.footbridge).map(crossing)),
+      roads: network.edges.filter((e) => e.rapid && !e.raised),
+      ramps: network.edges.filter((e) => e.raised),
+    }
+    byNetwork.set(network, result)
+  }
+  return result
+}
+
+export function bridgesFor(network?: RoadNetwork): readonly Bridge[] {
+  return facilities(network).bridges
+}
+
+// A mid-block bridge has only two road arms. Its other two sides are
+// continuous pavements, as is the closed side of a T junction.
+export function roadArm(n: Node, dx: number, dz: number, network?: RoadNetwork) {
+  if (!network || !n.custom) return true
+  return n.drives.some((id) => {
+    const other = network.nodes[id]
+    return (other.x - n.x) * dx + (other.z - n.z) * dz > 0.1
+  })
+}
+
+export function protectedRoad(p: Point, network?: RoadNetwork) {
+  const { roads, ramps, bridges } = facilities(network)
   for (const e of roads) if (near(p, e, 3.18) && nearest(p, e).gap < 3.18) return true
+  for (const e of ramps) {
+    if (!near(p, e, 3.42)) continue
+    // Keep the zebra at each end open. A pedestrian may pass underneath
+    // once the deck and girders leave sufficient headroom above the ground.
+    const { gap, d, y } = nearest(p, e)
+    if (gap < 3.42 && d > 5.24 && d < e.span - 5.24 && y < 1.87) return true
+  }
   for (const { n } of bridges) {
     const x = Math.abs(p.x - n.center.x),
       z = Math.abs(p.z - n.center.z)
-    if (Math.max(x, z) < 5.3 && Math.min(x, z) < 3.12) return true
+    if (Math.max(x, z) >= 5.3 || Math.min(x, z) >= 3.12) continue
+    if (Math.max(x, z) < 3.12) return true
+    if (roadArm(n, x > z ? p.x - n.center.x : 0, z > x ? p.z - n.center.z : 0, network)) return true
   }
   return false
 }
@@ -71,23 +113,23 @@ export function bridgeRoute(b: Bridge, from: Point, to: Point, route: WalkPoint[
   add(to, pavement)
 }
 
-export function crossOnDeck(id: number, from: Point, to: Point, route: WalkPoint[]) {
-  const b = bridges.find((v) => v.n.id === id)
+export function crossOnDeck(id: number, from: Point, to: Point, route: WalkPoint[], network?: RoadNetwork) {
+  const b = bridgesFor(network).find((v) => v.n.id === id)
   if (!b) return false
   bridgeRoute(b, from, to, route)
   return true
 }
 
-export function nearestBridge(p: Point) {
+export function nearestBridge(p: Point, network?: RoadNetwork) {
   // The entrances face the road corner, not the rear uprights.
-  return bridges.find((b) => {
+  return bridgesFor(network).find((b) => {
     const q = localPoint(p, b.n.center, b.n.yaw)
     return Math.abs(q.x) < corner && Math.abs(q.z) < corner && dist(b.lifts[index(b, p)], p) < 1.95
   })
 }
 
-export function insideShaft(p: Point) {
-  for (const { n } of bridges) {
+export function insideShaft(p: Point, network?: RoadNetwork) {
+  for (const { n } of bridgesFor(network)) {
     const x = Math.abs(p.x - n.center.x),
       z = Math.abs(p.z - n.center.z)
     if (Math.abs(x - corner) < 0.81 && Math.abs(z - corner) < 0.81) return true

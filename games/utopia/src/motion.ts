@@ -423,7 +423,7 @@ export function move(k: Kit, w: Simulation, cam: PerspectiveCamera, street: Stre
   if (visible({ x: 398, y: 3, z: -209 }, 69)) cycleMotion(k, w.supply, eye)
   if (visible({ x: 162, y: 10, z: 145 }, 108)) parkMotion(k, w.t, eye)
   liftCars(k, w.t, eye.x, eye.z)
-  bridgeCars(k, w.t, eye)
+  bridgeCars(k, w.t, eye, w.network)
   for (const tr of w.trains) if (visible(tr, 13)) express(k, tr, near(tr, 76))
   for (const l of w.lots) if (l.kind === 'wheel' && visible({ ...l, y: 8 }, 13)) spin(k, l, w.t)
   const current = street?.building ?? w.rooms.watching?.visit?.l
@@ -434,7 +434,7 @@ export function move(k: Kit, w: Simulation, cam: PerspectiveCamera, street: Stre
     if (pet) petScene(k, pet)
   }
   if (street?.car) cabin(k, street)
-  signals(k, w.t, (n) => visible({ ...n.center, y: 1 }, 6.6))
+  signals(k, w.t, (n) => visible({ ...n.center, y: 1 }, 6.6), w.network)
   surroundings(k, w.t)
   if (visible({ x: 102, y: 4, z: 102 }, 41)) amuse(k, w.rides, w.t)
   if (w.rides.mode === 'climb') {

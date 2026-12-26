@@ -129,7 +129,7 @@ export function clearOfStreets(p: Point, roads: readonly RoadLink[], half = 4.4)
       ) >= 5.3,
   )
 }
-export function frontages(roads: readonly RoadLink[], occupied: readonly Point[]) {
+export function frontages(roads: readonly RoadLink[], occupied: readonly Point[], raised: readonly RoadLink[] = []) {
   const pads: Frontage[] = []
   const lots = occupied.filter(inDistrict)
   for (const e of roads) {
@@ -144,7 +144,7 @@ export function frontages(roads: readonly RoadLink[], occupied: readonly Point[]
         }
         // Both streets can claim the same corner. Offer one unambiguous parcel.
         const conflicts = (l: Point) => Math.max(Math.abs(p.x - l.x), Math.abs(p.z - l.z)) < 8.9
-        if (clearOfStreets(p, roads) && !lots.some(conflicts) && !pads.some(conflicts)) pads.push(p)
+        if (clearOfStreets(p, roads) && clearOfStreets(p, raised) && !lots.some(conflicts) && !pads.some(conflicts)) pads.push(p)
       }
   }
   return pads

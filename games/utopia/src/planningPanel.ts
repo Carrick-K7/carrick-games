@@ -13,6 +13,12 @@ const options: Record<PlanTool, [string, string, string]> = {
 export const planTools = Object.keys(options) as PlanTool[]
 const by = (id: string) => document.getElementById(id)!
 
+export function editActions(done: string) {
+  return `<button type="button" data-do="undo" title="撤销 · Ctrl+Z" aria-label="撤销">${icon('undo')}</button>
+    <button type="button" data-do="redo" title="重做 · Ctrl+Y" aria-label="重做">${icon('redo')}</button>
+    <button type="button" class="editDone" data-do="${done}" title="完成编辑，返回浏览">${icon('check', 17)}完成</button>`
+}
+
 function editor() {
   const tools = planTools.map((tool, i) => {
     const [label, glyph, help] = options[tool]
@@ -22,14 +28,13 @@ function editor() {
     <b id="planStep"></b>
     <span id="planTip" role="status"></span>
     <button type="button" data-do="planExample" title="建成十字街、住宅和商铺，可撤销">${icon('layers', 17)}示例街区</button>
-    <button type="button" data-do="planCancel" title="取消起点 · Esc">${icon('close', 16)}取消起点</button>
+    <button type="button" class="cancelStart" data-do="planCancel" title="取消起点 · Esc">${icon('close', 16)}取消起点</button>
   </div>
   <header>
-    <button type="button" data-do="planFocus" title="定位潮汐新城 · Home">${icon('follow', 17)}潮汐新城</button>
+    <button type="button" data-do="planFocus" title="定位潮汐新城 · Home">${icon('follow', 17)}<span>潮汐新城</span></button>
+    <button type="button" class="editTab" data-do="planTraffic" title="切换到交通 · J">${icon('traffic', 17)}交通</button>
     <div id="planStats"></div>
-    <button type="button" data-do="undo" title="撤销 · Ctrl+Z" aria-label="撤销">${icon('undo')}</button>
-    <button type="button" data-do="redo" title="重做 · Ctrl+Y" aria-label="重做">${icon('redo')}</button>
-    <button type="button" data-do="planDone" title="完成编辑，返回浏览">${icon('check', 17)}完成</button>
+    ${editActions('planDone')}
   </header>
   <div class="planTools" role="group" aria-label="筑路与用地">${tools.join('')}</div>`
 }
@@ -51,7 +56,6 @@ function roadStats(links: readonly RoadLink[]) {
 export function refreshPlanning(g: Game) {
   const panel = by('planEditor')
   const open = g.tool === 'plan'
-  by('ui').classList.toggle('planMode', open)
   panel.hidden = !open
   if (!open) {
     if (panel.firstChild) panel.replaceChildren()

@@ -243,7 +243,8 @@ export function blocksBridge(l: Lot) {
     return Math.hypot(Math.max(0, Math.abs(q.x) - half), Math.max(0, Math.abs(q.z) - half)) < 5.3
   })
 }
-export function check(l: Lot, lots: Lot[], roads: readonly RoadLink[] = [], legacyBridge = false) {
+export function check(l: Lot, lots: Lot[], roads: readonly RoadLink[] = [], legacyBridge = false,
+  raised: readonly RoadLink[] = []) {
   const half = size(l) / 2 + 0.05
   const g = toGrid(l),
     yaw = zoneYaw(l)
@@ -268,6 +269,7 @@ export function check(l: Lot, lots: Lot[], roads: readonly RoadLink[] = [], lega
     if (size(l) > 8.7 || yaw) return '此处只允许沿街小地块'
     if (!facesStreet(l, roads)) return '请在已建道路两侧选择地块'
     if (!clearOfStreets(l, roads)) return '请避开道路和人行道'
+    if (!clearOfStreets(l, raised)) return '请避开高架与引道'
     if (lots.some((o) => o.id !== l.id && Math.max(Math.abs(o.x - l.x), Math.abs(o.z - l.z)) < half + size(o) / 2))
       return '这里已有建筑'
     return ''
@@ -342,7 +344,8 @@ export function check(l: Lot, lots: Lot[], roads: readonly RoadLink[] = [], lega
   return ''
 }
 
-export function available(kind: Kind, lots: Lot[], moving = 0, roads: readonly RoadLink[] = []) {
+export function available(kind: Kind, lots: Lot[], moving = 0, roads: readonly RoadLink[] = [],
+  raised: readonly RoadLink[] = []) {
   const pads: { x: number; z: number }[] = []
   if (isSite(kind)) {
     const lot = landmark(kind)
@@ -375,6 +378,6 @@ export function available(kind: Kind, lots: Lot[], moving = 0, roads: readonly R
           if (!check(l, lots)) pads.push({ x: p.x, z: p.z })
         }
     }
-  if (!big) pads.push(...frontages(roads, lots.filter((l) => l.id !== moving)))
+  if (!big) pads.push(...frontages(roads, lots.filter((l) => l.id !== moving), raised))
   return pads
 }

@@ -10,6 +10,7 @@ import { cycleOutline } from './cycleArt.ts'
 import { zoneYaw } from './curves.ts'
 import { airIsland, east, west, nodes, edges, rail, length, tideBridge } from './map.ts'
 import type { RoadLink } from './planning.ts'
+import type { Mobility } from './mobility.ts'
 import { icon } from './icons.ts'
 import { imageOf, tile } from './thumbs.ts'
 
@@ -179,9 +180,21 @@ const train = Array.from({ length: 160 }, (_, j) => {
   return p.x.toFixed(1) + ',' + p.z.toFixed(1)
 }).join(' ')
 const approach = tideBridge.line.map((p) => p.x.toFixed(1) + ',' + p.z.toFixed(1)).join('L')
-export function miniMap(items: RecordItem[], visible: RecordItem[], links: readonly RoadLink[] = []) {
+const routePath = ({ a, b }: RoadLink) => 'M' + a.x + ' ' + a.z + 'L' + b.x + ' ' + b.z
+function trafficMap(m?: Mobility) {
+  if (!m) return ''
+  const bridges = new Set([...m.bridges, ...m.rapid.flatMap((e) => [e.a, e.b])].map((p) => p.x + ' ' + p.z))
+  const flyovers = m.raised.map(routePath).join('')
+  return [
+    m.rapid.length ? `<path data-rapid stroke="#0b8982" stroke-width="5" fill="none" d="${m.rapid.map(routePath).join('')}"><title>快速路</title></path>` : '',
+    flyovers ? `<g data-raised fill="none"><title>高架</title><path stroke="white" stroke-width="8" d="${flyovers}"/><path stroke="#755cad" stroke-width="5" d="${flyovers}"/></g>` : '',
+    ...[...bridges].map((p) => `<circle transform="translate(${p})" r="6" fill="#fff" stroke="#10756e" stroke-width="2.8"><title>天桥</title></circle>`),
+    ...m.signals.map((s) => `<circle cx="${s.x}" cy="${s.z}" r="3.5" stroke="#86572e" fill="#ffb452"><title>自定配时</title></circle>`),
+  ].join('')
+}
+export function miniMap(items: RecordItem[], visible: RecordItem[], links: readonly RoadLink[] = [], mobility?: Mobility) {
   const keys = new Set(visible.map((b) => b.key))
-  const streets = links.map(({ a, b }) => 'M' + a.x + ' ' + a.z + 'L' + b.x + ' ' + b.z).join('')
+  const streets = links.map(routePath).join('')
   return `<svg viewBox="-384 -660 928 920" class="harbor-map" role="group" aria-label="晴屿湾建筑分布图，点击彩色标记选中对应建筑">
  <defs><pattern id="swell" width="24" height="20" patternUnits="userSpaceOnUse"><path d="M0 11 q6 -3 12 0t12 0" fill="none" stroke="#fff" stroke-opacity=".32"/></pattern></defs>
  <rect x="-384" y="-660" width="928" height="920" fill="#b9e0e3"/><rect x="-384" y="-660" width="928" height="920" fill="url(#swell)"/>
@@ -198,6 +211,7 @@ export function miniMap(items: RecordItem[], visible: RecordItem[], links: reado
  <path d="M-60 -165V-106M-90 -136H-25 M-60 -164Q-59 -136 -29 -136Q-60 -136 -60 -108Q-60 -136 -91 -136Q-60 -136 -60 -164" stroke-width="3" stroke="#adbdc3" fill="none"/>
  <polygon points="${train}" fill="none" stroke="#fff" stroke-width="4"/><polygon points="${train}" fill="none" stroke="#738b94" stroke-width="2" stroke-dasharray="4 3"/>
  <polyline points="${riverPath}" fill="none" stroke="#fff" stroke-width="6"/><polyline points="${riverPath}" fill="none" stroke="#007969" stroke-width="3"/>
+ ${trafficMap(mobility)}
  <g>${items
    .map((i) => {
      const sz = i.lot ? size(i.lot) - 1 : 10
@@ -243,6 +257,7 @@ export class Catalog {
   active = ''
   records: RecordItem[] = []
   roads: readonly RoadLink[] = []
+  mobility?: Mobility
   shown: RecordItem[] = []
   scrollTop = 0
   revision = -1
@@ -301,8 +316,9 @@ export class Catalog {
   get open() {
     return this.root.hasAttribute('open')
   }
-  show(lots: Lot[], revision: number, from?: Lot, roads: readonly RoadLink[] = []) {
+  show(lots: Lot[], revision: number, from?: Lot, roads: readonly RoadLink[] = [], mobility?: Mobility) {
     this.roads = roads
+    this.mobility = mobility
     this.returnFocus = document.activeElement as HTMLElement | null
     this.records = inventory(lots)
     if (!this.records.some((item) => item.area === this.query.area)) this.query.area = ''
@@ -398,7 +414,7 @@ export class Catalog {
       const j = Number(b.dataset.group)
       b.setAttribute('aria-pressed', String(j === this.query.group))
     }
-    this.element('atlasMap').innerHTML = miniMap(this.records, this.shown, this.roads)
+    this.element('atlasMap').innerHTML = miniMap(this.records, this.shown, this.roads, this.mobility)
     grid.innerHTML = this.shown.length
       ? this.shown.map(card).join('')
       : '<section class="no-results">' +

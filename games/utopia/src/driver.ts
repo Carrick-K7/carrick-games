@@ -11,6 +11,7 @@ import { streetEdit } from './roadRouting.ts'
 type Order = NonNullable<RoboCab['order']>
 type Dispatch = (c: Car) => Node
 type Run = {
+  viaRamp?: boolean
   owner?: Person
   previous: number
   lastTime: number
@@ -84,6 +85,7 @@ const numeric = (v: unknown, lo: number, hi: number): v is number =>
 const index = (v: unknown, n: number): v is number => numeric(v, 0, n - 1) && Number.isInteger(v)
 type RideData = { i: number; a: boolean; b: number; d: number; g: number; t: number; x: number; z: number }
 type TrafficRow = {
+  viaRamp?: boolean
   f: number
   t: number
   n: number
@@ -114,6 +116,27 @@ export class Drivers {
   owners = new Map<number, Car>()
   trips = 0
   changes = 0
+  // Visitors to the new interchange start from the live traffic stream. They
+  // obey ordinary queues and yield their trip to bookings or player control.
+  tourInterchange(w: Simulation) {
+    const free = w.cars.filter(
+      (c) => privateRide(c) && !w.reserved(c) && !c.shuttle && !c.parking && !c.wait &&
+        c.turn < 0 && c !== w.driver && !c.from.custom && !c.to.custom && c.to.z < -224,
+    )
+    const trips: Car[] = []
+    for (const e of [w.network.edges.find((e) => e.raised), w.network.edges.find((e) => e.custom && e.rapid)]) {
+      if (!e || !free.length) continue
+      const goal = e.raised ? e.a : e.b
+      const cost = (c: Car) => dist(c.to, goal) + dist(c, c.to)
+      const c = free.sort((a,b) => cost(a) - cost(b)).shift()!
+      this.book[c.id].viaRamp = !!e.raised
+      c.goal = goal
+      c.dest = e.raised ? '潮汐高架 · 入口' : '潮汐快速路'
+      c.next = w.route(c)
+      trips.push(c)
+    }
+    return trips
+  }
   init(w: Simulation, replan: Dispatch) {
     this.book = w.cars.map((c) => {
       const rec: Run = {
@@ -336,6 +359,7 @@ export class Drivers {
         cabs.splice(cabs.indexOf(c), 1)
       }
       this.book[c.id].order = { p, ...stop, aboard: false, time: w.t }
+      this.book[c.id].viaRamp = false
       c.goal = pick
       c.next = replan(c)
       c.dest = '接送 · ' + p.name
@@ -388,6 +412,15 @@ export class Drivers {
     r.previous = c.to.id
     r.lastTime = w.minutes
     r.calls++
+    if (r.viaRamp) {
+      r.viaRamp = false
+      const deck = w.network.edges.find((e) => e.raised && e.a === c.to)
+      if (deck && c !== w.driver && !w.reserved(c) && !r.order && privateRide(c)) {
+        c.goal = deck.b
+        c.dest = '潮汐高架 · 出口'
+        return true
+      }
+    }
     const duty = shift(w.minutes)
     if (service(c) && c !== w.driver && !r.order?.aboard && duty !== r.watch) {
       r.watch = duty
@@ -484,6 +517,7 @@ export class Drivers {
         id: r.watch,
       }
       if (r.owner) row.home = r.owner.id
+      if (r.viaRamp) row.viaRamp = true
       if (r.arrival !== undefined) row.entr = r.arrival
       if (r.departure !== undefined) row.off = r.departure
       if (q)
@@ -621,6 +655,9 @@ export class Drivers {
       c.slope = 0
       c.dest = stopName(c.goal)
       c.action = c.wait ? '到站停靠' : '行驶中'
+      r.viaRamp = a.viaRamp === true && privateRide(c) && !a.a && !q &&
+        w.network.edges.some((e) => e.raised && e.a === c.goal)
+      if (r.viaRamp) c.dest = '潮汐高架 · 入口'
       r.watch = a.id
       r.relief = a.u
       r.handover = isNode(a.h) ? a.h : undefined
