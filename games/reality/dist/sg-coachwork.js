@@ -6,6 +6,8 @@ import {gearLabel} from './driver.js'
 import {PI,T,S,C,clamp,model,face,patch,wall,box,blob,plane,WHITE} from './geo.js'
 import {LIT,surface} from './render.js'
 import {personalCars} from './sg-cars.js'
+import {drawWindscreen,windscreen} from './sg-glass.js'
+import {drawLights,lamps} from './sg-lamps.js'
 import {rect,txt} from './paint.js'
 
 const metal=0xbecdd4,steel=0x56636d,ink=0x091017,rubber=0x171d23,trim=0x25303a
@@ -591,8 +593,12 @@ export function prepareCars(art,rod){
    for(const a of p.axles)for(const s of sides)plane(s*a.track,.013,a.z,.72,1.18,WHITE,art.glow)
   })
   p.brakes=model(()=>brakeLights(p),roundEnds(p))
+  p.lights=lamps(p.L,p.sport?[.594,.752,-p.L+.134]:[p.hatch?.566:.596,p.hatch?.605:.648,-p.L-.046],
+   [p.hatch?.568:p.sport?.596:.55,p.tail,p.L+.036])
   p.wheels=p.axles.map(a=>sides.map(s=>model(()=>wheel(p,a,s,rod))))
   p.dashboard=model(()=>interior(p,art,rod))
+  p.screen=windscreen(p.W-.061,p.eye[1]-(p.sport?.292:.315),p.cabin[0][0],p.H-.064,p.glass[0],.837,false,art.rain)
+  p.outside=windscreen(p.cabin[0][1],p.cabin[0][3]+.012,p.cabin[0][0],p.H,p.glass[0],.85,false,art.rain)
   p.steering=model(()=>handwheel(p,rod))
   cars.set(p.id,p)
  }
@@ -600,6 +606,8 @@ export function prepareCars(art,rod){
 export function drawCar(c,first,art,offset,draw){
  const p=cars.get(c.spec),h=c.h||0
  const base=mesh=>draw(mesh,c.x,c.elev||0,c.z,h,c.pitch)
+ drawWindscreen(c,first?p.screen:p.outside,first,draw,offset)
+ drawLights(c,p.lights,first,base)
  if(first){
   instruments(p,c,art)
   base(p.dashboard)

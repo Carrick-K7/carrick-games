@@ -11,6 +11,7 @@ import {drivingAudio} from './sg-sound.js'
 import {setDoors,doorMask,doorCount,stepDoors} from './sg-doors.js'
 import {applyFare,dropLanding,startTransfer,tickFare} from './sg-hire.js'
 import {taxiLanding} from './sg-landing.js'
+import {stepWipers,wiperMode,wiperModes,runningLights} from './sg-wipers.js'
 import {readSingapore,saveSingapore} from './sg-journey.js'
 import {arcWalk,arcGrade,arcBarrier,arcClose,base as lwn} from './sg-arc.js'
 import {kerb,atKerb,atBay,stopObstacle,platformAt} from './sg-kerbs.js'
@@ -411,6 +412,7 @@ function settings(){
  $('keyboard').setAttribute('aria-pressed',String(!mouse))
  $('sensitivity').disabled=!mouse
  $('sensitivity').value=sensitivity
+ $('wiperMode').textContent=wiperModes[wiperMode(car)]
  $('senseValue').value=sensitivity+'%'
  $('drivingHint').textContent=mouse?'横移鼠标转向，移到画面中央回正。中键拖动环顾。':'A / D 转向，移动鼠标自由环顾。双击回正视角。'
  $('inputMode').querySelector('span').textContent=mouse?'鼠标':'键盘'
@@ -419,6 +421,14 @@ function settings(){
  $('localTime').textContent=hm(minuteAt(gameNow()))
  soundStatus()
  lastClock=-Infinity;save()
+}
+function changeWipers(){
+ if(foot&&!panel.open)return
+ car.wipers=(wiperMode(car)+1)%wiperModes.length
+ const name=wiperModes[car.wipers]
+ $('wiperMode').textContent=name
+ if(!panel.open)toast('雨刷　·　'+name,1250)
+ save()
 }
 function inputMode(useMouse){
  stop();mouse=useMouse;settings()
@@ -532,14 +542,15 @@ function paint(t,{coaches,cars}){
  const k=Math.min(devicePixelRatio||1,Math.sqrt(max/(w*h)))
  const W=Math.max(1,Math.floor(w*k)),H=Math.max(1,Math.floor(h*k))
  if(view.width!==W||view.height!==H){resize(W,H);sky.width=W;sky.height=H}
- car.clock=clockText;car.night=mode===2
+ car.clock=clockText;car.night=mode===2;car.dusk=mode===1
+ for(const c of coaches){c.dusk=mode===1;c.night=mode===2}
  const p=player()
  const pose=camera(W/H,coaches),first=!foot&&(viewMode===1||pose.cabin)
  const cam=pose.cabin?[...sgEye(car,0,tilt,zoom,mode,W/H),.59]:pose
  const traffic=a=>{
   drawGarages(a,car,drawSGVehicle)
   drawServices(p,coaches)
-  if(cars)trafficAt(p,seconds,mode===2,coaches,cars)
+  if(cars)trafficAt(p,seconds,runningLights(car),coaches,cars)
  }
  if(first)updateSGMirrors(car,mode,t/1000,(a,r)=>{drawWorld(a,r,true,car);drawLots('sg',a,car,onGround);traffic(a)},pan)
  startFrame(cam);staticWorld(cam,()=>drawWorld(cam,W/H,false,player()))
@@ -559,7 +570,11 @@ function frame(t){
    seconds+=delta
    if(virtualTime!=null&&!bus?.paused)virtualTime+=delta*1000
    traffic=streetTraffic(player(),bus,seconds,gameNow())
-   if(delta>0)physics(delta,traffic.limit)
+   if(delta>0){
+    physics(delta,traffic.limit)
+    if(!foot&&!bus?.paused)stepWipers(car,delta)
+    for(const c of traffic.coaches)stepWipers(c,delta)
+   }
    elapsed-=delta
   }while(elapsed>1e-9)
   clock(t)
@@ -592,7 +607,7 @@ function inputs(){
   Digit1:()=>chooseVehicle('taxi'),Digit2:()=>chooseVehicle('e200'),
   Digit3:()=>chooseVehicle('carrera'),Digit4:()=>chooseVehicle('jazz'),Digit5:routes,
   Digit6:()=>selectDoor(0),Digit7:()=>selectDoor(1),Digit8:()=>selectDoor(2),
-  KeyQ:()=>blink(-1),KeyE:()=>blink(1),KeyR:replay,
+  KeyQ:()=>blink(-1),KeyE:()=>blink(1),KeyR:replay,KeyU:changeWipers,
   KeyB:()=>inputMode(!mouse),KeyN:()=>toggleSound(),KeyM:()=>openAtlas(),
   KeyG:preferences,Escape:preferences,KeyH:()=>document.body.classList.toggle('hide')
  }
@@ -609,6 +624,7 @@ function inputs(){
  }
  $('cancelFare').onclick=()=>{if(fare?.boarding>0)return;fare=null;applyFare(car,null);panel.close();save();toast('行程已取消')}
  $('inputMode').onclick=controls.KeyB
+ $('wiperMode').onclick=changeWipers
  $('unstuck').onclick=()=>{
   if(fare?.boarding>0){panel.close();toast('请等乘客上下车并关好车门');return}
   const p=player(),q=parking(p.x,p.z);panel.close()

@@ -1,6 +1,8 @@
 // Local, procedural mix. Frequencies are engine orders and road-speed cues,
 // not recorded samples. Emit higher harmonics even at idle for small speakers.
 import {electricCoach,recovery} from './sg-coaches.js'
+import {doorMask} from './sg-doors.js'
+import {wiperState} from './sg-wipers.js'
 import {announcements,stationName} from './announcements.js'
 const clamp=x=>Math.min(1,Math.max(0,x))
 export function driveSound(c){
@@ -48,6 +50,8 @@ export function createVehicleMix(ctx,monitor){
  const resonance=voice([1,.52,.24,.15,.11]),inverter=voice([1,.22,.09,.035],null,'motor')
  const approachTone=voice([1,.11,.34,.048],null,'approach'),regenerator=voice([1,.35,.17],null,'regen')
  const tyres=voice(null),air=voice(null,'bandpass'),cooling=voice(null),rub=voice(null,'bandpass')
+ const doorMotor=voice([.78,.21,.11,.08],null,'doorMotor')
+ const blade=voice(null,'bandpass','wiper'),link=voice([1,.37,.14],null,'linkage')
  const events=new Set()
  function pulse(delay,duration,hz,amp,end=hz){
   const t=ctx.currentTime+delay,g=ctx.createGain()
@@ -64,10 +68,15 @@ export function createVehicleMix(ctx,monitor){
   src.onended=()=>{events.delete(src);src.disconnect();g.disconnect()}
   src.start(t);src.stop(t+duration+.01)
  }
- function doors(open){
+ function doors(open,c){
+  if(c.spec==='taxi'){
+   if(open){pulse(0,.084,0,.096);pulse(.048,.143,185,.114,86)}
+   else{pulse(.524,.133,184,.173,52);pulse(.563,.084,0,.087)}
+   return
+  }
   if(!open){pulse(0,.17,986,.075);pulse(.245,.17,986,.071)}
-  pulse(0,.74,0,.24);pulse(.02,.22,189,.16,72)
-  pulse(.591,.199,124,.243,48);pulse(.637,.095,0,.091)
+  pulse(0,.74,0,electricCoach(c.model)?.058:.16);pulse(.02,.22,189,.116,72)
+  pulse(.591,.199,124,.161,48);pulse(.637,.095,0,.071)
  }
  let lastCar,opened,braked,flash,reverseAt=0,level=0
  function update(c,inside){
@@ -84,20 +93,28 @@ export function createVehicleMix(ctx,monitor){
   tyres(.43*Math.sqrt(roll),195+516*roll)
   air(.093*roll*(inside?.45:1),940+456*roll)
   rub(c.brake?.132*clamp(speed/4)*(1-.58*regen):0,1280+speed*17)
+  const motion=wiperState(c),stroke=motion?.power||0
+  blade((inside?.081:.044)*stroke,472+stroke*470)
+  link((inside?.016:.009)*stroke,97+stroke*85)
+  // Each door has an independent target. A second opening is audible
+  // even with the front door already open, as is a partial closure.
+  const mask=bus?doorMask(c):Number(!!c.open)
+  const moving=bus&&electricCoach(c.model)?Math.max(0,...(c.doorPanels||[c.door||0]).map(d=>4*d*(1-d))):0
+  doorMotor(moving*.047,(byd?258:207)+78*moving)
   if(bus&&c.blink&&(!lastCar||flash!==c.flash)){
    pulse(0,.057,c.flash?870:613,.092,235);pulse(.012,.041,0,.072)
   }
   flash=c.flash
-  if(c===lastCar&&bus){
-   if(c.open!==opened)doors(c.open)
-   if(!braked&&c.brake&&speed>.6)pulse(0,.457,0,.102*(1-.39*regen))
+  if(c===lastCar){
+   if((bus||c.spec==='taxi')&&mask!==opened)doors(!!(mask&~opened),c)
+   if(bus&&!braked&&c.brake&&speed>.6)pulse(0,.457,0,.102*(1-.39*regen))
   }
   if(bus&&c.v<-.18){
    if(ctx.currentTime>=reverseAt){
     pulse(0,.292,915,.079);reverseAt=ctx.currentTime+.87
    }
   }else reverseAt=0
-  lastCar=c;opened=c.open;braked=c.brake
+  lastCar=c;opened=mask;braked=c.brake
  }
  return {
   update,

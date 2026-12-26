@@ -17,6 +17,8 @@ import {doorProgress,doorLeaves} from './sg-doors.js'
 import {fitSaloon} from './sg-saloon.js'
 import {rearHinge,taxiRider} from './sg-hire.js'
 import {drawRider} from './sg-rider.js'
+import {drawWindscreen,rainSurface,windscreen} from './sg-glass.js'
+import {drawLights,lamps} from './sg-lamps.js'
 import {gearLabel} from './driver.js'
 const dark=0x161b21,coal=0x242c35,black=0x090d12,metal=0x95a2ad,chrome=0xdce5eb,
  blue=0x0872c9,navy=0x044286,green=0x9bda23,lime=0xb1e637,amber=0xffb334,
@@ -1043,9 +1045,6 @@ function coachFace(type,p,L,front){
  panel(-.63,man?1.086:1.346,-L-.024,.146,.152,PI,g.wchair)
  for(let s of sides){
   const x=s*.503,z=-L-.024
-  const y=single?1.213:1.157
-  rod([x*.59,y,z],[x*1.39,y+.127,z-.012],.013,dark)
-  rod([x*1.38,y+.12,z-.012],[x*1.66,y+.915,z-.016],.011,black)
   if(man){
    rod([x*.55,3.033,z],[x*1.54,3.222,z-.002],.012,black)
    rod([x*1.54,3.086,z-.001],[x*1.56,3.821,z-.002],.009,dark)
@@ -1204,6 +1203,9 @@ function prepareCoaches(){
   const paint=type==='A95-3'?'A95':type
   const mask=masks[paint]??=coachMask(type,p.height)
   g.models[type]={...g.bus,m,op,doors:p.doors,rims:fronts,driveRims:axles,
+   lights:lamps(L,[.788,headlampY(type,p),-L-.031],[1.019,.619,L+.038]),
+   screen:windscreen(1.232,1.185,-L+.049,2.459,-L+.077,.91,true,g.rain),
+   outside:windscreen(1.12,1.158,-L-.022,2.398,-L+.017,.91,true,g.rain),
    indicators:sides.map(s=>model(()=>indicatorLamps(type,p,L,s))),
    body:model(()=>coachModel(type,p,L,front,rear),batch=>rakeFront(batch,mask,L,p.height,type)),
    cab:model(()=>local(0,0,6-L,0,()=>cab(true,mark))),
@@ -1219,6 +1221,7 @@ export function prepareSGFleet(){
  if(g.taxi)return
  prepareArt()
  coachArt()
+ g.rain=rainSurface()
  g.doorFrame=model(()=>{
   for(let s of sides)box(0,1.402,.303*s,.046,2.127,.042,dark)
   box(0,.617,0,.051,.493,.649,dark)
@@ -1229,6 +1232,11 @@ export function prepareSGFleet(){
  for(const bus of [false,true]){
   const m=mounts[bus?'bus':'taxi']
   g[bus?'bus':'taxi']={
+   lights:bus?lamps(6,[.766,.729,-6.025],[1.021,.81,6.025]):
+    lamps(2.27,[.566,.612,-2.304],[.704,.879,2.312],true),
+   screen:bus?windscreen(1.232,1.185,-5.951,2.459,-5.923,.91,true,g.rain):
+    windscreen(.815,.829,-1.113,1.381,-.388,.91,false,g.rain),
+   outside:bus?null:windscreen(.788,.887,-1.078,1.393,-.379,.834,false,g.rain),
    m,body:model(bus?coach:taxiBody),cab:model(()=>cab(bus)),wheel:model(()=>steering(bus)),brake:model(()=>lights(bus)),
    rims:sides.map(s=>model(()=>rubber(s,bus))),
    door:bus?model(leaf):[false,true].map(inside=>model(()=>local(-rearHinge.x,0,-rearHinge.z,0,()=>taxiFlank(-1,true,inside)))),
@@ -1285,6 +1293,8 @@ export function drawSGVehicle(c,first=false){
  const bus=c.spec==='bus',v=bus?(g.models[c.model]||g.bus):g.taxi,m=v.m,h=c.h||0,door=clamp(c.door||0,0,1),steer=c.steer||0
  const base=mesh=>draw(mesh,c.x,c.elev||0,c.z,h,c.pitch)
  const name=c.dest||'Kent Ridge',no=c.route||'95'
+ drawWindscreen(c,first||!v.outside?v.screen:v.outside,first,draw,offset)
+ drawLights(c,v.lights,first,base)
  if(!bus){
   draw(v.door[first?1:0],...offset(c,rearHinge.x,0,rearHinge.z),h+door*rearHinge.angle,c.pitch)
   if(c.stage)drawRider(c,taxiRider(c),draw,offset)
