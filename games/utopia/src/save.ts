@@ -24,6 +24,7 @@ export type State = {
   away?: Away
   north: 1
   utopia?: 1
+  stable?: boolean
   growth: boolean
   buildings: Lot[]
   roads?: readonly RoadLink[]
@@ -54,6 +55,7 @@ export function fresh(): State {
     layout: 2,
     north: 1,
     utopia: 1,
+    stable: false,
     growth: true,
     buildings: sample(),
     time: 952,
@@ -235,6 +237,7 @@ export function parse(json: string): State {
             remaining: o.away.remaining,
           }
         : undefined,
+    stable: o.stable === true,
     growth: o.growth !== false,
     buildings: lots,
     ...(roads.length ? { roads } : {}),
@@ -319,6 +322,7 @@ export function snapshot(w: Simulation, stars: Set<number>, quality: number, dof
     })),
     pocket: { ...w.rooms.pocket },
     away: w.trip.save(),
+    stable: w.stable,
     growth: w.growth,
     buildings: w.lots,
     ...(w.roads?.length ? { roads: w.roads } : {}),
@@ -352,6 +356,7 @@ export function restoreCity(s: State, previous?: Simulation) {
   const w = new Simulation(s.buildings, s.time, s.weather, s.profiles, calendar, s.roads, s.mobility, s.life, s.era)
   w.money.load(w, s.ledger)
   w.locked = s.locked
+  w.stable = s.stable === true
   w.growth = s.growth
   Object.assign(w.rooms.pocket, s.pocket)
   if (s.supply) {

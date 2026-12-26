@@ -8,8 +8,8 @@ const label = (q: number) => '第 ' + (1 + Math.floor(q / 4)) + ' 年 · ' + '�
 const fmt = (n: number) => n.toLocaleString('zh-CN')
 const act = (cmd: string, title: string, disabled = false, cls = '') =>
   `<button type="button" class="${cls}" data-nav="era-${cmd}"${disabled ? ' disabled' : ''}>${title}</button>`
-function chart(rows: Census[], industry = false) {
-  if (rows.length < 2) return '<div class="eraEmpty">推进一季，在这里查看变化</div>'
+function chart(rows: Census[], stable: boolean, industry = false) {
+  if (rows.length < 2) return '<div class="eraEmpty">' + (stable ? '尚无两期记录可供比较' : '推进一季，在这里查看变化') + '</div>'
   const all = rows.map((r) => r.people)
   const lo = industry ? 60 : Math.max(0, Math.min(...all) - 10),
     hi = industry ? 140 : Math.max(...all) + 10
@@ -70,6 +70,7 @@ function family(w: Simulation) {
 export class EraPanel {
   message = ''
   action(w: Simulation, cmd: string, save: () => boolean, expand?: (build: boolean) => string) {
+    if (w.stable) return
     const era = w.era
     if (cmd === 'era-open') {
       if (era.active) return
@@ -100,7 +101,14 @@ export class EraPanel {
     const { stage, active, industries, history } = w.era
     const next = charters[stage],
       balance = w.money.balance
-    const disabled = preview || !active
+    const readOnly = preview || w.stable
+    const disabled = readOnly || !active
+    const status = w.stable
+      ? (preview ? '存档预览 · ' : '') + '稳定生活下暂停城市演化和扩建。可在「偏好设置」切回「持续演进」。'
+      : preview ? '进入城市后可以扩建、调整产业和推进年份。'
+      : this.message || (active
+        ? '推进年历会结算人口、家庭和财政。街道施工与车流按城市时钟运行。'
+        : '开启年鉴后，居民会迁入、迁出，也会离世并留下遗产。建议先另存城市，随时可在偏好设置切到稳定生活。')
     const last = history.at(-1)
     const open = charters
       .slice(0, stage)
@@ -132,19 +140,19 @@ export class EraPanel {
              ['20', '五年'],
              ['40', '十年'],
            ]
-             .map(([n, t]) => act('time-' + n, t, preview, n === '4' ? 'chosen' : ''))
+             .map(([n, t]) => act('time-' + n, t, readOnly, n === '4' ? 'chosen' : ''))
              .join('')
-         : act('open', '开启城市演化', preview, 'chosen')
+         : act('open', '开启城市演化', readOnly, 'chosen')
      }</div>
     </header>
-    <p class="eraNotice" role="status">${preview ? '进入城市后可以扩建、调整产业和推进年份。' : this.message || (active ? '推进年历会结算人口、家庭和财政。街道施工与车流按城市时钟运行。' : '开启后，人口会迁移，居民会老去并留下遗产。此选择随城市保存，想保留当前时光请先另存。')}</p>
+    <p class="eraNotice" role="status">${status}</p>
     <div class="eraGrid">
      <article class="eraLand"><h3>海湾扩建 <small>结余 ${fmt(balance)} 湾元</small></h3>
        <div class="eraMap">${blueprintMap(w)}</div>
        ${
          next
            ? `<h4>${next.name} · 增加 ${fmt(next.area)} m²</h4>
-       <p>${fmt(next.cost)} 湾元，永久扩建。可配建街区或只开辟土地。${next.cost > balance ? '资金不足，可先积累税收。' : ''}</p>
+       <p>${fmt(next.cost)} 湾元，永久扩建。可配建街区或只开辟土地。${!w.stable && next.cost > balance ? '资金不足，可先积累税收。' : ''}</p>
        <div class="eraButtons">${act('build', '扩建并铺街', disabled || balance < next.cost, 'chosen')}${act('land', '仅扩建空地', disabled || balance < next.cost)}</div>`
            : '<p>两岸均已开放。按 L 为新街区铺路、划地。</p>'
        }
@@ -152,14 +160,14 @@ export class EraPanel {
      </article>
      <article><h3>常住人口 <small>${history.length > 1 ? '最近 ' + history.length + ' 期' : '当前'}</small></h3>
        <div class="eraNumber">${fmt(w.people.length)} <small>人 · ${w.people.filter((p) => p.work && p.work !== p.home && p.age >= 18 && p.job !== '大学生').length} 人就业</small></div>
-       ${chart(history)}<div class="eraCounts">${['出生', '迁入', '迁出', '离世'].map((s, i) => `<span>${s}<b>${last ? [last.born, last.movedIn, last.movedOut, last.passed][i] : 0}</b></span>`).join('')}</div>
+       ${chart(history, w.stable)}<div class="eraCounts">${['出生', '迁入', '迁出', '离世'].map((s, i) => `<span>${s}<b>${last ? [last.born, last.movedIn, last.movedOut, last.passed][i] : 0}</b></span>`).join('')}</div>
        <p>新增住宅提供空房，岗位、税率和公共服务影响居民去留。人数还会随安置情况变化。</p>
      </article>
      <article><h3>产业景气 <small>基准 100</small></h3>
        <div class="eraSectors">${firms}</div>
-       ${chart(history, true)}
+       ${chart(history, w.stable, true)}
        <div class="eraButtons">${act('focus-all', '均衡发展', disabled, industries.focus < 0 ? 'chosen' : '')}<button data-nav="tab12">企业账本 ›</button></div>
-       <p>点选一个行业优先分配订单，其他行业会让出份额。景气变化也会影响工资。</p>
+       <p>${w.stable ? '产业景气保持不变，已选的扶持方向会保留。' : '点选一个行业优先分配订单，其他行业会让出份额。景气变化也会影响工资。'}</p>
      </article>
      <article class="eraLineage"><h3>家族足迹 <small>从新一代追溯 · 最多六代</small></h3>${family(w)}</article>
     </div></section>`

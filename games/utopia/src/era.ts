@@ -80,7 +80,7 @@ export class Era {
     }
   }
   begin(w: Simulation) {
-    if (this.active) return
+    if (this.active || w.stable) return
     this.start = w.life.quarter
     this.census(w)
   }

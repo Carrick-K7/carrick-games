@@ -376,6 +376,7 @@ export class Game {
   }
   expandCity(build: boolean) {
     const w = this.world
+    if (w.stable) return '请在偏好设置切回持续演进后再扩建'
     const project = charters[w.era.stage]
     if (!project) return '所有城区均已开放'
     if (w.money.balance < project.cost) return '市政结余不足，请先积累税收'

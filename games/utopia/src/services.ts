@@ -199,14 +199,16 @@ export class Services {
     if (!call.exercise) {
       if (!ok) data.lost++
       else data.total++
-      const severity = ok ? Math.min(0.5, Math.max(0, (elapsed - 90) / 500)) : 1
-      const account = w.money.firms.get(call.lot) ?? w.money.account(call.resident)
-      expense = Math.max(
-        0,
-        Math.min(account.cash, Math.round(severity * { fire: 3000, health: 1200, police: 800 }[call.kind])),
-      )
-      account.cash -= expense
-      data.costs += expense
+      if (!w.stable) {
+        const severity = ok ? Math.min(0.5, Math.max(0, (elapsed - 90) / 500)) : 1
+        const account = w.money.firms.get(call.lot) ?? w.money.account(call.resident)
+        expense = Math.max(
+          0,
+          Math.min(account.cash, Math.round(severity * { fire: 3000, health: 1200, police: 800 }[call.kind])),
+        )
+        account.cash -= expense
+        data.costs += expense
+      }
     }
     data.history.unshift({
       no: call.no,

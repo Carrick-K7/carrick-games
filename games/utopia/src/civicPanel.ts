@@ -129,7 +129,11 @@ export function civicPanel(w: Simulation, readOnly: boolean, message: string) {
         '</div>') +
     '<p>' +
     (message ||
-      (w.speed ? '演练不产生损失。实际事件超时可能造成经济损失。' : '城市已暂停，恢复时间后继续出勤。')) +
+      (!w.speed
+        ? '城市已暂停，恢复时间后继续出勤。'
+        : w.stable
+          ? '稳定生活中，照常出勤，超时不扣款。'
+          : '演练不产生损失。实际事件超时可能造成经济损失。')) +
     '</p></article>' +
     '<div class="bGrid bDual">' +
     calls +

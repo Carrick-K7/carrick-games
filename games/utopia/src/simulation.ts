@@ -454,7 +454,12 @@ export class Simulation {
   throttle = 0
   steering: 'left' | 'right' | 'straight' | 'ramp' | null = null
   cruise = false
+  // Keep daily routines running while the city's long-term state is held.
+  stable = false
   growth = true
+  get growing() {
+    return this.growth && !this.stable
+  }
   growthTick = 0
   revision = 0
   private lanes = new Map<number, Car[]>()
@@ -674,7 +679,7 @@ export class Simulation {
       this.trains.push(t)
     }
     this.lots = lots
-    this.rooms.checkout = (p, l) => this.money.buy(p, l)
+    this.rooms.checkout = (p, l) => (this.stable ? 0 : this.money.buy(p, l))
     this.era.restore(eraData)
     this.life.restore(this, lifeData, profiles)
     this.money.quarter = this.life.quarter
@@ -1977,7 +1982,7 @@ export class Simulation {
     placeCar(c)
   }
   grow(dt: number) {
-    if (!this.growth) return
+    if (!this.growing) return
     this.growthTick += dt
     if (this.growthTick < 0.5) return
     let rebuild = 0

@@ -574,6 +574,7 @@ export class LifeBook {
     if(w.era?.active)w.era.census(w,w.profiles.length-before-movedIn,movedIn,movedOut,passed)
   }
   advance(w: Simulation, seasons: number) {
+    if (w.stable) return '稳定生活中，切回持续演进后可推进季节'
     if (!valid(seasons, 40, 1) || this.quarter + seasons > 40000) return '已经到达年历边界'
     this.totals = { birth: 0, wedding: 0, career: 0 }
     for (let i = 0; i < seasons; i++) this.season(w)
@@ -590,6 +591,7 @@ export class LifeBook {
     )
   }
   midnight(w: Simulation) {
+    if (w.stable) return
     for (const p of w.people) {
       const partner = this.get(p.id).partner
       if (partner === undefined || p.id >= partner) continue

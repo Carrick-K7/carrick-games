@@ -8,6 +8,7 @@ import { dist } from './math.ts'
 import { imageOf, tile } from './thumbs.ts'
 
 const safe = (v: string) => v.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+const stableHint = '稳定生活下，居民年龄不变。可在「偏好设置」切回「持续演进」。'
 const season = (q: number) => '第 ' + (Math.floor(q / 4) + 1) + ' 年 · ' + '春夏秋冬'[q % 4]
 const button = (cmd: string, label: string, cls = '', disabled = false) =>
   `<button type="button" data-nav="${cmd}" class="${cls}"${disabled ? ' disabled' : ''}>${label}</button>`
@@ -77,9 +78,10 @@ function scene(w: Simulation, p: Person, preview: boolean) {
     : p.age < 18 ? (r.parents.map(i => w.profiles[i]?.name).join('和') + '的孩子，喜欢' + p.hobby + '。')
     : !partner ? (match ? '喜欢' + p.hobby + '的' + p.name + '，遇见了喜欢' + match.hobby + '的' + match.name + '。'
       : p.farm !== undefined ? '在禾风岛照料农田，闲时喜欢' + p.hobby + '。' : '暂时没有合适的对象，可以先专注事业。')
+    : w.stable && !r.married ? '两人从' + season(r.since) + '开始交往。'
     : !r.married ? (wait ? '再过 ' + wait + ' 季，若有合适的家，两人将结婚并搬到一起。' : '等两人结束行程并找到可同住的房子，就能结婚。')
     : kids.length ? '孩子' + kids.map(i => w.profiles[i].name + (life.exits.has(i) ? life.exits.get(i)?.away ? '已迁出' : '已离世' : '今年 ' + w.profiles[i].age + ' 岁')).join('、') + '，点选家人可以查看成长记录。'
-    : Math.max(p.age, partner.age) > 45 ? '从' + season(r.since) + '起，两人一起生活。'
+    : w.stable || Math.max(p.age, partner.age) > 45 ? '从' + season(r.since) + '起，两人一起生活。'
     : wait ? '再过 ' + wait + ' 季，双方满 20 岁并有空床位，就有机会迎来孩子。'
     : '双方 20 至 45 岁、同户有空床位且结束出行后，可以迎来孩子。'
   const arc = departed ? '' : p.age < 18 ? progress(['童年', '小学', '中学', '成年'], grade(p))
@@ -248,6 +250,7 @@ export class LifePanel {
       this.notice = life.move(w,id,Number(n))
       if (w.profiles[id].home?.id === +n) this.page = -1
     } else if (act === 'quarter' || act === 'year') {
+      if (w.stable) return
       this.notice = life.advance(w,act === 'year' ? 4 : 1)
     } else return
     if (!persist()) this.notice += ' · 自动保存失败，请导出存档'
@@ -256,7 +259,7 @@ export class LifePanel {
   render(w: Simulation, preview: boolean) {
     if (!w.profiles[this.id]?.home && !w.life.exits.has(this.id)) this.show(w)
     const p = w.profiles[this.id]
-    if (!p) return '<article>还没有居民。先在城里建造住宅，等第一户人家搬进来。</article>'
+    if (!p) return '<article>还没有居民。' + (w.stable ? stableHint : '先在城里建造住宅，等第一户人家搬进来。') + '</article>'
     const life = w.life
     const family = new Set([p.id,...life.kin(p.id)])
     const events = life.events.filter(e=>this.city || e.ids.some(id=>family.has(id)))
@@ -265,14 +268,15 @@ export class LifePanel {
       return `<li>${icon(eventIcons[e.kind] ?? 'book',17)}<time>${season(e.quarter)}</time>
         <span>${safe(e.text)}</span>${this.city && actor !== undefined ? button('life-select-'+actor,'查看','lifeLink') : ''}</li>`
     })
-    const status = preview ? '存档预览 · 进入城市后可交往、进修和推进人生。'
+    const status = w.stable ? [preview ? '存档预览' : this.notice, stableHint].filter(Boolean).join(' · ')
+      : preview ? '存档预览 · 进入城市后可交往、进修和推进人生。'
       : this.notice || '每天零点换季。快进人生时，城市时钟不变。'
     return `<section class="lifePage" data-resident="${p.id}" data-season="${life.quarter%4}">
       <div class="lifeCalendar">
         <b>${icon('sun',19)}${season(life.quarter)}</b>
         <span id="lifeStatus" role="status">${safe(status)}</span>
-        ${button('life-quarter','下一季','lifeSoft',preview)}
-        ${button('life-year','过一年','lifePrimary',preview)}
+        ${button('life-quarter','下一季','lifeSoft',preview || w.stable)}
+        ${button('life-year','过一年','lifePrimary',preview || w.stable)}
       </div>
       <div class="lifeGrid">
         ${life.exits.has(p.id) ? memory(w,p) : scene(w,p,preview) + career(w,p,preview) + housing(w,p,this.page,preview)}

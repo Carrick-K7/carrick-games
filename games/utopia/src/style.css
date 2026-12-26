@@ -356,6 +356,38 @@ header .icon {
   background: #fff;
   box-shadow: 0 1px 6px #14312810;
 }
+#panel [data-do='lifeMode'] {
+  width: 100%;
+  min-height: 44px;
+  background: #e9eeeb;
+  gap: 15px;
+  color: var(--muted);
+}
+#panel [data-do='lifeMode']:hover {
+  background: var(--wash);
+}
+[data-do='lifeMode'] i {
+  width: 42px;
+  padding: 3px;
+  background: var(--accent);
+  border-radius: 16px;
+}
+[data-do='lifeMode'] i::before {
+  content: '';
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: white;
+}
+[data-do='lifeMode'][aria-checked='true'] i::before {
+  transform: translateX(20px);
+}
+[data-do='lifeMode'][aria-checked='false'] span:first-child,
+[data-do='lifeMode'][aria-checked='true'] span:last-child {
+  color: var(--accent);
+  font-weight: 700;
+}
 .list {
   display: grid;
   gap: 7px;

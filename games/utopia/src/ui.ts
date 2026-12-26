@@ -69,6 +69,14 @@ const tabs = (arr: string[], selected: number, cmd: string) =>
   '<div class="tabs">' +
   arr.map((n, i) => btn(cmd + '-' + i, n, '', selected === i ? 'active' : '')).join('') +
   '</div>'
+const lifeMode = (stable: boolean) =>
+  `<h4 class="bet">生活模式<small>随城市保存</small></h4>
+   <button type="button" data-do="lifeMode" role="switch" aria-label="稳定生活" aria-checked="${stable}" aria-describedby="modeHint">
+     <span>持续演进</span><i></i><span>稳定生活</span>
+   </button>
+   <p id="modeHint">${stable
+     ? '居民照常生活，年龄、家庭和收支不再自动变化。工地暂停施工，仍可手动建造。'
+     : '每天午夜推进一季，居民成长，城市结算收支。切到稳定生活，日常作息仍会继续。'}</p>`
 const n = (value: number) => value.toLocaleString('zh-CN')
 const toolNames: Record<Exclude<Tool, 'traffic'>, string> = {
   browse: '浏览',
@@ -387,7 +395,8 @@ export class Interface {
    <div class="row">${['清晨', '正午', '黄昏', '夜景'].map((s, i) => btn('hour-' + [399, 750, 1064, 1215][i], s, '', 'ghost')).join('')}</div>
    <h4>天气　${btn('autoWeather', w.supply.state.random ? '随机天气 · 已开启' : '开启随机天气', 'cloud', w.supply.state.random ? 'active' : 'ghost')}</h4><p id="wxHint"></p>${tabs(weatherNames, w.weather, 'weather')}
    <h4>城市速度</h4>${tabs(['暂停', '1×', '2×', '4×'], [0, 1, 2, 4].indexOf(w.speed), 'rate')}
-   <p>锁定时刻后，市民和交通仍会继续活动。</p>`
+   <p>锁定时刻后，市民和交通仍会继续活动。</p>` +
+        lifeMode(w.stable)
     } else if (this.panel === 'explore') {
       const coffee = w.lots.some(isCoffee)
       const books = w.lots.some((l) => l.kind === 'library')
@@ -543,9 +552,13 @@ export class Interface {
       html =
         header('街区规划') +
         '<div class="bet"><b>自然生长</b>' +
-        btn('growth', w.growth ? '已开启' : '已暂停', '', w.growth ? 'active' : 'ghost') +
+        (w.stable
+          ? '<button data-do="growth" disabled>已暂停</button>'
+          : btn('growth', w.growth ? '已开启' : '已暂停', '', w.growth ? 'active' : 'ghost')) +
         '</div>' +
-        '<p>选好用途，点击一块空地。工地会逐步建成，等居民或商户迁入后，发展条件好的楼房会加盖新楼层。</p>' +
+        (w.stable
+          ? '<p>稳定生活期间可以划地。请在偏好设置中切回持续演进，再按原设置施工。</p>'
+          : '<p>选好用途，点击一块空地。工地会逐步建成，等居民或商户迁入后，发展条件好的楼房会加盖新楼层。</p>') +
         '<div class="zones">' +
         (Object.keys(zoning) as Zone[])
           .map(
@@ -576,6 +589,7 @@ export class Interface {
     } else if (this.panel === 'gear') {
       html =
         header('偏好设置') +
+        lifeMode(w.stable) +
         '<h4>画质</h4>' +
         tabs(['流畅', '均衡', '精致'], d.level, 'level') +
         '<h4>镜头与声音</h4><div class="row">' +
@@ -1160,7 +1174,7 @@ export class Interface {
           '<div class="bet"><b>' +
           status(o) +
           '</b><span>' +
-          (w.growth ? '等级 ' + h.level + ' / 3' : '已暂停') +
+          (w.growing ? '等级 ' + h.level + ' / 3' : '已暂停') +
           '</span></div><div class="meter"><i style="width:' +
           Math.round(100 * (built(o) ? h.fill : h.progress)) +
           '%"></i></div><div class="sub">' +
@@ -1742,7 +1756,16 @@ export class Interface {
         g.follow(lots[this.streetHint])
         return
       }
+      case 'lifeMode': {
+        const focused = document.activeElement === act(a)
+        w.stable = !w.stable
+        if (!g.save()) this.note('模式已切换，无法保存到本机，请导出城市存档', 4500)
+        this.refresh()
+        if (focused) act(a)?.focus({ preventScroll: true })
+        return
+      }
       case 'growth':
+        if (w.stable) return
         w.growth = !w.growth
         g.save()
         break
@@ -1755,7 +1778,8 @@ export class Interface {
         g.turn = 0
         this.refresh()
         if (w.lots.length > 45 || isSite(x)) g.findPad()
-        if (!w.growth) this.note('自然生长已暂停，可在规划中开启')
+        if (w.stable) this.note('稳定生活期间暂停施工，可在偏好设置切回持续演进')
+        else if (!w.growth) this.note('自然生长已暂停，可在规划中开启')
         return
       }
       case 'district': {
@@ -2477,6 +2501,7 @@ export class Interface {
     )
     addEventListener('keydown', (e) => {
       const field = e.target as HTMLElement | null
+      if (field?.dataset?.do === 'lifeMode' && e.code === 'Space') return
       const editing = field && (field.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(field.tagName))
       if ((e.code === 'KeyY' || e.code === 'KeyU' || e.code === 'KeyO') && (editing || e.isComposing)) return
       if (this.board.open) {

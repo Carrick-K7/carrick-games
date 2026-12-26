@@ -234,6 +234,31 @@ for (const kind of ['shop', 'library']) {
   assert.equal(cam.fov, 39)
 }
 console.log('PASS walk, enter, exit, window seat, camera')
+btn('gear')
+const savedMode = () => JSON.parse(mem.get('carrick.tiny.01.auto')).stable
+const setItem = localStorage.setItem
+localStorage.setItem = () => { throw Error('quota') }
+btn('lifeMode')
+assert(g.world.stable && !g.autoOk)
+assert.match(document.getElementById('notice').textContent, /无法保存到本机/)
+localStorage.setItem = setItem
+btn('lifeMode')
+assert.equal(savedMode(), false)
+btn('lifeMode')
+assert.equal(savedMode(), true)
+btn('grow')
+assert(document.querySelector('[data-do="growth"]').hasAttribute('disabled'))
+ui.action('growth')
+assert(g.world.growth && !g.world.growing)
+ui.board.show(14)
+assert(document.querySelector('[data-nav="era-open"]').hasAttribute('disabled'))
+ui.board.action('era-open')
+ui.board.close()
+assert(!g.world.era.active)
+btn('time')
+btn('lifeMode')
+assert(g.world.growing && !savedMode())
+console.log('PASS mode switch, failed storage warning, growth preference and locked yearbook')
 btn('grow')
 btn('growth')
 assert.equal(g.world.growth, false)

@@ -33,8 +33,10 @@ const stats = (...items: (string | number)[]) =>
   '<div class="ecoStats">' +
   items.map((it, i) => (i % 2 ? '' : figure(String(it), Number(items[i + 1])))).join('') +
   '</div>'
-function chart(list: Period[]) {
-  if (!list.length) return '<p>按「下一季」发放工资、收取房租并结算税款。这里会逐季记录市政收支。</p>'
+function chart(list: Period[], stable: boolean) {
+  if (!list.length) return stable
+    ? '<p>尚无市政收支记录。工资、房租和税款将在恢复季度结算后入账。</p>'
+    : '<p>按「下一季」发放工资、收取房租并结算税款。这里会逐季记录市政收支。</p>'
   const recent = list.slice(-8),
     max = Math.max(1, ...recent.flatMap((b) => [revenue(b), expense(b)]))
   return `<div class="ecoChart">${recent.map((b) => `<div title="${when(b.quarter - 1)} · 税收 ${cash(revenue(b))} · 支出 ${cash(expense(b))}"><div><i style="height:${(100 * revenue(b)) / max}%"></i><i style="height:${(100 * expense(b)) / max}%"></i></div><span>${Math.ceil(b.quarter / 4)}${'春夏秋冬'[(b.quarter - 1) % 4]}</span></div>`).join('')}</div>`
@@ -56,7 +58,7 @@ function treasury(w: Simulation, preview: boolean) {
  <div class="ecoTotals"><span>税收 ${cash(revenue(b))}</span><span>支出 ${cash(expense(b))}</span></div>
  ${m.committed ? '<p>已预付扩建款 ' + cash(m.committed) + ' 湾元，下季列入支出。</p>' : ''}
  ${b.capital ? '<p>上季支出含扩建款 ' + cash(b.capital) + ' 湾元。</p>' : ''}
- ${chart(m.history)}</article>
+ ${chart(m.history, w.stable)}</article>
  <article><header>${icon('people')}居民生活<small>上季 · 全城</small></header>
  ${stats('工资总额', b.payroll, '消费总额', b.spending, '支付房租', b.rent, '房价中位数', b.medianPrice)}
  <p>本季有 ${w.people.length} 位居民与 ${m.firms.size} 家企业。进入家庭账单查看工资和租金，或为商店调整售价。</p></article></div>
@@ -78,7 +80,7 @@ function firm(w: Simulation, id: number, preview: boolean) {
  <p>${sector(l)} · ${f.level} 级 · ${f.staff} 人在职${f.losses ? ' · 连亏 ' + f.losses + ' 季' : ''}</p>
  ${stats('营运现金', f.cash, '上季利润', f.profit, '营业收入', f.sales, '工资支出', f.payroll, '进货与经营', f.cost, '税款', f.tax, '产业补助', f.grants, '上季零售量', f.units)}
  <button data-nav="b${l.id}">${icon('pin', 16)}前往企业</button></article>
- <article><header>经营策略<small>选择后即时生效</small></header>
+ <article><header>经营策略<small>${w.stable ? '恢复结算后生效' : '选择后即时生效'}</small></header>
  ${['薄利多销', '稳健经营', '精品路线'].map((s, i) => btn('mode-' + i, `<b>${s}</b> ${retail(l) ? unitPrice[i] + ' 湾元 / 件 · ' : ''}${['低成本，批量备货', '平衡成本与订单', '高成本，争取大单'][i]}`, preview, 'ecoPick' + (f.mode === i ? ' chosen' : ''))).join('')}
  <p>${retail(l) ? '库存 ' + f.stock + ' 件，本季已售 ' + f.orders + ' 件。居民会比较距离、售价和门店等级。' : '员工、经营策略和市场需求决定每季订单。'} 盈利充足可升级，连续亏损会降级。</p>
  ${
@@ -176,7 +178,7 @@ export class EconomyPanel {
       this.notice = titles[k] + '已调整至 ' + value + '%'
     } else if (act === 'mode' && this.page === 'firm' && m.manage(this.firm, +n))
       this.notice = '已更新企业经营策略'
-    else if (act === 'quarter' || act === 'year') this.notice = w.life.advance(w, act === 'year' ? 4 : 1)
+    else if (!w.stable && (act === 'quarter' || act === 'year')) this.notice = w.life.advance(w, act === 'year' ? 4 : 1)
     else return
     if (!persist()) this.notice += ' · 自动保存失败，请导出存档'
     return ''
@@ -184,10 +186,14 @@ export class EconomyPanel {
   render(w: Simulation, preview: boolean) {
     if (!w.profiles[this.id]?.home) this.id = w.life.featured(w)
     if (!w.money.firms.has(this.firm)) this.firm = w.jobs[0]?.id ?? -1
+    const status = w.stable
+      ? [preview ? '存档预览' : this.notice, '稳定生活下暂停季度结算。可在「偏好设置」切回「持续演进」。'].filter(Boolean).join(' · ')
+      : preview ? '存档预览 · 进入城市后可调整经济政策。'
+      : this.notice || '每天零点自动结算。快进季节也会推进居民人生。'
     return `<section class="ecoPage" data-quarter="${w.money.quarter}">
   <div class="ecoTabs">${['city', 'firm', 'home'].map((s, i) => btn(s, ['市政收支', '企业经营', '家庭账单'][i], false, this.page === s ? 'chosen' : '')).join('')}
-  <b>${when(w.life.quarter)}</b>${btn('quarter', '下一季', preview)}${btn('year', '过一年', preview)}</div>
-  <div class="ecoNote" role="status">${preview ? '存档预览 · 进入城市后可调整经济政策。' : safe(this.notice) || '每天零点自动结算。快进季节也会推进居民人生。'}</div>
+  <b>${when(w.life.quarter)}</b>${btn('quarter', '下一季', preview || w.stable)}${btn('year', '过一年', preview || w.stable)}</div>
+  <div class="ecoNote" role="status">${safe(status)}</div>
   ${this.page === 'city' ? treasury(w, preview) : this.page === 'firm' ? firm(w, this.firm, preview) : household(w, this.id)}</section>`
   }
 }

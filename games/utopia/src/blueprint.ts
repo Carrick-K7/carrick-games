@@ -148,9 +148,11 @@ export class Blueprint {
     this.hint = this.pads.length
       ? this.tool === 'park'
         ? '点临街空地建设公园'
-        : g.world.growth
-          ? '点临街空地划分用地 · 开工后可查看进度'
-          : '自动发展已暂停，开启后地块开始施工'
+        : g.world.stable
+          ? '可划分用地，稳定生活期间暂停施工'
+          : g.world.growth
+            ? '点临街空地划分用地 · 开工后可查看进度'
+            : '自动发展已暂停，开启后地块开始施工'
       : '请先延伸道路，增加沿街地块'
     if (!p || !inDistrict(p)) return
     const pad = closestPad(p, this.pads)
@@ -212,7 +214,11 @@ export class Blueprint {
     g.commit(lots, true, roads)
     g.setPlanTool('home')
     g.notify(
-      g.world.growth ? '十字街已通车 · 住宅、商铺与办公楼将陆续建成' : '十字街已通车 · 开启自动发展后将开工',
+      g.world.stable
+        ? '十字街已通车 · 稳定生活期间暂停施工'
+        : g.world.growth
+          ? '十字街已通车 · 住宅、商铺与办公楼将陆续建成'
+          : '十字街已通车 · 开启自动发展后将开工',
     )
   }
   draw(k: Kit, time: number, reason: string) {
