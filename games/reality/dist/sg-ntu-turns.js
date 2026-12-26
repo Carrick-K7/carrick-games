@@ -46,7 +46,7 @@ export function nanyangFlare(x,z,u,v){
 // and shelter 1568134613 face the one-way bus lane 537466758. The route
 // relation generalises the shared road. Use a 12 m coach turning path
 // between the mapped ends and keep the source stop coordinate for lookup.
-function curve(a,b,c,d,n){
+export function curve(a,b,c,d,n){
  const points=[]
  for(let i=1;i<=n;i++){
   const t=i/n,v=1-t

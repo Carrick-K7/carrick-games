@@ -478,7 +478,7 @@ function routeDetails(t,i=0){
  const fleet=text('div','','fleet'),when=text('div','','when'),controls=text('div','','times')
  const update=()=>{
   const {gap,closed}=boardingChoice(t,pick,now,selected)
-  closure.textContent=gap?'12 月 24 日 18:00 起经 Grange Rd、Orchard Link 绕行，跳过 '+gap.skip.join('、')+'。'+(closed?'本班不停本站。':''):''
+  closure.textContent=gap?.until?'本班仍按原站序行驶，2026 年 12 月 27 日起增停 27111。':gap?'12 月 24 日 18:00 起经 Grange Rd、Orchard Link 绕行，跳过 '+gap.skip.join('、')+'。'+(closed?'本班不停本站。':''):''
   closure.hidden=!gap
   for(const b of Array.from(action.children).slice(1))b.disabled=!!closed
   for(const [j,r]of Array.from(rows.querySelectorAll('.row')).entries()){
@@ -588,6 +588,7 @@ function routeDetails(t,i=0){
  if(depot(t.list[0].id)||depot(t.list.at(-1).id))link('SimplyGo 首个载客站','https://travelguide.simplygo.com.sg/Bus/Info/'+t.no)
  if(t.list.some(s=>cargoStop(s.id)))link('机场货运区访客限制','https://landtransportguru.net/bus19/')
  for(const site of new Set(t.list.map(s=>terminal(s.id)).filter(Boolean)))link(site.title+'泊位与出入口',site.source)
+ if(t.list.some(s=>s.id==='27111'))link('12 月 27 日南洋理工大学增站','https://www.smrt.com.sg/news-publications/newsroom/service-announcements/bus-services-179%2C-179a-and-179b-to-serve-additional-bus-stop/')
  if(info.lta)link('LTA 站序','https://www.lta.gov.sg/map/busService/bus_route_xml/'+t.no+'.xml')
  if(info.term==='MOE')link('教育部校历','https://www.moe.gov.sg/calendar')
  if(info.term==='NTU')link('南大校历','https://www.ntu.edu.sg/admissions/matriculation/academic-calendars')
@@ -599,7 +600,7 @@ function routeDetails(t,i=0){
  if(v.source)link('配车记录',v.source)
  if(t.no==='648'&&t.dir===0)link('工作日 07:33 配车复核',vehicle('648',453,0).source)
  if(v.photo)link('实拍',v.photo)
- evidence.append(text('small','2026.12.19 数据快照。途中用时由模拟计算，临时调车及延误未同步。'))
+ evidence.append(text('small','2026 年 12 月资料。中途站的到达时间为估算，临时调车及延误未同步。'))
  card.append(evidence)
  rows.append(action,card);update()
  t.list.forEach((s,j)=>{

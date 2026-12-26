@@ -1,6 +1,7 @@
 // Singapore wall time, 24 December 2026, 18:00 to the last bus.
 // Operator notices and the LTA street map are recorded in DATA.md.
 // Membership is explicit: 16M, 502A, 190A, 174e, etc. are not inferred.
+import {biologyGap,beforeBiology,biologyCode,biologyDay} from './sg-biology.js'
 import {db,busTrip} from './sg-net.js'
 import {roadRoute} from './sg-directions.js'
 import {midnight,dayMS,timetable,serviceOffsets,nextCall} from './sg-dispatch.js'
@@ -14,7 +15,9 @@ for(const [codes,stops]of [
 const variants=new WeakMap()
 export const eventCode='orchard-20261224'
 export function exception(line,run){
- if(!run||run.day!==eventDay)return
+ if(!run)return
+ const earlier=biologyGap(line,run.day)
+ if(earlier||run.day!==eventDay)return earlier
  const [no,dir,,ids]=line,skip=diversions.get(no)
  if(!skip)return
  const from=ids.indexOf(skip[0])
@@ -30,7 +33,7 @@ export function boardingRun(line,now,i,kind=null){
  const row=timetable(line[0],line[1])
  const run=nextCall(row,now,i,kind)
  const gap=exception(line,run)
- if(gap&&i>=gap.from&&i<=gap.to)return nextCall(row,now,i,kind,null,false,eventDay+dayMS)
+ if(gap&&i>=gap.from&&i<=gap.to)return nextCall(row,now,i,kind,null,false,gap.until??eventDay+dayMS)
  return run
 }
 function detour(line,gap){
@@ -54,7 +57,7 @@ function detour(line,gap){
 }
 export function datedLine(line,run){
  const gap=exception(line,run)
- return gap?detour(line,gap):line
+ return gap?.until?beforeBiology(line,gap):gap?detour(line,gap):line
 }
 export function boardingChoice(t,index,now,selected){
  const line=db.lines.find(l=>l[0]===t.no&&l[1]===t.dir)
@@ -65,7 +68,11 @@ export function boardingChoice(t,index,now,selected){
  const closed=gap&&i>=gap.from&&i<=gap.to
  return {line,gap,closed,i,slot}
 }
-export function restoreLine(line,code){
+export function restoreLine(line,code,serviceDay){
+ // A departure on the preceding service day keeps its original calls,
+ // even when passengers reach the campus after midnight.
+ const old=biologyGap(line,code===biologyCode?biologyDay-1:serviceDay??biologyDay)
+ if(old)return beforeBiology(line,old)
  if(code!==eventCode)return line
  const gap=exception(line,{day:eventDay,ts:start})
  return gap?detour(line,gap):null

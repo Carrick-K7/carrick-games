@@ -112,3 +112,37 @@ test('a short working of 95 starts at Holland Village and keeps its origin after
   await expect(page.locator('.serviceClock')).toContainText('区间发车 06:00');
   expect((await state(page)).car.runKey).toBe(state1.car.runKey);
 });
+
+test('NTU 27111 enters the 179 timetable on the Singapore service date, then resumes at the bay', async ({ page }) => {
+  test.setTimeout(255000);
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await timetable(page, '179', '2026-12-26T03:30:00Z');
+  const stops = page.locator('#rows .row');
+  await expect(stops).toHaveCount(24);
+  await expect(stops.nth(13)).toContainText('27231');
+  await page.clock.setFixedTime(new Date('2026-12-27T03:30:00Z'));
+  await page.goto('/reality/?city=sg&cpu=1&map=bus');
+  await expect(page.locator('#loader')).toBeHidden({ timeout: 70000 });
+  await page.locator('#search').fill('179');
+  await page.locator('#rows .row em').filter({ hasText: /^179$/ }).first().click();
+  await expect(stops).toHaveCount(25);
+  await expect(stops.nth(12)).toContainText('27221');
+  await expect(stops.nth(13)).toContainText('27111');
+  await expect(stops.nth(14)).toContainText('27231');
+  await stops.nth(13).locator('.loc').click();
+  await page.locator('.routeAct').getByText('驾驶', { exact: true }).click();
+  const ride = await state(page);
+  expect(ride.b).toMatchObject({ no: '179', index: 13, stopId: '27111', ntuRev: 1, auto: false });
+  expect(ride.car.x).toBeCloseTo(-15724.8, 0);
+  await page.keyboard.press('f');
+  const outside = await state(page);
+  expect(outside.foot.y).toBeCloseTo(1.82);
+  await page.reload();
+  await expect(page.locator('#loader')).toBeHidden({ timeout: 70000 });
+  expect((await state(page)).foot).toMatchObject({ x: outside.foot.x, z: outside.foot.z });
+  await page.keyboard.press('f');
+  expect((await state(page)).foot).toBeNull();
+  await expect(page.locator('#task')).toContainText('14 / 25');
+  expect(errors).toEqual([]);
+});

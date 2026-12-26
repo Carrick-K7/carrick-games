@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
-import {readFileSync,writeFileSync} from 'node:fs'
-import {gunzipSync} from 'node:zlib'
+import {writeFileSync} from 'node:fs'
+import {campusDay} from './qa/campus-day.mjs'
+import {biologyDay} from './dist/sg-biology.js'
 import {createCanvas} from '@napi-rs/canvas'
-import {indexData,busTrip,distTo} from './dist/sg-net.js'
+import {busTrip,distTo} from './dist/sg-net.js'
 import {prepareFlow} from './dist/sg-flow.js'
 
 global.document={getElementById(){},createElement:()=>createCanvas(1,1)}
@@ -10,9 +11,8 @@ const {masks}=await import('./dist/sg-world.js')
 const {streetTraffic}=await import('./dist/sg-traffic.js')
 const {runLoop}=await import('./qa/loop-driver.mjs')
 const {coachClearance,intersects}=await import('./qa/coach-clearance.mjs')
-const raw=k=>JSON.parse(gunzipSync(readFileSync('dist/sg/'+k+'.bin')))
-const db=indexData(...['roads','blocks','land','transit','places'].map(raw),masks,raw('streets'),raw('volumes'))
-db.links=raw('links')
+const added=process.argv.includes('--biology')
+const db=campusDay(masks,added?biologyDay:undefined)
 const service=db.lines.find(l=>l[0]==='179'&&l[1]===0)
 const testBox=[-1,1,-2,2,.2,4]
 assert(intersects([[-7,1,.4],[5,0,2],[0,4,1]],testBox))
@@ -40,7 +40,7 @@ const variations=[[false,true,.033,20,10],[true,true,.025,19,20],[false,false,.0
 for(const [night,auto,dt,date=18,hour=night?22:12] of (extended?variations:standard)){
  const id=(auto?'ride':'manual')+(night?'-night':'-day')
  // The timetable uses UTC accessors on an already shifted Singapore clock.
- const begin=Date.UTC(2026,11,date,hour)
+ const begin=Date.UTC(2026,11,date+(added?28:0),hour)
  let checks=0,steps=0,braking=0,stationary=0,previous=new Map()
  const impacts=new Map(),vehicles=new Set(),routes=new Set()
  prepareFlow()
@@ -69,11 +69,11 @@ for(const [night,auto,dt,date=18,hour=night?22:12] of (extended?variations:stand
   return limit
  }
  const row=runLoop(busTrip(service),{night,auto,dt,spacing:.18,traffic,sample:p=>scene?.sample(p,id)})
- runs.push({...row,date,hour,dt,steps,checks,braking,cars:vehicles.size,services:[...routes],impacts:[...impacts.values()]})
+ runs.push({...row,date:new Date(begin).getUTCDate(),...(added?{serviceDate:new Date(begin).toISOString().slice(0,10)}:{}),hour,dt,steps,checks,braking,cars:vehicles.size,services:[...routes],impacts:[...impacts.values()]})
  console.log(id,row.seconds,row.wheel,row.calls.length,'stops',checks,'pairs',impacts.size,'conflicts')
  if(impacts.size)console.log([...impacts.values()].slice(0,3))
  assert.deepEqual(row.calls.map(p=>p.id),service[3])
- assert(row.calls.length===24&&row.calls.every(c=>c.offset<1))
+ assert(row.calls.length===(added?25:24)&&row.calls.every(c=>c.offset<1))
  assert(row.maxDev<1.9&&row.maxStep<.55&&row.wheel>9530&&row.wheel<9650)
  assert(checks>1000000&&vehicles.size>100&&routes.size>2&&braking>0)
  assert(Math.abs(steps*dt-row.seconds)<.06)
@@ -87,5 +87,5 @@ if(scene){
  assert.deepEqual(geometry.contacts.slice(0,4),[])
 }
 for(const row of runs)assert.equal(row.impacts.length,0)
-const out=process.argv.slice(2).find(s=>s!=='--extended')
+const out=process.argv.slice(2).find(s=>!s.startsWith('--'))
 if(out)writeFileSync(out,JSON.stringify({runs,geometry},null,1)+'\n')

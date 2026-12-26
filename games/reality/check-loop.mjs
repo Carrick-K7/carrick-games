@@ -1,13 +1,13 @@
-import {readFileSync,writeFileSync} from 'node:fs'
-import {gunzipSync} from 'node:zlib'
+import {writeFileSync} from 'node:fs'
+import {campusDay} from './qa/campus-day.mjs'
+import {biologyDay} from './dist/sg-biology.js'
 import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
-import {indexData,busTrip} from './dist/sg-net.js'
+import {busTrip} from './dist/sg-net.js'
 global.document={getElementById(){},createElement:()=>createCanvas(1,1)}
 const {runLoop}=await import('./qa/loop-driver.mjs')
-const raw=k=>JSON.parse(gunzipSync(readFileSync('dist/sg/'+k+'.bin')))
-const db=indexData(...['roads','blocks','land','transit','places'].map(raw),[],raw('streets'),raw('volumes'))
-db.links=raw('links')
+const added=process.argv.includes('--biology')
+const db=campusDay([],added?biologyDay:undefined)
 const line=db.lines.find(l=>l[0]==='179'&&l[1]===0)
 const report={runs:[]}
 for(const [night,auto,dt] of [[false,false,.025],[true,false,.02],[false,true,.025],[true,true,.02]]){
@@ -16,9 +16,10 @@ for(const [night,auto,dt] of [[false,false,.025],[true,false,.02],[false,true,.0
  report.runs.push(row)
  console.log(auto?'ride':'manual',night?'night':'day',seconds,wheel,calls.length,maxDev,maxStep,blocked.length,blocked.slice(0,4),fail.length,Math.max(...calls.map(c=>c.offset)))
 }
-if(process.argv[2])writeFileSync(process.argv[2],JSON.stringify(report,null,1)+'\n')
+const out=process.argv.slice(2).find(s=>!s.startsWith('--'))
+if(out)writeFileSync(out,JSON.stringify(report,null,1)+'\n')
 for(const r of report.runs){
- assert.equal(r.calls.length,24)
+ assert.equal(r.calls.length,added?25:24)
  assert.deepEqual(r.calls.map(c=>c.id),line[3])
  assert(r.maxDev<1.9&&r.maxStep<.55)
  assert(r.calls.every(c=>c.offset<1))

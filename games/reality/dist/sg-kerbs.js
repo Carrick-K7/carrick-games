@@ -65,6 +65,12 @@ bind('48131',-3408.898,-6038.098,.96752,0,-6.45,0,'MANDAI  •  SINGAPORE ZOO')
 bind('43159',-6102.499,-1636.8,-3.05778,0,0,0,'HILLVIEW AVENUE')
 export const shelters=[...stops.values()]
 export const kerb=id=>stops.get(id)
+export function activateCampusStop(id){
+ if(stops.has(id))return
+ const [x,z,h,area]=campusBays[id]
+ bind(id,x,z,h,0,0,0,area)
+ shelters.push(stops.get(id))
+}
 export function platformLevel(k,x,z){
  return k.level+.15+((x-k.x)*cos(k.h)+(z-k.z)*sin(k.h))*k.grade
 }

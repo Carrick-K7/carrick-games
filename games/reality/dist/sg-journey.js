@@ -11,7 +11,7 @@ import {terminal} from './sg-terminals.js'
 export function saveSingapore(journey,{car,foot,bus,fare,hour,virtualTime,mouse,sound,level,sensitivity,viewMode,pan,tilt,zoom}){
  let b=null,j=null
  if(bus){
-  const {no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,detour}=bus;b={no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,detour,stopId:bus.list[index]?.id,rev:34,approachRev:1}
+  const {no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,detour}=bus;b={no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,detour,stopId:bus.list[index]?.id,rev:34,approachRev:1,ntuRev:bus.list.some(s=>s.id==='27111')?1:undefined}
  }
  if(fare){const {seg,...rest}=fare;j=rest}
  try{
@@ -31,9 +31,26 @@ export function readSingapore(journey){
  if(s.b){
   const l=db.lines.find(v=>v[0]===s.b.no&&v[1]===s.b.dir)
   if(!l||!Number.isInteger(s.b.index)||!Number.isFinite(s.b.at))return false
-  const dated=restoreLine(l,s.b.detour)
+  const dated=restoreLine(l,s.b.detour,s.b.departure?.day)
   const trip=dated&&busTrip(dated)
   if(!trip)return false
+  // A free drive saved on the old 27221 → 27231 link may still be
+  // approaching the new bay. Match within this pair, never across the
+  // adjacent return lanes or the two ends of the loop at Boon Lay.
+  const added=s.b.ntuRev?-1:dated[3].indexOf('27111')
+  const upgraded=added>0&&s.b.index>=added&&s.b.index+1<trip.list.length&&
+   (!s.b.stopId||trip.list[s.b.index+1].id===s.b.stopId)
+  if(upgraded){
+   const b=s.b,was=b.index,held=b.wait>0||b.finished||b.served===was
+   b.index++
+   if(b.served>=added)b.served++
+   const from=trip.list[was===added?added-1:was],to=trip.list[b.index]
+   const p=onTrack(trip.seg,car,from.d,to.d)
+   b.at=held?to.d:p?.d??from.d
+   if(!held&&was===added&&b.at<=trip.list[added].d+1)b.index=added
+   b.stopId=trip.list[b.index].id
+   if(b.auto)Object.assign(car,busPose(trip,b.at))
+  }
   bus=Object.assign(trip,s.b)
   if(!bus||!bus.list[bus.index])return false
   if(s.b.rev<22||!s.b.rev||s.b.rev<26&&(bus.no==='179'||bus.list.some(q=>q.east||q.alight&&q.id==='22009'&&s.b.stopId==='22009'))||s.b.rev===22&&bus.wood?.length||s.b.rev<24&&bus.list.some(q=>q.id==='22009')||s.b.stopId!==bus.list[bus.index].id){
@@ -77,7 +94,7 @@ export function readSingapore(journey){
   // Stay inside the same stop pair when a turn or a fork changes its
   // length. A manually steered bus keeps its precise world pose.
   const approach=!s.b.approachRev&&trip.approachFrom!=null&&bus.index>=trip.approachFrom
-  const reroute=approach||campus||oldGali||movedStop||airline||interchanged||(s.b.rev||0)<changed&&trip.surfaceFrom!=null&&bus.index>=trip.surfaceFrom
+  const reroute=upgraded||approach||campus||oldGali||movedStop||airline||interchanged||(s.b.rev||0)<changed&&trip.surfaceFrom!=null&&bus.index>=trip.surfaceFrom
   if(reroute){
    const start=bus.list[bus.index-1]?.d??0
    bus.at=held?target.d:onTrack(bus.seg,car,start,target.d)?.d??start

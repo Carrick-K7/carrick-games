@@ -1,5 +1,6 @@
 import {terminal,standAt,terminalFloor,docked} from './sg-terminals.js'
 import {depot,depotAccess,lastPublic,depotGate} from './sg-depots.js'
+import {activateBiology} from './sg-biology.js'
 import {datedLine,boardingChoice} from './sg-detour.js'
 import {standChooser,guidanceLanding} from './sg-map.js'
 import {cargoZone,restrictedCall,visitorsEnd,visitorsLimit} from './sg-airline.js'
@@ -232,7 +233,7 @@ function startBus(t,i,auto,departure=null){
  const row=timetable(t.no,t.dir)
  const choice=boardingChoice(t,i,gameNow(),departure)
  const chosen=selectedRun(row,departure,choice.i)
- if(choice.closed){toast('乌节路活动改道　·　此班不停本站');return}
+ if(choice.closed){toast(choice.gap.until?'27111 从 12 月 27 日起停靠':'乌节路活动改道　·　此班不停本站');return}
  const line=datedLine(choice.line,choice.slot)
  if(!line){toast('活动绕行路线未接通');return}
  if(t.detour!==line.detour)t=busTrip(line)
@@ -709,13 +710,14 @@ async function launch(){
  await progress(7,'正在读取道路、海岸与公交站点')
  await init()
  let done=0
- const data=await Promise.all(['roads','blocks','land','transit','places','links','streets','areas','volumes','walk'].map(async key=>{
+ const data=await Promise.all(['roads','blocks','land','transit','places','links','streets','areas','volumes','walk','markings'].map(async key=>{
   const value=await readData(key);$('progress').value=10+(++done)*4;return value
  }))
  await progress(50,'正在连接全岛街区与公交线路')
- const walk=data.pop(),volumes=data.pop(),areas=areaIndex(data.pop()),streets=data.pop(),links=data.pop()
+ const markings=data.pop(),walk=data.pop(),volumes=data.pop(),areas=areaIndex(data.pop()),streets=data.pop(),links=data.pop()
+ activateBiology(data[3],links,localNow())
  indexData(...data,masks,streets,volumes);db.links=links;db.areas=areas
- indexGuidance(walk)
+ indexGuidance(walk,markings)
  prepareDispatch(db)
  await progress(68,'正在准备地标与车辆')
  prepareSGFleet();createWorld();upload(districtLight())

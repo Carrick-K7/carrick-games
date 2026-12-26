@@ -4,8 +4,10 @@
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
+import {campusDay} from './qa/campus-day.mjs'
+import {biologyDay} from './dist/sg-biology.js'
 import {createCanvas} from '@napi-rs/canvas'
-import {indexData,busTrip,distTo,inBlock,dry,worldStop} from './dist/sg-net.js'
+import {busTrip,distTo,inBlock,dry,worldStop} from './dist/sg-net.js'
 import {kerb,atKerb,atBay,platformAt,stopObstacle} from './dist/sg-kerbs.js'
 import {campusBays,coveredPlatforms} from './dist/sg-ntu-bays.js'
 import {hallWalks,hallWalkGrade,atHall} from './dist/sg-ntu-walk.js'
@@ -20,14 +22,13 @@ const {busPose,aligned}=await import('./dist/sg-service.js')
 const {busApproach,busPreview}=await import('./dist/sg-approach.js')
 const {readSingapore}=await import('./dist/sg-journey.js')
 const {coachClearance}=await import('./qa/coach-clearance.mjs')
-const raw=key=>JSON.parse(gunzipSync(readFileSync('dist/sg/'+key+'.bin')))
-const db=indexData(...['roads','blocks','land','transit','places'].map(raw),masks,raw('streets'),raw('volumes'))
-db.links=raw('links')
+const added=process.argv.includes('--biology')
+const db=campusDay(masks,added?biologyDay:undefined)
 const source=JSON.parse(gunzipSync(readFileSync('dist/validation/lineage.json.gz'))).blocks
 const poles={
  27321:[-14307.99,654.44],27281:[-14709.81,482.96],27291:[-14858.21,255.97],
  27311:[-14958.57,133.01],27061:[-15151.87,13.22],27221:[-15742.05,427.04],
- 27231:[-15663.91,874.02],27241:[-15384.61,1096.93],27251:[-15173.53,979.37],
+ 27111:[-15721,601.55],27231:[-15663.91,874.02],27241:[-15384.61,1096.93],27251:[-15173.53,979.37],
  27261:[-14816.91,691.38],27329:[-14255.29,662.45]
 }
 const sweep=coachClearance(),routes=[],walks=[],migrations=[]
@@ -159,7 +160,7 @@ for(const l of lines){
   }
  }
 }
-assert.equal(routes.flatMap(row=>row.stops).length,29)
+assert.equal(routes.flatMap(row=>row.stops).length,added?32:29)
 // A stopped pair used to wait for each other forever at ADM. Check the
 // bend at arbitrary relative arrivals, independently of the timetable.
 const approaching=['179','199'].map(id=>{
@@ -200,7 +201,8 @@ assert(pairs>18000)
 const geometry=sweep.measure()
 const result={walks,facultiesWalked,routes,walking,approaches,migrations:migrations.length,adm,geometry}
 console.log('NTU',walks.length,walking,approaches,geometry.triangles,geometry.contacts.length)
-if(process.argv[2])writeFileSync(process.argv[2],JSON.stringify(result,null,1)+'\n')
+const out=process.argv.slice(2).find(s=>!s.startsWith('--'))
+if(out)writeFileSync(out,JSON.stringify(result,null,1)+'\n')
 assert.equal(geometry.samples,walking+approaches)
 assert(geometry.triangles>1700000&&geometry.checked>100000)
 assert.deepEqual(geometry.contacts,[])
