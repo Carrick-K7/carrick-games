@@ -8,6 +8,13 @@ const noise = (noise: number, seconds: number, gain: number): VillaCuePart => ({
 const tone = (hz: number, seconds: number, gain: number, to = hz, wave: OscillatorType = 'sine', delay = 0): VillaCuePart => ({ hz, seconds, gain, to, wave, delay });
 
 export const VILLA_INTERACTION_CUES = {
+  'holiday-swing': [noise(3800,.061,.094),tone(1840,.068,.048,1070,'triangle',.029)],
+  'holiday-bounce': [noise(420,.08,.058),tone(215,.038,.026,92)],
+  'holiday-cup': [tone(670,.11,.058,550,'triangle'),tone(410,.09,.04,330,'sine',.09)],
+  'holiday-splash': [noise(3600,.32,.078),noise(660,.22,.063)],
+  'holiday-pick': [noise(2800,.077,.05),tone(485,.058,.05,310,'triangle')],
+  'holiday-grill': [noise(3580,.39,.058),noise(1620,.21,.036)],
+  'holiday-bite': [noise(740,.12,.085),tone(490,.081,.04,850)],
   reject: [tone(235, .10, .045, 170)],
   busy: [tone(330, .055, .035, 300)],
   'wardrobe-open': [noise(520, .20, .075), tone(185, .15, .025, 240, 'triangle')],

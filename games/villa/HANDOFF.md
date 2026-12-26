@@ -2,6 +2,7 @@
 
 独立入口基于 1.26.5 的场景和玩法，应用版本从 1.26.6 开始。核对[当前版本](https://games.carrick7.com/villa/current.json)后[直接进入住宅](https://games.carrick7.com/villa/)。保留住宅、庄园、宠物、车型、飞行、机场及地图与住宅管理。原始资产和来源见 [assets-sources](assets-sources/)。
 
+- 1.33.0 的[庄园假日](LIFE.md)按 **U** 或在家居页进入。18 洞及球车、果园和菜地、钓鱼、天台烧烤、野餐和泳池沿用原场景。修改地形、树位及站位时检查[全场实打](tests/villa-golf.local.ts)及[庭园活动](tests/villa-outings.local.ts)。手册与暂停菜单冻结活动，收获与整洞成绩在[本机保存](src/villaHolidayBook.ts)。
 - 1.32.0 的[收藏车库与赛道](LIFE.md)按 **Y** 或在车辆页进入。车门、车窗、舱盖和活动顶篷操作当前实车，开合包络和行驶互锁必须一起维护。五辆车的选配分车保存。Model S 和 Cayenne 的中控屏在赛道上自动换图。圈速和幽灵按两条赛道及六款车辆分别保存。保留两组[驾驶舱射线](tests/villaCircuitDisplay.test.ts)、[逐车驾驶](tests/villaCircuitDriving.test.ts)和[浏览器计时](tests/villa-circuits.local.ts)验证。
 - 1.31.0 增加[布置房间](LIFE.md)和家具、寝具、卫浴与露台细节。按 **J** 或从家居页进入。保留既有镜面射线和[底图采集记录](assets-sources/INTERIORS.md)。改台面或墙体时一起核对 [17 处摆位](src/villaDecorLayout.ts)和[收藏存档](src/villaDecor.ts)，重新测量可用净空。
 - 1.30.0 增加[回家后的互动](LIFE.md)。按 **P** 的家居页可分区调整、保存并召回晚归方案。门前的狗和猫按作息回应 **X**，靠近可按 **F** 抚摸。茶吧和茶室的茶泡好后都可端走，入座按 **B** 读《窗边小记》。窗帘、灯光、车辆停放和书签按设备分别保存。保留入口、楼梯、阳台门净空和原有喂食优先级。

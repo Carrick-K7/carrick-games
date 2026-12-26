@@ -29,17 +29,20 @@ function sampleMap(data: Uint8Array, w: number, h: number, name: string) {
 }
 /** Three small single-season shoot drawings and a separate blade. All have
  * the bud at bottom centre, not in the middle of the card. No DOM or requests. */
-function drawLeaves(kind: VillaFruitSpecies) {
+function drawLeaves(kind: VillaFruitSpecies, cycle: 'summer' | 'bloom' | 'rest' = 'summer', tint?: THREE.Color) {
   const s = lamina[kind], size = tile * 2, data = new Uint8Array(size * size * 4);
   const rand = orchardRandom(521401 + 3727 * orchardSpecies.indexOf(kind));
   const relief = new Uint8Array(tile * tile * 4);
   for (let i = 0; i < relief.length; i += 4) { relief[i] = relief[i + 1] = 128; relief[i + 2] = relief[i + 3] = 255; }
-  for (let i = 0; i < data.length; i += 4) { data[i] = 173; data[i + 1] = 184; data[i + 2] = 155; }
+  const red = tint?.r ?? 1, green = tint?.g ?? 1, blue = tint?.b ?? 1;
+  for (let i = 0; i < data.length; i += 4) { data[i] = 173 * red; data[i + 1] = 184 * green; data[i + 2] = 155 * blue; }
   for (let motif = 0; motif < 4; motif++) {
     const w = motif === 3 ? s.width * 1.32 : s.span, h = motif === 3 ? s.length * 1.12 : s.shoot;
     const ox = tile * (motif % 2), oy = tile * (motif >> 1), dx = w / (tile - 5), dy = h / (tile - 5);
     const px = (x: number) => (x + w * .5) / dx + 2, py = (y: number) => y / dy + 2;
+    let flowering = false;
     const ink = (x: number, y: number, r: number, g: number, b: number, a: number) => {
+      if (tint && !flowering) { r *= red; g *= green; b *= blue; }
       if (x < 1 || x > tile - 2 || y < 1 || y > tile - 2 || a <= 0) return;
       const i = 4 * ((y + oy) * size + x + ox), cover = Math.min(1, a);
       data[i] = byte(data[i] + (r - data[i]) * cover); data[i + 1] = byte(data[i + 1] + (g - data[i + 1]) * cover);
@@ -60,6 +63,9 @@ function drawLeaves(kind: VillaFruitSpecies) {
       const vx = bx - ax, vy = by - ay, len = Math.hypot(vx, vy), cx = vx / len, cy = vy / len;
       const curve = (rand() - .5) * width * .54, phase = rand() * 6, pigment = .73 + rand() * .23, ribs = kind === 'mango' ? 12 : 7;
       const bound = width * .8, tooth = 15 + Math.floor(rand() * 8);
+      // Deciduous trees retain the twigs and a few curled leaves. Consume the
+      // same random numbers as summer so the shoot still follows its branch.
+      if (cycle === 'rest' && (motif === 3 || pigment < .948)) return;
       // Turn a protruding blade slightly edge-on rather than cropping its edge
       // at the rectangular chart boundary (very conspicuous from beneath).
       let fitX = 1, fitY = 1;
@@ -120,8 +126,55 @@ function drawLeaves(kind: VillaFruitSpecies) {
         blade(sx, sy, sx + w * side * (j === 2 ? -.15 : .19 + .055 * rand()), sy + h * (j === 1 ? -.058 : .13 + .035 * rand()), s.width * .75, .22 + j * .12);
       }
     }
+    if (cycle === 'bloom') {
+      flowering = true;
+      // The pale, five-petalled flowers grow directly at nodes on the same
+      // drawn shoots. Leave the single, turning leaf motif untouched.
+      for (let i = 0; i < 3; i++) {
+        const t = .21 + .31 * i + .05 * Math.cos(i + 2 * motif);
+        const u = px(stemX(t)), v = py(t * h * .79);
+        const radius = (.014 + .005 * Math.cos(2 * i + motif)) / dx;
+        for (let y = Math.floor(v - radius); y <= v + radius; y++) {
+          for (let x = Math.floor(u - radius); x <= u + radius; x++) {
+            const a = Math.atan2(y - v, x - u), d = Math.hypot(x - u, y - v) / radius;
+            const petals = .81 + .18 * Math.cos(5 * a + i + motif);
+            const pink = kind === 'cherry' ? 57 : kind === 'apple' ? 29 : 6;
+            if (d < .23) ink(x, y, 255, 155, 43, 1);
+            else ink(x, y, 255, 238 - pink * (1.35 - d), 225 - pink * (.82 - d), .5 + (petals - d) * radius);
+          }
+        }
+      }
+    }
   }
-  return { pigment: sampleMap(data, size, size, `orchard/${kind}-sprigs`), relief: sampleMap(relief, tile, tile, `orchard/${kind}-lamina-normals`) };
+  return { data, relief };
+}
+
+/** Pigment changes in place: the owning mesh, GPU texture, normal map and
+ * shadow pass are the existing garden ones. Cache extra charts only for the
+ * deciduous cultivars whose silhouettes actually change, once per scene. */
+const calendar = new WeakMap<THREE.MeshStandardMaterial, {
+  summer: THREE.Color; ordinary: Uint8Array; bloom?: Uint8Array; rest?: Uint8Array;
+}>();
+const foliage = {
+  cherry: [0x96b268, 0xc6623a, 0x895340], apple: [0xabc963, 0xcca044, 0x997042], pear: [0x95b95b, 0xb87836, 0x805743],
+  orange: [0x639053, 0x51663c, 0x375b50], lemon: [0x7fa557, 0x6f823c, 0x476958], mango: [0x658351, 0x57653e, 0x375c55],
+};
+export function setOrchardSeason(kind: VillaFruitSpecies, leaf: THREE.MeshStandardMaterial, season: 0 | 1 | 2 | 3) {
+  const map = leaf.map as THREE.DataTexture;
+  if (!calendar.has(leaf)) calendar.set(leaf, { summer: leaf.color.clone(), ordinary: map.image.data as Uint8Array });
+  const cache = calendar.get(leaf)!;
+  const deciduous = kind === 'cherry' || kind === 'apple' || kind === 'pear';
+  let pixels = cache.ordinary;
+  if (season === 1) leaf.color.copy(cache.summer);
+  else leaf.color.setHex(foliage[kind][season === 0 ? 0 : season - 1]);
+  if (deciduous && season === 0) {
+    // Draw leaves with their own tint so pale petals share one texture
+    // without inheriting the green material multiplier.
+    pixels = cache.bloom ??= drawLeaves(kind, 'bloom', leaf.color).data;
+    leaf.color.setHex(0xffffff);
+  }
+  if (deciduous && season === 3) pixels = cache.rest ??= drawLeaves(kind, 'rest').data;
+  if (map.image.data !== pixels) { map.image.data = pixels; map.needsUpdate = true; }
 }
 
 /** Strips measure 0.93 m around × 0.76 m up the cambium. Wrap V along the
@@ -166,7 +219,9 @@ function drawBark() {
 export function finishOrchardSurfaces(kind: VillaFruitSpecies, wood: THREE.MeshStandardMaterial, leaf: THREE.MeshStandardMaterial) {
   if (!wood.map) { wood.map = drawBark(); wood.vertexColors = true; }
   if (!leaf.map) {
-    const charts = drawLeaves(kind); leaf.map = charts.pigment; leaf.normalMap = charts.relief;
+    const charts = drawLeaves(kind), size = tile * 2;
+    leaf.map = sampleMap(charts.data, size, size, `orchard/${kind}-sprigs`);
+    leaf.normalMap = sampleMap(charts.relief, tile, tile, `orchard/${kind}-lamina-normals`);
     leaf.side = THREE.DoubleSide; leaf.vertexColors = true; leaf.alphaTest = .32; leaf.alphaToCoverage = true;
     leaf.roughness = kind === 'orange' || kind === 'mango' ? .67 : .83;
   }

@@ -535,7 +535,7 @@ describe('Villa device-specific expanded help metadata', () => {
     // Walk/look, the Tab mouse release and interact: three essentials plus one.
     expect(controls.keyboard).toHaveLength(4); expect(controls.touch).toHaveLength(2);
     expect(controls.keyboard?.[2]?.keys).toEqual(['Tab']);
-    expect(controls.sections?.map(section => section.id)).toEqual(['movement', 'utilities', 'interactions', 'driving', 'elevator', 'snooker', 'private-flight','badminton','books-and-brook','tea-collection']);
+    expect(controls.sections?.map(section => section.id)).toEqual(['movement', 'utilities', 'interactions', 'holidays', 'driving', 'elevator', 'snooker', 'private-flight','badminton','books-and-brook','tea-collection']);
     const sections = controls.sections!;
     for (const section of sections) { expect(section.title).toBeTruthy(); expect(section.titleZh).toBeTruthy(); expect(section.touch?.length).toBeGreaterThan(0); }
     const notes = [...controls.notes ?? [], ...sections.flatMap(section => section.notes ?? [])];
@@ -543,6 +543,9 @@ describe('Villa device-specific expanded help metadata', () => {
     const touchText = [...controls.touch ?? [], ...sections.flatMap(section => section.touch ?? [])].flatMap(row => [row.action, row.actionZh])
       .concat(notes.filter(note => note.audience !== 'keyboard').flatMap(note => [note.text, note.textZh])).join(' ');
     expect(touchText).not.toMatch(/\b[EQPG]\b|WASD|F11/);
+    const outings = sections.find(s=>s.id==='holidays')!;
+    expect(outings.keyboard?.some(r=>r.keys.includes('U')&&r.actionZh.includes('记分卡'))).toBe(true);
+    expect(outings.touch?.some(r=>r.actionZh.includes('庄园假日'))).toBe(true);
     const drive = sections.find(s=>s.id==='driving')!;
     expect(drive.keyboard?.find(r=>r.keys.includes('G'))?.actionZh).toContain('车载导航');
     expect(drive.keyboard?.find(r=>r.keys.includes('V'))?.actionZh).toContain('泊车');

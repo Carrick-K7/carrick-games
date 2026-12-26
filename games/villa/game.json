@@ -293,6 +293,52 @@
         ]
       },
       {
+        "id": "holidays",
+        "title": "A day on the estate",
+        "titleZh": "庄园假日",
+        "keyboard": [
+          {
+            "keys": ["U"],
+            "action": "Choose an outing, check the basket, change season or view the scorecard.",
+            "actionZh": "挑选庄园活动、查看随身篮、切换四季或打开记分卡"
+          },
+          {
+            "keys": ["E", "Q"],
+            "action": "Swing, pick or cast with E. Q aligns a shot, zooms in on a plant or retrieves the line.",
+            "actionZh": "E 挥杆、采摘或抛竿。Q 辅助瞄准、看近景或收竿"
+          },
+          {
+            "keys": ["Z", "X", "V"],
+            "action": "Cycle clubs, seasons or food. V calls the golf cart. Steer with WASD and brake with Space.",
+            "actionZh": "Z 和 X 选杆、换季或选食材。V 乘球车，WASD 接管，空格刹车"
+          },
+          {
+            "keys": ["R"],
+            "action": "Leave the activity and continue on foot.",
+            "actionZh": "结束当前活动，回到岸边、球场或庭院继续散步"
+          }
+        ],
+        "touch": [
+          {
+            "icon": "tap",
+            "action": "Open Home controls, then Home and Estate outings. Use the stick to aim and adjust power, paddle or drive.",
+            "actionZh": "从住宅控制的家居页打开庄园假日。用摇杆调整瞄准与力度、划水或驾驶"
+          }
+        ],
+        "notes": [
+          {
+            "audience": "keyboard",
+            "text": "Use left and right to aim, up and down to adjust power. Each completed hole is saved on this device. At a roof grill E lifts the lid and F starts cooking.",
+            "textZh": "方向键左右瞄准，上下调整力度。打完每一洞会在本机保存。天台烤炉旁按 E 开盖，按 F 开始烧烤。"
+          },
+          {
+            "audience": "touch",
+            "text": "Bring produce and fish to the rooftop grill. Turn the food, pack a meal, then take it to the meadow.",
+            "textZh": "带着刚采的蔬果和鱼获上天台。烤好一面后翻面，装盘后就可以去草甸野餐。"
+          }
+        ]
+      },
+      {
         "id": "driving",
         "title": "Vehicles and rally practice",
         "titleZh": "车辆与拉力练习",

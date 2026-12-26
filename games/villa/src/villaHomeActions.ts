@@ -5,7 +5,7 @@ import { canStrokeCompanion } from './villaCompanions.js';
 import { curtainNear } from './villaCurtains.js';
 
 export interface VillaHomeAction {
-  id:'read'|'draw-linen'|'take-bar'|'take-room'|'sip'|'stroke'|'call';
+  id:'read'|'draw-linen'|'take-bar'|'take-room'|'sip'|'stroke'|'call'|'cook';
   key:'f'|'b'|'x';
   label:string;
 }
@@ -20,6 +20,7 @@ export function homeActions(state:VillaSceneState,p:VillaPosition,near:string|un
   const add=(id:VillaHomeAction['id'],key:VillaHomeAction['key'],cn:string,en:string)=>
     actions.push({id,key,label:zh?cn:en});
   if(state.carriedTea.source) add('sip','f','啜饮','Sip');
+  else if(!state.seated&&near?.startsWith('grill-'))add('cook','f','烧烤','Cook');
   else if(near==='tea-bar' && state.tea?.phase==='ready') add('take-bar','f','端走','Take cup');
   else if((near==='tea-service'||isTeaRoomSeat(state.relaxSeatId))&&state.teaRoom?.phase==='served') add('take-room','f','端走','Take cup');
   else if(near==='pet-dog'||near==='pet-cat') {

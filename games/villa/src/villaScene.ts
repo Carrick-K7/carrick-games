@@ -45,6 +45,7 @@ import {createVillaGlassWalkway} from './villaGlassWalkway.js';
 import { addVillaRegionalGround, addVillaRollingDowns } from './villaRollingDowns.js';
 import { addVillaAirportApproach } from './villaAirportApproach.js';
 import { villaAirportRoadbedNear } from './villaAirportApproachLayout.js';
+import { buildGolfGrove } from './villaGolfGrove.js';
 import { createVillaSouth } from './villaSouthGround.js';
 import { addVillaValleyAirfield,createVillaApronService } from './villaValleyAirfield.js';
 import { VillaStaticView } from './villaStaticView.js';
@@ -94,6 +95,10 @@ import type { VillaRoadPanels } from './villaRoadPanels.js';
 import type { VillaCollection } from './villaCollection.js';
 import type { VillaSuspension } from './villaSuspension.js';
 import type { CircuitTrial, CircuitVehicle } from './villaCircuit.js';
+import type { VillaHoliday } from './villaHoliday.js';
+import { createBuggyModel } from './villaBuggyModel.js';
+import { createLeisureModel } from './villaLeisureModel.js';
+import { createGolfModel } from './villaGolfModel.js';
 import { createCircuitModel } from './villaCircuitModel.js';
 import { createVillaCollectionModel } from './villaCollectionModel.js';
 
@@ -102,6 +107,7 @@ export type VillaSceneState = VillaFurnishingState & VillaActivityState & {
   elevator: VillaElevatorState; driving: VillaDrivingState; scooter: VillaScooterState; race: VillaRaceState;
   /** Optional only for old scene snapshots; each model supplies its own spawn. */
   pickup?: VillaPickupState; suv?: VillaSuvState;roadster?:VillaDrivingState;cabriolet?:VillaDrivingState;
+  holiday?:VillaHoliday;
   decor?:VillaDecor;
   roadPanels?:VillaRoadPanels; ride?:VillaSuspension; collection?:VillaCollection; trial?:CircuitTrial;
   garageFocus?:CircuitVehicle|null; garageOffset?:number;
@@ -124,7 +130,7 @@ export function villaSceneInputKey(state: VillaSceneState): string {
   const grills = (state.grillLids ?? [false, false, false]).map(Number).join(',');
   const id=state.garageFocus;
   const garage=id&&id!=='scooter'?[id,...Object.values(state.collection?.[id]??{}),...Object.values(state.roadPanels?.[id]??{}).map(Number)].join(','):id||'';
-  return `${garage}/${state.trial?.phase??''}/${state.grandJetVisit?.suite?.revision??0}/${state.jetVisit?.phase??'outside'}/${state.jet?.autopilot??false}/${state.jet?.phase??'parked'}/${state.grandJetVisit?.phase??'outside'}/${state.grandJet?.autopilot??false}/${state.grandJet?.phase??'parked'}/${state.flight?.autopilot??false}/${state.flight?.phase??'parked'}/${state.badminton?.phase??'idle'}/${state.teaRoom?.leaf??''}/${state.teaRoom?.phase??'idle'}/${state.evening}/${state.gaming}/${state.fireplace}/${state.carDoorOpen}/${!!state.pickupDoorOpen}/${!!state.suvDoorOpen}/${!!state.roadsterDoorOpen}/${!!state.cabrioletDoorOpen}/${state.seated}/${state.screenSource}/${state.displayLights}/${state.elevator.phase}/${state.elevator.target}/${state.snookerActive}/${!!state.faucetOn}/${state.pets?.feedSequence ?? 0}/${state.feeders?.ledgerRevision??0}/${state.teaUntil ?? 0}/${state.home?.revision ?? 0}/${state.tea?.phase ?? 'idle'}/${wardrobes}/${state.snooker.aimAssist !== false}/${state.aquariumOn !== false}/${camping}/${doors}/${grills}/${state.decor?.revision??0}/${state.carriedTea?.source??""}/${state.carriedTea?.cupsLeft??0}/${state.curtains ? Object.values(state.curtains.closed).join() : ""}`;
+  return `${state.holiday?.serial??0}/${garage}/${state.trial?.phase??''}/${state.grandJetVisit?.suite?.revision??0}/${state.jetVisit?.phase??'outside'}/${state.jet?.autopilot??false}/${state.jet?.phase??'parked'}/${state.grandJetVisit?.phase??'outside'}/${state.grandJet?.autopilot??false}/${state.grandJet?.phase??'parked'}/${state.flight?.autopilot??false}/${state.flight?.phase??'parked'}/${state.badminton?.phase??'idle'}/${state.teaRoom?.leaf??''}/${state.teaRoom?.phase??'idle'}/${state.evening}/${state.gaming}/${state.fireplace}/${state.carDoorOpen}/${!!state.pickupDoorOpen}/${!!state.suvDoorOpen}/${!!state.roadsterDoorOpen}/${!!state.cabrioletDoorOpen}/${state.seated}/${state.screenSource}/${state.displayLights}/${state.elevator.phase}/${state.elevator.target}/${state.snookerActive}/${!!state.faucetOn}/${state.pets?.feedSequence ?? 0}/${state.feeders?.ledgerRevision??0}/${state.teaUntil ?? 0}/${state.home?.revision ?? 0}/${state.tea?.phase ?? 'idle'}/${wardrobes}/${state.snooker.aimAssist !== false}/${state.aquariumOn !== false}/${camping}/${doors}/${grills}/${state.decor?.revision??0}/${state.carriedTea?.source??""}/${state.carriedTea?.cupsLeft??0}/${state.curtains ? Object.values(state.curtains.closed).join() : ""}`;
 }
 
 export const VILLA_SECURITY_FEED_SIZE = { width: 384, height: 216, intervalMs: 500 } as const;
@@ -273,6 +279,10 @@ export class VillaScene {
   private primaryView: VillaView = { ...VILLA_SPAWN, yaw: 0, pitch: 0, eyeHeight: EYE_HEIGHT };
   private readonly furnishings: ReturnType<typeof furnishVilla>;
   private readonly exhibition:ReturnType<typeof createVillaCollectionModel>;
+  private readonly golfModel:ReturnType<typeof createGolfModel>;
+  private readonly buggyModel:ReturnType<typeof createBuggyModel>;
+  private readonly leisureModel:ReturnType<typeof createLeisureModel>;
+  private readonly gardenUpdate:ReturnType<typeof createVillaGarden>['update'];
   private readonly circuitModel:ReturnType<typeof createCircuitModel>;
   private readonly vehicle: ReturnType<typeof createVillaVehicle>;
   private readonly pickup: ReturnType<typeof createVillaPickupModel>;
@@ -480,7 +490,7 @@ export class VillaScene {
     this.badmintonHall=createVillaBadmintonModel(this.scene);this.colliders.push(...VILLA_BADMINTON_COLLIDERS);
     // The covered glass walk from the north door to the hall's porch.
     const glassWalkway=createVillaGlassWalkway(this.scene);this.colliders.push(...glassWalkway.colliders);
-    createVillaSouth(this.scene,foliage);
+    buildGolfGrove(createVillaSouth(this.scene,foliage),foliage);
     this.furnishings = furnishVilla(this.scene, this.homeModel.addPractical);
     const library = createVillaLandingLibrary(this.scene);
     this.colliders.push(...library.colliders);
@@ -492,12 +502,15 @@ export class VillaScene {
     this.sports={roadster:createSport(this.scene,'roadster'),cabriolet:createSport(this.scene,'cabriolet')};
     const panels=VILLA_ROAD_VEHICLES.flatMap(id=>this.roadModel(id).panelColliders);
     this.circuitModel=createCircuitModel(this.scene);
+    this.golfModel=createGolfModel(this.scene);this.buggyModel=createBuggyModel(this.scene);
+    this.leisureModel=createLeisureModel(this.scene);
     const sportColliders=SPORTS.flatMap(id=>this.sports[id].colliders);
     this.scooter = createVillaScooterModel(this.scene);
     this.gaming = createVillaGaming(this.scene);
     this.elevator = createVillaElevatorModel(this.scene);
     this.snooker = createVillaSnookerModel(this.scene);
     const garden = createVillaGarden(this.scene), estate = createVillaEstateModel(this.scene,foliage);
+    this.gardenUpdate=garden.update;
     this.updatePond=estate.updatePond;
     this.stream = createVillaStreamModel(this.scene);
     addVillaBrookReaches(this.scene, this.stream.water);
@@ -678,6 +691,13 @@ export class VillaScene {
       garageLevel:(home.lightLevels?.garage??0)*(home.lighting?.ceilingLevels.garage??1),
       throttle:active?state.ride?.[active]?.throttle??0:0}))this.renderer.shadowMap.needsUpdate=true;
     this.circuitModel?.(state.trial,this.primaryView);
+    const holiday=state.holiday;
+    if(holiday){
+      if(this.gardenUpdate?.(holiday.book.garden))this.renderer.shadowMap.needsUpdate=true;
+      this.leisureModel?.(holiday.leisure);
+      this.golfModel?.(holiday.golf);
+      this.buggyModel?.(holiday.buggy,this.primaryView);
+    }
     if (this.scooter.update(time, state)) this.renderer.shadowMap.needsUpdate = true;
     this.elevatorCollisions.update(state.elevator);
     if (this.elevator.update(state.elevator)) this.renderer.shadowMap.needsUpdate = true;

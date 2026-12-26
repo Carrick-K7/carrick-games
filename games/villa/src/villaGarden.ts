@@ -1,5 +1,8 @@
 import * as THREE from 'three';
-import { VillaModelBuilder, villaMaterial } from './villaModel.js';
+import { villaMaterial } from './villaModel.js';
+import { indexVillaRigidSurfaces } from './villaIndexedSurface.js';
+import { VillaGardenBuilder } from './villaHusbandryModel.js';
+import type { VillaHusbandry } from './villaHusbandry.js';
 import { addVillaOrchardTree } from './villaOrchardArt.js';
 import { addVillaBloom, addVillaKitchenCrop } from './villaCropArt.js';
 import { NaturePalette } from './villaNatureGeometry.js';
@@ -83,8 +86,8 @@ export const VILLA_VEGETABLE_BEDS = [
 
 /** Scene-owned geometry, merged by finish. Positions and collision footprints
  * still come from the garden/estate layout, independently of the art detail. */
-export function createVillaGarden(parent: THREE.Object3D): { colliders: VillaCollider[] } {
-  const b = new VillaModelBuilder(parent, 'Villa garden');
+export function createVillaGarden(parent: THREE.Object3D): { colliders: VillaCollider[]; update: (s: VillaHusbandry) => boolean } {
+  const b = new VillaGardenBuilder(parent, 'Villa garden');
   const bark = villaMaterial('#74604a', .98), wood = villaMaterial('#a08561', .93), green = villaMaterial('#486644', .9);
   const stock = villaMaterial('#ffffff', .96), bits = villaMaterial('#ffffff', .94), light = villaMaterial('#ffffff', .87), produce = villaMaterial('#ffffff', .42);
   stock.name = 'garden/boards-compost-and-terracotta'; bits.name = 'garden/aggregate-and-lashings'; produce.name = 'garden/fruit-skins'; light.name = 'garden/soft-leaves';
@@ -103,7 +106,8 @@ export function createVillaGarden(parent: THREE.Object3D): { colliders: VillaCol
     const floor = villaTerrainGroundHeight(x, z);
     b.collide(x, 0, z, .5 * s, 2.9 * s, .5 * s);
     b.at(x, floor, z, 0, () => {
-      const bearing = addVillaOrchardTree(b, species, s, index * 2.399, { bark, wood, stalk: green, leaf: leaves[species], fruit: fruits[species] });
+      const bearing = addVillaOrchardTree(b, species, s, index * 2.399, { bark, wood, stalk: green, leaf: leaves[species], fruit: fruits[species] },
+        (first, count, seat) => b.fruit(index, fruits[species], first, count, [x + seat[0] * s, floor + seat[1] * s, z + seat[2] * s]));
       marker('fruit-tree', species, x, floor, z, { scale: s, ...VILLA_FRUIT_SPECIES[species], ...bearing });
     });
   });
@@ -143,7 +147,10 @@ export function createVillaGarden(parent: THREE.Object3D): { colliders: VillaCol
       b.collide(0, 0, 0, w, species === 'tomato' ? 1.65 : .28, d);
       const seed = 311 + 157 * bed, ground = kitchenGround(w - .078, d - .078, seed), surfaces = new NaturePalette(), sites = kitchenSites(seed);
       const frame = surfaces.get(stock), litter = surfaces.get(bits);
-      buildBedStock(frame, litter, w, d, seed); turnKitchenSoil(frame, ground, sites);
+      buildBedStock(frame, litter, w, d, seed);
+      const first = frame.indices.length;
+      turnKitchenSoil(frame, ground, sites);
+      b.loam(bed, stock, first, frame.indices.length - first);
       scatterKitchenLitter(litter, ground.width, ground.depth, ground.yAt, seed, 103);
       if (species === 'tomato') buildTomatoTrellis(litter);
       surfaces.finish(b);
@@ -152,12 +159,17 @@ export function createVillaGarden(parent: THREE.Object3D): { colliders: VillaCol
         b.at(px, y, pz, 0, () => {
           const art = new NaturePalette(), ties = addVillaKitchenCrop(art, species, crop, phase, stage, -pz);
           if (ties.length) stakeTomato(art.get(bits), px, pz, y, ties);
-          art.finish(b);
+          b.plant(bed, [x + px, y, z + pz], produce, () => art.finish(b));
         });
       }
     });
   }
   b.finish();
+  // Close-up fruit uses more, finer radial sections. Compact the shared
+  // corners before retaining the growth model, preserving triangle order.
+  const skins = new Set(Object.values(fruits));
+  for (const part of b.root.children)
+    if (part instanceof THREE.Mesh && skins.has(part.material)) indexVillaRigidSurfaces(part);
   b.root.userData.garden = { trees: VILLA_GARDEN_TREES.length, roofPlanters: VILLA_ROOF_PLANTERS.length, vegetableBeds: VILLA_VEGETABLE_BEDS.length, deterministic: true };
-  return { colliders: b.colliders };
+  return { colliders: b.colliders, update: b.gardenUpdate(leaves, crop) };
 }

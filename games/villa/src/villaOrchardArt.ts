@@ -24,7 +24,8 @@ interface Site { base: P3; priority: number; direction: number }
 /** Growth is inherited from the parent *branch*, not from a radius around the
  * tree's origin. Thus gaps extend into the canopy, loads hang at different
  * depths, and the shoots at a fork share a rind but not a pose. */
-export function addVillaOrchardTree(b: VillaModelBuilder, species: VillaFruitSpecies, s: number, phase: number, paint: TreePalette) {
+export function addVillaOrchardTree(b: VillaModelBuilder, species: VillaFruitSpecies, s: number, phase: number, paint: TreePalette,
+  observeFruit?: (first: number, count: number, seat: P3) => void) {
   const h = habit[species], rand = orchardRandom(0x63a19 + 7937 * orchardSpecies.indexOf(species) + Math.round(phase * 16411));
   const between = (lo: number, hi: number) => lo + (hi - lo) * rand(), sign = () => rand() < .5 ? -1 : 1;
   finishOrchardSurfaces(species, paint.bark, paint.leaf);
@@ -125,9 +126,11 @@ export function addVillaOrchardTree(b: VillaModelBuilder, species: VillaFruitSpe
       const angle = a + f / count * turn + between(-.14, .14), size = between(.86, 1.11) / s, yawFruit = between(0, turn);
       const offset = (count > 1 ? betweenFruit : .008) / s, pos = add3(origin, polar(angle, offset, -stalkLen - fruitTop(species) * size - .005 * f));
       if (borne.some(({ p, radius }) => Math.hypot(pos[0] - p[0], pos[1] - p[1], pos[2] - p[2]) < (rFruit * size + radius) * 1.015)) continue;
+      const first = fruit.indices.length;
       const range = bearFruit(fruit, species, pos, yawFruit, size, between(.30, .96));
       minY = Math.min(minY, range[0] * s); maxY = Math.max(maxY, range[1] * s);
       const cap = fruitSeat(species, pos, yawFruit, size), kink = add3(mix3(origin, cap, .51), polar(a + .46, .0034 / s, 0));
+      observeFruit?.(first, fruit.indices.length - first, cap);
       const ped = (species === 'cherry' ? .00135 : species === 'mango' ? .0034 : .0021) / s;
       young.tone = between(.71, .94); young.stem([collar(origin, ped * 1.12), collar(kink, ped), collar(cap, 0)], 3, 0, 0, true);
       borne.push({ p: pos, radius: rFruit * size }); set = true;

@@ -34,6 +34,7 @@ export interface VillaTerminalActions extends VillaCarNavigationActions {
   restoreBays?(): void;
   arrange?():void;
   garage?():void;
+  holiday?():void;
   time(value: VillaTimeOfDay): void;
   clockMode(mode: VillaClockMode): void;
   clockMinute(minute: number): void;
@@ -201,6 +202,11 @@ div[data-villa-terminal] .vt-car-routes [aria-current=true]{background:var(--vt-
   }
   text('p', 'Live local cameras. North is behind the house; the entrance faces south.', '别墅关键位置的实时画面。屋后为北，大门朝南。', cameraPage, 'vt-note');
   const homePage = sections.get('home')!;
+  if(actions.holiday){
+    const holiday=document.createElement('div');holiday.className='vt-row';holiday.style.marginBottom='12px';homePage.append(holiday);
+    text('span','Golf, gardening and a picnic','高尔夫、采摘和野餐',holiday);
+    button('Estate outings · U','庄园假日 · U',holiday,actions.holiday).dataset.villaHoliday='';
+  }
   if(actions.arrange){
     const arrange=document.createElement('div');arrange.className='vt-row';arrange.style.marginBottom='12px';homePage.append(arrange);
     text('span','Flowers, keepsakes and prints','花器、相框与版画',arrange);
