@@ -15,6 +15,8 @@ import {drawPedals,wheelAngle,wheelRoll} from './sg-running.js'
 import {coachPlate,fleetSpecs as specifications} from './sg-coaches.js'
 import {doorProgress,doorLeaves} from './sg-doors.js'
 import {fitSaloon} from './sg-saloon.js'
+import {rearHinge,taxiRider} from './sg-hire.js'
+import {drawRider} from './sg-rider.js'
 import {gearLabel} from './driver.js'
 const dark=0x161b21,coal=0x242c35,black=0x090d12,metal=0x95a2ad,chrome=0xdce5eb,
  blue=0x0872c9,navy=0x044286,green=0x9bda23,lime=0xb1e637,amber=0xffb334,
@@ -87,7 +89,7 @@ function wing(bus){
    for(const k of [0,1])panel(s*1.46,k?1.898:2.17,z+.079,.211,k?.14:.367,-s*.22,g.mirror[s].id)
   }else{
    rod([s*.755,.91,-.739],[s*.915,.928,-.647],.028,black)
-   blob(s*.949,.954,-.637,.127,.082,.104,blue,10,5)
+   blob(s*.949,.954,-.658,.127,.082,.092,blue,10,5)
    box(s*.949,.929,-.584,.227,.106,.046,black,true)
    panel(s*.949,.932,-.546,.204,.092,-s*.18,g.mirror[s].id)
    lit(s*.95,.934,-.731,.168,.013,PI,0xfff6cf)
@@ -107,48 +109,79 @@ function greenhouse(s,z,t){
  let [,h,w]=sample(roof,z),[,y,x]=sample(spine,z)
  return [s*((1-t)*(x-.06)+t*w),y-.035+(h-y-.022)*t,z]
 }
-function taxiBody(){
- const stations=[...new Set([...spine.map(p=>p[0]),...axTaxi.flatMap(z=>Array.from({length:15},(_,i)=>z+.356*C(PI*i/14)))])].sort((a,b)=>a-b)
+function taxiFlank(s,moving=false,interior=false){
+ const door=(a,b)=>s<0&&a>=rearHinge.z&&b<=rearHinge.edge
+
+ const stations=[...new Set([...spine.map(p=>p[0]),rearHinge.edge,...axTaxi.flatMap(z=>[z-.358,z+.358,...Array.from({length:15},(_,i)=>z+.356*C(PI*i/14))])])].sort((a,b)=>a-b)
  const belt=(s,z)=>{
   let [,h,w]=sample(spine,z),cut=Math.min(...axTaxi.map(k=>Math.abs(z-k)))
   let m=cut<=.3561?.316+Math.sqrt(Math.max(0,.356**2-cut**2)):.153
   return [[s*(w-.068),m,z],[s*(w-.011),m+.034,z],[s*w,h-.098,z],[s*(w-.037),h-.015,z],[s*(w-.061),h,z]]
  }
  const shellTop=(s,z)=>{let [,y,w]=sample(roof,z);return [[0,y,z],[s*w*.84,y-.021,z],[s*w,y-.057,z]]}
- box(0,.299,.011,1.36,.29,4.13,black,true)
- box(0,.645,-.024,1.267,.46,2.388,dark)
- for(const s of sides){
   for(let j=1;j<stations.length;j++){
    const z=stations[j-1],q=stations[j],a=belt(s,z),b=belt(s,q)
+   if(door(z,q)!==moving)continue
    for(let k=0;k<4;k++)face(a[k],a[k+1],b[k+1],b[k],[navy,blue,0x1785dc,0x56a2da][k])
    if(z<-.99||q>2.12)face(a[4],b[4],[0,b[4][1]+.025,q],[0,a[4][1]+.025,z],0x2289d4)
   }
-  for(let j=1;j<roof.length;j++){
-   const z=roof[j-1][0],q=roof[j][0],a=shellTop(s,z),b=shellTop(s,q),glass=q<=-.32||z>=.758
-   for(let i=0;i<2;i++)face(a[i],a[i+1],b[i+1],b[i],glass?WHITE:i?0x2286cf:0x4196d8,glass?g.window:0,.91+i*.06)
+  const cuts=roof.map(p=>p[0]).concat(rearHinge.z).sort((a,b)=>a-b)
+  for(let j=1;j<cuts.length;j++){
+   const z=cuts[j-1],q=cuts[j],a=shellTop(s,z),b=shellTop(s,q),glass=q<=-.32||z>=.758
+   if(!moving)for(let i=0;i<2;i++)face(a[i],a[i+1],b[i+1],b[i],glass?WHITE:i?0x2286cf:0x4196d8,glass?g.window:0,.91+i*.06)
+   if(door(z,q)!==moving)continue
    const u=greenhouse(s,z,0),v=greenhouse(s,q,0)
-   face(u,v,b[2],a[2],q<-.536||z>=1.552?blue:WHITE,q<-.536||z>=1.552?0:g.window,.86)
+   face(u,v,b[2],a[2],q<-.536||z>=1.552?blue:WHITE,q<-.536||z>=1.552?0:interior?g.glaze:g.window,interior?1:.86)
    rod(a[2],b[2],.021,q<=-.16?blue:0x183451,5)
    rod(u,v,.01,metal,4)
   }
-  for(const z of [.121,.172,1.075,1.513])rod(greenhouse(s,z,0),greenhouse(s,z+.031,1),z<.25?.028:.022,black,5)
-  for(const z of [-.836,.146,1.118]){
+  for(const z of moving?[.202,1.055]:s<0?[.121,.172,1.513]:[.121,.172,1.075,1.513])rod(greenhouse(s,z,0),greenhouse(s,z+.031,1),z<.25?.028:.022,black,5)
+  for(const z of moving?[.206,1.077]:[-.836,.146,1.118]){
    let [,h,w]=sample(spine,z)
    rod([s*(w-.002),.336,z],[s*(w+.002),h-.098,z],.004,navy,4)
   }
-  for(const z of [-.059,.89]){
+  for(const z of moving?[.89]:s<0?[-.059]:[-.059,.89]){
    blob(s*.874,.769,z,.018,.019,.095,0x152c3e,8,3)
    box(s*.889,.772,z,.021,.022,.164,chrome,true)
   }
+ if(moving){
+  box(-.812,.633,.583,.071,.532,.776,coal)
+  box(-.764,.645,.551,.043,.056,.397,black,true)
+  box(-.754,.749,.481,.014,.027,.119,chrome)
+  rod([-.826,.876,.206],[-.808,.92,1.072],.016,dark)
+  for(const z of [.205,1.073])rod([-.809,.377,z],[-.805,.922,z],.018,black)
+ }
+}
+function taxiBody(){
+ box(0,.198,.011,1.36,.12,4.13,black,true)
+ box(0,.57,-1.127,1.329,.449,1.153,dark)
+ box(0,.602,1.561,1.321,.659,.948,black)
+ box(0,.71,1.095,1.404,.611,.149,coal)
+ box(0,.511,.875,1.441,.177,.426,dark)
+ box(0,.268,.636,1.64,.032,.914,dark)
+ for(const s of sides){
+  box(s*.388,.473,.02,.465,.159,.451,coal)
+  box(s*.388,.715,.197,.473,.508,.119,dark)
+  blob(s*.388,1.087,.193,.139,.114,.085,dark,10,5)
+  blob(s*.388,1.082,1.116,.144,.108,.081,coal,10,5)
+  taxiFlank(s)
   box(s*.839,.164,-.023,.063,.062,1.963,navy,true)
   for(const z of axTaxi)arch(s,z,.869,.316,.347)
   panel(s*.884,.568,-.349,.764,.199,-s*PI/2,g.comfort)
   lit(s*.875,.728,-1.25,.125,.013,-s*PI/2,chrome)
   // Swept lamps and the vertical boomerang tail strips.
-  const p=[s*.16,.603,-2.264],u=[s*.657,.659,-2.188],v=[s*.821,.77,-1.758]
-  face(p,u,v,[s*.72,.548,-2.188],dark)
-  rod(p,u,.017,chrome,5,LIT);rod(u,v,.022,WHITE,5,LIT)
-  rod([s*.7,.485,-2.207],[s*.641,.299,-2.194],.016,WHITE,5,LIT)
+  const p=[s*.294,.594,-2.293],u=[s*.711,.688,-2.229],v=[s*.846,.799,-1.832]
+  const apex=[s*.772,.533,-2.169],corner=[s*.722,.262,-2.225]
+  face(p,u,apex,[s*.415,.52,-2.288],0x222c35)
+  face(u,v,[s*.843,.711,-1.996],apex,0x536579)
+  face([s*.446,.508,-2.28],apex,corner,[s*.591,.221,-2.262],0x19252d)
+  rod(p,u,.016,chrome,5,LIT);rod(u,v,.017,WHITE,5,LIT)
+  rod([s*.324,.578,-2.297],[s*.613,.588,-2.283],.013,0xc4deed,6)
+  blob(s*.566,.612,-2.283,.053,.037,.017,0xe7f7ff,12,5)
+  rod([s*.705,.525,-2.238],corner,.014,WHITE,6,LIT)
+  rod(corner,[s*.644,.276,-2.245],.012,WHITE,6,LIT)
+  rod([s*.213,.581,-2.289],[s*.297,.594,-2.292],.013,black)
+  rod([s*.038,.561,-2.294],[s*.272,.579,-2.294],.021,dark)
   const a=[s*.426,.984,2.274],b=[s*.707,.882,2.272],c=[s*.802,.416,2.15]
   rod(a,b,.033,0xad1b23);rod(b,c,.034,0xae121f)
   rod([s*.699,.885,2.278],[s*.778,.708,2.23],.015,0xff5043,5,LIT)
@@ -367,8 +400,9 @@ function cab(bus,mark=g.man){
   const head=[span*.908*s,top,bus?-5.93:-.389],foot=[span*s,bottom,front]
   rod(head,foot,bus?.055:.041,coal,8)
   rod(head,[span*s,bottom,bus?-5.332:-.598],bus?.048:.039,0x333943,8)
-  box(s*span,bottom-.151,z,.066,.38,bus?1.6:1.41,coal)
-  box(s*span,bottom+.046,z,.048,.061,bus?1.68:1.44,black)
+  const jamb=!bus&&s<0
+  box(s*span,bottom-.151,jamb?-.239:z,.066,.38,bus?1.6:jamb?.849:1.41,coal)
+  box(s*span,bottom+.046,jamb?-.239:z,.048,.061,bus?1.68:jamb?.849:1.44,black)
   box(s*span,bottom-.125,z-.202,.079,.025,.46,metal)
   rod([s*.21,bottom+.008,front+.061],[s*.65,bottom+.022,front+.056],.009,black)
  }
@@ -404,11 +438,11 @@ function cab(bus,mark=g.man){
   box(.354,2.202,-5.926,1.727,.044,.09,coal)
   panel(.24,2.279,-5.872,mark===g.merc?.148:.434,.148,0,mark)
  }else{
-  box(-.094,1.314,-.483,.016,.159,.024,black)
-  box(-.094,1.289,-.477,.285,.084,.037,black,true)
-  panel(-.094,1.289,-.453,.266,.067,0,g.mirror[0].id)
-  box(-.196,.931,-.954,.219,.104,.079,black)
-  panel(-.196,.931,-.912,.198,.073,0,g.flag.id)
+  box(.008,1.314,-.483,.016,.159,.024,black)
+  box(.008,1.289,-.477,.285,.084,.037,black,true)
+  panel(.008,1.289,-.453,.266,.067,0,g.mirror[0].id)
+  box(-.282,.944,-.893,.22,.099,.047,black)
+  panel(-.282,.944,-.867,.202,.073,0,g.flag.id)
   face([-.871,.849,-1.085],[.871,.849,-1.085],[.781,.675,-2.17],[-.781,.675,-2.17],blue)
  }
  cabinDetail(bus,x,near,bottom)
@@ -418,7 +452,7 @@ function cab(bus,mark=g.man){
  // the camera fully down, so daylight cannot show beside the brake pedal.
  box(0,floor-.035,bus?-5.293:.107,span*2,.062,bus?1.294:2.422,coal)
  box(0,bottom-.415,front+.181,span*2,.369,.096,black)
- for(const s of sides)box(s*span,bottom-.46,z-.015,.08,.308,bus?2.459:2.275,dark)
+ for(const s of sides)box(s*span,bottom-.46,!bus&&s<0?-.445:z-.015,.08,.308,bus?2.459:s<0?1.258:2.275,dark)
  if(bus)box(.762,.47,-4.945,1.021,.31,1.456,coal)
  box(x,floor+.006,z-.29,.613,.014,.818,0x343b45)
  for(let i=-5;i<=5;i++)box(x+.047*i,floor+.016,z-.29,.019,.006,.73,dark)
@@ -473,15 +507,22 @@ function cabinDetail(bus,x,near,bottom){
   blob(.034,.657,-.381,.031,.033,.028,0x2667a2,10,5)
   box(.004,.427,-.157,.236,.152,.474,dark)
   for(const s of sides){
-   box(.806*s,.64,.59,.076,.581,1.488,dark)
-   rod([s*.773,.852,.229],[s*.607,1.403,.276],.049,coal)
-   rod([s*.617,1.398,.252],[s*.641,1.218,1.362],.052,coal)
+   if(s>0)box(.806*s,.64,.59,.076,.581,1.488,dark)
+   else box(-.806,.64,1.212,.076,.581,.24,dark)
+   rod([s*.773,.852,.158],[s*.607,1.403,.186],.039,coal)
+   rod([s*.617,1.398,.192],[s*.641,1.218,1.362],.047,coal)
    box(s*.388,.738,1.103,.604,.678,.153,0x323b49)
    blob(s*.388,1.073,1.114,.154,.112,.088,dark,12,5)
   }
   box(0,.526,.88,1.438,.201,.404,coal)
   box(0,.816,1.4,1.437,.34,.689,dark)
   box(0,1.415,.704,1.194,.04,.47,dark,true)
+  face([-.616,1.382,.734],[.616,1.382,.734],[.638,1.188,1.435],[-.638,1.188,1.435],coal)
+  for(const s of sides){
+   rod([s*.641,1.218,1.362],[s*.755,.814,1.485],.087,coal)
+   rod([s*.641,1.218,1.362],[s*.751,.954,1.974],.078,dark)
+   box(s*.752,.69,1.487,.14,.532,.66,dark)
+  }
   rod([-.642,1.216,1.354],[.642,1.216,1.354],.051,dark,8)
   // Passenger's seat and separate metal head-rest posts.
   box(-.398,.453,.021,.481,.136,.487,dark)
@@ -504,11 +545,10 @@ function consoleArt(ctx,c,bus){
   }
   txt(ctx,c.door>.01?'DOORS OPEN':'IN SERVICE',256,222,22,'#8ceac6')
  }else{
-  txt(ctx,c.hired?'ON TRIP':'AVAILABLE',254,113,40,c.hired?'#ffb96e':'#73eecc',441)
-  for(let i=0;i<3;i++){
-   rect(ctx,'#123853',21+i*160,169,150,60)
-   txt(ctx,['TRIPS','RADIO','CLIMATE'][i],96+i*160,199,20,'#a9ddee',143)
-  }
+  const status=c.stage==='alighting'?'ALIGHTING':c.stage==='boarding'?'BOARDING':c.hired?'ON TRIP':'AVAILABLE'
+  txt(ctx,status,256,91,28,c.hired?'#ffb96e':'#73eecc',441)
+  txt(ctx,'S$ '+(c.meter||0).toFixed(2),256,158,75,c.hired?'#fff4c0':'#7794a6',464,700)
+  txt(ctx,c.hired?c.dest||'FARE':'TAXI METER',256,226,23,'#c8e2ee',441)
  }
 }
 function led(ctx,no,dest){
@@ -1191,7 +1231,8 @@ export function prepareSGFleet(){
   g[bus?'bus':'taxi']={
    m,body:model(bus?coach:taxiBody),cab:model(()=>cab(bus)),wheel:model(()=>steering(bus)),brake:model(()=>lights(bus)),
    rims:sides.map(s=>model(()=>rubber(s,bus))),
-   door:bus?model(leaf):null,flag:bus?null:[model(()=>taxiRoof(false)),model(()=>taxiRoof(true))],
+   door:bus?model(leaf):[false,true].map(inside=>model(()=>local(-rearHinge.x,0,-rearHinge.z,0,()=>taxiFlank(-1,true,inside)))),
+   flag:bus?null:[model(()=>taxiRoof(false)),model(()=>taxiRoof(true))],
    pedals:sides.map(s=>model(()=>{
     const w=s>0?.059:.122
     box(0,.064,0,.022,.191,.019,metal)
@@ -1244,10 +1285,14 @@ export function drawSGVehicle(c,first=false){
  const bus=c.spec==='bus',v=bus?(g.models[c.model]||g.bus):g.taxi,m=v.m,h=c.h||0,door=clamp(c.door||0,0,1),steer=c.steer||0
  const base=mesh=>draw(mesh,c.x,c.elev||0,c.z,h,c.pitch)
  const name=c.dest||'Kent Ridge',no=c.route||'95'
+ if(!bus){
+  draw(v.door[first?1:0],...offset(c,rearHinge.x,0,rearHinge.z),h+door*rearHinge.angle,c.pitch)
+  if(c.stage)drawRider(c,taxiRider(c),draw,offset)
+ }
  if(first){
   const speed=Math.round(Math.abs(c.v||0)*3.6)
   g.dial.update([bus,c.model,speed,gearLabel(c),c.clock,!!c.brake,door>.1,c.flash&&c.blink].join('/'),ctx=>dial(ctx,speed,bus,c))
-  g.console.update([bus,c.hired,name,no,c.clock,door>.01].join('/'),ctx=>consoleArt(ctx,c,bus))
+  g.console.update([bus,c.hired,c.meter,c.stage,name,no,c.clock,door>.01].join('/'),ctx=>consoleArt(ctx,c,bus))
   if(!bus)g.flag.update(!!c.hired,ctx=>paintSign(ctx,c.hired?'HIRED':'TAXI',c.hired?'#ff7552':'#60ec83'))
   base(v.cab)
   draw(v.wheel,...offset(c,...m.column),h,(bus?-.745:-.245)+(c.pitch||0),steer*(bus?9.88:7.1))

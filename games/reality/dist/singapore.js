@@ -8,6 +8,8 @@ import {areaIndex} from './sg-areas.js'
 import {setupSettings} from './sg-settings.js'
 import {drivingAudio} from './sg-sound.js'
 import {setDoors,doorMask,doorCount,stepDoors} from './sg-doors.js'
+import {applyFare,dropLanding,startTransfer,tickFare} from './sg-hire.js'
+import {taxiLanding} from './sg-landing.js'
 import {readSingapore,saveSingapore} from './sg-journey.js'
 import {arcWalk,arcGrade,arcBarrier,arcClose,base as lwn} from './sg-arc.js'
 import {kerb,atKerb,atBay,stopObstacle,platformAt} from './sg-kerbs.js'
@@ -77,6 +79,7 @@ function load(){
  const data=readSingapore(journey)
  if(!data)return false
  ;({car,foot,bus,fare,hour,virtualTime,mouse,sound,level,sensitivity,viewMode,pan,tilt,zoom}=data)
+ applyFare(car,fare)
  return true
 }
 function home(){
@@ -89,6 +92,7 @@ window.addEventListener('reality-stop',()=>{
  stop();audio?.hush();save();ready=false
 })
 function travel(t){
+ if(ready&&fare?.boarding>0){toast('请等乘客上下车并关好车门');return false}
  const restricted=restrictedCall(t)
  if(restricted)t=worldStop('95131')
  if(depot(t.id))t=worldStop(t.publicId||depotAccess[t.id])
@@ -156,6 +160,7 @@ function routes(){
 }
 function board(){
  stop()
+ if(fare?.boarding>0){toast('请等乘客上下车并关好车门');return}
  const stand=standAt(foot)
  if(stand&&!stand.arrival&&!(bus&&docked(car,stand)))return standChooser(stand)
  if(!foot&&depotGate(bus)){toast(depotGate(bus));return}
@@ -220,6 +225,7 @@ function board(){
  toast('请在路边空地停车后下车')
 }
 function startBus(t,i,auto,departure=null){
+ if(ready&&fare?.boarding>0){toast('请等乘客上下车并关好车门');return}
  if(auto&&lastPublic(t.list[i],t.list[i+1])){travel(t.list[i]);toast('本站仅供下客，下一段为空车回场');return}
  if(auto&&(restrictedCall(t.list[i])||visitorsEnd(t.list[i],t.list[i+1]))){travel(worldStop('95131'));toast(visitorsLimit,5400);return}
  stop()
@@ -267,14 +273,17 @@ function pickup(){
  if(bus){selectDoor(-1);return}
  if(!fare){
   if(car.garage){toast('请先驶离停车场再接客');return}
-  fare=serviceRoad(car,Math.random,gameNow())
-  if(!fare){toast('请移至附近的公共道路接客');return}
-  car.hired=true;car.dest=fare.drop;toast('乘客上车　·　'+fare.drop);save();return
+  const landing=taxiLanding(car)
+  const trip=landing&&serviceRoad(car,Math.random,gameNow())
+  if(!startTransfer(car,trip,landing)){toast('请靠公共道路左侧路缘停稳，留出后门空间');return}
+  fare=trip;toast('乘客上车　·　'+fare.drop);save();return
  }
  if(fare.boarding>0)return
  if(remaining()>32){openAtlas();return}
- toast('乘客已下车　·　S$ '+fare.cash.toFixed(2),4000)
- fare=null;car.hired=false;car.dest='';save()
+ if(!startTransfer(car,fare,dropLanding(car,fare,gameNow()),true)){
+  toast('请在目的地同向车道靠左停稳，避开绿带与路口');return
+ }
+ toast('乘客下车　·　S$ '+fare.cash.toFixed(2));save()
 }
 function remaining(){
  return fare?Math.hypot(car.x-fare.path.at(-2),car.z-fare.path.at(-1)):0
@@ -326,7 +335,7 @@ function physics(dt,trafficLimit){
  if(!bus?.auto)f=pedals(car,gas,brake)
  if(inLot&&Math.abs(car.v)<3.3)f*=.44
  if(bus)stepDoors(car,dt,bus.auto)
- else car.door+=clamp((car.open?1:0)-car.door,-dt*1.62,dt*1.62)
+ else if(!fare)car.door+=clamp((car.open?1:0)-car.door,-dt*1.62,dt*1.62)
  if(!bus?.auto){
   const hit=drive(car,dt,f,clamp(s+steering,-1,1),braking||car.open||fare?.boarding>0)
   if(hit&&$('toast').hidden){
@@ -348,10 +357,9 @@ function physics(dt,trafficLimit){
   const call=busCall(bus,index,auto?wait:served)
   if(call)announce(call.action,call.name)
  }
- if(fare){
-  if(fare.boarding>0){fare.boarding-=dt;return}
-  fare.seconds+=dt;fare.distance+=Math.abs(car.v)*dt
-  fare.cash=4.4+.26*Math.floor(fare.distance/400+fare.seconds/92)
+ if(fare&&tickFare(car,fare,dt)){
+  toast('乘客已下车　·　S$ '+fare.cash.toFixed(2),4000)
+  fare=null;save()
  }
 }
 function announce(action,name){
@@ -424,7 +432,7 @@ function toggleSound(retry=false){
 }
 function hud(){
  parkingUI.update()
- $('cancelFare').hidden=!fare
+ $('cancelFare').hidden=!fare||fare.boarding>0
  const p=player(),near=nearRoad(p.x,p.z)
  const gate=gateAt(foot)
  const hall=foot&&closeToBL(p.x,p.z)&&inConcourse(...uv(p.x,p.z))
@@ -454,7 +462,7 @@ function hud(){
  label('drive',choose?stand.label+' 线路':foot?.fromArcBus&&!k?'返回站台后上车':k&&foot.waiting===k.id&&!bus?'经停线路':gate>=0&&!(bus&&distTo(car,foot)<9)?'搭乘 '+selectedAt(gate):foot?'上车':'下车','F')
  $('pickup').hidden=!!foot||!!personalCar(car.spec)
  $('inputMode').hidden=!!foot
- label('pickup',bus?(car.open?'关门':'开门'):!fare?'接客':remaining()<32?'下客':'行程','T')
+ label('pickup',bus?(car.open?'关门':'开门'):!fare?'接客':fare.boarding>0?'请稍候':remaining()<32?'下客':'行程','T')
  const task=$('task');task.hidden=!(bus||fare)
  if(!task.hidden){
   const no=document.createElement('strong'),sub=document.createElement('small')
@@ -472,7 +480,7 @@ function hud(){
    }
   }else{
    no.textContent='S$ '+fare.cash.toFixed(2);name=fare.drop
-   sub.textContent=fare.boarding>0?'乘客上车中':remaining()<32?'停车后按 T 下客':'距目的地 '+lengthLabel(remaining())+'　·　查看路线 ›'
+   sub.textContent=fare.boarding>0?fare.alighting?'乘客下车中':'乘客上车中':remaining()<32?'靠左停车后按 T 下客':'距目的地 '+lengthLabel(remaining())+'　·　查看路线 ›'
   }
   task.replaceChildren(no,document.createTextNode(name),sub)
   if(bus?.departure&&!bus.finished){
@@ -598,9 +606,10 @@ function inputs(){
   else if(bus)openAtlas('lines',bus)
   else openAtlas()
  }
- $('cancelFare').onclick=()=>{fare=null;car.hired=false;car.dest='';panel.close();save();toast('行程已取消')}
+ $('cancelFare').onclick=()=>{if(fare?.boarding>0)return;fare=null;applyFare(car,null);panel.close();save();toast('行程已取消')}
  $('inputMode').onclick=controls.KeyB
  $('unstuck').onclick=()=>{
+  if(fare?.boarding>0){panel.close();toast('请等乘客上下车并关好车门');return}
   const p=player(),q=parking(p.x,p.z);panel.close()
   if(!q){toast('附近没有道路');return}
   foot=null

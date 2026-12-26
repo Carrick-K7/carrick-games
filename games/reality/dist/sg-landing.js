@@ -52,6 +52,7 @@ function landing(c,back,small,navigate){
  if(kerb<door-.09||kerb>min(door+1.41,2*width/w[2]-.42)||!(w[3]&1)&&across<.58)return null
  const left=kerb+1.04,p=point(c,left,back)
  const path=[p,point(c,left,back-.34),point(c,left,back+.34)]
+ if(small)path.push(point(c,left,back+.54))
  let clear=true
  nearby(p.x,p.z,o=>{
   if(!clear)return
@@ -72,7 +73,7 @@ function landing(c,back,small,navigate){
  // Sweep the doorway as well as the destination, including the projecting
  // rear passenger door, shoulders and the first step along the footway.
  const steps=Math.ceil((left-door)/.12)
- for(let i=0;i<=steps;i++)for(const j of [-.44,-.22,0,.22,.44]){
+ for(let i=0;i<=steps;i++)for(const j of small?[-.52,-.29,0,.22,.44,.57]:[-.44,-.22,0,.22,.44]){
   if(blocked(point(c,door+(left-door)*i/steps,back+j)))return null
  }
  if(blocked(point(c,left,back-.73))||blocked(point(c,left,back+.73)))return null

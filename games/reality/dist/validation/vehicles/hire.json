@@ -1,0 +1,47 @@
+{
+ "results": [
+  {
+   "slug": "ntu",
+   "drop": "Nanyang Drive",
+   "metres": 1791.142,
+   "charge": 6.22,
+   "board": 3.302,
+   "alight": 3.302
+  },
+  {
+   "slug": "adm",
+   "drop": "Nanyang Avenue",
+   "metres": 1976.083,
+   "charge": 6.48,
+   "board": 3.302,
+   "alight": 3.302
+  },
+  {
+   "slug": "bl7",
+   "drop": "Jurong West Street 72",
+   "metres": 1464.228,
+   "charge": 5.96,
+   "board": 3.302,
+   "alight": 3.302
+  },
+  {
+   "slug": "gb",
+   "drop": "Bayfront Avenue",
+   "metres": 441.516,
+   "charge": 4.66,
+   "board": 3.41,
+   "alight": 3.407
+  },
+  {
+   "slug": "gaia",
+   "drop": "Nanyang Drive",
+   "metres": 2285.188,
+   "charge": 6.74,
+   "board": 3.302,
+   "alight": 3.302
+  }
+ ],
+ "samples": 1670,
+ "minDistanceToDoor": 0.364,
+ "maxPassengerStep": 0.032
+}
