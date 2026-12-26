@@ -26,7 +26,7 @@ function stopLines(b){
  return result
 }
 const slow=gap=>gap<=.12?0:min(gap*1.3,sqrt(4.4*gap))
-function lightLimit(b,c,t){
+export function lightLimit(b,c,t){
  if(b.reverseEnd&&b.at<b.reverseEnd||c.elev>2||c.elev< -1)return Infinity
  const line=stopLines(b).find(q=>q.d>b.at+7.2)
  if(!line||line.d>b.at+69)return Infinity

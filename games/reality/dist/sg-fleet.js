@@ -12,7 +12,7 @@ import {txt,rect} from './paint.js'
 import {prepareCars,drawCar} from './sg-coachwork.js'
 import {personalCar} from './sg-cars.js'
 import {drawPedals,wheelAngle,wheelRoll} from './sg-running.js'
-import {fleetSpecs as specifications} from './sg-coaches.js'
+import {coachPlate,fleetSpecs as specifications} from './sg-coaches.js'
 import {gearLabel} from './driver.js'
 const dark=0x161b21,coal=0x242c35,black=0x090d12,metal=0x95a2ad,chrome=0xdce5eb,
  blue=0x0872c9,navy=0x044286,green=0x9bda23,lime=0xb1e637,amber=0xffb334,
@@ -571,8 +571,13 @@ function prepareArt(){
   ctx.beginPath();ctx.moveTo(51,38);ctx.lineTo(56,73);ctx.lineTo(85,73)
   ctx.lineTo(101,102);ctx.lineTo(112,98);ctx.moveTo(55,51);ctx.lineTo(79,51);ctx.stroke()
  },2)
- g.busRear=badge('SG 1882 R','#ffce34','#141a1f')
- g.busFront=badge('SG 1882 R','#f3f7f5','#141a1f')
+ g.registration=['#f3f7f5','#ffce34'].map(bg=>{
+  const paint=(ctx,value)=>{rect(ctx,bg,0,0,256,64);txt(ctx,value,128,32,50,'#141a1f',244,800)}
+  const plate=stream(256,64,ctx=>paint(ctx,'SG 1882 R'))
+  return {id:plate.id,set:name=>plate.update(name,ctx=>paint(ctx,name))}
+ })
+ g.busFront=g.registration[0].id
+ g.busRear=g.registration[1].id
  g.rearPlate=badge('SHD 5032 L','#ffcc37','#11171d')
  g.frontPlate=badge('SHD 5032 L','#182423','#fafdfb')
  g.free=badge('T A X I','#0b2024','#60fb75')
@@ -1205,8 +1210,7 @@ function prepareCoaches(){
  for(const [type,p] of Object.entries(fleetSpecs)){
   const L=type==='A95-3'?6.25:type==='LCK6126EVG'?5.995:type==='BC12A04'?5.9975:6,single=singleDeck(type),volvo=type==='B9TL'
   const mark=p.mark=p.electric||p.sbs?surface(128,128,g=>{rect(g,'#17212a',0,0,128,128);txt(g,p.make,64,63,32,'#d9dfdf',118)}):volvo?g.volvo:single?g.merc:g.man
-  const front=badge(p.registration,'#f4f6ed','#171923')
-  const rear=badge(p.registration,'#ffcf29','#171923')
+  const front=g.busFront,rear=g.busRear
   const op={}
   for(const [id,key] of Object.entries(g.ops))op[id]=model(()=>{
    if(!p.sbs)for(const s of sides)panel(s*1.286,single?.829:.894,p.electric?1.4:single?4.021:-2.03,single?.688:.841,.189,-s*PI/2,key)
@@ -1307,6 +1311,8 @@ export function drawSGVehicle(c,first=false){
   return
  }
  if(bus){
+  const plate=c.plate||coachPlate(c.model,c.runKey)
+  for(const surface of g.registration)surface.set(plate)
   g.line.update(no+'/'+name,ctx=>led(ctx,no,name))
   g.number.update(no,ctx=>paintSign(ctx,no,'#ffad28'))
   if(v.op?.[c.operator])base(v.op[c.operator])

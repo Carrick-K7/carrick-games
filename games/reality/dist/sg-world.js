@@ -69,11 +69,16 @@ function sgStop(){
   for(const dx of [-.87,.87])box(u+dx,.41,-.45,.08,.5,.35,silver)
   plane(u,2.96,.36,2.14,.091,0xf9ffe6,LIT)
  }
+ // The street and the waiting area see opposite faces of this board.
  wall(0,2.58,1.33,5.15,.64,0,WHITE,art.bus)
+ wall(0,2.58,1.303,5.15,.64,PI,WHITE,art.bus)
  box(4.24,1.54,.7,.09,3.08,.09,0x495965)
  wall(4.24,2.38,.76,.82,.91,0,WHITE,art.stop)
  wall(4.24,1.39,.76,.82,.98,0,WHITE,art.info)
+ wall(4.24,2.38,.64,.82,.91,PI,WHITE,art.stop)
+ wall(4.24,1.39,.64,.82,.98,PI,WHITE,art.info)
  wall(-2.66,1.79,-.82,2.39,1.89,0,WHITE,art.info)
+ wall(-2.66,1.79,-.85,2.39,1.89,PI,WHITE,art.info)
 }
 function signal(j){
  const tint=[0xf92819,0xffb52a,0x43ff91][j]
@@ -458,13 +463,13 @@ function roadItems(o,labels,overlaps){
   if(inBlock(u,v)||[-4.7,-2,0,2,4.7].some(t=>overlaps(a.s[0],u+a.u*t,0,v+a.v*t,1.51)))continue
   o.stops.push([u,v,h])
   const services=[...db.stopServices.get(id)||[]].sort((a,b)=>parseInt(a)-parseInt(b))
-  if(services.length)labels.push({x:u+C(h)*4.24-S(h)*.8,z:v+S(h)*4.24+C(h)*.8,y:1.915,h,name:id,info:true,services})
+  if(services.length)labels.push({x:u+C(h)*4.24-S(h)*.8,z:v+S(h)*4.24+C(h)*.8,y:1.915,h,name:id,info:true,services,reverseDepth:.194})
   if(a.elev<.1)local(a.x,0,a.z,a.h,()=>{
    const side=-sign*(a.w[1]*.05-.23)
    for(let j=-10;j<10;j+=2)plane(side,.079,j,.122,1.27,0xf6c438)
    for(const d of [-1,1])plane(side+sign*1.31,.08,d*10,2.73,.13,0xf6c438)
   })
-  labels.push({x:u-S(h)*1.36,z:v+C(h)*1.36,y:2.58,h,name:id+'  '+n,bus:true})
+  labels.push({x:u-S(h)*1.36,z:v+C(h)*1.36,y:2.58,h,name:id+'  '+n,bus:true,reverseDepth:.09})
  }
 
 }
@@ -572,8 +577,9 @@ function signAt(s,i,x,z){
   g.restore();refreshTexture(slot.tex,slot.canvas);slot.last=key
  }
  const back=(z-s.z)*C(s.h)<(x-s.x)*S(s.h)
- if(back&&(s.advance||s.board||s.bus||s.info||s.exit))return
- draw(slot[kind],s.x,s.y+groundAt(s.x,s.z),s.z,s.h+(back?PI:0))
+ if(back&&!s.reverseDepth&&(s.advance||s.board||s.bus||s.info||s.exit))return
+ const depth=back&&s.reverseDepth||0
+ draw(slot[kind],s.x+S(s.h)*depth,s.y+groundAt(s.x,s.z),s.z-C(s.h)*depth,s.h+(back?PI:0))
 }
 export function drawWorld(cam,ratio=1.7,mirror=false,centre=null){
  if(!mirror)visibleLights.length=0
@@ -625,7 +631,7 @@ export function trafficAt(c,time,night=false,obstacles=[],cars=stepTraffic(c,tim
   // Centre distance cannot tell adjacent lanes from an overlap. Depth
   // testing handles occlusion, including a car alongside a double decker.
   if(p.id%12===0){
-   drawSGVehicle({...p,spec:'taxi',travel:p.d,hired:!!(p.id%3),night})
+   drawSGVehicle({...p,spec:'taxi',travel:p.d,hired:!!(Math.floor(p.id/12)%3),night})
   }else drawLocal(p.id,p.x,p.elev,p.z,p.h,p.d,d,p.brake,night,p.pitch,p)
  }
 }

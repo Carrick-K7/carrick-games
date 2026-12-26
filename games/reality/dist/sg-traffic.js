@@ -1,17 +1,22 @@
-import {timetable,vehicle,runsOn,specialDay,frequency,midnight,dayType,dayMS,pace} from './sg-dispatch.js'
+import {timetable,vehicle,dispatchAtStop,runKey,pace,prepareDispatch} from './sg-dispatch.js'
 import {db,nearby,busTrip,busHeight,distTo,track,hubZone} from './sg-net.js'
-import {uv,world,berthIndex,gateX} from './sg-boon.js'
+import {uv,world,berthIndex,gateX,defaults} from './sg-boon.js'
 import {busTick,busPose,chassisPose} from './sg-service.js'
 import {drawSGVehicle} from './sg-fleet.js'
+import {coachPlate} from './sg-coaches.js'
 import {S,C,clamp} from './geo.js'
 import {stepTraffic} from './sg-flow.js'
-import {busPreview,busApproach} from './sg-approach.js'
+import {busPreview,busApproach,lightLimit} from './sg-approach.js'
 // Public timetables anchor simulated trips. In-between calls are estimates.
 // No fixed roster is inferred from a service window or a headway.
-const routes=new Map(),coaches=[],seen=new Map()
+const routes=new Map(),coaches=[],seen=new Map(),templates=new Map(),held=new Map()
+let cars=[]
+const forecasts=new WeakMap()
+const horizon=429,look=43,capacity=24
 let nextQuery=-1,lastT=0,lastClock=0
 function services(){
  if(routes.size)return
+ prepareDispatch(db)
  for(const line of db.lines){
   const [no,dir,,ids]=line
   const row=timetable(no,dir)
@@ -23,79 +28,120 @@ function services(){
   }
  }
 }
-export function passing(row,now,j){
- if(row.times&&!row.offsets?.length)return
- const stamp=now-(row.offsets?.[j]||0)*1000
- for(const day of [midnight(stamp),midnight(stamp)-dayMS]){
-  const special=specialDay(row,day)
-  const win=special?.exact||special?.window||row.windows[dayType(day)]
-  if(!win)continue
-  const end=special?.last?.[0]??win[1]
-  const m=(stamp-day)/60000
-  if(m<win[0]-.05||m>end+.95)continue
-  let exact=!!row.times
-  const list=exact?runsOn(row,day):[]
-  let minute
-  if(list.length){
-   minute=list.find(t=>t-.05<=m&&m<t+.94)
-   if(minute==null)continue
-  }else if(exact)continue
-  else{
-   const f=frequency(row,day)?.[m<511?0:m<1020?1:m<1141?2:3]
-   const headway=f?Math.max(3,Math.round((f[0]+f[1])/2)):12
-   // The visual traffic clock samples services with no stop estimates
-   // less frequently. It never promotes them into the selectable table.
-   minute=row.offsets?win[0]+Math.floor((m-win[0])/headway)*headway:Math.floor(m)
-   if(minute<win[0]||m-minute>.94)continue
+export const passing=dispatchAtStop
+function schedule(line){
+ // Each live run owns its own clock, doors, route index and signal latch.
+ // Read-only geometry and stop positions can be shared across departures.
+ if(templates.has(line))return templates.get(line)
+ const trip=busTrip(line)
+ if(!trip)return
+ trip.plan=pace(trip)
+ if(templates.size>=64)templates.delete(templates.keys().next().value)
+ templates.set(line,trip)
+ return trip
+}
+function occupied(c,p){
+ if(!p||Math.abs(c.elev-(p.elev??p.y-1.67))>2.4)return false
+ const dx=p.x-c.x,dz=p.z-c.z
+ if(Math.abs(dx)>18||Math.abs(dz)>18)return false
+ const l=p.spec==='bus'?6.35:p.y!=null?.37:2.55,w=p.spec==='bus'?1.31:p.y!=null?.37:1.01
+ const cos=Math.abs(C(p.h-c.h)),sin=Math.abs(S(p.h-c.h))
+ return Math.abs(dx*C(c.h)+dz*S(c.h))<1.39+w*cos+l*sin&&
+  Math.abs(dx*S(c.h)-dz*C(c.h))<7.48+l*cos+w*sin&&
+  Math.abs(dx*C(p.h)+dz*S(p.h))<w+1.39*cos+7.48*sin&&
+  Math.abs(dx*S(p.h)-dz*C(p.h))<l+7.48*cos+1.39*sin
+}
+function instantiate(item,run,key,now){
+ const {no,dir,j,line}=item,trip=schedule(line)
+ if(!trip)return
+ const b={...trip,index:j,auto:true}
+ const {plan,list}=b,elapsed=(now-run.at)*.001,stop=list[j],previous=list[j-1]
+ const fleet=vehicle(no,run.minute,dir,run.ts,run.origin)
+ // Pre-roll the approach rather than materialising a bus at its pole.
+ // Interpolate only before it becomes visible. Then the running simulation
+ // exclusively controls movement and can accumulate real delays at lights.
+ const duration=j&&plan?plan[j]-plan[j-1]:0
+ const approaching=elapsed< -5&&duration>0&&j>(run.start||0)
+ if(approaching&&elapsed< -duration)return
+ b.at=approaching?stop.d+(stop.d-previous.d)*elapsed/duration:stop.d
+ if(b.at<b.reverseEnd&&j>0)return
+ b.wait=approaching?0:Math.max(4.8,-elapsed)
+ b.runTime=(plan?.[j]||0)+(approaching?elapsed:-b.wait)
+ const v=approaching?Math.min(13.6,(stop.d-previous.d)/duration,Math.sqrt(2.9*(stop.d-b.at))):0
+ const open=!approaching&&stop.id!=='44989'
+ const c={...busPose(b,b.at,fleet.model),spec:'bus',model:fleet.model,operator:fleet.operator,
+  v,travel:0,open,door:+open,steer:0,route:no,dest:list.at(-1).name,dir,runKey:key,plate:coachPlate(fleet.model,key),
+  method:run.method,assignment:fleet.grade,ts:run.ts,origin:run.origin}
+ for(let age=elapsed;age>0;age-=.4)advance(c,b,Math.min(age,.4))
+ c.nextStop=list[b.index]?.id
+ return {c,b,key}
+}
+function collect(p,now,player){
+ const options=new Map()
+ nearby(p.x,p.z,o=>{
+  for(const [x,z,,,id] of o.t){
+   const d=Math.hypot(p.x-x,p.z-z)
+   if(d>436)continue
+   for(const item of routes.get(id)||[]){
+    const {row,no,dir,j}=item
+    // Capture both services already at the stop and approaching ones.
+    for(const shift of [0,j?look:9]){
+     const hit=passing(row,now+shift*1000,j)
+     if(!hit)continue
+     for(const run of [hit,...(hit.also||[])]){
+      if(j===run.start&&run.at-now>9000)continue
+      const key=runKey(no,dir,run.ts,run.origin)
+      if(player===key||coaches.some(a=>a.key===key))continue
+      const last=seen.get(key)
+      if(last&&j<=last.index)continue
+      const score=d-.18*((x-p.x)*S(p.h)-(z-p.z)*C(p.h))+Math.abs(run.elapsed-shift)*1.4-(run.exact?50:0)
+      if(!options.has(key)||score<options.get(key).score)options.set(key,{item,key,run,score})
+     }
+    }
+   }
   }
-  return {minute,ts:day+minute*60000,exact,elapsed:(m-minute)*60}
- }
+ },2)
+ return [...options.values()].sort((a,b)=>a.score-b.score||a.key.localeCompare(b.key))
 }
 export function serviceFleet(p,t,currentBus,now,preview){
  services()
- let dt=clamp(t-lastT,0,.5);lastT=t
- if(Math.abs(now-lastClock)>90000){coaches.length=0;nextQuery=-1;seen.clear()}
- lastClock=now
+ let dt=clamp(t-lastT,0,.5)
+ const reset=t<lastT||Math.abs(now-lastClock)>90000
+ lastT=t;lastClock=now
+ if(reset){coaches.length=0;nextQuery=-1;seen.clear();held.clear();cars=[];dt=0}
+ const player=p.runKey||currentBus?.runKey
  for(let i=coaches.length-1;i>=0;i--){
-  const {c,b}=coaches[i]
-  if(distTo(c,p)>415||b.no===currentBus?.no&&b.dir===currentBus.dir){coaches.splice(i,1);continue}
-  for(let left=dt;left>0;left-=.05)advance(c,b,Math.min(.05,left),p,preview)
+  const {c,b,key}=coaches[i]
+  if(distTo(c,p)>horizon||player===key){
+   // Returning to the same stop cannot issue a second copy. After a
+   // downstream stop becomes due the same run may re-enter the scene.
+   seen.set(key,{index:b.index,expiry:now+Math.max(1800,(b.plan?.at(-1)||7200)-(b.runTime||0))*1000})
+   coaches.splice(i,1);continue
+  }
+  for(let left=dt;left>1e-7;left-=.05)advance(c,b,Math.min(.05,left),p,preview,t-left)
+  c.nextStop=b.list[b.index]?.id
  }
- if(coaches.length<3&&t>=nextQuery){
-  nextQuery=t+3.9
-  for(const [key,expiry]of seen)if(t>expiry)seen.delete(key)
-  const options=[]
-  nearby(p.x,p.z,o=>{
-   for(const [x,z,,,id]of o.t){
-    const d=Math.hypot(p.x-x,p.z-z)
-    if(d<18||d>346)continue
-    for(const item of routes.get(id)||[]){
-     const {row,no,dir,j}=item
-     if(currentBus?.no===no&&currentBus.dir===dir)continue
-     const run=passing(row,now,j)
-     if(!run)continue
-     const key=no+'/'+dir+'/'+(run.exact?run.ts:'interval')
-     if(seen.has(key)||coaches.some(b=>b.key===key))continue
-     options.push({item,key,run,score:d-.38*((x-p.x)*S(p.h)-(z-p.z)*C(p.h))-(run.exact?200:row.bands?22:0)})
+ if(t>=nextQuery){
+  nextQuery=t+1.8
+  for(const [key,record]of seen)if(now>record.expiry)seen.delete(key)
+  for(const [key,wait]of held)if(now-wait.at>90000)held.delete(key)
+  if(coaches.length<capacity){
+   for(const {item,key,run} of collect(p,now,player)){
+    // Two different origins can share the same pole at the same minute.
+    // Hold the second service outside the scene while the bay is occupied.
+    const wait=held.get(key)
+    const a=instantiate(item,run,key,wait?.j===item.j?wait.at:now)
+    if(!a)continue
+    const {c,b}=a,d=distTo(c,p)
+    if(d>391||d<(p.spec==='bus'?16:p.y!=null?1.8:11)||b.finished||inHub(c))continue
+    if(occupied(c,p)||coaches.some(a=>occupied(c,a.c))||cars.some(q=>occupied(c,q))){
+     if(item.j===(run.start||0)&&!wait)held.set(key,{j:item.j,at:now})
+     continue
     }
+    held.delete(key)
+    coaches.push(a)
+    if(coaches.length>=capacity)break
    }
-  },2)
-  options.sort((a,b)=>a.score-b.score)
-  for(const {item,key,run}of options.slice(0,9)){
-   const {no,dir,j,line}=item
-   if(seen.has(key))continue
-   const b=busTrip(line)
-   if(!b)continue
-   const plan=pace(b)
-   Object.assign(b,{at:b.list[j].d,index:j,auto:true,wait:4.8,runTime:(plan?.[j]||0)-4.8,plan})
-   const fleet=vehicle(no,run.exact?run.minute:null,dir,run.ts)
-   const c={...busPose(b,b.at),spec:'bus',model:fleet.model,operator:fleet.operator,v:0,travel:0,open:true,door:1,steer:0,route:no,dest:b.list.at(-1).name}
-   if(b.list[j].id==='44989'){c.open=false;c.door=0}
-   for(let elapsed=Math.max(0,run.elapsed);elapsed>0;elapsed-=.5)advance(c,b,Math.min(elapsed,.5))
-   const d=distTo(c,p)
-   if(d>376||d<17||b.finished||inHub(c)||coaches.some(a=>distTo(c,a.c)<20&&Math.abs(c.elev-a.c.elev)<2.4))continue
-   coaches.push({c,b,key});seen.set(key,t+(run.exact?240:85))
-   if(coaches.length===3)break
   }
  }
  return coaches.map(o=>o.c)
@@ -111,8 +157,10 @@ function serviceLimit(c,b,player,preview){
   const dx=p.x-c.x,dz=p.z-c.z,d=dx*u+dz*v
   if(d<.1||d>55)return
   const cos=Math.abs(C(p.h-c.h)),sin=Math.abs(S(p.h-c.h))
-  const l=p.spec==='bus'?6.24:p.y!=null?.34:2.5,w=p.spec==='bus'?1.29:p.y!=null?.34:1
-  if(Math.abs(dx*v-dz*u)>1.37+w*cos+l*sin)return
+  const l=p.spec==='bus'?6.25:p.y!=null?.34:2.46,w=p.spec==='bus'?1.29:p.y!=null?.34:.98
+  // Street traffic reserves the approach to this coach. Do not also hold
+  // the coach for a stopped car whose nose is entirely outside its lane.
+  if(Math.abs(dx*v-dz*u)>1.31+w*cos+l*sin)return
   const gap=Math.max(0,d-(p.spec==='bus'?9.32:8.48)-l*cos-w*sin)
   limit=Math.min(limit,.72*gap,Math.sqrt(5.2*gap))
  }
@@ -139,10 +187,10 @@ function serviceLimit(c,b,player,preview){
 // Four successive alighting positions occupy a single lane. After the
 // passengers leave, a west-hall vehicle follows the through curve round
 // to its departure berth. No new passenger run or departure is invented.
-function reposition(c,b,dt,player){
+function reposition(c,b,dt,player,preview,time){
  const terminal=b.list.at(-1),gate=berthIndex(b.no)
- if(terminal.id!=='22009'||!terminal.alight||gate<0||gate>=6)return
- if(!b.apron){
+ if(terminal.id!=='22009'||!terminal.alight||gate<0)return
+ if(!b.apron&&gate<6){
   const [,v]=uv(c.x,c.z)
   const path=[c.x,c.z]
   if(v< -16)path.push(...world(46.4,-16))
@@ -151,15 +199,47 @@ function reposition(c,b,dt,player){
   b.apron={seg,total:seg.total,list:[{d:seg.total}],auto:true,at:0,index:0}
   c.dest='OFF SERVICE';c.route='—';c.open=false
  }
+ if(!b.apron||b.apron.finished){
+  // A stopped bus at the west departure kerb blocks the rest of the
+  // single-file apron. Continue empty along the mapped exit from its own
+  // gate, including the reverse manoeuvre at the east sawtooth bays.
+  if(b.apron?.empty)return
+  const line=[b.no,defaults[gate]].map(no=>db.lines.find(row=>row[0]===no&&row[3][0]==='22009')).find(Boolean)
+  const trip=line&&schedule(line)
+  if(!trip||distTo(c,trip.list[0].bay)>.4)return
+  b.apron={...trip,empty:true,auto:true,index:trip.list.length-1,at:0,plan:null}
+  c.dest='OFF SERVICE';c.route='—';c.open=false
+ }
  const movement=b.apron
- if(movement.finished)return
- const limit=player?serviceLimit(c,movement,player):Infinity
+ if(movement.empty)return advance(c,movement,dt,player,preview,time)
+ const limit=player?serviceLimit(c,movement,player,preview):Infinity
  busTick(c,movement,dt,()=>{},Math.min(2.6,limit))
 }
-function advance(c,b,dt,player,preview){
- c.door+=clamp((c.open?1:0)-c.door,-dt*1.65,dt*1.65)
- if(b.finished)return reposition(c,b,dt,player)
- busTick(c,b,dt,()=>{},player?serviceLimit(c,b,player,preview):Infinity)
+function advance(c,b,dt,player,preview,time){
+ if(!b.empty)c.door+=clamp((c.open?1:0)-c.door,-dt*1.65,dt*1.65)
+ if(b.finished)return reposition(c,b,dt,player,preview,time)
+ let limit=Infinity
+ if(player){
+  const near=cars.some(p=>Math.abs(c.x-p.x)<65&&Math.abs(c.z-p.z)<65&&Math.abs(p.elev-c.elev)<2.4)
+  if(near&&c.elev>=0&&!b.wait){
+   // Reserve the coming bend for crossing traffic, and let cars already
+   // inside it leave before moving the coach. Refresh after half a metre.
+   if(b.prediction==null||b.at-b.prediction>.5||time-b.predictedAt>.2){
+    b.forecast=busPreview(c,b);b.prediction=b.at;b.predictedAt=time
+   }
+   limit=busApproach(c,b,cars,time,b.forecast)
+  }else{
+   b.forecast=null;b.prediction=null
+   limit=lightLimit(b,c,time)
+  }
+  limit=Math.min(limit,serviceLimit(c,b,player,preview))
+  // Once the coach is waiting behind another vehicle or a red light,
+  // its next turn must not block a crossing lane that could empty the
+  // intersection. Cars still stop for the complete physical chassis.
+  if(b.forecast&&(c.v>.15||limit>.25))forecasts.set(c,b.forecast)
+  else forecasts.delete(c)
+ }
+ busTick(c,b,dt,()=>{},limit)
 }
 // Only the two separately drawn concourses switch scenes. Other tunnels
 // share the above-ground scene and must keep the vehicles at the portal.
@@ -176,7 +256,8 @@ export function drawServices(p,fleet){
 export function streetTraffic(p,b,t,now){
  const preview=p.spec==='bus'&&b?busPreview(p,b):null
  const coaches=serviceFleet(p,t,b,now,preview)
- const cars=inHub(p)?null:stepTraffic(p,t,coaches,preview,now)
+ const moving=inHub(p)?null:stepTraffic(p,t,coaches,preview,now,forecasts)
+ cars=moving||[]
  const limit=preview?busApproach(p,b,[...(cars||[]),...coaches],t,preview):Infinity
- return {coaches,cars,limit}
+ return {coaches,cars:moving,limit}
 }
