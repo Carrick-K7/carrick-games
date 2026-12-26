@@ -212,3 +212,22 @@ dialog:has(#prefs:not([hidden])){width:min(700px,94vw)}.setting{padding:12px 0;b
 @media(max-width:480px){#task small.serviceClock{max-width:66vw;white-space:normal}}
 .departures .review{margin-block:6px;font-size:13px}
 .row.skipped span{text-decoration:line-through;color:#ffd09d}
+
+/* Map route choices, independent of the bus timetable and fare card. */
+#pin.guide{flex-wrap:wrap;justify-content:center;gap:6px 8px;padding:9px 11px 10px;max-width:min(96%,510px)}
+#pin.guide>span{flex:1 0 100%;text-align:center;font-weight:600;font-size:14px;line-height:1.4}
+#pin.guide small{font-size:12px}
+#pin.guide button{padding:6px 12px;font-size:14px}
+#pin.guide .routePick{background:#e5fff214;color:#e9fff9;box-shadow:inset 0 0 0 1px #d5f8ff3d}
+#pin.guide .routePick:is(:hover,:focus-visible){background:#edfff22b;color:var(--lime)}
+#routeHint{position:fixed;top:calc(var(--pad) + 62px);left:var(--pad);padding:12px 17px;display:grid;gap:5px;max-width:min(92vw,380px);text-align:left;font-variant-numeric:tabular-nums}
+#routeHint strong{color:var(--lime);font-size:17px;line-height:1.35}
+#routeHint small{font-size:13px;color:#e3eff5;line-height:1.35;white-space:normal}
+#routeHint small:empty{display:none}
+@media(max-width:680px),(max-height:535px){
+ #routeHint{top:calc(var(--pad) + 52px);padding:9px 13px;gap:2px;max-width:min(92vw,310px)}
+ #routeHint strong{font-size:15px}
+ #routeHint small{font-size:12px}
+ #pin.guide{gap:5px;padding:7px 8px}
+ #pin.guide button{font-size:13px;padding-inline:8px}
+}

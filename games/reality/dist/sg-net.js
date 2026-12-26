@@ -357,7 +357,7 @@ export function indexData([names,roads,signals,runways],blocks,[ground,coast,wat
    if(depth[4]&&run>len)return depth[4]*clamp((run-len)/(total-len),0,1)
    return hubDepth*(depth[0]+(depth[1]-depth[0])*clamp(run/len,0,1))
   }
-  if(underground)w.b1=true
+  if(underground){w.b1=true;w.b1Level=level}
   let d=0
   for(let j=2;j<a.length;j+=2){
    const x=a[j-2],z=a[j-1],dx=a[j]-x,dz=a[j+1]-z,len=dist(dx,dz)
@@ -366,7 +366,7 @@ export function indexData([names,roads,signals,runways],blocks,[ground,coast,wat
    const n=Math.ceil(len/(detail?3:elevated?13:underground?22:155)),U=dx/len,V=dz/len
    const start=d
    const y=t=>underground?level(t):profile?profile(j/2-1,t-start,len,t,total):0
-   if(elevated)(w.offsets??=[])[j/2-1]=start
+   if(elevated||underground)(w.offsets??=[])[j/2-1]=start
    const m0=j>2?bend(x-a[j-4],z-a[j-3],U,V):0,m1=j+2<a.length?bend(a[j+2]-a[j],a[j+3]-a[j+1],U,V):0
    for(let l=0;l<n;l++){
     const u=x+dx*l/n,v=z+dz*l/n

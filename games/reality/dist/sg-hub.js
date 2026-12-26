@@ -34,7 +34,7 @@ function hall(t){
   for(let x=-44;x<50;x+=4.55)box(x,6.36,0,.08,.16,112,0x72675c,true)
   for(let z=-41;z<=41;z+=9.7){
    for(let x of [-33,-16,-6.65,19,31,43]){
-    if(Math.abs(z)>21&&x>-30||x>=31&&z<0)continue
+    if(Math.abs(z)>21&&x>-30||x>=31&&z<0||x===-33&&Math.abs(z+14.2)<3)continue
     pole(x,3.3,z,.56,6.62,x===-6.65||x===19?0xd46d24:0x9e8675,12,1)
     pole(x,5.98,z,.58,.48,0xe9e5d4,12,1)
     for(let y of [.28,.96]){
@@ -68,7 +68,9 @@ function hall(t){
     for(let y of [.67,1.275])box(x,y,z,.052,.065,3.44,0xadb7be)
    }
   }
-  for(let x=-25;x<13;x+=1.22)plane(x,.119,-14.2,.62,3.4,0xe0ddcc)
+  // Continue the pedestrian crossing to the public drop-off west of
+  // the Forum wall. The bus platform remains on the other side.
+  for(let x=-33.54;x<13;x+=1.22)plane(x,.119,-14.2,.62,3.4,0xe0ddcc)
   for(let x of [-20,-12,3.5,8.3,13.1,18])plane(x,.077,0,.153,39,yellow)
   for(let j=-4;j<=4;j++)plane(-1.84,.124,j*3,.14,1.55,yellow)
   for(let x of [-1.85,2.28])plane(x,.13,9,4.12,.14,yellow)
@@ -82,11 +84,13 @@ function hall(t){
    hang(3.85,5.56,z,6.22,1.23,0,t.exit)
   }
   for(let j=0;j<11;j++){
+   if(j===2)continue
    box(-26,2.34,j*4.3-23,.28,4.74,4.25,j%3?0x52473f:0x52616a)
    box(-25.6,2.2,j*4.3-23,.44,4.44,.19,0xbd976c)
    box(-25.56,4.14,j*4.3-23,.45,.16,4.25,0xebbd73)
   }
-  wall(-25.35,3.16,-13,7.24,1.76,-PI/2,WHITE,t.forum)
+  wall(-25.35,3.84,-14.2,7.24,1.4,-PI/2,WHITE,t.forum)
+  wall(-26.33,3.84,-14.2,7.24,1.4,PI/2,WHITE,t.forum)
  })
 }
 export function prepareHub(){

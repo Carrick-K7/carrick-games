@@ -1,6 +1,6 @@
 import {terminal,standAt,terminalFloor,docked} from './sg-terminals.js'
 import {datedLine,boardingChoice} from './sg-detour.js'
-import {standChooser} from './sg-map.js'
+import {standChooser,guidanceLanding} from './sg-map.js'
 import {cargoZone,restrictedCall,visitorsEnd,visitorsLimit} from './sg-airline.js'
 import {personalCar,parkingSize} from './sg-cars.js'
 import {areaIndex} from './sg-areas.js'
@@ -189,6 +189,8 @@ function board(){
   const [x,z]=e?[e.x,e.z]:call.alight?world(51.6,uv(call.bay.x,call.bay.z)[1]):world(gateX(call.gate),3.1)
   foot={x,z,h:origin[2]+(e?-PI/2:PI),y:1.67,base:0,ok:true};car.open=true;resetCam();save();return
  }
+ const arrival=!bus&&!fare&&guidanceLanding(car)
+ if(arrival){foot={...arrival,base:0,ok:true};resetCam();save();return}
  const dir=car.spec==='bus'?-1:1
  for(const k of [dir,-dir])for(let n of [1.95,2.8,4]){
   let x=car.x+C(car.h)*n*k,z=car.z+S(car.h)*n*k

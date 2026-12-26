@@ -326,6 +326,17 @@ export function roadStrip(s,detail,signs,tree,overlaps){
     face(p(len,0,h-.003,false),p(len,r,h-.003),[X,h-.003,Z],null,WHITE,asphalt)
    }
   }
+  // T1 Departure Crescent carries the airport kerb at deck level.
+  // Place the guardrail outside the waiting strip, leaving the doors
+  // clear, rather than across the passengers' path.
+  if(id===120991&&d<0&&bridge&&start>77&&end<169){
+   strip(r,r-2.36,0,len,h+.083,0xf7f3ee,mats.pave,.86,len/2.6)
+   side(r,r,0,len,h-.02,h+.083,WHITE)
+   strip(r-.2,r-.33,0,len,h+.095,yellow)
+   side(r-2.31,r-2.31,0,len,-.30,1.11,0x939f9e)
+   strip(r-2.24,r-2.37,0,len,1.12,silver)
+   continue
+  }
   const ranges=[]
   let begin=null
   const slices=Math.max(1,Math.ceil(len/2.7))

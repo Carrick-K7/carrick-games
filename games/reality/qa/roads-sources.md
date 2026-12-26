@@ -58,3 +58,22 @@ node check-spans.mjs
 ```
 
 检查涵盖直落布兰雅路天桥双向上下楼、先驱地铁两侧、李伟南图书馆站至 The Arc、乌节路至莱佛士坊和三个限时点的开闭分钟。步道图只为有依据的路径提供建议，未核实的步道端头不表示现实禁止通行。跨建筑、未匹配的地层或没有合法出入口时，地图需明确给出指引终点或无法规划的提示。
+
+## 路线按钮与分层接驳
+
+地图选点后可选驾车路线、步行路线或原有的前往。路线不会接管方向盘、制动、挡位或移动角色。车辆必须按当前车型、朝向、地层、时段与禁转条件连接到左侧有净空的位置，再从该位置寻找步道。无法确认建筑内入口时，在卡片上保留实际步道终点至选点的距离。经过已关闭的门或专用道时提示重算。营运线路及出租车载客任务优先，游客不能用路线按钮进入货运限制区。
+
+- [樟宜机场乘客上下车说明](https://www.changiairport.com/en/at-changi/facilities-and-services-directory/designated-pick-up-points.html)和[前往星耀樟宜](https://nowboarding.changiairport.com/content/jca/en/getting-to-jewel.html)区分出发层、到达层和旅客换层。机场地标是地面道路上方的远景机位，不能开到机位。路线在 OSM 781670669（游戏 120991，T1 Departure Crescent）出发层左侧下客，增加平层候车条带，栏杆移至条带外侧。候车位置与走动范围按游戏几何估算。步道在 T1 出发层结束，另显示至原远景选点约 442 m 的平面距离。未把这个位置说成星耀樟宜室内入口或指定接客处。
+- [名胜世界官方交通说明](https://www.rwsentosa.com/en/about/getting-here)区分 B1 上下客、巴士换乘和停车场。选点路线由公共道路 OSM 1304782032（游戏 136495）到 B1，接已有 Forum 路口和大厅斑马线，步行到平台后侧。没有借用邻近的巴士专用车道。B1 高度、门洞、路缘和行人线是游戏空间估算，未实测。巴士厅地面和地上通路保留各自高度。
+- 圣淘沙的巴拉湾海滩按车型限制查找入口。OSM 545091899 标有私家车受限、公共服务车辆通行，另查 Beach View 环道 OSM 116818217 等落客候选。游戏中出现的箭头、标高和上下客净空是游戏导航依据。
+- [路线复测](../check-road-navigation.mjs)从滨海湾出发，前往樟宜 T1、名胜世界 B1、巴拉湾、榜鹅、南大和莱佛士坊。检查 76,418 m 驾车路径、1,099 m 下客后步道、5,882 个导航提示采样、移动或反向车身不能下客、限时步道关闭和 27211 至 The Arc 步行。驾驶路径在游戏控制器外逐段采样，不能替代按键全程操驾的里程碑。
+- [浏览器操作](../tests/road-guidance.spec.ts)使用 1050 × 680 桌面视口和 390 × 844 窄屏视口。逐项覆盖路线预览、上车提示、重算、结束导航、旧前往按钮、校园步行路线、按键和触屏尺寸下的按钮边界。浏览器窄屏只验证布局。
+
+```sh
+node check-road-navigation.mjs
+node check-hub-arrows.mjs
+node check-singapore.mjs
+# 以下命令在仓库根目录执行
+npm run build -- reality
+CG_APPS=reality CG_PREVIEW_PORT=5322 flock /tmp/carrick-reality-swarm-browser.lock node tests/with-browser-lock.mjs node node_modules/@playwright/test/cli.js test --workers=1 games/reality/tests/road-guidance.spec.ts
+```

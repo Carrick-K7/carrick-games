@@ -10,6 +10,7 @@ import {specialDay,timetable,dayType,midnight,dayMS,minuteAt,nextRun,nextCall,me
 let scheduledOnly=false
 import {db,marks,nearby,distTo,busTrip,worldStop,nearRoad} from './sg-net.js'
 import {clamp} from './geo.js'
+import {walkingPath,walkingFromCar,drivingPath,arrival,directions,guidance,metres,stillOpen} from './sg-navigation.js'
 
 const $=id=>document.getElementById(id)
 const map=$('map'),panel=$('panel'),rows=$('rows'),search=$('search')
@@ -23,6 +24,7 @@ const norm=s=>s.toLowerCase().replace(/[\s.,·\-'/]/g,'')
 const priority=['95','179','123','199','36','96','151','10','14','97','50','7','30','858']
 const hints={95:'NUS · 国大',179:'NTU · 南大',123:'Sentosa · 圣淘沙',199:'NTU · 南大',36:'樟宜机场',96:'NUS · 国大'}
 let atlas,groups,callbacks,tab='places',route=null,pin=null,hits=[],drag,mapView,pick=0
+let plan=null,pending=0,guideHint
 const toPixels=(v,x,z)=>[v.w/2+(x-v.x)*v.s,v.h/2+(z-v.z)*v.s]
 function line(ctx,a,v){
  for(let i=0;i<a.length;i+=2){
@@ -107,7 +109,15 @@ function design(g,v,mini,trip,position){
  if(trip){
   g.beginPath();line(g,trip.path,v)
   g.lineCap='round';g.lineJoin='round';g.lineWidth=mini?10:7;g.strokeStyle='#192b45';g.stroke()
-  g.lineWidth=mini?6:4.4;g.strokeStyle=trip.no?'#57dbff':'#cfff73';g.stroke()
+  g.lineWidth=mini?6:4.4;g.strokeStyle=trip.no?'#57dbff':trip.mode==='foot'?'#7bf3ec':'#cfff73';g.stroke()
+  if(trip.walk){
+   g.save()
+   g.beginPath();line(g,trip.walk.path,v)
+   g.lineWidth=mini?9:6;g.strokeStyle='#112e3e';g.stroke()
+   g.setLineDash(mini?[11,7]:[7,5]);g.lineWidth=mini?6:4;g.strokeStyle='#7bf3ec';g.stroke()
+   g.restore()
+   dot(g,...toPixels(v,trip.walk.end.x,trip.walk.end.z),5,'#7bf3ec')
+  }
   if(trip.list){
    for(let s of trip.list){
     const stop=s.stand?s.platform:s.berth?s.bay:s.platform||s
@@ -188,12 +198,115 @@ function redraw(){
  map.width=Math.round(w*scale);map.height=Math.round(h*scale)
  let g=map.getContext('2d');g.scale(scale,scale)
  mapView={...center,w,h,s:Math.min(w,h*1.36)/center.span};hits=[]
- design(g,mapView,false,route||callbacks.route(),callbacks.player())
+ design(g,mapView,false,route||callbacks.route()||plan,callbacks.player())
+}
+function cancelGuide(){
+ pending++;plan=null
+ if(guideHint)guideHint.hidden=true
+}
+function stepGuide(p){
+ if(!plan)return
+ let top='',sub=''
+ const car=callbacks.vehicle?.()||p,now=callbacks.gameNow()
+ const key=Math.floor(now/60000)+'/'+car.spec
+ if(plan.checked!==key){
+  plan.blocked=!stillOpen(plan,car,now);plan.checked=key
+ }
+ if(plan.blocked){
+  top='当前路线已受限';sub='点此重新规划'
+ }else if(p.spec&&plan.mode==='foot'){
+  top='停稳后按 F 下车'
+  sub='步行 '+metres(plan.total)
+ }else if(!p.spec&&plan.mode!=='foot'){
+  if(plan.walk&&distTo(p,plan.landing)<9){
+   const walk=walkingPath(p,plan.target,{now:callbacks.gameNow()})
+   if(!walk){top='已离开车辆';sub='点此重算步行路线'}
+   else{
+    plan={...walk,target:plan.target,steps:directions(walk),at:0}
+   }
+  }else{
+   top='上车后开始驾车导航'
+   sub='驾车 '+metres(plan.total)+' · 步行 '+metres(plan.walk.total)
+  }
+ }
+ if(!top){
+  const step=guidance(plan,p,plan.at)
+  plan.at=step.at
+  const ahead=step.ahead>2?metres(step.ahead)+'　':''
+  top=ahead+step.action
+  sub=[step.lane,step.name].filter(Boolean).join(' · ')
+  if(!sub&&step.remaining)sub='剩余 '+metres(step.remaining)
+ }
+ if(guideHint.firstChild.textContent!==top)guideHint.firstChild.textContent=top
+ if(guideHint.lastChild.textContent!==sub)guideHint.lastChild.textContent=sub
+ guideHint.hidden=false
+}
+export function guidanceLanding(car){
+ if(!plan||!callbacks)return null
+ return arrival(plan,car,callbacks.gameNow())
 }
 export function radar(position,trip){
  if(!atlas)return
+ if(trip&&plan)cancelGuide()
+ if(!trip)stepGuide(position)
  const r=$('radar')
- design(r.getContext('2d'),{w:r.width,h:r.height,s:trip?.no ? .67 : .88,x:position.x,z:position.z},true,trip,position)
+ design(r.getContext('2d'),{w:r.width,h:r.height,s:trip?.no ? .67 : plan?.mode==='foot'?1.6:.88,x:position.x,z:position.z},true,trip||plan,position)
+}
+function fitGuide(){
+ const a=plan.walk?[...plan.path,...plan.walk.path]:plan.path
+ let x=plan.target.x,z=plan.target.z,X=x,Z=z
+ for(let j=0;j<a.length;j+=2){
+  x=Math.min(x,a[j]);z=Math.min(z,a[j+1]);X=Math.max(X,a[j]);Z=Math.max(Z,a[j+1])
+ }
+ const w=map.clientWidth,h=map.clientHeight
+ const panelSpace=Math.min(h*.45,$('pin').offsetHeight+48)
+ const fit=Math.min(w,h*1.36)
+ center.span=clamp(1.18*Math.max((X-x)*fit/Math.max(1,w),(Z-z)*fit/Math.max(1,h-panelSpace)),190,69000)
+ center.x=(x+X)/2;center.z=(z+Z)/2+panelSpace*center.span/(2*Math.max(1,fit))
+}
+function guideCard(){
+ const box=$('pin'),target=plan.target
+ pin=target
+ const name=text('span',target.zh||target.name||'地图选点')
+ const summary=plan.walk?'驾车 '+metres(plan.total)+' · 下车后步行 '+metres(plan.walk.total):'步行 '+metres(plan.total)
+ const access=plan.walk?.label||plan.label
+ name.append(text('small',summary+(access?' · '+access:'')+(plan.gap>3?' · 步道终点距选点 '+metres(plan.gap):'')))
+ box.classList.add('guide')
+ box.replaceChildren(name,
+  button('继续',()=>panel.close()),
+  button('重新规划',()=>makeGuide(target,plan.mode),'routePick'),
+  button('结束导航',()=>{cancelGuide();locate(target,false)},'routePick'))
+ box.hidden=false;fitGuide();redraw()
+}
+function makeGuide(t,mode){
+ const box=$('pin'),token=++pending
+ const target=restrictedCall(t)?worldStop('95131'):t.id==='44989'?worldStop('44069'):t
+ box.replaceChildren(text('span',mode==='foot'?'正在检查步道和楼梯…':'正在检查通行方向、停靠点和步道…'))
+ box.hidden=false
+ // Show the request before the first graph expansion. Closing or changing
+ // the selection cancels a stale request, without moving the player.
+ requestAnimationFrame(()=>setTimeout(()=>{
+  if(token!==pending||!panel.open||callbacks.route()||route)return
+  const now=callbacks.gameNow(),p=callbacks.player()
+  const car=callbacks.vehicle?.()||p
+  let result,reason
+  if(mode==='foot'){
+   if(p.spec){
+    if(Math.abs(p.v||0)<=.17)result=walkingFromCar(p,target,now)
+    reason='请在安全处停稳并按 F 下车，再规划步行路线'
+   }
+   else if(p.scenic&&(!p.ok||p.y>28))reason='请先回到地面步道，再规划步行路线'
+   else result=walkingPath(p,target,{now})
+  }else result=drivingPath(car,target,{now})
+  if(!result){
+   reason=reason||(mode==='foot'?'未找到同层连通的步道，请靠近步道或改选入口':'未找到能停靠并衔接步道的路线，请换一处路边入口')
+   box.replaceChildren(text('span',reason),button('返回',()=>locate(t,false)))
+   return
+  }
+  plan={...result,steps:directions(result),target,at:0}
+  guideCard()
+  box.querySelector('button').textContent='开始导航'
+ },0))
 }
 function locate(t,zoom=true){
  if(kerb(t.id))t={...t,...kerb(t.id).wait}
@@ -201,6 +314,7 @@ function locate(t,zoom=true){
  if(t.stand)t={...t,...t.stand.wait,name:site.title+' · '+t.stand.label}
  else if(site)t={...t,x:site.entry.x,z:site.entry.z,name:site.title+' · '+site.entry.name}
  else if(t.berth)t={...t,...(t.gate!=null?boardingPoint(t.gate):{x:t.bay.x,z:t.bay.z}),name:t.name+' · '+t.berth}
+ pending++
  pin=t
  const box=$('pin'),name=text('span',t.zh||t.name||'地图选点')
  const district=t.district||db.areas?.at(t.x,t.z)
@@ -209,6 +323,12 @@ function locate(t,zoom=true){
   name.append(text('small',sub))
  }
  box.replaceChildren(name)
+ const canPlan=!t.district&&!route&&!callbacks.route()&&!!db.walk
+ box.classList.toggle('guide',canPlan)
+ if(canPlan){
+  box.append(button('驾车路线',()=>makeGuide(t,'car'),'routePick'),
+   button('步行路线',()=>makeGuide(t,'foot'),'routePick'))
+ }
  if(!t.district)box.append(button(t.id==='44989'?'前往 44069':restrictedCall(t)?'前往门岗 95131':'前往',()=>go(t)))
  else box.append(button('收起',()=>{pin=null;box.hidden=true;redraw()}))
  box.hidden=false
@@ -234,8 +354,8 @@ function locate(t,zoom=true){
  }
  redraw()
 }
-function go(t){if(callbacks.travel(t)!==false)panel.close();else $('pin').replaceChildren(text('span','附近没有可到达的陆地，请重新选点'))}
-function reset(){pin=null;$('pin').hidden=true;Object.assign(center,full);redraw()}
+function go(t){if(callbacks.travel(t)!==false){cancelGuide();panel.close()}else $('pin').replaceChildren(text('span','附近没有可到达的陆地，请重新选点'))}
+function reset(){pending++;pin=null;$('pin').hidden=true;Object.assign(center,full);redraw()}
 export function kerbServices(id){
  const k=kerb(id)
  if(!k||!stopServices.get(id)?.length)return false
@@ -543,6 +663,7 @@ function show(settings){
 export function openAtlas(t='places',trip=null){
  show(false);reset();switchTab(t)
  if(trip)routeDetails(trip,trip.index)
+ else if(!callbacks.route()&&plan&&t==='places')guideCard()
  else if(callbacks.route()&&t==='places'){
   const {path}=callbacks.route(),p=callbacks.player()
   const xs=[p.x],zs=[p.z]
@@ -556,6 +677,10 @@ export function openAtlas(t='places',trip=null){
 export function preferences(){show(true)}
 export function setupMap(api){
  callbacks=api;atlas=overview()
+ guideHint=button('',()=>openAtlas(),'chip')
+ guideHint.id='routeHint';guideHint.hidden=true
+ guideHint.append(text('strong',''),text('small',''))
+ $('mini').after(guideHint)
  const index=t=>({...t,key:norm([t.name,t.zh,t.sub,t.slug,t.line?.[0]].join(' '))})
  const lines=db.lines.map(line=>{
   const [no,dir,title,ids]=line,a=db.stops[ids[0]],b=db.stops[ids.at(-1)]

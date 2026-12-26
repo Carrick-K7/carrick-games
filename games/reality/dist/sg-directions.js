@@ -88,7 +88,7 @@ export function nextArcs(graph,a,context,o,accept){
   const w=graph.ways[graph.ids[i]],m=i&1?-1:1
   if(!wayOpen(w,m,o)||!turnOpen(a.w,a.to,a.m,w,m,context,o))continue
   const b=graph.arc(i)
-  if(o.bit===8&&abs(elevation(a,a.l)-elevation(b,0))>.34)continue
+  if(abs(elevation(a,a.l)-elevation(b,0))>(o.bit===8?.34:1.8))continue
   const angle=atan2(a.u*b.v-a.v*b.u,a.u*b.u+a.v*b.v)
   // A virtual U-turn made from two disconnected carriageways happens
   // only if an explicit reversing slip or traffic island connects them.
@@ -106,8 +106,9 @@ function elevation(a,t){
   const u=w.level[a.from/2],v=w.level[a.to/2]
   return (u+(v-u)*t/max(.01,a.l))*.01
  }
- if(!w.deck)return 0
+ if(!w.deck&&!w.b1Level)return 0
  const d=(w.offsets[min(a.from,a.to)/2]||0)+(a.m>0?t:a.l-t)
+ if(!w.deck)return w.b1Level(d)
  let lo=0,hi=w.deck.length-1
  while(lo<hi){
   const j=(lo+hi)>>1,q=w.deck[j]
