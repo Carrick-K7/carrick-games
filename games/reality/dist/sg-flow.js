@@ -365,7 +365,7 @@ export function clearsStoppedQueue(a,b,dist){
 }
 // The front bumper changes lanes first. Follow the actual curve through a
 // merge and project the body onto both vehicles' axes, not a centre ray.
-export function coachGap(a,b,preview){
+export function coachGap(a,b,preview,horizon=34){
  const dx=b.x-a.x,dz=b.z-a.z
  if(abs(dx)>65||abs(dz)>65||abs(a.elev-b.elev)>2.4)return Infinity
  const side=cos(b.h),nose=sin(b.h),along=dx*sin(a.h)-dz*cos(a.h)
@@ -396,7 +396,7 @@ export function coachGap(a,b,preview){
  // and trace the full bend. Keep checking any active bus reservation.
  const crossing=abs(facing)<.5&&abs(along)<9&&a.v<4.2&&abs(b.v)<.16
  const close=beside||crossing
- const upper=min(a.total-a.d,34,along+14)
+ const upper=min(a.total-a.d,horizon,along+14)
  // A car beginning a tight turn beside a stopped bus can sweep its
  // rear corner across the margin for less than 20 cm of travel. Check
  // the bend before the heading changes, while the driver can still wait.

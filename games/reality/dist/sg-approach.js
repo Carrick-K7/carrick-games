@@ -122,7 +122,19 @@ export function busPreview(c,b){
   if(!p.legs||cos(p.h-c.h)>-.86||sin((forecast[15]?.h??c.h)-c.h)<.63)return
   const u=sin(p.h),v=-cos(p.h),dx=c.x-p.x,dz=c.z-p.z
   const ahead=dx*u+dz*v,side=dx*v-dz*u
-  if(ahead<0||ahead>33||side>-.1||side< -9)return
+  if(ahead<0||ahead>55||side>-.1||side< -9)return
+  // A slight bend upstream can aim the car away from the stop point.
+  // Check the actual two-axle path while there is still room to stop
+  // before the front of the coach swings out across the opposing lane.
+  if(ahead>18&&p.v>2){
+   const horizon=min(54,4.4*p.v+8)
+   if(ahead>horizon+8)return
+   for(let i=0;i<min(forecast.length,16);i++){
+    if(coachGap(p,forecast[i],null,horizon)<Infinity)return slow(i-3.4)
+   }
+   return
+  }
+  if(ahead>33)return
   // The upstream vehicle keeps priority until its rear is past the turn.
   // Do not claim a crossing 30 m ahead against an unrelated straight lane.
   const reach=max(8,2*p.v+2)
