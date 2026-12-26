@@ -1,6 +1,7 @@
 // Mode-specific access for route suggestions and simulated drivers.
 // No state in this module takes control of a player's pedals or steering.
 import {windows,permissions,roadRules,laneRules,controls,viaNode,viaWay} from './sg-rule-data.js'
+import {busOpenings} from './sg-bus-openings.js'
 import {canonicalRoad} from './sg-coincident.js'
 import {db,junctionKey} from './sg-net.js'
 import {dayMS,localNow,minuteAt,isPublicHoliday} from './sg-dispatch.js'
@@ -9,6 +10,13 @@ const modeBits={car:CAR,taxi:TAXI,bus:BUS,foot:FOOT}
 const rights=new Map(roadRules.map(([id,i])=>[id,permissions[i]]))
 const gates=new Map(controls.map(([key,rule,type])=>[key,{rule,type}]))
 const bands=new Map(laneRules.map(([id,a,b,k])=>[id,{car:a.split('|'),bus:b.split('|'),k}]))
+const breaks=new Map()
+for(const [id,j,target]of busOpenings){
+ if(!breaks.has(id))breaks.set(id,new Map())
+ const at=breaks.get(id)
+ if(!at.has(j))at.set(j,new Set())
+ at.get(j).add(target)
+}
 const turns=new Map()
 for(const [id,j,to,mask,when] of viaNode){
  const r=[canonicalRoad(id),j,canonicalRoad(to),mask,when]
@@ -182,16 +190,51 @@ const labels={left:1,sharp_left:1,slight_left:1,merge_to_left:1,through:2,slight
 // markings of the next stop line on both sides of a left diverge.
 // LTA arrows 2828076, 2837821 and 2899494/2899488 locate the earlier
 // slip. A vehicle still has to approach from the leftmost lane.
-export const slipApproach=id=>id===49776?1:id===105274||id===142640?-1:0
+// Signed approach -> left pocket, continuing road, continuing lanes.
+// These branch upstream of a later signed turn. The near entrances
+// share the first lane. All other lanes keep their later assignment.
+const pockets=new Map([
+ [93004,[4184,17570,3]],[105144,[12445,51158,7]],[72506,[14488,45303,3]],
+ [111596,[16622,51167,3]],[37240,[16968,33358,3]],[125718,[19750,40868,3]],
+ [56392,[19888,55866,3]],[57184,[20057,20418,7]],[-63186,[23238,-26985,1]],
+ [103020,[23533,103019,3]],[66258,[23781,113688,3]],[-83318,[24191,-69280,3]],
+ [-38223,[24456,-621,3]],[-71084,[24464,-66035,1]],[-68719,[24491,-38215,3]],
+ [78787,[24547,24300,3]],[98646,[27764,53705,3]],[63624,[34185,63549,3]],
+ [120127,[34523,120128,1]],[54087,[36048,54090,3]],[-100533,[36144,-61981,1]],
+ [119208,[43781,119207,1]],[63972,[44731,14993,3]],[31852,[110233,117200,3]],
+ [109722,[130359,119620,7]],[135190,[135365,130962,3]],[139611,[138809,106330,7]]
+])
+export const slipApproach=id=>id===49776||pockets.has(id)?1:
+ id===105274||id===142640||pockets.has(-id)?-1:0
 export function arrows(w,m){
  const text=w.sg?.[m===1?1:2]
  if(!text)return null
  const markers=text.split('|')
  if(markers.length!==laneCount(w,m))return null
  const result=markers.map(s=>s.split(';').reduce((n,k)=>n|(labels[k]||0),0))
- if(slipApproach(w[8])===m)result[0]|=1
+ // These three service ways have no LTA lane ribbon in the renderer.
+ // On a main road, retain every observed stop-line arrow farther back.
+ if(w[0]===6&&slipApproach(w[8])===m)result[0]|=1
  return result
 }
+// These signed reversals reach the opposite carriageway by a physical
+// connector. Several start at less than 30 degrees from straight ahead.
+// Keep the set separate from ordinary right turns, and check both the
+// source and the next road. Only the lane with a reverse arrow may enter.
+const returning=new Map([
+ [26613,57861],[31078,107812],[31282,16298],[31914,45756],[31961,31932],
+ [33083,34935],[37227,32871],[38843,22806],[48278,93476],[50684,102342],
+ [55680,94009],[55689,30630],[57986,92666],[58906,9242],[60990,36092],
+ [63089,92717],[63399,130956],[63692,31519],[64787,94558],[88072,112190],
+ [89975,113495],[91456,27050],[92126,28515],[92427,8915],[92777,52139],
+ [93546,3431],[94178,25653],[113942,33781],[125549,35200]
+])
+// U-turn plates 3008 at six crossovers where the approach markings
+// only show through traffic. Do not invent a normal right turn at the
+// Yio Chu Kang opening. The signed reversal uses the narrow reverse
+// lane of 2661 and then 18045. Sign evidence in check-road-diverges.
+const signedReturns=new Map([[12347,-2661],[67314,-40792],[31973,98525],
+ [93006,118386],[125628,138678],[25294,140510]])
 // A slip starts almost parallel to the main road. Classifying both by
 // a fixed angle makes through-only lanes feed a turn. At a true fork,
 // compare the directions of *all* outgoing arms, including splits at an
@@ -257,7 +300,12 @@ function split(w,j,m,signs){
  // subject to each gate's independent access rule.
  const paired=forward.length===2&&w[4]&&forward.every(({b})=>b[4]===w[4]&&b[0]===w[0]&&b!==w)&&
   junctionKey(forward[0].b,forward[0].b[5].length-2)===junctionKey(forward[1].b,forward[1].b[5].length-2)
- const fork=forward.length===2&&oneDirection(w)&&(paired||forward.some(r=>r.b[3]&8||r.b[0]<2))&&
+ // Two carriageways can retain the same road class at a flyover.
+ // At Holland Road the single lane keeps the street name while three
+ // lanes go straight up the bridge. Name affinity must not reverse them.
+ const divided=forward.length===2&&forward.every(r=>r.b!==w&&r.b[0]===w[0])&&
+  forward.every(r=>Math.abs(r.angle)<.54)&&!(movements&8)
+ const fork=forward.length===2&&oneDirection(w)&&(divided||paired||forward.some(r=>r.b[3]&8||r.b[0]<2))&&
   !list.some(r=>Math.abs(r.angle)<2.6&&r.b[0]<=5&&!forward.includes(r))
  let parallel
  if(fork&&movements&2){
@@ -285,6 +333,14 @@ function split(w,j,m,signs){
   for(let i=0;i<signs.length;i++)if(!signs[i]||signs[i]&dir)mask|=1<<i
   r.mask=mask
  }
+ // The arrows on a two-lane exit can point to the same later turn
+ // even where the physical lanes are already separate. Respect order
+ // only if the two arms really consume all the approaching lanes.
+ if(fork&&(movements===1||movements===4)&&forward.some(r=>!r.mask)){
+  const [a,b]=forward.sort((a,b)=>a.angle-b.angle)
+  const left=laneCount(a.b,a.d),right=laneCount(b.b,b.d)
+  if(left+right===signs.length)parallel=[a,b,(1<<left)-1,((1<<right)-1)<<left]
+ }
  if(parallel){
   const [l,r,a,b]=parallel
   l.mask=a;r.mask=b
@@ -299,6 +355,44 @@ function split(w,j,m,signs){
   }
   through.mask=mask
  }
+ if(movements&8){
+  const target=returning.get(w[8]*m)
+  const spur=list.find(r=>r.d*r.b[8]===target)
+  if(spur){
+   spur.mask=signs.reduce((bits,s,i)=>s&8?bits|1<<i:bits,0)
+   // The opposite Beach Road lane returns via 102342. The left lane
+   // continues over Crawford Street before making its own right turn.
+   if(w[8]===50684)for(const r of list)if(r.b[8]===102341)r.mask=1
+  }
+ }
+ const pocket=pockets.get(w[8]*m)
+ if(pocket&&list.some(r=>r.b[8]*r.d===pocket[0])){
+  for(const r of list){
+   if(r.b[8]*r.d===pocket[0])r.mask=1
+   if(r.b[8]*r.d===pocket[1])r.mask=pocket[2]
+  }
+ }
+ // North Bridge Road divides around the block before reaching the
+ // bridges. Its two left and two right lanes each feed a separate arm.
+ if(w[8]===4826&&m===1)for(const r of list){
+  if(r.b[8]===26044)r.mask=3
+  if(r.b[8]===27971)r.mask=12
+ }
+ // Two surveyed turn pockets can both carry the same arrow before
+ // their carriageways separate (Keng Lee Road and Republic Boulevard).
+ if(fork&&signs.length===2&&(movements===1||movements===4)&&forward.every(r=>
+  arrows(r.b,r.d)?.every(s=>s===movements))&&forward.some(r=>!r.mask)){
+  forward.sort((a,b)=>a.angle-b.angle)
+  forward[0].mask=1;forward[1].mask=2
+ }
+ // The right-turn markings on these approaches continue to a later
+ // stop line. A service drive or a return slip is not the only exit.
+ if(m===1&&(w[8]===54022||w[8]===92502))for(const r of list){
+  if(r.b[8]===(w[8]===54022?53474:27847))r.mask=(1<<signs.length)-1
+  if(r.b[8]===(w[8]===54022?54028:28996))r.mask=1<<(signs.length-1)
+ }
+ const crossing=signedReturns.get(w[8]*m)
+ if(crossing)for(const r of list)if(r.b[8]*r.d===crossing)r.mask=1<<(signs.length-1)
  cache.set(at,list)
  return list
 }
@@ -320,6 +414,11 @@ export function deferredArrow(w,j,m,b,d,angle,o,context){
 export function laneChoices(w,j,m,b,angle,o,d=1,context=0){
  const pass=openLanes(w,m,o)
  if(o.bit===FOOT||!pass)return pass
+ // During the reserved period the route approaches in the first
+ // general lane. Only this signed turn may cross the surveyed dotted
+ // break. Keep the bus lane closed to approaching and through traffic.
+ if(o.bit!==BUS&&(pass&3)===2&&angle<=-.24&&busLane(w,m,0,o)&&
+  breaks.get((w[8]+1)*m)?.get(j)?.has((b[8]+1)*d))return 2
  const signs=arrows(w,m)
  if(!signs)return pass
  // At a roundabout every signed exit starts by joining the circulating
@@ -332,13 +431,20 @@ export function laneChoices(w,j,m,b,angle,o,d=1,context=0){
  if(joint.length===2&&Math.abs(angle)<.47&&w[0]===b[0]&&w[4]===b[4])return pass
  const arms=split(w,j,m,signs)
  const arm=arms.find(r=>r.b===b&&r.d===d)
+ // A service loop may close on an internal vertex of its own road.
+ // Preserve continuity through the split. nextArcs and turnOpen still
+ // reject the reverse edge and any explicit turn or access restriction.
+ const interior=j>0&&j<w[5].length-2
+ if(b===w&&interior&&!arm?.mask)return pass
  if(!arm)return 0
  if(deferredArrow(w,j,m,b,d,angle,o,context))return pass
  if(arm.mask)return pass&arm.mask
  // A kerb access or a slip can open before the marked junction. Lane
  // markings for the *later* turn do not ban this entrance. Use only
  // the outside lane on that side and keep every explicit no-turn rule.
- const interior=j>0&&j<w[5].length-2
+ // A single-lane parking aisle marked through is not a through-only
+ // restriction at each intermediate bay. It is still destination-only.
+ if(w[0]===6&&b[0]===6&&signs.length===1&&signs[0]===2&&Math.abs(angle)<2.38)return pass
  if((b[0]===6&&w[0]!==6&&Math.abs(angle)<2.38||
      interior&&b[3]&8&&Math.abs(angle)<.87)&&b!==w){
   return pass&(angle<0?1:1<<(laneCount(w,m)-1))

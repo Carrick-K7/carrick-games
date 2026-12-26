@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {db} from './qa/vehicles-scene.mjs'
 import {tiles,cell,indexGuidance,readData} from './dist/sg-net.js'
-import {arrows,wayOpen,laneCount,routeOptions,openLanes,busLane} from './dist/sg-rights.js'
+import {arrows,slipApproach,wayOpen,laneCount,routeOptions,openLanes,busLane} from './dist/sg-rights.js'
 import {validMarkings,words,strokes,markLength} from './dist/sg-marking-schema.js'
 import {prepareMarkings,laneSymbols,busGuide,streetPaint,alignedStation,nearbySymbol,markedAt} from './dist/sg-markings.js'
 import {setCollector} from './dist/render.js'
@@ -60,7 +60,12 @@ try{
    if(k<8){
     ++stats.arrows
     const expected=arrows(w,d)?.[lane]
-    if(expected)assert.equal(k,expected)
+    if(expected&&expected!==k){
+     assert.equal(lane,0)
+     assert.equal(slipApproach(id),d)
+     assert((d>0?w[7]-t:t)<45)
+     assert.equal(k,expected|1)
+    }
    }else{
     ++stats.words
     if(words[k-8]==='BUS')assert(busLane(w,d,lane,peak))
@@ -157,6 +162,7 @@ assert(nearbySymbol(db.roads[12351],3,1,6))
 assert(!nearbySymbol(db.roads[12351],2,1,6))
 // Yishun Avenue 1, 4.9 m crossing half-width and 12 m nominal lead.
 check(alignedStation(db.roads[12351],1,db.roads[12351][7]-4.9-12),6.2)
+check(alignedStation(db.roads[56392],1,19),15.4)
 assert(markedAt('J',13666.5,-592.1,.25))
 assert(!markedAt('J',0,0,.25))
 assert.equal(stats.arrows,proof.stats.points.arrow)

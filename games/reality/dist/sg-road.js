@@ -68,6 +68,21 @@ export function prepareRoad(){
    polygon(g,c,-8,8,-8,-10,23,-53,15,-65,61,-79,45,-22,35,-38,8,3,8,8);g.restore()
   }
  })
+ // Right-hand median openings can be dedicated or shared with a
+ // straight or right movement. Keep each return head distinct from
+ // the bent right arrow for an ordinary junction.
+ for(const k of [8,10,12])arrows[k]=surface(128,256,g=>{
+  const c='#fcf9eb',stem=30
+  g.lineWidth=15;g.strokeStyle=c
+  g.beginPath();g.moveTo(stem,247);g.lineTo(stem,92)
+  g.bezierCurveTo(stem,16,98,16,98,92);g.lineTo(98,116);g.stroke()
+  polygon(g,c,98,167,73,101,98,115,123,101)
+  if(k&2){
+   rect(g,c,stem-7.5,45,15,53)
+   polygon(g,c,stem,3,stem-24,70,stem,53,stem+24,70)
+  }
+  if(k&4)polygon(g,c,23,221,23,201,50,173,50,157,87,166,77,211,67,190,38,221)
+ })
  bus=surface(256,256,g=>{
   g.save();g.scale(1,1.88);txt(g,'BUS',128,69,120,'#ffe25a',233,800);g.restore()
  })
@@ -459,10 +474,12 @@ export function roadStrip(s,detail,signs,tree,overlaps){
    const centre=alignedStation(way,d,d===1?total-at:at)
    const j=clamp(centre,2.15,total-2.15)-start
    if(j<=-2.15||j>=len+2.15||total<6)continue
+   const masks=turnMasks(way,d)
    turns.split('|').slice(0,d===1?nf:n-nf).forEach((turn,i)=>{
-    const k=Number(turn.includes('left'))+2*Number(turn.includes('through'))+4*Number(turn.includes('right'))
-    if(!k||nearbySymbol(way,i,d,start+j))return
-    paintSymbol(p,len,j,d*((i+.5)*lane-w),h+.021,min(lane*.69,1.69),4.3,arrows[k],d)
+    const k=masks?.[i]??(Number(turn.includes('left'))+2*Number(turn.includes('through'))+4*Number(turn.includes('right')))
+    const turnAtPocket=!i&&at<36&&slipApproach(id)===d?k|1:k
+    if(!arrows[turnAtPocket]||nearbySymbol(way,i,d,start+j))return
+    paintSymbol(p,len,j,d*((i+.5)*lane-w),h+.021,min(lane*.69,1.69),4.3,arrows[turnAtPocket],d)
    })
   }
  }

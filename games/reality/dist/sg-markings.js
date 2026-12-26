@@ -46,7 +46,8 @@ export function nearbySymbol(w,lane,d,at,bus=false){
  return false
 }
 // A slip may have been surveyed in the same row as the main carriageway.
-// Align a missing lane with the closest group of at least two arrows.
+// On a two-lane one-way street one observed arrow locates its neighbour.
+// On a wider street require two simultaneous arrows to locate the row.
 // Half the 36 m repeat interval keeps adjacent fallback rows distinct.
 export function alignedStation(w,d,at){
  const row=w.marks
@@ -56,6 +57,10 @@ export function alignedStation(w,d,at){
   if(row[j+2]>=8||row[j+1]*d<=0)continue
   const a=row[j]*.1,delta=abs(a-at)
   if(delta>=best)continue
+  if(w[2]===2&&w[3]&1){
+   best=delta;target=a
+   continue
+  }
   for(let k=1;k<row.length;k+=3){
    if(j===k||row[k+2]>=8||row[k+1]*d<=0||abs(a-row[k]*.1)>1.3)continue
    best=delta;target=a

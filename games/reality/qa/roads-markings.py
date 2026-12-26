@@ -24,10 +24,14 @@ signs = set("""1001 1002 1003 1004 1007 1017 1018 1019 1029 2006 2007
 
 def observed_lines(folder):
     seen = Counter()
-    out = []
+    out, old = [], []
+    # The catalog names Q and A6 as the current codes for Q1 and Q2.
+    # Match older red stripes last so they cannot displace a new line.
+    legacy = {'Q1': 'Q', 'Q2': 'A6'}
     for q in rows(folder / 'LaneMarkings.geojson'):
         props, g = q['properties'], q['geometry']
-        k = props['TYP_CD']
+        code = props['TYP_CD']
+        k = legacy.get(code, code)
         if k not in lines:
             continue
         assert g['type'] in ('LineString', 'MultiLineString')
@@ -40,10 +44,11 @@ def observed_lines(folder):
             q = np.vstack([p[:1], p[1:][(p[1:] != p[:-1]).any(axis=1)]])
             if len(q) < 2:
                 continue
-            out.append([props['OBJECTID_1'], part, k, *map(int, q.ravel())])
-            seen[k] += 1
+            target = old if code in legacy else out
+            target.append([props['OBJECTID_1'], part, k, *map(int, q.ravel())])
+            seen[code] += 1
     print('Line parts', seen, flush=True)
-    save(folder / 'mark-lines.json.gz', out)
+    save(folder / 'mark-lines.json.gz', out + old)
 
 
 def observed_points(folder):

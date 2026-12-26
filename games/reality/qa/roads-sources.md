@@ -99,7 +99,7 @@ node check-spans.mjs
 - [樟宜机场乘客上下车说明](https://www.changiairport.com/en/at-changi/facilities-and-services-directory/designated-pick-up-points.html)和[前往星耀樟宜](https://nowboarding.changiairport.com/content/jca/en/getting-to-jewel.html)区分出发层、到达层和旅客换层。机场地标是地面道路上方的远景机位，不能开到机位。路线在 OSM 781670669（游戏 120991，T1 Departure Crescent）出发层左侧下客，增加平层候车条带，栏杆移至条带外侧。候车位置与走动范围按游戏几何估算。步道在 T1 出发层结束，另显示至原远景选点约 442 m 的平面距离。未把这个位置说成星耀樟宜室内入口或指定接客处。
 - [名胜世界官方交通说明](https://www.rwsentosa.com/en/about/getting-here)区分 B1 上下客、巴士换乘和停车场。选点路线由公共道路 OSM 1304782032（游戏 136495）到 B1，接已有 Forum 路口和大厅斑马线，步行到平台后侧。没有借用邻近的巴士专用车道。B1 高度、门洞、路缘和行人线是游戏空间估算，未实测。巴士厅地面和地上通路保留各自高度。
 - 圣淘沙的巴拉湾海滩按车型限制查找入口。OSM 545091899 标有私家车受限、公共服务车辆通行，另查 Beach View 环道 OSM 116818217 等落客候选。游戏中出现的箭头、标高和上下客净空是游戏导航依据。
-- [路线复测](../check-road-navigation.mjs)从滨海湾出发，前往樟宜 T1、名胜世界 B1、巴拉湾、榜鹅、南大和莱佛士坊。检查 77,702 m 驾车路径、1,099 m 下客后步道、5,981 个导航提示采样、移动或反向车身不能下客、限时步道关闭和 27211 至 The Arc 步行。驾驶路径在游戏控制器外逐段采样，不能替代按键全程操驾的里程碑。
+- [路线复测](../check-road-navigation.mjs)从滨海湾出发，前往樟宜 T1、名胜世界 B1、巴拉湾、榜鹅、南大和莱佛士坊。检查 76,409 m 驾车路径、1,099 m 下客后步道、5,881 个导航提示采样、移动或反向车身不能下客、限时步道关闭和 27211 至 The Arc 步行。驾驶路径在游戏控制器外逐段采样，不能替代按键全程操驾的里程碑。
 - [浏览器操作](../tests/road-guidance.spec.ts)使用 1050 × 680 桌面视口和 390 × 844 窄屏视口。逐项覆盖路线预览、上车提示、重算、结束导航、旧前往按钮、校园步行路线、按键和触屏尺寸下的按钮边界。浏览器窄屏只验证布局。
 
 ```sh
@@ -160,7 +160,7 @@ node check-cargo.mjs
 
 [JTC 旧榜鹅路永久封路通知](https://onemotoring.lta.gov.sg/content/dam/onemotoring/Driving/Road_Closures/17Aug18/MD7601_JTCCMD_Puggol_Road_Closure_Notic.pdf#page=1)与 [NParks 步道首段开放说明](https://www.nparks.gov.sg/news/news-detail/nparks-opens-first-stretch-of-punggol-heritage-trail-with-features-of-old-punggol-road-retained)解释 SLA 71958、66810、71577 和 70008 的残差。车辆改走 New Punggol Road，游戏 142430 只供人行。核对首段开放并不表示已确认剩余步道全部开放。
 
-[LTA 白沙与樟宜道路调整](https://www.lta.gov.sg/content/ltagov/en/newsroom/2022/10/news-releases/road_closures_and_bus_route_changes.html)和 [OneMotoring 长期施工和改道清单](https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/traffic_information/traffic_updates_and_road_closures.html)核对 Pasir Ris Drive 1、Loyang Avenue、Airline Road 访客换证点。抽取封段两侧道路的中点，Pasir Ris 两方向分别绕行约 1,119、1,114 米，Loyang 两方向分别约 2,013、2,113 米。Loyang 旧线中 131432 等为公交专用，单独验证公交可行。距离由游戏路由求得，未当作官方标牌里程。施工期改变时要重取源资料。
+[LTA 白沙与樟宜道路调整](https://www.lta.gov.sg/content/ltagov/en/newsroom/2022/10/news-releases/road_closures_and_bus_route_changes.html)和 [OneMotoring 长期施工和改道清单](https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/traffic_information/traffic_updates_and_road_closures.html)核对 Pasir Ris Drive 1、Loyang Avenue、Airline Road 访客换证点。抽取封段两侧道路的中点，Pasir Ris 两方向分别绕行约 1,119、1,113 米，Loyang 两方向分别约 2,013、2,106 米。Loyang 旧线中 131432 等为公交专用，单独验证公交可行。距离由游戏路由求得，未当作官方标牌里程。施工期改变时要重取源资料。
 
 ```sh
 python3 -B qa/roads-inventory.py "$work"
@@ -177,7 +177,7 @@ node check-road-identity.mjs
 - [杨厝港路连接段 1503817534](https://www.openstreetmap.org/way/1503817534)，游戏 141036。反向唯一机动车出口为 234881032，[20590159](https://www.openstreetmap.org/relation/20590159) 禁止此处右转。同样保留源标记，游戏不能把无出口的反方向作为导航起点。
 - [KJE 至蔡厝港通道](../check-road-choa.mjs)出口 9027 与主路 16950 前 11 米共面。连续检查左侧分出和其余三条直行道，沿每条引导线每 15 厘米比较实际驾车面。当前参数在整个分流处低于 15.4 厘米的逐步高度差。
 
-按上述同一日期重新统计，计 145,266 条、8,118,384.715 米、388,421 个源段。两处反向许可变更后有 575,498 个源方向。按道路工作树当前坡道（含勿洛、武吉巴督、蔡厝港）为 449,672 个渲染段、649,783 个方向。扣除当前时段无通行车道的 12 个源方向，[有向通路复核](../check-road-components.mjs)有 575,486 个方向、584,189 个含禁转历史的状态、670,761 条相邻合法转向。318,483 个方向在公共主连通区内，442,434 个可从主区驶入、447,481 个可驶回。后两者均含主区本身。停车道不能用作通过场地的捷径。未接通的真实尽头与权限边界另列。
+按上述同一日期重新统计，计 145,266 条、8,118,384.715 米、388,421 个源段。两处反向许可变更后有 575,498 个源方向。按道路工作树当前坡道（含勿洛、武吉巴督、蔡厝港）为 449,672 个渲染段、649,783 个方向。扣除当前时段无通行车道的 12 个源方向，[有向通路复核](../check-road-components.mjs)有 575,486 个方向、584,210 个含禁转历史的状态、673,238 条相邻合法转向。324,408 个方向在公共主连通区内，448,488 个可从主区驶入、451,665 个可驶回。后两者均含主区本身。停车道不能用作通过场地的捷径。未接通的真实尽头与权限边界另列。
 
 ```sh
 node check-road-forks.mjs
@@ -195,7 +195,7 @@ node check-decks.mjs
 
 [服务道分流](../check-road-approaches.mjs)核对 Woodlands Link 反向 105274、Bulim Street 反向 142640 和 Greenwich Drive 正向 49776。三处都在下一组停止线前已有左转支路，OSM 直行或右转标记提前出现在分流前。LTA Arrow 2828076、2837821、2899494 与 2899488 作为参考。左侧车道增加左分支，其余车道保留原箭头。公交专用 Gateway Avenue 正向 139315 后，两条分开的闸机通道 17689 与 139317 在下一个节点汇合，分别按车种校验。
 
-小客车、出租车和巴士共 9 次正确选道，6 次错误选道。兀兰支路上游 28929 受私人通行限制，另有 [8860406](https://www.openstreetmap.org/relation/8860406) 限制。从错误车道起步，不借用这条私人路，约 805 米后在兀兰 9 道回到目标方向。Greenwich Drive 可继续沿 14994 绕行约 1,075 米，再以合适车道进入 44721。首段锁定驾驶人实际车道，后续重返同一进口时重新检查合法转向。裕廊港 [16798466](https://www.openstreetmap.org/relation/16798466) 的禁转保留。
+小客车、出租车和巴士共 9 次正确选道，6 次错误选道。兀兰支路上游 28929 受私人通行限制，另有 [8860406](https://www.openstreetmap.org/relation/8860406) 限制。从错误车道起步，不借用这条私人路，约 801 米后在兀兰 9 道回到目标方向。Greenwich Drive 可继续沿 14994 绕行约 1,075 米，再以合适车道进入 44721。首段锁定驾驶人实际车道，后续重返同一进口时重新检查合法转向。裕廊港 [16798466](https://www.openstreetmap.org/relation/16798466) 的禁转保留。
 
 ## 追加道路的桥梁、隧道与站场坡道
 
@@ -220,20 +220,22 @@ node check-woodlands.mjs
 
 ## LTA 路面标记与车道接缝
 
-[路面标记](../dist/sg/markings.bin)为 © OpenStreetMap contributors 路网与上表 LTA Arrow、WordMarkings、LaneMarkings 图层配准后的游戏数据，含新加坡政府开放数据，沿用 ODbL 1.0 和 Singapore Open Data Licence 署名。2026 年 12 月 26 日复核。压缩文件 467,525 字节，SHA-256 为 `a432cf437562e06689cc2a8359207ab7a8c6bb93d5f468899a84007cdd128a39`。[来源表](roads-markings.json.gz)同序记录 OBJECTID_1，线段另有 MultiLineString 子项序号。没有因标记增删通行许可。
+[路面标记](../dist/sg/markings.bin)为 © OpenStreetMap contributors 路网与上表 LTA Arrow、WordMarkings、LaneMarkings 图层配准后的游戏数据，含新加坡政府开放数据，沿用 ODbL 1.0 和 Singapore Open Data Licence 署名。2026 年 12 月 26 日复核。压缩文件 469,293 字节，SHA-256 为 `8eea33f110a8d33723ddc0aeafb4453e98e3391256a6bd5a63ff54279f9604f8`。[来源表](roads-markings.json.gz)同序记录 OBJECTID_1，线段另有 MultiLineString 子项序号。道路级通行权限不变。公交道左转开口另按下文核对。
 
-- 先按原图层类型和朝向提取 103,986 枚非限时方向箭头、23,909 条可读文字。同向夹角余弦至少 0.952，与车道中心偏差至多 1.27 米且不超过单车道宽的 40.5%。必须整枚位于本条路内。优先保留符合该车道转向的标记。没有车道箭头时按该路末端的可行方向检查。方向矛盾、位置不确定、文字冲突和未核准的公交道不作现实通行依据。7,581 枚不符车道箭头、5,008 枚与当前出口不符，单列于统计中。先驱专门放样与大巴窑短坡回放保留原车道标记。
-- 当前共 22,342 条道路有方向箭头或文字，含箭头 43,754 枚、文字 12,611 条。按所处道路里程、方向和车道落位，坡面及接缝按实际路面分片插值。未覆盖处沿用 OSM `turn:lanes` 的推算示意。同排有分流道时，主路缺失的车道箭头沿同一排放置。义顺 1 道游戏路段 12351 的三枚直行与一枚右转均在停止线之前。
+- 先按原图层类型和朝向提取 103,986 枚非限时方向箭头、23,909 条可读文字。同向夹角余弦至少 0.952，与车道中心偏差至多 1.27 米且不超过单车道宽的 40.5%。必须整枚位于本条路内。优先保留符合该车道转向的标记。没有车道箭头时按该路末端的可行方向检查。方向矛盾、位置不确定、文字冲突和未核准的公交道不作现实通行依据。7,579 枚不符车道箭头、5,008 枚与当前出口不符，单列于统计中。先驱专门放样与大巴窑短坡回放保留原车道标记。
+- 当前共 22,342 条道路有方向箭头或文字，含箭头 43,756 枚、文字 12,611 条。按所处道路里程、方向和车道落位，坡面及接缝按实际路面分片插值。未覆盖处沿用 OSM `turn:lanes` 的推算示意。同排有分流道时，主路缺失的车道箭头沿同一排放置。义顺 1 道游戏路段 12351 的三枚直行与一枚右转均在停止线之前。
 - 平面标线完整保留在地表。每 91 厘米以内检查游戏路面，不从地表贴到高架。过街、让行与停止线可按每 26 厘米以内检查的路缘缩短，两端裁切后须保留至少 55% 且不少于 1.5 米。J 类按横向角度、长度与道路关系区分停止线和长路肩。共 20,724 段，含黄格斜线或轮廓 6,944 段、待转区 997 段、停止线 3,798 段、有灯过街点线 3,120 段、之字线 3,502 段、靠站线 480 段，以及让行标线。数量以线段统计，不能换算成完整路口数。斑马线仍按 OSM 的过街类别绘制。
-- 仅在现有车道和日期规则吻合时采用 LTA 公交道分段。1,782 个区间区分普通及全日、实线及开口引导线，跨接缝保留断续节距。未有来源处按原标记绘制。车道边界、里程、路宽、遮挡和文字尺寸为游戏推算。实际牌面与路口全覆盖仍需分开核实。
+- 仅在现有车道和日期规则吻合时采用 LTA 公交道分段。2,067 个区间区分普通及全日、实线及开口引导线，跨接缝保留断续节距。未有来源处按原标记绘制。车道边界、里程、路宽、遮挡和文字尺寸为游戏推算。实际牌面与路口全覆盖仍需分开核实。
 - `markings.bin` 为 gzip 压缩的 JSON 数组，依次为格式 1、道路标记、平面标线、公交道。道路行以游戏 ID 开头，后接里程分米、有符号的车道号加一、符号索引。平面行以 240 米方格索引开头，后接线型、点数、首点分米和后续分米差分。公交行以有符号的道路 ID 加一开头，后接起止里程分米和线型。方向为正顺向、负逆向。符号 1 至 7 用左、直、右位，8 起为[词表](../dist/sg-marking-schema.js)。
-- [只读检查](../check-road-markings.mjs)复查 56,365 条文字或箭头的原始编号、通行车道和纹理完整性。其中 4,512 条跨接缝，3,657 条落在带独立高程的路段。另复查 246,684 个平面标线三角形和 1,782 个公交区间。新加坡 CPU 驾驶取景抽查榜鹅路、义顺 1 道、学校地面文字和高架箭头。未做实车或物理 GPU 验证。
+- [只读检查](../check-road-markings.mjs)复查 56,367 条文字或箭头的原始编号、通行车道和纹理完整性。其中 4,513 条跨接缝，3,657 条落在带独立高程的路段。另复查 246,684 个平面标线三角形和 2,067 个公交区间。新加坡 CPU 驾驶取景抽查榜鹅路、义顺 1 道、学校地面文字和高架箭头。未做实车或物理 GPU 验证。
 
 ```sh
 python3 -B qa/roads-markings.py "$work"
 node qa/roads-markings.mjs "$work"
 cmp "$work/markings.bin" dist/sg/markings.bin
 cmp "$work/roads-markings.json.gz" qa/roads-markings.json.gz
+cmp "$work/sg-bus-openings.js" dist/sg-bus-openings.js
+node check-road-bus-gaps.mjs
 node check-road-markings.mjs
 node check-hub-arrows.mjs
 CAMS='{"yishun":[2932.886,3.6,-7530.78,0.74961,0.19,0,0.84,0.6],"punggol":[9237.352,3.6,-5088.565,0.60082,0.19,0,0.84,0.6]}' WIDTH=960 node render-sg.mjs "$work/marking-images" yishun punggol
@@ -259,4 +261,19 @@ python3 -B qa/roads-ends.py "$work"
 node qa/roads-ends.mjs "$work"
 cmp "$work/roads-final-ends.json.gz" qa/roads-ends.json.gz
 node check-road-ends.mjs
+```
+
+## 近端分流、远端选道与公交道开口
+
+- [分流记录](../check-road-diverges.mjs)逐项给出 27 处提前分流的方向、相邻去向和车道位。18 处附 LTA 方向箭头编号，其余依据 OSM 进口和下游转向标记、实路连接及相邻支路次序，沿用左侧第一车道。箭头若重复描述下游转向，不能把近处支路当成唯一出口。实线、门禁和禁转规则继续独立生效。另复查 7 组平行分叉，包括荷兰路桥的 1 加 3 车道和桥北路的 2 加 2 车道。
+- [远端车道](../check-road-pockets.mjs)选道保留至下游的实际分流点。路段 30105 的右侧两道接往 Clementi Avenue 2。Paterson Road 6 经 5177 的掉头道驶入 5455。9 次按车道到达，21 次选错车道后绕行 759 至 3,468 米，未借用被禁车道或对向车道。
+- [实体掉头](../check-road-turnbacks.mjs)逐个检查 29 处 OSM 掉头箭头。小客车、出租车、巴士合计 84 次可行，201 次从错误车道起步不能直接转入，30630、130956、52139 保留巴士限制。沿实体道路行驶，首个反向切线在转入后约 7.66 至 89.40 米。另有 6 处在直行箭头后允许掉头的路口，以上述分流记录的 LTA 3008 标牌、位置、同向夹角和已有支路复核。没有开放当场反向，义顺和杨厝港等处保留原有禁右转。
+- [OneMotoring 公交道说明](https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/road_safety_and_vehicle_rules/driving-rules.html)和 LTA LaneMarkings 图例用于区分时段、实线和有左转接续的虚线。旧全日线型 Q1、Q2 分别随 Q、A6 处理。游戏仅采纳相接同方向公交道有至少 6 米相符虚线、距转点不超过 13.5 米、无后续实线阻隔、且非管制时已能由最左车道合法转入的支路。阈值为对齐游戏路网的容差。
+- [开口清单](../dist/sg-bus-openings.js)沿用 © OpenStreetMap contributors、ODbL 1.0 及 Singapore Open Data Licence 署名。[来源表](roads-markings.json.gz)中 turns 行依次记录来路、转点坐标数组下标、去路、OBJECTID_1、子项序号。来路与去路都用 ±(道路编号 + 1) 表示。[用例](../check-road-bus-gaps.mjs)复核 98 处、196 次转入。工作日保留公交道，从第一条普通车道跨虚线左转，直行不能占用公交道。桥北路 60259 经 13263550 到哈芝巷 2168，目的道路关闭时仍禁入。游戏 CPU 取景抽查汤申、樟宜 T4、哈芝巷、Paterson Road、荷兰和宏茂桥，未核实整条道路的实地标线。
+
+```sh
+node check-road-diverges.mjs
+node check-road-turnbacks.mjs
+node check-road-pockets.mjs
+node check-road-bus-gaps.mjs
 ```
