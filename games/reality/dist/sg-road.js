@@ -637,8 +637,14 @@ export function infrastructure(o,near,tree,overlaps){
     return
    }
    if(k==='motorway_junction'&&ref){
-    pole(-w-1,1.8,0,.068,3.6,steel,6,1)
-    o.labels.push({x:a.x+a.v*(w+1.0)-a.u*.09,z:a.z-a.u*(w+1.0)-a.v*.09,h:a.h,y:3.47,name:'EXIT  '+ref,exit:true})
+    // At PIE exit 8A the slip road starts inside the five-lane
+    // mainline. Its left verge only clears the through lanes after
+    // 14 m. Move the post and its entire 2.27 m panel together.
+    const slip=a.s[0]===3987&&ref==='8A'
+    const off=w+(slip?1.8:1),advance=slip?14:0
+    pole(-off,1.8,-advance,.068,3.6,steel,6,1)
+    o.labels.push({x:a.x+a.v*off+a.u*(advance-.09),z:a.z-a.u*off+a.v*(advance-.09),
+     h:a.h,y:3.47,name:'EXIT  '+ref,exit:true})
     return
    }
    if(k==='stop'||k==='give_way'){
