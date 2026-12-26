@@ -5,7 +5,9 @@ roads-extract.py. They contain no player positions or service credentials.
 Build into the supplied scratch directory. Review the generated files before
 copying them to dist or qa. This tool does not write test expectations.
 """
+import calendar
 import collections
+import datetime
 import gzip
 import json
 import re
@@ -62,6 +64,19 @@ def hours(value, except_ph=False):
     if not value or value == '24/7':
         return 0
     raw = value
+    dates = value.split(';')
+    special = [re.fullmatch(r'no @ \((\d{4}) ([A-Za-z]{3}) (\d+) (\d+):(\d+)-(\d+):(\d+)\)', part.strip())
+               for part in dates]
+    if all(special):
+        periods = []
+        for m in special:
+            year, month, day, h, start, end_h, end = m.groups()
+            date = datetime.date(int(year), list(calendar.month_abbr).index(month), int(day))
+            stamp = (date - datetime.date(1970, 1, 1)).days
+            a = int(h) * 60 + int(start)
+            b = int(end_h) * 60 + int(end)
+            periods.append([127, a, b + (1440 if b < a else 0), stamp])
+        return slot(periods)
     value = value.split('@')[-1].strip(' ()').replace('Sat-Sun', 'Sa-Su').replace('Mon-Fri', 'Mo-Fr')
     value = value.replace('am', '').replace('PH -1 day', 'EV').strip()
     value = re.sub(r'\s*-\s*', '-', value)
@@ -252,15 +267,28 @@ def main():
         refs.append(points)
         tags.append(t)
         roads.append([6, 0, 0, 1 if t.get('oneway') in ('yes', '-1') else 0, 0, coords])
+    priority_end = len(roads)
+    openings = src.read_gz(folder / 'roads-open.json.gz')
+    by_id = {way[0]: way for way in extra['adjacent']}
+    assert openings['date'] == src.VERSION
+    for osm in openings['ids']:
+        i, points, coords, t = by_id[osm]
+        h = t['highway']
+        cls = {'motorway_link': 0, 'trunk_link': 1, 'primary_link': 2}.get(h, 6)
+        ids.append(i)
+        refs.append(points)
+        tags.append(t)
+        roads.append([cls, 0, 0, int(t.get('oneway') in ('yes', '-1')), 0, coords])
     assert len(roads) == len(refs) == len(tags) == len(ids)
     controls = extra['controls'] | movements['controls']
     coords, aliases, gates, tags_to_rule = {}, {}, [], {}
     dictionary, access, other = [], [], []
     for i, (points, t, road) in enumerate(zip(refs, tags, roads)):
         cls = road[0]
-        expected = (FOOT if cls == 7 else BUS if i >= n or t.get('highway') == 'busway' else
+        priority = n <= i < priority_end
+        expected = (FOOT if cls == 7 else BUS if priority or t.get('highway') == 'busway' else
                     0 if road[3] & 16 else VEHICLES if cls < 2 else ALL)
-        a = rule(t, cls, i >= n)
+        a = rule(t, cls, priority)
         if a != [expected]:
             k = json.dumps(a)
             if k not in tags_to_rule:
@@ -292,9 +320,12 @@ def main():
             a = rule(t)
             if a != [ALL] or t.get('barrier') or t.get('highway') in ('turning_circle', 'turning_loop'):
                 gates.append([key, a, t.get('barrier', t.get('highway', ''))])
-    direct, via, proof = restrictions(movements['restrictions'], ids, refs)
+    candidates = set(ids[n:])
+    added = [row for row in src.read_gz(folder / 'roads-extra-turns.json.gz')
+             if any(k == 'w' and ref in candidates for k, ref, role in row[2])]
+    direct, via, proof = restrictions(movements['restrictions'] + added, ids, refs)
     classified = set(n for values in proof.values() for n in values)
-    assert len(classified) == len(movements['restrictions'])
+    assert len(classified) == len(movements['restrictions']) + len(added)
     print('clock', len(windows), 'openings without exact time', unresolved,
           'ways', len(access), 'rules', len(dictionary), 'nodes', len(gates),
           'turns', len(direct), len(via), 'status', {k: len(v) for k, v in proof.items()})
@@ -310,7 +341,8 @@ def main():
     for k, v in proof.items():
         proof[k] = sorted(set(v))
     report = dict(source='© OpenStreetMap contributors, ODbL 1.0', date=src.VERSION,
-                  supplement=ids[n:], counts={k: len(v) for k, v in proof.items()},
+                  supplement=ids[n:priority_end], baseRelations=len(movements['restrictions']),
+                  accessRelations=[row[0] for row in added], counts={k: len(v) for k, v in proof.items()},
                   uncertainOpenings=unresolved, relationIds=proof)
     text = json.dumps(report, separators=(',', ':')).encode()
     (folder / 'roads-relations.json.gz').write_bytes(gzip.compress(text, mtime=0))

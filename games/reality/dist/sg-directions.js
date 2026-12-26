@@ -82,10 +82,12 @@ export function nextArcs(graph,a,context,o,accept){
  const key=junctionKey(a.w,a.to)
  if(a.w.walk){
   if(!permitted(db.walk.gates.get(key),o.walking||o))return
- }else if(!controlOpen(key,o))return
+ }else if(!o.areas&&!controlOpen(key,o))return
  for(let i=graph.first[a.i];i;i=graph.next[i]){
   if(i===(a.i^1))continue
   const w=graph.ways[graph.ids[i]],m=i&1?-1:1
+  if(o.areas&&!controlOpen(key,o,a.w,w))continue
+  if(a.w.area&&o.areas&&a.w.area!==o.startArea&&w.area!==a.w.area)continue
   if(!wayOpen(w,m,o)||!turnOpen(a.w,a.to,a.m,w,m,context,o))continue
   const b=graph.arc(i)
   if(abs(elevation(a,a.l)-elevation(b,0))>(o.bit===8?.34:1.8))continue
@@ -131,8 +133,18 @@ function settings(options){
  if(o.bit!==8||!db.walk||o.walking)return o
  return {...o,walking:{...o,scheduled:activeWindows(db.walk.windows,o.now)}}
 }
+// An aisle is a local destination, never a shortcut through a compound.
+// Only an explicitly requested road ID can open its group of parking ways.
+export function localAreas(o,from,to,ends){
+ if(o.bit===8||o.local)return o
+ const area=p=>db.roads[p?.road]?.area
+ const startArea=area(from),goal=area(to)
+ if(!startArea&&!goal&&!ends?.some(q=>area(q.point)))return o
+ const areas=new Set([startArea,goal,...(ends||[]).map(q=>area(q.point))].filter(Boolean))
+ return {...o,areas,startArea}
+}
 export function roadAnchor(p,options={}){
- const o=settings(options)
+ const o=localAreas(settings(options),p)
  return nearest(roadGraph(o.bit===8),p,o,options.radius??35,options.limit).map(q=>q.point)
 }
 function nearest(graph,p,o,radius,limit=0){
@@ -221,7 +233,7 @@ function factor(w,o){
  return w[0]===6?1.8:w[0]===5?1.23:w[0]===4?1.08:1
 }
 export function roadRoute(from,to,options={}){
- const o=settings(options)
+ const o=localAreas(settings(options),from,to,options.ends)
  const graph=roadGraph(o.bit===8)
  // A caller can supply a list of pre-checked kerbs or pedestrian
  // connections. Only those explicit, lane-specific candidates compete.

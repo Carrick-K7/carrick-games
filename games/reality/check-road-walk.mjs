@@ -18,7 +18,8 @@ assert.equal(graph.count,2+proof.stats.open*2)
 assert.equal(ways.length,walk[0].length)
 const raw=new Map(ways.map(w=>[w.osm,w]))
 assert(raw.size>74000)
-assert.equal(db.roads.length,144063)
+assert.equal(db.accessStart,144063)
+assert.equal(db.roads.length,db.accessStart+read('qa/roads-open.json.gz').ids.length)
 const now=Date.UTC(2026,11,21,8)
 const opt={mode:'foot',now,radius:.2}
 const foot=(osm,k=0)=>{

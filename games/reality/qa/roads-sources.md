@@ -19,28 +19,45 @@
 | Arrow.geojson | [LTA 路面箭头](https://data.gov.sg/datasets/d_2771fb949ceea676dd3eecade3830c5b/view) | `b3564bf9da643f90f3cac6bd62afe41832f5208d7e00ca08692d831fcce675b2` |
 | Signs.geojson | [LTA 交通标志](https://data.gov.sg/datasets/d_bbf0132c7290d6838f82003972d933d5/view) | `fca835ab6600f33b6b5bed5ae8a6bee05bd9a80421a732a9577c48749ae6456c` |
 | Taxi.geojson | [LTA 出租站](https://data.gov.sg/datasets/d_fa1896e73ded89dd513788d501d45033/view) | `6e6fb45110038cfffa30e4dd2929aca869b18280d9ca2ee5c9e287d9e235488a` |
+| Kerb.geojson | [LTA 路缘](https://data.gov.sg/datasets/d_45d62178079823aea49a2a7d3d7803c7/view) | `7f096660846d95ab6ed78867372991c98062feb872bb728da52ca3fa6b1b14c0` |
+| SchoolZone.geojson | [LTA 学校区域](https://data.gov.sg/datasets/d_abf023b38d9bc451484e3d67b562bc5c/view) | `31bf894d182222b36d1a43a99e1f9051bbba5ca1f79d6b5561bee0758305d057` |
+| RoadName.geojson | [URA 总体规划路名，2019](https://data.gov.sg/datasets/d_93f8f9b3a463fc491b25d9a49f1dc654/view) | `5e9b7e7084caab35a5198dcbcc4b82f1e56e2722029b17dcf6f907b52d512fcd` |
+| HDB.csv | [HDB 停车场](https://data.gov.sg/datasets/d_23f946fa557947f93a8043bbef41dd09/view) | `bf97adce032ed616a14b6c5d1e9b1672e18c93963fdeed730fd1e5846a7a165a` |
 
 ## 重新提取
 
-在 games/reality 执行，`$work` 为该工作树专用的外部数据目录，保存上列输入和 sg-261216.osm.pbf。提取使用 Python、osmium、shapely。运行游戏无需它们。命令只向指定工作目录输出。先对比产物和编号，再独立进行回归。
+在 games/reality 执行，`$work` 为该工作树专用的外部数据目录，保存上列输入和 sg-261216.osm.pbf。提取使用 Python、osmium、shapely、NumPy、SciPy、ijson。运行游戏无需它们。命令只向指定工作目录输出。先对比产物和编号，再独立进行回归。
 
 ```sh
 python3 extract-movements.py "$work/sg-261216.osm.pbf" "$work/movements.json.gz"
 python3 -B qa/roads-extract.py "$work"
+python3 -B qa/roads-access.py "$work"
+node qa/roads-access.mjs "$work"
 python3 -B qa/roads-rules.py "$work"
+cmp "$work/sg-access-data.js" dist/sg-access-data.js
+cmp "$work/roads-open.json.gz" qa/roads-open.json.gz
 cmp "$work/sg-rule-data.js" dist/sg-rule-data.js
 cmp "$work/roads-relations.json.gz" qa/roads-relations.json.gz
 node check-junctions.mjs
+node check-road-access.mjs
 node check-road-directions.mjs
 node check-cargo.mjs
 node check-sg-landing.mjs
 ```
 
-[运行时规则表](../dist/sg-rule-data.js) 557,925 字节，按道路例外、门禁、日历、节点转向、跨多条路的转向分类。权限位 1、2、4、8 分别表示一般小客车、出租车、巴士与步行。转向位 16 表示只准指定出口。限高、限宽为厘米，限重为千克。有效时段以起始日为准，跨午夜延续。门禁资料不精确的两项只允许有证据的通行，保留原描述。
+[运行时规则表](../dist/sg-rule-data.js) 590,980 字节，按道路例外、门禁、日历、节点转向、跨多条路的转向分类。权限位 1、2、4、8 分别表示一般小客车、出租车、巴士与步行。转向位 16 表示只准指定出口。限高、限宽为厘米，限重为千克。有效时段以起始日为准，跨午夜延续。门禁资料不精确的两项只允许有证据的通行，保留原描述。
 
-[转向关系记录](roads-relations.json.gz) 217,496 字节，含 479 条公交补充道的来源及 89,824 个转向关系编号。74,544 个普通禁掉头关系和 16 个双向道路被拆分后起止成员相同的关系由禁止原边原地掉头处理，5,713 个关系指定共同节点，8,268 个关系经过一条或多条中间道。例如 [南洋通道关系 8932097](https://www.openstreetmap.org/relation/8932097) 的两段均兼任起止成员，禁止掉头但可沿街双向直行。一个关系可出现多组成员，类别不可直接求和。外部、残缺、共点不明、成员顺序不连通等原始条目另列，未据此补画或放开道路。对相同投影位置但节点编号不同的情况继续使用 M032 的别名。
+[转向关系记录](roads-relations.json.gz) 275,177 字节，含 479 条公交补充道的来源、原有 89,824 个转向关系编号与新增 11,998 个关系编号。86,404 个普通禁掉头关系和 18 个双向道路被拆分后起止成员相同的关系由禁止原边原地掉头处理，5,908 个关系指定共同节点，8,787 个关系经过一条或多条中间道。例如 [南洋通道关系 8932097](https://www.openstreetmap.org/relation/8932097) 的两段均兼任起止成员，禁止掉头但可沿街双向直行。一个关系可出现多组成员，类别不可直接求和。外部、残缺、共点不明、成员顺序不连通等原始条目另列，未据此补画或放开道路。对相同投影位置但节点编号不同的情况继续使用 M032 的别名。
 
 [路由](../dist/sg-directions.js) 把当前有向路段和仍会影响下一步的转向历史一并记录，防止从同一条中间道误作非法掉头。未找到同层合法接点时返回空。按选道和车道宽度输出的坐标为游戏推算。出租车只抽取同层、左侧车门能开到可步行路边的落客点。人工驾驶保留油门、制动和转向控制。地图选点、已经保存的路线和运营线路的固定轨迹与路线建议单独复核。
+
+## 对外开放的停车与接驳道
+
+[补充表](../dist/sg-access-data.js) 1,210,543 字节，采用 ODbL 1.0。原始 143,584 条道路与 479 条公交补充道编号不变，追加 17,870 条，共 161,933 条。追加里程按游戏坐标量得 761,809 米。其中 17,813 条为停车场或仅目的地通行类，按同一 OSM 节点连到所属场地和原有入口，普通跨区导航不得借道。其余 57 条包括巴士或公共服务车辆可走的接驳道。Buona Vista 的 [541952747](https://www.openstreetmap.org/way/541952747) 只允许巴士沿单行方向从 528932965 驶向 74859235。以原始标签为准，车场内专用巴士道单独保留。
+
+[筛选与节点证据](roads-open.json.gz) 304,898 字节，按编号列出全部 30,417 个候选去向、追加道逐顶点 OSM 编号差分、通行方式及原有公交补充道节点。施工、规划、应急专用、禁入、非机动车、其他楼层、重复边、无开放接点、碰撞和无有效长度的记录不引入路线。原有地面开口保留，新增停车道不会在建筑上另开通道。检查时按 0.23 米纵向间距和多条横向轨迹检查现有地图实体、水面、站台、门禁和车身越过折点的净空，共 47,197,627 个位置。最终代码再用不同步距和实际车宽复核。这里的检查只说明当前地图几何可通行，未当成实地测量。
+
+路宽优先采用标注值。没有宽度的停车通道取 [LTA 停车设施设计规范 2.1.2](https://www.lta.gov.sg/content/dam/ltagov/industry_innovations/industry_matters/development_construction_resources/vehicle_parking/pdf/cop_on_vehicle_parking_provision_in_development_proposals_2019_edition.pdf#page=19) 给出的较窄设计值，单向 3.6 米、双向 6 米，另按已知车道数保留每道至少 3 米。实际宽度、停车角度和是否存在未映射的门禁仍需逐地复核。关闭时间以道路本身的标记为准，包括跨夜的 22:30 至 05:00，以及 2026 年 9 月 25 日分开的两个半小时时段。
 
 ## 步行路径
 

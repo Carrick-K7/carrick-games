@@ -16,15 +16,16 @@ for(const r of viaNode){
 export const roadControl=key=>gates.get(key)
 const bits=t=>(1<<new Date(t).getUTCDay())|(isPublicHoliday(t)?128:0)|(isPublicHoliday(t+dayMS)?256:0)
 export function activeWindows(windows,now){
- const minute=minuteAt(now),day=bits(now),prev=bits(now-dayMS)
+ const minute=minuteAt(now),day=bits(now),prev=bits(now-dayMS),date=Math.floor(now/dayMS)
  const scheduled=new Uint8Array(windows.length)
  scheduled[0]=1
  function active(d,mask){
   return !!(d&mask)&&(!(mask&512)||!(d&128))
  }
  for(let j=1;j<windows.length;j++){
-  for(const [mask,start,end]of windows[j]){
-   if(start<=minute&&minute<end&&active(day,mask)||minute+1440<end&&active(prev,mask)){
+  for(const [mask,start,end,on]of windows[j]){
+   if((on==null||on===date)&&start<=minute&&minute<end&&active(day,mask)||
+      (on==null||on===date-1)&&minute+1440<end&&active(prev,mask)){
     scheduled[j]=1
     break
    }
@@ -45,11 +46,11 @@ export function routeOptions({mode='car',now=localNow(),height,width,kg,local=fa
  return {bit,mode,now,scheduled,day,minute,full,peak,local,
   height:Math.ceil((height??size[0])*100),width:Math.ceil((width??size[1])*100),kg:kg??size[2]}
 }
-export function permitted(a,o,d=1){
+export function permitted(a,o,d=1,local=o.local){
  if(!a)return true
  const {bit}=o
  let pass=a[0]&bit
- if(!o.local&&(a[1]&bit))return false
+ if(!local&&(a[1]&bit))return false
  if(a[5])for(const [mask,set,when]of a[5]){
   if(!(mask&bit))continue
   if(when<0){if(!o.scheduled[-when])return false}
@@ -66,14 +67,21 @@ export function wayOpen(w,m,o){
  if(o.bit!==FOOT&&m<0&&w[3]&1)return false
  if(w.walk)return o.bit===FOOT&&permitted(w.walk,o.walking||o,m)
  const rule=rights.get(w[8])
- if(rule)return permitted(rule,o,m)
+ if(w.spur){
+  if(o.bit!==FOOT&&!(w.traffic&o.bit))return false
+  const local=o.local||!!(w.area&&o.areas?.has(w.area))
+  if(w.area&&o.bit!==FOOT&&!local)return false
+  return permitted(rule,o,m,local)
+ }
+ if(rule)return permitted(rule,o,m,o.local||!!(w.area&&o.areas?.has(w.area)))
  if(w[8]>=143584||w.sg?.[16]==='busway')return o.bit===BUS
  if(w[3]&16)return false
  return o.bit===FOOT?w[0]>1:w[0]!==7
 }
-export function controlOpen(key,o){
+export function controlOpen(key,o,from,to){
  const gate=gates.get(key)
- return !gate||permitted(gate.rule,o)
+ const local=o.local||o.areas?.has(from?.area)||o.areas?.has(to?.area)
+ return !gate||permitted(gate.rule,o,1,local)
 }
 // A way sequence is not a ban at its last junction for all approaches.
 // Keep the longest live prefix and its suffixes as part of each search

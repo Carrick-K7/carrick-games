@@ -41,7 +41,7 @@ function updateAccess(now){
  }
 }
 const rand=()=>((random=Math.imul(random,1664525)+1013904223>>>0)/4294967296)
-const routable=w=>w[0]<=5&&!(w[3]&16)&&(!(w[3]&4)||w.tunnel)&&w[1]>=38&&((w[3]&1)||w[2]>1)
+const routable=w=>!w.spur&&w[0]<=5&&!(w[3]&16)&&(!(w[3]&4)||w.tunnel)&&w[1]>=38&&((w[3]&1)||w[2]>1)
 export {signalPhase}
 export function prepareFlow(){
  indexSignals(db.signals)

@@ -9,7 +9,7 @@ import {cargoZone} from './sg-airline.js'
 import {carLanding} from './sg-landing.js'
 import {transferStop,transferLanding,transferWalk} from './sg-transfers.js'
 import {routeOptions,wayOpen,openLanes,offset,laneCount,activeWindows,permitted,controlOpen,turnOpen,advanceTurn} from './sg-rights.js'
-import {roadRoute,roadAnchor,roadGraph} from './sg-directions.js'
+import {roadRoute,roadAnchor,roadGraph,localAreas} from './sg-directions.js'
 import {personalCar} from './sg-cars.js'
 const {abs,ceil,hypot,min,max,atan2,cos,sin,round}=Math
 const between=(v,a,b)=>max(a,min(b,v))
@@ -249,7 +249,7 @@ export function walkingFromCar(car,to,now){
 export function stillOpen(route,car,now){
  const foot=route.mode==='foot'
  const graph=roadGraph(foot)
- const o=foot?routeOptions({mode:'foot',now}):driveSettings(car,now)
+ const o=foot?routeOptions({mode:'foot',now}):localAreas(driveSettings(car,now),route.start,route.end)
  if(foot)o.walking={...o,scheduled:activeWindows(db.walk.windows,now)}
  let at=0,state=0
  for(let i=0;i<route.legs.length;i++){
@@ -262,7 +262,7 @@ export function stillOpen(route,car,now){
   const key=junctionKey(w,p.to)
   if(foot){
    if(!permitted(db.walk.gates.get(key),o.walking))return false
-  }else if(!controlOpen(key,o)||!turnOpen(w,p.to,p.m,graph.ways[b.id],b.m,state,o))return false
+  }else if(!controlOpen(key,o,w,graph.ways[b.id])||!turnOpen(w,p.to,p.m,graph.ways[b.id],b.m,state,o))return false
  }
  return true
 }

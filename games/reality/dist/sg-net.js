@@ -10,6 +10,7 @@ import {aprons} from './sg-aprons.js'
 import {woodLinks} from './sg-wood-data.js'
 import {passages} from './sg-passages.js'
 import {priorityWays} from './sg-priority.js'
+import {accessTags,accessWays,localLinks} from './sg-access-data.js'
 import {groundFloor,bounds,within,openFloor} from './sg-clearance.js'
 import {roadProfiles,serviceProfile,lowSpans,tunnelHeight} from './sg-grades.js'
 import {surfaceLink} from './sg-surface.js'
@@ -339,6 +340,24 @@ export function indexData([names,roads,signals,runways],blocks,[ground,coast,wat
   return len>.01?clamp((x*v-z*u)/Math.max(.1,len+x*u+z*v),-1.55,1.55):0
  }
 
+ // Parking aisles and passenger-service links have their own directed
+ // access checks. Keep the original road indices and ambient road joins.
+ db.accessStart=roads.length
+ for(const [id,area]of localLinks)roads[id].area=area
+ const nameIndex=new Map(names.map((name,i)=>[name,i]))
+ const details=accessTags.map(([speed,f,b,junction,kind,dest,service,walk])=>{
+  const text=[speed,f,b,'','',dest,'','',junction,'',walk,'','','','',0,kind]
+  text.service=service
+  return text
+ })
+ for(const [oid,k,width,n,flags,name,p,tag,area,traffic,alias] of accessWays()){
+  if(name&&!nameIndex.has(name)){nameIndex.set(name,names.length);names.push(name)}
+  for(let j=2;j<p.length;j++)p[j]+=p[j-2]
+  const w=[k,width,n,flags,name?nameIndex.get(name):0,p,0]
+  w.sg=details[tag];w.spur=oid;w.area=area;w.traffic=traffic
+  if(alias)for(let j=0;j<alias.length;j+=2)(w.aliases??={})[alias[j]]=1e12+alias[j+1]
+  roads.push(w)
+ }
  for(const w of roads)decimal(w[5])
  const profiles=roadProfiles(roads,names,joints,junctionKey)
  for(let id=0;id<roads.length;id++){

@@ -15,7 +15,10 @@ const relations=read('qa/roads-relations.json.gz')
 ref.push(...relations.supplement)
 assert.equal(relations.date,'2026-12-16T21:21:18Z')
 const all=new Set(Object.values(relations.relationIds).flat())
-assert.equal(all.size,89824)
+const added=new Set(relations.accessRelations)
+assert.equal(added.size,11998)
+assert.deepEqual([...added].filter(id=>!all.has(id)),[])
+assert.equal(all.size-added.size,89824)
 assert.equal(relations.supplement.length,479)
 assert.deepEqual(relations.supplement.slice(0,3),[54139196,74476531,74549004])
 const byOSM=id=>{
@@ -40,7 +43,7 @@ for(const [day,h,m,ok]of [[21,18,59,true],[21,19,0,false],[22,2,59,false],[22,3,
  assert.equal(access(479529434,1,at('car',h,m,day)),ok,'Boon Tat '+[day,h,m])
  assert.equal(access(479529434,1,at('foot',h,m,day)),!ok,'foot:conditional')
 }
-for(const w of db.roads.slice(-479)){
+for(const w of db.roads.slice(143584,144063)){
  assert(wayOpen(w,1,bus))
  assert(!wayOpen(w,1,taxi)&&!wayOpen(w,-1,car))
 }
@@ -69,7 +72,10 @@ assert(!turn(572409118,0,718260599,car,1,-1)&&turn(572409118,0,718260599,at('car
 assert(!turn(676587727,-1,669033839,at('car',13),-1)&&turn(676587727,-1,669033839,at('car',13,0,25),-1))
 // Both halves of divided source relation 8932097 appear in *both*
 // roles. Forbidding the Cartesian product closes Nanyang Drive to 179.
-assert.equal(relations.relationIds.splitReversal.length,16)
+// Both 8945505 and 8971042 had a missing member in the old road list.
+assert.equal(relations.relationIds.splitReversal.filter(id=>![8945505,8971042].includes(id)).length,16)
+for(const id of [8945505,8971042])assert(relations.relationIds.splitReversal.includes(id))
+assert.equal(relations.relationIds.splitReversal.length,18)
 assert(relations.relationIds.splitReversal.includes(8932097))
 for(const o of [car,bus,taxi]){
  assert(turn(699889832,-1,1498112810,o))

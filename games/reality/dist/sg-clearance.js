@@ -62,6 +62,9 @@ export function groundFloor(b,roads,nearby,inside,tileSize){
  nearby(x,z,o=>{
   for(const s of o.r){
    const [id,X,Z,u,v,len,y,end]=s,w=roads[id]
+   // Supplemental aisles must fit existing building openings. Never
+   // cut a new tunnel through a building to fit an access candidate.
+   if(w?.spur)continue
    // Interchanges already have surveyed ground entrances. A flyover may
    // still cut across the concourse roof (West Coast Highway at HarbourFront).
    if(b.passage&&max(y,end)<.01)continue
