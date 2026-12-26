@@ -6,6 +6,7 @@ import {footbridge} from './sg-footbridges.js'
 import {apronGap,shelters} from './sg-kerbs.js'
 import {prepareBusway,coachPath,shoulderProfile,widening} from './sg-busway.js'
 import {oneDirection} from './sg-rights.js'
+import {prepareMarkings,nearbySymbol,alignedStation,paintSymbol,laneSymbols,busGuide,markedAt,streetPaint} from './sg-markings.js'
 import {db,nearRoad,inBlock,nearby} from './sg-net.js'
 import {face,box,pole,wall,plane,local,patch,WHITE,PI,C,S,clamp} from './geo.js'
 import {surface,LIT} from './render.js'
@@ -25,6 +26,7 @@ const boardSites=new Set()
 const pioneerIn=11955,pioneerApproach=14190,pioneerSlip=14266,pioneerOut=105688
 export function prepareRoad(){
  prepareBusway()
+ prepareMarkings()
  const seen=new Map()
  for(const w of db.roads){
   const t=w.sg||[]
@@ -237,20 +239,6 @@ export function roadStrip(s,detail,signs,tree,overlaps){
   const pt=(a,d)=>[...p(a,d,y),(d-r)/U,(a+start)/V]
   patch(pt(0,r),pt(0,b),pt(len,b),pt(len,r),tex,c)
  }
- // Lay a decal on the actual incline, including the clamped end of
- // the strip, so its far end cannot float above a descending ramp.
- function paint(t,r,y,width,length,tex,d=1){
-  const a=length*.5*d,b=width*.5*d
-  const pt=(k,q)=>{
-   const v=p(k,q,y)
-   if(way.deck&&(k<0||k>len)){
-    const at=start+k,n=way.deck.find(s=>s[8]+s[5]>=at)??way.deck.at(-1)
-    v[1]=y+n[6]+(n[7]-n[6])*clamp((at-n[8])/n[5],0,1)
-   }
-   return v
-  }
-  face(pt(t+a,r-b),pt(t+a,r+b),pt(t-a,r+b),pt(t-a,r-b),WHITE,tex)
- }
  function side(r,b,a,d,y,top,c,tex=0){
   if(profile){
    const pt=(t,q,h,v)=>[...p(t,q,h),(t-a)/1.62,v]
@@ -402,10 +390,16 @@ export function roadStrip(s,detail,signs,tree,overlaps){
   const left=i===1&&(t[20]==='lane'||t[3]==='1'||t[3]==='2'||t[3]?.startsWith('designated'))
   const right=i===n-1&&!one&&(t[21]==='lane'||t[4]?.startsWith('designated'))
   if((left||right)&&!ctr){
-   edge(r,.12,yellow)
-   if(t[19]?.includes('23:00'))edge(r+(left?.205:-.205),.076,0xde3425)
+   busGuide(way,left?1:-1,start,startMark,stopMark,(lo,hi,width,red)=>{
+    strip(r-width*.5,r+width*.5,lo,hi,h+.011,yellow)
+    if(red){
+     const x=r+(left?1:-1)*(width*.5+.084)
+     strip(x-.075,x+.075,lo,hi,h+.011,0xde3425)
+    }
+   })
    for(let k=18-start%74;k<len;k+=74)if(k>startMark+2&&k<stopMark-2){
-    paint(k,r+(left?-.5:.5)*lane,h+.016,min(2.1,lane*.77),3.66,bus,left?1:-1)
+    if(nearbySymbol(way,0,left?1:-1,start+k,true))continue
+    paintSymbol(p,len,k,r+(left?-.5:.5)*lane,h+.016,min(2.1,lane*.77),3.66,bus,left?1:-1)
    }
   }else if(ctr){
    edge(r,.06,line)
@@ -426,7 +420,8 @@ export function roadStrip(s,detail,signs,tree,overlaps){
    }
   }
  }
- // Approach arrows follow the original direction of each OSM turn:lanes tag.
+ laneSymbols(way,start,len,p,h,arrows)
+ // Keep the source turn:lanes arrows in gaps in LTA coverage.
  for(const d of [1,-1]){
   if(d<0&&one)break
   const turns=t[d>0?1:2]
@@ -436,13 +431,13 @@ export function roadStrip(s,detail,signs,tree,overlaps){
   for(let at=stopDist+min(12,max(4,(total-stopDist)*.54));at<min(total,stopDist+85);at+=36){
    // A short ramp can leave part of the painted arrow on the previous
    // way. Fit its 4.3 m length inside this way's height profile.
-   const centre=d===1?total-at:at
-   const j=(way.deck?clamp(centre,2.15,total-2.15):centre)-start
-   if(j<0||j>=len||total<6)continue
+   const centre=alignedStation(way,d,d===1?total-at:at)
+   const j=clamp(centre,2.15,total-2.15)-start
+   if(j<=-2.15||j>=len+2.15||total<6)continue
    turns.split('|').slice(0,d===1?nf:n-nf).forEach((turn,i)=>{
     const k=Number(turn.includes('left'))+2*Number(turn.includes('through'))+4*Number(turn.includes('right'))
-    if(!k)return
-    paint(j,d*((i+.5)*lane-w),h+.021,min(lane*.69,1.69),4.3,arrows[k],d)
+    if(!k||nearbySymbol(way,i,d,start+j))return
+    paintSymbol(p,len,j,d*((i+.5)*lane-w),h+.021,min(lane*.69,1.69),4.3,arrows[k],d)
    })
   }
  }
@@ -581,6 +576,7 @@ export function infrastructure(o,near,tree,overlaps){
   })
  }
  if(!near)return
+ streetPaint(o)
  for(const seg of o.f){
   const [kind,x,z,dx,dz]=seg
   if(kind>=3){footbridge(seg,overlaps,coachPath);continue}
@@ -640,10 +636,12 @@ export function infrastructure(o,near,tree,overlaps){
      }
     }else{
      for(let d of [-1,1]){
-      for(let j=-w+.29;j<w-.19;j+=.86)plane(j,.085,1.62*d,.45,.141,line)
+      const across=abs(a.elev)<.01&&markedAt('A4',a.x-a.u*1.62*d,a.z-a.v*1.62*d,1.65,a.u,a.v)
+      if(!across)for(let j=-w+.29;j<w-.19;j+=.86)plane(j,.085,1.62*d,.45,.141,line)
       if(d===1||!(a.w[3]&1)){
        const r=a.w[3]&1?w*2:w
-       plane((r*.5-w)*d,.084,2.98*d,r-.15,.29,line)
+       if(abs(a.elev)>=.01||!markedAt('J',a.x-a.u*2.98*d,a.z-a.v*2.98*d,2.6,a.u,a.v))
+        plane((r*.5-w)*d,.084,2.98*d,r-.15,.29,line)
       }
      }
     }
@@ -663,7 +661,7 @@ export function infrastructure(o,near,tree,overlaps){
    if(k==='stop'||k==='give_way'){
     pole(-w-.48,1.24,0,.044,2.48,steel,6,1)
     wall(-w-.48,2.44,.06,.77,.77,0,WHITE,k==='stop'?stop:giveway)
-    if(k==='stop')plane(a.w[3]&1?0:-w*.5,.087,0,(a.w[3]&1?2:1)*w-.12,.29,line)
+    if(k==='stop'&&(abs(a.elev)>=.01||!markedAt('J',a.x,a.z,2.9,a.u,a.v)))plane(a.w[3]&1?0:-w*.5,.087,0,(a.w[3]&1?2:1)*w-.12,.29,line)
    }
   })
  }

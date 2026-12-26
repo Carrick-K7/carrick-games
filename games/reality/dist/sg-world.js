@@ -20,6 +20,7 @@ import {prepareGarages,clearGaragePortal} from './sg-garage-art.js'
 import {prepareCore,coreTile} from './sg-core.js'
 import {prepareUniversity,universityTile,universityMasks,universityStop} from './sg-university.js'
 import {prepareLocals,drawLocal} from './sg-locals.js'
+import {markedAt} from './sg-markings.js'
 import {roadStrip,prepareRoad,infrastructure,edgeIndex} from './sg-road.js'
 import {prepareTunnels,openPortals,tunnelStrip,drawSea,trimTunnels} from './sg-tunnels.js'
 import {prepareStreets,streetFacade} from './sg-streets.js'
@@ -465,7 +466,7 @@ function roadItems(o,labels,overlaps){
   o.stops.push([u,v,h])
   const services=[...db.stopServices.get(id)||[]].sort((a,b)=>parseInt(a)-parseInt(b))
   if(services.length)labels.push({x:u+C(h)*4.24-S(h)*.8,z:v+S(h)*4.24+C(h)*.8,y:1.915,h,name:id,info:true,services,reverseDepth:.194})
-  if(a.elev<.1)local(a.x,0,a.z,a.h,()=>{
+  if(a.elev<.1&&!markedAt('S',a.x,a.z,6.8))local(a.x,0,a.z,a.h,()=>{
    const side=-sign*(a.w[1]*.05-.23)
    for(let j=-10;j<10;j+=2)plane(side,.079,j,.122,1.27,0xf6c438)
    for(const d of [-1,1])plane(side+sign*1.31,.08,d*10,2.73,.13,0xf6c438)

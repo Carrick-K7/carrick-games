@@ -1,3 +1,4 @@
+import {validMarkings} from './sg-marking-schema.js'
 import {terminalHall,terminalLink} from './sg-terminals.js'
 import {airlineLink,cargoZone} from './sg-airline.js'
 import {coachBends,campusLink} from './sg-ntu-turns.js'
@@ -106,6 +107,7 @@ for(const place of [...blSpots,arcMark,platformMark]){
 function validData(key,data){
  const record=a=>!!a&&typeof a==='object'&&!Array.isArray(a)&&Object.keys(a).length>0
  if(key==='links')return record(data)
+ if(key==='markings')return validMarkings(data)
  if(!Array.isArray(data)||!data.length)return false
  if(key==='walk')return data.length===3&&data.every(Array.isArray)&&data[0].length>0&&
   data[0].every(r=>Array.isArray(r)&&Number.isSafeInteger(r[0])&&Number.isInteger(r[1])&&r[1]>=0&&r[1]<=4&&

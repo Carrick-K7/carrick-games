@@ -18,7 +18,7 @@ import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 const load=k=>JSON.parse(gunzipSync(fs.readFileSync('dist/sg/'+k+'.bin')))
 const {createWorld,drawWorld,masks,trafficAt,info}=await import('./dist/sg-world.js')
-const {indexData,marks,db:unused,parking,dry,busTrip,nearRoad,point,inBlock}=await import('./dist/sg-net.js')
+const {indexData,indexGuidance,marks,db:unused,parking,dry,busTrip,nearRoad,point,inBlock}=await import('./dist/sg-net.js')
 const {prepareSGFleet,drawSGVehicle,sgEye}=await import('./dist/sg-fleet.js')
 const {staticWorld}=await import('./dist/render.js')
 const {drawGarages}=await import('./dist/sg-garage-art.js')
@@ -29,6 +29,7 @@ await init()
 console.time('index')
 const db=indexData(...['roads','blocks','land','transit','places'].map(load),masks,load('streets'),load('volumes'))
 db.links=load('links')
+indexGuidance(null,load('markings'))
 console.timeEnd('index')
 const W=Number(process.env.WIDTH)||870,H=Math.round(W*9/16)
 resize(W,H);sky.width=W;sky.height=H
