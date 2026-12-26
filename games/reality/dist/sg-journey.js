@@ -12,7 +12,7 @@ import {terminal} from './sg-terminals.js'
 export function saveSingapore(journey,{car,foot,bus,fare,hour,virtualTime,mouse,sound,level,sensitivity,viewMode,pan,tilt,zoom}){
  let b=null,j=null
  if(bus){
-  const {no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,detour}=bus;b={no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,detour,stopId:bus.list[index]?.id,rev:34,approachRev:1,ntuRev:bus.list.some(s=>s.id==='27111')?1:undefined}
+  const {no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,detour}=bus;b={no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,detour,stopId:bus.list[index]?.id,rev:34,approachRev:1,libraryRev:1,ntuRev:bus.list.some(s=>s.id==='27111')?1:undefined}
  }
  if(fare){const {seg,...rest}=fare;j=rest}
  try{
@@ -95,7 +95,11 @@ export function readSingapore(journey){
   // Stay inside the same stop pair when a turn or a fork changes its
   // length. A manually steered bus keeps its precise world pose.
   const approach=!s.b.approachRev&&trip.approachFrom!=null&&bus.index>=trip.approachFrom
-  const reroute=upgraded||approach||campus||oldGali||movedStop||airline||interchanged||(s.b.rev||0)<changed&&trip.surfaceFrom!=null&&bus.index>=trip.surfaceFrom
+  // Keep manually steered buses in place. A passenger crossing the
+  // library fork follows the new kerb on their original stop pair.
+  const library=!s.b.libraryRev&&bus.list.some((q,i)=>i<=bus.index&&i>0&&
+   (q.id==='27221'&&bus.list[i-1].id==='27211'||q.id==='27219'&&bus.list[i-1].id==='27051'))
+  const reroute=upgraded||library||approach||campus||oldGali||movedStop||airline||interchanged||(s.b.rev||0)<changed&&trip.surfaceFrom!=null&&bus.index>=trip.surfaceFrom
   if(reroute){
    const start=bus.list[bus.index-1]?.d??0
    bus.at=held?target.d:onTrack(bus.seg,car,start,target.d)?.d??start

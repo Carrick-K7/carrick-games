@@ -23,7 +23,14 @@ export function atPioneerBox(x,z){
 // The 12 m coach swings its tail out over the centre stripe where
 // Nanyang Drive turns south towards CEE. Taper the opposing lane into the
 // available verge. This is an estimated turning allowance, not a survey.
-export function nanyangFlare(x,z,u,v){
+const libraryRoads=new Set([12715,73041,75070,103520,103525,103526,140784])
+export function nanyangFlare(x,z,u,v,id){
+ // Passenger cars use the same additional pavement around the CEE
+ // turn as the campus buses, including the sweep of the rear corners.
+ if(x>=-15791&&x<=-15609&&z>264&&z<331&&Math.abs(u)>.68&&libraryRoads.has(id)){
+  const d=passingMargin(x,u>0)
+  if(d>0)return d
+ }
  // East of ADM the two one-way roads meet on the same centre node
  // (-15071.1,6). A 12 m coach needs space for its overhang here.
  if(x>=-15099&&x<=-15052&&z>=-4&&z<25&&Math.abs(u)>.62){
@@ -93,6 +100,24 @@ function anchor(link,[x,z]){
 function admBend(link,a,b,c,d){
  const i=anchor(link,a),j=anchor(link,d)
  return i>=0&&j>i?[...link.slice(0,i+2),...curve(a,b,c,d,34),...link.slice(j+2)]:link
+}
+const easing=(x,start,end)=>.5-.5*Math.cos(Math.PI*Math.max(0,Math.min(1,(x-start)/(end-start))))
+function passingMargin(x,east){
+ const centre=.59*easing(x,-15609,-15645)*easing(x,-15756,-15739)
+ const turn=east?2.05*easing(x,-15736,-15761)*easing(x,-15791,-15766):0
+ return centre+turn
+}
+export function libraryLink(link,from,to){
+ if(!link)return link
+ const east=from==='27051'&&to==='27219'
+ if(!east&&!(from==='27211'&&to==='27221'))return link
+ // The two single carriageways outside Lee Wee Nam Library share a
+ // centre node with the two-way section of Nanyang Drive. Keep to the
+ // left kerb through the fork, including the long front overhang. At
+ // the source node buses 179 and 199 were only 1.4 metres apart.
+ if(from==='27211'&&to==='27221')link=admBend(link,[-15565.2,246.5],[-15587,259.19],[-15614.7,274.34],[-15634.9,286.7])
+ if(from==='27051'&&to==='27219')link=admBend(link,[-15636.5,284.1],[-15626.6,278.05],[-15616.35,271.43],[-15607.6,266.4])
+ return link.map((v,i)=>i%2&&v>2600&&v<3310?v+(east?-10:10)*passingMargin(link[i-1]/10,east):v)
 }
 export function campusLink(link,from,to){
  if(from==='27311'&&to==='27061')link=admBend(link,[-15052.1,21.8],[-15067.4,8.48],[-15082,1.5],[-15098.6,-1.6])

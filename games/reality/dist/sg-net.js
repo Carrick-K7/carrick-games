@@ -1,7 +1,7 @@
 import {validMarkings} from './sg-marking-schema.js'
 import {terminalHall,terminalLink} from './sg-terminals.js'
 import {airlineLink,cargoZone} from './sg-airline.js'
-import {coachBends,campusLink} from './sg-ntu-turns.js'
+import {coachBends,campusLink,libraryLink} from './sg-ntu-turns.js'
 import {coveredPlatforms} from './sg-ntu-bays.js'
 import {canopy,canopySolid,linkCanopy} from './sg-canopy.js'
 import {arcMark,platformMark} from './sg-arc.js'
@@ -770,7 +770,7 @@ export function busHeight(trip,at){
  const {heights,step}=grade,d=at/step,i=Math.min(heights.length-2,Math.floor(d))
  return heights[i]+(heights[i+1]-heights[i])*(d-i)
 }
-export function busTrip(line,links=db.links){
+export function busTrip(line,links=db.links,{library=libraryLink}={}){
  const [no,dir,title,ids,a]=line
  const list=ids.map(worldStop)
  // Event detours retain the original route-specific link numbers on
@@ -808,7 +808,7 @@ export function busTrip(line,links=db.links){
    link=boonLink(link,no,list[i-1],stop)
    link=terminalLink(link,links,no,dir,list[i-1],stop,i,list.length-1)
    link=airlineLink(link,list[i-1].id,stop.id)
-   if(link)link=campusLink(link,list[i-1].id,stop.id)
+   if(link)link=campusLink(library(link,list[i-1].id,stop.id),list[i-1].id,stop.id)
    if(link&&(no==='179'||list[i-1].id==='44989'))link=coachBends(link)
    if(link){
     for(let j=0;j<link.length;j+=2)append(link[j]/10,link[j+1]/10)

@@ -174,8 +174,8 @@ function extend(a){
   const b=continuation(p)
   const x=p.w[5][p.j],z=p.w[5][p.j+1]
   const lane=b?.entry??p.lane
-  const r=offset(p.w,lane)+nanyangFlare(x,z,p.u,p.v)
-  const diff=b?offset(b.w,b.lane)+nanyangFlare(x,z,b.u,b.v):r
+  const r=offset(p.w,lane)+nanyangFlare(x,z,p.u,p.v,p.w[8])
+  const diff=b?offset(b.w,b.lane)+nanyangFlare(x,z,b.u,b.v,b.w[8]):r
   const target=b?min(r+.9,max(r-.9,diff)):r
   // The lane at a roundabout mouth is offset by the full approach
   // width. Averaging with the ring's zero offset makes opposite cars
@@ -454,7 +454,7 @@ function seed(c,initial,time,obstacles){
   const band=rand()>.48||!!p.w.sg[3]
   p.lane=selectLane(openLanes(p.w,p.m,rules),band&&(p.w[3]&1||p.w[2]>=4)?1:0)
   p.context=advanceTurn(0,p.w[8])
-  const r=offset(p.w,p.lane)+nanyangFlare(p.x,p.z,p.u,p.v)
+  const r=offset(p.w,p.lane)+nanyangFlare(p.x,p.z,p.u,p.v,p.w[8])
   const x=p.x+p.v*r,z=p.z-p.u*r
   if(atPioneerBox(x,z)&&!(p.w[3]&6))continue
   if(pool.some(a=>hypot(a.x-x,a.z-z)<(a.w===p.w?17:9)))continue
