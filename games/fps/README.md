@@ -1,6 +1,6 @@
 # Carrick FPS
 
-当前版本 2.16.3
+当前版本 2.16.4
 
 《Carrick FPS》延续同一张原创东岬港。单人游玩，其他席位由 AI 控制。大厅可选模式、阵营和难度，装备、设置、战绩和回放共用。三个装备栏各自保留选择。角色与阵营不限制配装。
 
@@ -13,6 +13,12 @@ VERSION 是游戏版本的唯一来源。用 `node tools/version.mjs --patch` �
 ## 运行与测试
 
 使用静态 HTTP 服务打开 dist 目录。游戏没有后端依赖，不使用远程素材。使用 Node.js 22 或更高版本执行 `node tools/verify.mjs` 检查资源、模块、回归和测试前后的完整性。安装测试依赖 node-web-audio-api 2.3.0 后运行 `node tools/verify.mjs --mix --report quality.json`，可一并检验离线声音链并记录文件清单。任何 art 二进制或音频资源变更之后应运行 `node tools/resources.mjs`。
+
+## 2.16.4　缩短渲染脚本下载
+
+- 武器库和模型检视由软件渲染器绘制，只下载 Three.js 的核心模块。进入战场时才请求 WebGL 渲染器和环境反射所需的着色器。直接开局仍并行请求两个模块。同一页面内复用已加载的核心模块。
+- 保留 Three.js r180 的[原始文件](tools/three-r180/)与[许可](dist/vendor/THREE-LICENSE.txt)。项目已有的 Vite 工具在离线制作时精简注释与空白。用同一 gzip 默认设置测算，预览所需的 Three.js 从 396,505 降至 120,064 字节，直接进场从 396,505 降至 210,169 字节。实际传输量随服务器压缩设置而变。
+- 根目录安装本游戏的开发依赖后，在本目录用 `node tools/three.mjs` 生成两个发布模块，用 `node tools/three.mjs --check` 检查生成结果。`node tests/renderer-modules.test.mjs` 核对导出、共享类型、版本和着色器源码。游戏运行时使用随包文件。
 
 ## 2.16.3　武器库与模型检视加载
 

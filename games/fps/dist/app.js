@@ -1,22 +1,22 @@
-import {outcome} from './outcome.js?v=2.16.3'
-import {readMods,customize} from './attachments.js?v=2.16.3'
-import {workbench,bindBench} from './workbench.js?v=2.16.3'
-import {modeTiles,serviceRecord} from './deck.js?v=2.16.3'
-import {transfers} from './profile.js?v=2.16.3'
-import {formats,sideName} from './matches.js?v=2.16.3'
-import {tricks} from './tricks.js?v=2.16.3'
-import {Redeploy} from './redeploy.js?v=2.16.3'
-import {Confirmation,confirmationDuration} from './confirmation.js?v=2.16.3'
-import {coast,breakthrough} from './harbour.js?v=2.16.3'
-import {icon,embers,silhouette} from './ui.js?v=2.16.3';
-import {Pace,FrameLoop} from './pace.js?v=2.16.3'
-import {Tape,action as drive} from './tape.js?v=2.16.3'
-import {prepare,compactStart,refineField} from './preparation.js?v=2.16.3'
-import {media} from './resources.js?v=2.16.3'
-import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.16.3'
-import {kits,kitSlot,zones,clamp,makePort,mobility} from './world.js?v=2.16.3';
-import {Interface,chart} from './hud.js?v=2.16.3';
-import {AudioEngine} from './sound.js?v=2.16.3';
+import {outcome} from './outcome.js?v=2.16.4'
+import {readMods,customize} from './attachments.js?v=2.16.4'
+import {workbench,bindBench} from './workbench.js?v=2.16.4'
+import {modeTiles,serviceRecord} from './deck.js?v=2.16.4'
+import {transfers} from './profile.js?v=2.16.4'
+import {formats,sideName} from './matches.js?v=2.16.4'
+import {tricks} from './tricks.js?v=2.16.4'
+import {Redeploy} from './redeploy.js?v=2.16.4'
+import {Confirmation,confirmationDuration} from './confirmation.js?v=2.16.4'
+import {coast,breakthrough} from './harbour.js?v=2.16.4'
+import {icon,embers,silhouette} from './ui.js?v=2.16.4';
+import {Pace,FrameLoop} from './pace.js?v=2.16.4'
+import {Tape,action as drive} from './tape.js?v=2.16.4'
+import {prepare,compactStart,refineField} from './preparation.js?v=2.16.4'
+import {media} from './resources.js?v=2.16.4'
+import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.16.4'
+import {kits,kitSlot,zones,clamp,makePort,mobility} from './world.js?v=2.16.4';
+import {Interface,chart} from './hud.js?v=2.16.4';
+import {AudioEngine} from './sound.js?v=2.16.4';
 
 const $=id=>document.getElementById(id),touch=matchMedia('(pointer:coarse)').matches;
 function restore(key,defaults){
@@ -128,18 +128,18 @@ const loadStage=document.querySelector('#loading span')
 // parallel with the art, reusing native module and per-file caches on play.
 async function battlefield(report){
  const [render,simulation,art]=await Promise.all([
-  import('./render.js?v=2.16.3'),import('./sim.js?v=2.16.3'),prepare(compact?'field':'play',[],report),
+  import('./render.js?v=2.16.4'),import('./sim.js?v=2.16.4'),prepare(compact?'field':'play',[],report),
   // Avoid a serial round trip through the renderer, then three.module, then core.
   import('./vendor/three.module.js'),import('./vendor/three.core.js')
  ])
  return {Display:render.Display,Round:simulation.Round,art}
 }
 function previewAssets(which,ids){
- // Avoid three successive network round trips through showcase and Three.
- // This entry point is shared with the in-match editor, never the lobby.
+ // The rack and catalog draw with Raster. Start their shared core now.
+ // Only the battlefield needs WebGLRenderer and its shader library.
  return Promise.all([
   prepare(which,ids,undefined,{deferPortrait:true,compactPreview:compact||which==='catalog'}),
-  import('./showcase.js?v=2.16.3'),import('./vendor/three.core.js'),import('./vendor/three.module.js')
+  import('./showcase.js?v=2.16.4'),import('./vendor/three.core.js')
  ])
 }
 let coldPreview=true

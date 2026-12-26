@@ -1,4 +1,4 @@
-import { expect, test, type Route } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 
 test('lobby retains its small cover if the full image fails to decode', async ({ page }) => {
   const errors: string[] = [];
@@ -787,7 +787,20 @@ test('a late lobby module cannot expose a non-responsive play button', async ({ 
   await expect(page.locator('#formats button')).toHaveCount(4);
 });
 
-test('a slow armory shows the selected gun while both engine modules are still loading', async ({ page }) => {
+async function enterFromPreview(page: Page, requests: string[], start: () => Promise<void>) {
+  // Count requests across the same document, including any duplicate core import.
+  const engine = () => requests.filter(file => file.startsWith('three.'));
+  expect(engine()).toEqual(['three.core.js']);
+  await start();
+  await expect(page.locator('#field')).toBeVisible();
+  await expect(page.locator('#loading')).toBeHidden({ timeout: 60000 });
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: '战斗暂停' })).toBeVisible();
+  expect(engine()).toEqual(['three.core.js', 'three.module.js']);
+}
+
+test('a slow armory shows the selected gun while the core loads and defers WebGL until battle', async ({ page }) => {
+  test.setTimeout(100000);
   const errors: string[] = [], requests: string[] = [], blocked: Route[] = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('request', r => requests.push(new URL(r.url()).pathname.split('/').pop()!));
@@ -800,7 +813,7 @@ test('a slow armory shows the selected gun while both engine modules are still l
     const stage = page.locator('#kitStage');
     const pending = page.locator('.stage .modelPending');
     await expect(pending.locator('img')).toHaveAttribute('src', /preview14\.webp/);
-    await expect.poll(() => blocked.length).toBe(2);
+    await expect.poll(() => blocked.map(r => new URL(r.request().url()).pathname.split('/').pop())).toEqual(['three.core.js']);
     await page.locator('.pick[data-do=kit19]').click();
     await page.locator('[data-fit=steady]').click();
     await expect(pending.locator('img')).toHaveAttribute('src', /preview19\.webp/);
@@ -821,6 +834,7 @@ test('a slow armory shows the selected gun while both engine modules are still l
     await expect(page.locator('[data-pose=aim]')).toBeEnabled();
     expect(requests).not.toContain('portrait14.bin');
     expect(await saved()).toBe(choice);
+    await enterFromPreview(page, requests, () => page.locator('.dispatch [data-do=play]').click());
     expect(errors).toEqual([]);
   } finally {
     await Promise.all(blocked.map(r => r.abort()));
@@ -828,6 +842,7 @@ test('a slow armory shows the selected gun while both engine modules are still l
 });
 
 test('the live catalog keeps the selected subject, motion and pause across a late upgrade', async ({ page }) => {
+  test.setTimeout(100000);
   const errors: string[] = [], requests: string[] = [], blocked: Route[] = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('request', r => requests.push(new URL(r.url()).pathname.split('/').pop()!));
@@ -867,6 +882,7 @@ test('the live catalog keeps the selected subject, motion and pause across a lat
     await expect(run).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('[data-toggle]')).toHaveText('播放');
     expect(requests.filter(f => f === 'recon.bin')).toHaveLength(1);
+    await enterFromPreview(page, requests, () => canvas.press('Enter'));
     expect(errors).toEqual([]);
   } finally {
     await Promise.all(blocked.map(r => r.abort()));

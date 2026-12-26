@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
 import * as T from '../dist/vendor/three.module.js'
-import {Raster} from '../dist/raster.js?v=2.16.3'
+import {Raster} from '../dist/raster.js?v=2.16.4'
 
 // A panorama with alternating bright and dark strips makes even a single
 // repeated source row obvious. Exercise both field and full-size textures.
