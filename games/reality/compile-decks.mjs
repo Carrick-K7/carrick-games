@@ -106,6 +106,10 @@ sharedPaving([32152,1,5],[32155,1],[93137,0,3],[102979,0,3])
 sharedPaving([62252,0,1],[62253,0,2],[26079,0],[94031,-2])
 sharedPaving([17819,-8],[94699,0],[136751,0,2])
 sharedPaving([9631,-4],[15,-3],[121180,0,2])
+// KJE exit for Choa Chu Kang Drive. The outside lane of 105525
+// becomes 9027 while the other three lanes rise on 16950. Ramp
+// centres are only 5 m apart after 11 m of diverging pavement.
+sharedPaving([9027,1,3],[16950,1,2])
 // Four short service-road ramps fold back over their own approach. Keep
 // sufficient headroom for ordinary cars. Do not route coaches under them.
 const counts=crossings(db,tiles,nearby,refs,(type,r)=>{

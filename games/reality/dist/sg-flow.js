@@ -3,7 +3,7 @@
 import {indexSignals,signalPhase} from './sg-signals.js'
 import {recordArc} from './sg-running.js'
 import {db,nearby,roadPitch,junctionKey,drivingDeck,inBlock} from './sg-net.js'
-import {routeOptions,advanceTurn,turnOpen,controlOpen,wayOpen,openLanes,laneChoices,offset,arrows,deferredArrow} from './sg-rights.js'
+import {oneDirection,routeOptions,advanceTurn,turnOpen,controlOpen,wayOpen,openLanes,laneChoices,offset,arrows,deferredArrow} from './sg-rights.js'
 import {localNow} from './sg-dispatch.js'
 import {nanyangFlare,atPioneerBox,pioneerBox} from './sg-ntu-turns.js'
 const {min,max,sin,cos,abs,hypot,round,atan2}=Math
@@ -41,7 +41,7 @@ function updateAccess(now){
  }
 }
 const rand=()=>((random=Math.imul(random,1664525)+1013904223>>>0)/4294967296)
-const routable=w=>!w.spur&&w[0]<=5&&!(w[3]&16)&&(!(w[3]&4)||w.tunnel)&&w[1]>=38&&((w[3]&1)||w[2]>1)
+const routable=w=>!w.spur&&w[0]<=5&&!(w[3]&16)&&(!(w[3]&4)||w.tunnel)&&w[1]>=38&&(oneDirection(w)||w[2]>1)
 export {signalPhase}
 export function prepareFlow(){
  indexSignals(db.signals)

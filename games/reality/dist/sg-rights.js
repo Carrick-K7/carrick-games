@@ -65,8 +65,12 @@ export function permitted(a,o,d=1,local=o.local){
  if(bit===FOOT)return true
  return (!a[2]||a[2]>=o.height)&&(!a[3]||a[3]>=o.kg)&&(!a[4]||a[4]>=o.width)
 }
+// Punggol Flyover (LTA sign 6871367) has no permitted reverse
+// approach. The only reverse exit of the short Yio Chu Kang link is
+// forbidden by OSM 20590159. Preserve the source flags and foot rights.
+export const oneDirection=w=>!!(w[3]&1)||w[8]===32911||w[8]===141036
 export function wayOpen(w,m,o){
- if(o.bit!==FOOT&&m<0&&w[3]&1)return false
+ if(o.bit!==FOOT&&m<0&&oneDirection(w))return false
  if(w.walk)return o.bit===FOOT&&permitted(w.walk,o.walking||o,m)
  if(w.duplicateOf!=null)return false
  // Airport cargo checkpoint. The Airline Road entry's outer lane
@@ -137,7 +141,7 @@ export function turnOpen(w,j,m,b,d,context,o){
  return true
 }
 export function laneCount(w,d){
- if(w[3]&1||w[2]===1)return w[2]
+ if(oneDirection(w)||w[2]===1)return w[2]
  const f=w.sg?.[15]||Math.ceil(w[2]/2)
  return Math.max(1,d>0?f:w[2]-f)
 }
@@ -222,7 +226,7 @@ function split(w,j,m,signs){
   for(let k=0;k<p.length;k+=2){
    if(p[k]!==x||p[k+1]!==z||junctionKey(b,k)!==key)continue
    for(const d of [1,-1]){
-    if(b===w&&m!==d||d<0&&b[3]&1)continue
+    if(b===w&&m!==d||d<0&&oneDirection(b))continue
     const q=k+2*d
     if(q<0||q>=p.length)continue
     const dx=p[q]-x,dz=p[q+1]-z
@@ -234,7 +238,33 @@ function split(w,j,m,signs){
   }
  }
  const straight=list.reduce((a,b)=>a&&a.score<b.score?a:b,null)
- const through=signs.some(s=>!s||s&2)&&straight?.score<.56?straight:null
+ let through=signs.some(s=>!s||s&2)&&straight?.score<.56?straight:null
+ // A diverging carriageway can begin almost tangent to the incoming
+ // lane while the main road curves away. At such forks the order of
+ // the arrows describes the two branches more reliably than a fixed
+ // angle threshold or the road name alone.
+ const movements=signs.reduce((mask,n)=>mask|n,0)
+ const forward=list.filter(r=>Math.abs(r.angle)<.84&&r.b[0]<=5&&oneDirection(r.b))
+ const fork=forward.length===2&&oneDirection(w)&&forward.some(r=>r.b[3]&8||r.b[0]<2)&&
+  !list.some(r=>Math.abs(r.angle)<2.6&&r.b[0]<=5&&!forward.includes(r))
+ let parallel
+ if(fork&&movements&2){
+  const [left,right]=forward.sort((a,b)=>a.angle-b.angle)
+  if(!forward.some(r=>r.b===w)){
+   if((movements&5)===1)through=right
+   if((movements&5)===4)through=left
+  }
+  if(movements===2){
+   // Parallel lanes can all point straight while the pavement splits
+   // into two roads. Preserve lane order and allow the common lane if
+   // one of the branches widens. A single lane may feed either arm.
+   const n=signs.length,l=laneCount(left.b,left.d),r=laneCount(right.b,right.d)
+   const mid=n*l/(l+r),cut=Math.max(1,Math.min(n-1,Math.round(mid)))
+   const share=l+r>n&&n>1
+   const a=Math.min(n,cut+Number(share&&mid>cut)),b=Math.max(0,cut-Number(share&&mid<cut))
+   parallel=[left,right,(1<<a)-1,n===1?1:((1<<n)-1)^((1<<b)-1)]
+  }
+ }
  let sides=0
  for(const r of list){
   const dir=r===through?2:Math.abs(r.angle)>2.57?8:r.angle<(through?.angle??0)?1:4
@@ -242,6 +272,10 @@ function split(w,j,m,signs){
   let mask=0
   for(let i=0;i<signs.length;i++)if(!signs[i]||signs[i]&dir)mask|=1<<i
   r.mask=mask
+ }
+ if(parallel){
+  const [l,r,a,b]=parallel
+  l.mask=a;r.mask=b
  }
  if(through){
   const b=through.b,later=arrows(b,through.d)
@@ -289,6 +323,17 @@ export function laneChoices(w,j,m,b,angle,o,d=1,context=0){
  if(!arm)return 0
  if(deferredArrow(w,j,m,b,d,angle,o,context))return pass
  if(arm.mask)return pass&arm.mask
+ // A kerb access or a slip can open before the marked junction. Lane
+ // markings for the *later* turn do not ban this entrance. Use only
+ // the outside lane on that side and keep every explicit no-turn rule.
+ const interior=j>0&&j<w[5].length-2
+ if((b[0]===6&&w[0]!==6&&Math.abs(angle)<2.38||
+     interior&&b[3]&8&&Math.abs(angle)<.87)&&b!==w){
+  return pass&(angle<0?1:1<<(laneCount(w,m)-1))
+ }
+ // 37521822: the three right-turn lanes approach a divided road.
+ // 37521823 continues the turn beyond the first carriageway.
+ if(w[8]===3393&&b[8]===3394&&m>0&&d>0)return pass&3
  // At a divided crossing the lane arrows may point to a movement
  // beyond the near carriageway. Keep them through a compulsory section.
  // The actual one-way, gate and via-way rules still apply to every arc.

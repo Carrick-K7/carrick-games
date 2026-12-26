@@ -107,5 +107,14 @@ assert.equal(zone,90)
 assert.equal(authorized,67)
 assert.equal(roads,145266)
 assert.equal(sourceSegments,388421)
-assert.equal(sourceDirections,575500)
+// Retain the prior permission tally. Only the two single-edge links
+// now ruled out in reverse can change it.
+let withdrawn=0
+for(const id of [32911,141036]){
+ const w=db.roads[id]
+ assert(!(w[3]&1)&&wayOpen(w,1,car)&&!wayOpen(w,-1,car))
+ withdrawn+=w[5].length/2-1
+}
+assert.equal(withdrawn,2)
+assert.equal(sourceDirections+withdrawn,575500)
 assert(Math.abs(metres-8118385.078)<.001)

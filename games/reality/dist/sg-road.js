@@ -5,6 +5,7 @@ import {libraryBuffer} from './sg-ntu-bays.js'
 import {footbridge} from './sg-footbridges.js'
 import {apronGap,shelters} from './sg-kerbs.js'
 import {prepareBusway,coachPath,shoulderProfile,widening} from './sg-busway.js'
+import {oneDirection} from './sg-rights.js'
 import {db,nearRoad,inBlock,nearby} from './sg-net.js'
 import {face,box,pole,wall,plane,local,patch,WHITE,PI,C,S,clamp} from './geo.js'
 import {surface,LIT} from './render.js'
@@ -201,7 +202,7 @@ function viaductPier(s,w,overlaps){
 export function roadStrip(s,detail,signs,tree,overlaps){
  const [id,x,z,u,v,len,sy,ey,start,m0=0,m1=0]=s,way=db.roads[id]
  if(way.duplicateOf!=null)return
- const [type,width,n,flags,name]=way,t=way.sg||[],one=flags&1
+ const [type,width,n,flags,name]=way,t=way.sg||[],one=oneDirection(way)
  // These multi-lane service roads still have lane markings. Only the
  // drawing style changes, never the road type or the private access bit.
  const airport=type===6&&n>1&&one&&(db.names[name]==='Airline Road'||db.names[name]==='Airport Cargo Road')
