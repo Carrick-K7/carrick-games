@@ -264,6 +264,13 @@ function extend(a){
 // node which was itself waiting for it. Keep the full braking distance.
 const yieldLine=8.8
 const committed=d=>d<yieldLine-1e-6
+// Same stopped-leader corridor as stepTraffic. A crossing car can be
+// within that gap even after its neighbour crossed the 8.8 m line.
+function stoppedBehind(a,b){
+ const x=b.x-a.x,z=b.z-a.z,u=sin(a.h),v=cos(a.h)
+ const ahead=x*u-z*v
+ return ahead>.1&&ahead<=6.55+2.2&&abs(x*v+z*u)<=1.97&&abs(a.elev-b.elev)<=2.4
+}
 export function junctionQueues(pool,time){
  const crossings=new Map()
  for(const a of pool){
@@ -323,12 +330,12 @@ export function junctionQueues(pool,time){
    for(let j=0;j<i;j++){
     const q=list[j]
     if(q.a===a||inside&&!q.inside||!q.inside&&q.hold>2&&q.a.v<1)continue
-    // Break a reciprocal stop only at the two yield lines. A moving
+    // Break a reciprocal stop only at the exit yield line. A moving
     // driver may still need its full braking distance. The other car
     // could itself be clearing a different node on the way here.
     if(inside&&clearing&&q.inside&&hold<=1e-6&&!committed(q.d)&&
      a.v===0&&q.a.v===0&&q.a.legs.some(e=>e.crossing===clearing&&
-      e.end<q.p.end&&abs(e.end-q.a.d-yieldLine)<=1e-6))continue
+      e.end<q.p.end&&(abs(e.end-q.a.d-yieldLine)<=1e-6||stoppedBehind(q.a,a))))continue
     // A stopped follower cannot reserve a second node beyond the
     // leading vehicle. Otherwise right of way can cycle between the
     // follower, crossing traffic and the leader at the far stop line.
@@ -429,7 +436,12 @@ export function coachGap(a,b,preview,horizon=34){
  // A stopped bus at a signal can also be passed crosswise. Once the
  // car is inside that crossing, use the same physical safety margins
  // and trace the full bend. Keep checking any active bus reservation.
- const crossing=abs(facing)<.5&&abs(along)<9&&a.v<4.2&&abs(b.v)<.16
+ // An oblique oncoming lane can clear that same stopped nose. Only
+ // use the close sweep if the entire coach is outside the car's lane.
+ const oblique=facing<=-.5&&abs(dx*cos(a.h)+dz*sin(a.h))>
+  1+1.34*abs(facing)+6.42*abs(sin(a.h-b.h))
+ const crossing=(abs(facing)<.5&&abs(along)<9&&a.v<4.2||
+  oblique&&abs(along)<14&&a.v<5.5)&&abs(b.v)<.16
  const close=beside||crossing
  const upper=min(a.total-a.d,horizon,along+14)
  // A car beginning a tight turn beside a stopped bus can sweep its

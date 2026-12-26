@@ -38,6 +38,15 @@ for(const reverse of [false,true]){
  junctionQueues(queue,1954.2)
  assert.equal(first.giveWay,0)
  assert.equal(second.giveWay,Infinity)
+ // At a 25 ms step the other nose got 1.26 m beyond the line and
+ // was held by the crossing car itself, 8.31 m ahead in its path.
+ first.x=-14100.8;first.z=879.81;first.legs[1].end=7.5369
+ second.x=-14106.79;second.z=885.65;second.legs[0].end=2.5669
+ junctionQueues(queue,1954.3)
+ assert.equal(second.giveWay,Infinity)
+ second.x-=4
+ junctionQueues(queue,1954.4)
+ assert.equal(second.giveWay,0)
  second.d=20
  junctionQueues(queue,1955)
  assert.equal(first.giveWay,Infinity)
@@ -88,4 +97,35 @@ for(let delta=0;delta<.25;delta+=.01){
  assert.equal(coachGap(outside,{...bus,v:2}),0)
  assert.equal(coachGap(outside,{...bus,z:bus.z-.25}),0)
  assert.equal(coachGap(outside,bus,{conflict:()=>()=>true}),0)
+}
+
+// On the approach to NTU on the 25-stop service. A car follows
+// a bend across a stopped coach's nose. A blocked exit still holds it.
+{
+ const coach={x:-14409.157224,z:462.916636,h:-.413107,elev:.072,v:0}
+ const path=[[-14411.381727,449.364106],[-14414.716019,458.861784],
+  [-14417.878042,468.857859],[-14429.143,486.518]]
+ const legs=[]
+ let total=0
+ for(let i=1;i<path.length;i++){
+  const [x,z]=path[i-1],u=path[i][0]-x,v=path[i][1]-z,l=Math.hypot(u,v)
+  legs.push({x,z,u:u/l,v:v/l,l,start:total,end:total+l})
+  total+=l
+ }
+ const car={x:-14412.923731,z:453.756481,h:-2.803970,elev:.073,v:0,d:4.550183,total,legs}
+ assert.equal(coachGap(car,coach),Infinity)
+ assert.equal(coachGap(car,{...coach,x:coach.x-1}),0)
+ assert.equal(coachGap(car,{...coach,v:2}),0)
+ assert.equal(coachGap(car,coach,{conflict:()=>()=>true}),0)
+}
+
+// 19 Dec, 22:00. The approaching saloon is still 9.695 m ahead along
+// its own lane. The stopped bus is angled away and leaves 4.033 m.
+{
+ const bus={x:-14637.326416,z:561.762374,h:-2.1254,v:0,elev:.073}
+ const car={x:-14647.030963,z:565.772619,h:.784695,v:0,elev:.073,d:0,total:30}
+ car.legs=[{...car,start:0,end:30,l:30,u:Math.sin(car.h),v:-Math.cos(car.h)}]
+ assert.equal(coachGap(car,bus),Infinity)
+ assert.equal(coachGap(car,{...bus,x:bus.x-1}),0)
+ assert.equal(coachGap(car,{...bus,v:1}),0)
 }

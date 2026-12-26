@@ -210,8 +210,23 @@ export function busApproach(c,b,vehicles,time,preview=busPreview(c,b)){
   // this coach. That would put both vehicles into a mutual wait.
   const sweep=inside&&max(4.3,inside.start-p.d+1)
   const passing=sweep&&coachGap(p,c)>sweep
+  // Parallel entries can feed one circulating lane. Leave a saloon
+  // already ahead room to turn, or our rear corner can sweep into it
+  // after our nose has stopped it halfway through the merge.
+  const merge=p.legs&&offset>0&&offset<19&&abs(side)>2.37&&abs(side)<5&&
+   p.legs.find(e=>e.funnel&&e.end>p.d-2.45&&e.end-p.d<14&&e.u*sin(c.h)-e.v*cos(c.h)>.89)
+  const entry=merge&&max(4.3,merge.end-p.d+2.45)
+  let yielding=entry&&coachGap(p,c)>entry
   for(let i=0;i<reach;i++){
    const q=forecast[i]
+   if(yielding&&q.dist<offset+6.06&&coachGap(p,{...q,v:c.v})<=entry){
+    // Use service braking while the car is still on the other lane.
+    // The direct body check below keeps its hard stop.
+    const pace=slow(q.dist-4.8)
+    if(b.auto)b.following=min(b.following,pace)
+    else limit=min(limit,pace)
+    yielding=false
+   }
    if(!touches(q,p)&&!(passing&&q.dist<offset+3&&coachGap(p,{...q,v:c.v})<=sweep))continue
    limit=min(limit,slow(i-(cos(p.h-q.h)<.85?4.8:1.65)))
    break

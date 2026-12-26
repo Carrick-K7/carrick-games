@@ -40,3 +40,29 @@ for(const sign of [-1,1]){
  assert.equal(busApproach(bus,{},[{...car,elev:.07}],0,{forecast}),Infinity,'independent decks')
 }
 console.log('Inside lane turn reservations on both sides and clear through lanes passed')
+
+// Two lanes at the NTU approach merge into one roundabout lane. When
+// the coach pulls alongside it can trap the saloon as its steering turns
+// in, then strike the stopped vehicle with the coach's rear overhang.
+for(const sign of [-1,1]){
+ const side=sign*3.8,u=-sign*.79,v=-Math.sqrt(1-u*u)
+ const arc={x:side,z:-9.3,a:0,b:-1,u,v,r:1.93}
+ const car={v:4.8,x:side,z:-4.8,h:0,elev:3,d:50,total:74.5,legs:[
+  {start:0,end:54.5,x:side,z:45.2,u:0,v:-1,l:54.5,outCurve:arc,funnel:true},
+  {start:54.5,end:74.5,x:side,z:arc.z,u,v,l:20,inCurve:arc}
+ ]}
+ const c={x:0,z:0,h:0,v:4.18,elev:3,spec:'bus'},b={auto:true}
+ const forecast=Array.from({length:24},(_,i)=>({...c,z:-i-1,s:0,c:1,dist:i+1}))
+ assert.equal(coachGap(car,c),Infinity)
+ assert(coachGap(car,forecast[3])<3)
+ assert.equal(busApproach(c,b,[car],0,{forecast}),Infinity,'service braking before a direct hazard')
+ assert(b.following<c.v,'let the merging car finish its turn')
+ assert(busApproach(c,{auto:false},[car],0,{forecast})<c.v,'warn a manual driver')
+ const parallel={...car,legs:[{...car.legs[0],funnel:false},car.legs[1]]}
+ for(const other of [parallel,{...car,elev:0}]){
+  assert.equal(busApproach(c,b,[other],0,{forecast}),Infinity)
+  assert.equal(b.following,Infinity)
+ }
+ assert.equal(busApproach(c,b,[{...car,x:0,z:-7}],0,{forecast}),0,'immediate hazard still brakes')
+}
+console.log('Roundabout entry merges on both sides and direct emergency braking passed')
