@@ -420,8 +420,7 @@ function building(b,near){
 }
 function roadItems(o,labels,overlaps){
  for(const [x,z]of o.s){
-  const head=terminalSignal(x,z)
-  if(head)o.lights.push([...head,x,z,0])
+  for(const head of terminalSignal(x,z))o.lights.push([...head,x,z,0])
   let a=nearRoad(x,z,1)
   if(!a||a.w[0]>5)continue
   const r=a.w[1]*.05+.55

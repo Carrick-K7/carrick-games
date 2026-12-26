@@ -7,8 +7,9 @@ import {jurongEast} from './sg-jurong-east.js'
 import {toa} from './sg-toa-payoh.js'
 import {batok} from './sg-bukit-batok.js'
 import {bedok} from './sg-bedok.js'
+import {sengkang} from './sg-sengkang.js'
 
-export const terminals=[woodTemp,kent,michaels,bishan,jurongEast,toa,bedok,batok]
+export const terminals=[woodTemp,kent,michaels,bishan,jurongEast,toa,bedok,batok,sengkang]
 const byId=new Map(terminals.map(t=>[t.id,t]))
 export const terminal=id=>byId.get(id)
 const halls=new Map(terminals.flatMap(t=>t.halls.map(i=>[i,t])))
@@ -32,9 +33,14 @@ export function terminalFrontage(b,edge){
 // A driveway signal belongs to the side road even when the nearest
 // major road is the divided carriageway crossing it. Keep both heads.
 const signalKey=(x,z)=>Math.round(x*10)+Math.round(z*10)*1e6
-const heads=new Map(terminals.flatMap(t=>(t.lights||[]).map(([x,z,...head])=>[signalKey(x,z),head])))
+const heads=new Map()
+for(const t of terminals)for(const [x,z,...head] of t.lights||[]){
+ const k=signalKey(x,z)
+ if(!heads.has(k))heads.set(k,[])
+ heads.get(k).push(head)
+}
 export function terminalSignal(x,z){
- return heads.get(signalKey(x,z))
+ return heads.get(signalKey(x,z))||[]
 }
 export function terminalHall(id,b){
  if(entries.has(id))b.entrances=entries.get(id)
