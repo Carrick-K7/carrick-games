@@ -25,8 +25,15 @@ export const plans = {
   clinic: ['社区诊所', 8.6, 6, 0],
   mall: ['晴屿百货', 15, 9.6, 0],
   ...sitePlans,
+  hospital: ['综合医院', 8.6, 6, 0],
+  fire: ['消防救援站', 8.6, 6, 0],
+  police: ['街区警局', 8.6, 6, 0],
+  school: ['社区学校', 8.6, 6, 0],
 } as const
 export type Kind = keyof typeof plans
+export const civicKinds = ['hospital', 'fire', 'police', 'school'] as const
+export type CivicKind = (typeof civicKinds)[number]
+export const civic = (k: string): k is CivicKind => (civicKinds as readonly string[]).includes(k)
 export type Zone = 'home' | 'business' | 'office'
 export type Growth = { zone: Zone; level: number; progress: number; fill: number; age: number }
 export type Lot = Point & {

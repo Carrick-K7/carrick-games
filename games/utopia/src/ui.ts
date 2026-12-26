@@ -6,6 +6,7 @@ import { cycleArea } from './cycleArt.ts'
 import { inside } from './map.ts'
 import { bridges } from './bridges.ts'
 import { onLink, worksOutline } from './places.ts'
+import { reports } from './civic.ts'
 import { Board } from './board.ts'
 import { navigate } from './navigation.ts'
 import { operator, vehicleTask } from './distribution.ts'
@@ -86,6 +87,10 @@ function miniature(kind: Kind) {
     marina: '#4186a5',
     depot: '#698393',
     clinic: '#db6458',
+    hospital: '#0e9580',
+    police: '#3564b5',
+    fire: '#d8543f',
+    school: '#dd9c32',
     spire: '#367a90',
     twin: '#3b8f8d',
     tower: '#5881ab',
@@ -200,6 +205,7 @@ export class Interface {
   board: Board
   catalog: Catalog
   fixedName = ''
+  private lastAlert = 0
   panel = ''
   censusPage = 0
   censusFilter = ''
@@ -302,6 +308,10 @@ export class Interface {
         return saved
       },
     )
+    this.board.commitCivic = (lots) => {
+      g.mode('browse')
+      g.commit(lots)
+    }
     this.catalog = new Catalog(by('atlas') as HTMLDialogElement, (record) => {
       this.panel = ''
       if (record.lot) {
@@ -578,6 +588,7 @@ export class Interface {
           ['交通管理 / 切换工具', 'J / 1–5'],
           ['家庭人生', 'K'],
           ['城市经济', 'Y'],
+          ['公共服务', 'U'],
           ['建筑总览', 'G'],
           ['撤销 / 重做', 'Ctrl + Z / Y'],
           ['隐藏 / 显示界面', 'H'],
@@ -631,7 +642,7 @@ export class Interface {
           .map(([i, j]) => '<div>' + i + '<b>' + j + '</b></div>')
           .join('')}</div>
     <div class="row lifeEntry">${btn('catalog', '建筑总览', 'catalog', 'ghost')}${btn('census', '居民名册', 'people', 'ghost')}${btn('life', '家庭人生', 'family', 'ghost')}</div>
-    <div class="row gap">${btn('economy', '城市经济 · Y', 'chart', 'ghost')}</div>
+    <div class="row gap">${btn('economy', '城市经济 · Y', 'chart', 'ghost')}${btn('board-13', '公共服务 · U', 'heart', 'ghost')}</div>
     <h4 class="bet">中环通勤 <b id="cbdJobs"></b></h4>
     <div class="jobs"><div>北郊通勤<b id="workers"></b></div><div>乘车中<b id="ontrain"></b></div><div>已到岗<b id="working"></b></div></div>
     <div class="row gap">${btn('commute', '跟随通勤者', 'people', 'ghost')}${btn('train-3', '跟随北河线', 'train', 'ghost')}</div>
@@ -760,7 +771,9 @@ export class Interface {
         (o.type === 'car' ? '<div id="vehicleDetails"></div>' : res ? '<div id="rideLinks"></div>' : '') +
         (res ? '<h4>最近行踪</h4><div id="diary"></div><p id="forth"></p>' : '') +
         (o.type === 'car'
-          ? (o as Car).delivery
+          ? (o as Car).response
+            ? '<div class="row gap">' + btn('board-13', '查看出勤与现场', 'heart', 'ghost') + '</div>'
+            : (o as Car).delivery
             ? '<div class="row gap">' + btn('board-8', '排班与鲜食批次', '', 'ghost') + '</div>'
             : (o as Car).ev
               ? '<div class="row gap">' +
@@ -1032,6 +1045,12 @@ export class Interface {
     if (g.tool === 'plan') tickPlanning(g)
     if (g.tool === 'traffic') tickTraffic(g)
     this.board.tick(t)
+    if (w.services.state.next <= this.lastAlert) this.lastAlert = 0
+    const alert = w.services.state.calls.find((a) => !a.exercise && a.no > this.lastAlert)
+    if (alert && !this.board.open) {
+      this.lastAlert = alert.no
+      this.note(reports[alert.kind] + ' · 按 U 查看出勤与现场', 4800)
+    }
     const put = (id: string, v: string) => {
       const el = by(id)
       if (el && el.textContent !== v) el.textContent = v
@@ -1803,6 +1822,11 @@ export class Interface {
             : list.reduce((a, b) => (dist(a, origin) < dist(b, origin) ? a : b))
         this.panel = ''
         g.mode('browse')
+        if (vehicle.response) {
+          this.note('应急车辆由救援人员驾驶，可跟车查看')
+          g.follow(vehicle)
+          return
+        }
         if (vehicle.delivery) {
           this.note('冷链班车执行自动排班，可跟看配送')
           g.follow(vehicle)
@@ -2358,12 +2382,12 @@ export class Interface {
     addEventListener('keydown', (e) => {
       const field = e.target as HTMLElement | null
       const editing = field && (field.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(field.tagName))
-      if (e.code === 'KeyY' && (editing || e.isComposing)) return
+      if ((e.code === 'KeyY' || e.code === 'KeyU') && (editing || e.isComposing)) return
       if (this.board.open) {
-        if ((e.code === 'KeyK' || e.code === 'KeyY') && !e.ctrlKey && !e.metaKey && !e.altKey &&
+        if ((e.code === 'KeyK' || e.code === 'KeyY' || e.code === 'KeyU') && !e.ctrlKey && !e.metaKey && !e.altKey &&
             !e.repeat && !e.isComposing && !editing) {
           e.preventDefault()
-          const tab = e.code === 'KeyY' ? 12 : 11
+          const tab = e.code === 'KeyU' ? 13 : e.code === 'KeyY' ? 12 : 11
           if (this.board.tab === tab) this.board.close()
           else this.board.show(tab)
           return
@@ -2535,6 +2559,7 @@ export class Interface {
         KeyM: 'board',
         KeyK: 'life',
         KeyY: 'economy',
+        KeyU: 'board-13',
         KeyB: 'build',
         KeyL: 'plan',
         KeyJ: 'traffic',

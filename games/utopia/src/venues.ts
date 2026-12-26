@@ -185,6 +185,40 @@ export class Rooms {
     }
     return -1
   }
+  private waitForSeat(v: Visit, restoring = false) {
+    // Reserve destinations while people walk. Keep the centre aisle free for orders.
+    const taken: Way[] = []
+    for (const other of this.blocks.get(v.l.id) ?? []) {
+      const r = other.visit
+      if (!r || r === v || r.phase !== '等候空座') continue
+      const target = r.path.at(-1)
+      taken.push(target ?? [r.x, r.z])
+    }
+    const rows = [1.32, 0.68, 1.93, 0.06]
+    // Retain a valid place on retries and when loading a recent save.
+    const [px, pz] = v.path.at(-1) ?? [v.x, v.z]
+    if (
+      v.phase === '等候空座' &&
+      Math.abs(Math.abs(px) - 0.72) < 0.001 &&
+      rows.some((z) => Math.abs(z - pz) < 0.001) &&
+      !taken.some(([tx, tz]) => Math.hypot(tx - px, tz - pz) < 0.5)
+    ) {
+      if (!restoring) v.time = 0
+      return
+    }
+    for (const z of rows) {
+      for (const x of [0.72, -0.72]) {
+        if (taken.some(([tx, tz]) => Math.hypot(tx - x, tz - z) < 0.5)) continue
+        if (restoring) {
+          if (v.path.length) v.path[v.path.length - 1] = [x, z, pi / 2]
+          else Object.assign(v, { x, z, a: pi / 2 })
+        } else set(v, '等候空座', 3, [x, z, pi / 2])
+        return
+      }
+    }
+    // Overflow stays clear of the entrance queue without ordering twice.
+    set(v, '等候空座', 3, [-0.72 - v.slot * 0.55, entrance(v.l, v.unit).z + 0.56, pi / 2])
+  }
   // Keep the pickup queue, food and occupied seats together across a save.
   // Only interior coordinates and known cafe phases may be restored.
   saveCounter(l: Lot) {
@@ -253,7 +287,7 @@ export class Rooms {
           const v = other.visit
           if (other !== p && v?.seat === row.seat) {
             v.seat = -1
-            set(v, '等候空座', 3, [0.55, 1.32, pi / 2])
+            this.waitForSeat(v)
           }
         }
       }
@@ -282,8 +316,9 @@ export class Rooms {
         ordered: !!row.ordered,
         furniture: seat >= 0 ? chair(l, seat) : undefined,
       })
-      Object.assign(p, street(l, x, z), {
-        a: lotAngle(l) + a,
+      if (phase === '等候空座' && seat < 0) this.waitForSeat(v, true)
+      Object.assign(p, street(l, v.x, v.z), {
+        a: lotAngle(l) + v.a,
         y: 0.224,
         ox: 0,
         oz: 0,
@@ -568,7 +603,7 @@ export class Rooms {
     if (v.seat < 0) {
       const i = this.free(l)
       if (i < 0) {
-        set(v, '等候空座', 3, [0.55, 1.32, pi / 2])
+        this.waitForSeat(v)
         return
       }
       v.seat = i

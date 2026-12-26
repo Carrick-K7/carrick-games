@@ -1,3 +1,5 @@
+import { incidentArt } from './incidentArt.ts'
+import { emergencyVehicle } from './emergencyArt.ts'
 import { cafeMotion, cafeHands } from './cafeArt.ts'
 import { petScene } from './petView.ts'
 import { courier } from './courier.ts'
@@ -401,7 +403,11 @@ export function move(k: Kit, w: Simulation, cam: PerspectiveCamera, street: Stre
   }
   const near = (a: { x: number; z: number }, d: number) =>
     (eye.x - a.x) ** 2 + (eye.z - a.z) ** 2 + eye.y * eye.y < d * d
-  for (const c of w.cars) if (c !== w.driver && visible(c, 3.2)) car(k, c, near(c, 50), !near(c, 132))
+  incidentArt(k, w)
+  for (const c of w.cars) if (c !== w.driver && visible(c, 3.2)) {
+    if (c.response) emergencyVehicle(k,c,c.response,w.t,near(c,50),!!w.services.current(c))
+    else car(k, c, near(c, 50), !near(c, 132))
+  }
   if (near(w.breakfast.truck, 80) && visible(w.breakfast.truck, 32)) courier(k, w.breakfast)
   for (const p of w.people)
     if ((!p.hidden || (p.visit && !p.visit.waiting && near(p, 28))) && visible(p, 1.84))

@@ -22,6 +22,10 @@ const industries: Record<Kind, string> = {
   library: '教育科研',
   lab: '教育科研',
   clinic: '医疗健康',
+  hospital: '医疗健康',
+  police: '治安服务',
+  fire: '消防救援',
+  school: '教育科研',
   bikes: '交通物流',
   depot: '交通物流',
 }

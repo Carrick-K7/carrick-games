@@ -1,4 +1,6 @@
 import type { Simulation } from './simulation.ts'
+import { civicPanel, planServices } from './civicPanel.ts'
+import { rescueKinds, vehicleName, type Rescue } from './civic.ts'
 import { EconomyPanel } from './economyPanel.ts'
 import { socialPage } from './social.ts'
 import { LifePanel, schoolName, student } from './lifePanel.ts'
@@ -36,8 +38,9 @@ const tabs = [
   '生活手记',
   '家庭人生',
   '城市经济',
+  '公共服务',
 ]
-const symbols = ['chart', 'people', 'build', 'car', 'train', 'layers', 'sun', 'pin', 'time', 'grow', 'heart', 'family', 'chart']
+const symbols = ['chart', 'people', 'build', 'car', 'train', 'layers', 'sun', 'pin', 'time', 'grow', 'heart', 'family', 'chart', 'heart']
 const header = [
   '',
   '姓名|身份|住所|当前活动|目的地',
@@ -94,12 +97,12 @@ function table(w: Simulation, tab: number): Row[] {
       key: 'c' + c.id,
       fields: [
         c.name,
-        fleet[c.kind][0],
+        c.response ? vehicleName[c.response] : fleet[c.kind][0],
         operator(w, c),
         vehicleTask(c) + (c.ev ? ' ' + fmt(c.ev.soc) + '%' : ''),
         c.dest,
       ],
-      group: c.ev
+      group: c.response ? '公共服务' : c.ev
         ? '无人驾驶'
         : c.parking
           ? '有人车 · 停放'
@@ -382,6 +385,7 @@ export class Board {
   open = false
   tab = 0
   resident?: number
+  commitCivic?: (lots: Simulation['lots']) => void
   private life = new LifePanel()
   private econ = new EconomyPanel()
   private panelMarkup = ''
@@ -434,6 +438,27 @@ export class Board {
     }
     if (cmd === 'life-open' || cmd === 'life-journal') {
       this.show(cmd === 'life-open' ? 11 : 10)
+      return
+    }
+    if (cmd.startsWith('sos-')) {
+      if (this.tab !== 13 || this.standby || !this.saveChanges) return
+      const kind = cmd.slice(4) as Rescue
+      const state = w.services.state
+      if (cmd === 'sos-build' && this.commitCivic) {
+        const lots = planServices(w)
+        const n = lots.length - w.lots.length
+        if (n) this.commitCivic(lots)
+        this.message = n ? '已建成 ' + n + ' 处设施，可撤销。' : '设施已齐或缺少可用空地。'
+      } else if (cmd === 'sos-auto') {
+        state.automatic = !state.automatic
+        this.message = state.automatic ? '建有公共设施后自动接警。' : '已关闭新警情，现有任务继续。'
+      } else if (rescueKinds.includes(kind)) {
+        const call = w.services.open(w, kind)
+        this.message = call ? '演练 #' + call.no + (w.speed ? ' 已登记，点击跟车观察。' : ' 已登记，恢复时间后继续。') : '任务已满或没有可演练的建筑。'
+      } else return
+      if (!this.saveChanges()) this.message += ' 本次未保存。'
+      this.draw()
+      this.el.querySelector('.bScroll')!.scrollTop = 0
       return
     }
     if (cmd.startsWith('eco-')) {
@@ -499,6 +524,7 @@ export class Board {
     this.open = true
     this.el.hidden = false
     this.group = this.term = ''
+    if (tab === 13) this.message = ''
     this.tab = tab
     this.panelMarkup = ''
     if (tab === 11) this.life.show(this.getWorld(), this.resident)
@@ -570,6 +596,7 @@ export class Board {
       if (this.panelMarkup === html) return
       this.panelMarkup = html
     }
+    else if (tab === 13) html = civicPanel(w, this.standby || !this.saveChanges, this.message)
     else if (tab === 10) html = socialPage(w, this.resident)
     else if (tab === 9) html = balance(w)
     else if (tab === 8) html = breakfastBoard(w)

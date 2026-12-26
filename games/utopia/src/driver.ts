@@ -32,7 +32,7 @@ const service = (c: Car) => bus(c) || truck(c) || c.kind === 1
 const eastResident = (p: Person) =>
   p.age >= 18 && p.home && p.home.x > 117 && p.home.x < 121 && p.home.z > -68 && p.home.z < -63
 const shift = (m: number) => Math.floor(((m + 1080) % 1440) / 480)
-const privateRide = (c: Car) => !c.ev && !service(c)
+const privateRide = (c: Car) => !c.ev && !c.response && !service(c)
 const wet = (w: Simulation) => w.weather === 2 || w.weather === 3
 const stopName = (n: Node) => {
   const g = garages.find((g) => g.from === n)
@@ -222,6 +222,7 @@ export class Drivers {
     const r = this.book[c.id]
     if (c.ev) return '无人驾驶'
     if (c.delivery) return '温室配送'
+    if (c.response) return { health: '医疗急救', fire: '消防救援', police: '治安巡逻' }[c.response]
     if (bus(c)) return c.shuttle ? '空港快线 A1' : badges[lineId(c)]
     if (truck(c)) return '园区货运'
     if (c.kind === 1) return '巡游出租'

@@ -6,6 +6,7 @@ import { zoning, floors } from './growth.ts'
 import { parseLedger, type Ledger } from './finance.ts'
 import { foundingPopulation, parseLife, type LifeState } from './households.ts'
 import { project } from './curves.ts'
+import { parseCivic, type CivicState } from './civic.ts'
 import { plans, addSites, suburbs, sample, check, type Lot } from './city.ts'
 import type { Profile, Entry } from './routines.ts'
 import { Simulation } from './simulation.ts'
@@ -28,6 +29,7 @@ export type State = {
   mobility?: Mobility
   life?: LifeState
   ledger?: Ledger
+  civic?: CivicState
   time: number
   weather: number
   locked: boolean
@@ -150,6 +152,7 @@ export function parse(json: string): State {
   const mobility = parseMobility(o.mobility, roads, lots, fixedLights)
   const life = parseLife(o.life)
   const residents = life?.rows.length ?? foundingPopulation
+  const civic = parseCivic(o.civic)
   const ledger = parseLedger(o.ledger, life?.quarter ?? 0, residents)
   if (life && (!Array.isArray(o.profiles) || o.profiles.length !== residents))
     throw Error('家庭档案与居民名册不一致')
@@ -212,6 +215,7 @@ export function parse(json: string): State {
     ...(configured(mobility) ? { mobility } : {}),
     ...(life ? { life } : {}),
     ...(ledger ? { ledger } : {}),
+    ...(civic ? { civic } : {}),
     time: o.time,
     breakfast: o.breakfast,
     social: o.social,
@@ -293,6 +297,7 @@ export function snapshot(w: Simulation, stars: Set<number>, quality: number, dof
     ...(w.mobility && configured(w.mobility) ? { mobility: w.mobility } : {}),
     life: w.life?.snapshot(),
     ledger: w.money?.snapshot(),
+    civic: w.services?.snapshot(),
     time: w.minutes,
     breakfast: w.breakfast.save(w),
     social: w.social.snapshot(),
@@ -331,6 +336,7 @@ export function restoreCity(s: State, previous?: Simulation) {
   w.trip.restore(w, s.away, traffic)
   w.breakfast.restore(w, s.breakfast, previous)
   w.pets.restore(s.pets)
+  w.services.load(w, s.civic)
   w.supply.reconcile(w)
   w.supply.step(w, 0)
   return w

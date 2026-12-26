@@ -30,7 +30,7 @@ import { Rooms, approach, type Visit } from './venues.ts'
 import { room } from './interiors.ts'
 import { design } from './designs.ts'
 import { address, record, studentRole, type Profile, type Entry } from './routines.ts'
-import { residentsAt, capacity, makeLot } from './city.ts'
+import { civic, residentsAt, capacity, makeLot } from './city.ts'
 import { Parking, garageAt, spaces, type Maneuver, type Garage, garages } from './parking.ts'
 import { Rides } from './rides.ts'
 import { islandRoutine, homesteads } from './islanders.ts'
@@ -39,6 +39,8 @@ import { bearing, margin, moon, offset, localPoint, eastWest, measured, cubic, s
 import { isSlip, through, arm, expressPoint, lead } from './express.ts'
 import { fleet, fleetCount, fleetMix, carLength, citizens, islandStart } from './fleet.ts'
 import { built } from './city.ts'
+import { Services } from './services.ts'
+import type { Rescue } from './civic.ts'
 import { Economy } from './economy.ts'
 import { potential, develop } from './growth.ts'
 import {
@@ -72,6 +74,7 @@ export type Actor = Point & {
   dest: string
 }
 export type Car = Actor & {
+  response?: Rescue
   onboard?: Person
   delivery?: boolean
   operator: string
@@ -298,11 +301,12 @@ function placeCar(c: Car) {
 export class Simulation {
   readonly life = new LifeBook()
   readonly money = new Economy()
+  readonly services = new Services()
   readonly network: RoadNetwork
   private readonly paths: ReturnType<typeof routing>
   readonly route = (c: TripLeg) => route(c, this.paths)
   private gates = new WeakMap<Lot, { x: number; z: number; node: Node }>()
-  private gateOf(l: Lot) {
+  gateOf(l: Lot) {
     const old = this.gates.get(l)
     if (old && old.x === l.x && old.z === l.z) return old.node
     const node = this.network.hub(l)
@@ -790,7 +794,7 @@ export class Simulation {
     this.jobs = lots.filter(
       (l) =>
         open(l) &&
-        (isSite(l.kind) ||
+        (civic(l.kind) || isSite(l.kind) ||
           ['library', 'clinic', 'tower', 'shop', 'mall', 'spire', 'hotel', 'twin'].includes(l.kind)),
     )
     this.leisure = lots.filter(
@@ -902,12 +906,13 @@ export class Simulation {
       this.jobs.filter((l) => !isSite(l.kind)),
       5,
     )
+    const localSchool = nearby(this.jobs.filter((l) => l.kind === 'school'), 1)
     const school = nearby(this.jobs.filter((l) => l.kind === 'library' || l.kind === 'campus'), 1)
     const gallery = nearby(indoor.filter((l) => l.kind === 'shell'), 1)
     const study = (home: Lot) => {
       const close = (l?: Lot) => l && dist(l, home) <= 140 &&
         routeDist[hubs.get(home)!.id][hubs.get(l)!.id] <= 175 ? l : undefined
-      return close(school(home, 0)) ?? close(gallery(home, 0))
+      return close(localSchool(home, 0)) ?? close(school(home, 0)) ?? close(gallery(home, 0))
     }
     const shelter = nearby(indoor, 4)
     const lunch = nearby(
@@ -920,6 +925,7 @@ export class Simulation {
       outside.filter((l) => isSite(l.kind)),
       2,
     )
+    const roles = { hospital: '急诊医生', school: '教师', police: '社区民警', fire: '消防员' }
     let cursor = 0
     for (const p of mainland) {
       if (!p.home) {
@@ -975,6 +981,7 @@ export class Simulation {
           '唱片店员',
           '甜品师',
         ][design(p.work)]
+      else if (civic(p.work.kind)) p.job = roles[p.work.kind]
       else if (p.work.kind === 'library') p.job = '图书管理员'
       else if (p.work.kind === 'clinic') p.job = '社区医生'
       else if (p.work.kind === 'hotel') p.job = '酒店前台'
@@ -1093,6 +1100,20 @@ export class Simulation {
       this.network,
       hubs,
     )
+    // Offer new service posts to local office workers after essential shops and island shifts are staffed.
+    for (const site of this.jobs) {
+      if (!civic(site.kind) || adults.some((p) => p.home && p.work === site)) continue
+      const staff = adults.filter((p) =>
+        p.home && p.work && ['mall', 'hotel', 'tower', 'twin', 'spire'].includes(p.work.kind) &&
+        !p.cab && !p.ride && !p.gate && !p.breakShop && p !== this.trip.owner &&
+        routeDist[hubs.get(p.home)!.id][hubs.get(site)!.id] < 150,
+      ).sort((a, b) => dist(a.home!, site) - dist(b.home!, site))[0]
+      if (!staff) continue
+      staff.work = site
+      staff.job = roles[site.kind]
+      staff.meal = undefined
+      changes.add(staff)
+    }
     this.people = this.profiles.filter((p) => p.home)
     this.breakfast.connect(this)
     this.pets.link(this)
@@ -1102,6 +1123,7 @@ export class Simulation {
     this.drivers.assign(this)
     this.life.ready(this)
     this.money.connect(this)
+    this.services.connect(this)
   }
   schedule(p: Person) {
     return this.breakfast.schedule(p, this.minutes, this.social.plan(this, p))
@@ -1545,6 +1567,7 @@ export class Simulation {
   reserved(c: Car) {
     return !!(
       c.delivery ||
+      c.response ||
       c.ev ||
       c === this.trip.car ||
       this.drivers.book[c.id]?.order ||
@@ -1714,7 +1737,7 @@ export class Simulation {
     const L = laneSpan(c.from, c.to),
       last = L - margin(c.to),
       manual = c === this.driver,
-      limit = c.limit * speedFactor(c.from, c.to)
+      limit = c.limit * speedFactor(c.from, c.to) * (c.response && this.services.current(c) ? 1.23 : 1)
     if (c.turn >= 0) {
       const reverse = c.to.custom && c.next === c.from
       c.action = reverse ? '路口掉头' : c.to.rotary ? '环岛通行' : '通过路口'
@@ -1738,6 +1761,7 @@ export class Simulation {
       // Resolve arrival before entering the turn. A fast frame can otherwise
       // move past the stop check, particularly on an unobstructed A1 approach.
       if (!c.delivery && c.to === c.goal && last - c.run < 0.01) {
+        if (c.response && this.services.arrive(this, c)) return
         c.wait = manual ? 0 : 0.32 + this.r() * 0.48
         const assigned = !trip && !c.ev && this.drivers.arrive(this, c)
         if (assigned) c.wait = Math.max(c.wait, 1.4)
@@ -1995,6 +2019,7 @@ export class Simulation {
       this.social.tick(this)
       if (this.minutes < before && this.social.day !== day) this.life.midnight(this)
       for (const dog of this.pets.dogs.values()) dog.tick(dt, this.minutes)
+      this.services.tick(this, dt)
       this.drivers.dispatch(this, dt, this.route)
       this.fleet.tick(this, dt, this.route)
       this.grow(dt * this.supply.service)
