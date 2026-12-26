@@ -1,12 +1,12 @@
 {
  "version": "2.9.0",
- "asOf": "2026-12-26",
+ "asOf": "2026-12-27",
  "tally": {
-  "通过": 72,
-  "已修待验": 1,
+  "通过": 74,
+  "已修待验": 3,
   "已复现": 5,
   "资料不足": 6,
-  "待核": 104
+  "待核": 100
  },
  "alerts": [],
  "stages": [
@@ -61,9 +61,10 @@
    "criteria": "每次转向前、路口内、路口后各留一帧。直路每 100 米补一帧，记录方向、相机高度、时段、资料日期。",
    "stage": 0,
    "status": "通过",
-   "summary": "179 和 199 共 526 个机位，日夜各拍一次，合计 1,052 帧。保存 88 处转弯前、中、后，直路每 100 米和全部站台的位置、方向、高度、光照与时刻。",
-   "command": "node check-boon.mjs dist/validation && RECORD=dist/validation/record.json WEBP=1 WIDTH=512 node render-sg.mjs dist/validation/frames",
+   "summary": "增站后复核 179、199 共 530 个机位和 1,060 张日夜画面，含 89 处转弯前中后、每 100 米直路及 52 次停靠。另留两版旧回放。",
+   "command": "node check-boon.mjs '' dist/validation/record-27111.json --biology && node verify-milestones.mjs --check",
    "refs": [
+    "biologyDec",
     "game"
    ]
   },
@@ -103,9 +104,10 @@
    "criteria": "逐段存起终点、实际里程、选道、开门时间、错误位置与截图。复跑时能指出首次偏离的路口或站台。",
    "stage": 0,
    "status": "通过",
-   "summary": "两线 49 个站间区间已保留距离、车道推算、开关门时间和截图。相同输入复跑无偏离，注入 8 米偏差能定位首处差异。",
-   "command": "node check-boon.mjs /tmp/cr-check dist/validation/record.json",
+   "summary": "两线共 50 个站间区间，逐次记录开关门时间、车道和截图。新旧回放分别核对，故意偏移 8 米可识别首处差异。",
+   "command": "node check-boon.mjs '' dist/validation/record-27111.json --biology",
    "refs": [
+    "biologyDec",
     "game"
    ]
   },
@@ -226,10 +228,10 @@
    "criteria": "手动驾驶和搭乘各跑白天、夜间一圈。24 次停靠按序完成，无漏站、穿模、强制传送或时间压缩。分别列出游戏耗时与公开时长参考。",
    "stage": 1,
    "status": "通过",
-   "summary": "12 月 27 日增站前的 24 站序列。手动昼夜均为 2,270.2 秒，搭乘昼夜均为 2,494.6 秒，公开全程参考 35–48 分钟。补测 8 圈，共 54,253,853 对相邻车辆，未发现碰撞、漏站或互等。增站后另验。",
-   "command": "node check-179.mjs && node check-179.mjs --extended",
+   "summary": "增站后 25 站。手动昼夜 2,270.4 和 2,270.3 秒，搭乘昼夜均为 2,494.6 秒。12 圈累计 54,541,222 对邻车检查，未见碰撞、漏站或互等超时。时间为游戏模拟。",
+   "command": "node check-179.mjs --biology && node check-179.mjs --biology --extended",
    "refs": [
-    "loopOldDec",
+    "biologyDec",
     "journeyTime",
     "future179"
    ]
@@ -775,20 +777,24 @@
    "label": "店屋与五脚基",
    "criteria": "按每间铺面的宽度、高度、檐口和连廊分段建模。玩家能连续步行，转角和台阶不封死通道。",
    "stage": 5,
-   "status": "待核",
-   "summary": "",
-   "command": "",
-   "refs": []
+   "status": "已修待验",
+   "summary": "保留 4,790 处保护建筑边界，73 面按保护地块投影分户。初检有 58 处把共用墙当街面。调整后 2,677 段单体连廊可走通，跨楼栋转角和高差待验。",
+   "command": "node check-sg-fronts.mjs",
+   "refs": [
+    "frontDec"
+   ]
   },
   {
    "id": "M061",
    "label": "店名与营业点",
    "criteria": "核实门牌、店名、入口、招牌位置与资料日期。地图搜到的店必须对应同一地址和街侧，未核实的店不冒用真实名称。",
    "stage": 5,
-   "status": "待核",
-   "summary": "",
-   "command": "",
-   "refs": []
+   "status": "已修待验",
+   "summary": "核对建筑与营业点关联，1,483 处招牌按临街位置投影。排除没有可靠地址或来源的 5,275 条记录，另有 111 个地点没有步行落点。现场招牌安装位置仍待核对。",
+   "command": "node check-sg-fronts.mjs",
+   "refs": [
+    "frontDec"
+   ]
   },
   {
    "id": "M062",
@@ -1151,12 +1157,13 @@
    "criteria": "给 179、95、123 各查完整运行日、首末班和发车表。只有班距时允许模拟发车，界面须标出推算，排除在精确班次统计外。",
    "stage": 7,
    "status": "通过",
-   "summary": "179、95、123 的首末班和每段运营日已复核，95、123 涉及日型差异以运营商为准。179A、179B 按南大校历开行，区间始发和全程班分开。普通线路的班距推算不计入精确班次。",
-   "command": "node check-sg-academic.mjs && node check-sg-board.mjs",
+   "summary": "运营商公告已生效，179、179A、179B 为 25、13、12 站。LTA 的三个路线文件尚未同步。复核 49 次全程及 120 次带日期的区间始发，普通班距推算单列。",
+   "command": "node check-sg-biology.mjs && node check-sg-academic.mjs && node check-sg-board.mjs",
    "refs": [
     "ledgerDec",
     "rosterDec",
-    "future179"
+    "future179",
+    "biologyDec"
    ]
   },
   {
@@ -1215,10 +1222,12 @@
    "label": "左侧通行",
    "criteria": "从支路左转、右转过对向车流、环岛出入口、分隔道路掉头各留样例。出租车与公交不进入对向车道。",
    "stage": 8,
-   "status": "待核",
-   "summary": "",
-   "command": "",
-   "refs": []
+   "status": "通过",
+   "summary": "6 处双向支路、右转让行、环岛和分隔道路掉头。Prius 与 MAN A22 各以两种步长驾驶，支路 24487 转弯的四角最小净距 0.363 米。",
+   "command": "node qa/vehicles-sides.mjs && node qa/vehicles-opposing.mjs",
+   "refs": [
+    "sidesDec"
+   ]
   },
   {
    "id": "M097",
@@ -1237,10 +1246,12 @@
    "label": "车道结束与汇流",
    "criteria": "短匝道、施工减道和靠站后重新起步都要能找空隙汇入，录像检查急跳、穿插和长时间死锁。",
    "stage": 8,
-   "status": "待核",
-   "summary": "",
-   "command": "",
-   "refs": []
+   "status": "通过",
+   "summary": "六个场景分别以 25 和 100 毫秒步长复跑，检查 KJE 和 PIE 短匝道、Loyang 三并二及占道、南大环岛和 51011 离站。复查 105 秒录像与逐帧间距。施工区域的围挡位置未核。",
+   "command": "node qa/vehicles-merges.mjs && node check-sg-junction.mjs",
+   "refs": [
+    "mergesDec"
+   ]
   },
   {
    "id": "M099",
@@ -2106,7 +2117,7 @@
    "criteria": "55 个规划区和 332 个分区逐项对账。每区列开放道路长度、已走查比例、入口总数、已核路牌、未查清端点及估算建筑比例，空白不能计入通过。",
    "stage": 18,
    "status": "通过",
-   "summary": "55 个规划区、332 个分区和界外记录逐项对账。原直段 4,613.719 公里，扩展 8,118.385 公里含目的地通道。3 款小车各查 649,172 个直段方向。另列主网连通性、入口、候选端点、已核牌面和估高比例。两个分区无适用小车路段。",
+   "summary": "55 个规划区、332 个分区和界外记录逐项对账。原直段 4,613.719 公里，扩展 8,118.385 公里含目的地通道。3 款小车各查 649,783 个直段方向。另列主网连通性、入口、候选端点、已核牌面和估高比例。两个分区无适用小车路段。",
    "command": "node check-coverage.mjs && node check-areas.mjs && node check-pavement.mjs && node check-road-components.mjs",
    "refs": [
     "surveyDec",
@@ -2337,8 +2348,8 @@
   },
   "future179": {
    "date": "2026-12-27",
-   "grade": "待生效",
-   "item": "179、179A、179B 计划在 27221 与 27231 之间增设 27111。届时重新核验并迁移旧存档。",
+   "grade": "已核",
+   "item": "SMRT 公告于 12 月 27 日起在 179、179A、179B 增停 27111。",
    "url": "https://www.smrt.com.sg/news-publications/newsroom/service-announcements/bus-services-179,-179a-and-179b-to-serve-additional-bus-stop/"
   },
   "fleet": {
@@ -2832,6 +2843,30 @@
    "grade": "模拟",
    "item": "南洋连路停车、先驱站换乘和原车位取车的同档通勤计时",
    "url": "qa/commute.md"
+  },
+  "biologyDec": {
+   "date": "2026-12-27",
+   "grade": "模拟",
+   "item": "运营商与 LTA 文件差异、增站后存档及两条南大线路日夜回放",
+   "url": "qa/ntu-biology.md"
+  },
+  "sidesDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "支路转弯、环岛和掉头实机轨迹与车身净距",
+   "url": "qa/vehicles-sides.md"
+  },
+  "mergesDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "匝道、车道结束与离站的录像和复查记录",
+   "url": "qa/vehicles-merges.md"
+  },
+  "frontDec": {
+   "date": "2026-12-27",
+   "grade": "模拟",
+   "item": "临街建筑、入口和店面地址的关联核验",
+   "url": "qa/address-review.md"
   }
  }
 }

@@ -12,5 +12,8 @@ for (const file of [
   const args = file === 'check-boon.mjs' ? ['', 'dist/validation/record.json'] :
     file === 'check-dispatch.mjs' ? ['--network'] : [];
   execFileSync(process.execPath, [file, ...args], { stdio: 'inherit' });
+  if (file === 'check-boon.mjs') {
+    execFileSync(process.execPath, [file, '', 'dist/validation/record-27111.json', '--biology'], { stdio: 'inherit' });
+  }
 }
 execFileSync(process.execPath, ['verify-milestones.mjs', '--check'], { stdio: 'inherit' });

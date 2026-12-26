@@ -231,6 +231,53 @@ for(const run of [...current.runs,...stress.runs]){
  if(run.auto)assert(run.seconds>=2100&&run.seconds<=2880)
 }
 const geometry=current.geometry
+// Retain both older archives and verify every new camera and call against
+// the old stop sequence with one explicitly announced insertion.
+const updated=json(root+'record-27111.json'),normal=json(root+'coach-27111.json'),extra=json(root+'stress-27111.json')
+assert.equal(updated.source,'2026-12-27')
+assert.equal(updated.version,accept.activeReplay)
+assert.deepEqual(updated.errors,[])
+assert.equal(Object.keys(updated.cameras).length,1060)
+const stopsOf=t=>t.records.filter(q=>q.stop).map(q=>q.stop)
+const stops179=stopsOf(r.trips[179])
+stops179.splice(13,0,'27111')
+for(const [id,count,turns]of [[179,25,44],[199,27,45]]){
+ const t=updated.trips[id]
+ assert.equal(t.turns,turns)
+ assert.equal(t.stops,count)
+ assert.equal(t.runs.length,count-1)
+ assert.deepEqual(stopsOf(t),id===179?stops179:stopsOf(r.trips[id]))
+ assert.equal(t.records.filter(k=>k.kind==='straight').length,Math.ceil(t.metres/100))
+ for(const kind of ['before','inside','after'])assert.equal(t.records.filter(k=>k.kind===kind).length,turns)
+ for(const row of t.records){
+  const key=row.id.replace(/\.webp$/,'')
+  const cam=updated.cameras[key]
+  assert(cam.length===8&&cam[5]===0&&cam.every(Number.isFinite))
+  const night=cam.slice();night[5]=2
+  assert.deepEqual(updated.cameras['night-'+key],night)
+  for(const prefix of ['','night-']){
+   const bytes=read(root+'frames-27111/'+prefix+row.id)
+   assert.equal(bytes.toString('ascii',8,12),'WEBP')
+   assert(bytes.length>=900)
+  }
+ }
+}
+assert.equal(normal.runs.length,4)
+assert.equal(new Set(normal.runs.map(k=>k.auto+'/'+k.night)).size,4)
+assert.equal(extra.runs.length,8)
+assert.deepEqual(new Set(extra.runs.map(k=>k.serviceDate)),new Set(['2027-01-15','2027-01-16','2027-01-17','2027-01-18']))
+assert(extra.runs.some(r=>!r.auto&&r.night&&r.dt===1/60))
+assert(extra.runs.some(r=>r.auto&&!r.night&&r.dt===1/60))
+for(const run of [...normal.runs,...extra.runs]){
+ assert.deepEqual(run.calls.map(k=>k.id),stops179)
+ assert.deepEqual(run.blocked,[]);assert.deepEqual(run.fail,[]);assert.deepEqual(run.impacts,[])
+ assert(run.calls.every(c=>c.offset<1)&&run.maxStep<.55&&run.maxDev<1.9&&Math.abs(run.wheel-updated.trips[179].metres)<6)
+ assert(run.dt>0&&run.dt<=1/30&&Math.abs(run.steps*run.dt-run.seconds)<.06)
+ assert(run.checks>1000000&&run.cars>100&&run.services.length>2&&run.braking>0)
+ if(run.auto)assert(run.seconds>=2100&&run.seconds<=2880)
+}
+assert(normal.geometry.samples>200000&&normal.geometry.triangles>1000000&&normal.geometry.checked>1000000)
+assert.deepEqual(normal.geometry.contacts,[])
 const deckReport=json(root+'deck-probes.json')
 assert.equal(deckReport.summary.crossingsRun,1383)
 assert.equal(deckReport.summary.limited,5)
