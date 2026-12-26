@@ -2216,11 +2216,15 @@ export class Interface {
         break
       case 'trace': {
         this.panel = ''
-        const arr = x === 'car' ? w.cars : x === 'person' ? w.people : w.trains
+        // A resident riding in a car or already inside may still have a speed.
+        // Random follow should offer the street portrait when a walker is available.
+        const arr = x === 'car' ? w.cars : x === 'person' ? w.people.filter(p=>!p.hidden && !p.cab) : w.trains
         const list = arr
           .filter((v) => v.speed > 0.25 || v.type === 'train')
           .sort((a, b) => Math.hypot(a.x - c.now.x, a.z - c.now.z) - Math.hypot(b.x - c.now.x, b.z - c.now.z))
-        g.follow(list[0] || arr[0])
+        const target = list[0] ?? arr[0] ?? w.people[0]
+        if (target) g.follow(target)
+        else this.note('暂无可跟随的居民')
         return
       }
       case 'train':
