@@ -620,6 +620,24 @@
    "grade": "模拟",
    "item": "出租车上下客侧、车门与计程记录",
    "url": "qa/vehicles-hire.md"
+  },
+  "yishunDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "义顺商场下方通道、发车口及街侧站的关联与复查",
+   "url": "qa/hubs-yishun.md"
+  },
+  "modesDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "逐路车种、时窗、转向与公交道开口来源和复跑",
+   "url": "qa/roads-sources.md"
+  },
+  "commuteDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "南洋连路停车、先驱站换乘和原车位取车的同档通勤计时",
+   "url": "qa/commute.md"
   }
  },
  "items": {
@@ -827,6 +845,12 @@
    "node check-tampines.mjs && node check-tampines-concourse.mjs && node check-tampines-apron.mjs && node check-tampines-link.mjs && node check-tampines-lights.mjs • tests/hubs.spec.ts",
    "tampinesDec"
   ],
+  "027": [
+   "通过",
+   "义顺站商场下方 56 次停靠与 112 次驾驶，三处约 80 米偏差分别落到 B3、B3、B7。31 个剖面、236 次过灯、386,394 个轮点、224 份站内新旧存档通过。59072、59073 路边站另测 42 次进出、84 份旧档。",
+   "node check-yishun.mjs && node check-yishun-apron.mjs && node check-yishun-levels.mjs && node check-yishun-lights.mjs && node check-yishun-street.mjs • tests/hubs.spec.ts",
+   "yishunDec"
+  ],
   "028": [
    "通过",
    "44989 为非载客点，75 和 184 路均保留 61.47 米的站表偏移。驾驶从总站向外空驶约 1,863 米，搭乘从 44069 Blk 634 CP 开始。两线末个载客站为 43991。六次驾驶或搭乘、16 次旧行程恢复和 22,634 个车身与行人位置通过检查。",
@@ -868,10 +892,10 @@
    "network"
   ],
   "033": [
-   "已复现",
-   "完成五类初筛。服务道路中的限时通行、公交例外和实际门禁待核。",
-   "node audit-island.mjs",
-   "network"
+   "通过",
+   "按车种、方向、时段和门禁核对合法转向与步行路径，另查 98 处公交道虚线开口、196 个转入样本。步道 74,620 条源线拆为 374,835 段。车行导航只做提示，保留手动操作。未标记的临时管制无法由本次快照判定。",
+   "node check-road-access.mjs && node check-road-directions.mjs && node check-road-walk.mjs && node check-road-forks.mjs && node check-road-bus-gaps.mjs • tests/road-guidance.spec.ts",
+   "modesDec"
   ],
   "034": [
    "已复现",
@@ -1152,6 +1176,12 @@
    "对照文礼与兀兰站厅、KPE 隧道、两座车库和露天道路。四组首次反射相差至少 11 毫秒，步行时保留环境音，静音实测为零。晴、阵雨、大雨分档存取，日落和夜间复核近光、湿地尾灯反射、路牌亮度及驾驶位雨刷视野。",
    "node check-sg-weather.mjs && node check-sg-wipers.mjs • qa/space-cues.mjs • tests/sg-weather.spec.ts",
    "sceneRain"
+  ],
+  "106": [
+   "通过",
+   "周一模拟时钟 08:00 从南洋连路开 Jazz 入位，步行到 27251，等车至 22529，换乘 22521 返回后取回 NTU-02 的原车。两段 179 路共 7,025.638 米，步行 359.635 米，整程 2,051.925 秒。逐段重开同一存档，没有地图跳转或选班快进。",
+   "node check-sg-commute.mjs • tests/sg-commute.spec.ts • tests/sg-garages.spec.ts",
+   "commuteDec"
   ],
   "113": [
    "通过",

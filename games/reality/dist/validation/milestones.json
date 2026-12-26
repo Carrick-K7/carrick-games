@@ -2,11 +2,11 @@
  "version": "2.9.0",
  "asOf": "2026-12-26",
  "tally": {
-  "通过": 69,
+  "通过": 72,
   "已修待验": 1,
-  "已复现": 7,
+  "已复现": 5,
   "资料不足": 6,
-  "待核": 105
+  "待核": 104
  },
  "alerts": [],
  "stages": [
@@ -396,11 +396,11 @@
    "label": "59009 Yishun Int",
    "criteria": "3 次，80 米。复核楼下通道、转弯半径和发车口。核对本站与途经商场外路边站的区别。",
    "stage": 2,
-   "status": "已复现",
-   "summary": "还需复核 3 次停靠，当前最大偏移 79.7 米。",
-   "command": "node audit-island.mjs",
+   "status": "通过",
+   "summary": "义顺站商场下方 56 次停靠与 112 次驾驶，三处约 80 米偏差分别落到 B3、B3、B7。31 个剖面、236 次过灯、386,394 个轮点、224 份站内新旧存档通过。59072、59073 路边站另测 42 次进出、84 份旧档。",
+   "command": "node check-yishun.mjs && node check-yishun-apron.mjs && node check-yishun-levels.mjs && node check-yishun-lights.mjs && node check-yishun-street.mjs • tests/hubs.spec.ts",
    "refs": [
-    "network"
+    "yishunDec"
    ]
   },
   {
@@ -478,11 +478,11 @@
    "label": "给每条路分配通行方式",
    "criteria": "校核单行、专用道、公交例外、限时开放和门禁。步行、出租车、巴士分别计算路线，人工驾驶仍由玩家控制。",
    "stage": 3,
-   "status": "已复现",
-   "summary": "完成五类初筛。服务道路中的限时通行、公交例外和实际门禁待核。",
-   "command": "node audit-island.mjs",
+   "status": "通过",
+   "summary": "按车种、方向、时段和门禁核对合法转向与步行路径，另查 98 处公交道虚线开口、196 个转入样本。步道 74,620 条源线拆为 374,835 段。车行导航只做提示，保留手动操作。未标记的临时管制无法由本次快照判定。",
+   "command": "node check-road-access.mjs && node check-road-directions.mjs && node check-road-walk.mjs && node check-road-forks.mjs && node check-road-bus-gaps.mjs • tests/road-guidance.spec.ts",
    "refs": [
-    "network"
+    "modesDec"
    ]
   },
   {
@@ -1334,10 +1334,12 @@
    "label": "连续通勤验收",
    "criteria": "同一存档完成驾车、停车、步行、乘巴士、下车、返程取车。核对实际用时与游戏内里程，不用传送跳过任何一段。",
    "stage": 8,
-   "status": "待核",
-   "summary": "",
-   "command": "",
-   "refs": []
+   "status": "通过",
+   "summary": "周一模拟时钟 08:00 从南洋连路开 Jazz 入位，步行到 27251，等车至 22529，换乘 22521 返回后取回 NTU-02 的原车。两段 179 路共 7,025.638 米，步行 359.635 米，整程 2,051.925 秒。逐段重开同一存档，没有地图跳转或选班快进。",
+   "command": "node check-sg-commute.mjs • tests/sg-commute.spec.ts • tests/sg-garages.spec.ts",
+   "refs": [
+    "commuteDec"
+   ]
   },
   {
    "id": "M107",
@@ -2812,6 +2814,24 @@
    "grade": "模拟",
    "item": "出租车上下客侧、车门与计程记录",
    "url": "qa/vehicles-hire.md"
+  },
+  "yishunDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "义顺商场下方通道、发车口及街侧站的关联与复查",
+   "url": "qa/hubs-yishun.md"
+  },
+  "modesDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "逐路车种、时窗、转向与公交道开口来源和复跑",
+   "url": "qa/roads-sources.md"
+  },
+  "commuteDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "南洋连路停车、先驱站换乘和原车位取车的同档通勤计时",
+   "url": "qa/commute.md"
   }
  }
 }
