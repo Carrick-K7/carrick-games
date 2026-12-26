@@ -34,8 +34,11 @@ function skyColour(tex,u,v){
 }
 // Bilinear sRGB samples in packed 8-bit pairs for the studio and high detail modes.
 function sampleRGB(p,u,v,maskU,maskV,shift){
- const x=Math.floor(u),y=Math.floor(v),a=x&maskU,b=(x+1)&maskU,c=(y&maskV)<<shift,d=((y+1)&maskV)<<shift
- const A=p[a+c],B=p[b+c],C=p[a+d],D=p[b+d],f=(u-x)*32|0,g=(v-y)*32|0
+ // Split each signed coordinate once at the existing 1/32 texel grid.
+ // Arithmetic shifts preserve floor and wrapping at negative UVs.
+ const x=Math.floor(u*32)|0,y=Math.floor(v*32)|0,f=x&31,g=y&31
+ const a=(x>>5)&maskU,b=(a+1)&maskU,c=(y>>5)&maskV,d=((c+1)&maskV)<<shift
+ const A=p[a+(c<<shift)],B=p[b+(c<<shift)],C=p[a+d],D=p[b+d]
  const r=32-f,t=32-g
  const j=((A&0xff00ff)*r+(B&0xff00ff)*f)>>>5&0xff00ff,k=((C&0xff00ff)*r+(D&0xff00ff)*f)>>>5&0xff00ff
  const green=(((A&0xff00)*r+(B&0xff00)*f)*t+((C&0xff00)*r+(D&0xff00)*f)*g)>>>10&0xff00
