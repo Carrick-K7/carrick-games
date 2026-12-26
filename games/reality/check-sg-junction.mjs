@@ -19,6 +19,14 @@ for(const reverse of [false,true]){
  assert.equal(first.giveWay,0)
  assert.equal(second.giveWay,Infinity)
  assert(waiting.giveWay>0)
+ // Old 24-stop night service, near 7,654 m. At exactly 8.8 m both
+ // drivers can still brake for the exit. The second driver is already
+ // committed at the near node and needs room to leave it first.
+ second.legs[0].end=2.566948
+ second.legs[1].end=8.8
+ junctionQueues(queue,1954.1)
+ assert.equal(first.giveWay,0)
+ assert.equal(second.giveWay,Infinity)
  second.d=20
  junctionQueues(queue,1955)
  assert.equal(first.giveWay,Infinity)

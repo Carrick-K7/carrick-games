@@ -268,7 +268,7 @@ export function junctionQueues(pool,time){
  const crossings=new Map()
  for(const a of pool){
   a.giveWay=Infinity
-  let island=null
+  let island=null,occupied=null
   for(const p of a.legs){
    const grouped=p.crossing===pioneerBox
    const d=(grouped?p.box.start:p.end)-a.d
@@ -290,7 +290,10 @@ export function junctionQueues(pool,time){
    const stopped=p.box&&!inside&&!signalPhase(...p.box.light,p.box.h,time)
    if(stopped)break
    if(!crossings.has(p.crossing))crossings.set(p.crossing,[])
-   crossings.get(p.crossing).push({a,p,d,hold,inside,approach})
+   // A car straddling the near node needs to clear it before a driver
+   // still on its yield line can claim the exit of the same junction.
+   if(approach&&committed(d))occupied=approach
+   crossings.get(p.crossing).push({a,p,d,hold,inside,approach,clearing:occupied===approach&&!!approach})
   }
  }
  const obstructed=new Map()
@@ -307,6 +310,7 @@ export function junctionQueues(pool,time){
   // Every node of one crossing uses the same priority. Sorting by the
   // distance to each node separately creates circular waits on split roads.
   list.sort((x,y)=>Number(committed(y.d))-Number(committed(x.d))||Number(y.inside)-Number(x.inside)||
+   Number(y.clearing)-Number(x.clearing)||
    (x.approach?.queuedAt??time)-(y.approach?.queuedAt??time)||
    x.a.w[0]-y.a.w[0]||x.hold-y.hold||x.a.id-y.a.id)
   for(let i=1;i<list.length;i++){
