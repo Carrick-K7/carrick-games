@@ -1,6 +1,14 @@
-# Carrick Reality 交接 · 2026 年 12 月 20 日
+# Carrick Reality 交接 · 2026 年 12 月 26 日
 
 ## 当前停点
+
+2.9.0 开发中。独立工作树 `.worktrees/reality-swarm`，分支 `codex/reality-swarm`，本地端口 5320。保留原工作树。开工时线上为 2.8.0（`a523a93cb1773142295c7fe56d8bae521223609f`），发布后以当前版本和发布状态为准。开发时先核实最新远端主线和本款变动。
+
+[逐项清单](dist/validation/milestones.json)第一个检查点为 49 / 188 通过。大巴窑、勿洛、武吉巴督完成复跑。605 个编号、804 个境内方向可按站序与日型选班。保留普通日、校历、节日、改道和实配车辆的不同证据等级。运行回放和车辆证据见[运行日说明](qa/service-days.md)。后续优先处理 179 路夜间互等、道路增补后的全岛复测，以及 12 月 27 日新停靠站的时效。
+
+从根目录加载 `source .ci/reality.env`，切换到 `games/reality`，用 `node verify-milestones.mjs --check --all` 检查全量。所有里程碑通过前保留交接。候选版在根目录用 `npm run verify -- reality` 和 `npm run ship -- reality`，只用 `npm run release:status -- reality` 追踪在途发布，勿重发。
+
+## 2.8.0 历史检查点
 
 2.8.0 修改两城手动驾驶输入、挡位和报站，新加坡补齐环顾与公交转向灯。操作见 [驾驶与公交](DATA.md)。历史回放和长测仍为 2.7.0。
 
@@ -16,7 +24,7 @@
 
 所有者已移除独立玩家盲测、外部关地图试驾记录和同日型同时段实车计时的要求。保留游戏内复跑、导航与计时检查。没有外部记录的项目不填实测值。
 
-## 在原工作树继续
+## 原工作树存档
 
 1. 常驻工作树为仓库根下的 `.worktrees/reality`，分支 `codex/reality` 已锁定。每次开发先按 [局部约定](AGENTS.md) 核对机器、路径、状态、工作树、origin 和远端默认分支。运行 `git ls-remote --symref origin HEAD refs/heads/main`，跟踪分支落后就先 fetch。最后一次只读核对的 main 为 `3a9740b49c60a31ef6f91af4c09d72c62d6c9c43`。
 2. 2.7.0 源自本地 2.6.0（`5f507d603459a8ea194d573dacc205c6ab51d9eb`），合入 2.5.1 的门户改动（`f1f70479ae455b5f2a3186517187db0133224c6e`）。独立交付分支为 `codex/reality-ship-270`。保留常驻工作树的本地 AGENTS.md 修改及下列大巴窑草稿。
