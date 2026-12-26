@@ -1,0 +1,192 @@
+[
+ {
+  "model": "A22",
+  "i": 0,
+  "z": -4.94,
+  "leaves": 2,
+  "sweep": 1.307,
+  "opening": 1.121,
+  "minimumRadius": 0.353,
+  "step": 0.014
+ },
+ {
+  "model": "A22",
+  "i": 1,
+  "z": 0.529,
+  "leaves": 2,
+  "sweep": 1.43,
+  "opening": 1.206,
+  "minimumRadius": 0.393,
+  "step": 0.014
+ },
+ {
+  "model": "B9TL",
+  "i": 0,
+  "z": -4.95,
+  "leaves": 2,
+  "sweep": 1.307,
+  "opening": 1.121,
+  "minimumRadius": 0.353,
+  "step": 0.014
+ },
+ {
+  "model": "B9TL",
+  "i": 1,
+  "z": 0.06,
+  "leaves": 2,
+  "sweep": 1.43,
+  "opening": 1.206,
+  "minimumRadius": 0.496,
+  "step": 0.014
+ },
+ {
+  "model": "A95",
+  "i": 0,
+  "z": -4.95,
+  "leaves": 2,
+  "sweep": 1.307,
+  "opening": 1.121,
+  "minimumRadius": 0.353,
+  "step": 0.014
+ },
+ {
+  "model": "A95",
+  "i": 1,
+  "z": 0.11,
+  "leaves": 2,
+  "sweep": 1.43,
+  "opening": 1.206,
+  "minimumRadius": 0.467,
+  "step": 0.014
+ },
+ {
+  "model": "A95-3",
+  "i": 0,
+  "z": -5.2,
+  "leaves": 2,
+  "sweep": 1.307,
+  "opening": 1.121,
+  "minimumRadius": 0.414,
+  "step": 0.014
+ },
+ {
+  "model": "A95-3",
+  "i": 1,
+  "z": -0.14,
+  "leaves": 2,
+  "sweep": 1.43,
+  "opening": 1.206,
+  "minimumRadius": 0.361,
+  "step": 0.014
+ },
+ {
+  "model": "A95-3",
+  "i": 2,
+  "z": 4.47,
+  "leaves": 1,
+  "sweep": 1.43,
+  "opening": 1.216,
+  "minimumRadius": 0.353,
+  "step": 0.015
+ },
+ {
+  "model": "LCK6126EVG",
+  "i": 0,
+  "z": -4.97,
+  "leaves": 2,
+  "sweep": 1.307,
+  "opening": 1.121,
+  "minimumRadius": 0.353,
+  "step": 0.014
+ },
+ {
+  "model": "LCK6126EVG",
+  "i": 1,
+  "z": -0.22,
+  "leaves": 2,
+  "sweep": 1.43,
+  "opening": 1.206,
+  "minimumRadius": 0.433,
+  "step": 0.014
+ },
+ {
+  "model": "LCK6126EVG",
+  "i": 2,
+  "z": 4.31,
+  "leaves": 2,
+  "sweep": 1.43,
+  "opening": 1.206,
+  "minimumRadius": 0.357,
+  "step": 0.014
+ },
+ {
+  "model": "BC12A04",
+  "i": 0,
+  "z": -4.96,
+  "leaves": 2,
+  "sweep": 1.307,
+  "opening": 1.121,
+  "minimumRadius": 0.353,
+  "step": 0.014
+ },
+ {
+  "model": "BC12A04",
+  "i": 1,
+  "z": 0.18,
+  "leaves": 2,
+  "sweep": 1.43,
+  "opening": 1.206,
+  "minimumRadius": 0.353,
+  "step": 0.014
+ },
+ {
+  "model": "BC12A04",
+  "i": 2,
+  "z": 4.42,
+  "leaves": 2,
+  "sweep": 1.43,
+  "opening": 1.206,
+  "minimumRadius": 0.388,
+  "step": 0.014
+ },
+ {
+  "model": "K230UB",
+  "i": 0,
+  "z": -4.96,
+  "leaves": 2,
+  "sweep": 1.307,
+  "opening": 1.121,
+  "minimumRadius": 0.353,
+  "step": 0.014
+ },
+ {
+  "model": "K230UB",
+  "i": 1,
+  "z": 0.185,
+  "leaves": 2,
+  "sweep": 1.43,
+  "opening": 1.206,
+  "minimumRadius": 0.353,
+  "step": 0.014
+ },
+ {
+  "model": "Citaro",
+  "i": 0,
+  "z": -4.95,
+  "leaves": 2,
+  "sweep": 1.307,
+  "opening": 1.121,
+  "minimumRadius": 0.353,
+  "step": 0.014
+ },
+ {
+  "model": "Citaro",
+  "i": 1,
+  "z": 0.49,
+  "leaves": 2,
+  "sweep": 1.43,
+  "opening": 1.206,
+  "minimumRadius": 0.391,
+  "step": 0.014
+ }
+]

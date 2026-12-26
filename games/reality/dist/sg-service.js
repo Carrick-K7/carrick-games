@@ -1,3 +1,4 @@
+import {servedDoor} from './sg-doors.js'
 import {supportCoach} from './sg-coach-grade.js'
 import {depot,lastPublic} from './sg-depots.js'
 import {docked} from './sg-terminals.js'
@@ -149,7 +150,7 @@ export function busTick(c,b,dt,signal,trafficLimit=Infinity,visitor=false){
   if(depot(next.id)&&b.index===list.length-1&&Math.abs(c.v)<.13&&c.door<.07&&Math.abs(b.at-next.d)<8&&distTo(c,next.bay)<8){
    b.finished=true;b.served=b.index;signal('空车回场完成');return
   }
-  if(Math.abs(c.v)<.13&&c.door>.62&&!depot(next.id)&&aligned(c,next)&&Math.abs(b.at-next.d)<65&&b.served!==b.index){
+  if(Math.abs(c.v)<.13&&servedDoor(c,next)&&!depot(next.id)&&aligned(c,next)&&Math.abs(b.at-next.d)<65&&b.served!==b.index){
    b.served=b.index;signal(next.name)
   }
   if(b.served===b.index&&c.door<.07){

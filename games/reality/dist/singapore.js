@@ -7,6 +7,7 @@ import {personalCar,parkingSize} from './sg-cars.js'
 import {areaIndex} from './sg-areas.js'
 import {setupSettings} from './sg-settings.js'
 import {drivingAudio} from './sg-sound.js'
+import {setDoors,doorMask,doorCount,stepDoors} from './sg-doors.js'
 import {readSingapore,saveSingapore} from './sg-journey.js'
 import {arcWalk,arcGrade,arcBarrier,arcClose,base as lwn} from './sg-arc.js'
 import {kerb,atKerb,atBay,stopObstacle,platformAt} from './sg-kerbs.js'
@@ -235,12 +236,20 @@ function manual(){
  bus.auto=false;bus.paused=false;bus.wait=0;indicate(car,0)
  if(!bus.finished)toast('已接管驾驶'+(car.open?'　·　T 关门':''))
 }
+function selectDoor(index){
+ if(foot||!bus)return
+ if(index>=doorCount(car)){toast('这款巴士只有前门和中门');return}
+ if(Math.abs(car.v)>.17){toast('请先停稳');return}
+ manual()
+ if(!setDoors(car,index))return
+ lastHUD=-1000;save()
+}
 function pickup(){
  if(foot||personalCar(car.spec))return
  if(car.parked){toast('先按 K 解除驻车');return}
  if(Math.abs(car.v)>.17){toast('请先停稳');return}
  car.v=0
- if(bus){manual();car.open=!car.open;return}
+ if(bus){selectDoor(-1);return}
  if(!fare){
   fare=serviceRoad(car,Math.random,gameNow())
   if(!fare){toast('请移至附近的公共道路接客');return}
@@ -295,7 +304,8 @@ function physics(dt,trafficLimit){
  if(bus?.auto&&(s||f||braking))manual()
  if(!bus?.auto)f=pedals(car,gas,brake)
  if(inLot&&Math.abs(car.v)<3.3)f*=.44
- car.door+=clamp((car.open?1:0)-car.door,-dt*1.62,dt*1.62)
+ if(bus)stepDoors(car,dt,bus.auto)
+ else car.door+=clamp((car.open?1:0)-car.door,-dt*1.62,dt*1.62)
  if(!bus?.auto){
   const hit=drive(car,dt,f,clamp(s+steering,-1,1),braking||car.open||fare?.boarding>0)
   if(hit==='height'&&$('toast').hidden)toast('小客车通道 · 模拟限高 2.2 米，巴士请退回')
@@ -400,6 +410,12 @@ function hud(){
  $('speed').textContent=Math.round(Math.abs(car.v)*3.6)
  $('gear').textContent=gearLabel(car)
  $('signals').hidden=!bus||!!foot
+ $('doorControls').hidden=!!foot||!bus
+ if(bus)for(let i=0;i<3;i++){
+  const button=$('door'+i)
+  button.hidden=i>=doorCount(car)
+  button.setAttribute('aria-pressed',String(!!(doorMask(car)&(1<<i))))
+ }
  $('shifter').hidden=!!foot||!!bus?.auto
  if(bus)for(const [id,dir] of [['leftTurn',-1],['rightTurn',1]]){
   const button=$(id),active=car.blink===dir
@@ -533,10 +549,12 @@ function inputs(){
   KeyK:parkingUI.action,KeyF:board,KeyV:changeView,KeyJ:()=>audio.horn(!!bus),KeyT:pickup,
   Digit1:()=>chooseVehicle('taxi'),Digit2:()=>chooseVehicle('e200'),
   Digit3:()=>chooseVehicle('carrera'),Digit4:()=>chooseVehicle('jazz'),Digit5:routes,
+  Digit6:()=>selectDoor(0),Digit7:()=>selectDoor(1),Digit8:()=>selectDoor(2),
   KeyQ:()=>blink(-1),KeyE:()=>blink(1),KeyR:replay,
   KeyB:()=>inputMode(!mouse),KeyN:()=>toggleSound(),KeyM:()=>openAtlas(),
   KeyG:preferences,Escape:preferences,KeyH:()=>document.body.classList.toggle('hide')
  }
+ for(let i=0;i<3;i++)$('door'+i).onclick=controls['Digit'+(i+6)]
  $('leftTurn').onclick=controls.KeyQ;$('rightTurn').onclick=controls.KeyE
  $('shiftDown').onclick=()=>changeGear(-1);$('shiftUp').onclick=()=>changeGear(1)
  $('drive').onclick=board;$('pickup').onclick=pickup;$('camera').onclick=changeView

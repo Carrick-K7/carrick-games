@@ -230,4 +230,25 @@ dialog:has(#prefs:not([hidden])){width:min(700px,94vw)}.setting{padding:12px 0;b
  #routeHint small{font-size:12px}
  #pin.guide{gap:5px;padding:7px 8px}
  #pin.guide button{font-size:13px;padding-inline:8px}
+#doorControls{padding:2px;gap:2px}
+#doorControls button{min-height:36px;min-width:36px;padding:4px 8px;font-size:14px}
+#doorControls button[aria-pressed=true]{background:#c7fa66;color:#10241a;border-radius:20px}
+#doorControls button[aria-pressed=true] kbd{color:inherit}
+@media(max-width:910px){
+ #doorControls kbd{display:none}
+ #doorControls button{padding:2px;min-width:32px}
+}
+@media(max-width:490px){
+ #driveTools{gap:5px}
+ #driveTools:has(#doorControls:not([hidden])) #inputMode{padding-inline:9px}
+}
+@media(max-width:395px){
+ #driveTools:has(#doorControls:not([hidden])) #inputMode span{display:none}
+}
+@media(max-width:510px) and (min-height:536px){
+ #driveTools:has(#doorControls:not([hidden])){bottom:256px}
+}
+@media(max-width:490px) and (max-height:535px){
+ body:has(#doorControls:not([hidden])) #driveTools{bottom:156px}
+ body:has(#doorControls:not([hidden])) #touch{bottom:203px}
 }

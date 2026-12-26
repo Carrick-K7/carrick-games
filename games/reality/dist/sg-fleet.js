@@ -13,6 +13,8 @@ import {prepareCars,drawCar} from './sg-coachwork.js'
 import {personalCar} from './sg-cars.js'
 import {drawPedals,wheelAngle,wheelRoll} from './sg-running.js'
 import {coachPlate,fleetSpecs as specifications} from './sg-coaches.js'
+import {doorProgress,doorLeaves} from './sg-doors.js'
+import {fitSaloon} from './sg-saloon.js'
 import {gearLabel} from './driver.js'
 const dark=0x161b21,coal=0x242c35,black=0x090d12,metal=0x95a2ad,chrome=0xdce5eb,
  blue=0x0872c9,navy=0x044286,green=0x9bda23,lime=0xb1e637,amber=0xffb334,
@@ -176,8 +178,7 @@ function taxiRoof(hire){
 const doorZ=specifications.A22.doors
 function coach(){
  // Chassis, glazed band, crowned roof and roof-mounted climate unit.
- box(0,.551,0,1.88,.618,11.73,black,true)
- box(0,1.869,0,2.37,2.206,11.868,dark,true)
+ fitSaloon('A22',specifications.A22,rod)
  // Rain channels over the black belt; flush glazing caps at the four corners.
  for(const s of sides){
   box(1.268*s,2.769,0,.051,.054,11.791,0x262f37)
@@ -206,10 +207,12 @@ function coach(){
   for(let i=1;i<split.length;i++){
    const u=split[i-1],v=split[i],d=v-u,k=(u+v)*.5
    if(gap(k))continue
-   box(s*1.194,1.949,k,.148,1.89,d,dark,true)
+   box(s*1.194,2.742,k,.148,.23,d,dark,true)
+   box(s*1.194,1.294,k,.148,.133,d,dark,true)
+   for(const end of sides)box(s*1.215,1.99,k+end*(d-.038)/2,.115,1.348,.04,dark)
    box(s*1.206,2.899,k,.135,.119,d,green)
    if(d>.39){
-    panel(s*1.271,1.976,k,d-.074,1.234,side,g.window)
+    panel(s*1.271,1.976,k,d-.074,1.234,side,g.tinted)
     wall(s*1.274,2.324,k,d-.065,.026,side,black)
     for(const sign of sides)wall(s*1.274,1.984,k+sign*(d*.5-.056),.017,1.233,side,0x465766)
    }
@@ -250,7 +253,6 @@ function coach(){
  for(let d of doorZ){
   box(-1.091,.337,d,.36,.068,1.328,coal)
   wall(-1.276,.37,d,1.338,.045,PI/2,amber)
-  panel(-1.227,1.378,d,1.305,1.982,PI/2,g.entry)
   box(-1.226,2.688,d,.09,.461,1.3,black)
   box(-1.214,2.918,d,.11,.106,1.3,green)
  }
@@ -284,9 +286,11 @@ function coach(){
  wing(true)
 }
 function leaf(){
- box(0,1.403,0,.057,2.104,.645,dark,true)
+ box(0,.539,0,.059,.373,.645,dark,true)
+ box(0,2.375,0,.059,.155,.645,dark,true)
+ for(const sign of sides)box(0,1.51,.304*sign,.059,1.592,.039,black)
  for(let s of sides){
-  panel(.032*s,1.601,0,.58,1.563,-s*PI/2,g.window)
+  panel(.032*s,1.512,0,.579,1.595,-s*PI/2,g.tinted)
   lit(.035*s,.721,0,.586,.058,-s*PI/2,amber)
   for(const j of sides)wall(.036*s,1.48,j*.299,.015,1.88,PI/2,metal)
   panel(.038*s,1.395,0,.255,.105,-s*PI/2,g.notice)
@@ -599,17 +603,6 @@ function prepareArt(){
   txt(ctx,'♥',239,66,121,'#f93043',135,900)
   txt(ctx,'BUS',392,65,112,'#171c22',194,900)
  })
- g.entry=surface(256,512,ctx=>{
-  rect(ctx,'#354149',0,0,256,512)
-  for(let i=0;i<8;i++)rect(ctx,'#ced6db',32*i,10,19,8)
-  rect(ctx,'#5b7186',0,135,256,131)
-  rect(ctx,'#65707a',4,369,250,135)
-  for(let i of [16,200]){
-   rect(ctx,'#efb52b',i,20,9,378)
-   rect(ctx,'#293b5a',i-5,222,21,41)
-   rect(ctx,'#9cdfed',i,229,13,18)
-  }
- })
 }
 const mounts={
  taxi:{eye:[.387,1.191,.068],column:[.389,.853,-.441],axles:axTaxi,track:.777,radius:.316},
@@ -792,8 +785,9 @@ function coachSide(type,p,s,L){
    // Full-height stairwell glazing and brushed aluminium vertical strip.
    stripe(-edge+.487,3.336,.984,1.844,black,1.275)
    panel(s*1.278,3.331,-edge+.475,.838,1.702,a,g.cabGlass)
-   stripe(-edge+.985,2.745,.075,3.043,metal,1.28)
-   stripe(-edge+.99,2.746,.023,3.045,chrome,1.281)
+   const foot=s<0?2.457:1.224
+   stripe(-edge+.985,(4.267+foot)/2,.075,4.267-foot,metal,1.28)
+   stripe(-edge+.99,(4.269+foot)/2,.023,4.269-foot,chrome,1.281)
   }
   panel(s*1.281,2.795,.02,2.08,.532,a,g.sgbus)
  }
@@ -837,14 +831,6 @@ function coachSide(type,p,s,L){
   panel(-1.283,band-.222,z,1.366,.293,a,g.line.id)
   panel(-1.283,.705,doors[1]-.979,.265,.272,a,g.wchair)
   for(const d of doors){
-   box(-1.082,.315,d,.381,.078,1.32,dark)
-   stripe(d,.378,1.315,.038,amber,1.256)
-   panel(d===doors[0]?-.694:-1.245,1.378,d,1.311,1.99,a,g.entry)
-   if(d===doors[0]){
-    box(-.942,.395,d,.604,.084,1.31,coal)
-    box(-.942,.275,d,.604,.158,1.31,black,true)
-    for(let sign of sides)box(-.926,1.382,d+sign*.644,.691,2.106,.018,dark)
-   }
    if(single)stripe(d,2.665,1.308,.49,black,1.272)
    box(-1.212,2.431,d,.104,.14,1.31,black)
   }
@@ -1097,63 +1083,20 @@ function coachTail(type,p,L,plate){
   }
  }
 }
-function saloon(type,p,L){
- const single=singleDeck(type)
- const trim=type==='B9TL'?0xbf5943:single?0x819446:0x5989be
- const rail=single?0xaf3974:0xd6c383
- box(0,.987,.824,2.32,.129,2*L-1.938,0x262934)
- if(!single)box(0,2.718,0,2.50,.581,2*L-.265,0x222830,true)
- // Inset backing keeps the cab and the rear engine bay opaque.
- for(const s of sides)wall(0,(p.height+1)/2,s*(L-.054),2.327,p.height-1,0,coal)
- for(let top=0;top<(single?1:2);top++){
-  const y=top?3.417:1.483,roof=top?4.259:single?2.86:2.399
-  for(const s of sides){
-   const x=s*.724
-   for(let i=0;i<14;i++){
-    const z=-L+1.14+.773*i
-    if(!top&&(z<-3.03||s<0&&p.doors.some(d=>Math.abs(d-z)<.91)))continue
-    if(top&&s<0&&(i===1||i===2||p.doors.length===3&&i>11))continue
-    const at=(u,v,w)=>[x+u,y+v,z+w]
-    for(const j of sides){
-     const l=.205*j-.195,r=l+.389
-     face(at(l,.067,0),at(r,.067,0),at(r,-.52,-.089),at(l,-.52,-.089),trim)
-     face(at(l,.067,0),at(r,.067,0),at(r,.067,-.057),at(l,.067,-.057),metal)
-     face(at(l,.067,0),at(l,.067,-.057),at(l,-.52,-.155),at(l,-.52,-.089),trim,0,.65)
-     face(at(r,.067,0),at(r,.067,-.057),at(r,-.52,-.155),at(r,-.52,-.089),trim,0,.65)
-    }
-   }
-   box(s*.942,y-.059,0,.026,.027,2*L-.242,metal)
-   box(s*.44,roof-.146,0,.029,.027,2*L-.307,rail)
-   plane(s*.491,roof-.046,0,.097,2*L-.765,0xd4e1d1,LIT)
-   for(let z=-L+1.879;z<L-.4;z+=2.127)box(s*.436,(y+roof)/2-.155,z,.025,roof-y+.221,.029,rail)
-  }
- }
-}
-function drawBusDoors(c,v,door,first,draw){
- const positions=v.doors||doorZ,h=c.h||0
- for(let i=0;i<(first?1:positions.length);i++){
-  const z=positions[i]
-  if(v.doors&&i===0){
-   // Inward-folding front doors clear the mirrors and the boarding pavement.
-   const a=door*1.502
-   for(const s of sides){
-    const x=(first?-1.225:-1.267)+.322*S(a)
-    draw(first?g.doorFrame:v.door,...offset(c,x,0,z+s*(.645-.322*C(a))),h+s*a,c.pitch)
-   }
-  }else if(i===2){
-   // Single rear leaf of the 12.5 m MAN shifts forward along the body.
-   draw(g.thirdDoor,...offset(c,-1.267-.115*Math.min(1,door*4),0,z-1.24*door),h,c.pitch)
-  }else for(const s of sides){
-   const x=first?-1.225-.085*door:-1.267-.115*Math.min(1,door*4)
-   draw(first?g.doorFrame:v.door,...offset(c,x,0,z+s*(.322+.605*door)),h,c.pitch)
+function drawBusDoors(c,v,first,draw){
+ const count=first?1:(v.doors||doorZ).length
+ for(let i=0;i<count;i++){
+  const leaves=doorLeaves(c.model,i,doorProgress(c,i))
+  for(const leaf of leaves){
+   const mesh=first?g.doorFrame:leaves.length===1?g.thirdDoor:v.door
+   draw(mesh,...offset(c,leaf.x,0,leaf.z),(c.h||0)+leaf.h,c.pitch)
   }
  }
 }
 function coachModel(type,p,L,front,rear){
  const green=p.sbs?scarlet:0x9bd32c,lime=p.sbs?scarlet:0xabe043
  const H=p.height,single=singleDeck(type),man=type.startsWith('A95')
- box(0,.576,.83,1.879,.674,2*L-1.807,black,true)
- saloon(type,p,L)
+ fitSaloon(type,p,rod)
  box(0,H-.062,0,2.51,.124,2*L-.321,green)
  box(0,H-.031,0,2.298,.107,2*L-.184,lime)
  for(const s of sides){
@@ -1191,7 +1134,6 @@ function coachModel(type,p,L,front,rear){
  local(0,0,6-L,0,()=>wing(true))
 }
 function prepareCoaches(){
- coachArt()
  g.models={}
  g.bus.op={}
  for(const [id,key] of Object.entries(g.ops))g.bus.op[id]=model(()=>{
@@ -1202,8 +1144,10 @@ function prepareCoaches(){
  const axles=sides.map(s=>model(()=>coachWheel(s,true)))
  const masks={}
  g.thirdDoor=model(()=>{
-  box(0,1.4,0,.061,2.103,1.296,dark,true)
-  panel(-.039,1.514,0,1.113,1.623,PI/2,g.window)
+  box(0,.529,0,.061,.358,1.296,dark,true)
+  box(0,2.387,0,.061,.131,1.296,dark,true)
+  for(const s of sides)box(0,1.512,.605*s,.059,1.626,.087,dark)
+  panel(-.039,1.514,0,1.13,1.625,PI/2,g.tinted)
   wall(-.042,.682,0,1.146,.043,PI/2,amber)
   panel(-.045,1.309,0,.293,.093,PI/2,g.notice)
  })
@@ -1234,6 +1178,7 @@ function prepareCoaches(){
 export function prepareSGFleet(){
  if(g.taxi)return
  prepareArt()
+ coachArt()
  g.doorFrame=model(()=>{
   for(let s of sides)box(0,1.402,.303*s,.046,2.127,.042,dark)
   box(0,.617,0,.051,.493,.649,dark)
@@ -1306,7 +1251,7 @@ export function drawSGVehicle(c,first=false){
   if(!bus)g.flag.update(!!c.hired,ctx=>paintSign(ctx,c.hired?'HIRED':'TAXI',c.hired?'#ff7552':'#60ec83'))
   base(v.cab)
   draw(v.wheel,...offset(c,...m.column),h,(bus?-.745:-.245)+(c.pitch||0),steer*(bus?9.88:7.1))
-  if(bus)drawBusDoors(c,v,door,true,draw)
+  if(bus)drawBusDoors(c,v,true,draw)
   drawPedals(c,v.pedals,m.column,offset,draw)
   return
  }
@@ -1316,7 +1261,7 @@ export function drawSGVehicle(c,first=false){
   g.line.update(no+'/'+name,ctx=>led(ctx,no,name))
   g.number.update(no,ctx=>paintSign(ctx,no,'#ffad28'))
   if(v.op?.[c.operator])base(v.op[c.operator])
-  drawBusDoors(c,v,door,false,draw)
+  drawBusDoors(c,v,false,draw)
  }else base(v.flag[c.hired?1:0])
  if(!c.studio)base(v.shadow)
  base(v.body)
