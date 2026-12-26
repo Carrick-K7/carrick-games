@@ -22,7 +22,26 @@
 - Toyota Prius XW50 1.8 采用[新加坡产品手册第 9 页](https://i.i-sgcm.com/new_cars/cars/11829/brochures/brochure_20181024032745.pdf#page=9)。外观、左后门、车顶灯、驾驶区与后排见[2024 年 8 月 25 日出租车实拍和 2021 年本地车厢照片](vehicles-hire.md#照片依据)。实车计价器安装尺寸待核。
 - [Mercedes-Benz E 200 W214 Avantgarde](https://www.mercedes-benz.com.sg/passengercars/models/saloon/e-class/overview.html)对照新加坡选型页与[当地发布照片](https://www.sgcarmart.com/articles/news/all-new-mercedes-benz-e-class-unveiled-in-singapore-34513)。
 - [Porsche 911 Carrera 992.2](https://www.porsche.com/singapore/en/models/911/carrera-models/911-carrera/)对照 [2025 年 2 月 13 日当地发布](https://robbreport.com.sg/2025-porsche-911-carrera/)和 [2026 年 12 月 14 日新加坡试驾照片](https://www.channelnewsasia.com/luxury/obsessions/porsche-911-carrera-review-singapore-6684776)。试驾车的 20/21 英寸选装轮组保留为参考。
-- [Honda Jazz Crosstar 1.5 e:HEV](https://honda.com.sg/new-cars/hatchback/new-jazz.html)对照[本地车型相册](https://www.sgcarmart.com/new-cars/info/21627/honda-jazz-crosstar-hybrid/photos)，车顶行李架和轮拱饰条按 Crosstar 外形处理。
+- [Honda Jazz Crosstar 1.5 e:HEV](https://honda.com.sg/new-cars/hatchback/new-jazz.html)对照[本地车型相册](https://www.sgcarmart.com/new-cars/info/21627/honda-jazz-crosstar-hybrid/photos)，车顶行李架和轮拱饰条按 Crosstar 外形处理。[2023 年 3 月 3 日试驾相册](https://www.sgcarmart.com/articles/car-reviews/honda-jazz-crosstar-hybrid-15-x-a-review-33138)为较早的 X 版，只用于复查同代车身、前后杠、仪表台和后排。
+
+### 各角度可用程度
+
+巴士年份取自上方照片索引的站点存放年月，乘用车采用报道发布日期或注明的年款。只有 Prius 出租车的日期明确到拍摄日。斜侧照片只能判断比例、分缝及部件位置，不能据此确定安装尺寸。此表把同型、同代和跨批次照片分开。
+
+| 车辆 | 可用年份 | 正面、侧面与车尾 | 司机位及车门 | 仍缺的近景或版本 |
+| --- | --- | --- | --- | --- |
+| B9TL | 2020–2025 | 前左、右侧、广告车尾 | 下层朝前、中门及楼梯 | 右舵仪表正视、无广告车尾 |
+| A95 双门 | 2018 | 前右、左侧、尾部 | 司机位、仪表和门侧 | 首批小屏与门内连杆 |
+| A95 三门 | 2021 | 前右、左侧、尾部 | 司机位、第三门及后楼梯 | 第三门内侧升阶尺寸 |
+| A22 | 2018 | 前左、尾部 | 司机位、门区及通道 | 右侧整车与后期屏幕布局 |
+| Citaro | 2016–2026 | 前左、前右、尾部 | 司机位与前门 | SG1000G 具体批次的中门机构和车顶 |
+| K230UB | 2017–2025 | Euro IV 前左、右侧及训练车尾 | 仪表和后期 Euro V 门区 | 仪表批次、Euro IV 门内近景 |
+| B12 | 2024 | 前右、左侧、车顶及尾部 | 门区、驾驶屏、侧视屏 | 侧视屏实际视场与相机臂尺寸 |
+| N12 | 2024–2025 | 前左、右侧及展车尾部 | 量产司机位、门侧、通道及展车仪表 | 量产车尾与仪表近景 |
+| Prius | 2021 年款、2024-08-25 | 出租车前角、门侧和顶灯 | 同代私家车仪表、内镜与后排 | 出租车正尾、计价器和出租版开门内侧 |
+| E 200 | 2024-01-26 | 新加坡发布图的外观、门线及尾灯 | 仪表台、前排 | 当地 Avantgarde 右舵近景与门内板 |
+| 911 Carrera | 2025–2026 | 本地试驾和厂方外形、门线、尾部 | 厂方座舱和座椅 | 本地标准轮组实拍、右舵开门内侧 |
+| Jazz Crosstar | 2023、现售相册日期未标 | 现售外观与 X 版前后杠、侧裙 | X 版仪表、后排、门线 | 现售同配置右舵近景及门内板 |
 
 ## 尺寸与站台
 

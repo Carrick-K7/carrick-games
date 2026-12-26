@@ -7,6 +7,14 @@
 - [六种到站车身](../dist/validation/vehicles/weekday.webp)按各车型首次靠站留样。附近累计 63 班、8 种车型、63 个游戏车牌。[18 对前后车牌](../dist/validation/vehicles/plates.webp)为同一批停站车的补充近照，逐行从左到右读白底前牌、黄底后牌。对照渲染仅替换号码，每个前后牌均检测到至少 200 个像素变化。
 - [179B 区间车](../dist/validation/vehicles/coincident.json)另在 2027 年 1 月 11 日 17:06 复测 27231 站，全程与区间始发共用到站时刻，二车均停靠，中心最小相距 15.8 米。玩家选中其中一班，另一班仍在。离开再返回不能在同一站重复生成。
 
+## 合并路网与车辆后的复测
+
+2026 年 12 月 26 日以集成树 `09fafb2f` 配合车辆 `77c00757`，按同一车站、同一机位和同一游戏时间重录。MAN 的车尾号牌支架高于其他车型，近景镜头按各车实际牌架中心取景。固定街景机位和可见性门槛未改。
+
+- [到站与车辆](../dist/validation/vehicles/weekday-review/weekday.json) 18 班全部按序到站，偏差 −6.235 至 +6.750 秒。附近累计 63 个班次、63 块号牌及 8 种车型。25 和 100 毫秒步长下，闭门等待最长分别为 20.225 秒和 20.3 秒。25 毫秒步长复测 127,302 对近距离车身，未发现相交。
+- [软件渲染的可见车辆](../dist/validation/vehicles/weekday-review/visible.json) 9 次见 1 辆、5 次见 2 辆、4 次见 3 辆。停靠目标车最少贡献 36,144 像素。附近同时运行车辆的峰值仍为 10 辆，该时刻固定机位未见车辆。
+- 留存[六种到站车身](../dist/validation/vehicles/weekday-review/weekday.webp)、[36 个前后号牌近景](../dist/validation/vehicles/weekday-review/plates.webp)及[179B 区间班次](../dist/validation/vehicles/weekday-review/coincident.json)。无声录像保留在车辆工作树 `.ci/reality/resume-09faf/weekday/weekday.mp4`，704 × 396，每秒 4 帧，共 7,200 帧，1,800 秒。抽看 60 个半分钟间隔画面和到站原帧。SHA-256 为 `bfae99624956a750b14574be5f550b1aef2ecf164680be3bff92559b54aacc40`。
+
 ## 数据、边界与回放
 
 运行基于随包的 [新加坡底图、站序和调度依据](../DATA.md)、[SG Bus Data 首末班](https://data.busrouter.sg/v1/firstlast.min.json)与[179B 线路](https://travelguide.simplygo.com.sg/Bus/Info/179B)。上述 18 班中 12 班为时窗、6 班为班距推算，车型等级均为线路级。车型、过站秒数及车牌是模拟记录，不能据此推断现场配车、真实牌照或当天到站误差。画面采用游戏自身的 CPU 渲染器，未借用现实影像。没有据此评估手机帧率。
