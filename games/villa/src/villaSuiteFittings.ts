@@ -4,7 +4,8 @@ import { FittingSkin, cabinetPull, foldedLinen, formedTube, panel, piercedPanel,
 import { FittedCaseBuilder, fittedVeneer, hanger, hangingGarment, shoe, wovenCloth } from './villaCabinetDressings.js';
 
 import { reededGlass } from './villaBathDoors.js';
-import { mountedTowels } from './villaInteriorBath.js';
+import { bathLinen, bathMat, mountedTowels } from './villaInteriorBath.js';
+import { fitBasinTray, fitBathBridge, fitShowerHardware } from './villaSuiteBath.js';
 import { createVillaRoomMirror } from './villaInteriorMirror.js';
 import type { PutSurface } from './villaFurnitureForms.js';
 
@@ -113,15 +114,21 @@ export function createVillaSuiteFittings(parent: THREE.Object3D) {
       [.036, .038], [.044, .038], [.049, .023], [.047, -.015], [0, -.025]]), nickel, [0, 1.34, 0]);
     b.geometry(panel(1.416, 2.316, .11, .015, .0025), createVillaRoomMirror('dressing'), [0, 1.34, .019]);
   });
-  // A light, flush stone finish belongs only to the wet room, not the hall.
-  b.box(-8.5, 3.61, -4.5, 8.7, .018, 8.7, stone, 0);
+  // The room already has jointed mineral courses at storey level. The cabinet
+  // feet, receptor and bath bear directly on them, flush at both doorways.
+  const finishes = { oak, walnut, nickel, stone, cream };
+  const bathSheet = (reverse: boolean, w: number, d: number, h: number, x: number, y: number, z: number, yaw = 0) =>
+    bathLinen(put, reverse ? garments[1] : cloth, reverse ? cloth : garments[1], w, d, h, x, y, z, yaw);
   fixture('double-vanity', -8, -8.39, 4.4, .78, 0, () => {
     b.box(0, .063, 0, 4.17, .126, .62, walnut, .008);
     for (const x of [-2.139, 0, 2.139]) b.box(x, .455, 0, .042, .69, .71, walnut, .005);
     b.box(0, .452, -.335, 4.30, .682, .038, walnut, .005);
     b.box(0, .133, 0, 4.32, .042, .71, walnut, .005);
     const centres = [-1.04, 1.04];
-    b.geometry(piercedPanel(4.4, .78, .08, centres.map(x => [x, -.008, .029, .029])), cream, [0, .84, 0], [-Math.PI / 2, 0, 0]);
+    b.geometry(piercedPanel(4.4, .78, .08, centres.map(x => [x, -.008, .029, .029])), stone, [0, .84, 0], [-Math.PI / 2, 0, 0]);
+    // Two fine returns under the honed edge catch light from the basin side.
+    b.box(0, .793, .351, 4.35, .014, .042, nickel, .003);
+    b.box(0, .782, .347, 4.31, .011, .032, walnut, 0);
     for (const x of centres) {
       // Basin wall returns all the way to the waste: the top is not a flat plate under an open cone.
       b.geometry(vessel([[.024, 0, .024], [.16, 0, .115], [.22, .013, .16], [.271, .052, .194],
@@ -137,22 +144,16 @@ export function createVillaSuiteFittings(parent: THREE.Object3D) {
       b.geometry(cabinetPull(.105, .02, .006), nickel, [x + .028, 1.008, -.294], [0, 0, .33]);
       for (const y of [.306, .626]) {
         b.geometry(panel(2.05, .301, .016, .025, .003), oak, [x, y, .344]);
+        b.geometry(surround(1.989, .247, .024, [[0,0],[.003,.007],[.011,.009],[.015,.003],[.018,0]],3),
+          walnut, [x, y, .356]);
         b.geometry(cabinetPull(.37, .024, .0085), nickel, [x, y + .065, .356]);
       }
     }
     b.geometry(surround(4.1, 1.28, .084, [[0, -.023], [0, .014], [.005, .022], [.018, .028], [.032, .021],
       [.037, .012], [.035, -.020], [0, -.023]]), nickel, [0, 1.96, -.423]);
     b.geometry(panel(4.037, 1.217, .051, .016, .002), createVillaRoomMirror('ensuite'), [0, 1.96, -.415]);
-    // At either basin: a pumped dispenser on its weighted foot and a
-    // recessed oval soap dish. Their ledges actually sit on the stone.
-    b.geometry(vessel([[0,0],[.041,0,.036],[.051,.008,.043],[.049,.145,.041],[.043,.157,.037],
-      [.021,.165,.018],[.019,.180,.017]],14,.65),cream,[-.23,.88,-.09]);
-    b.geometry(formedTube([[0,0,0,.021],[0,.013,0,.021],[0,.016,0,.009],[0,.044,0,.010],
-      [0,.047,.014,.011],[0,.043,.053,.009]],9),nickel,[-.23,1.053,-.09]);
-    b.geometry(vessel([[0,0],[.126,0,.061],[.146,.013,.083],[.148,.029,.084],[.136,.030,.075],[.118,.014,.063],[0,.014]],18,.67),
-      cream,[.29,.88,.096]);
-    b.geometry(vessel([[0,0],[.067,.001,.035],[.075,.009,.040],[.070,.029,.037],[.053,.035,.028],[0,.036]],16,.71),stone,[.30,.895,.099]);
-    b.geometry(foldedLinen(.39,.29,.060),cloth,[1.76,.88,.062],[0,-.16,0]);
+    fitBasinTray(b, finishes);
+    bathSheet(false,.39,.29,.060,1.76,.88,.062,-.16);
     b.collide(0, 0, 0, 4.4, 1.04, .78);
   });
   fixture('ensuite-tub', -11.55, -6.65, 1.35, 2.45, 0, () => {
@@ -172,10 +173,13 @@ export function createVillaSuiteFittings(parent: THREE.Object3D) {
       [.397, 1.0, 0, .021], [.375, .992, 0, .021], [.365, .974, 0, .022], [.365, .954, 0, .022]], 16, .003), nickel);
     b.geometry(formedTube([[.610, .746, 0, .014], [.585, .746, 0, .015], [.570, .754, 0, .012],
       [.552, .792, 0, .009], [.540, .819, 0, .007]], 10), nickel);
+    fitBathBridge(b, finishes);
+    bathSheet(false, .356, .243, .058, -.35, .714, .5, .045);
+    bathMat(put, cloth, garments[1], 1.15, 0);
     b.collide(0, 0, 0, 1.35, .7, 2.45);
   });
   fixture('toilet', -11.4, -1.1, .7, 1.18, 0, () => {
-    b.geometry(vessel([[0, .002], [.20, .002, .204, 0, .075], [.214, .016, .228, 0, .075],
+    b.geometry(vessel([[0, 0], [.20, 0, .204, 0, .075], [.214, .016, .228, 0, .075],
       [.184, .110, .188, 0, .062], [.166, .189, .176, 0, .058], [.191, .254, .231, 0, .044],
       [.258, .312, .316, 0, .012], [.303, .40, .395, 0, -.025], [.315, .466, .412, 0, -.031],
       [.312, .482, .410, 0, -.031], [.261, .486, .324, 0, -.053], [.244, .473, .307, 0, -.054],
@@ -196,7 +200,7 @@ export function createVillaSuiteFittings(parent: THREE.Object3D) {
     // A pitched receiver falls to an open trench. The removable grate has actual slots.
     const tray = new FittingSkin(), rect = (w: number, d: number, y: number, z: number) =>
       [[-w, -d], [w, -d], [w, d], [-w, d]].map(([x, dz]) => tray.point(x, y, z + dz));
-    const base = rect(.90, .93, .002, 0), edge = rect(.90, .93, .080, 0), fall = rect(.331, .047, .072, .655), well = rect(.331, .047, .044, .655);
+    const base = rect(.90, .93, 0, 0), edge = rect(.90, .93, .080, 0), fall = rect(.331, .047, .072, .655), well = rect(.331, .047, .044, .655);
     tray.join(base, edge); tray.join(edge, fall); tray.join(fall, well); b.geometry(tray.geometry(), stone);
     b.box(0, .042, .655, .662, .004, .094, walnut, 0);
     b.geometry(piercedPanel(.657, .089, .007, Array.from({ length: 12 }, (_, i) => [-.282 + i * .051, 0, .009, .030])),
@@ -211,14 +215,17 @@ export function createVillaSuiteFittings(parent: THREE.Object3D) {
     b.geometry(vessel([[.146, 0], [.167, .002], [.170, .008], [.169, .018], [.157, .023], [.073, .028],
       [.025, .035], [0, .035]]), nickel, [0, 2.166, .350]);
     const plate = new THREE.Shape(); plate.absarc(0, 0, .149, 0, Math.PI * 2, false);
+    // Stagger the rings to avoid zero-area triangles along the aligned
+    // tangents of multiple apertures when the face reaches world scale.
     for (const [r, count] of [[0, 1], [.052, 6], [.096, 11], [.130, 16]]) for (let i = 0; i < count; i++) {
-      const a = i * 2 * Math.PI / count, hole = new THREE.Path(); hole.absarc(r * Math.cos(a), r * Math.sin(a), .0037, 0, Math.PI * 2, true); plate.holes.push(hole);
+      const a = (i + .23) * 2 * Math.PI / count, hole = new THREE.Path(); hole.absarc(r * Math.cos(a), r * Math.sin(a), .0037, 0, Math.PI * 2, true); plate.holes.push(hole);
     }
     b.geometry(new THREE.ExtrudeGeometry(plate, { depth: .003, bevelEnabled: false, curveSegments: 4 }), nickel, [0, 2.170, .350], [Math.PI / 2, 0, 0]);
     for (const y of [.74, 1.97]) b.beam([.67, y, .67], [.67, y, .886], .014, nickel, 10);
     b.cylinder(.67, 1.073, .843, .079, .072, .058, nickel, [Math.PI / 2, 0, 0], 18);
     b.beam([.67, 1.073, .815], [.60, .995, .790], .012, nickel, 10);
     for (const y of [.17, 1.98]) for (const x of [-.70, .72]) b.box(x, y, .883, .052, .087, .046, nickel, .004);
+    fitShowerHardware(b, finishes);
   });
   fixture('tub-rail',-11.51,-8.874,1.21,.14,0,()=>{
     mountedTowels(put,nickel,cloth,garments[1],0,1.32,0,1.12,.665,.82);
@@ -227,9 +234,10 @@ export function createVillaSuiteFittings(parent: THREE.Object3D) {
   fixture('towel-console', -8.3, -.6, 1.5, .5, Math.PI, () => {
     for (const x of [-.72, .72]) for (const z of [-.214, .214]) b.box(x, .361, z, .046, .722, .049, oak, .006);
     for (const y of [.144, .415, .721]) b.geometry(panel(1.5, .50, .033, .041, .005), oak, [0, y, 0], [-Math.PI / 2, 0, 0]);
-    for (const x of [-.34, .33]) for (let i = 0; i < 2; i++) b.geometry(foldedLinen(.59, .41, .065),
-      i ? cloth : garments[2], [x, .436 + i * .056, .004 * i]);
-    for (let i = 0; i < 3; i++) b.geometry(foldedLinen(.62 - .015 * i, .38, .073), cloth, [0, .742 + i * .063, .004 * i]);
+    for (const x of [-.34, .33]) for (let i = 0; i < 2; i++) {
+      bathSheet((x < 0) === (i === 1), .59 - .015 * i, .41, .056, x, .4355 + i * .056, .004 * i);
+    }
+    for (let i = 0; i < 3; i++) bathSheet(i === 1, .62 - .015 * i, .38, .063, 0, .7415 + i * .063, .004 * i);
     b.collide(0, 0, 0, 1.5, .75, .5);
   });
   b.finish();

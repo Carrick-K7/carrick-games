@@ -23,3 +23,13 @@
 - 窗面水滴和炉灰使用实时材质，路面积水复用庭院反射图，窗帘遮光按开合比例近似。短文和手部模型均为本项目原创。新汉字由原有授权字体重建子集。
 
 [回家路线实测](tests/villa-homecoming.local.ts)使用正式构建和真实键盘、触控事件，在场景间只定位步行者。配合[宠物](tests/villaCompanions.test.ts)、[茶杯与停车](tests/villaHomecoming.test.ts)、[灯光](tests/villaHouseLights.test.ts)、[炉火](tests/villaHearth.test.ts)和[天气](tests/villaWeather.test.ts)用例。执行时先构建，再从根目录运行 `node games/villa/tests/check-browser.mjs local`。
+
+## 1.31 私宅精装修
+
+- 站在住宅里按 **J**，或从 **P → 家居 → 布置房间** 进入。镜头移到附近的一处台面或画墙，人物留在原地。用上方列表跨房间选位置，可在同一处放几件物品。直接点选实物，或从左下角切到另一件。选择 **＋ 新增** 后再挑藏品。
+- 台面有花器、盆栽、相框、雕塑，墙面有四幅原创版画。拖动后松手，方向键每次微调 1 厘米，按住 Shift 改为 5 厘米。**Q** 和 **E** 各转 15°，**Delete** 收回，**Ctrl / ⌘ + Z** 撤销。触屏可直接拖动和点底栏。边缘与相邻藏品都留有余量，支承面太小会提示换个位置。
+- 按 **完成** 写入本设备的 `carrick:villa:collection:v1`。**Esc**、**取消** 和离开页面时放弃当前草稿，不影响上次保存。读档时按顺序剔除越界、相交或无法识别的物件。用户清空后不重新填满。
+- 共 12 处台面、5 段墙、13 件原作。模型、版画、动物肖像及花亭风景由本项目代码绘制。按型号共享网格和图片。用[独立版采集工具](assets-sources/INTERIORS.md)更新五面镜子的室内底图，主卧及两处卫浴在镜框内叠加可移动物件的倒影。计算随视角改变，不重画整间房。镜中固定房间是按四个照明状态采集的有限分辨率图像，近看会比实物柔和。屏幕反光采样实际显示内容，按材质、距离和角度估算。
+- 木作、金属、床单、床尾毯、卫浴和露台按材质区分光泽与纹理。茶具离开支承面时接触影会减淡。保留门和通道尺寸、窗帘、收纳交互和原有镜面测绘记录。
+
+[台面和墙体射线及存档](tests/villaDecor.test.ts)、[藏品建模](tests/villaDecorArt.test.ts)、[主客卧](tests/villaBedTailoring.test.ts)、[浴室](tests/villaSuiteFinishes.test.ts)和[家具](tests/villaFurnitureFinish.test.ts)检查几何与材质。[实景操作](tests/villa-decor.local.ts)覆盖全部位置、触屏、键盘、撤销、取消和新页面重读。

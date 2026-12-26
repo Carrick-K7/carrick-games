@@ -83,6 +83,8 @@ import {
 } from './villaWorld.js';
 
 import { type VillaCurtains, hangVillaCurtains } from './villaCurtains.js';
+import { createVillaDecorScene } from './villaDecorScene.js';
+import type { VillaDecor } from './villaDecor.js';
 import { type CarriedTea, buildCarriedTea } from './villaPocketTea.js';
 import { createVillaWeather } from './villaWeather.js';
 import { bindVillaHearthReflection } from './villaHearth.js';
@@ -92,6 +94,7 @@ export type VillaSceneState = VillaFurnishingState & VillaActivityState & {
   elevator: VillaElevatorState; driving: VillaDrivingState; scooter: VillaScooterState; race: VillaRaceState;
   /** Optional only for old scene snapshots; each model supplies its own spawn. */
   pickup?: VillaPickupState; suv?: VillaSuvState;roadster?:VillaDrivingState;cabriolet?:VillaDrivingState;
+  decor?:VillaDecor;
   curtains?: VillaCurtains; carriedTea?: CarriedTea;
   home?: VillaHomeState; outdoor?: VillaOutdoorState; feeders?: VillaPetFeeders;
   flight?:VillaFlightState; jet?:VillaFlightState; jetVisit?:Pick<VillaJetVisit,'phase'|'door'>;
@@ -109,7 +112,7 @@ export function villaSceneInputKey(state: VillaSceneState): string {
   // obey the same bounded animation cadence as wardrobes and vehicles.
   const doors = `${!!state.bathDoors?.west},${!!state.bathDoors?.east}`;
   const grills = (state.grillLids ?? [false, false, false]).map(Number).join(',');
-  return `${state.grandJetVisit?.suite?.revision??0}/${state.jetVisit?.phase??'outside'}/${state.jet?.autopilot??false}/${state.jet?.phase??'parked'}/${state.grandJetVisit?.phase??'outside'}/${state.grandJet?.autopilot??false}/${state.grandJet?.phase??'parked'}/${state.flight?.autopilot??false}/${state.flight?.phase??'parked'}/${state.badminton?.phase??'idle'}/${state.teaRoom?.leaf??''}/${state.teaRoom?.phase??'idle'}/${state.evening}/${state.gaming}/${state.fireplace}/${state.carDoorOpen}/${!!state.pickupDoorOpen}/${!!state.suvDoorOpen}/${!!state.roadsterDoorOpen}/${!!state.cabrioletDoorOpen}/${state.seated}/${state.screenSource}/${state.displayLights}/${state.elevator.phase}/${state.elevator.target}/${state.snookerActive}/${!!state.faucetOn}/${state.pets?.feedSequence ?? 0}/${state.feeders?.ledgerRevision??0}/${state.teaUntil ?? 0}/${state.home?.revision ?? 0}/${state.tea?.phase ?? 'idle'}/${wardrobes}/${state.snooker.aimAssist !== false}/${state.aquariumOn !== false}/${camping}/${doors}/${grills}/${state.carriedTea?.source??""}/${state.carriedTea?.cupsLeft??0}/${state.curtains ? Object.values(state.curtains.closed).join() : ""}`;
+  return `${state.grandJetVisit?.suite?.revision??0}/${state.jetVisit?.phase??'outside'}/${state.jet?.autopilot??false}/${state.jet?.phase??'parked'}/${state.grandJetVisit?.phase??'outside'}/${state.grandJet?.autopilot??false}/${state.grandJet?.phase??'parked'}/${state.flight?.autopilot??false}/${state.flight?.phase??'parked'}/${state.badminton?.phase??'idle'}/${state.teaRoom?.leaf??''}/${state.teaRoom?.phase??'idle'}/${state.evening}/${state.gaming}/${state.fireplace}/${state.carDoorOpen}/${!!state.pickupDoorOpen}/${!!state.suvDoorOpen}/${!!state.roadsterDoorOpen}/${!!state.cabrioletDoorOpen}/${state.seated}/${state.screenSource}/${state.displayLights}/${state.elevator.phase}/${state.elevator.target}/${state.snookerActive}/${!!state.faucetOn}/${state.pets?.feedSequence ?? 0}/${state.feeders?.ledgerRevision??0}/${state.teaUntil ?? 0}/${state.home?.revision ?? 0}/${state.tea?.phase ?? 'idle'}/${wardrobes}/${state.snooker.aimAssist !== false}/${state.aquariumOn !== false}/${camping}/${doors}/${grills}/${state.decor?.revision??0}/${state.carriedTea?.source??""}/${state.carriedTea?.cupsLeft??0}/${state.curtains ? Object.values(state.curtains.closed).join() : ""}`;
 }
 
 export const VILLA_SECURITY_FEED_SIZE = { width: 384, height: 216, intervalMs: 500 } as const;
@@ -240,6 +243,7 @@ export class VillaScene {
   readonly petObstacles: VillaCollider[];
   readonly lowSpec: boolean;
   private readonly scene = new THREE.Scene();
+  private readonly collection?:ReturnType<typeof createVillaDecorScene>;
   private readonly linen?: ReturnType<typeof hangVillaCurtains>;
   private readonly handTea?: ReturnType<typeof buildCarriedTea>;
   private readonly weather?: ReturnType<typeof createVillaWeather>;
@@ -518,6 +522,7 @@ export class VillaScene {
     this.weather=createVillaWeather(this.scene,this.lowSpec);
     bindVillaHearthReflection(this.scene);
     this.staticView.sealEstateFinishes();
+    this.collection=createVillaDecorScene(this.scene,this.surveyedSun.wireReceiver);
     this.linen=hangVillaCurtains(this.scene);
     this.handTea=buildCarriedTea(this.scene);
     // Room names belong to the optional floor plan/HUD, never pasted onto the house.
@@ -737,6 +742,7 @@ export class VillaScene {
     }
     this.retreat?.update(time,home,eye);
     if(state.badminton)this.badmintonHall?.update(state.badminton,this.primaryView,this.primaryView.yaw);
+    if(this.collection?.(state.decor,eye))this.renderer.shadowMap.needsUpdate=true;
     this.linen?.(state.curtains);
     this.homeModel.update(time, home, eye);
     this.weather?.update(time, home);
@@ -915,7 +921,7 @@ export class VillaScene {
     camera.position.set(view.x, view.y + (view.eyeHeight ?? EYE_HEIGHT), view.z);
     camera.rotation.set(view.pitch, view.yaw, view.roll ?? 0, 'YXZ');
     this.prepareVisuals(time, state, camera.position);
-    this.handTea?.(state.carriedTea,camera,time);
+    this.handTea?.(state.decor?.edit?undefined:state.carriedTea,camera,time);
     try { this.drawWorld(camera); }
     finally { this.handTea?.(undefined,camera,time); }
     if (defer) {
