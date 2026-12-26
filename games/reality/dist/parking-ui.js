@@ -1,3 +1,4 @@
+import {referenceFor} from './parking-guide.js'
 import {parkingBeacon,lots,assess,slot,pose,bayWidth,bayLength} from './parking.js'
 const $=id=>document.getElementById(id)
 const distance=d=>d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km'
@@ -25,6 +26,9 @@ const css=`
 #lots .buttons{grid-template-columns:1fr 1fr}#lots #parkNow{background:#cafa72;color:#112416;font-weight:700}
 #lots #parkNow:hover{background:#dbff99}#lots button:disabled{opacity:.45;cursor:default}
 #lots #lotGuide{font-size:14px;line-height:1.7;margin:18px 0;color:#d9e7ee}
+#lots .location{margin:-6px 0 16px;padding:10px 12px;border:1px solid #84bfd22b;border-radius:12px;background:#0b1922;font-size:13px;line-height:1.5}
+#lots .location summary{cursor:pointer;color:#cee6ed}
+#lots .location div{margin:7px 0 2px;color:#a7c3ce;white-space:pre-line;overflow-wrap:anywhere}
 #lots .sub{margin:14px 0 0;text-align:center;font-size:12px}
 #parkHint{position:fixed;z-index:5;top:clamp(76px,12vh,122px);left:50%;transform:translateX(-50%);color:white;box-shadow:0 10px 28px #06182240;background:#081923ec;gap:12px;font-size:14px;text-align:left;padding:9px 16px;max-width:94vw;width:max-content;pointer-events:auto;border:1px solid #d4f6ff29}
 #parkHint strong{color:#cbf875;display:block;font-size:15px;margin-bottom:4px}#parkHint small{color:#d8e9ed;font-size:13px}
@@ -54,7 +58,7 @@ export function mountParking(city,api){
  const style=document.createElement('style');style.textContent=css;document.head.append(style)
  const dlg=document.createElement('dialog'),hint=document.createElement('button')
  dlg.id='lots';dlg.setAttribute('aria-label','停车场')
- dlg.innerHTML='<div class="topLine"><i>P</i><b>停车场</b><button id="lotsClose" aria-label="关闭停车场">×</button></div><label for="lotList">选择停车场 · 按直线距离排列</label><select id="lotList"></select><label id="bayLabel">选择车位</label><div id="bays" role="group" aria-labelledby="bayLabel"></div><div class="bearing" role="group" aria-label="入位方向"><button id="reverseIn" aria-pressed="true">倒车入位</button><button id="frontIn" aria-pressed="false">车头入位</button></div><div id="lotGuide"></div><div class="buttons"><button id="parkManual">手动泊车</button><button id="parkNow">一键停放</button></div><div class="sub">模拟地面车位 · 仅限小客车与空载出租车</div>'
+ dlg.innerHTML='<div class="topLine"><i>P</i><b>停车场</b><button id="lotsClose" aria-label="关闭停车场">×</button></div><label for="lotList">选择停车场 · 按直线距离排列</label><select id="lotList"></select><details class="location"><summary id="lotSummary"></summary><div id="lotInfo"></div></details><label id="bayLabel">选择车位</label><div id="bays" role="group" aria-labelledby="bayLabel"></div><div class="bearing" role="group" aria-label="入位方向"><button id="reverseIn" aria-pressed="true">倒车入位</button><button id="frontIn" aria-pressed="false">车头入位</button></div><div id="lotGuide"></div><div class="buttons"><button id="parkManual">手动泊车</button><button id="parkNow">一键停放</button></div><div class="sub">模拟地面车位 · 仅限小客车与空载出租车</div>'
  hint.id='parkHint';hint.hidden=true
  hint.innerHTML='<canvas width="188" height="210" aria-label="泊车俯视图"></canvas><span><strong></strong><small></small></span>'
  document.body.append(dlg,hint)
@@ -65,7 +69,10 @@ export function mountParking(city,api){
   chosen=n
   const blocked=api.blocked()
   $('parkNow').disabled=$('parkManual').disabled=!!blocked
-  const lot=selected()
+  const lot=selected(),ref=referenceFor(lot)
+  $('lotSummary').textContent=(lot.level||'模拟地面场')+' · '+(ref.height?'限高 '+ref.height+' 米':'现实净高待核')+'　查看依据'
+  const gap=!lot.level&&ref.gap!=null?'与地图参照点相距约 '+ref.gap+' 米。':''
+  $('lotInfo').textContent=[ref.name+'　'+ref.reviewed,ref.entry,ref.rule,gap+'游戏车位和通行均为模拟，不代表实际空位。'].join('\n')
   $('reverseIn').setAttribute('aria-pressed',!noseIn)
   $('frontIn').setAttribute('aria-pressed',noseIn)
   guide.textContent=blocked||'手动泊车从车位前开始。'+(noseIn?'按 W 前进':'降至 R 挡，按 W 倒车')+'，按 S 制动。四角入线并停稳后自动驻车。'

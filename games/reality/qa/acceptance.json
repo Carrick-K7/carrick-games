@@ -536,6 +536,12 @@
    "grade": "模拟",
    "item": "克莱门蒂路工作日 30 分钟，含车牌图和车身可见性检查。",
    "url": "qa/vehicles-weekday.md"
+  },
+  "parkingReview": {
+   "date": "2026-12-26",
+   "grade": "已核",
+   "item": "两城 17 个停车场的入口、通道、净高和收费资料边界，2.8.0 存档对照",
+   "url": "qa/parking.md"
   }
  },
  "items": {
@@ -940,6 +946,12 @@
    "node check-sg-services.mjs",
    "visibleDec",
    "rosterDec"
+  ],
+  "101": [
+   "通过",
+   "新加坡 10 场逐场对照入口、支路和运营方资料，坂田 7 场核对候选设施。无法确认处保留模拟提示。2.8.0 原 51 个车位与 204 个姿态完全相同，270 次泊车、120 组恢复、390 像素双城面板通过。",
+   "node check-parking-guide.mjs && node check-parking.mjs && node check-resume.mjs • tests/sg-garages.spec.ts",
+   "parkingReview"
   ],
   "102": [
    "通过",

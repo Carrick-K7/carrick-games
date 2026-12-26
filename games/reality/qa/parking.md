@@ -1,0 +1,39 @@
+# 两城停车点复查
+
+2026-12-26。K 面板里的「查看依据」区分现实参照和模拟车位。原 17 处练习场保留原编号、方向、楼层、泊位和起步点。参照点有的位于入口，有的取停车轮廓或通道路口，距离仅作定位参考。没有净高信息时不拿旁边的高架桥限高代替。无实时空位、收费或门禁服务。
+
+## 新加坡
+
+[停车参照点和逐点编号](../dist/parking-guide.js)来自 © OpenStreetMap contributors，沿用 [ODbL 1.0](https://www.openstreetmap.org/copyright)。2026-12-16 Geofabrik 快照见[道路说明](roads-sources.md)。n 为节点，w 为道路或轮廓。坐标采用游戏米制坐标系，双出入口依单向线区分。地面通道宽度、闸机位置、坡度、具体车位和室内走线为游戏模拟。
+
+| 场 | 入口和限制证据 | 仍需核实 |
+| --- | --- | --- |
+| NUS | 大学城西侧 n10657616855 连 w1145117020。[校方访客说明](https://uci.nus.edu.sg/campus-life/campus-services/transportation/parking-information-for-visitors/)区分 Stephen Riady Centre 的学期、假期时窗 | 该入口归属、层号与净高 |
+| NTU | w1148733061 与 w1148733062，露天停车和双向车道。[南大说明](https://www.ntu.edu.sg/about-us/visiting-ntu/carpark-information)区分用户身份和车场 | 此处具体分区、收费表与入口限高 |
+| SEN | 英比奥路旁 n5134024634 有闸杆。[圣淘沙入岛及停车](https://www.sentosa.com.sg/getting-to-sentosa/)另列停车收费 | 闸杆所属场、实际入口与净高 |
+| BAY | w1121873001 露天场，w765316018 接 w643880317，退出走 w750445385。[花园到达指南](https://www.gardensbythebay.com.sg/en/plan-your-visit/getting-here.html)指向 Marina Boulevard。地图标明收费和开放时间 | 入口净高及分时收费，园方 172 小车位与地图 181 容量口径不同 |
+| ECP | w172471263 内有单向通道，[公园局](https://www.nparks.gov.sg/visit/parks/park-detail/east-coast-park)列 C2 小车位、无障碍和充电设施 | 现场闸机、费率和限高 |
+| ORC | n6364137832 和 n6364137829 是两个车库口。[ION 到达说明](https://www.ionorchard.com/en/visitor-information.html)按周内、周末分时计费 | 两口确切归属、净高，不能用二层落客区替代 |
+| PGL | w701921366→w706826007 进，w710272276→w710272274 出。[商场](https://www.waterwaypoint.com.sg/visit)列费率。[临时调整](https://www.waterwaypoint.com.sg/whats-on/blog/relocation-of-pick-up-drop-off-point--pudo-)延至 2026 年 6 月的说法不作当前事实 | 地下层位和闸机限高 |
+| WDL | Woodlands Square 旁 w840001096 连 n7838484042。[Causeway Point](https://www.causewaypoint.com.sg/visit)周一至五小车首小时 S$1.40 | 地下入口不能据此认作该商场入口，未核净高 |
+| SIN | n5227343920 连 w651135609，单向。[机场收费](https://www.changiairport.com/en/at-changi/facilities-and-services-directory/airport-parking.html)列 T2 每 15 分钟 S$0.65。[2021 限高照片第 10 处](https://www.changiairport.com/content/dam/cacorp/documents/engineeringanddevelopment/2024/Road-Information-on-Height-Limit-across-Changi-Airport-01032021.pdf#page=18)为 2A 入口 1.9 米 | 此口对应楼栋和最新限高，邻近下穿道 2.1 米不适用 |
+| BNL | n6925704975、n10826701122 地下出入口。[裕廊坊](https://www.lprivileges.com/malls/jurong-point)列 7 月 1 日起的新收费 | 车库具体分区、净高及层号 |
+| W57 | w154430278 标注 892C MSCP。[建屋局](https://data.gov.sg/datasets/d_23f946fa557947f93a8043bbef41dd09/view)的 W57 对应 Woodlands Drive 50。SVY21 东 23118.191、北 46497.6326，转 WGS84 约 103.789451° E / 1.436782° N，落入该轮廓。10 个停车平台，限高 2.15 米，全天短停，夜停开放，无免费时段 | 南侧出入口和内部层间连接为推算 |
+
+HDB Carpark Information CSV 摘要为 `bf97adce032ed616a14b6c5d1e9b1672e18c93963fdeed730fd1e5846a7a165a`，按 [Singapore Open Data Licence](https://data.gov.sg/open-data-licence) 引用。游戏内不分发原表。
+
+## 深圳坂田
+
+下列线索只用来辨别候选设施。没有搬用商业地图几何、图片、商家电话或第三方数据库。七处均缺少可用于具体车位的可靠进出通道、净高与最新经营资料，保留模拟位置，未将小区和园区设为公共穿行通道。
+
+| 场 | 候选 | 结论 |
+| --- | --- | --- |
+| VAN | [商场活动交通提示](https://www.sohu.com/a/944979389_121124529)，东坡路商场地下场 | 活动已结束，不沿用免费时长 |
+| CLD | [园内商户](https://wybgs.com/space/office_service_details/id/75153.html)提及一期地下场 | 商户标价没有经营方复核 |
+| YMG | [杨美片区](https://jt.dushiquan.net/shenzhen/station_3900/zb/16.html)和[扬马小区出口](https://sz.dushiquan.net/poi/10638/) | 出口线索无法确认访客入口 |
+| HUA | [坂田基地 B 区](https://ditu.amap.com/place/B0IA77DPP8)立体停车楼出入口 | 访客权限未核实 |
+| XUE | [呈祥花园一期](https://ditu.amap.com/place/B0IG7SQ5TF)地面场，宝吉路东 | 不推定住户场对外开放 |
+| GYY | [光雅园周边](https://jt.dushiquan.net/shenzhen/station_3989/zb/16.html)，五和南路产业园 | 准入和费率未知 |
+| THS | [吉华路天虹](https://www.icauto.com.cn/tcw/117486.html)，资料提到 B2 | 具体进场层和经营规则待核 |
+
+用 `node check-parking-guide.mjs` 比较 2.8.0（a523a93c）的 204 个车位姿态。用 `node check-parking.mjs` 和 `node check-resume.mjs` 分别复核两城手动泊车和跨图续玩。
