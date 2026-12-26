@@ -7,7 +7,7 @@ import {apronGap,shelters} from './sg-kerbs.js'
 import {prepareBusway,coachPath,shoulderProfile,widening} from './sg-busway.js'
 import {oneDirection,slipApproach,arrows as turnMasks} from './sg-rights.js'
 import {prepareMarkings,nearbySymbol,alignedStation,paintSymbol,laneSymbols,busGuide,markedAt,streetPaint} from './sg-markings.js'
-import {db,nearRoad,inBlock,nearby} from './sg-net.js'
+import {db,nearRoad,inBlock,nearby,junctionKey} from './sg-net.js'
 import {face,box,pole,wall,plane,local,patch,WHITE,PI,C,S,clamp} from './geo.js'
 import {surface,LIT,materials} from './render.js'
 import {rect,txt,mats} from './paint.js'
@@ -27,6 +27,7 @@ const pioneerIn=11955,pioneerApproach=14190,pioneerSlip=14266,pioneerOut=105688
 export function prepareRoad(){
  prepareBusway()
  prepareMarkings()
+ prepareMerges()
  const seen=new Map()
  for(const w of db.roads){
   const t=w.sg||[]
@@ -128,6 +129,57 @@ function crossingWidth(con,id){
  let r=0
  for(let i of con)if(i!==id)r=max(r,db.roads[i][1]*.05)
  return r
+}
+// With just two same-name ways at a node, losing the third lane is
+// a merge. The game steers lanes 1 and 2 into lane 1. Ease the remaining
+// divider to the new two-lane centre and continue the verge as a shoulder.
+// This cannot confer an extra lane or widen the route acceptance tests.
+const mergeTapers=new WeakMap()
+const ease=t=>t*t*(3-2*t)
+export const mergeTaper=s=>mergeTapers.get(s)
+function prepareMerges(){
+ for(const a of db.roads){
+  if(a[0]<2||a[0]>4||a[3]!==1||a[2]!==3||a[1]!==98||!a[4]||a[7]<36||
+   a.deck||a.sg?.[1]||a.sg?.[3]||a.sg?.[20]||a.sg?.[24]==='no')continue
+  const key=junctionKey(a,a[5].length-2),joint=db.joints.get(key)
+  if(joint?.length!==2)continue
+  const b=db.roads[joint.find(id=>id!==a[8])]
+  if(!b||junctionKey(b,0)!==key||b[0]!==a[0]||b[4]!==a[4]||b[3]!==1||b[2]!==2||
+   b[1]!==65||b.deck||b.sg?.[3]||b.sg?.[20]||b.sg?.[24]==='no')continue
+  const [x,z]=b[5]
+  let inSeg,outSeg,branch=false
+  nearby(x,z,o=>{
+   for(const s of o.r){
+    if(s[0]===a[8]&&s[8]+s[5]>a[7]-.001)inSeg=s
+    if(s[0]===b[8]&&!s[8])outSeg=s
+    // The compact joint list omits service and parking entrances.
+    if(s[0]!==a[8]&&s[0]!==b[8]&&db.roads[s[0]][0]===6&&
+     (hypot(x-s[1],z-s[2])<.01||hypot(x-s[1]-s[3]*s[5],z-s[2]-s[4]*s[5])<.01))branch=true
+   }
+  })
+  if(branch||!inSeg||!outSeg||inSeg[5]<28||outSeg[5]<28||
+   [inSeg,outSeg].some(s=>shoulderProfile(s,1)||shoulderProfile(s,-1)))continue
+  const u=outSeg[3],v=outSeg[4],dot=inSeg[3]*u+inSeg[4]*v
+  if(dot<.988)continue
+  // Exclude arrows and local access markings at the taper itself.
+  if([a,b].some(w=>w.marks?.some((k,i)=>i%3===1&&
+    (w===a?w[7]-k*.1:k*.1)<25)))continue
+  const bend=(inSeg[3]*v-inSeg[4]*u)/(1+dot)
+  const n=Math.ceil(outSeg[5]/2),step=outSeg[5]/n
+  const offsets=Array.from({length:n+1},(_,j)=>1.65*ease(max(0,1-j*step/24)))
+  const paved=edgeIndex({x,z})
+  let blocked=false
+  for(let d=0;d<=24&&!blocked;d+=.5)for(const side of [-1,1]){
+   const r=side*(3.25+1.65*ease(1-d/24))
+   const X=x+u*d-v*r,Z=z+v*d+u*r
+   if(paved(b[8],X,0,Z,.14,0,[a[8]])||inBlock(X,Z)||coachPath(X,Z,.42)||terminalCrossing(X,Z,.48)){
+    blocked=true;break
+   }
+  }
+  if(blocked)continue
+  mergeTapers.set(inSeg,{to:b[8],bend:-bend})
+  mergeTapers.set(outSeg,{from:a[8],bend,1:{d:1,offsets,step},'-1':{d:-1,offsets,step}})
+ }
 }
 // A short-lived spatial index of neighboring paved ribbons. Entire ramps may
 // share pavement for tens of metres before their mapped centerlines separate.
@@ -242,11 +294,12 @@ export function roadStrip(s,detail,signs,tree,overlaps){
  const bore=way.tunnel&&min(sy,ey)<0
  if(!detail&&kind>4&&!bore)return
  const w=width*.05,h=.038+(7-kind)*.002,ped=kind===7,bridge=sy+ey>.07,lane=2*w/n
- const end=start+len,total=way[7],H=atan2(u,-v)
+ const end=start+len,total=way[7],H=atan2(u,-v),merge=mergeTaper(s)
+ const first=merge?.from!=null?merge.bend:m0,last=merge?.to!=null?merge.bend:m1
  let profile
  function p(a,r,y,edge=true){
   if(profile&&edge)r+=widening(profile,a)
-  const bend=a<=0?m0:a>=len?m1:(m0*(len-a)+m1*a)/len
+  const bend=a<=0?first:a>=len?last:(first*(len-a)+last*a)/len
   const f=a+clamp(r*bend,-len*.48,len*.48)
   return [x+u*f-v*r,y+sy+(ey-sy)*clamp(a/len,0,1),z+v*f+u*r]
  }
@@ -285,7 +338,7 @@ export function roadStrip(s,detail,signs,tree,overlaps){
   })
  }
  const from=joint(x,z),to=joint(x+u*len,z+v*len)
- const continuation=bridge&&(from||to)?[...(from||[]),...(to||[])].filter(j=>{
+ const continuation=merge?[merge.to??merge.from]:bridge&&(from||to)?[...(from||[]),...(to||[])].filter(j=>{
   const next=db.roads[j]
   return next!==way&&next[3]&2&&next[4]===name&&next[1]===width&&
    next.deck?.some(p=>p[3]*u+p[4]*v>.95&&min(hypot(p[1]-x,p[2]-z),hypot(p[1]-x-u*len,p[2]-z-v*len))<16)
@@ -334,7 +387,7 @@ export function roadStrip(s,detail,signs,tree,overlaps){
    if(kind<6&&t[24]!=='no')edge(r-d*.2,.067,kind<3||flags&8?line:yellow)
    continue
   }
-  profile=shoulderProfile(s,d)
+  profile=merge?.[d]||shoulderProfile(s,d)
   if(profile){
    const pt=(t,outer)=>{
     const q=outer?r+widening(profile,t):r-d*.025
@@ -448,7 +501,16 @@ export function roadStrip(s,detail,signs,tree,overlaps){
    for(let k=Math.ceil((start-3)/6)*6-start;k<stopMark;k+=6){
     const lo=max(startMark,k),hi=min(stopMark,k+2.95)
     if(hi<=lo)continue
-    if(id===pioneerIn||id===pioneerOut){
+    if(merge?.to!=null){
+     // The right two lanes merge. Do not draw a third lane into the
+     // taper, or use the edge stripe as a spurious second divider.
+     if(i===2)strip(r-.064,r+.064,lo,min(hi,len-21),h+.012,line)
+     else{
+      const centre=t=>r*ease(clamp((len-t)/24,0,1))
+      const pt=(t,d)=>p(t,centre(t)+d*.064,h+.012)
+      face(pt(lo,-1),pt(lo,1),pt(hi,1),pt(hi,-1),line)
+     }
+    }else if(id===pioneerIn||id===pioneerOut){
      // At the station the left lane branches. The original divider
      // bends right to separate the two northbound lanes and bends
      // back to the centre once the southbound slip road has split.
