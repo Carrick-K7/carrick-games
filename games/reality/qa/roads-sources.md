@@ -323,3 +323,16 @@ python3 -B qa/roads-signs.py "$work"
 cmp "$work/roads-motorway-nodes.json.gz" qa/roads-motorway-nodes.json.gz
 node check-road-exit-lanes.mjs
 ```
+
+## 错过出口的逐车道绕行
+
+- [行驶记录](roads-detours.json.gz)覆盖上节 2,892 次错误选道。始终锁定原车道及目标分岔，不将相邻车道、邻近道路或其他楼层当作目标。不限定最大搜索里程，也不对同路重复请求排除合法的绕回。2,884 次沿现有路网回到指定分支，导航中心轨迹长约 529.886 至 16,747.669 米。[逐段复核](../check-road-detours.mjs)对 516,555 个路段转换独立重放门禁、禁转历史、车道和实际车道偏移后的距离。这里是导航轨迹里程，不等同于人工操驾的实测里程。
+- BKE 10B 的 29973 由右侧两个车道进入 3775 后，不能绕回 7936。小客车与出租车受兀兰边检限制，巴士不能沿受限后段通行。三类车辆共六次，不穿越国界求捷径。
+- PIE 18 的 63263 由左一车道驶入 8272，沿 81962、8282、108241、8276 去 Onraet Road。小客车和出租车不能使用 152402 巴士捷径，尽头也未标出可自动掉头的连接。两次保留无直接回路。从 108241 反向车道另行启程可经 8295 回到公共道路，未把手动调头计作导航动作。
+- runs 按 OSM 节点、车型位、进口方向索引、当前车道、目标方向索引、路径索引、里程毫米记录。相邻分流没有出口编号时节点为零。路径索引 −1 表示无回路，须检查门禁或到达尽头的全部分支。routes 复用首段后的行程，每项为方向索引乘 16 加车道号。记录沿用 ODbL 1.0 及 Singapore Open Data Licence 署名。
+
+```sh
+node qa/roads-detours.mjs "$work"
+cmp "$work/roads-detours.json.gz" qa/roads-detours.json.gz
+node check-road-detours.mjs
+```
