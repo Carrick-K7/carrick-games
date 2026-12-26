@@ -1,4 +1,5 @@
 import type { Simulation } from './simulation.ts'
+import { EconomyPanel } from './economyPanel.ts'
 import { socialPage } from './social.ts'
 import { LifePanel, schoolName, student } from './lifePanel.ts'
 import { breakfastBoard, previewDeparture } from './breakfastBoard.ts'
@@ -34,8 +35,9 @@ const tabs = [
   '循环供给',
   '生活手记',
   '家庭人生',
+  '城市经济',
 ]
-const symbols = ['chart', 'people', 'build', 'car', 'train', 'layers', 'sun', 'pin', 'time', 'grow', 'heart', 'family']
+const symbols = ['chart', 'people', 'build', 'car', 'train', 'layers', 'sun', 'pin', 'time', 'grow', 'heart', 'family', 'chart']
 const header = [
   '',
   '姓名|身份|住所|当前活动|目的地',
@@ -252,7 +254,7 @@ function overview(w: Simulation) {
     .replace('id="atlasLocator"', 'style="display:none"')
   return (
     '<div class="bRoutes">' +
-    [8, 9, 10, 11].map((i) => btn('tab' + i, icon(symbols[i], 16) + tabs[i])).join('') +
+    [8, 9, 10, 11, 12].map((i) => btn('tab' + i, icon(symbols[i], 16) + tabs[i])).join('') +
     '</div>' +
     '<div class="bStats">' +
     metric('tab1', '常住居民', fmt(w.people.length), live + ' 人在途', 'people') +
@@ -381,7 +383,8 @@ export class Board {
   tab = 0
   resident?: number
   private life = new LifePanel()
-  private lifeMarkup = ''
+  private econ = new EconomyPanel()
+  private panelMarkup = ''
   page = 0
   group = ''
   term = ''
@@ -431,6 +434,13 @@ export class Board {
     }
     if (cmd === 'life-open' || cmd === 'life-journal') {
       this.show(cmd === 'life-open' ? 11 : 10)
+      return
+    }
+    if (cmd.startsWith('eco-')) {
+      if (this.tab !== 12) return
+      const target = this.econ.action(w, cmd, this.standby ? undefined : this.saveChanges)
+      this.draw()
+      if (target === 'top') this.el.querySelector('.bScroll')!.scrollTop = 0
       return
     }
     if (cmd.startsWith('life-')) {
@@ -490,8 +500,9 @@ export class Board {
     this.el.hidden = false
     this.group = this.term = ''
     this.tab = tab
-    this.lifeMarkup = ''
+    this.panelMarkup = ''
     if (tab === 11) this.life.show(this.getWorld(), this.resident)
+    if (tab === 12) this.econ.show(this.getWorld(), this.resident)
     this.page = 0
     const list = tab > 0 && tab < 6
     this.el.innerHTML =
@@ -529,6 +540,7 @@ export class Board {
   }
   tick(now: number) {
     if (this.open && now - this.last > 1250 && !this.el.querySelector('button:active')) {
+      if (this.tab === 12 && this.el.querySelector('input:focus,textarea:focus,select:focus,[contenteditable]:focus')) return
       this.draw()
       this.last = now
     }
@@ -545,12 +557,18 @@ export class Board {
       clock(w.minutes)
     let html = ''
     if (tab === 0) html = overview(w)
-    else if (tab === 11) {
-      html = this.life.render(w, this.standby || !this.saveChanges)
-      this.resident = this.life.id
+    else if (tab === 11 || tab === 12) {
+      if (tab === 12) {
+        html = this.econ.render(w, this.standby || !this.saveChanges)
+        this.resident = this.econ.id
+      }
+      else {
+        html = this.life.render(w, this.standby || !this.saveChanges)
+        this.resident = this.life.id
+      }
       // Keep keyboard focus and the housing list intact while the board clock ticks.
-      if (this.lifeMarkup === html) return
-      this.lifeMarkup = html
+      if (this.panelMarkup === html) return
+      this.panelMarkup = html
     }
     else if (tab === 10) html = socialPage(w, this.resident)
     else if (tab === 9) html = balance(w)

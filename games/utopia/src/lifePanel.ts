@@ -135,10 +135,19 @@ function room(w: Simulation, p: Person, l: Lot) {
   return Math.min(4 - sharing, Math.floor(capacity(l) * (l.growth?.fill ?? 1)) - occupied.length)
 }
 
+const amount = (n: number) => n.toLocaleString('zh-CN')
 const homeSize = 3
 function housing(w: Simulation, p: Person, page: number, preview: boolean) {
   const group = w.life.household(w,p.id)
   const current = p.home!
+  const wallet = w.money?.account(p.id)
+  const rent = p.age >= 18 && p.farm === undefined ? w.money?.quote(w,current).rent : 0
+  const account = wallet ? `<div class="lifeWallet">
+    <span>个人现金 <b>${amount(wallet.cash)}</b></span>
+    <span>上季工资 <b>${amount(wallet.gross)}</b></span>
+    <span>当前租金 <b>${amount(rent)} / 季</b></span>
+    ${button('tab12','城市经济 ›','lifeLink')}
+  </div>` : ''
   const home = p.farm !== undefined ? '禾风岛 · 农舍 ' + (p.farm + 1)
     : button('b' + current.id, '<span class="lifeModel">' + tile(imageOf(current)) + '</span><span>' +
       safe(address(current) + unitName(current,p.id)) + '<small>同户空床 ' + Math.max(0, room(w,p,current)) + ' 个 · 定位住所 ›</small></span>', 'lifeLink')
@@ -150,9 +159,11 @@ function housing(w: Simulation, p: Person, page: number, preview: boolean) {
     const homes = all.slice(page*homeSize,(page+1)*homeSize).map(l => {
       const work = student(p) ? schoolOf(p) : p.work !== p.home ? p.work : undefined
       const length = work ? ' · 距' + (student(p) ? '学校' : '工作地') + '约 ' + Math.round(dist(l,work)) + ' 米' : ''
+      const quote = w.money?.quote(w,l)
       return `<div class="lifeChoice">
         <div>${button('b' + l.id, safe(district(l) + ' · ' + titleOf(l) + ' ' + numberOf(l)), 'lifeLink')}
-          <small>空床 ${room(w,p,l)} 个${length}</small></div>
+          <small>空床 ${room(w,p,l)} 个${length}</small>
+          ${quote ? `<small class="lifeQuote">房价 ${amount(quote.price)} / 套 · 租金 ${amount(quote.rent)} / 成人每季</small>` : ''}</div>
         ${button('life-move-' + l.id,'搬入','lifePrimary',preview)}
       </div>`
     })
@@ -162,7 +173,7 @@ function housing(w: Simulation, p: Person, page: number, preview: boolean) {
     </article>`
   }
   return `<article class="lifeHome"><h3>${icon('home')}住处与家人<small>第 ${w.life.get(p.id).generation} 代</small></h3>
-    ${home}${kin(w,p)}
+    ${home}${account}${kin(w,p)}
     ${p.farm === undefined ? button('life-homes', page < 0 ? '选房搬家 · ' + group.length + ' 人' : '收起房源','lifeSoft') : ''}
     </article>${list}`
 }

@@ -1,6 +1,7 @@
 @import './planningPanel.css';
 @import './trafficPanel.css';
 @import './lifePanel.css';
+@import './economyPanel.css';
 
 * {
   box-sizing: border-box;

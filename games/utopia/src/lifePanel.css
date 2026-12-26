@@ -294,6 +294,26 @@
 .lifeHome > .lifeLink {
   margin-bottom: 12px;
 }
+.lifeWallet {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+  padding: 9px 12px 4px;
+  background: #eff7f3;
+  border-radius: 12px;
+  font-size: 13px;
+}
+.lifeWallet span {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.lifeWallet b, .lifePage .lifeQuote {
+  color: var(--bay);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
 .lifeModel {
   display: block;
   position: relative;

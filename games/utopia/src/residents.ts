@@ -206,13 +206,23 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     }
   }
   const bob = moving ? 0.016 * (1 - sw * sw) : 0.003 * cos(time * 2.9 + p.id),
-    y = 0.825 + bob
+    y = 0.825 + bob,
+    reading = near && !young && !hands && seated && p.visit?.phase === '在家阅读',
+    breath = reading ? sin(time * 1.55 + p.id) : 0,
+    bookY = bob + 0.058 + 0.006 * breath
   k.add(coat, 0, 0.526 + bob, 0, 0.252, 0.34, 0.331, cloth)
   k.cyl(0.012, 0.696 + bob, 0, 0.124, 0.122, skin, 12)
   if (young) {
     frame.copy(k.base)
     k.base.multiply(translate.makeTranslation(0, y, 0))
     k.base.scale(scale.set(ratio, ratio, ratio))
+    k.base.multiply(translate.makeTranslation(0, -y, 0))
+  }
+  if (reading) {
+    // Tilt around the head centre so the chin stays clear of the pages.
+    frame.copy(k.base)
+    k.base.multiply(translate.makeTranslation(0, y, 0))
+    k.grade(-0.32 + 0.025 * breath)
     k.base.multiply(translate.makeTranslation(0, -y, 0))
   }
   if (near) head(k, p, look, y, time)
@@ -224,6 +234,11 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
       k.ball(0.074, y + 0.124, 0, 0.431, 0.148, 0.428, school ? 0xffcd4d : accent)
     if ([1, 4, 6].includes(look.style)) k.ball(-0.143, y + 0.15, 0, 0.192, 0.174, 0.166, hair)
     for (const s of [-1, 1]) k.ball(0.179, y - 0.009, 0.069 * s, 0.021, 0.043, 0.031, pupil)
+  }
+  if (reading) {
+    k.base.copy(frame).multiply(translate.makeTranslation(0.05, 0, 0))
+    homeToy(k, p.age, '在家阅读', time, bookY)
+    k.base.copy(frame)
   }
   if (young) {
     k.base.copy(frame)
@@ -301,11 +316,11 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     }
     if(hands) {cafeArm(k,hands,s,skin,cloth); continue}
     if (!young && !moving && !wet && !p.visit && hobbyHands(k, p, s, bob, time, cloth, skin, near)) continue
-    const hold = wet && s === 1,
-      armZ = s * 0.181,
+    const hold = !reading && wet && s === 1,
+      armZ = s * (reading ? 0.19 : 0.181),
       elbow = working || seated ? 0.076 : hold ? 0.037 : -0.066 * swing - 0.017,
-      hand = young && seated ? 0.202 + 0.016 * sin(time * 2 + s) : working || seated ? 0.228 + 0.036 * sin(time * 3 + s) : hold ? 0.166 : -swing * 0.131 + 0.025,
-      handY =
+      hand = reading ? 0.245 : young && seated ? 0.202 + 0.016 * sin(time * 2 + s) : working || seated ? 0.228 + 0.036 * sin(time * 3 + s) : hold ? 0.166 : -swing * 0.131 + 0.025,
+      handY = reading ? 0.453 + bookY :
         (working
           ? 0.58 + 0.066 * sin(time * 4 + s)
           : seated
@@ -318,6 +333,11 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     k.ball(elbow, 0.494 + bob, armZ, 0.107, 0.108, 0.107, cloth)
     k.rod(elbow, 0.494 + bob, armZ, hand, handY, armZ, 0.093, jacket === 2 ? skin : cloth)
     k.ball(hand, handY, armZ, 0.092, 0.101, 0.091, skin, 12)
+    if (reading) {
+      // The palm supports the cover while one thumb follows the text.
+      const slide = s > 0 ? 0.012 * sin(time * 2.1 + p.id) : 0
+      k.ball(hand + slide, bookY + 0.51, s * 0.17, 0.051, 0.033, 0.042, skin, 12)
+    }
     if (near && jacket !== 2)
       k.rod(
         elbow * 0.51 + hand * 0.49,

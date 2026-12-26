@@ -114,6 +114,7 @@ function chair(l: Lot, i: number) {
   return { x, z, a: -pi / 2, standX: x - Math.sign(x) * 0.57, standZ: z - 0.09 }
 }
 export class Rooms {
+  checkout?: (p: Person, l: Lot) => number
   watching?: Person
   visitors = new Set<Person>()
   blocks = new Map<number, Set<Person>>()
@@ -432,7 +433,7 @@ export class Rooms {
     if (!dwelling(l)) path.push([e.x, e.z + 0.18, -pi / 2])
     set(v, v.employee ? '打烊离店' : '准备出门', 0, ...path)
   }
-  next(p: Person, v: Visit, m: number) {
+  next(p: Person, v: Visit, m: number, preview = false) {
     const { l, phase } = v
     if (v.leaving) {
       if (dwelling(l)) {
@@ -560,7 +561,10 @@ export class Rooms {
       return
     }
     if (phase === '办理借阅' || phase === '归还图书') p.loan = !p.loan
-    if (phase === '等待取餐' || phase === '结账取货') p.bought = service[design(l)]
+    if (phase === '等待取餐' || phase === '结账取货') {
+      const paid = preview ? undefined : this.checkout?.(p, l)
+      if (paid !== 0 || v.ordered) p.bought = service[design(l)]
+    }
     if (v.seat < 0) {
       const i = this.free(l)
       if (i < 0) {
@@ -602,7 +606,7 @@ export class Rooms {
     homeRest(v, act, p.age)
     if (p.age < 2) this.advance(p, 0, m)
   }
-  advance(p: Person, dt: number, m: number) {
+  advance(p: Person, dt: number, m: number, preview = false) {
     const v = p.visit!
     if (v.delay && !v.leaving) {
       const wait = Math.min(dt, v.delay)
@@ -643,7 +647,7 @@ export class Rooms {
         p.nextCheck = 0
       }
       if (v.employee && this.orders.has(v.l.id) && v.phase === '招呼来客') v.time = v.duration
-      if ((v.time += dt) >= v.duration) this.next(p, v, m)
+      if ((v.time += dt) >= v.duration) this.next(p, v, m, preview)
     }
     if (!p.visit || (wasStill && v.still)) return
     const pose = street(v.l, v.x, v.z)
@@ -663,7 +667,7 @@ export class Rooms {
         ? Math.max(0.001, dist(v, { x: v.path[0][0], z: v.path[0][1] }) / 0.97)
         : Math.max(0.001, v.duration - v.time)
       const step = Math.min(dt + 0.0001, t)
-      this.advance(p, step, m)
+      this.advance(p, step, m, true)
       t -= step
     }
   }

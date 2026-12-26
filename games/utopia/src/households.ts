@@ -488,6 +488,7 @@ export class LifeBook {
       if (b) this.pair(a, b)
     }
     if (changed.size) w.resettle([...changed])
+    w.money.settle(w)
   }
   advance(w: Simulation, seasons: number) {
     if (!valid(seasons, 40, 1) || this.quarter + seasons > 40000) return '已经到达年历边界'

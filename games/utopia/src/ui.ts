@@ -577,6 +577,7 @@ export class Interface {
           ['筑路 / 取消起点', 'L / Esc'],
           ['交通管理 / 切换工具', 'J / 1–5'],
           ['家庭人生', 'K'],
+          ['城市经济', 'Y'],
           ['建筑总览', 'G'],
           ['撤销 / 重做', 'Ctrl + Z / Y'],
           ['隐藏 / 显示界面', 'H'],
@@ -630,6 +631,7 @@ export class Interface {
           .map(([i, j]) => '<div>' + i + '<b>' + j + '</b></div>')
           .join('')}</div>
     <div class="row lifeEntry">${btn('catalog', '建筑总览', 'catalog', 'ghost')}${btn('census', '居民名册', 'people', 'ghost')}${btn('life', '家庭人生', 'family', 'ghost')}</div>
+    <div class="row gap">${btn('economy', '城市经济 · Y', 'chart', 'ghost')}</div>
     <h4 class="bet">中环通勤 <b id="cbdJobs"></b></h4>
     <div class="jobs"><div>北郊通勤<b id="workers"></b></div><div>乘车中<b id="ontrain"></b></div><div>已到岗<b id="working"></b></div></div>
     <div class="row gap">${btn('commute', '跟随通勤者', 'people', 'ghost')}${btn('train-3', '跟随北河线', 'train', 'ghost')}</div>
@@ -1420,9 +1422,9 @@ export class Interface {
       else c.street?.facePet(x === 'ball' ? { ...play, back: 2.48 } : play)
       return
     }
-    if (a === 'journal' || a === 'life') {
+    if (a === 'journal' || a === 'life' || a === 'economy') {
       this.board.resident = Number.isInteger(i) ? i : o && !isLot(o) && o.type === 'person' ? o.id : undefined
-      this.action(a === 'life' ? 'board-11' : 'board-10')
+      this.action(a === 'economy' ? 'board-12' : a === 'life' ? 'board-11' : 'board-10')
       return
     }
     if (a === 'board') {
@@ -2354,12 +2356,16 @@ export class Interface {
       { passive: false },
     )
     addEventListener('keydown', (e) => {
+      const field = e.target as HTMLElement | null
+      const editing = field && (field.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(field.tagName))
+      if (e.code === 'KeyY' && (editing || e.isComposing)) return
       if (this.board.open) {
-        if (e.code === 'KeyK' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat &&
-            (e.target as Element)?.tagName !== 'INPUT') {
+        if ((e.code === 'KeyK' || e.code === 'KeyY') && !e.ctrlKey && !e.metaKey && !e.altKey &&
+            !e.repeat && !e.isComposing && !editing) {
           e.preventDefault()
-          if (this.board.tab === 11) this.board.close()
-          else this.board.show(11)
+          const tab = e.code === 'KeyY' ? 12 : 11
+          if (this.board.tab === tab) this.board.close()
+          else this.board.show(tab)
           return
         }
         if (
@@ -2528,6 +2534,7 @@ export class Interface {
         KeyT: 'tour',
         KeyM: 'board',
         KeyK: 'life',
+        KeyY: 'economy',
         KeyB: 'build',
         KeyL: 'plan',
         KeyJ: 'traffic',

@@ -39,6 +39,7 @@ import { bearing, margin, moon, offset, localPoint, eastWest, measured, cubic, s
 import { isSlip, through, arm, expressPoint, lead } from './express.ts'
 import { fleet, fleetCount, fleetMix, carLength, citizens, islandStart } from './fleet.ts'
 import { built } from './city.ts'
+import { Economy } from './economy.ts'
 import { potential, develop } from './growth.ts'
 import {
   nodes,
@@ -296,6 +297,7 @@ function placeCar(c: Car) {
 }
 export class Simulation {
   readonly life = new LifeBook()
+  readonly money = new Economy()
   readonly network: RoadNetwork
   private readonly paths: ReturnType<typeof routing>
   readonly route = (c: TripLeg) => route(c, this.paths)
@@ -648,7 +650,9 @@ export class Simulation {
       this.trains.push(t)
     }
     this.lots = lots
+    this.rooms.checkout = (p, l) => this.money.buy(p, l)
     this.life.restore(this, lifeData, profiles)
+    this.money.quarter = this.life.quarter
     this.connect(lots, profiles, calendar)
     this.fleet.register(this)
     this.drivers.init(this, this.route)
@@ -1097,6 +1101,7 @@ export class Simulation {
     for (const p of mainland) if (p.home && (changes.has(p) || hires.has(p))) this.startDay(p)
     this.drivers.assign(this)
     this.life.ready(this)
+    this.money.connect(this)
   }
   schedule(p: Person) {
     return this.breakfast.schedule(p, this.minutes, this.social.plan(this, p))
@@ -1916,7 +1921,7 @@ export class Simulation {
         const score = potential(l, this.lots, this.cars, this.network.edges).score
         const prev = l.growth.fill
         const before = Math.floor(capacity(l) * prev)
-        rebuild = Math.max(rebuild, develop(l, this.growthTick, score))
+        rebuild = Math.max(rebuild, develop(l, this.growthTick * this.money.pace(l), score))
         // A partially occupied house can gain a usable room before it reaches
         // 100%. Admit a waiting profile now, exactly as a later reload would.
         if (this.people.length < this.profiles.length && Math.floor(capacity(l) * l.growth.fill) > before)
