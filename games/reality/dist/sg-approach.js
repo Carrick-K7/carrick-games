@@ -180,11 +180,16 @@ export function busApproach(c,b,vehicles,time,preview=busPreview(c,b)){
   // A car ahead on the inside lane needs room for its rear corner to
   // swing out. Keep its exit clear before the bus reaches the bend.
   const side=dx*cos(c.h)+dz*sin(c.h)
-  const passing=p.legs&&offset>0&&offset<19&&facing>.96&&abs(side)>2.37&&abs(side)<3.8&&
-   p.legs.some(e=>e.end>p.d&&e.start<p.d+10&&Math.sign(side)*(e.u*cos(c.h)+e.v*sin(c.h))>.7)&&coachGap(p,c)>4.3
+  const inside=p.legs&&offset>0&&offset<19&&facing>.96&&abs(side)>2.37&&abs(side)<3.8&&
+   p.legs.find(e=>e.end>p.d&&e.start<p.d+13&&Math.sign(side)*(e.u*cos(c.h)+e.v*sin(c.h))>.7)
+  // Test up to the turn, not just the first few metres ahead of a car
+  // that may still be queuing. Do not yield if it cannot already clear
+  // this coach. That would put both vehicles into a mutual wait.
+  const sweep=inside&&max(4.3,inside.start-p.d+1)
+  const passing=sweep&&coachGap(p,c)>sweep
   for(let i=0;i<reach;i++){
    const q=forecast[i]
-   if(!touches(q,p)&&!(passing&&q.dist<offset+3&&coachGap(p,{...q,v:c.v})<4.3))continue
+   if(!touches(q,p)&&!(passing&&q.dist<offset+3&&coachGap(p,{...q,v:c.v})<=sweep))continue
    limit=min(limit,slow(i-(cos(p.h-q.h)<.85?4.8:1.65)))
    break
   }

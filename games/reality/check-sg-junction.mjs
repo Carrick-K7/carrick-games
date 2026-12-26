@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {junctionQueues,clearsStoppedQueue} from './dist/sg-flow.js'
+import {junctionQueues,clearsStoppedQueue,coachGap} from './dist/sg-flow.js'
 
 // Excerpt from a night run near Pioneer Rd N. Two crossing nodes in the
 // same signal box share their priority until both cars leave it. A third
@@ -33,3 +33,20 @@ const north={x:-15766.842,z:315.926,h:-.093}
 assert(clearsStoppedQueue(lane(-15762.26,.097),north,6.54))
 assert(!clearsStoppedQueue(lane(-15762.26,-.62),north,6.54))
 assert(!clearsStoppedQueue(lane(-15766.8,.097),north,6.54))
+
+// At the Boon Lay approach a stopped 192 was being passed on its
+// right. Its neighbour turned under the nose, detected the blocked
+// sweep too late, and stopped in front of both the coach and the 179.
+const corner={x:-12907.989205,z:1135.934683,a:-.950490257,b:.310754359,u:-.066631199,v:-.997777672,r:2.69977}
+const coach={x:-12896.95243,z:1135.28088,h:-1.88718214,v:0,elev:.072}
+const turning={h:-1.88718214,v:3.2,elev:.073,d:96.973,total:109,legs:[
+ {x:-12900.783529,z:1133.578851,u:corner.a,v:corner.b,start:95.328551,end:102.909561,l:7.58101,outCurve:corner},
+ {x:corner.x,z:corner.z,u:corner.u,v:corner.v,start:102.909561,end:109.045402,l:6.135841,inCurve:corner}
+]}
+for(let delta=0;delta<.25;delta+=.01){
+ const d=turning.d+delta,t=d-turning.legs[0].start+.105
+ const car={...turning,d,x:turning.legs[0].x+t*corner.a,z:turning.legs[0].z+t*corner.b}
+ const gap=coachGap(car,coach)
+ assert(gap>1.9&&gap<2.4)
+ assert.equal(coachGap(car,{...coach,x:coach.x+1}),Infinity)
+}

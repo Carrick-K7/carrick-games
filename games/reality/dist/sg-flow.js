@@ -396,9 +396,14 @@ export function coachGap(a,b,preview){
  // and trace the full bend. Keep checking any active bus reservation.
  const crossing=abs(facing)<.5&&abs(along)<9&&a.v<4.2&&abs(b.v)<.16
  const close=beside||crossing
- const W=close?1.34:1.51,L=close?6.42:6.67,w=close?1:1.04,l=close?2.49:2.55
  const upper=min(a.total-a.d,34,along+14)
- for(let k=max(0,along-12);k<upper;k+=crossing?.125:beside?.25:1){
+ // A car beginning a tight turn beside a stopped bus can sweep its
+ // rear corner across the margin for less than 20 cm of travel. Check
+ // the bend before the heading changes, while the driver can still wait.
+ const turning=beside&&abs(b.v)<.2&&a.legs.some(e=>e.outCurve&&e.end>=a.d-2.5&&e.end<a.d+upper+3)
+ const W=close?1.34:1.51,L=turning?6.46:close?6.42:6.67,w=close?1:1.04,l=close?2.49:2.55
+ const step=turning?.05:crossing?.125:beside?.25:1
+ for(let k=max(0,along-12);k<upper;k+=step){
   const [x,z]=at(a,a.d+k)
   if(abs(x-b.x)>11||abs(z-b.z)>11)continue
   const [x0,z0]=at(a,a.d+k-1.75),[x1,z1]=at(a,a.d+k+2.45)

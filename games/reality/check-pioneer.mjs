@@ -7,7 +7,7 @@ import {createCanvas} from '@napi-rs/canvas'
 import {indexData,busTrip,nearRoad,worldStop,distTo,tiles,cell,pioneerDoors,pioneerWalk,inBlock,dry} from './dist/sg-net.js'
 import {kerb,atKerb,stopObstacle,platformAt} from './dist/sg-kerbs.js'
 import {coachGap} from './dist/sg-flow.js'
-import {busPreview} from './dist/sg-approach.js'
+import {busPreview,busApproach} from './dist/sg-approach.js'
 globalThis.document={getElementById(){},createElement:()=>createCanvas(1,1)}
 const {pioneerFront}=await import('./dist/sg-streets.js')
 const {masks}=await import('./dist/sg-world.js')
@@ -59,6 +59,22 @@ const trip=busTrip(line('179'))
  assert.equal(stopped.conflict(crossing)?.(future),false)
  assert.equal(moving.conflict(crossing)?.(future),true)
  assert.equal(stopped.conflict(crossing)?.({...stopped.forecast[9],spec:'bus'}),true)
+}
+// A 192 leaving the interchange must keep the nose of the coach off
+// the adjacent car's swept exit before the right turn begins.
+{
+ const b=busTrip(db.lines.find(l=>l[0]==='192'&&l[3][0]==='22009'))
+ b.at=413.04;b.auto=true
+ const c={x:-12893.878,z:1134.249,h:-1.895,v:3.988,elev:.072}
+ const corner={x:-12907.989205,z:1135.934683,a:-.950490257,b:.310754359,u:-.066631199,v:-.997777672,r:2.69977}
+ const p={x:-12899.11,z:1132.928,h:-1.85,elev:.073,v:2.403,d:93.43,total:109,legs:[
+  {x:-12886.28,z:1128.8,u:-.9497,v:.313,start:80.086,end:95.328551,l:15.24255},
+  {x:-12900.783529,z:1133.578851,u:corner.a,v:corner.b,start:95.328551,end:102.909561,l:7.58101,outCurve:corner},
+  {x:corner.x,z:corner.z,u:corner.u,v:corner.v,start:102.909561,end:109.045402,l:6.135841,inCurve:corner}
+ ]}
+ assert.equal(coachGap(p,c),Infinity)
+ assert(busApproach(c,b,[p],2080.26)<2)
+ assert(busApproach(c,b,[{...p,elev:6}],2080.26)>3.9)
 }
 let footSamples=0,calls=0
 function walk(id,path){
