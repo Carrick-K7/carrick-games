@@ -62,6 +62,14 @@ for(const [i,mm]of [[1,5910],[2,6110],[3,6140],[4,5950],[5,5680],
  [-6,5660],[-5,5940],[-4,6140],[-3,6160],[-2,5980]]){
  level[loop.at(i)]=mm/1000
 }
+// The 854e slip road over PIE has 1.5–5 m vertices. A short cubic
+// taper meets 1:11 at the grade break and rejoins the flat span 40 m
+// later with zero slope. Endpoints stay shared with both approach ways.
+const slip=lines[8958]
+for(const [k,s] of slip.dist.entries()){
+ const d=min(s,slip.dist.at(-1)-s)
+ if(d>0&&d<40)level[slip.ids[k]]+=d/11*(1-d/40)**2
+}
 function range(id,x,r){
  const {ids,dist}=lines[id]
  // Include the endpoints of both interpolated strips touched by this
