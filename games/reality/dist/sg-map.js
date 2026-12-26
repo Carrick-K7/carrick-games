@@ -1,5 +1,6 @@
 import {boardingChoice,boardingRun} from './sg-detour.js'
 import {terminals,terminal} from './sg-terminals.js'
+import {depot,depotAccess,lastPublic} from './sg-depots.js'
 import {cargoStop,restrictedCall,visitorsEnd,visitorsLimit} from './sg-airline.js'
 import {outbound,gates,gateX,eastV,world,berthIndex,boardingPoint} from './sg-boon.js'
 import {kerb,diversionWalks} from './sg-kerbs.js'
@@ -280,7 +281,7 @@ function guideCard(){
 }
 function makeGuide(t,mode){
  const box=$('pin'),token=++pending
- const target=restrictedCall(t)?worldStop('95131'):t.id==='44989'?worldStop('44069'):t
+ const target=restrictedCall(t)?worldStop('95131'):depot(t.id)?worldStop(t.publicId||depotAccess[t.id]):t
  box.replaceChildren(text('span',mode==='foot'?'正在检查步道和楼梯…':'正在检查通行方向、停靠点和步道…'))
  box.hidden=false
  // Show the request before the first graph expansion. Closing or changing
@@ -329,7 +330,7 @@ function locate(t,zoom=true){
   box.append(button('驾车路线',()=>makeGuide(t,'car'),'routePick'),
    button('步行路线',()=>makeGuide(t,'foot'),'routePick'))
  }
- if(!t.district)box.append(button(t.id==='44989'?'前往 44069':restrictedCall(t)?'前往门岗 95131':'前往',()=>go(t)))
+ if(!t.district)box.append(button(depot(t.id)?'前往 '+(t.publicId||depotAccess[t.id]):restrictedCall(t)?'前往门岗 95131':'前往',()=>go(t)))
  else box.append(button('收起',()=>{pin=null;box.hidden=true;redraw()}))
  box.hidden=false
  if(t.stand)box.append(button('站台线路',()=>standChooser(t.stand)))
@@ -404,6 +405,7 @@ function stationBoard(action,line,i){
 }
 function atStation(t){
  rows.replaceChildren(button('‹ 返回',renderList),text('div',t.name+' · '+t.id,'note'))
+ if(depot(t.id))rows.append(text('div','车场内不办理上下客，请按线路前往首个载客站。','note'))
  if(cargoStop(t.id))rows.append(text('div',visitorsLimit,'note'))
  const k=kerb(t.id)
  if(k){
@@ -441,7 +443,7 @@ function routeDetails(t,i=0){
  const closure=text('div','','review')
  let selected=pick===0?nextRun(info,now):null
  const run=auto=>{panel.close();callbacks.startBus(t,pick,auto,selected)}
- const driverOnly=cargoStop(current.id)||visitorsEnd(current,t.list[pick+1])
+ const driverOnly=lastPublic(current,t.list[pick+1])||cargoStop(current.id)||visitorsEnd(current,t.list[pick+1])
  action.append(button('‹ 线路',()=>switchTab('lines')),button('驾驶',()=>run(false),'primary'))
  if(!driverOnly)action.append(button('搭乘',()=>run(true)))
  const card=text('section','','departures')
@@ -460,6 +462,15 @@ function routeDetails(t,i=0){
  if(t.list[0].id==='44989'){
   card.append(text('div','Gali Batu 总站不办理上下客。驾驶从总站空车出发，搭乘从 44069 Blk 634 CP 开始。','note'))
   if(!pick)card.append(button('步行前往 44069 候车区',()=>go(t.list[1])))
+ }
+ if(depot(t.list[0].id)&&t.list[0].id!=='44989'){
+  const first=t.list[1]
+  card.append(text('div',t.list[0].name+' 不办理上下客。驾驶从车场空车出发，搭乘从 '+first.id+' '+first.name+' 开始。','note'))
+  if(!pick)card.append(button('步行前往 '+first.id+' 候车区',()=>go(first)))
+ }
+ if(depot(t.list.at(-1).id)){
+  const last=t.list.at(-2)
+  card.append(text('div','最后下客站为 '+last.id+' '+last.name+'，随后空车回场。','note'))
  }
  if(current.gate!=null&&!current.alight)card.append(button('步行前往 '+current.berth+' 候车区',()=>go(current)))
  if(current.east)card.append(text('small','文礼东厅 · 端头式泊位，出发时先倒车。泊位尺寸与操车轨迹为估算。'))
@@ -574,7 +585,7 @@ function routeDetails(t,i=0){
  }
  if(t.list.some(s=>s.id==='22009'))link('文礼站台与施工调整','https://landtransportguru.net/boon-lay-bus-interchange/')
  if(t.wood?.length)link('兀兰站台与出口','https://landtransportguru.net/woodlands-integrated-transport-hub/')
- if(t.list[0].id==='44989')link('SimplyGo 首个载客站','https://travelguide.simplygo.com.sg/Bus/Info/'+t.no)
+ if(depot(t.list[0].id)||depot(t.list.at(-1).id))link('SimplyGo 首个载客站','https://travelguide.simplygo.com.sg/Bus/Info/'+t.no)
  if(t.list.some(s=>cargoStop(s.id)))link('机场货运区访客限制','https://landtransportguru.net/bus19/')
  for(const site of new Set(t.list.map(s=>terminal(s.id)).filter(Boolean)))link(site.title+'泊位与出入口',site.source)
  if(info.lta)link('LTA 站序','https://www.lta.gov.sg/map/busService/bus_route_xml/'+t.no+'.xml')
@@ -592,7 +603,8 @@ function routeDetails(t,i=0){
  card.append(evidence)
  rows.append(action,card);update()
  t.list.forEach((s,j)=>{
-  const r=addRow(s.name+(s.berth?' · '+s.berth:'')+(s.id==='44989'?' · 仅发车':''),s.street+' · '+s.id,s,j<t.list.length-1?()=>routeDetails(t,j):null,''+(j+1),j<t.list.length-1?'选为起点':'前往')
+  const detail=depot(s.id)?{...s,publicId:(j?t.list[j-1]:t.list[j+1]).id}:s
+  const r=addRow(s.name+(s.berth?' · '+s.berth:'')+(depot(s.id)?j?' · 空车回场':' · 仅发车':lastPublic(s,t.list[j+1])?' · 下客站':''),s.street+' · '+s.id,detail,j<t.list.length-1?()=>routeDetails(t,j):null,''+(j+1),j<t.list.length-1?'选为起点':'前往')
   if(j===pick)r.classList.add('selected')
  })
  update();rows.scrollTop=0
@@ -697,7 +709,7 @@ export function setupMap(api){
  const rank=l=>priority.includes(l.line[0])?priority.indexOf(l.line[0]):99
  lines.sort((a,b)=>rank(a)-rank(b))
  const stops=Object.keys(db.stops).map(id=>{
-  const s=worldStop(id);return index({...s,...kerb(id)?.wait,sub:(id==='44989'?'仅发车 · 在 44069 上车 · ':id==='07551'?'福禄寿大厦 · ':id==='27211'?'李伟南图书馆 · NTU · ':'')+s.street+' · '+id+'　'+[...stopCounts.get(id)||[]].join(' / ')})
+  const s=worldStop(id);return index({...s,...kerb(id)?.wait,sub:(depot(id)?'仅调度 · 参看线路上车点 · ':id==='07551'?'福禄寿大厦 · ':id==='27211'?'李伟南图书馆 · NTU · ':'')+s.street+' · '+id+'　'+[...stopCounts.get(id)||[]].join(' / ')})
  })
  const poi=db.places.map(([name,zh,cat,x,z])=>index({name,zh,x,z,sub:(zh?name+' · ':'')+cat.replaceAll('_',' ')}))
  for(let [code,name,zh,x,z]of stations)poi.unshift(index({name:code+' · '+name,zh,x,z,sub:code+'  '+name+'  '+zh+'站'}))

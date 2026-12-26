@@ -2,6 +2,7 @@ import {cargoZone,cargoStop,cargoService} from './sg-airline.js'
 import {db,busTrip,track,onTrack,distTo,nearRoad,drivingDeck,roadPitch} from './sg-net.js'
 import {busPose} from './sg-service.js'
 import {vehicle,pace,firstBoarding,runKey,timetable,selectedRun} from './sg-dispatch.js'
+import {depot,lastPublic} from './sg-depots.js'
 import {restoreLine} from './sg-detour.js'
 import {boardingPoint} from './sg-boon.js'
 import {kerb} from './sg-kerbs.js'
@@ -61,7 +62,7 @@ export function readSingapore(journey){
   // The 179 family shares the new NTU busways. A saved odometer from
   // before Hall 2 or SPMS cannot identify the correct side of the loop.
   const campus=(s.b.rev||0)<31&&['179','179A','179B'].includes(bus.no)
-  const depot=(s.b.rev||0)<32&&bus.list[0].id==='44989'
+  const oldGali=(s.b.rev||0)<32&&bus.list[0].id==='44989'
   const movedStop=(s.b.rev||0)<32&&held&&bus.auto&&target.platform&&['51011','07551'].includes(target.id)
   const airline=(s.b.rev||0)<33&&cargoService(bus.no)
   // A new destination hall cannot move an earlier stop. Retain the
@@ -76,7 +77,7 @@ export function readSingapore(journey){
   // Stay inside the same stop pair when a turn or a fork changes its
   // length. A manually steered bus keeps its precise world pose.
   const approach=!s.b.approachRev&&trip.approachFrom!=null&&bus.index>=trip.approachFrom
-  const reroute=approach||campus||depot||movedStop||airline||interchanged||(s.b.rev||0)<changed&&trip.surfaceFrom!=null&&bus.index>=trip.surfaceFrom
+  const reroute=approach||campus||oldGali||movedStop||airline||interchanged||(s.b.rev||0)<changed&&trip.surfaceFrom!=null&&bus.index>=trip.surfaceFrom
   if(reroute){
    const start=bus.list[bus.index-1]?.d??0
    bus.at=held?target.d:onTrack(bus.seg,car,start,target.d)?.d??start
@@ -117,18 +118,31 @@ export function readSingapore(journey){
   }
   // Older passenger saves could start in the non-public depot. Keep the
   // driver's position on the empty run, including after leaving the depot.
-  if(bus.list[0].id==='44989'&&bus.index<=1&&firstBoarding(bus)===1){
+  if(depot(bus.list[0].id)&&bus.index<=1&&firstBoarding(bus)===1){
    const first=bus.list[1]
    if(bus.auto&&(bus.index===0||bus.at<first.d-.01)){
     const time=(bus.plan?.[1]||0)-4.6
     if(virtualTime!=null&&Number.isFinite(bus.runTime))virtualTime+=Math.max(0,time-bus.runTime)*1000
     Object.assign(bus,{at:first.d,wait:4.6,runTime:time,served:null})
     Object.assign(car,busPose(bus,first.d),{door:1,open:true})
-    if(foot)Object.assign(foot,kerb(first.id).exit,{waiting:first.id})
+    if(foot){
+     const exit=kerb(first.id)?.exit
+     if(exit)Object.assign(foot,exit,{waiting:first.id})
+     else foot=null
+    }
    }else if(bus.index===0){
     bus.wait=0;bus.served=null;car.open=false;car.door=0
    }
    bus.index=1
+  }
+  // A legacy rider could have continued through the final gate.
+  if(bus.auto&&depot(target.id)&&bus.index>0){
+   const last=bus.list[bus.index-1]
+   if(lastPublic(last,target)){
+    Object.assign(bus,{at:last.d,index:bus.index-1,finished:true,wait:0,served:null})
+    Object.assign(car,busPose(bus,last.d),{open:true,door:1})
+    foot=null
+   }
   }
   const duty=selectedRun(timetable(bus.no,bus.dir),bus.departure,bus.ordinals?.[bus.index]??bus.index)
   bus.departure=duty

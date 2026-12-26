@@ -37,6 +37,49 @@ const purmei=[
  6738,83943,6708,83954,6676,83954,6646,83943,6620,83925,6594,83905,
  6567,83888,6536,83877,6500,83869,6450,83866,6167,83851
 ]
+// 32 and 145 use the western bus-only exit (OSM 541952747), then
+// North Buona Vista Road and Commonwealth Avenue towards Block 43.
+// The other services leave north-east towards Holland Drive.
+const westExit=[
+ -30845,45094,-30854,45121,-30871,45144,-30898,45168,-30946,45203,
+ -31000,45223,-31120,45257,-31375,45312,-31465,45314,-31511,45326,
+ -31548,45344,-31576,45367,-31596,45397,-31609,45437,-31616,45491,
+ -31625,45550,-31661,45746,-31715,45936,-31773,46105,-31815,46213,
+ -31833,46286,-31854,46352,-31866,46401,-31868,46437,-31864,46468,
+ -31850,46496,-31830,46520,-31803,46537,-31757,46567,-31644,46612,
+ -31422,46706,-31259,46780,-31085,46859,-30912,46954,-30734,47042,-30581,47135
+]
+// Quadratic tangency at tight depot gates. Cut back along the same
+// two connected links. Do not let the fit move either boarding point.
+function corners(points){
+ const out=points.slice(0,2)
+ for(let i=2;i<points.length;i+=3){
+  const [x,z,cut]=points.slice(i,i+3)
+  if(!cut){out.push(x,z);continue}
+  const [a,b]=i===2?points:points.slice(i-3,i-1),[c,d]=points.slice(i+3,i+5)
+  const l=cut/Math.hypot(x-a,z-b),r=cut/Math.hypot(x-c,z-d)
+  for(let j=0;j<=10;j++){
+   const p=j*.1,u=(1-p)**2*l,v=p*p*r
+   out.push(Math.round(x+(a-x)*u+(c-x)*v),Math.round(z+(b-z)*u+(d-z)*v))
+  }
+ }
+ return out
+}
+const holland=corners([
+ -30834,45110,-30862,45054,0,-30900,44857,98,-30832,44805,0,-30586,44677,0,
+ -30307,44552,50,-30257,44513,0,-30139,44496,115,-30099,44750,0,
+ -30073,44834,0,-29934,45364,0,-29887,45510,0,-29849,45643,0,-29783,45871,0,-29741,45989
+])
+const community=corners([
+ -30073,45241,-30176,44909,0,-30218,44775,0,-30255,44556,189,
+ -30487,44668,0,-30572,44707,0,-30868,44845,102,-30838,45052,0,-30838,45082
+])
+const bedokOut=corners([
+ 141862,13440,141990,13465,102,141965,13669,101,142114,13694
+])
+const bedokIn=corners([
+ 142098,13773,141836,13708,110,141862,13440
+])
 // A pair can be routed on a different carriageway from its neighbours.
 // Couple the approach to the correct outbound tangent at the boarding
 // point. Avoid applying a correction to an event diversion or new graph.
@@ -74,6 +117,13 @@ export function approach(links,link,ids,i,previous){
  if(from==='49111'&&to==='49259')return kranjiOut
  if(from==='49251'&&to==='49119')return kranjiBack
  if(from==='14389'&&to==='14381')return purmei
+ if(from==='11379'&&to==='11189')return westExit
+ // Buona Vista's terminal-only traces finish on the wrong side of
+ // North Buona Vista Road. Use the corresponding left-hand link.
+ if(from==='11379'&&to==='11381')return holland
+ if(from==='11389'&&to==='11379')return community
+ if(from==='84299'&&to==='84431')return bedokOut.concat(link.slice(12))
+ if(from==='84439'&&to==='84299')return link.slice(0,-12).concat(bedokIn)
  // German Centre is on the left fork past International Business Park.
  if(to==='28229'&&link.at(-2)===-82588)return links[from+'-'+to]||link
  const a=starts[from],b=ends[to]

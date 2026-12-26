@@ -1,4 +1,5 @@
 import {terminal,standAt,terminalFloor,docked} from './sg-terminals.js'
+import {depot,depotAccess,lastPublic,depotGate} from './sg-depots.js'
 import {datedLine,boardingChoice} from './sg-detour.js'
 import {standChooser,guidanceLanding} from './sg-map.js'
 import {cargoZone,restrictedCall,visitorsEnd,visitorsLimit} from './sg-airline.js'
@@ -86,7 +87,7 @@ window.addEventListener('reality-stop',()=>{
 function travel(t){
  const restricted=restrictedCall(t)
  if(restricted)t=worldStop('95131')
- if(t.id==='44989')t=worldStop('44069')
+ if(depot(t.id))t=worldStop(t.publicId||depotAccess[t.id])
  const site=terminal(t.id)
  if(site){
   const point=t.stand?(t.alight||t.stand.arrival?t.stand.exit:t.stand.wait):site.entry
@@ -153,6 +154,7 @@ function board(){
  stop()
  const stand=standAt(foot)
  if(stand&&!stand.arrival&&!(bus&&docked(car,stand)))return standChooser(stand)
+ if(!foot&&depotGate(bus)){toast(depotGate(bus));return}
  if(!foot&&cargoZone(car.x,car.z)){toast('机场货运区内请留在驾驶室，返回门岗后可下车');return}
  const k=atKerb(foot)
  if(k&&foot.waiting===k.id&&!bus&&kerbServices(k.id))return
@@ -202,6 +204,7 @@ function board(){
  toast('请在路边空地停车后下车')
 }
 function startBus(t,i,auto,departure=null){
+ if(auto&&lastPublic(t.list[i],t.list[i+1])){travel(t.list[i]);toast('本站仅供下客，下一段为空车回场');return}
  if(auto&&(restrictedCall(t.list[i])||visitorsEnd(t.list[i],t.list[i+1]))){travel(worldStop('95131'));toast(visitorsLimit,5400);return}
  stop()
  const row=timetable(t.no,t.dir)
@@ -221,8 +224,10 @@ function startBus(t,i,auto,departure=null){
  car={...newCar(q,'bus'),elev:q.elev,model:fleet.model,operator:fleet.operator,route:t.no,dest:t.list.at(-1).name,door:empty?0:1,open:!empty}
  if(chosen)car.runKey=runKey(t.no,t.dir,chosen.ts,chosen.origin)
  foot=fare=null;resetCam();save()
- if(empty){toast('总站不载客　·　空车驶往 44069 Blk 634 CP',4650);return}
- if(auto&&bus.index>i&&t.list[0].id==='44989'){toast(t.no+' 路　·　已在首个载客站 44069 Blk 634 CP 上车',4650);return}
+ if(bus.index>i&&depot(t.list[i].id)){
+  const first=bus.list[bus.index],name=first.id+' '+first.name
+  toast(empty?'总站不载客　·　空车驶往 '+name:t.no+' 路　·　已在首个载客站 '+name+' 上车',4650);return
+ }
  toast(t.no+' 路 · '+fleet.note+'　'+(chosen?methodLabel(chosen)+' '+hm(chosen.m)+' · ':'')+(auto?'点击站名可暂停':t.reverseEnd&&i===0?'T 关门　·　降至 R 挡后按 W 倒车':'T 关门发车'),4650)
 }
 function manual(){
@@ -658,7 +663,7 @@ async function launch(){
  setupMap({player,travel,startBus,route,stop,gameNow,vehicle:()=>car})
  await progress(96,'正在抵达新加坡')
  const target=params.get('place')
- const spot=kerb(target)||terminal(target)||target==='44989'?worldStop(target):marks.find(t=>t.slug===target)
+ const spot=kerb(target)||terminal(target)||depot(target)?worldStop(target):marks.find(t=>t.slug===target)
  const l=db.lines.find(x=>x[0]===params.get('bus')&&x[1]===+(params.get('dir')||0))
  const trip=l&&busTrip(l)
  const restored=load()

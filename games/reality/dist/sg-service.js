@@ -1,4 +1,5 @@
 import {supportCoach} from './sg-coach-grade.js'
+import {depot,lastPublic} from './sg-depots.js'
 import {docked} from './sg-terminals.js'
 import {cargoZone,cargoService,visitorsEnd,visitorsLimit} from './sg-airline.js'
 import {eastHall,eastU,eastV,westHall,uv,gateX,inConcourse,closeToBL} from './sg-boon.js'
@@ -145,7 +146,10 @@ export function busTick(c,b,dt,signal,trafficLimit=Infinity,visitor=false){
  if(!b.auto){
   const q=onTrack(seg,c,Math.max(0,b.at-170),Math.min(total,b.at+900))
   if(q&&q.dist<60)b.at=q.d
-  if(Math.abs(c.v)<.13&&c.door>.62&&aligned(c,next)&&Math.abs(b.at-next.d)<65&&b.served!==b.index){
+  if(depot(next.id)&&b.index===list.length-1&&Math.abs(c.v)<.13&&c.door<.07&&Math.abs(b.at-next.d)<8&&distTo(c,next.bay)<8){
+   b.finished=true;b.served=b.index;signal('空车回场完成');return
+  }
+  if(Math.abs(c.v)<.13&&c.door>.62&&!depot(next.id)&&aligned(c,next)&&Math.abs(b.at-next.d)<65&&b.served!==b.index){
    b.served=b.index;signal(next.name)
   }
   if(b.served===b.index&&c.door<.07){
@@ -157,12 +161,16 @@ export function busTick(c,b,dt,signal,trafficLimit=Infinity,visitor=false){
  if(b.paused){c.v=0;c.throttle=0;c.brake=true;return}
  if(b.plan)b.runTime=(b.runTime||0)+dt
  if(b.wait>0){
+  if(visitor&&lastPublic(next,list[b.index+1])){
+   c.v=0;c.open=true;c.brake=true;b.finished=true;b.wait=0
+   signal('本站为最后下客站，下一段为空车回场',5400);return
+  }
   if(visitor&&visitorsEnd(next,list[b.index+1])){
    c.v=0;c.open=true;c.brake=true;b.finished=true;b.wait=0
    signal(visitorsLimit,5400);return
   }
   b.wait=Math.max(0,b.wait-dt)
-  c.open=next.id!=='44989'&&(b.wait>.85||b.index===list.length-1);c.v=0;c.brake=true
+  c.open=!depot(next.id)&&(b.wait>.85||b.index===list.length-1);c.v=0;c.brake=true
   if(!b.wait){
    if(b.index===list.length-1){b.finished=true;c.open=true;signal('已到终点站');return}
    b.index++
@@ -210,7 +218,7 @@ export function busTick(c,b,dt,signal,trafficLimit=Infinity,visitor=false){
  c.steer=clamp(c.steer,-.6,.6)
  Object.assign(c,p)
  if(rem-step<1e-6){
-  c.v=0;c.throttle=0;b.wait=b.plan?Math.max(4.6,Math.min(54,b.plan[b.index]-b.runTime)):4.6;c.open=true;c.steer=0;c.brake=true
+  c.v=0;c.throttle=0;b.wait=b.plan?Math.max(4.6,Math.min(b.index===1&&depot(list[0].id)?240:54,b.plan[b.index]-b.runTime)):4.6;c.open=!depot(next.id);c.steer=0;c.brake=true
   signal(next.name)
  }
 }

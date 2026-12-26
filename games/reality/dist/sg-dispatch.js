@@ -1,3 +1,4 @@
+import {depot} from './sg-depots.js'
 import {calendar as archive} from './sg-times.js'
 import {corrections} from './sg-calendar.js'
 import {assignments} from './sg-assignments.js'
@@ -45,15 +46,14 @@ export function academicDay(code,ts){
  const d=new Date(ts),day=d.getUTCFullYear()*10000+(d.getUTCMonth()+1)*100+d.getUTCDate()
  return !(code==='MOE'&&schoolClosures.has(day))&&terms[code]?.some(([a,b])=>day>=a&&day<=b)
 }
-// A Gali Batu departure covers a non-revenue leg to Blk 634 CP.
-// Retain the depot in the odometer and the published stop sequence.
+// Keep empty dispatch legs in the odometer and the published stop sequence.
 export function firstBoarding(t){
- if(t.list[0].id==='44989'&&t.list[1]?.id==='44069')return 1
+ if(depot(t.list[0].id)&&t.list.length>1)return 1
  return timetable(t.no,t.dir).boarding||0
 }
 export function departureState(t,i,auto,departure){
  const first=firstBoarding(t),plan=pace(t)
- const empty=!auto&&i===0&&first>0&&t.list[0].id==='44989'
+ const empty=!auto&&i===0&&first>0&&depot(t.list[0].id)
  const index=auto||empty?Math.max(i,first):i
  const at=t.list[empty?i:index].d,wait=auto?(departure?6:4.6):0
  return {index,at,auto,served:null,paused:false,finished:false,departure,plan,

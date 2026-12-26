@@ -6,6 +6,7 @@ import {drawSGVehicle} from './sg-fleet.js'
 import {coachPlate} from './sg-coaches.js'
 import {S,C,clamp} from './geo.js'
 import {stepTraffic} from './sg-flow.js'
+import {depot} from './sg-depots.js'
 import {datedLine,exception} from './sg-detour.js'
 import {busPreview,busApproach,lightLimit} from './sg-approach.js'
 // Public timetables anchor simulated trips. In-between calls are estimates.
@@ -75,7 +76,7 @@ function instantiate(item,run,key,now){
  b.wait=approaching?0:Math.max(4.8,-elapsed)
  b.runTime=(plan?.[j]||0)+(approaching?elapsed:-b.wait)
  const v=approaching?Math.min(13.6,(stop.d-previous.d)/duration,Math.sqrt(2.9*(stop.d-b.at))):0
- const open=!approaching&&stop.id!=='44989'
+ const open=!approaching&&!depot(stop.id)
  const c={...busPose(b,b.at,fleet.model),spec:'bus',model:fleet.model,operator:fleet.operator,
   v,travel:0,open,door:+open,steer:0,route:no,dest:list.at(-1).name,dir,runKey:key,plate:coachPlate(fleet.model,key),
   detour:b.detour,method:run.method,assignment:fleet.grade,ts:run.ts,origin:run.origin}
