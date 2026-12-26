@@ -212,6 +212,10 @@ export function arrows(w,m){
  const markers=text.split('|')
  if(markers.length!==laneCount(w,m))return null
  const result=markers.map(s=>s.split(';').reduce((n,k)=>n|(labels[k]||0),0))
+ // Preserve the OSM values verbatim. These two through arrows have a
+ // missing "t" or doubled "u" in the feed, in the mainline lane.
+ if(m===1&&w[8]===4513&&markers[3]==='hrough')result[3]=2
+ if(m===1&&w[8]===141691&&markers[0]==='throuugh')result[0]=2
  // These three service ways have no LTA lane ribbon in the renderer.
  // On a main road, retain every observed stop-line arrow farther back.
  if(w[0]===6&&slipApproach(w[8])===m)result[0]|=1
@@ -411,6 +415,37 @@ export function deferredArrow(w,j,m,b,d,angle,o,context){
  const far=markedJunctions().get(junctionKey(b,tail))||db.joints.get(junctionKey(b,tail))
  return far?.length>=3?signs:null
 }
+// Approach, vertex index, left arm and lanes, right arm and lanes.
+// Masks constrain only existing turns. Access, gate, height and via-way
+// checks are evaluated separately for every mode and incoming history.
+const exitOrder=new Map([
+// Use the physical arm order for exits with only left and right arrows.
+// The two branches often both curve to one side.
+ [397,12,3392,1,24590,14],[9304,8,135028,3,105756,6],[14383,8,7446,3,10777,6],
+ [29672,2,15088,1,3492,6],[34834,6,104238,1,104234,14],[91599,4,60229,1,1166,14],
+ [92905,2,49175,7,5151,28],[98106,8,9672,1,62410,14],[100147,2,91400,3,3799,4],
+// At Joo Koon the first slip opens ahead of the six-lane split. At
+// Ang Mo Kio and Choa Chu Kang the far right turn follows the slip.
+ [17699,6,3877,1,91402,63],[56576,4,3397,3,30011,14],[63099,2,22302,3,24444,14],
+// Do not turn the blank rightmost AYE lane into a second left approach.
+ [112431,2,3821,3,5305,14],
+// At the numbered motorway junctions below there is no complete
+// turn:lanes row. Fit the exit lanes to the left branch and keep
+// continuing lanes to the right, including a shared lane where needed.
+// The two KPE exits on 2234 are different vertices of the same way.
+ [50,38,96462,3,96463,6],[2234,34,2465,1,2234,7],[2234,50,2412,1,2234,7],
+ [4355,66,4340,1,4355,7],[4747,10,61360,3,4747,14],[10531,2,3793,1,10531,7],
+ [10703,10,138886,1,138890,6],[12202,20,3072,1,12202,7],[12622,14,111997,1,107245,14],
+ [14289,34,128107,1,141535,7],[25299,6,58738,3,25298,14],[29103,4,2811,3,13370,6],
+ [99860,4,14019,3,15054,30],[137143,12,4086,3,49069,28],[139496,4,102059,1,16938,31],
+ [139684,6,3786,1,139684,7],
+// Unnumbered ramp forks and approaches. Keep the right turns on Mandai
+// Road and Woodlands Road on the side marked by the preceding section.
+ [953,10,137662,1,97704,3],[10497,2,3843,1,60510,7],[12254,2,60438,7,8099,12],
+ [54460,4,54461,1,17191,7],[80046,8,106264,7,139607,8],[80047,10,80048,3,88910,6],
+ [92856,2,4025,1,9641,2],[92920,6,16385,1,16386,3],[105320,4,55074,3,935,4],
+ [115406,2,30261,7,63607,8],[128584,2,3768,1,128583,7],
+].map(([id,j,...arms])=>[id*65536+j,arms]))
 export function laneChoices(w,j,m,b,angle,o,d=1,context=0){
  const pass=openLanes(w,m,o)
  if(o.bit===FOOT||!pass)return pass
@@ -419,6 +454,13 @@ export function laneChoices(w,j,m,b,angle,o,d=1,context=0){
  // break. Keep the bus lane closed to approaching and through traffic.
  if(o.bit!==BUS&&(pass&3)===2&&angle<=-.24&&busLane(w,m,0,o)&&
   breaks.get((w[8]+1)*m)?.get(j)?.has((b[8]+1)*d))return 2
+ if(m===1&&d===1){
+  const exit=exitOrder.get(w[8]*65536+j)
+  if(exit){
+   if(b[8]===exit[0])return pass&exit[1]
+   if(b[8]===exit[2])return pass&exit[3]
+  }
+ }
  const signs=arrows(w,m)
  if(!signs)return pass
  // At a roundabout every signed exit starts by joining the circulating
