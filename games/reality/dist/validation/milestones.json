@@ -2,11 +2,11 @@
  "version": "2.9.0",
  "asOf": "2026-12-26",
  "tally": {
-  "通过": 54,
-  "已修待验": 2,
-  "已复现": 9,
+  "通过": 57,
+  "已修待验": 1,
+  "已复现": 8,
   "资料不足": 6,
-  "待核": 117
+  "待核": 116
  },
  "alerts": [],
  "stages": [
@@ -225,12 +225,13 @@
    "label": "验收完整一圈",
    "criteria": "手动驾驶和搭乘各跑白天、夜间一圈。24 次停靠按序完成，无漏站、穿模、强制传送或时间压缩。分别列出游戏耗时与公开时长参考。",
    "stage": 1,
-   "status": "已复现",
-   "summary": "历史 24 站昼夜回放保留。新车流联测在夜间手动返站途中出现右转轿车与 192 路互等，后车无法通过。修正后须再验四圈。",
-   "command": "node check-179.mjs && node check-loop.mjs",
+   "status": "通过",
+   "summary": "12 月 27 日增站前的 24 站序列。手动昼夜均为 2,270.2 秒，搭乘昼夜均为 2,494.6 秒，公开全程参考 35–48 分钟。补测 8 圈，共 54,253,853 对相邻车辆，未发现碰撞、漏站或互等。增站后另验。",
+   "command": "node check-179.mjs && node check-179.mjs --extended",
    "refs": [
-    "coach179",
-    "pieQueue"
+    "loopOldDec",
+    "journeyTime",
+    "future179"
    ]
   },
   {
@@ -964,10 +965,12 @@
    "label": "出租车与接送",
    "criteria": "按 Prius 实车复核车顶灯、计价器、内后视镜与后排。接客、载客、下客和空车时，灯牌、车门、费用同步。",
    "stage": 6,
-   "status": "待核",
-   "summary": "",
-   "command": "",
-   "refs": []
+   "status": "通过",
+   "summary": "参考当地 Prius 出租车照片与同代右舵车厢，复核顶灯、后视镜、后座与模拟计价器。5 条线路接送、1,670 个门边位置及开关门存档回归。车门和乘客中心最小距离 0.364 米，收费随载客状态启停。",
+   "command": "node check-sg-landing.mjs && node check-sg-hire.mjs • tests/sg-hire.spec.ts",
+   "refs": [
+    "hireDec"
+   ]
   },
   {
    "id": "M080",
@@ -2066,11 +2069,13 @@
    "label": "全岛覆盖对账",
    "criteria": "55 个规划区和 332 个分区逐项对账。每区列开放道路长度、已走查比例、入口总数、已核路牌、未查清端点及估算建筑比例，空白不能计入通过。",
    "stage": 18,
-   "status": "已修待验",
-   "summary": "保留 2.7.0 的 55 区、332 分区走查底稿。新桥面与武吉巴督车库修改了道路高度，路网及对应走查须重新核对。",
-   "command": "node check-coverage.mjs",
+   "status": "通过",
+   "summary": "55 个规划区、332 个分区和界外记录逐项对账。原直段 4,613.719 公里，扩展 8,118.385 公里含目的地通道。3 款小车各查 649,172 个直段方向。另列主网连通性、入口、候选端点、已核牌面和估高比例。两个分区无适用小车路段。",
+   "command": "node check-coverage.mjs && node check-areas.mjs && node check-pavement.mjs && node check-road-components.mjs",
    "refs": [
-    "network"
+    "surveyDec",
+    "subzones",
+    "roadInventory"
    ]
   },
   {
@@ -2713,6 +2718,24 @@
    "grade": "模拟",
    "item": "地面、多层、地下四个泊车区的闸口、通道、楼层与停车步行回归。",
    "url": "qa/parking.md"
+  },
+  "loopOldDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "179 增站前四圈和八个扩展场景的行程、制动、街景与车辆检查。",
+   "url": "qa/179-before-27111.json"
+  },
+  "hireDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "出租车外观和车厢依据，计价器安装位置为模拟。",
+   "url": "qa/vehicles-hire.md"
+  },
+  "surveyDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "分区长度、方向和高程走查，含主网连通和限目的地通道。",
+   "url": "qa/area-survey.md"
   }
  }
 }

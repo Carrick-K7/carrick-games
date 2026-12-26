@@ -107,7 +107,7 @@ function coverageTable(body,t){
  wrap.className='districts';wrap.tabIndex=0;wrap.setAttribute('role','region')
  wrap.setAttribute('aria-label',t.label+'分区走查')
  table.className='times'
- for(const k of [island?'规划区':'分区','开放道路 km','直段走查','入口点','通行待查','已核牌 / 已建','待查端点','估高比例']){
+ for(const k of [island?'规划区':'分区','原清单 km','原清单走查','含支路 km','限目的地 km','主网循环 km','可进出 km','仅可进 km','仅可出 km','未连通 km','无车道 km','扩展走查','入口点','通行待查','已核牌 / 已建','待查端点','估高比例']){
   const th=make('th',k);th.scope='col';header.append(th)
  }
  const contents=table.createTBody()
@@ -127,10 +127,10 @@ function coverageTable(body,t){
   else name.append(make('span',r.name),make('small',r.code))
   const percent=(n,total)=>total?(100*n/total).toFixed(1)+'%':'无样本'
   for(const v of [r.metres?(r.metres/1000).toFixed(3):'无记录',percent(r.checked,r.metres),
-   r.entries,r.unknown,r.verified+' / '+r.installed,r.ends,percent(r.estimated,r.buildings)])line.insertCell().textContent=v
+   r.open?(r.open/1000).toFixed(3):'无记录',...[r.destination,r.circuit,r.roundTrip,r.entryOnly,r.exitOnly,r.unlinked,r.noLane].map(n=>(n/1000).toFixed(3)),percent(r.driven,r.open),r.entries,r.unknown,r.verified+' / '+r.installed,r.ends,percent(r.estimated,r.buildings)])line.insertCell().textContent=v
  }
  wrap.append(table)
- body.append(wrap,make('small','直段走查只统计三款车都跑过的路段，路口转向和通行权限另核。入口点包括候选地点、站口、车站与停车点。出口牌按实际生成位置分区，只有实景核对后才计入已核。'))
+ body.append(wrap,make('small','原清单保留 2026 年 12 月 19 日的分类。扩展走查按 12 月 21 日中午的模拟小车通行规则，计入支路、目的地通道和孤立路段。只统计三款车全部实跑的直段。主网循环指按车道和转向规则能在公共主路网折返的路段，其他路段按能否从主网到达、返回分列。可进出可能需要在终点调头，现场通行权限另核。入口点包括候选地点、站口、车站与停车点。出口牌按实际生成位置分区，只有实景核对后才计入已核。'))
  const download=make('a','下载 55 个规划区与 332 个分区的原始统计 ↓')
  download.href='validation/areas.json';download.download='areas.json';body.append(download)
 }
