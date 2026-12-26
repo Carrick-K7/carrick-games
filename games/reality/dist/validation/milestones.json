@@ -2,11 +2,11 @@
  "version": "2.9.0",
  "asOf": "2026-12-27",
  "tally": {
-  "通过": 74,
-  "已修待验": 3,
-  "已复现": 5,
+  "通过": 75,
+  "已修待验": 6,
+  "已复现": 4,
   "资料不足": 6,
-  "待核": 100
+  "待核": 97
  },
  "alerts": [],
  "stages": [
@@ -438,16 +438,12 @@
    "label": "复核全部 129 次",
    "criteria": "每次登记为已修路径、已证实站台偏移、非载客点或仍待查。保留原始差值。待查为零且 24 次兀兰已分台记录未退化才通过。",
    "stage": 2,
-   "status": "已复现",
-   "summary": "原 129 次逐项保留偏移。文礼、两座临时站、Airline Hse、肯特岗与兀兰临时总站共 56 次已修，Gali Batu 两次为非载客点。其余 9 站 71 次待核。兀兰地下站 42 次分台匹配通过回归。",
-   "command": "node audit-island.mjs && node check-woodlands.mjs && node check-gali.mjs && node check-diversions.mjs && node check-cargo.mjs && node check-wood-temp.mjs && node check-kent.mjs",
+   "status": "通过",
+   "summary": "129 次历史偏移逐次对照，106 次路径修正、21 次站台偏移、2 次非载客，待查为零。兀兰原 24 次分台不变。复跑 258 趟和另 82 趟修正路段，核对 220 次旧档及 28 次高程恢复。",
+   "command": "node check-hubs-offsets.mjs && node check-hubs-replay.mjs && node check-hubs-resume.mjs && node check-woodlands.mjs",
    "refs": [
-    "network",
-    "gali",
-    "diversions",
-    "cargo",
-    "woodTemp",
-    "kent"
+    "hubsDec",
+    "network"
    ]
   },
   {
@@ -621,20 +617,24 @@
    "label": "整理出口节点",
    "criteria": "按高速、来车方向、分支和编号去重。现有 37 个节点无编号，逐个区分实际无号、漏号和重复节点。",
    "stage": 4,
-   "status": "待核",
-   "summary": "",
-   "command": "",
-   "refs": []
+   "status": "已修待验",
+   "summary": "256 个出口节点按方向和分支分组。37 个无号节点中，391224424 仍待核对来源。",
+   "command": "node check-road-exits.mjs",
+   "refs": [
+    "forkDec"
+   ]
   },
   {
    "id": "M046",
    "label": "复核 52 个未形成候选牌的有号节点",
    "criteria": "查主线方向、出口拓扑、地名缺失、相邻出口共牌或隧道条件。逐个留下取舍和影像出处。",
    "stage": 4,
-   "status": "待核",
-   "summary": "",
-   "command": "",
-   "refs": []
+   "status": "已修待验",
+   "summary": "原 52 处有号漏牌中补入 49 处，2 处为相邻同源节点、1 处无实际分流。取舍已登记，逐处影像待核。",
+   "command": "node check-road-exits.mjs && node check-bedok-exit.mjs",
+   "refs": [
+    "forkDec"
+   ]
   },
   {
    "id": "M047",
@@ -871,10 +871,12 @@
    "label": "车身尺寸与实拍档案",
    "criteria": "逐车存正、侧、尾、驾驶位和车门照片的出处、时间、车身版本及轴距。能查到规格的长宽高误差不超过 2%，量不到的部件列为待核。",
    "stage": 6,
-   "status": "待核",
-   "summary": "",
-   "command": "",
-   "refs": []
+   "status": "已修待验",
+   "summary": "12 款车共 63 条照片或相册来源。32 项可比尺寸的最大偏差为 1.806%。A22、B9TL、双门 A95、K230UB 的车高和部分驾驶位近照、拍摄时间待核。",
+   "command": "node qa/vehicles-measure.mjs && node check-sg-coaches.mjs && node check-sg-doors.mjs",
+   "refs": [
+    "vFront"
+   ]
   },
   {
    "id": "M070",
@@ -882,7 +884,7 @@
    "criteria": "按车身版本比对上下层窗线、车头、尾部散热格栅和楼梯。站台高度截图能认出双层结构。",
    "stage": 6,
    "status": "通过",
-   "summary": "对照 Wright Eclipse Gemini 2 双层窗带、下沉的前风挡、后部格栅与楼梯位置。站台视角能看到上层侧窗与下层车门。轴距按模型记录，宽高留待实车规格补证。",
+   "summary": "对照 Wright Eclipse Gemini 2 双层窗带、下沉的前风挡、后部格栅与楼梯位置。站台视角能看到上层侧窗与下层车门。轴距按模型记录，宽度偏差 0.88%，车高留待实车规格补证。",
    "command": "node qa/vehicles-measure.mjs && node qa/vehicles-views.mjs && node check-sg-coaches.mjs && node check-sg-doors.mjs",
    "refs": [
     "vFront",
@@ -2117,12 +2119,13 @@
    "criteria": "55 个规划区和 332 个分区逐项对账。每区列开放道路长度、已走查比例、入口总数、已核路牌、未查清端点及估算建筑比例，空白不能计入通过。",
    "stage": 18,
    "status": "通过",
-   "summary": "55 个规划区、332 个分区和界外记录逐项对账。原直段 4,613.719 公里，扩展 8,118.385 公里含目的地通道。3 款小车各查 649,783 个直段方向。另列主网连通性、入口、候选端点、已核牌面和估高比例。两个分区无适用小车路段。",
-   "command": "node check-coverage.mjs && node check-areas.mjs && node check-pavement.mjs && node check-road-components.mjs",
+   "summary": "55 个规划区、332 个分区和界外记录逐项对账。原清单 4,613.719 公里，当前含目的地通道 8,118.385 公里。三款小车各查 649,785 个行驶方向。高速标牌按预告牌面中心归区，实装 216 组，实景逐牌核实 0。列出入口、端点和估高比例。两个分区无适用小车路段。",
+   "command": "node check-coverage.mjs && node check-areas.mjs && node check-pavement.mjs && node check-road-components.mjs && node check-road-exits.mjs",
    "refs": [
     "surveyDec",
     "subzones",
-    "roadInventory"
+    "roadInventory",
+    "forkDec"
    ]
   },
   {
@@ -2779,9 +2782,9 @@
    "url": "qa/vehicles-hire.md"
   },
   "surveyDec": {
-   "date": "2026-12-26",
+   "date": "2026-12-27",
    "grade": "模拟",
-   "item": "分区长度、方向和高程走查，含主网连通和限目的地通道。",
+   "item": "按通行方向重跑六次原始和扩展道路走查，分列连通性、出入口和牌面。",
    "url": "qa/area-survey.md"
   },
   "tampinesDec": {
@@ -2797,9 +2800,9 @@
    "url": "qa/weather.md"
   },
   "vFront": {
-   "date": "2026-12-26",
+   "date": "2026-12-27",
    "grade": "模拟",
-   "item": "八款巴士的照片来源、年款、对比图、驾驶位与实测尺寸",
+   "item": "十二款车的照片来源、年款、对比图、驾驶位与网格尺寸",
    "url": "qa/vehicles-sources.md"
   },
   "vDoors": {
@@ -2867,6 +2870,18 @@
    "grade": "模拟",
    "item": "临街建筑、入口和店面地址的关联核验",
    "url": "qa/address-review.md"
+  },
+  "hubsDec": {
+   "date": "2026-12-27",
+   "grade": "模拟",
+   "item": "原 129 次停靠判定、行车轨迹和旧档复测",
+   "url": "qa/hubs-offsets.md"
+  },
+  "forkDec": {
+   "date": "2026-12-27",
+   "grade": "模拟",
+   "item": "出口节点、来车方向、安放取舍与牌位。未作逐处实景核对。",
+   "url": "qa/roads-exits.json.gz"
   }
  }
 }
