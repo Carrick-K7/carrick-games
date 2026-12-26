@@ -6,6 +6,7 @@ import {drawSGVehicle} from './sg-fleet.js'
 import {coachPlate} from './sg-coaches.js'
 import {S,C,clamp} from './geo.js'
 import {stepTraffic} from './sg-flow.js'
+import {datedLine,exception} from './sg-detour.js'
 import {busPreview,busApproach,lightLimit} from './sg-approach.js'
 // Public timetables anchor simulated trips. In-between calls are estimates.
 // No fixed roster is inferred from a service window or a headway.
@@ -52,8 +53,14 @@ function occupied(c,p){
   Math.abs(dx*S(p.h)-dz*C(p.h))<l+7.48*cos+1.39*sin
 }
 function instantiate(item,run,key,now){
- const {no,dir,j,line}=item,trip=schedule(line)
+ const {no,dir,line}=item,active=datedLine(line,run)
+ if(!active)return
+ const trip=schedule(active)
  if(!trip)return
+ // This stop and the dispatch clock use published indices. A diversion
+ // removes the closed calls from the trip, but not from that clock.
+ const j=trip.ordinals?trip.ordinals.indexOf(item.j):item.j
+ if(j<0)return
  const b={...trip,index:j,auto:true}
  const {plan,list}=b,elapsed=(now-run.at)*.001,stop=list[j],previous=list[j-1]
  const fleet=vehicle(no,run.minute,dir,run.ts,run.origin)
@@ -61,7 +68,7 @@ function instantiate(item,run,key,now){
  // Interpolate only before it becomes visible. Then the running simulation
  // exclusively controls movement and can accumulate real delays at lights.
  const duration=j&&plan?plan[j]-plan[j-1]:0
- const approaching=elapsed< -5&&duration>0&&j>(run.start||0)
+ const approaching=elapsed< -5&&duration>0&&item.j>(run.start||0)
  if(approaching&&elapsed< -duration)return
  b.at=approaching?stop.d+(stop.d-previous.d)*elapsed/duration:stop.d
  if(b.at<b.reverseEnd&&j>0)return
@@ -71,7 +78,7 @@ function instantiate(item,run,key,now){
  const open=!approaching&&stop.id!=='44989'
  const c={...busPose(b,b.at,fleet.model),spec:'bus',model:fleet.model,operator:fleet.operator,
   v,travel:0,open,door:+open,steer:0,route:no,dest:list.at(-1).name,dir,runKey:key,plate:coachPlate(fleet.model,key),
-  method:run.method,assignment:fleet.grade,ts:run.ts,origin:run.origin}
+  detour:b.detour,method:run.method,assignment:fleet.grade,ts:run.ts,origin:run.origin}
  for(let age=elapsed;age>0;age-=.4)advance(c,b,Math.min(age,.4))
  c.nextStop=list[b.index]?.id
  return {c,b,key}
@@ -90,6 +97,8 @@ function collect(p,now,player){
      if(!hit)continue
      for(const run of [hit,...(hit.also||[])]){
       if(j===run.start&&run.at-now>9000)continue
+      const gap=exception(item.line,run)
+      if(gap&&j>=gap.from&&j<=gap.to)continue
       const key=runKey(no,dir,run.ts,run.origin)
       if(player===key||coaches.some(a=>a.key===key))continue
       const last=seen.get(key)
@@ -115,7 +124,7 @@ export function serviceFleet(p,t,currentBus,now,preview){
   if(distTo(c,p)>horizon||player===key){
    // Returning to the same stop cannot issue a second copy. After a
    // downstream stop becomes due the same run may re-enter the scene.
-   seen.set(key,{index:b.index,expiry:now+Math.max(1800,(b.plan?.at(-1)||7200)-(b.runTime||0))*1000})
+   seen.set(key,{index:b.ordinals?.[b.index]??b.index,expiry:now+Math.max(1800,(b.plan?.at(-1)||7200)-(b.runTime||0))*1000})
    coaches.splice(i,1);continue
   }
   for(let left=dt;left>1e-7;left-=.05)advance(c,b,Math.min(.05,left),p,preview,t-left)
@@ -132,7 +141,21 @@ export function serviceFleet(p,t,currentBus,now,preview){
     const wait=held.get(key)
     const a=instantiate(item,run,key,wait?.j===item.j?wait.at:now)
     if(!a)continue
-    const {c,b}=a,d=distTo(c,p)
+    const {c,b}=a
+    // A pair of through services can also be due at exactly the same
+    // time. Advancing both from the pole by the same elapsed time on
+    // every query used to starve the second run until it expired.
+    if(item.j>(run.start||0)&&c.open&&coaches.some(q=>q.c.nextStop===c.nextStop&&occupied(c,q.c))){
+     const room=b.at-Math.max(b.reverseEnd||0,b.list[b.index-1]?.d||0)
+     for(let gap=16.6;gap<=Math.min(50,room);gap+=16.6){
+      const back={...c,...busPose(b,b.at-gap,c.model),open:false,door:0,v:0,brake:true}
+      if(occupied(back,p)||coaches.some(q=>occupied(back,q.c))||cars.some(q=>occupied(back,q)))continue
+      Object.assign(c,back)
+      b.at-=gap;b.wait=0
+      break
+     }
+    }
+    const d=distTo(c,p)
     if(d>391||d<(p.spec==='bus'?16:p.y!=null?1.8:11)||b.finished||inHub(c))continue
     if(occupied(c,p)||coaches.some(a=>occupied(c,a.c))||cars.some(q=>occupied(c,q))){
      if(item.j===(run.start||0)&&!wait)held.set(key,{j:item.j,at:now})
