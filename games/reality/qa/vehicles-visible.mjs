@@ -46,7 +46,8 @@ function render({coaches,cars,t},exclude){
  finish()
 }
 const names=[...report.calls.map((_,i)=>'arrival-'+(i+1)),'largest','queued']
-const chosen=[0,1,2,4,5,7]
+const chosen=report.calls.map((q,i)=>report.calls.findIndex(c=>c.model===q.model)===i?i:-1).filter(i=>i>=0)
+assert.equal(chosen.length,6)
 const board=createCanvas(w*2,h*3),grid=board.getContext('2d')
 for(const [i,name] of names.entries()){
  const scene=read(name),{t,coaches}=scene
@@ -70,6 +71,30 @@ for(const [i,name] of names.entries()){
 writeFileSync(dir+'/weekday.webp',board.toBuffer('image/webp',88))
 writeFileSync(dir+'/visible.json',JSON.stringify({eye,cam,w,h,samples},null,1)+'\n')
 for(const [i,call] of report.calls.entries())assert(samples[i].visible.some(q=>q.plate===call.plate&&q.pixels>1800),call.key)
+
+// Reuse each actual stopped coach at its real pose for front and rear
+// plate close-ups. Verify that both panels change when only the run's
+// registration changes. A metadata-only plate would yield zero pixels.
+const plates=createCanvas(4*256,Math.ceil(report.calls.length/2)*144),sheet=plates.getContext('2d')
+for(const [i,call] of report.calls.entries()){
+ const scene=read('arrival-'+(i+1)),bus=scene.coaches.find(c=>c.runKey===call.key)
+ for(const s of [1,-1]){
+  const d=s*7.51
+  const capture=c=>{
+   const close=[c.x+sin(c.h)*d,c.elev+.414,c.z-cos(c.h)*d,c.h+(s>0?Math.PI:0),0,0,.26,.59]
+   startFrame(close);staticWorld(close,()=>{})
+   drawServices(eye,[c]);finish()
+   return ctx.getImageData(0,0,w,h).data
+  }
+  const control=capture({...bus,plate:'TEST 0000 X'}),target=capture(bus)
+  let n=0
+  for(let j=0;j<target.length;j+=4)if(abs(target[j]-control[j])>60)n++
+  assert(n>200,call.key+' '+s+' plate not visible '+n)
+  const col=i%2*2+(s<0?1:0)
+  sheet.drawImage(view,col*256,Math.floor(i/2)*144,256,144)
+ }
+}
+writeFileSync(dir+'/plates.webp',plates.toBuffer('image/webp',93))
 
 // Continuous, fixed camera. Replay the same 40 Hz simulation sampled
 // every 0.25 s, with no seek between calls or time compression in the file.
