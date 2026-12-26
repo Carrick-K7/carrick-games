@@ -1,5 +1,5 @@
-import {media} from './resources.js?v=2.15.0'
-import {galleryItems} from './world.js?v=2.15.0'
+import {media} from './resources.js?v=2.16.0'
+import {galleryItems} from './world.js?v=2.16.0'
 const cache=new Map(),art={meshes:{}}
 const common=['ripstop','oxide','hide','alloy','sky','grain','patina']
 const landscape=['airframe','pier','operator','recovery','ground','plate','graphite','cement']
@@ -75,6 +75,9 @@ async function download(file,signal,progress,priority='auto'){
   const body=new Response(stream,{headers:{'Content-Type':response.headers.get('Content-Type')||'application/octet-stream'}})
   if(!file.endsWith('.bin'))return await body.blob()
   const buffer=await body.arrayBuffer()
+  // Streaming updates use 16 KiB steps. Include the final partial block
+  // once, so the completed transfer reports each pack's true size.
+  received.set(file,Math.floor(buffer.byteLength/1024))
   // The decoder module may still be arriving. Never re-fetch finished bytes for it.
   progress(false)
   return buffer
@@ -105,7 +108,7 @@ function mesh(k,required=false){
  const job=once('mesh:'+k,async(signal,progress)=>{
   const [buffer,{decodeModels}]=await Promise.all([
    download(file,signal,progress,required?'high':'auto'),
-   import('./collection.js?v=2.15.0').catch(cause=>{
+   import('./collection.js?v=2.16.0').catch(cause=>{
     throw Object.assign(Error('模型解码器不可用',{cause}),{permanent:true,decoder:true})
    })
   ])
@@ -198,7 +201,7 @@ export function refineField(id){
  })().finally(()=>{refining=null})
 }
 export const detailFor=i=>galleryItems.includes(i)?mesh('portrait'+i).catch(()=>null):Promise.resolve(null)
-export async function prepare(which,ids=[],progress=()=>{}){
+export async function prepare(which,ids=[],progress=()=>{},{deferPortrait=false}={}){
  const maps=which==='rack'?ids.map(propAtlas).filter(Boolean):['ak47','mosin']
  const files=new Set()
  const required=k=>{files.add(k+'.bin');return mesh(k,true)}
@@ -234,9 +237,9 @@ export async function prepare(which,ids=[],progress=()=>{}){
   if(which!=='rack')jobs['小队与载具']=Promise.all(units.map(required))
   jobs['表面材质']=images(finishes)
   if(which!=='rack')jobs['东岬港']=images(landscape)
-  if(which==='catalog')ids=galleryItems
-  // A match has all silhouettes. Display.equip requests close-ups on demand.
-  if(which!=='play'&&ids.length)jobs['近景模型']=Promise.all([...new Set(ids)].map(detailFor))
+  // The rack, catalog and battlefield start from the same silhouettes.
+  // Only a selected weapon can ask for its own optional portrait.
+  if(which!=='play'&&!deferPortrait&&ids.length)jobs['近景模型']=Promise.all([...new Set(ids)].map(detailFor))
  }
  const pending=new Set(Object.keys(jobs))
  const report=()=>progress(Array.from(pending),Object.keys(jobs).length,

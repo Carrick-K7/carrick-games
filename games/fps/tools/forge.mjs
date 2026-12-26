@@ -1,4 +1,5 @@
 import {archive} from './mesh.mjs'
+import {galleryItems} from '../dist/loadout.js'
 import {buildTrooper,horizon} from './operator.mjs'
 const args=process.argv.slice(2);
 const want=k=>!args.length||args.includes(k);
@@ -9,7 +10,7 @@ import {accessories} from './accessories.mjs'
 if(want('kit')||want('addons'))archive(accessories(),'dist/art/addons.bin')
 import {buildProp} from './equipment.mjs'
 if(want('kit')){
- const ids=[0,1,2,3,5,6,7,8,9,13]
+ const ids=[...galleryItems].sort((a,b)=>a-b)
  archive(ids.map(id=>buildProp(id,1)),'dist/art/kit.bin')
  for(const id of ids)archive([buildProp(id,2)],'dist/art/portrait'+id+'.bin')
 }

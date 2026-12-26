@@ -1,8 +1,8 @@
-import {coast,breakthrough} from './harbour.js?v=2.15.0'
+import {coast,breakthrough} from './harbour.js?v=2.16.0'
 const {x:XMAX,z:ZMAX}=coast
-import {galleries,galleryAt,flightAt,landingAt} from './gallery.js?v=2.15.0'
-import {buildDistrict,deckAt} from './layout.js?v=2.15.0'
-import {roofs,roofAt} from './roofs.js?v=2.15.0'
+import {galleries,galleryAt,flightAt,landingAt} from './gallery.js?v=2.16.0'
+import {buildDistrict,deckAt} from './layout.js?v=2.16.0'
+import {roofs,roofAt} from './roofs.js?v=2.16.0'
 // All distances are game-space units. The x,z plane is shared by physics, AI, map and renderer.
 export const clamp=(x,l=0,h=1)=>Math.min(h,Math.max(l,x)), rand=(a,b)=>a+Math.random()*(b-a), dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const zones=breakthrough.zones;
@@ -12,10 +12,10 @@ export const mobility=gun=>gun.melee?1:Math.max(.65,.98-.035*gun.weight)
 export const kits=[
  {name:'AK47',weight:4,type:'突击步枪',mag:30,interval:.092,damage:31,kick:.025,spread:.019,zoom:1.55,reload:1.85,stats:[65,80,78]},
  {name:'PPSH-41',weight:3,type:'冲锋枪',mag:35,interval:.065,damage:23,kick:.0155,spread:.028,zoom:1.33,reload:1.68,stats:[48,98,63]},
- {name:'AWP',weight:6.6,scope:true,bolt:true,type:'栓动狙击枪',mag:10,interval:1.15,damage:114,kick:.074,spread:.095,zoom:5.1,reload:2.32,stats:[98,18,99]},
+ {name:'AWP',weight:6.6,scope:true,bolt:true,factory:true,type:'栓动狙击枪',mag:10,interval:1.15,damage:114,kick:.074,spread:.095,zoom:5.1,reload:2.32,stats:[98,18,99]},
  {name:'毛瑟',weight:1.2,type:'手枪',single:true,mag:10,interval:.175,damage:38,kick:.039,spread:.029,zoom:1.35,reload:1.94,stats:[47,52,63]},
  {name:'装甲车',type:'载具',mag:18,interval:.2,damage:56,kick:.018,spread:.014,zoom:1.6,reload:2.9},
- {name:'莫辛纳甘',weight:5.3,type:'栓动狙击枪',scope:true,bolt:true,mag:5,interval:1.33,damage:138,kick:.088,spread:.129,zoom:4.2,reload:2.48,stats:[100,11,100]},
+ {name:'莫辛纳甘',weight:5.3,type:'栓动狙击枪',scope:true,bolt:true,factory:true,mag:5,interval:1.33,damage:138,kick:.088,spread:.129,zoom:4.2,reload:2.48,stats:[100,11,100]},
  {name:'M1 加兰德',weight:4.6,type:'半自动步枪',single:true,mag:8,interval:.23,damage:58,kick:.054,spread:.028,zoom:1.84,reload:1.93,stats:[82,42,89]},
  {name:'MG42',weight:8.5,type:'机枪',mag:50,interval:.074,damage:26,kick:.032,spread:.043,zoom:1.39,reload:3.05,stats:[61,91,55]},
  {name:'MP40',weight:2.8,type:'冲锋枪',mag:32,interval:.104,damage:29,kick:.018,spread:.022,zoom:1.46,reload:1.53,stats:[56,73,74]},
@@ -24,9 +24,16 @@ export const kits=[
  {name:'爪子刀',weight:0.5,type:'近战',melee:true,zoom:1},
  // 12 is the existing Breakthrough launcher ID. It stays outside the loadout.
  {name:'RPG-7',weight:8,type:'反装甲',zoom:1.48,single:true,mag:1,interval:2.35,handling:.71},
- {name:'QBZ-191',weight:3.4,type:'突击步枪',mag:30,interval:.083,damage:28,kick:.019,spread:.016,zoom:1.5,reload:1.78,stats:[59,87,85]}
+ {name:'QBZ-191',weight:3.4,type:'突击步枪',mag:30,interval:.083,damage:28,kick:.019,spread:.016,zoom:1.5,reload:1.78,stats:[59,87,85]},
+ {name:'M4A1',weight:3.1,type:'突击步枪',mag:30,interval:.078,damage:26,kick:.022,spread:.018,zoom:1.52,reload:1.7,stats:[55,90,80]},
+ {name:'AUG A1',weight:3.7,type:'突击步枪',factory:true,scope:true,reticle:'annulus',mag:30,interval:.097,damage:30,kick:.021,spread:.014,zoom:1.5,reload:2.04,stats:[62,77,87]},
+ {name:'MP5K',weight:2.2,type:'冲锋枪',mag:30,interval:.062,damage:21,kick:.014,spread:.032,zoom:1.26,reload:1.42,stats:[43,100,60]},
+ {name:'P90',weight:2.6,type:'冲锋枪',factory:true,reticle:'ring',mag:50,interval:.068,damage:20,kick:.012,spread:.024,zoom:1,reload:2.16,stats:[41,96,76]},
+ {name:'QBU-191',weight:4.3,type:'精确射手步枪',factory:true,scope:true,reticle:'grid',single:true,mag:20,interval:.245,damage:50,kick:.043,spread:.025,zoom:4,reload:2.06,stats:[75,40,94]},
+ {name:'QBU-88',weight:4.7,type:'精确射手步枪',factory:true,scope:true,reticle:'mil',single:true,mag:10,interval:.34,damage:72,kick:.062,spread:.034,zoom:4,reload:2.26,stats:[89,29,96]},
+ {name:'QJY-201',weight:7.2,type:'机枪',factory:true,scope:true,reticle:'horse',mag:100,interval:.089,damage:28,kick:.027,spread:.036,zoom:3,reload:3.42,stats:[59,82,66]}
 ]
-export {primaries,sidearms,galleryItems,kitSlot} from './loadout.js?v=2.15.0'
+export {primaries,sidearms,galleryItems,kitSlot} from './loadout.js?v=2.16.0'
 export const cycleCues=[[.285,'lift'],[.411,'brush'],[.682,'clasp'],[.868,'seat']]
 export const surfaceOf=type=>type==='crate'?'timber':['truss','wagon','tank','car','container','drum','panel','freight','pillar','bridge','deck','lintel','gallery','guard','stringer','plant'].includes(type)?'metal':type==='ground'?'dirt':'stone'
 

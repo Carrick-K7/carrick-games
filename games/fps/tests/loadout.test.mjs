@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
-import {groups,marksmen,longarms,sidearms,blades,hotKey,nextKey,cycleChoice,loadout,equipped,choose} from '../dist/loadout.js?v=2.15.0'
-import {Round} from '../dist/sim.js?v=2.15.0'
-import {action,Tape} from '../dist/tape.js?v=2.15.0'
-import {nextSet} from '../dist/matches.js?v=2.15.0'
-import {kits} from '../dist/world.js?v=2.15.0'
-import {sourceName} from '../dist/confirmation.js?v=2.15.0'
-import {detailFor} from '../dist/preparation.js?v=2.15.0'
-import {cues} from '../dist/cues.js?v=2.15.0'
+import {groups,marksmen,longarms,sidearms,blades,hotKey,nextKey,cycleChoice,loadout,equipped,choose} from '../dist/loadout.js?v=2.16.0'
+import {Round} from '../dist/sim.js?v=2.16.0'
+import {action,Tape} from '../dist/tape.js?v=2.16.0'
+import {nextSet} from '../dist/matches.js?v=2.16.0'
+import {kits} from '../dist/world.js?v=2.16.0'
+import {sourceName} from '../dist/confirmation.js?v=2.16.0'
+import {detailFor} from '../dist/preparation.js?v=2.16.0'
+import {cues} from '../dist/cues.js?v=2.16.0'
 const tick=(r,n,k={})=>{for(let i=0;i<n;i++)r.update(1/60,{...k})}
 const solo=(config={},event)=>{
  const r=new Round({seed:62,...config},event)
@@ -61,7 +61,7 @@ for(const long of longarms)for(const secondary of [...marksmen,...sidearms])for(
  assert.equal(r.swing,0)
  count++
 }
-assert.equal(count,48)
+assert.equal(count,132)
 for(const secondary of [...marksmen,...sidearms]){
  const r=solo({secondary})
  r.supply[0]=r.reserve[0]=0;tick(r,24)
@@ -137,5 +137,5 @@ for(const format of [0,1,2,3]){
   assert.deepEqual(state(a),state(b))
  }
 }
-console.log('Three slots OK. 48 kits, two hand props, ammo, transport, respawns and replays in all four modes.')
+console.log('Three slots OK. 132 kits, two hand props, ammo, transport, respawns and replays in all four modes.')
 

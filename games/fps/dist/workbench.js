@@ -1,6 +1,6 @@
-import {hasOptic,loadPlan} from './handling.js?v=2.15.0'
-import {sockets,fullMask,customize,installed,opticChoices,sightCode,withSight} from './attachments.js?v=2.15.0'
-import {kits} from './world.js?v=2.15.0'
+import {hasOptic,loadPlan} from './handling.js?v=2.16.0'
+import {sockets,fullMask,customize,installed,opticChoices,sightCode,withSight,variantsFor,pickAttachment,aimRate} from './attachments.js?v=2.16.0'
+import {kits} from './world.js?v=2.16.0'
 
 // Small engraved side profiles for each slot. The stage uses the actual meshes.
 const outlines=[
@@ -21,68 +21,200 @@ const variants={
 variants.chargerCase=variants.belt=variants.pouch='M6 6h24v14H6ZM6 6l4-3h16l4 3M6 11h9m6 0h9m-15-3h6v6h-6ZM9 17h18'
 variants.reflex=variants.holo='M4 15h28v4H4ZM9 15V5l3-2h4l3 8h8l2 4m-16-9v7m8 3v2'
 variants.micro='M5 6h23l3 2v8H5ZM9 6v10m17-10v10m-10-10V3h6v3M10 16v4h17v-4M14 11a4 4 0 1 0 8 0 4 4 0 1 0-8 0'
+Object.assign(variants,{
+ vertical:'M6 4h24v4H6Zm6 4h12v3l-2 2v7H12l1-9Zm3 6h5m-5 3h5',
+ tape:'M13 4h13l-5 16H8Zm-2 5 12 4M9 13l12 4M13 5l12 4',
+ brake:'M3 6h22l4 3h4v6h-4l-4 3H3Zm5 3h3v6H8zm8 0h3v6h-3zm7-3v12',
+ comp:'M6 7h18l3 2h4v6h-4l-3 2H6Zm4 0v4m4-4v4m4-4v4m4-4v4M10 14h9',
+ flash:'M3 5h16l6 3h7v8h-7l-6 3H3v-3h13v-3H3v-2h13V8H3Zm20 3v8',
+ miniBeam:'M7 8h7l2-3h10v4h4v8H15v-2H7ZM7 8v7m5-7v7m7-7h4M3 9h4m-3 4h3',
+ greenBeam:'M4 7h23l4 4v6H10v-2H4Zm5 0v8m5-5h4v4h-4zm8-3v10M2 8h2m-3 5h3',
+ pull:'M10 5h16v8H10Zm1 8-2 4 3 4h12l3-4-2-4m-11-1v5h8v-5',
+ cheek:'M4 10h26v10h-4l-7-5H4Zm4-6h17l4 3H8Zm5 3v3m11-3v3',
+ iron:'M4 7v9h10m8 0h10V7M18 20V8m-2 2 2-3 2 3',
+ vmx:'M5 18h26v3H5ZM11 18V9l4-5h5l4 10v4m-11 0v-6m8 3v3',
+ empty:'M7 12h22'
+})
+variants.ranger=variants.pull
+variants.shortCan=variants.pbs=outlines[1]
+variants.enclosed=variants.reflex
+const glyph=(path,extra='')=>'<svg viewBox="0 0 36 24" aria-hidden="true"><path d="'+path+'"/>'+extra+'</svg>'
+// A small sample of the reticle is also visible before fitting a sight.
+const rings={
+ iron:variants.iron,factory:'M18 2v20M8 12h20M10 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0',
+ prism:'M11 18l7-10 7 10m-14-6H7m18 0h4M18 16v6',holo:'M11 12a7 7 0 1 0 14 0 7 7 0 1 0-14 0M18 2v3m0 14v3M8 12h3m14 0h3',
+ compact:'M12 17a8 8 0 1 1 12 0M18 16v5m-5-9h2m6 0h2',vmx:'M8 16V8l3-4h14l3 4v8M13 19h10',
+ micro:'M9 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0',reflex:'M8 19V9l3-4h14l3 4v10Z'
+}
+rings.enclosed=rings.holo
+rings.precision=rings.variable=rings.factory
+const factoryReticle={15:'micro',17:'holo',20:'compact'}
+function picture(id,p){
+ const key=p.key==='factory'?factoryReticle[id]||p.key:p.key
+ if(!rings[key])return glyph(variants[p.key]||outlines[Math.log2(p.bit)])
+ const dot=p.key==='iron'||p.key==='prism'?'':'<circle cx="18" cy="12" r="1.68" fill="'+(p.key==='enclosed'?'#82ffab':'#ff735b')+'"/>'
+ return glyph(rings[key],dot)
+}
+// Surface the main benefit and penalty, with the complete effect on focus.
+const hints={
+ iron:['机械瞄具'],factory:['原配镜组'],pbs:['消音','瞄速 −5%'],brake:['后坐 −18%','瞄速 −3%'],
+ comp:['后坐 −15%','瞄速 −2%'],flash:['焰光 −85%','后坐 −6%'],
+ grip:['移射更稳','后坐 −9%'],vertical:['后坐 −16%','瞄速 −4%'],pod:['卧姿后坐 −40%'],wrap:['后坐 −12%','瞄速 +6%'],tape:['移射更稳','瞄速 +10%'],
+ beam:['腰射散布 −25%'],miniBeam:['散布 −19%','瞄速 +4%'],greenBeam:['散布 −32%','瞄速 −4%'],
+ ranger:['换弹 −12%','瞄速 +6%'],pad:['后坐 −12%','瞄速 −3%'],cheek:['瞄速 +6%','后坐 −4%']
+}
+hints.can=hints.shortCan=hints.pbs
+function hintsFor(id,p){
+ if(p.bit===1){
+  const rate=Math.round(100*(aimRate(customize(id,p.code))/aimRate(kits[id])-1))
+  return ['瞄速 '+signed(rate)+'%']
+ }
+ if(p.bit===16){
+  const g=customize(id,pickAttachment(id,0,16,p.key))
+  if(g.mag>kits[id].mag)return [g.mag+' 发','换弹 +8%']
+  if(g.handling===1.04)return ['换弹 −10%','瞄速 +4%']
+  if(g.handling===1)return ['换弹 −18%']
+ }
+ return hints[p.key]||['保持原装']
+}
+const signed=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'0'
+function choice(id,p,optical){
+ const [benefit,trade]=hintsFor(id,p)
+ const info=p.name+' · '+p.effect
+ const attr=optical?'data-sight="'+p.code+'"':'data-part="'+p.key+'"'
+ return '<button type="button" '+attr+' aria-label="'+p.short+'" aria-description="'+info+'" title="'+info+'">'+picture(id,p)+
+  '<span>'+p.short+'</span><small aria-hidden="true" data-gain="'+benefit+'"'+(trade?' data-extra="'+trade+'"':'')+'></small></button>'
+}
 function card(p,i){
- return '<button type="button" data-mod="'+p.bit+'" title="'+p.name+' · '+p.effect+'" aria-label="'+p.slot+' '+p.name+'">'+
-  '<span>'+p.slot+'</span><svg viewBox="0 0 36 24" aria-hidden="true"><path d="'+(variants[p.key]||outlines[i])+'"/></svg><strong>'+p.short+'</strong></button>'
+ return '<button type="button" data-mod="'+p.bit+'" aria-controls="parts-'+p.bit+'">'+
+  glyph(variants[p.key]||outlines[i])+'<span>'+p.slot+'</span><strong></strong></button>'
+}
+const slotLabel={factory:'原配镜',vmx:'VMX',compact:'SLx',prism:'ACOG',micro:'T-2',precision:'Mark 4',greenBeam:'DBAL',vertical:'直握把',ranger:'快拔板',extended:'扩容'}
+const empty={key:'empty',short:'原装',name:'拆下配件',effect:'此槽恢复原装'}
+function rail(id,p){
+ const isSight=p.bit===1
+ const items=variantsFor(id,p.bit)
+ return '<div class="partRail'+(isSight?' sightRail':'')+'" role="group" aria-label="'+p.slot+'选项" id="parts-'+p.bit+'" data-rail="'+p.bit+'"'+(isSight?'':' hidden')+'>'+
+  (isSight?'':choice(id,empty,false))+items.map(item=>choice(id,item,isSight)).join('')+'</div>'
 }
 export function workbench(id){
- if(!sockets[id])return ''
- return '<section class="bench" aria-label="改装配件"><div class="benchHead"><b></b><output aria-live="polite"></output><button data-fit="fill">全部装配</button><button data-fit="clear">原装</button></div>'+
-  '<div class="sightRail" role="group" aria-label="瞄具"><span>瞄具</span>'+opticChoices(id).map(p=>
-   '<button type="button" data-sight="'+p.code+'" title="'+p.name+' · '+p.effect+(p.key==='iron'?'':' · 再按一次拆下')+'">'+p.short+'</button>'
-  ).join('')+'</div><div class="sockets">'+sockets[id].slice(1).map((p,i)=>card(p,i+1)).join('')+'</div></section>'
+ const slots=sockets[id]
+ if(!slots)return ''
+ return '<section class="bench" aria-label="改装配件"><div class="benchHead"><b></b><output aria-live="polite"></output>'+
+ '<div class="builds" role="group" aria-label="快捷方案"><button data-fit="rush">突击</button><button data-fit="steady">稳射</button>'+
+ '<button data-fit="fill" title="按当前配置装满空槽">全部装配</button><button data-fit="clear" title="恢复出厂配置">复原</button></div></div>'+
+ '<div class="slotBar" role="group" aria-label="配件槽">'+card(slots[0],0)+'<div class="sockets">'+slots.slice(1).map((p,i)=>card(p,i+1)).join('')+'</div></div>'+
+ slots.map(p=>rail(id,p)).join('')+'</section>'
 }
+function preset(id,rush){
+ const preferred=rush?[
+  ['vmx'],['comp','flash'],['grip','tape'],['miniBeam'],['pull','ranger','chargerCase','loops','pouch'],['cheek']
+ ]:[
+  ['precision','prism','compact','enclosed'],['brake','comp'],['vertical','wrap'],['greenBeam'],[],['pad']
+ ]
+ return sockets[id].reduce((mask,p,i)=>{
+  const options=variantsFor(id,p.bit)
+  const key=preferred[i].find(k=>options.some(o=>o.key===k))||p.key
+  return pickAttachment(id,mask,p.bit,key)
+ },0)
+}
+const mechanism=(id,g)=>['弧形弹匣',g.mag===71?'弹鼓':'弧形弹匣','栓动 · 弹匣','C96 · 桥夹','',
+ hasOptic(g)?'顶部逐发':'桥夹 / 逐发','漏夹','弹链','直弹匣','握把弹匣',null,null,null,
+ '弧形弹匣','弧形弹匣','后置弹匣','弧形弹匣','顶部弹匣','弧形弹匣','后置弹匣','弹链'][id]
 export function bindBench(parent,id,mask,other,apply){
  const bench=parent.querySelector('.bench')
  if(!bench)return
- const cards=[...bench.querySelectorAll('[data-mod]')],readout=bench.querySelector('output')
- const parts=sockets[id],base=kits[id],sights=opticChoices(id)
- const selectors=[...bench.querySelectorAll('[data-sight]')]
- const fill=()=>withSight(id,fullMask(id),mask&1?sightCode(mask):1)
- const mechanism=k=>['弧形弹匣',mask&16?'弹鼓':'弧形弹匣','栓动 · 弹匣','C96 · 桥夹','',
-  hasOptic(k)?'顶部逐发':'桥夹 / 逐发','漏夹','弹链','直弹匣','握把弹匣',null,null,null,'弧形弹匣'][id]
- let pinned=null
- function summary(p){
-  const g=customize(id,mask)
-  const amount=Math.round((1-g.kick/base.kick)*100)
-  const text=p?p.name+'　'+p.effect:mechanism(g)+' · '+g.mag+' 发　换弹 '+loadPlan(id,g).span.toFixed(2)+' 秒　后坐力 '+(amount?'−'+amount+'%':'原装')
+ const find=selector=>[...bench.querySelectorAll(selector)]
+ const cards=find('[data-mod]'),rails=find('[data-rail]'),builds=find('[data-fit]')
+ const readout=bench.querySelector('output'),base=kits[id],sights=opticChoices(id)
+ const rush=preset(id,true),steady=preset(id,false)
+ const layout=kind=>kind==='fill'?withSight(id,mask|fullMask(id),mask&1?sightCode(mask):1):kind==='rush'?rush:kind==='steady'?steady:0
+ const load=parent.querySelector('[data-pose="load"]')
+ let active=1,details,compact
+ function summary(part){
+  const text=part?part.name+'　'+part.effect:details
   readout.textContent=text;readout.title=text
+  readout.dataset.compact=part?part.short+' · '+hintsFor(id,part).join(' '):compact
+ }
+ function select(bit){
+  active=bit
+  for(const card of cards)card.setAttribute('aria-expanded',+card.dataset.mod===bit)
+  for(const rail of rails)rail.hidden=+rail.dataset.rail!==bit
  }
  function refresh(){
-  bench.querySelector('.benchHead b').textContent='配件 '+installed(id,mask).length+'/'+parts.length
-  for(const b of cards)b.setAttribute('aria-pressed',!!(mask&Number(b.dataset.mod)))
-  for(const b of selectors)b.setAttribute('aria-pressed',sightCode(mask)===Number(b.dataset.sight))
-  bench.querySelector('[data-fit=fill]').disabled=mask===fill()
-  bench.querySelector('[data-fit=clear]').disabled=!mask
-  const k=customize(id,mask)
-  const load=parent.querySelector('[data-pose="load"]')
-  if(load)load.title=mechanism(k)+' · '+k.mag+' 发'+(id===5?' · 装镜逐发补弹，机瞄空仓使用桥夹':'')
+  const equipped=installed(id,mask),k=customize(id,mask)
+  const feed=mechanism(id,k)+' · '+k.mag+' 发'
+  const ads=Math.round(100*(aimRate(k)/aimRate(base)-1)),recoil=Math.round((k.kick/base.kick-1)*100)
+  const time=loadPlan(id,k).span.toFixed(2),tail='后坐 '+signed(recoil)+'%　瞄速 '+signed(ads)+'%'
+  details=feed+'　换弹 '+time+' 秒　'+tail
+  compact=k.mag+'发 '+time+'s '+tail
+  if(load)load.title=feed+(id===5?' · 装镜逐发补弹，机瞄空仓使用桥夹':'')
+  bench.querySelector('.benchHead b').textContent='改装 '+equipped.length+'/'+cards.length
+  for(const [i,card] of cards.entries()){
+   const defaultPart=sockets[id][i],bit=defaultPart.bit
+   const part=bit===1?sights.find(p=>p.code===sightCode(mask)):equipped.find(p=>p.bit===bit)
+   const short=slotLabel[part?.key]||part?.short?.split(' ')[0]||'原装'
+   card.setAttribute('aria-pressed',!!(mask&bit))
+   card.setAttribute('aria-label',defaultPart.slot+' · '+short)
+   card.querySelector('strong').textContent=short
+   card.querySelector('path').setAttribute('d',variants[part?.key||defaultPart.key]||outlines[i])
+   card.title=defaultPart.slot+'　'+(part?part.name+' · '+part.effect:'原装')
+   for(const b of rails[i].children){
+    b.setAttribute('aria-pressed',bit===1?+b.dataset.sight===sightCode(mask):(part||empty).key===b.dataset.part)
+   }
+  }
+  for(const b of builds){
+   const name=b.dataset.fit,selection=layout(name)
+   if(name==='clear'||name==='fill')b.disabled=mask===selection
+   else{
+    b.setAttribute('aria-pressed',selection===mask)
+    b.title=installed(id,selection).map(p=>p.short).join(' · ')
+   }
+  }
   parent.querySelectorAll('.ratings .bar').forEach((bar,i)=>{
    const v=k.stats[i],delta=other?v-other.stats[i]:0,em=bar.querySelector('em')
    bar.querySelector('i').style.setProperty('--p',v+'%')
    em.className=delta>0?'positive':delta<0?'negative':''
    em.textContent=other?(delta>0?'+':'')+delta:v
   })
-  summary(pinned)
+  summary()
  }
- for(const [i,b] of selectors.entries()){
-  const p=sights[i]
-  for(const ev of ['focus','pointerenter'])b.addEventListener(ev,()=>summary(p))
-  for(const ev of ['blur','pointerleave'])b.addEventListener(ev,()=>{pinned=null;summary()})
-  b.addEventListener('click',()=>{
-   pinned=sightCode(mask)===p.code?sights[0]:p
-   mask=withSight(id,mask,pinned.code)
-   refresh();apply(mask)
-  })
+ function commit(value){
+  if(value===mask)return
+  mask=value;refresh();apply(mask)
  }
- for(const [i,card] of cards.entries()){
-  const p=parts[i+1]
-  for(const ev of ['focus','pointerenter'])card.addEventListener(ev,()=>summary(p))
-  for(const ev of ['blur','pointerleave'])card.addEventListener(ev,()=>{pinned=null;summary()})
-  card.addEventListener('click',()=>{pinned=p;mask^=p.bit;refresh();apply(mask)})
+ for(const card of cards)card.addEventListener('click',()=>{select(+card.dataset.mod);summary()})
+ for(const rail of rails){
+  const bit=+rail.dataset.rail
+  const options=bit===1?sights:[empty,...variantsFor(id,bit)]
+  for(const [index,b] of [...rail.children].entries()){
+   const part=options[index]
+   for(const ev of ['focus','pointerenter'])b.addEventListener(ev,()=>summary(part))
+   for(const ev of ['blur','pointerleave'])b.addEventListener(ev,()=>summary())
+   b.addEventListener('click',()=>{
+    const current=b.getAttribute('aria-pressed')==='true'
+    if(bit===1)commit(withSight(id,mask,current?sights[0].code:part.code))
+    else commit(pickAttachment(id,mask,bit,current||part===empty?null:part.key))
+   })
+  }
  }
- for(const b of bench.querySelectorAll('[data-fit]'))b.addEventListener('click',()=>{
-  pinned=null;mask=b.dataset.fit==='fill'?fill():0;refresh();apply(mask)
+ for(const b of builds)b.addEventListener('click',()=>commit(layout(b.dataset.fit)))
+ bench.addEventListener('keydown',e=>{
+  if(e.code==='Space'&&e.target.closest('button'))e.stopPropagation()
+  if(!e.key.startsWith('Arrow'))return
+  const b=e.target.closest('button')
+  if(!b||b.dataset.fit)return
+  e.preventDefault();e.stopPropagation()
+  const slot=cards.find(c=>+c.dataset.mod===active)
+  const row=rails.find(r=>+r.dataset.rail===active)
+  if(e.key==='ArrowDown')row.querySelector('[aria-pressed=true]')?.focus()
+  else if(e.key==='ArrowUp')slot.focus()
+  else{
+   const group=cards.includes(b)?cards:[...row.children]
+   const to=group[(group.indexOf(b)+(e.key==='ArrowRight'?1:-1)+group.length)%group.length]
+   to.focus()
+   if(group===cards)select(+to.dataset.mod)
+  }
  })
- refresh()
+ select(active);refresh()
 }

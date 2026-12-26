@@ -1,17 +1,18 @@
-import {Inspection,inspectDuration} from './inspection.js?v=2.15.0'
-import {equipment as galleryItems,knifeTime} from './loadout.js?v=2.15.0'
-import {bind,characterPose,hanging,strideLength} from './motion.js?v=2.15.0'
-import {mannequin} from './skin.js?v=2.15.0'
-import {dress} from './collection.js?v=2.15.0';
+import {detailFor} from './preparation.js?v=2.16.0'
+import {Inspection,inspectDuration} from './inspection.js?v=2.16.0'
+import {equipment as galleryItems,knifeTime} from './loadout.js?v=2.16.0'
+import {bind,characterPose,hanging,strideLength} from './motion.js?v=2.16.0'
+import {mannequin} from './skin.js?v=2.16.0'
+import {dress} from './collection.js?v=2.16.0';
 import * as T from './vendor/three.module.js';
-import {viewmodel,cycleProp} from './models.js?v=2.15.0';
-import {Raster} from './raster.js?v=2.15.0';
-import {paint} from './geo.js?v=2.15.0';
-import {poseHands,Carriage} from './models.js?v=2.15.0'
-import {cuesForCast,cast,castPose,loadPlan} from './handling.js?v=2.15.0'
-import {drawSight} from './hud.js?v=2.15.0'
-import {fitModel,paintGlass} from './mounts.js?v=2.15.0'
-import {customize} from './attachments.js?v=2.15.0'
+import {viewmodel,cycleProp} from './models.js?v=2.16.0';
+import {Raster} from './raster.js?v=2.16.0';
+import {paint} from './geo.js?v=2.16.0';
+import {poseHands,Carriage} from './models.js?v=2.16.0'
+import {cuesForCast,cast,castPose,loadPlan} from './handling.js?v=2.16.0'
+import {drawSight} from './hud.js?v=2.16.0'
+import {fitModel,paintGlass} from './mounts.js?v=2.16.0'
+import {customize} from './attachments.js?v=2.16.0'
 function aimStage(r,q){
  const {w,h,ctx:c}=r,x=w/2,y=h/2,g=q.visualGun
  c.save();c.globalCompositeOperation='destination-over'
@@ -53,10 +54,19 @@ function displayBounds(model){
  })
  return box
 }
+// Keep the first usable preview independent of the selected portrait's network
+// transfer. Do not fetch portraits for guns skipped by fast keyboard navigation.
+function focusDetail(id,model,apply){
+ if(model.userData.level!==1)return ()=>{}
+ let live=true
+ const timer=setTimeout(()=>detailFor(id).then(set=>{if(live&&set)apply()}),120)
+ return ()=>{live=false;clearTimeout(timer)}
+}
 export function showcase(art,parent,id,sfx,mask=0){
  const m=dress(paint(art),art),scene=new T.Scene(),camera=new T.PerspectiveCamera(19,2,.015,12)
  const cv=parent.querySelector('#kitStage,#deployStage'),r=new Raster(cv,null)
- const model=viewmodel(id,m,true,2,mask),bb=displayBounds(model)
+ let model=viewmodel(id,m,true,2,mask)
+ const bb=displayBounds(model)
  model.position.copy(bb.getCenter(new T.Vector3())).multiplyScalar(-1)
  const size=bb.getSize(new T.Vector3()),arms=new Carriage()
  let k=customize(id,mask)
@@ -86,6 +96,7 @@ export function showcase(art,parent,id,sfx,mask=0){
 
  scene.add(model)
  function paintFrame(){
+  cv.dataset.detail=model.userData.level===1?'field':'studio'
   r.clearDepth();r.buf.fill(0);r.render(scene,camera)
   paintGlass(r.ctx,r.w,r.h,camera,model.visible?model:hands,true)
  }
@@ -175,7 +186,23 @@ export function showcase(art,parent,id,sfx,mask=0){
  const auditions=parent.querySelectorAll('[data-sample]')
  for(const b of auditions)b.addEventListener('click',stopPose)
  const ro=new ResizeObserver(()=>{resize(still()?1.62:action?1.05:1.72);if(still())tick(start)});ro.observe(cv)
- const close=()=>{closed=true;sfx.cancelHands();clearTimeout(settle);for(const [type,fn] of Object.entries(listeners))cv.removeEventListener(type,fn);ro.disconnect();cancelAnimationFrame(raf);for(const b of auditions)b.removeEventListener('click',stopPose);for(const b of buttons)b.removeEventListener('click',run)}
+ const cancelDetail=focusDetail(id,model,()=>{
+  if(closed||!cv.isConnected)return
+  const previous=model
+  model=viewmodel(id,m,true,2,mask)
+  model.visible=previous.visible
+  bb.copy(displayBounds(model));bb.getSize(size)
+  model.position.copy(bb.getCenter(new T.Vector3())).negate()
+  scene.remove(previous);scene.add(model)
+  if(hands){
+   const shown=hands.visible
+   scene.remove(hands)
+   hands=viewmodel(id,m,false,2,mask);hands.visible=shown;scene.add(hands)
+  }
+  if(!action)resize(1.72)
+  else if(still())tick(start)
+ })
+ const close=()=>{closed=true;cancelDetail();sfx.cancelHands();clearTimeout(settle);for(const [type,fn] of Object.entries(listeners))cv.removeEventListener(type,fn);ro.disconnect();cancelAnimationFrame(raf);for(const b of auditions)b.removeEventListener('click',stopPose);for(const b of buttons)b.removeEventListener('click',run)}
  close.inspect=down=>{
   held=down
   const button=parent.querySelector('[data-pose="inspect"]')
@@ -197,9 +224,9 @@ export function showcase(art,parent,id,sfx,mask=0){
  return close
 }
 
-import {collect} from './collection.js?v=2.15.0';
-import {helicopter} from './models.js?v=2.15.0';
-import {kits,clamp} from './world.js?v=2.15.0';
+import {collect} from './collection.js?v=2.16.0';
+import {helicopter} from './models.js?v=2.16.0';
+import {kits,clamp} from './world.js?v=2.16.0';
 
 export const catalog=[
  ['突击队员','RECON','步兵',-.55,.083,2.52],
@@ -344,9 +371,18 @@ export function gallery(art,parent,begin=0,mods={}){
   }
   schedule()
  }
+ let cancelDetail
  function select(i){
-  n=i;if(model)scene.remove(model);
+  cancelDetail?.()
+  n=i;if(model)scene.remove(model)
   model=objectAt(n,m,mods);scene.add(model)
+  if(n>=3)cancelDetail=focusDetail(galleryItems[n-3],model,()=>{
+   if(!alive||n!==i)return
+   scene.remove(model)
+   model=objectAt(n,m,mods);scene.add(model)
+   displayBounds(model).getSize(span)
+   schedule()
+  })
   const bounds=n>2?displayBounds(model):new T.Box3().setFromObject(model);bounds.getCenter(center);bounds.getSize(span)
   if(n===0){center.set(0,.914,-.063);span.set(.755,1.821,1.21)}
   if(n===1)center.y=1.36;
@@ -397,5 +433,5 @@ export function gallery(art,parent,begin=0,mods={}){
   const v=Number(t.dataset.step);if(v===2||!v)reset(v===2);else zoom(v>0?1.25:.8)
  }
  const observer=new ResizeObserver(()=>schedule());observer.observe(cv);select(begin);
- return ()=>{alive=false;observer.disconnect();cancelAnimationFrame(anim);clearTimeout(timer);cancelAnimationFrame(draw)}
+ return ()=>{alive=false;cancelDetail?.();observer.disconnect();cancelAnimationFrame(anim);clearTimeout(timer);cancelAnimationFrame(draw)}
 }

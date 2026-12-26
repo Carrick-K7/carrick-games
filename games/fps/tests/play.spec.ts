@@ -119,8 +119,11 @@ for (const [index, title] of [[0, '突破'], [3, '占领']] as const) {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: '战斗暂停' })).toBeVisible();
     await expect(page.locator('#scoreName')).toHaveAttribute('aria-pressed', 'false');
-    if (index === 0) expect(attempts).toBe(2);
-    else {
+    if (index === 0) {
+      expect(attempts).toBe(2);
+      // A cold spawn with the default AK never fetches another gun's close-up.
+      expect(assets.filter(file => /^portrait/.test(file) && file !== 'portrait0.bin')).toEqual([]);
+    } else {
       expect(assets).toEqual(expect.arrayContaining(['lobby.webp', 'field-kit.bin', 'field-units.bin', 'field-gear.bin', 'field-surfaces.bin', 'field-bank.mp3']));
       expect(assets.filter(file => /^(kit\.|carrick-fps|portrait|harbor|addons|recon|ak47-|pier|mist\.)/.test(file))).toEqual([]);
       expect(assets.filter(file => file === 'field-bank.mp3')).toHaveLength(1);
@@ -355,7 +358,7 @@ test('QBZ-191 preview keeps the saved primary until selected and retains all six
   await expect(page.locator('.benchHead output')).toContainText('弧形弹匣 · 30 发');
   await pick.click();
   await expect(stage).toBeVisible();
-  await expect(page.locator('.sightRail button')).toHaveText(['机瞄', 'EXPS3 1×', 'SLx 3×', 'VMX 无框 1×']);
+  await expect(page.locator('.sightRail button')).toHaveText(['机瞄', 'EXPS3 1×', 'SLx 3×', 'VMX 无框 1×', 'Micro T-2 1×']);
   await page.locator('[data-sight="129"]').click();
   await page.locator('[data-fit=fill]').click();
   await expect(page.locator('[data-pose=load]')).toHaveAttribute('title', '弧形弹匣 · 42 发');
@@ -369,13 +372,74 @@ test('QBZ-191 preview keeps the saved primary until selected and retains all six
   await expect(page.locator('[data-pose=load]')).toHaveAttribute('title', '弧形弹匣 · 30 发');
 });
 
+test('armory stays interactive during a delayed portrait and keeps custom builds across reloads', async ({ page }) => {
+  const errors: string[] = [];
+  const portraits = new Set<string>();
+  const pending: Route[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('request', request => {
+    const name = new URL(request.url()).pathname.split('/').pop()!;
+    if (/^portrait\d+\.bin$/.test(name)) portraits.add(name);
+  });
+  const url = /\/art\/portrait14\.bin\?v=/;
+  await page.route(url, route => { pending.push(route); });
+  try {
+    await page.goto('/fps/#armory/m4a1', { waitUntil: 'domcontentloaded' });
+    const stage = page.locator('.rack[data-model="14"] #kitStage');
+    const feed = page.locator('[data-mod="16"]');
+    const choose = page.locator('[data-part="extended"]');
+    const caption = page.locator('[data-pose=load]');
+    await expect(stage).toHaveAttribute('data-detail', 'field');
+    await expect.poll(() => pending.length).toBe(1);
+    await expect(page.locator('.pick[data-do=kit0]')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('[data-fit="rush"]').click();
+    await feed.click();
+    await choose.click();
+    await expect(caption).toHaveAttribute('title', /45 发/);
+    const rect = (await stage.boundingBox())!;
+    await page.mouse.move(rect.x + rect.width * .44, rect.y + rect.height * .5);
+    await page.mouse.down();
+    await page.mouse.move(rect.x + rect.width * .59, rect.y + rect.height * .44, { steps: 3 });
+    await page.mouse.up();
+    await page.locator('[data-pose=aim]').click();
+    const redDot = () => stage.evaluate((c: HTMLCanvasElement) => {
+      const [r, g, b] = c.getContext('2d')!.getImageData(c.width / 2, c.height / 2, 1, 1).data;
+      return r > 210 && r - g > 55 && r - b > 55;
+    });
+    await expect.poll(redDot).toBe(true);
+    await pending.shift()!.continue();
+    await page.unroute(url);
+    await expect(stage).toHaveAttribute('data-detail', 'studio');
+    await expect.poll(redDot).toBe(true);
+    await expect(choose).toHaveAttribute('aria-pressed', 'true');
+    expect([...portraits]).toEqual(['portrait14.bin']);
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('breakwater-settings-v1')!).mods['14']);
+    const mask = await saved();
+    expect(mask).toBeGreaterThan(255);
+    await page.reload();
+    await expect(stage).toHaveAttribute('data-detail', 'studio');
+    await feed.click();
+    await expect(choose).toHaveAttribute('aria-pressed', 'true');
+    await expect(caption).toHaveAttribute('title', /45 发/);
+    expect(await saved()).toBe(mask);
+    await page.locator('#nav [data-do=inspect]').click();
+    await expect(page.locator('#orbit')).toBeVisible();
+    await page.locator('#choices button').filter({ hasText: 'QBU-88' }).click();
+    await expect.poll(() => [...portraits]).toEqual(['portrait14.bin', 'portrait19.bin']);
+    await expect(page.locator('#objectCode')).toHaveText('QBU-88');
+    expect(errors).toEqual([]);
+  } finally {
+    await Promise.all(pending.map(route => route.abort().catch(() => {})));
+  }
+});
+
 test('VMX remains independent per gun, fits narrow screens and draws a centred red dot', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/fps/');
   await page.locator('#kitBadge').click();
   const vmx = page.getByRole('button', { name: 'VMX 无框 1×' });
   const pick = (id: number) => page.locator('.pick[data-do=kit' + id + ']');
-  for (const id of [0, 1, 2, 3, 5, 6, 7, 8, 9, 13]) {
+  for (const id of [0, 1, 2, 3, 5, 6, 7, 8, 9, 13, 14, 15, 16, 17, 18, 19, 20]) {
     if (id) await pick(id).click();
     await expect(vmx).toHaveAttribute('aria-pressed', 'false');
     await vmx.click();

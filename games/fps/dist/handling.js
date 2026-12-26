@@ -1,7 +1,7 @@
 // Animation, inventory and sound share one clock in live play, recordings and the armory.
-import {kits,around,clamp,surfaceOf,trace} from './world.js?v=2.15.0'
-import {deckAt} from './layout.js?v=2.15.0'
-import {coast} from './harbour.js?v=2.15.0'
+import {kits,around,clamp,surfaceOf,trace} from './world.js?v=2.16.0'
+import {deckAt} from './layout.js?v=2.16.0'
+import {coast} from './harbour.js?v=2.16.0'
 // Five seconds from pin pull, including the hold and the forward swing.
 export const cast={duration:1.05,pin:.30,release:.5,fuse:5}
 export const seatAt=.707
@@ -13,7 +13,7 @@ export const hasOptic=gun=>!!(gun.scope||gun.reticle)
 export function loadPlan(id,gun,from=0,reserve=gun.mag){
  const count=Math.max(0,Math.min(gun.mag-from,reserve))
  const style=id===5?(hasOptic(gun)||count!==5?'round':'strip'):
-  id===3?'strip':id===6?'clip':id===7?'belt':'mag'
+  id===3?'strip':id===6?'clip':id===7||id===20?'belt':'mag'
  if(style!=='round')return {style,count,total:count+from,span:gun.reload,beats:cuesForLoad,seats:[seatAt]}
  // Each handoff takes real time. A pouch shortens the reach, not the bolt stroke.
  const reach=gun.reload/kits[5].reload
