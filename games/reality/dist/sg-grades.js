@@ -119,7 +119,7 @@ export function serviceProfile(trip,point,nearby,roads){
   for(const s of nearby(x,z)){
    const [id,X,Z,u,v,len,lo,hi]=s,w=roads[id]
    if(w[0]>6||(lo<0||hi<0)&&(!w.tunnel||w[0]===6&&!busAccess.has(id)))continue
-   const d=max(0,min(len,(x-X)*u+(z-Z)*v))
+   const along=(x-X)*u+(z-Z)*v,d=max(0,min(len,along))
    const gap=(x-X-u*d)**2+(z-Z-v*d)**2
    const half=w[1]*.05
    if(gap>(half+4.2)**2)continue
@@ -130,7 +130,11 @@ export function serviceProfile(trip,point,nearby,roads){
    // A narrow slip lane beside the CTE may have a closer centre even
    // though one set of tyres is already outside its edge.
    const overhang=max(0,Math.sqrt(gap)+1.24-half)
-   const score=gap*min(.55,13/(half*half))+32*(1-dot*dot)+(dot<0&&w[3]&1?14:0)+overhang*overhang*4
+   // A wide exit can have a cheaper lateral score several metres
+   // before the deck joint. Discount its end cap progressively so the
+   // bus remains on the preceding grade until it actually reaches it.
+   const beyond=along-d
+   const score=gap*min(.55,13/(half*half))+32*(1-dot*dot)+(dot<0&&w[3]&1?14:0)+overhang*overhang*4+min(12,beyond*beyond)
    const y=lo+(hi-lo)*d/len
    if(Math.abs(y)<.012){options[0].score=min(options[0].score,score);continue}
    const found=options.find(q=>q.y&&Math.abs(q.y-y)<.12)
