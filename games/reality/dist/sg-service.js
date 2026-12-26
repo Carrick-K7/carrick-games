@@ -174,7 +174,10 @@ export function busTick(c,b,dt,signal,trafficLimit=Infinity,visitor=false){
   b.wait=Math.max(0,b.wait-dt)
   c.open=!depot(next.id)&&(b.wait>.85||b.index===list.length-1);c.v=0;c.brake=true
   if(!b.wait){
-   if(b.index===list.length-1){b.finished=true;c.open=true;signal('已到终点站');return}
+   if(b.index===list.length-1){
+    b.finished=true;c.open=!depot(next.id)
+    signal(c.open?'已到终点站':'空车回场完成');return
+   }
    b.index++
   }
   return
@@ -222,7 +225,7 @@ export function busTick(c,b,dt,signal,trafficLimit=Infinity,visitor=false){
  Object.assign(c,p)
  if(rem-step<1e-6){
   c.v=0;c.throttle=0;b.wait=b.plan?Math.max(4.6,Math.min(b.index===1&&depot(list[0].id)?240:54,b.plan[b.index]-b.runTime)):4.6;c.open=!depot(next.id);c.steer=0;c.brake=true
-  signal(next.name)
+  if(!depot(next.id))signal(next.name)
  }
 }
 export function distanceStep(c,v,rot,dt){

@@ -77,6 +77,14 @@ for(const line of db.lines){
   const manual=pose(t,t.total),back={...t,index:last,at:t.total,auto:false}
   busTick(manual,back,.1,()=>{},Infinity,true)
   assert(back.finished&&!manual.open&&depotGate(back))
+  const dispatch=pose(t,t.total-.21),end={...t,index:last,at:t.total-.21,auto:true}
+  const calls=[]
+  for(let i=0;i<160&&!end.finished;i++){
+   busTick(dispatch,end,.1,s=>calls.push(s))
+   assert(!dispatch.open&&!dispatch.door)
+  }
+  assert(end.finished&&end.at===t.total)
+  assert.deepEqual(calls,['空车回场完成'])
   arrivals++
  }
 }
