@@ -4,7 +4,8 @@ import { banks, valleyName, inValley } from './valley.ts'
 import { rand, dist } from './math.ts'
 import { project, sampleAt, nearest, toGrid, zoneYaw, offset, near, localPoint } from './curves.ts'
 import { type Point } from './math.ts'
-import { inside, east, west, edges } from './map.ts'
+import { inside, east, west, edges, tideBridge } from './map.ts'
+import { inDistrict, facesStreet, clearOfStreets, frontages, type RoadLink } from './planning.ts'
 import { inJunction } from './express.ts'
 export const plans = {
   spire: ['云帆中心', 15, 61, 0],
@@ -45,7 +46,7 @@ export const residentsAt = new WeakMap<Lot, number>()
 export const population = (lots: Lot[]) =>
   lots.reduce((s, l) => s + (residentsAt.get(l) ?? Math.floor(capacity(l) * (l.growth?.fill ?? 1))), 0)
 export const district = (p: Point) =>
-  p.x < -136 && p.x >= -170 && p.z > -55 && p.z < 23
+  inDistrict(p) ? '潮汐新城' : p.x < -136 && p.x >= -170 && p.z > -55 && p.z < 23
     ? '西港'
     : inValley(p)
       ? valleyName(p)
@@ -234,7 +235,15 @@ export function suburbs() {
   }
   return lots
 }
-export function check(l: Lot, lots: Lot[]) {
+export function blocksBridge(l: Lot) {
+  if (inDistrict(l) || !near(l, tideBridge, size(l) * 0.72 + 5.5)) return false
+  const half = size(l) / 2 + 0.05
+  return tideBridge.line.some((p) => {
+    const q = localPoint(p, l, zoneYaw(l))
+    return Math.hypot(Math.max(0, Math.abs(q.x) - half), Math.max(0, Math.abs(q.z) - half)) < 5.3
+  })
+}
+export function check(l: Lot, lots: Lot[], roads: readonly RoadLink[] = [], legacyBridge = false) {
   const half = size(l) / 2 + 0.05
   const g = toGrid(l),
     yaw = zoneYaw(l)
@@ -255,6 +264,15 @@ export function check(l: Lot, lots: Lot[]) {
     }
   }
   if (parkingReserve(l, half)) return '请避开停车场及出入口'
+  if (inDistrict(l)) {
+    if (size(l) > 8.7 || yaw) return '此处只允许沿街小地块'
+    if (!facesStreet(l, roads)) return '请在已建道路两侧选择地块'
+    if (!clearOfStreets(l, roads)) return '请避开道路和人行道'
+    if (lots.some((o) => o.id !== l.id && Math.max(Math.abs(o.x - l.x), Math.abs(o.z - l.z)) < half + size(o) / 2))
+      return '这里已有建筑'
+    return ''
+  }
+  if (!legacyBridge && blocksBridge(l)) return '请避开潮汐新城的桥头'
   if (inValley(l)) {
     if (
       !Number.isFinite(l.x + l.z) ||
@@ -324,7 +342,7 @@ export function check(l: Lot, lots: Lot[]) {
   return ''
 }
 
-export function available(kind: Kind, lots: Lot[], moving = 0) {
+export function available(kind: Kind, lots: Lot[], moving = 0, roads: readonly RoadLink[] = []) {
   const pads: { x: number; z: number }[] = []
   if (isSite(kind)) {
     const lot = landmark(kind)
@@ -357,5 +375,6 @@ export function available(kind: Kind, lots: Lot[], moving = 0) {
           if (!check(l, lots)) pads.push({ x: p.x, z: p.z })
         }
     }
+  if (!big) pads.push(...frontages(roads, lots.filter((l) => l.id !== moving)))
   return pads
 }

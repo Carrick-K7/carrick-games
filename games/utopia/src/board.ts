@@ -244,7 +244,7 @@ function overview(w: Simulation) {
     cars = w.cars.filter((c) => c.speed > 0.15).length
   const live = w.people.filter((p) => !p.at).length
   const inv = inventory(w.lots)
-  const map = miniMap(inv, inv)
+  const map = miniMap(inv, inv, w.roads)
     .replace('data-cycle', 'data-plot="cycle0"')
     .replaceAll('swell', 'bSwell')
     .replace('id="atlasLocator"', 'style="display:none"')

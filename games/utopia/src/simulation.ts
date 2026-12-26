@@ -1,3 +1,6 @@
+import { inDistrict, type RoadLink } from './planning.ts'
+import { cost, routing, shortest } from './roadRouting.ts'
+export { shortest } from './roadRouting.ts'
 import { Pets } from './pets.ts'
 import type { Footpaths } from './footpaths.ts'
 import { Social } from './social.ts'
@@ -28,18 +31,7 @@ import { residentsAt, capacity, makeLot } from './city.ts'
 import { Parking, garageAt, spaces, type Maneuver, type Garage, garages } from './parking.ts'
 import { Rides } from './rides.ts'
 import { islandRoutine, homesteads } from './islanders.ts'
-import {
-  bearing,
-  margin,
-  moon,
-  offset,
-  localPoint,
-  eastWest,
-  measured,
-  cubic,
-  sampleAt,
-  type Path,
-} from './curves.ts'
+import { bearing, margin, moon, offset, localPoint, eastWest, measured, cubic, sampleAt } from './curves.ts'
 
 import { isSlip, through, arm, expressPoint, lead } from './express.ts'
 import { fleet, fleetCount, fleetMix, carLength, citizens, islandStart } from './fleet.ts'
@@ -50,9 +42,10 @@ import {
   len,
   sample,
   between,
-  edges,
+  createRoadNetwork,
+  networkAt,
+  type RoadNetwork,
   rail,
-  highway,
   phase,
   green,
   greenEnd,
@@ -60,7 +53,6 @@ import {
   yieldsToMain,
   stations,
   length,
-  hub,
   type Node,
 } from './map.ts'
 import { mod, pi, TAU, cos, sin, dist, rand, pick, clamp, type Point } from './math.ts'
@@ -142,52 +134,20 @@ const given =
   )
 const roles = '建筑师 插画师 教师 咖啡师 程序员 音乐人 店员 花艺师 摄影师 导游 编辑 园艺师'.split(' ')
 const hobbies = '看海 游泳 探店 摄影 观鸟 骑行 读小说 弹吉他 画画 收集车票 听爵士乐'.split(' ')
-const routeDist = nodes.map((a) =>
-  nodes.map((b) => (a === b ? 0 : a.next.includes(b.id) && !through(a, b) ? len(a, b) : Infinity)),
-)
-for (let k of nodes)
-  for (let a of nodes)
-    for (let b of nodes)
-      routeDist[a.id][b.id] = Math.min(routeDist[a.id][b.id], routeDist[a.id][k.id] + routeDist[k.id][b.id])
-export function shortest(a: Node, b: Node, skip = -1) {
-  let n = nodes[a.next[0]],
-    v = Infinity
-  for (let id of a.next) {
-    if (through(a, nodes[id])) continue
-    const d = routeDist[id][b.id] + len(a, nodes[id]) + (skip === id ? 105 : 0)
-    if (d < v) {
-      v = d
-      n = nodes[id]
-    }
-  }
-  return n
-}
-const northNodes = nodes.filter((n) => n.z < -224),
-  townNodes = nodes.filter((n) => n.z >= -224)
-const routes = nodes.map((a) =>
-  nodes.map((b) => (a === b ? 0 : a.drives.includes(b.id) ? cost(a, b) : Infinity)),
-)
 function speedFactor(a: Node, b: Node) {
   return isSlip(a, b) ? 1.21 : through(a, b) ? 1.95 : between(a, b)?.rapid ? 1.45 : 1
 }
-function cost(a: Node, b: Node) {
-  return len(a, b) * (through(a, b) ? 0.68 : isSlip(a, b) || between(a, b)?.rapid ? 0.81 : 1) + 5
-}
-for (const k of nodes)
-  for (const a of nodes)
-    for (const b of nodes)
-      routes[a.id][b.id] = Math.min(routes[a.id][b.id], routes[a.id][k.id] + routes[k.id][b.id])
 const opposite = (n: Node) => nodes.find((v) => through(n, v))!
 export const incoming = (c: Pick<Car, 'from' | 'to'>) => (isSlip(c.from, c.to) ? opposite(c.to) : c.from)
 const direction = (a: Node, b: Node) => (isSlip(a, b) ? opposite(a) : b)
-export function choices(c: Car) {
+export function choices(c: Car, { nodes } = networkAt(c.to, c.next)) {
   const a = incoming(c),
     n = c.to
   const result: { left?: Node; right?: Node; straight?: Node; ramp?: Node } = {}
   for (const id of n.drives) {
     const next = nodes[id],
       b = direction(n, next)
-    if (b === a) continue
+    if (b.id === a.id) continue
     const sign = sin(bearing(n, a) + pi - bearing(n, b))
     if (isSlip(n, next)) result.ramp = next
     else if (sign > 0.1) result.right = next
@@ -211,7 +171,8 @@ const shuttleNodes = [
   [69, 14],
 ].map(([x, z]) => nodes.find((n) => n.x === x && n.z === z)!)
 const stopLabel = (n: Node) => (n === shuttleNodes[5] ? '湾区空港 · 航站楼' : '白沙路 · 海滨换乘站')
-function route(c: Pick<Car, 'from' | 'to' | 'goal' | 'shuttle'>) {
+type TripLeg = Pick<Car, 'from' | 'to' | 'goal' | 'shuttle'>
+function route(c: TripLeg, { nodes, routes }: ReturnType<typeof routing>) {
   if (c.shuttle) {
     const i = shuttleNodes.indexOf(c.to)
     const next = shuttleNodes[(i + 1) % shuttleNodes.length]
@@ -219,7 +180,7 @@ function route(c: Pick<Car, 'from' | 'to' | 'goal' | 'shuttle'>) {
   }
   const a = c.to
   let best = Infinity,
-    p = nodes[a.next[0]]
+    p = nodes[a.drives[0]]
   for (const id of a.drives) {
     const n = nodes[id]
     if (direction(a, n) === incoming(c)) continue
@@ -229,12 +190,15 @@ function route(c: Pick<Car, 'from' | 'to' | 'goal' | 'shuttle'>) {
       best = d
     }
   }
+  // At the end of a branch, or after a destination change on the wrong
+  // side of a loop, allow a turn back instead of orbiting the block forever.
+  if (a.custom && a !== c.goal && best > routes[a.id][c.goal.id] + 1e-6) return c.from
   return p
 }
 // Each lane has its own odometer. On the inside of a bend the same
 // centreline interval gives less stopping space, especially for buses.
-const lanes = new Map<number, Path>()
 function lanePath(a: Node, b: Node) {
+  const { lanes } = routing(networkAt(a, b))
   const key = a.id * 1024 + b.id
   let path = lanes.get(key)
   if (path) return path
@@ -276,8 +240,8 @@ const label = (n: Node) =>
       ]
 // The four local ports stay orthogonal even where their streets curve away.
 // Parameterising complete turns by distance keeps speed steady around the island.
-const turns = new Map<number, Path>()
 function turnPath(c: Car) {
+  const { turns } = routing(networkAt(c.to))
   const n = c.to,
     key = (c.from.id * 1024 + n.id) * 1024 + c.next.id
   const saved = turns.get(key)
@@ -290,7 +254,13 @@ function turnPath(c: Car) {
     const start = points.at(-1)!
     for (let i = 1; i <= 18; i++) points.push(cubic(start, q, r, end, i / 18))
   }
-  if (n.fillet) {
+  if (n.custom && c.from === c.next) {
+    const near = offset(p, p.a, m - 1.44, 0)
+    const far = offset(s, s.a, 1.44 - m, 0)
+    points.push(near)
+    bend(offset(near, p.a, 1.92, 0), offset(far, s.a, -1.92, 0), far)
+    points.push(s)
+  } else if (n.fillet) {
     const f = n.fillet
     for (let j = 1; j <= 36; j++) points.push(sampleAt(f, (f.span * j) / 36, 1.44, n.next[0] !== c.from.id))
   } else if (n.rotary) {
@@ -324,6 +294,9 @@ function placeCar(c: Car) {
     : Math.atan2(lane(c.from, c.to, c.run + 0.78).y - lane(c.from, c.to, c.run - 0.78).y, 1.56)
 }
 export class Simulation {
+  readonly network: RoadNetwork
+  private readonly paths: ReturnType<typeof routing>
+  readonly route = (c: TripLeg) => route(c, this.paths)
   t = 0
   breakfast = new Breakfast()
   social = new Social()
@@ -345,8 +318,8 @@ export class Simulation {
     for (const goal of [pickup, drop]) {
       leg.goal = goal
       while (leg.to !== goal) {
-        const next = route(leg)
-        if (routes[next.id][goal.id] >= routes[leg.to.id][goal.id]) return false
+        const next = this.route(leg)
+        if (this.paths.routes[next.id][goal.id] >= this.paths.routes[leg.to.id][goal.id]) return false
         leg.from = leg.to
         leg.to = next
       }
@@ -360,8 +333,8 @@ export class Simulation {
     let best = Math.min(45, dist(c.to.center, destination) * 0.6)
     let exit: Node | undefined
     for (let i = 0; i < 10 && leg.to !== terminus; i++) {
-      const next = route(leg)
-      if (routes[next.id][terminus.id] >= routes[leg.to.id][terminus.id]) break
+      const next = this.route(leg)
+      if (this.paths.routes[next.id][terminus.id] >= this.paths.routes[leg.to.id][terminus.id]) break
       const d = dist(next.center, destination)
       if (d < best && !next.rotary && !next.fillet && !isSlip(leg.to, next) && !through(leg.to, next)) {
         best = d
@@ -377,9 +350,9 @@ export class Simulation {
   private freightHours(c: Car, goal: Node) {
     const leg = { from: c.from, to: c.to, goal }
     let elapsed = 1.6
-    for (let i = 0; i < nodes.length && leg.to !== goal; i++) {
+    for (let i = 0; i < this.network.nodes.length && leg.to !== goal; i++) {
       const at = leg.to
-      const next = route(leg)
+      const next = this.route(leg)
       if (signalized(at)) {
         const ew = greenEnd(at, true)
         const stop = 26 - (eastWest(at, leg.from) ? ew : greenEnd(at, false) - ew - 1)
@@ -392,7 +365,7 @@ export class Simulation {
     return leg.to === goal ? (elapsed * clockRate) / 60 : undefined
   }
   hail(p?: Person) {
-    return this.fleet.hail(this, route, p)
+    return this.fleet.hail(this, this.route, p)
   }
   // If the east garage is empty, bring a real vehicle back to the correct
   // side of its entrance. A car already turning cannot change its next lane.
@@ -411,7 +384,9 @@ export class Simulation {
         continue
       const approaching = c.from === g.from && c.to === g.to && c.run <= g.start
       if (!approaching && !this.hasDirectCabRoute(c, g.from, g.to)) continue
-      const d = approaching ? g.start - c.run : dist(c, c.to.center) + routes[c.to.id][g.from.id] + g.start
+      const d = approaching
+        ? g.start - c.run
+        : dist(c, c.to.center) + this.paths.routes[c.to.id][g.from.id] + g.start
       if (d < cost) {
         best = c
         cost = d
@@ -419,7 +394,7 @@ export class Simulation {
     }
     if (!best) return
     best.goal = best.from === g.from && best.to === g.to && best.run <= g.start ? g.to : g.from
-    best.next = route(best)
+    best.next = this.route(best)
     best.dest = g.name + '停车场 · 接旅客'
     return best
   }
@@ -464,14 +439,27 @@ export class Simulation {
   revision = 0
   private lanes = new Map<number, Car[]>()
   private crossing = new Set<number>()
-  private wave = new Float64Array(nodes.length).fill(-100)
-  private leadCar = new Int32Array(nodes.length).fill(-1)
-  private arrivalScore = new Float64Array(nodes.length)
+  private wave: Float64Array
+  private leadCar: Int32Array
+  private arrivalScore: Float64Array
   private approachAge = new Float64Array(fleetCount)
   private blocked = new Float64Array(fleetCount)
   walker: Point | null = null
   footpaths?: Footpaths
-  constructor(lots: Lot[], minute = 980, weather = 0, profiles: Profile[] = [], calendar?: unknown) {
+  constructor(
+    lots: Lot[],
+    minute = 980,
+    weather = 0,
+    profiles: Profile[] = [],
+    calendar?: unknown,
+    readonly roads: readonly RoadLink[] = [],
+  ) {
+    this.network = createRoadNetwork(roads)
+    this.paths = routing(this.network)
+    const { nodes, edges } = this.network
+    this.wave = new Float64Array(nodes.length).fill(-100)
+    this.leadCar = new Int32Array(nodes.length).fill(-1)
+    this.arrivalScore = new Float64Array(nodes.length)
     this.minutes = minute
     this.weather = weather
     const r = this.r
@@ -539,7 +527,7 @@ export class Simulation {
         c.color = 0x26609c
         c.goal = shuttleNodes[i === 8 ? 5 : 1]
       }
-      c.next = route(c)
+      c.next = this.route(c)
       c.dest = c.shuttle ? stopLabel(c.goal) : label(goal)
       c.speed = c.limit
       c.action = '行驶中'
@@ -554,7 +542,7 @@ export class Simulation {
       if ((s.slot + 1) % 3 !== 0) {
         const c = residents.pop()!
         this.parking.reserve(c, s, 12 + ((i * 31) % 109))
-        c.next = route(c)
+        c.next = this.route(c)
       }
     this.rides.idle(this.t)
     const names = new Set<string>()
@@ -637,12 +625,14 @@ export class Simulation {
     }
     this.connect(lots, profiles, calendar)
     this.fleet.register(this)
-    this.drivers.init(this, route)
+    this.drivers.init(this, this.route)
     this.supply.step(this, 0)
     this.spread(0)
     this.spread(0)
   }
   connect(lots: Lot[], profiles?: Profile[], calendar?: unknown) {
+    const { hub } = this.network
+    const { routeDist } = this.paths
     if (this.lots !== lots) {
       this.fleet.cancel(this)
       this.drivers.cancel(this)
@@ -715,6 +705,19 @@ export class Simulation {
         !lots.includes(p.goal)
       )
         changes.add(p)
+    }
+    // The established city can have enough housing for every profile. Give a
+    // newly built waterfront home its first tenant without emptying another
+    // house or moving the same resident again on reload. Zoned lots fill later.
+    for (const l of this.homes) {
+      if (l.growth || !hubs.get(l)?.custom || residentsAt.get(l) || room(l) < 1) continue
+      const newcomer = this.newcomer(l, mainland)
+      if (!newcomer) continue
+      residentsAt.set(newcomer.home!, residentsAt.get(newcomer.home!)! - 1)
+      newcomer.home = l
+      residentsAt.set(l, 1)
+      changes.add(newcomer)
+      record(newcomer, this.minutes, l.id, 2)
     }
     let cursor = 0
     for (const p of mainland) {
@@ -901,6 +904,7 @@ export class Simulation {
         p !== this.trip.owner &&
         !p.cab &&
         (initial ? !profiles?.[p.id]?.job : added && !p.ride && !isSite(p.work!.kind) && !p.gate),
+      this.network,
     )
     this.people = this.profiles.filter((p) => p.home)
     this.breakfast.connect(this)
@@ -922,6 +926,7 @@ export class Simulation {
     const s = this.schedule(p)
     const settled = !!p.gate && this.minutes - s.time > 225
     const start = settled ? s.place! : s.previous!
+    const { nodes, hub } = this.network
     p.node = hub(start)
     const a = p.node,
       u = a.fillet || a.rotary ? 6.83 : 3.93
@@ -992,7 +997,39 @@ export class Simulation {
       )
     } else if (s.place) record(p, this.minutes, s.place.id, p.at ? 1 : 0)
   }
+  private newcomer(l: Lot, pool: Person[]) {
+    const end = this.network.hub(l)
+    const { routeDist } = this.paths
+    let best: Person | undefined,
+      score = Infinity
+    for (const p of pool) {
+      if (
+        !p.home ||
+        inDistrict(p.home) ||
+        (residentsAt.get(p.home) ?? 0) < 2 ||
+        p.gate ||
+        p.cab ||
+        p.ride ||
+        p.breakShop ||
+        p.farm !== undefined ||
+        p === this.trip.owner ||
+        p === this.breakfast.guest ||
+        p.job === '咖啡师' ||
+        (p.work && isSite(p.work.kind))
+      )
+        continue
+      const origin = this.network.hub(p.work ?? p.home)
+      const d = routeDist[end.id][origin.id] + dist(l, p.work ?? p.home) * 0.35
+      if (d < score) {
+        score = d
+        best = p
+      }
+    }
+    return best
+  }
   settle(l: Lot, previous: number) {
+    const { hub } = this.network
+    const { routeDist } = this.paths
     const g = l.growth!
     let moved = false
     const count = (f: number) =>
@@ -1006,11 +1043,14 @@ export class Simulation {
           !p.cab &&
           !isSite(p.work!.kind) &&
           p.home !== l &&
+          (!inDistrict(l) || (p.work !== l && (g.zone !== 'home' || (residentsAt.get(p.home!) ?? 0) > 1))) &&
           p !== this.trip.owner,
       )
       const end = hub(l)
       const local = candidates.filter((a) => dist(a.home!, l) < 70 && routeDist[end.id][hub(a.home!).id] < 96)
-      const p = local[(l.seed * 79 + i * 139) % local.length]
+      const p =
+        local[(l.seed * 79 + i * 139) % local.length] ??
+        (end.custom ? this.newcomer(l, candidates) : undefined)
       if (!p) continue
       if (g.zone === 'home') {
         if ((residentsAt.get(l) ?? 0) >= Math.floor(capacity(l) * g.fill)) continue
@@ -1091,6 +1131,7 @@ export class Simulation {
     p.hidden = false
     p.at = undefined
     p.goal = place
+    const { nodes, hub } = this.network
     const end = p.ride ? nodes[p.ride.from.id] : hub(place)
     p.dest = address(place)
     p.purpose = p.action = s.purpose
@@ -1155,8 +1196,8 @@ export class Simulation {
       const q = local()
       return sign(q.x * sin(a) + q.z * cos(a)) * u
     }
-    for (let i = 0; i < 48 && n !== end; i++) {
-      const b = shortest(n, end),
+    for (let i = 0; i < nodes.length && n !== end; i++) {
+      const b = shortest(n, end, -1, this.network),
         side = departure(b)
       const finish = len(n, b) - (b.rotary || b.fillet ? 6.83 : u)
       for (let d = (n.rotary || n.fillet ? 6.83 : u) + 1.95; d < finish; d += 1.95)
@@ -1245,7 +1286,7 @@ export class Simulation {
       return
     }
     if (b.cross !== undefined && !b.started) {
-      const n = nodes[b.cross],
+      const n = this.network.nodes[b.cross],
         f = phase(n, this.t)
       // Local crossings run on demand. Allow people waiting together to cross
       // as a group. Leave a gap for a waiting car before the next group.
@@ -1273,7 +1314,7 @@ export class Simulation {
     p.z += (b.z - p.z) * t
     p.walk += step * 6.9
     p.speed = v
-    p.y = 0.24 + highway(p.x, p.z)
+    p.y = 0.24 + this.network.highway(p.x, p.z)
     if (step >= d) {
       p.route.shift()
       if (!p.route.length) {
@@ -1308,13 +1349,13 @@ export class Simulation {
       c.run < lead - 1 &&
       (dir === 'right' || dir === 'straight' || dir === 'ramp')
     ) {
-      c.to = nodes.find((b) => (dir === 'straight' ? through(c.from, b) : isSlip(c.from, b)))!
+      c.to = this.network.nodes.find((b) => (dir === 'straight' ? through(c.from, b) : isSlip(c.from, b)))!
       this.steering = null
-      c.next = route(c)
+      c.next = this.route(c)
       return true
     }
     if (c.turn >= 0) return false
-    const pick = choices(c)[dir]
+    const pick = choices(c, this.network)[dir]
     if (!pick) return false
     this.steering = dir
     c.next = pick
@@ -1358,9 +1399,9 @@ export class Simulation {
   private detour(c: Car) {
     let best = Infinity
     for (const id of c.to.drives) {
-      const n = nodes[id]
+      const n = this.network.nodes[id]
       if (direction(c.to, n) === incoming(c) || !this.canExitTo(c, n)) continue
-      const score = routes[id][c.goal.id] + cost(c.to, n)
+      const score = this.paths.routes[id][c.goal.id] + cost(c.to, n)
       if (score < best) {
         best = score
         c.next = n
@@ -1430,7 +1471,8 @@ export class Simulation {
     return gap
   }
   drive(c: Car, dt: number) {
-    if (c.delivery && this.breakfast.drive(this, c, dt, route)) return
+    const { nodes, northNodes, townNodes } = this.paths
+    if (c.delivery && this.breakfast.drive(this, c, dt, this.route)) return
     const trip = this.trip.car === c
     if (c.parking) {
       if (
@@ -1443,7 +1485,7 @@ export class Simulation {
         )
       ) {
         c.goal = trip ? this.trip.first : pick(nodes, this.r)
-        c.next = route(c)
+        c.next = this.route(c)
         c.dest = label(c.goal)
         c.action = '驶回街道'
       }
@@ -1454,8 +1496,9 @@ export class Simulation {
       manual = c === this.driver,
       limit = c.limit * speedFactor(c.from, c.to)
     if (c.turn >= 0) {
-      c.action = c.to.rotary ? '环岛通行' : '通过路口'
-      c.speed = Math.min(c.to.rotary ? 4.66 : c.limit, c.speed + dt * 2.8)
+      const reverse = c.to.custom && c.next === c.from
+      c.action = reverse ? '路口掉头' : c.to.rotary ? '环岛通行' : '通过路口'
+      c.speed = Math.min(reverse ? 2.35 : c.to.rotary ? 4.66 : c.limit, c.speed + dt * 2.8)
       c.turn += (dt * c.speed) / turnPath(c).span
       if (c.turn >= 1) {
         this.occupied.delete(c.to.id)
@@ -1463,7 +1506,7 @@ export class Simulation {
         c.to = c.next
         c.turn = -1
         c.run = margin(c.from)
-        c.next = route(c)
+        c.next = this.route(c)
         const key = c.from.id * 1024 + (onExpress(c) ? 999 : c.to.id)
         const blockers = this.lanes.get(key)
         if (blockers) blockers.push(c)
@@ -1524,7 +1567,7 @@ export class Simulation {
                 : pick(local ? (c.to.z < -224 ? northNodes : townNodes) : nodes, this.r)
             } while (c.goal === c.to)
         }
-        if (!manual || !this.steering) c.next = route(c)
+        if (!manual || !this.steering) c.next = this.route(c)
         const drop = (c.kind === 3 || c.kind === 10) && this.freight.find((d) => d.gate === c.goal)
         c.dest =
           assigned || c.ev?.order || c.ev?.toPlug
@@ -1652,10 +1695,15 @@ export class Simulation {
     let rebuild = 0
     for (const l of this.lots)
       if (l.growth && (l.growth.level < 3 || l.growth.fill < 1)) {
-        const score = potential(l, this.lots, this.cars).score
+        const score = potential(l, this.lots, this.cars, this.network.edges).score
         const prev = l.growth.fill
+        const before = Math.floor(capacity(l) * prev)
         rebuild = Math.max(rebuild, develop(l, this.growthTick, score))
-        if (l.growth.fill > prev) this.settle(l, prev)
+        // A partially occupied house can gain a usable room before it reaches
+        // 100%. Admit a waiting profile now, exactly as a later reload would.
+        if (this.people.length < this.profiles.length && Math.floor(capacity(l) * l.growth.fill) > before)
+          rebuild = 2
+        else if (l.growth.fill > prev) this.settle(l, prev)
       }
     if (rebuild === 2) this.connect(this.lots)
     if (rebuild) this.revision++
@@ -1721,8 +1769,8 @@ export class Simulation {
       this.breakfast.tick(this, dt)
       this.social.tick(this)
       for (const dog of this.pets.dogs.values()) dog.tick(dt, this.minutes)
-      this.drivers.dispatch(this, dt, route)
-      this.fleet.tick(this, dt, route)
+      this.drivers.dispatch(this, dt, this.route)
+      this.fleet.tick(this, dt, this.route)
       this.grow(dt * this.supply.service)
       this.rooms.shopTick(dt)
       this.indexTraffic()

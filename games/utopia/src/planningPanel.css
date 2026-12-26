@@ -1,0 +1,285 @@
+#ui #dock [data-do='plan'] {
+  color: #116861;
+  background: #dfefe9;
+}
+#ui #dock [data-do='plan']:hover {
+  background: #c8e8da;
+}
+#ui.planMode #dock,
+#ui.planMode #vertical [data-do='home'] {
+  display: none;
+}
+#planEditor {
+  position: absolute;
+  left: 50%;
+  bottom: var(--pad);
+  transform: translateX(-50%);
+  width: min(598px, 100vw - 2 * var(--pad));
+  padding: 7px;
+}
+#planEditor button {
+  flex: none;
+  white-space: nowrap;
+  font-weight: 600;
+}
+#planEditor header,
+#planStats,
+.planHint {
+  display: flex;
+  align-items: center;
+}
+#planEditor header {
+  gap: 3px;
+  margin-bottom: 6px;
+}
+#planEditor header button {
+  min-width: 38px;
+  height: 37px;
+}
+#planEditor [data-do='planFocus'] {
+  padding: 0 7px;
+  font-size: 15px;
+}
+#planEditor [data-do='planFocus'] svg {
+  color: var(--accent);
+}
+#planEditor [data-do='planDone'] {
+  background: var(--wash);
+  color: #0b6b61;
+  padding: 0 11px;
+}
+#planEditor [data-do='planDone']:hover {
+  background: #c8e8da;
+}
+#planStats {
+  flex: 1;
+  justify-content: center;
+  gap: clamp(8px, 2vw, 20px);
+  white-space: nowrap;
+  color: #506c72;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#planStats b {
+  font-size: 15px;
+  color: #173f48;
+}
+.planTools {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+.planTools button {
+  flex-direction: column;
+  gap: 1px;
+  border-radius: 13px;
+  background: #eaf0ed;
+  height: 55px;
+  font-size: 12px;
+}
+.planTools button:hover {
+  background: #d7e7df;
+}
+.planTools button:disabled {
+  opacity: 0.59;
+}
+.planTools [data-do='planTool-home'] {
+  --zone: #127453;
+}
+.planTools [data-do='planTool-business'] {
+  --zone: #176995;
+}
+.planTools [data-do='planTool-office'] {
+  --zone: #97611c;
+}
+.planTools [data-do='planTool-park'] {
+  --zone: #587325;
+}
+.planTools button svg {
+  color: var(--zone, inherit);
+}
+.planTools [data-do='planTool-erase'] {
+  color: #ae4832;
+  background: #f6ece6;
+}
+.planTools [data-do='planTool-erase']:hover {
+  background: #f4dbd0;
+}
+.planTools button[aria-pressed='true'] {
+  color: white;
+  background: var(--zone, var(--accent));
+}
+.planTools button[aria-pressed='true'] svg {
+  color: inherit;
+}
+.planTools [data-do='planTool-erase'][aria-pressed='true'] {
+  background: #b74930;
+}
+.planHint {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  width: 100%;
+  gap: 10px;
+  padding: 5px 6px 5px 11px;
+  min-height: 46px;
+  border-radius: 15px;
+  background: #123c47f2;
+  box-shadow: 0 4px 16px #1230201c;
+  color: #fff;
+  font-size: 13px;
+}
+#planStep {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 8px;
+  color: #a9f6d4;
+  background: #ffffff1a;
+}
+#planTip {
+  flex: 1;
+  text-wrap: pretty;
+}
+.planHint.invalid {
+  background: #713722f5;
+}
+.invalid #planStep {
+  color: #ffe0be;
+}
+.planHint button {
+  padding: 0 11px;
+  color: #164b46;
+  background: #c6f2df;
+}
+.planHint button:hover {
+  background: #fff;
+}
+.planHint [data-do='planCancel'] {
+  background: #ffffff1f;
+  color: white;
+}
+.planHint [data-do='planCancel']:hover {
+  background: #ffffff3b;
+}
+
+/* Leave the camera rail reachable beside the longer main dock. */
+@media (min-width: 781px) and (max-width: 875px) {
+  #ui #dock button {
+    min-width: 7vw;
+  }
+}
+@media (max-width: 780px) {
+  #ui #dock {
+    width: min(98vw, 704px);
+    padding: 4px;
+  }
+  #ui #dock button {
+    min-width: 0;
+    flex: 1;
+  }
+  #ui.planMode #vertical {
+    top: calc(var(--pad) + 56px);
+    bottom: auto;
+    flex-direction: row;
+    padding: 3px;
+  }
+  #ui.planMode #vertical .sep {
+    width: 1px;
+    height: 23px;
+  }
+}
+@media (max-width: 510px) {
+  #planEditor {
+    padding: 5px;
+  }
+  #planEditor header,
+  .planTools {
+    gap: 2px;
+  }
+  #planEditor header button {
+    min-width: 34px;
+  }
+  #planEditor [data-do='planFocus'],
+  #planEditor [data-do='planDone'] {
+    padding: 0 5px;
+    font-size: 13px;
+  }
+  #planEditor [data-do='planFocus'] svg,
+  #planEditor [data-do='planDone'] svg,
+  .planHint button svg {
+    display: none;
+  }
+  #planStats {
+    gap: 6px;
+    font-size: 11px;
+  }
+  #planStats b {
+    font-size: 13px;
+  }
+  .planTools button {
+    height: 50px;
+  }
+  .planHint {
+    gap: 6px;
+    padding-left: 6px;
+    font-size: 12px;
+  }
+  #planStep,
+  .planHint button {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 360px) {
+  #planStats span {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.3;
+  }
+}
+@media (max-height: 540px) {
+  #planEditor:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    bottom: 6px;
+    padding: 5px;
+    width: min(598px, 98vw);
+  }
+  #planEditor header {
+    display: contents;
+  }
+  #planEditor [data-do='planFocus'] {
+    order: -2;
+    font-size: 0;
+    gap: 0;
+  }
+  #planEditor [data-do='planFocus'] svg {
+    display: block;
+  }
+  #planStats {
+    display: none;
+  }
+  .planTools {
+    order: -1;
+    flex: 1;
+  }
+  .planTools button {
+    height: 44px;
+  }
+  .planTools button svg {
+    width: 18px;
+    height: 18px;
+  }
+  .planHint {
+    bottom: calc(100% + 4px);
+    min-height: 38px;
+    padding-block: 3px;
+  }
+}
+@media (max-height: 540px) and (max-width: 420px) {
+  #planEditor [data-do='planFocus'],
+  .planTools button svg {
+    display: none;
+  }
+}

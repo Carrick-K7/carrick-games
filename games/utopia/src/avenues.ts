@@ -4,7 +4,7 @@ import { gates, gateLayout } from './stationAccess.ts'
 import * as T from 'three'
 import { Kit, custom, iron, paper, cream, gold, ink } from './kit.ts'
 import { tree, grass, shrub } from './botany.ts'
-import { edges, nodes, east, inside, type Edge, type Node } from './map.ts'
+import { edges, nodes, east, inside, tideBridge, type Edge, type Node } from './map.ts'
 import { through } from './express.ts'
 import {
   margin,
@@ -21,12 +21,13 @@ import {
 } from './curves.ts'
 import { cos, sin, pi, TAU, rand, dist, type Point } from './math.ts'
 
-const paving = 0xe2ddcd,
+export const paving = 0xe2ddcd,
   concrete = 0xc4cfcf,
   road = 0x596676
 // Join the cross-sections of a street into ribbons. One bucket per finish keeps
 // the curved curb, white lines and bridge fascias from becoming separate draws.
 class Ribbons {
+  private shapes: [string, number, number][] = []
   buckets = new Map<string, { color: number; fx: number; vertices: number[]; uv: number[]; tri: number[] }>()
   strip(
     e: Path,
@@ -39,6 +40,7 @@ class Ribbons {
     from = 3,
     to = e.span - 3,
   ) {
+    if (this.shapes.length) return
     const key = color + '-' + fx
     if (!this.buckets.has(key)) this.buckets.set(key, { color, fx, vertices: [], uv: [], tri: [] })
     const { vertices, uv, tri } = this.buckets.get(key)!
@@ -72,11 +74,13 @@ class Ribbons {
       g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
       g.setIndex(tri)
       g.computeVertexNormals()
-      k.at().add(custom(g), 0, 0, 0, 1, 1, 1, color, fx)
+      this.shapes.push([custom(g), color, fx])
     }
+    this.buckets.clear()
+    for (const [shape, color, fx] of this.shapes) k.at().add(shape, 0, 0, 0, 1, 1, 1, color, fx)
   }
 }
-function lamp(k: Kit, side: number) {
+export function lamp(k: Kit, side: number) {
   k.box(0, 1.55, side * 3.41, 0.093, 3.1, 0.093, ink)
   k.box(0, 3.07, side * 3.1, 0.13, 0.11, 0.77, ink)
   k.box(0, 2.97, side * 2.76, 0.29, 0.15, 0.55, 0xffda87, 9)
@@ -126,8 +130,8 @@ function deck(k: Kit, m: Ribbons, e: Edge) {
     )
     // The station lifts open onto the bridge. End both rails and posts beside
     // each lift instead of running them across the entrance.
-    let from = 4,
-      to = e.span - 4
+    let from = e === tideBridge ? 5.24 : 4,
+      to = e.span - from
     for (const gate of gates) {
       if (gate.id !== e.a.id && gate.id !== e.b.id) continue
       const { lift } = gateLayout(gate)
@@ -160,9 +164,8 @@ function deck(k: Kit, m: Ribbons, e: Edge) {
     k.add('round', 0, -h + 0.64, 0, 2.28, 0.61, 3.68, iron)
   }
 }
-export function avenues(k: Kit, r: () => number) {
-  const m = new Ribbons()
-  for (const e of edges) {
+function streets(k: Kit, m: Ribbons, r: () => number, links: Edge[]) {
+  for (const e of links) {
     const { a, b, span, bridge } = e
     if (through(a, b)) continue
     if (e.walkOnly) {
@@ -171,7 +174,8 @@ export function avenues(k: Kit, r: () => number) {
     }
     const start = margin(a),
       end = span - margin(b)
-    m.strip(e, -3.08, 3.08, 0.078, 0.078, road, 7, a.fillet ? 5.74 : 3, span - (b.fillet ? 5.74 : 3))
+    const tail = e === tideBridge ? 5.24 : b.fillet ? 5.74 : 3
+    m.strip(e, -3.08, 3.08, 0.078, 0.078, road, 7, a.fillet ? 5.74 : 3, span - tail)
     if (e.rapid) {
       for (const side of [-1, 1]) {
         const z = 3.04 * side
@@ -193,8 +197,8 @@ export function avenues(k: Kit, r: () => number) {
       const side = (u: number, v: number, y: number, color: number, from = 3, to = span - 3) =>
         m.strip(e, s < 0 ? -v : u, s < 0 ? -u : v, y, y, color, 0, from, to)
       const outer = bridge ? 4.53 : 5.24
-      const curbFrom = a.fillet ? 5.74 : a.rotary ? 5.6 : 3.025,
-        curbTo = span - (b.fillet ? 5.74 : b.rotary ? 5.6 : 3.025)
+      const curbFrom = a.fillet ? 5.74 : a.rotary ? 5.6 : e === tideBridge ? 5.24 : 3.025,
+        curbTo = span - (b.fillet ? 5.74 : b.rotary ? 5.6 : e === tideBridge ? 5.24 : 3.025)
       const g = garageAt(e)
       const kerbs =
         g && s === (g.reverse ? -1 : 1)
@@ -256,6 +260,19 @@ export function avenues(k: Kit, r: () => number) {
     }
     if (bridge) deck(k, m, e)
   }
+}
+
+// An older city may still have a home at the bridgehead. The curved
+// geometry is shared across edits and can be hidden without replacing it.
+const crossing = new Ribbons()
+export function causeway(k: Kit) {
+  streets(k, crossing, rand(118), [tideBridge])
+  crossing.flush(k)
+}
+
+export function avenues(k: Kit, r: () => number) {
+  const m = new Ribbons()
+  streets(k, m, r, edges)
   for (const n of nodes) {
     const f = n.fillet
     if (!f) continue
