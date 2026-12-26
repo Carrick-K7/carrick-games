@@ -1,5 +1,6 @@
 // Ambient traffic follows connected OSM ways. A path is extended at nodes,
 // never recycled at the end of a short way. Only simulated traffic queues.
+import {indexSignals,signalPhase} from './sg-signals.js'
 import {recordArc} from './sg-running.js'
 import {db,nearby,roadPitch,junctionKey} from './sg-net.js'
 import {nanyangFlare,atPioneerBox,pioneerBox} from './sg-ntu-turns.js'
@@ -9,13 +10,9 @@ let pool=[],lastTime=-1,next=0,previous=null,serial=0,random=4036
 let lights=new Map()
 const rand=()=>((random=Math.imul(random,1664525)+1013904223>>>0)/4294967296)
 const routable=w=>w[0]<=5&&!(w[3]&16)&&(!(w[3]&4)||w.tunnel)&&w[1]>=38&&((w[3]&1)||w[2]>1)
-export function signalPhase(x,z,h,time){
- // Nearby approaches share a cycle, opposite directions share green.
- const offset=(Math.floor(x/110)*33+Math.floor(z/110)*19)%46
- const phase=(time+offset+460+(abs(sin(h))>.707?23:0))%46
- return phase<18?2:phase<21?1:0
-}
+export {signalPhase}
 export function prepareFlow(){
+ indexSignals(db.signals)
  lights.clear()
  for(const s of db.signals)lights.set(node(s[0],s[1]),s)
  pool=[];previous=null;lastTime=-1;next=0;serial=0;random=4036
@@ -125,6 +122,16 @@ function extend(a){
     }
     leg.box=a.box;a.box.last=leg.end
    }
+   if(crossing&&leg.crossing!==pioneerBox){
+    // A divided crossing often has two successive centreline nodes only
+    // 10–20 m apart. Check both before entering. A second stop at the
+    // far node would leave the vehicle across the first stream of traffic.
+    if(!a.junction||leg.end-a.junction.start>29||leg.end-a.junction.last>23){
+     a.junction={start:leg.box?.start??leg.end,stop:leg.box?.stop??10.4}
+    }
+    leg.junction=a.junction
+    a.junction.last=leg.end
+   }
    if(p.w.deck){
     leg.to=p.w.offsets[p.j/2]??p.w[7]
     leg.from=leg.to-p.l*p.m
@@ -154,29 +161,36 @@ function junctionQueues(pool,time){
    }
    // A queue at a red light must wait outside the conflict zone. If the
    // front axle already entered, keep its right to clear the junction.
-   const hold=p.box?p.box.start-a.d-p.box.stop:d-10.4
-   const inside=hold< -2.4
+   const approach=p.junction||p.box
+   const hold=approach?approach.start-a.d-approach.stop:d-10.4
+   const inside=hold<(p.box?-2.4:-.35)
    // Both lanes stop at the same painted line before the PIE ramps.
    // Measure waiting time on red too. An older vehicle ID can belong to
    // a car that arrived later and must not keep winning successive greens.
-   if(grouped&&hold<=.6)p.box.queuedAt??=time
+   if(approach&&hold<=.6)approach.queuedAt??=time
    const stopped=p.box&&!inside&&!signalPhase(...p.box.light,p.box.h,time)
    if(stopped)break
    if(!crossings.has(p.crossing))crossings.set(p.crossing,[])
-   crossings.get(p.crossing).push({a,p,d,hold,inside})
+   crossings.get(p.crossing).push({a,p,d,hold,inside,approach})
   }
  }
  for(const list of crossings.values()){
   if(list.length<2)continue
+  // Every node of one crossing uses the same priority. Sorting by the
+  // distance to each node separately creates circular waits on split roads.
   list.sort((x,y)=>Number(y.inside)-Number(x.inside)||
-   (x.p.box?.queuedAt??time)-(y.p.box?.queuedAt??time)||
-   x.p.w[0]-y.p.w[0]||x.d-y.d||x.a.id-y.a.id)
+   (x.approach?.queuedAt??time)-(y.approach?.queuedAt??time)||
+   x.a.w[0]-y.a.w[0]||x.hold-y.hold||x.a.id-y.a.id)
   for(let i=1;i<list.length;i++){
    const {a,p,hold,inside}=list[i]
    if(inside)continue
    for(let j=0;j<i;j++){
     const q=list[j]
     if(q.a===a||!q.inside&&q.hold>2&&q.a.v<1)continue
+    // A follower may be committed to an earlier node on a split road.
+    // It never owns the exit ahead of the front car in its own lane.
+    const dx=q.a.x-a.x,dz=q.a.z-a.z
+    if(cos(a.h-q.a.h)>.88&&dx*sin(a.h)-dz*cos(a.h)<-.1&&abs(dx*cos(a.h)+dz*sin(a.h))<2.15)continue
     if(p.crossing===pioneerBox){
      // Straight traffic keeps its own carriageway in both directions.
      // The ordinary following gap controls cars in the same lane. Making
@@ -264,7 +278,7 @@ function pose(a){
   a.pitch=roadPitch(seg,a.h)
  }
 }
-function seed(c,initial,time){
+function seed(c,initial,time,obstacles){
  const offers=[]
  nearby(c.x,c.z,o=>{
   for(let s of o.r){
@@ -292,17 +306,19 @@ function seed(c,initial,time){
   const a={id:++serial,band,x1:x,z1:z,d:0,next:p,total:0,legs:[],end:false,v:4+rand()*4,pace:.7+.26*rand(),elev:.073,brake:false}
   extend(a)
   if(a.total<51)continue
-  pose(a);pool.push(a);added++
+  pose(a)
+  if(obstacles.some(b=>abs(b.elev-a.elev)<2.4&&hypot(b.x-a.x,b.z-a.z)<12))continue
+  pool.push(a);added++
  }
 }
-export function stepTraffic(c,time,obstacles=[],preview){
+export function stepTraffic(c,time,obstacles=[],preview,now,forecasts){
  const spawn=!previous||hypot(c.x-previous.x,c.z-previous.z)>120||time<lastTime
  let dt=spawn?0:min(.36,time-lastTime)
  previous={x:c.x,z:c.z};lastTime=time
  if(spawn)pool=[]
  // At a dead end the car stays stopped until it leaves the visible area.
  pool=pool.filter(a=>hypot(c.x-a.x,c.z-a.z)<390)
- if(spawn||time>next){seed(c,spawn,time);next=time+.94}
+ if(spawn||time>next){seed(c,spawn,time,obstacles);next=time+.94}
  const others=[...pool,...obstacles,c]
  while(dt>0){
   const h=min(dt,.1);dt-=h
@@ -326,13 +342,20 @@ export function stepTraffic(c,time,obstacles=[],preview){
    for(const b of others){
     if(b===a||abs((b.elev??.07)-a.elev)>2.4)continue
     if(b.spec==='bus'){
-     remaining=min(remaining,coachGap(a,b,b===c?preview:null))
+     remaining=min(remaining,coachGap(a,b,b===c?preview:forecasts?.get(b)))
      continue
     }
     const dx=b.x-a.x,dz=b.z-a.z,dist=dx*u+dz*v
     if(dist<=.1||dist>48||abs(dx*v-dz*u)>1.97)continue
     const gap=dist-(b.y!=null?4:6.55)
-    const ahead=max(0,(b.v||0)*cos(a.h-(b.h||0)))
+    const facing=cos(a.h-(b.h||0)),ahead=max(0,(b.v||0)*facing)
+    // A stopped queue moves from its head. Each following driver first
+    // sees the preceding car move, then releases the brake. This prevents
+    // the whole line accelerating in the same physics step as the green.
+    if(a.v<.35&&facing>.93&&gap<4.2){
+     if(ahead<.53)a.release=time+.28
+     if(time<a.release)target=0
+    }
     if(gap<2)remaining=min(remaining,max(0,gap))
     target=min(target,max(0,ahead+(gap-2.2)*.66),max(0,gap*.74))
    }
