@@ -2,9 +2,9 @@
  "version": "2.9.0",
  "asOf": "2026-12-26",
  "tally": {
-  "通过": 57,
+  "通过": 58,
   "已修待验": 1,
-  "已复现": 8,
+  "已复现": 7,
   "资料不足": 6,
   "待核": 116
  },
@@ -384,11 +384,11 @@
    "label": "75009 Tampines Int",
    "criteria": "3 次，49 米。核实总站与相邻站场的名称、站码、上车位置和步行联系，地图选点到正确入口。",
    "stage": 2,
-   "status": "已复现",
-   "summary": "还需复核 3 次停靠，当前最大偏移 48.7 米。",
-   "command": "node audit-island.mjs",
+   "status": "通过",
+   "summary": "淡滨尼 75009 和 75019 的 60 次停靠包含三个约 48.7 米的原始偏差。120 次行驶、120 份 2.8.0 旧档和 120 次读回通过。194,934 个姿态零接触，375,480 次车轮投影无缺口。40 次穿灯组、96 个方向的步行接驳通过。",
+   "command": "node check-tampines.mjs && node check-tampines-concourse.mjs && node check-tampines-apron.mjs && node check-tampines-link.mjs && node check-tampines-lights.mjs • tests/hubs.spec.ts",
    "refs": [
-    "network"
+    "tampinesDec"
    ]
   },
   {
@@ -2736,6 +2736,12 @@
    "grade": "模拟",
    "item": "分区长度、方向和高程走查，含主网连通和限目的地通道。",
    "url": "qa/area-survey.md"
+  },
+  "tampinesDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "淡滨尼与淡滨尼广场的站台分配、车流和步行入口。含公开资料及定位依据。",
+   "url": "qa/hubs-tampines.md"
   }
  }
 }

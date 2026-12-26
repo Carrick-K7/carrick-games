@@ -578,6 +578,12 @@
    "grade": "模拟",
    "item": "分区长度、方向和高程走查，含主网连通和限目的地通道。",
    "url": "qa/area-survey.md"
+  },
+  "tampinesDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "淡滨尼与淡滨尼广场的站台分配、车流和步行入口。含公开资料及定位依据。",
+   "url": "qa/hubs-tampines.md"
   }
  },
  "items": {
@@ -778,6 +784,12 @@
    "盛港 22 次停靠，原 4 次偏差复核。83 在 B4 续行、83T 在 A2 终到。44 次行驶、44 次旧档恢复和 44 次新档读回通过。D 口接驳、首层候车位和上层净空分开检查，56,114 个姿态未碰撞。",
    "node check-sengkang.mjs && node check-sengkang-apron.mjs && node check-sengkang-lights.mjs && node check-sengkang-levels.mjs • tests/hubs.spec.ts",
    "sengkangDec"
+  ],
+  "026": [
+   "通过",
+   "淡滨尼 75009 和 75019 的 60 次停靠包含三个约 48.7 米的原始偏差。120 次行驶、120 份 2.8.0 旧档和 120 次读回通过。194,934 个姿态零接触，375,480 次车轮投影无缺口。40 次穿灯组、96 个方向的步行接驳通过。",
+   "node check-tampines.mjs && node check-tampines-concourse.mjs && node check-tampines-apron.mjs && node check-tampines-link.mjs && node check-tampines-lights.mjs • tests/hubs.spec.ts",
+   "tampinesDec"
   ],
   "028": [
    "通过",
