@@ -10,7 +10,7 @@ import {terminal} from './sg-terminals.js'
 export function saveSingapore(journey,{car,foot,bus,fare,hour,virtualTime,mouse,sound,level,sensitivity,viewMode,pan,tilt,zoom}){
  let b=null,j=null
  if(bus){
-  const {no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,detour}=bus;b={no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,detour,stopId:bus.list[index]?.id,rev:34}
+  const {no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,detour}=bus;b={no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,detour,stopId:bus.list[index]?.id,rev:34,approachRev:1}
  }
  if(fare){const {seg,...rest}=fare;j=rest}
  try{
@@ -73,7 +73,10 @@ export function readSingapore(journey){
   // Check beside the old bus before translating the passenger. The new
   // boarding hall may be more than a hundred metres from the old pole.
   const atOldDoor=foot&&distTo(foot,car)<14
-  const reroute=campus||depot||movedStop||airline||interchanged||(s.b.rev||0)<changed&&trip.surfaceFrom!=null&&bus.index>=trip.surfaceFrom
+  // Stay inside the same stop pair when a turn or a fork changes its
+  // length. A manually steered bus keeps its precise world pose.
+  const approach=!s.b.approachRev&&trip.approachFrom!=null&&bus.index>=trip.approachFrom
+  const reroute=approach||campus||depot||movedStop||airline||interchanged||(s.b.rev||0)<changed&&trip.surfaceFrom!=null&&bus.index>=trip.surfaceFrom
   if(reroute){
    const start=bus.list[bus.index-1]?.d??0
    bus.at=held?target.d:onTrack(bus.seg,car,start,target.d)?.d??start

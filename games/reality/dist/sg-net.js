@@ -13,6 +13,7 @@ import {priorityWays} from './sg-priority.js'
 import {groundFloor,bounds,within,openFloor} from './sg-clearance.js'
 import {roadProfiles,serviceProfile,lowSpans,tunnelHeight} from './sg-grades.js'
 import {surfaceLink} from './sg-surface.js'
+import {approach} from './sg-kerb-links.js'
 import {walkways,stairways} from './sg-walk-data.js'
 import {aliases,interior} from './sg-nodes.js'
 import {decks} from './sg-deck-data.js'
@@ -738,7 +739,7 @@ export function busTrip(line,links=db.links){
  // A shared OSM alignment is preferred for each pair of stops. If it is
  // disconnected, use the matching portion of the published service shape.
  const direct=list.map((s,i)=>i?distTo(s,list[i-1]):0)
- let total=direct.reduce((x,y)=>x+y,0),cut=0,prev=0,unmatched=0,surfaceFrom=null
+ let total=direct.reduce((x,y)=>x+y,0),cut=0,prev=0,unmatched=0,surfaceFrom=null,approachFrom=null
  const path=[],anchors=[]
  const append=(x,z)=>{if(!path.length||Math.hypot(path.at(-2)-x,path.at(-1)-z)>.21)path.push(x,z)}
  for(let i=0;i<list.length;i++){
@@ -753,6 +754,10 @@ export function busTrip(line,links=db.links){
     const surface=surfaceLink(ids,i,link)
     if(surface!==link)surfaceFrom??=i===1?0:i
     link=surface
+    if(!line.alternate||line.alternate.start!==i-1){
+     link=approach(links,link,ids,i,linkAt(i-2))
+     if(link!==surface)approachFrom??=i
+    }
    }
    link=boonLink(link,no,list[i-1],stop)
    link=terminalLink(link,links,no,dir,list[i-1],stop,i,list.length-1)
@@ -802,6 +807,6 @@ export function busTrip(line,links=db.links){
   if(stop)hub=[onTrack(seg,{x:538.6,z:10467.9},stop.d-1120,stop.d-200).d,onTrack(seg,{x:615.1,z:10595.7},stop.d+100,stop.d+940).d]
  }
  const reverseEnd=list[0].changeGear?seg[list[0].changeGear-1].end:0
- return {no,dir,title,list,path,seg,total:seg.total,unmatched,hub,wood,reverseEnd,surfaceFrom,ordinals:line.ordinals,detour:line.detour}
+ return {no,dir,title,list,path,seg,total:seg.total,unmatched,hub,wood,reverseEnd,surfaceFrom,approachFrom,ordinals:line.ordinals,detour:line.detour}
 }
 

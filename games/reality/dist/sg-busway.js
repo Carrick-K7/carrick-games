@@ -15,7 +15,22 @@ const sections=new Map([
  ['75/1',['43991',70,'43991',0]],
  ['5/1',['51011',270,'51011',155]],
  ['21/0',['52049',10,'52119',15]],
- ['48/0',['07551',150,'07551',110]]
+ ['48/0',['07551',150,'07551',110]],
+ // The Kranji Loop right turn, the last bend of the return and the
+ // counterflow through Bukit Purmei use the same measured swept width.
+ ['925A/0',['49111',24,'49259',35]],
+ ['925/1',['49251',25,'49119',25]],
+ ['123/0',['14389',28,'14381',45]],
+ ['647/0',['28229',440,'28229',55]],
+ ['174e/0',['06029',52,'06029',48]],
+ ['36/0',['02159',65,'02159',55]],
+ ['676/0',['63059',43,'63059',48,'03501',40,'03501',52]],
+ ['95/0',['18309',50,'18309',50]],
+ ['123/1',['09059',62,'09059',50,'06159',48,'06159',51]],
+ ['169A/0',['46271',62,'46271',64]],
+ ['668/1',['54299',65,'54299',45]],
+ ['960e/1',['46499',70,'46499',75]],
+ ['502/0',['09048',60,'09048',48]]
 ])
 
 export function prepareBusway(){
@@ -30,9 +45,9 @@ export function prepareBusway(){
   const trip=busTrip(line)
   if(!trip)continue
   if(full)sample(trip,0,trip.total)
-  if(section){
-   const first=trip.list.find(p=>p.id===section[0]),last=trip.list.find(p=>p.id===section[2])
-   if(first&&last)sample(trip,first.d-section[1],last.d+section[3])
+  for(let i=0;i<(section?.length||0);i+=4){
+   const first=trip.list.find(p=>p.id===section[i]),last=trip.list.find(p=>p.id===section[i+2])
+   if(first&&last)sample(trip,first.d-section[i+1],last.d+section[i+3])
   }
   // Each direction of a loop may have a different entrance. Include a
   // common section once even when many services share the same stand.
