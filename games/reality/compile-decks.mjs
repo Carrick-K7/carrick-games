@@ -70,6 +70,12 @@ for(const [k,s] of slip.dist.entries()){
  const d=min(s,slip.dist.at(-1)-s)
  if(d>0&&d<40)level[slip.ids[k]]+=d/11*(1-d/40)**2
 }
+// Bukit Batok: the bridge 612900763 starts at the garage above the
+// southern bus driveway. The two are nearly parallel, so a centreline
+// intersection test cannot detect the clearance at the bottom bend.
+const batok=lines[52778]
+assert.equal(batok.ids.length,5)
+for(const [j,h]of [6.16,6.05,5.56].entries())level[batok.ids[j]]=h
 function range(id,x,r){
  const {ids,dist}=lines[id]
  // Include the endpoints of both interpolated strips touched by this
