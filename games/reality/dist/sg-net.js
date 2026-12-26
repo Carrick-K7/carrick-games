@@ -13,7 +13,7 @@ import {passages} from './sg-passages.js'
 import {priorityWays} from './sg-priority.js'
 import {accessTags,accessWays,localLinks,usableWidths,endCaps} from './sg-access-data.js'
 import {groundFloor,bounds,within,openFloor} from './sg-clearance.js'
-import {roadProfiles,serviceProfile,lowSpans,tunnelHeight} from './sg-grades.js'
+import {roadProfiles,serviceProfile,lowSpans,tunnelHeight,fineGrade} from './sg-grades.js'
 import {surfaceLink} from './sg-surface.js'
 import {approach} from './sg-kerb-links.js'
 import {walkways,stairways} from './sg-walk-data.js'
@@ -36,7 +36,7 @@ const rwsRamps=new Map([
 export const rwsZone=(x,z)=>x> -38&&x<639&&z>10123&&z<10692
 export const woodZone=(x,z)=>x>-4110&&x<-3440&&z>-9850&&z<-9350
 export const hubZone=(x,z)=>rwsZone(x,z)||woodZone(x,z)
-export const woodWays=new Map([[143619,[0,1]],[143620,[1,0]],[143968,[0,1]],[143615,[1,0]],...[143616,143617,143709,143699,143965,14240,129826].map(i=>[i,[1,1]])])
+export const woodWays=new Map([[143619,[0,1]],[143620,[1,0]],[143968,[0,1]],[143615,[1,0]],...[143616,143617,143709,143699,143965,14240,129826,143989,143990,144054,143627].map(i=>[i,[1,1]])])
 export const xy=(lon,lat)=>[(lon-103.82)*111290,(1.35-lat)*110575]
 // LTA MRT Station Exit, Singapore Open Data Licence, objects 28433 and 28696.
 // https://data.gov.sg/datasets/d_b39d3a0871985372d7e1637193335da5/view
@@ -379,7 +379,14 @@ export function indexData([names,roads,signals,runways],blocks,[ground,coast,wat
   const profile=profiles.get(w),elevated=!!(profile||samples)
   const depth=woodWays.get(id)??rwsRamps.get(id)
   const underground=depth||(flags&4)&&rwsZone(a[0],a[1])
+  // West of the concourse both ends of 175840095 join B1 links.
+  // Its two 124–133 m straight approaches rise to the open turning loop.
+  const west=id===143627&&[dist(a[2]-a[0],a[3]-a[1]),dist(a.at(-2)-a.at(-4),a.at(-1)-a.at(-3))]
   const level=t=>{
+   if(west){
+    const u=clamp(Math.min(t/west[0],(total-t)/west[1]),0,1)
+    return hubDepth*(1-u*u*(3-2*u))
+   }
    if(!depth)return hubDepth
    const run=t-(depth[2]||0),len=depth[3]||total
    if(depth[4]&&run>len)return depth[4]*clamp((run-len)/(total-len),0,1)
@@ -390,8 +397,8 @@ export function indexData([names,roads,signals,runways],blocks,[ground,coast,wat
   for(let j=2;j<a.length;j+=2){
    const x=a[j-2],z=a[j-1],dx=a[j]-x,dz=a[j+1]-z,len=dist(dx,dz)
    if(len<.02)continue
-   const detail=tube&&w[0]===6&&!above&&!profile
-   const n=Math.ceil(len/(detail?3:elevated?13:underground?22:155)),U=dx/len,V=dz/len
+   const detail=tube&&w[0]===6&&!above&&!profile||elevated&&fineGrade(id)
+   const n=Math.ceil(len/(west?4:detail?3:elevated?13:underground?22:155)),U=dx/len,V=dz/len
    const start=d
    const y=t=>underground?level(t):profile?profile(j/2-1,t-start,len,t,total):0
    if(elevated||underground)(w.offsets??=[])[j/2-1]=start

@@ -17,13 +17,15 @@ const {model,meshOffsets}=await import('../dist/geo.js')
 const {roadStrip,edgeIndex,prepareRoad}=await import('../dist/sg-road.js')
 const {intersects}=await import('./coach-clearance.mjs')
 const {tunnelStrip,trimTunnels,prepareTunnels}=await import('../dist/sg-tunnels.js')
-export function evaluate(tunnels,output){
+export function evaluate(tunnels,output,expanded=false){
  const load=k=>JSON.parse(gunzipSync(readFileSync('dist/'+k)))
  const raw=k=>load('sg/'+k+'.bin')
  const db=indexData(...['roads','blocks','land','transit','places'].map(raw),masks,raw('streets'),raw('volumes'))
  db.links=raw('links')
- const refs=decodeRefs(load('validation/junctions.json.gz'))
- const proof=load('validation/'+(tunnels?'tunnels':'decks')+'.json.gz')
+ const read=k=>JSON.parse(gunzipSync(readFileSync('qa/roads-'+k+'.json.gz')))
+ const refs=decodeRefs(load('validation/junctions.json.gz'),expanded?read('open'):null)
+ const name=tunnels?'tunnels':'decks'
+ const proof=expanded?read(name):load('validation/'+name+'.json.gz')
  if(tunnels){
   assert.deepEqual(proof.errors,[])
   assert.deepEqual(proof.joins,[])
@@ -140,7 +142,7 @@ export function evaluate(tunnels,output){
  })
  assert.equal(covered.size,data.size)
  assert.equal(crossingsRun,tunnels?tally.tunnels:tally.bridges)
- assert.equal(crossingsRun,tunnels?650:1383)
+ assert.equal(crossingsRun,expanded?(tunnels?667:1396):tunnels?650:1383)
  if(!tunnels)assert.equal(limited,5)
  console.log({crossingsRun,directions,frames,limited,lowest,peak,failures:failures.size})
  // Centreline heights alone miss oblique guard rails and the end of a

@@ -178,12 +178,19 @@ export function openLanes(w,m,o){
  return mask
 }
 const labels={left:1,sharp_left:1,slight_left:1,merge_to_left:1,through:2,slight_right:4,right:4,sharp_right:4,merge_to_right:4,reverse:8}
+// Woodlands Link, Bulim Street and Greenwich Drive each keep the
+// markings of the next stop line on both sides of a left diverge.
+// LTA arrows 2828076, 2837821 and 2899494/2899488 locate the earlier
+// slip. A vehicle still has to approach from the leftmost lane.
+export const slipApproach=id=>id===49776?1:id===105274||id===142640?-1:0
 export function arrows(w,m){
  const text=w.sg?.[m===1?1:2]
  if(!text)return null
  const markers=text.split('|')
  if(markers.length!==laneCount(w,m))return null
- return markers.map(s=>s.split(';').reduce((n,k)=>n|(labels[k]||0),0))
+ const result=markers.map(s=>s.split(';').reduce((n,k)=>n|(labels[k]||0),0))
+ if(slipApproach(w[8])===m)result[0]|=1
+ return result
 }
 // A slip starts almost parallel to the main road. Classifying both by
 // a fixed angle makes through-only lanes feed a turn. At a true fork,
@@ -245,7 +252,12 @@ function split(w,j,m,signs){
  // angle threshold or the road name alone.
  const movements=signs.reduce((mask,n)=>mask|n,0)
  const forward=list.filter(r=>Math.abs(r.angle)<.84&&r.b[0]<=5&&oneDirection(r.b))
- const fork=forward.length===2&&oneDirection(w)&&forward.some(r=>r.b[3]&8||r.b[0]<2)&&
+ // Parallel lanes on Gateway Avenue separate for the access gates
+ // and share the same exit node. The through arrow leads to either,
+ // subject to each gate's independent access rule.
+ const paired=forward.length===2&&w[4]&&forward.every(({b})=>b[4]===w[4]&&b[0]===w[0]&&b!==w)&&
+  junctionKey(forward[0].b,forward[0].b[5].length-2)===junctionKey(forward[1].b,forward[1].b[5].length-2)
+ const fork=forward.length===2&&oneDirection(w)&&(paired||forward.some(r=>r.b[3]&8||r.b[0]<2))&&
   !list.some(r=>Math.abs(r.angle)<2.6&&r.b[0]<=5&&!forward.includes(r))
  let parallel
  if(fork&&movements&2){

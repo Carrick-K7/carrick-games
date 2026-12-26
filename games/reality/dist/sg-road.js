@@ -5,7 +5,7 @@ import {libraryBuffer} from './sg-ntu-bays.js'
 import {footbridge} from './sg-footbridges.js'
 import {apronGap,shelters} from './sg-kerbs.js'
 import {prepareBusway,coachPath,shoulderProfile,widening} from './sg-busway.js'
-import {oneDirection} from './sg-rights.js'
+import {oneDirection,slipApproach,arrows as turnMasks} from './sg-rights.js'
 import {prepareMarkings,nearbySymbol,alignedStation,paintSymbol,laneSymbols,busGuide,markedAt,streetPaint} from './sg-markings.js'
 import {db,nearRoad,inBlock,nearby} from './sg-net.js'
 import {face,box,pole,wall,plane,local,patch,WHITE,PI,C,S,clamp} from './geo.js'
@@ -399,7 +399,17 @@ export function roadStrip(s,detail,signs,tree,overlaps){
   }
  }
  profile=undefined
- if(kind>5)return
+ if(kind>5){
+  // Service streets do not normally receive guide arrows. Here a slip
+  // leaves before the intersection and the shared lane needs advance notice.
+  const d=slipApproach(id)
+  if(d){
+   const at=min(14,total*.5),j=(d>0?total-at:at)-start
+   if(j>-2.15&&j<len+2.15)turnMasks(way,d).forEach((mask,i)=>
+    paintSymbol(p,len,j,d*((i+.5)*lane-w),h+.021,min(lane*.69,1.69),4.3,arrows[mask],d))
+  }
+  return
+ }
  if(t[24]!=='no')for(let i=1;i<n;i++){
   const r=-w+lane*i,ctr=!one&&i===nf
   const left=i===1&&(t[20]==='lane'||t[3]==='1'||t[3]==='2'||t[3]?.startsWith('designated'))

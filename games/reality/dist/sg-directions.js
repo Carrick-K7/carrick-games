@@ -266,7 +266,11 @@ export function roadRoute(from,to,options={}){
    answer={a,prev,angle,lanes,start,end:d.t,srcPoint,dstPoint:d.point,srcIndex,dstIndex:d.index}
   }
   const metres=meters+a.l-start
-  const cost=g+(a.l-start)*f,key=a.i+graphStride*context
+  // Only the first visit is committed to the driver's current lane.
+  // After a legal detour the same arc and turn history may be reached
+  // from another lane. Do not prune this return as the starting state.
+  const cost=g+(a.l-start)*f,arc=a.i+graphStride*context
+  const key=!prev&&from.lane!=null?-arc:arc
   if(cost>=limit||metres>maxMetres||cost>=(seen.get(key)??Infinity))return
   const dx=a.w[5][a.to]-to.x,dz=a.w[5][a.to+1]-to.z
   // The snapped terminal may differ from the caller's coordinate.

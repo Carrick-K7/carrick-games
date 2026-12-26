@@ -104,13 +104,24 @@ for(const w of db.roads.slice(db.accessStart)){
   assert(l>.02)
   for(let i=0,n=Math.ceil(l/.85);i<=n;i++){
    const x=a[j-2]+dx*i/n,z=a[j-1]+dz*i/n
-   assert(drivingDeck(x,z,0,h))
+   // The additional lanes now share raised and underground approaches.
+   // Obtain the longitudinal height from the compiled lane itself, then
+   // independently resolve the drivable deck at this position.
+   let y=0
+   if(w.deck){
+    const at=w.offsets[j/2-1]+l*i/n
+    const strip=w.deck.find(s=>s[8]+s[5]>=at-.00001)
+    assert(strip)
+    y=strip[6]+(strip[7]-strip[6])*(at-strip[8])/strip[5]
+   }
+   const match=drivingDeck(x,z,y,h)
+   assert(match&&Math.abs(match.elev-y)<.05,'wrong access level '+[w[8],x,z,y,match?.elev])
    for(let q=0;q<w[2];q++){
     const shift=w[1]*.05-(q+.5)*w[1]*.1/w[2]
     const margin=w.traffic===4?1.31:.98
     for(const extra of [-margin,0,margin]){
      const u=x+dz*(shift+extra)/l,v=z-dx*(shift+extra)/l
-     assert(!inBlock(u,v)&&onLand(u,v),'building or water at '+w.spur)
+     assert(!inBlock(u,v,y)&&onLand(u,v),'building or water at '+w.spur)
      if(!(++samples%4001))assert(dry(u,v))
     }
    }

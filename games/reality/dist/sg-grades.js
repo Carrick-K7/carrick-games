@@ -2,6 +2,9 @@
 // the profile once for the road mesh, lane lookup, buildings and traffic.
 const {min,max,hypot}=Math
 const slope=1/11
+// The garage drive crosses zero between a raised return and a tunnel.
+// Retain 3 m sampling across both parts of its vertical curve.
+export const fineGrade=id=>id===43905
 // Low service spirals at the industrial and hospital car parks. Model
 // headroom for passenger cars only, not a field measurement.
 export const lowSpans=new Set([39378,128187,21583,136555])
@@ -10,7 +13,7 @@ export const lowSpans=new Set([39378,128187,21583,136555])
 export const raisedRoofs=new Set([131335,135038,109538,109540])
 // Service roads used by public buses at Changi and Beach View.
 // These need a full-height portal, unlike ordinary car park entrances.
-export const busAccess=new Set([10446,6453,129817,129818,129819,34757])
+export const busAccess=new Set([10446,6453,129817,129818,129819,34757,143672])
 // A side entrance can share the ceiling of the through lane even though
 // the bus may not turn into it. Keep the low ceiling beyond the merge.
 // At Mandai, driveway 139139 also passes beneath 140968 at the far end.

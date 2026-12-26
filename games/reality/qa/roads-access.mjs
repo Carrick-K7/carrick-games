@@ -18,6 +18,11 @@ const read=key=>JSON.parse(gunzipSync(readFileSync(join(work,key))))
 const {date,rows,at,gates,rejected,priorities,local}=read('roads-access.json.gz')
 const {min,max,hypot,abs,ceil,round}=Math
 const bits=['car','taxi','bus'].map(mode=>routeOptions({mode,now:Date.UTC(2026,11,21,12),local:true}))
+// When the extra approaches are fitted, the Aljunied and Changi
+// landings rise with them. Verify the paired profile at the exact shared
+// OSM vertex before treating either one as a root above grade.
+const raisedRoots=new Map([[4687318948,474871007],[6469136446,1561325273]])
+const roots=new Map(db.roads.slice(db.accessStart).filter(w=>w.deck).map(w=>[w.spur,w]))
 const anchors=new Map()
 for(const [n,v] of Object.entries(at)){
  let rights=0
@@ -27,7 +32,11 @@ for(const [n,v] of Object.entries(at)){
   if(w[0]===7||w.b1||w[3]&4)continue
   if(w.deck){
    const d=w.offsets[j/2]??w[7],s=w.deck.find(t=>t[5]+t[8]>=d)||w.deck.at(-1)
-   if(abs(s[6]+(s[7]-s[6])*max(0,min(1,(d-s[8])/s[5])))>.45)continue
+   const y=s[6]+(s[7]-s[6])*max(0,min(1,(d-s[8])/s[5]))
+   if(abs(y)>.45){
+    const companion=roots.get(raisedRoots.get(+n))
+    if(!companion||junctionKey(companion,0)!==junctionKey(w,j)||abs(companion.deck[0][6]-y)>.001)continue
+   }
   }
   const key=junctionKey(w,j)
   for(const o of bits)if(controlOpen(key,o)&&[1,-1].some(m=>wayOpen(w,m,o)&&openLanes(w,m,o)))rights|=o.bit

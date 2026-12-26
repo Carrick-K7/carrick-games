@@ -5,18 +5,24 @@ import {join} from 'node:path'
 import {gunzipSync,gzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 import {indexData,tiles,nearby} from './dist/sg-net.js'
-import {lowSpans} from './dist/sg-grades.js'
+import {lowSpans,fineGrade} from './dist/sg-grades.js'
 import {crossings,decodeRefs} from './qa/crossings.mjs'
 const {min,max,abs,round,ceil,hypot}=Math
 const dir=process.argv[2]
 assert(dir,'Usage: node compile-decks.mjs <work directory>')
 const load=k=>JSON.parse(gunzipSync(readFileSync('dist/'+k)))
 const raw=k=>load('sg/'+k+'.bin')
-const refs=decodeRefs(load('validation/junctions.json.gz'))
+const extra=JSON.parse(gunzipSync(readFileSync('qa/roads-open.json.gz')))
+const refs=decodeRefs(load('validation/junctions.json.gz'),extra)
 const db=indexData(...['roads','blocks','land','transit','places'].map(raw),[],raw('streets'),raw('volumes'),false)
+assert.equal(refs.length,db.roads.length)
 const {roads}=db
 // Points in metres share an unknown only when their source node matches.
 // Insert extra, local samples at the same resolution as elevated strips.
+// The 14 m entrance to the car park next to 43902 also connects the
+// upper approach to the lower driveway. Apply the same 15.6% ceiling
+// used by the short garage ramps in compile-tunnels to this one loop.
+const garage=new Set([99441,156561,113492,43905])
 const point=new Map(),edges=[],lines=[],level=[],main=new Set()
 // Kim Keat Road and Whampoa Drive span canals. The generic crown for
 // elevated roads overstates the vertical curve on these short spans.
@@ -38,14 +44,15 @@ for(let i=0;i<refs.length;i++){
  for(let j=2;j<a.length;j+=2){
   const length=hypot(a[j]-a[j-2],a[j+1]-a[j-1])
   if(length<.02)continue
-  const n=ceil(length/13),step=length/n
+  const n=ceil(length/(fineGrade(i)?3:13)),step=length/n
   for(let k=1;k<=n;k++){
    const head=ids.at(-1),id=vertex(k===n?refs[i][j/2]:null)
    const y=w.deck?.[ids.length-1]?.[7]||0
    const deck=canals.get(i)
    level[id]=max(level[id],deck&&ids.length<=deck.length?deck[ids.length-1]/1000:y)
-   ;(edges[head]??=[]).push(id,step/11)
-   ;(edges[id]??=[]).push(head,step/11)
+   const rise=garage.has(i)?step*.156:step/11
+   ;(edges[head]??=[]).push(id,rise,step)
+   ;(edges[id]??=[]).push(head,rise,step)
    if(w[0]<6){main.add(head);main.add(id)}
    ids.push(id);dist.push(dist.at(-1)+step);raw.push(y)
   }
@@ -128,16 +135,16 @@ function smooth(queue){
  for(let k=0;k<queue.length;k++){
   const from=queue[k],e=edges[from]
   if(!e)continue
-  for(let j=0;j<e.length;j+=2){
-   const to=e[j],a=edges[to],step=e[j+1]*11
+  for(let j=0;j<e.length;j+=3){
+   const to=e[j],a=edges[to],step=e[j+2]
    // Vertical curves at the foot of a ramp. A 1:11 slope meeting
    // horizontal pavement can put the bumper into the asphalt. Limit
    // the difference between consecutive grades as well as each grade.
    let h=level[from]-e[j+1]
-   if((a.length>=6||e.length>=6)&&main.has(from)&&main.has(to))h=max(h,level[from]-step*.029)
-   for(let k=0;k<a.length;k+=2){
+   if((a.length>=9||e.length>=9)&&main.has(from)&&main.has(to))h=max(h,level[from]-step*.029)
+   for(let k=0;k<a.length;k+=3){
     if(a[k]===from)continue
-    const after=a[k+1]*11
+    const after=a[k+2]
     h=max(h,(level[from]*after+level[a[k]]*step-.042*step*after)/(step+after))
    }
    if(level[to]+.00001>=h)continue

@@ -47,8 +47,11 @@ export function crossings(db,tiles,nearby,refs,inspect){
  }
  return count
 }
-export function decodeRefs(proof){
- return proof.refs.map(list=>{
+// Keep the original survey reproducible. Today's full register also
+// includes dedicated transit links and destination-only parking aisles.
+export function decodeRefs(proof,supplement){
+ const refs=supplement?[...proof.refs,...supplement.priorityRefs,...supplement.refs]:proof.refs
+ return refs.map(list=>{
   let ref=0
   return list.map(d=>ref+=d)
  })

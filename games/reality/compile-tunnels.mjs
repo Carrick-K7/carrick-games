@@ -5,15 +5,17 @@ import {join} from 'node:path'
 import {gunzipSync,gzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 import {indexData,tiles,nearby} from './dist/sg-net.js'
-import {busAccess,raisedRoofs} from './dist/sg-grades.js'
+import {busAccess,raisedRoofs,fineGrade} from './dist/sg-grades.js'
 import {crossings,decodeRefs} from './qa/crossings.mjs'
 const {min,max,abs,hypot,ceil,round}=Math
 const dir=process.argv[2]
 assert(dir,'Usage: node compile-tunnels.mjs <work directory>')
 const load=k=>JSON.parse(gunzipSync(readFileSync('dist/'+k)))
 const raw=k=>load('sg/'+k+'.bin')
-const refs=decodeRefs(load('validation/junctions.json.gz'))
+const extra=JSON.parse(gunzipSync(readFileSync('qa/roads-open.json.gz')))
+const refs=decodeRefs(load('validation/junctions.json.gz'),extra)
 const db=indexData(...['roads','blocks','land','transit','places'].map(raw),[],raw('streets'),raw('volumes'),true,false)
+assert.equal(refs.length,db.roads.length)
 const {roads,names}=db
 const ids=new Map(),depth=[],edges=[],lengths=[],lines=[],original=[],capacity=[]
 const dot=(ref=0)=>{
@@ -45,7 +47,7 @@ for(const [i,r] of refs.entries()){
  for(let j=1;j<r.length;j++){
   const len=hypot(coords[2*j]-coords[2*j-2],coords[2*j+1]-coords[2*j-1])
   if(len<.02)continue
-  const n=ceil(len/(w[0]===6&&!w.deck?3:13)),dl=len/n
+  const n=ceil(len/(w[0]===6&&!w.deck||fineGrade(i)?3:13)),dl=len/n
   for(let k=1;k<=n;k++){
    const a=v.at(-1),b=dot(k===n?r[j]:null)
    if(w.deck)original[b]=w.deck[v.length-1][7]
