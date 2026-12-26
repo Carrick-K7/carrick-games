@@ -14,6 +14,7 @@ import { marine } from './leisure.ts'
 import { stops } from './northLine.ts'
 import { sectionHTML, switcher, tickSection } from './sectionPanel.ts'
 import { planTools, refreshPlanning, tickPlanning } from './planningPanel.ts'
+import { trafficTools, refreshTraffic, tickTraffic, trafficAction, walkNewBridge } from './trafficPanel.ts'
 import { hasSection, roomsOf } from './sectionRooms.ts'
 import { sites, isSite, siteKeys } from './quarters.ts'
 import { street } from './interiors.ts'
@@ -65,7 +66,14 @@ const tabs = (arr: string[], selected: number, cmd: string) =>
   arr.map((n, i) => btn(cmd + '-' + i, n, '', selected === i ? 'active' : '')).join('') +
   '</div>'
 const n = (value: number) => value.toLocaleString('zh-CN')
-const toolNames: Record<Tool, string> = { browse: '浏览', build: '建造', plan: '筑路', move: '移动', remove: '拆除' }
+const toolNames: Record<Exclude<Tool, 'traffic'>, string> = {
+  browse: '浏览',
+  build: '建造',
+  plan: '筑路',
+  move: '移动',
+  remove: '拆除',
+}
+const roadEditor = (tool: Tool) => tool === 'plan' || tool === 'traffic'
 const act = (s: string) => document.querySelector<HTMLButtonElement>('[data-do="' + s + '"]')!
 function miniature(kind: Kind) {
   const colors: Record<Kind, string> = {
@@ -265,13 +273,15 @@ export class Interface {
    <div id="brand" class="glass"><button data-do="files" title="城市与存档">${logo}<span><b>Carrick Utopia</b><small>晴屿湾</small></span>${icon('down', 14)}</button>${sep}<button id="population" data-do="data" title="城市简报">${icon('people')}<span id="pop"></span></button></div>
    <div id="weather" class="glass"><button id="sky" data-do="time" title="时间与天气"><span class="row" id="condition"></span><span id="clock"></span>${icon('down', 14)}</button>${sep}${ib('pause', '暂停 / 继续 · 空格')}<button id="speed" title="切换速度" data-do="speed">1×</button></div>
    <div id="utilities" class="glass">${ib('sound', '声音与音乐', 'mute')}${ib('photo', '保存无界面照片 · P', 'camera')}${ib('gear', '偏好设置与操作')}</div>
-   <div id="vertical" class="glass"><button data-do="north" title="正北朝上" class="icon"><svg id="needle" width="30" height="30" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="none" stroke="#afc5c5"/><path d="M11 17L16 4l5 13-5-2z" fill="#e66b4b"/><path d="M11 17l5-2 5 2-5 11z" fill="#54938b"/></svg></button>${ib('home', '回到全景 · Home')}${sep}${ib('plus', '拉近')}${ib('minus', '拉远')}${sep}${ib('hide', '隐藏界面 · H')}</div>
+   <div id="vertical" class="glass"><button data-do="north" title="正北朝上" class="icon"><svg id="needle" width="30" height="30" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="none" stroke="#afc5c5"/><path d="M11 17L16 4l5 13-5-2z" fill="#e66b4b"/><path d="M11 17l5-2 5 2-5 11z" fill="#54938b"/></svg></button>${ib('home', '回到全景 · Home')}${sep}${ib('plus', '拉近')}${ib('minus', '拉远')}${sep}
+   <button type="button" data-do="traffic" title="交通管理 · J" aria-keyshortcuts="J">${icon('traffic')}交通</button>${ib('hide', '隐藏界面 · H')}</div>
    <div id="guide"></div><div id="streetbar" class="glass"></div>
    <nav id="dock" class="glass">${(Object.entries(toolNames) as [Tool, string][]).map(([v, s]) => btn(v, s, v)).join('')}${btn('grow', '规划', 'grow')}${sep}${btn('explore', '漫游', 'walk')}${btn('tour', '巡游', 'tour')}${btn('catalog', '建筑', 'catalog')}${btn('board', '看板', 'chart')}</nav>
    <div id="cityBoard" hidden></div><div id="waterControls" hidden></div>
    <dialog id="atlas" aria-labelledby="atlasTitle"></dialog><div id="fixedTitle" class="glass" hidden></div>
    <div id="shelf" class="window"></div><div id="toolbar" class="glass"></div>
-   <section id="planEditor" class="glass" aria-label="潮汐新城筑路" hidden></section>
+   <section id="planEditor" class="glass editPanel" aria-label="潮汐新城筑路" hidden></section>
+   <section id="trafficEditor" class="glass editPanel" aria-label="交通管理" hidden></section>
    <div id="details" class="window"></div><div id="panel" class="window"></div>
    <section id="cutPanel" aria-label="室内剖视" hidden></section>
    <div id="follow"></div><div id="mark" hidden></div><div id="notice"></div>
@@ -478,6 +488,11 @@ export class Interface {
         btn('overpass-0', '步行过中环', 'walk', 'ghost') +
         btn('overpass-1', '青岚南接线', 'walk', 'ghost') +
         btn('overpass-2', '北桥快速路', 'walk', 'ghost') +
+        '</div><div class="row gap">' +
+        btn('planTraffic', '交通管理', 'traffic', 'ghost') +
+        (w.mobility.bridges.length || w.mobility.rapid.length
+          ? btn('trafficWalk', '走上新区天桥', 'walk', 'cta')
+          : '') +
         '</div><p>快速路禁止横穿。靠近直梯，面朝想去的方向按 E 过街。</p>' +
         '<h4>北湾新区</h4><div class="row">' +
         btn('view-6', '青岚立交', 'layers', 'ghost') +
@@ -552,6 +567,7 @@ export class Interface {
           ['缩放', '滚轮'],
           ['旋转建筑', 'R'],
           ['筑路 / 取消起点', 'L / Esc'],
+          ['交通管理 / 切换工具', 'J / 1–5'],
           ['建筑总览', 'G'],
           ['撤销 / 重做', 'Ctrl + Z / Y'],
           ['隐藏 / 显示界面', 'H'],
@@ -893,7 +909,7 @@ export class Interface {
             ? '点击空地连续建造'
             : '选择建筑后点击空地'
     bar.innerHTML =
-      g.tool !== 'browse' && g.tool !== 'plan'
+      g.tool !== 'browse' && !roadEditor(g.tool)
         ? ib('undo', '撤销 · Ctrl+Z') +
           ib('redo', '重做 · Ctrl+Y') +
           sep +
@@ -910,7 +926,9 @@ export class Interface {
             : '') +
           ib('browse', '结束编辑 · Esc', 'close')
         : ''
+    by('ui').classList.toggle('planMode', roadEditor(g.tool))
     refreshPlanning(g)
+    refreshTraffic(g)
     if (g.tool !== 'browse') {
       act('undo').disabled = !g.prev.length
       act('redo').disabled = !g.next.length
@@ -1001,6 +1019,7 @@ export class Interface {
     this.lastTick = t
     this.catalog.tick(w.lots, w.revision)
     if (g.tool === 'plan') tickPlanning(g)
+    if (g.tool === 'traffic') tickTraffic(g)
     this.board.tick(t)
     const put = (id: string, v: string) => {
       const el = by(id)
@@ -1352,6 +1371,7 @@ export class Interface {
       g.camera.stop()
       g.selected = null
     } else if (g.tool === 'plan' && g.plan.start) g.setPlanTool(g.plan.tool)
+    else if (g.tool === 'traffic' && g.traffic.start) g.setTrafficTool(g.traffic.tool)
     else if (g.moving) g.mode('move')
     else if (g.zone) {
       g.zone = null
@@ -1510,6 +1530,24 @@ export class Interface {
       return
     }
     switch (a) {
+      case 'traffic':
+      case 'planTraffic':
+        this.panel = ''
+        g.beginTraffic()
+        return
+      case 'trafficPlan':
+        g.beginPlan()
+        return
+      case 'trafficWalk':
+        this.panel = ''
+        walkNewBridge(g)
+        break
+      case 'trafficTool':
+      case 'trafficTiming':
+      case 'trafficFocus':
+      case 'trafficExample':
+        trafficAction(g, a, x)
+        return
       case 'planTool': {
         const tool = planTools.find((k) => k === x)
         if (g.tool === 'plan' && tool && !act(cmd).disabled) g.setPlanTool(tool)
@@ -1519,9 +1557,11 @@ export class Interface {
         if (g.tool === 'plan') g.planExample()
         return
       case 'planCancel':
+      case 'trafficCancel':
         this.escape()
         return
       case 'planDone':
+      case 'trafficDone':
         g.mode('browse')
         return
       case 'visitHome':
@@ -1583,7 +1623,7 @@ export class Interface {
         if (g.tool !== 'browse' || c.street) g.mode('browse')
         c.keys.clear()
         this.refresh()
-        this.catalog.show(w.lots, w.revision, o && isLot(o) ? o : undefined, w.roads)
+        this.catalog.show(w.lots, w.revision, o && isLot(o) ? o : undefined, w.roads, w.mobility)
         return
       }
       case 'unpin':
@@ -1919,6 +1959,10 @@ export class Interface {
         break
       case 'planFocus':
       case 'home':
+        if (g.tool === 'traffic') {
+          g.traffic.focus(g, g.traffic.tool === 'heat' || g.traffic.tool === 'signal' ? 'city' : 'district')
+          return
+        }
         if (g.tool === 'plan') {
           g.beginPlan()
           return
@@ -2173,7 +2217,7 @@ export class Interface {
         by('fixedTitle').hidden = true
       }
       el.setPointerCapture(e.pointerId)
-      if (g.section || g.tool === 'plan') {
+      if (g.section || roadEditor(g.tool)) {
         fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
         if (fingers.size > 1) {
           pinch = gap()
@@ -2202,7 +2246,7 @@ export class Interface {
         if (current > 2 && pinch > 2) {
           const zoom = -Math.log(current / pinch)
           if (g.section) g.section.magnify(zoom / 0.00165)
-          else if (g.tool === 'plan') {
+          else if (roadEditor(g.tool)) {
             const [a, b] = [...fingers.values()]
             c.zoom(zoom / 0.00134, (a.x + b.x) / 2, (a.y + b.y) / 2)
           }
@@ -2239,7 +2283,7 @@ export class Interface {
     }
     el.onpointerup = (e) => {
       fingers.delete(e.pointerId)
-      if (g.tool === 'plan' && fingers.size) {
+      if (roadEditor(g.tool) && fingers.size) {
         down = false
         return
       }
@@ -2260,10 +2304,10 @@ export class Interface {
       }
       if (!down) return
       down = false
-      if (g.tool === 'plan' && (e.button === 1 || Math.hypot(e.clientX - dx, e.clientY - dy) > 4)) return
+      if (roadEditor(g.tool) && (e.button === 1 || Math.hypot(e.clientX - dx, e.clientY - dy) > 4)) return
       if (!moved) {
         if (right) {
-          if (g.kind || g.moving || g.tool === 'plan') this.escape()
+          if (g.kind || g.moving || roadEditor(g.tool)) this.escape()
         } else if (!this.hidden && !c.street) g.click(e.clientX, e.clientY)
       }
     }
@@ -2314,7 +2358,7 @@ export class Interface {
         return
       }
       if (e.code === 'Escape') {
-        if (g.tool === 'plan') {
+        if (roadEditor(g.tool)) {
           down = false
           if (e.repeat) return
         }
@@ -2439,12 +2483,12 @@ export class Interface {
         return
       }
       if (e.altKey || e.repeat) return
-      if (g.tool === 'plan' && e.code.startsWith('Digit')) {
-        const tool = planTools[Number(e.code.slice(5)) - 1]
+      if (roadEditor(g.tool) && e.code.startsWith('Digit')) {
+        const tool = (g.tool === 'plan' ? planTools : trafficTools)[Number(e.code.slice(5)) - 1]
         if (tool) {
           e.preventDefault()
           down = false
-          this.action('planTool-' + tool)
+          this.action(g.tool + 'Tool-' + tool)
         }
         return
       }
@@ -2458,6 +2502,7 @@ export class Interface {
         KeyM: 'board',
         KeyB: 'build',
         KeyL: 'plan',
+        KeyJ: 'traffic',
         KeyG: 'catalog',
       }
       if (map[e.code]) {

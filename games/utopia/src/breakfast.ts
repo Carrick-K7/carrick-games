@@ -1,5 +1,5 @@
 import type { Car, Person, Simulation } from './simulation.ts'
-import type { Node } from './map.ts'
+import { between, type Node } from './map.ts'
 import { isCoffee } from './designs.ts'
 import type { Lot } from './city.ts'
 import { clock, dist, clamp } from './math.ts'
@@ -174,6 +174,7 @@ export class Breakfast {
             (b) =>
               !isSlip(a, b) &&
               !through(a, b) &&
+              !between(a, b)?.raised &&
               !a.rotary &&
               !a.fillet &&
               !b.fillet &&

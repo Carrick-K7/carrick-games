@@ -1,5 +1,6 @@
 import { inDistrict, type RoadLink } from './planning.ts'
-import { cost, routing, shortest } from './roadRouting.ts'
+import { emptyMobility, samePoint, type Mobility } from './mobility.ts'
+import { cost, routing, shortest, speedFactor } from './roadRouting.ts'
 export { shortest } from './roadRouting.ts'
 import { Pets } from './pets.ts'
 import type { Footpaths } from './footpaths.ts'
@@ -134,9 +135,6 @@ const given =
   )
 const roles = '建筑师 插画师 教师 咖啡师 程序员 音乐人 店员 花艺师 摄影师 导游 编辑 园艺师'.split(' ')
 const hobbies = '看海 游泳 探店 摄影 观鸟 骑行 读小说 弹吉他 画画 收集车票 听爵士乐'.split(' ')
-function speedFactor(a: Node, b: Node) {
-  return isSlip(a, b) ? 1.21 : through(a, b) ? 1.95 : between(a, b)?.rapid ? 1.45 : 1
-}
 const opposite = (n: Node) => nodes.find((v) => through(n, v))!
 export const incoming = (c: Pick<Car, 'from' | 'to'>) => (isSlip(c.from, c.to) ? opposite(c.to) : c.from)
 const direction = (a: Node, b: Node) => (isSlip(a, b) ? opposite(a) : b)
@@ -297,6 +295,14 @@ export class Simulation {
   readonly network: RoadNetwork
   private readonly paths: ReturnType<typeof routing>
   readonly route = (c: TripLeg) => route(c, this.paths)
+  private gates = new WeakMap<Lot, { x: number; z: number; node: Node }>()
+  private gateOf(l: Lot) {
+    const old = this.gates.get(l)
+    if (old && old.x === l.x && old.z === l.z) return old.node
+    const node = this.network.hub(l)
+    this.gates.set(l, { x: l.x, z: l.z, node })
+    return node
+  }
   t = 0
   breakfast = new Breakfast()
   social = new Social()
@@ -353,9 +359,9 @@ export class Simulation {
     for (let i = 0; i < this.network.nodes.length && leg.to !== goal; i++) {
       const at = leg.to
       const next = this.route(leg)
-      if (signalized(at)) {
-        const ew = greenEnd(at, true)
-        const stop = 26 - (eastWest(at, leg.from) ? ew : greenEnd(at, false) - ew - 1)
+      if (signalized(at, this.network)) {
+        const ew = greenEnd(at, true, this.network)
+        const stop = 26 - (eastWest(at, leg.from) ? ew : greenEnd(at, false, this.network) - ew - 1)
         elapsed += (stop * stop) / (2 * 26)
       } else if (at.drives.length > 2) elapsed += yieldsToMain(at, leg.from) ? 3 : 1
       elapsed += laneSpan(at, next) / (c.limit * speedFactor(at, next))
@@ -446,6 +452,18 @@ export class Simulation {
   private blocked = new Float64Array(fleetCount)
   walker: Point | null = null
   footpaths?: Footpaths
+  // Updating a signal preserves vehicles, queues, pedestrian positions and the
+  // running cycle. Never write to nodes shared with another city's base map.
+  retime(mobility: Mobility) {
+    const { timings, nodes } = this.network
+    timings.clear()
+    for (const n of nodes) {
+      const setting = mobility.signals.find((s) => samePoint(s, n.center))
+      if (setting) timings.set(n.id, setting.mode)
+      if (n.custom) n.timing = setting?.mode
+    }
+    this.mobility = mobility
+  }
   constructor(
     lots: Lot[],
     minute = 980,
@@ -453,8 +471,9 @@ export class Simulation {
     profiles: Profile[] = [],
     calendar?: unknown,
     readonly roads: readonly RoadLink[] = [],
+    public mobility: Mobility = emptyMobility(),
   ) {
-    this.network = createRoadNetwork(roads)
+    this.network = createRoadNetwork(roads, mobility)
     this.paths = routing(this.network)
     const { nodes, edges } = this.network
     this.wave = new Float64Array(nodes.length).fill(-100)
@@ -631,19 +650,19 @@ export class Simulation {
     this.spread(0)
   }
   connect(lots: Lot[], profiles?: Profile[], calendar?: unknown) {
-    const { hub } = this.network
     const { routeDist } = this.paths
     if (this.lots !== lots) {
       this.fleet.cancel(this)
       this.drivers.cancel(this)
     }
     const previousJobs = this.jobs
-    if (this.trip.owner && !lots.includes(this.trip.owner.home!)) {
+    const present = new Set(lots)
+    if (this.trip.owner && !present.has(this.trip.owner.home!)) {
       this.trip.release(this)
     }
     this.freight = lots
       .filter((l) => isSite(l.kind) && l.kind !== 'lake')
-      .map((l) => ({ lot: l, gate: hub(l) }))
+      .map((l) => ({ lot: l, gate: this.gateOf(l) }))
     this.roadFreight = freightNetwork(this.freight)
     this.supply.reconcile(this)
     this.lots = lots
@@ -675,7 +694,9 @@ export class Simulation {
     for (const l of lots) residentsAt.set(l, 0)
     const room = (l: Lot) => Math.floor(capacity(l) * (l.growth?.fill ?? 1)) - (residentsAt.get(l) ?? 0)
     const changes = new Set<Person>()
-    const hubs = new Map(lots.map((l) => [l, hub(l)]))
+    const hubs = new Map(lots.map((l) => [l, this.gateOf(l)]))
+    const homes = new Map(this.homes.map((l) => [l.id, l]))
+    const jobs = new Map(this.jobs.map((l) => [l.id, l]))
     const initial = this.people.length === 0
     const mainland = this.profiles.filter((p) => p.farm === undefined)
     // Keep existing households together across edits. Assign only the vacant
@@ -684,14 +705,15 @@ export class Simulation {
       const saved = profiles?.[p.id]
       p.loan = saved?.loan ?? p.loan
       p.bought = saved?.bought ?? p.bought
-      if (p.visit && !lots.includes(p.visit.l)) this.rooms.drop(p)
-      if (p.breakShop && (!lots.includes(p.breakShop) || (p.work && dist(p.breakShop, p.work) > 53))) {
+      if (p.visit && !present.has(p.visit.l)) this.rooms.drop(p)
+      if (p.breakShop && (!present.has(p.breakShop) || (p.work && dist(p.breakShop, p.work) > 53))) {
         p.breakShop = undefined
         p.breakAt = undefined
       }
       if (saved) p.log = saved.log.slice()
       const old = p.home
-      const next = this.homes.find((l) => l.id === (saved?.home ?? old?.id) && room(l) > 0)
+      const candidate = homes.get(saved?.home ?? old?.id ?? -1)
+      const next = candidate && room(candidate) > 0 ? candidate : undefined
       p.home = next
       if (next) residentsAt.set(next, (residentsAt.get(next) ?? 0) + 1)
       if (
@@ -702,7 +724,7 @@ export class Simulation {
         next.turn !== old.turn ||
         next !== old ||
         !p.goal ||
-        !lots.includes(p.goal)
+        !present.has(p.goal)
       )
         changes.add(p)
     }
@@ -719,6 +741,62 @@ export class Simulation {
       changes.add(newcomer)
       record(newcomer, this.minutes, l.id, 2)
     }
+    // Members of a household share a shortlist, as do colleagues at lunch.
+    // Keep only the first few lots, in the original lot order for equal costs.
+    // Rebuild these lists when construction changes the available destinations.
+    const nearby = (pool: Lot[], count: number) => {
+      const cache = new Map<Lot, Lot[]>()
+      const ends = pool.map((l) => hubs.get(l)!.id)
+      return (ref: Lot, seed: number) => {
+        let list = cache.get(ref)
+        if (!list) {
+          const row = routeDist[hubs.get(ref)!.id]
+          const scores: number[] = []
+          list = []
+          let cutoff = Infinity
+          for (let i = 0; i < pool.length; i++) {
+            const walk = row[ends[i]]
+            if (walk >= cutoff) continue
+            const d = walk + dist(ref, pool[i]) * 0.63
+            if (d >= cutoff) continue
+            let k = scores.length
+            while (k && scores[k - 1] > d) k--
+            scores.splice(k, 0, d)
+            list.splice(k, 0, pool[i])
+            if (scores.length > count) {
+              scores.pop()
+              list.pop()
+            }
+            cutoff = Math.min(scores[0] + 33, scores[count - 1] ?? Infinity)
+          }
+          while (scores.length && scores.at(-1)! >= scores[0] + 33) {
+            scores.pop()
+            list.pop()
+          }
+          cache.set(ref, list)
+        }
+        return list[seed % list.length]
+      }
+    }
+    const indoor = this.leisure.filter((l) => ['library', 'shop', 'mall', 'shell'].includes(l.kind))
+    const outside = this.leisure.filter((l) =>
+      ['park', 'garden', 'wheel', 'lake', 'market', 'campus', 'marina'].includes(l.kind),
+    )
+    const workplace = nearby(
+      this.jobs.filter((l) => !isSite(l.kind)),
+      5,
+    )
+    const shelter = nearby(indoor, 4)
+    const lunch = nearby(
+      indoor.filter((l) => l.kind === 'shop' || l.kind === 'mall'),
+      2,
+    )
+    const outdoors = nearby(outside, 3)
+    const leisure = nearby(this.leisure, 4)
+    const destination = nearby(
+      outside.filter((l) => isSite(l.kind)),
+      2,
+    )
     let cursor = 0
     for (const p of mainland) {
       if (!p.home) {
@@ -747,23 +825,8 @@ export class Simulation {
         cursor = (at + 1) % this.homes.length
         residentsAt.set(p.home, best + 1)
       }
-      const nearby = (ref: Lot, pool: Lot[], seed: number, count: number) => {
-        const origin = hubs.get(ref)!
-        const metric = (l: Lot) => routeDist[origin.id][hubs.get(l)!.id] + dist(ref, l) * 0.63
-        const candidates = pool.map((l) => ({ l, d: metric(l) })).sort((a, b) => a.d - b.d)
-        const nearest = candidates.filter((o) => o.d < (candidates[0]?.d ?? 0) + 33).slice(0, count)
-        return nearest[seed % nearest.length]?.l
-      }
       const job = profiles?.[p.id]?.job ?? p.work?.id
-      p.work =
-        this.jobs.find((l) => l.id === job) ??
-        nearby(
-          p.home,
-          this.jobs.filter((l) => !isSite(l.kind)),
-          p.id * 31 + 3,
-          5,
-        ) ??
-        p.home
+      p.work = jobs.get(job ?? -1) ?? workplace(p.home, p.id * 31 + 3) ?? p.home
       if (p.work.kind === 'shop')
         p.job = [
           '咖啡师',
@@ -781,33 +844,19 @@ export class Simulation {
       else if (p.work.kind === 'hotel') p.job = '酒店前台'
       else if (p.work.kind === 'mall') p.job = '店员'
       else p.job = ['建筑师', '插画师', '程序员', '摄影师', '编辑', '设计师'][p.id % 6]
-      const indoor = this.leisure.filter((l) => ['library', 'shop', 'mall', 'shell'].includes(l.kind))
-      p.shelter = nearby(p.home, indoor, p.id * 7 + 1, 4)
-      p.meal = nearby(
-        p.work,
-        indoor.filter((l) => l.kind === 'shop' || l.kind === 'mall'),
-        p.id * 17,
-        2,
-      )
+      p.shelter = shelter(p.home, p.id * 7 + 1)
+      p.meal = lunch(p.work, p.id * 17)
       if (p.meal && dist(p.meal, p.work) > 38) p.meal = undefined
-      const outside = this.leisure.filter((l) =>
-        ['park', 'garden', 'wheel', 'lake', 'market', 'campus', 'marina'].includes(l.kind),
-      )
       p.outing = ['观鸟', '看海', '摄影', '画画', '骑行'].includes(p.hobby)
-        ? (nearby(p.home, outside, p.id * 5, 3) ?? p.shelter)
-        : (p.shelter ?? nearby(p.home, this.leisure, p.id, 4))
+        ? (outdoors(p.home, p.id * 5) ?? p.shelter)
+        : (p.shelter ?? leisure(p.home, p.id))
       if (
         p.outing &&
         (dist(p.home, p.outing) > 82 || routeDist[hubs.get(p.home)!.id][hubs.get(p.outing)!.id] > 115)
       )
         p.outing = undefined
       if (!p.gate && p.id % 3 === 1) {
-        const special = nearby(
-          p.home,
-          outside.filter((l) => isSite(l.kind)),
-          p.id * 7,
-          2,
-        )
+        const special = destination(p.home, p.id * 7)
         if (
           special &&
           special !== p.work &&
@@ -905,6 +954,7 @@ export class Simulation {
         !p.cab &&
         (initial ? !profiles?.[p.id]?.job : added && !p.ride && !isSite(p.work!.kind) && !p.gate),
       this.network,
+      hubs,
     )
     this.people = this.profiles.filter((p) => p.home)
     this.breakfast.connect(this)
@@ -998,7 +1048,7 @@ export class Simulation {
     } else if (s.place) record(p, this.minutes, s.place.id, p.at ? 1 : 0)
   }
   private newcomer(l: Lot, pool: Person[]) {
-    const end = this.network.hub(l)
+    const end = this.gateOf(l)
     const { routeDist } = this.paths
     let best: Person | undefined,
       score = Infinity
@@ -1018,7 +1068,7 @@ export class Simulation {
         (p.work && isSite(p.work.kind))
       )
         continue
-      const origin = this.network.hub(p.work ?? p.home)
+      const origin = this.gateOf(p.work ?? p.home)
       const d = routeDist[end.id][origin.id] + dist(l, p.work ?? p.home) * 0.35
       if (d < score) {
         score = d
@@ -1028,7 +1078,6 @@ export class Simulation {
     return best
   }
   settle(l: Lot, previous: number) {
-    const { hub } = this.network
     const { routeDist } = this.paths
     const g = l.growth!
     let moved = false
@@ -1046,8 +1095,10 @@ export class Simulation {
           (!inDistrict(l) || (p.work !== l && (g.zone !== 'home' || (residentsAt.get(p.home!) ?? 0) > 1))) &&
           p !== this.trip.owner,
       )
-      const end = hub(l)
-      const local = candidates.filter((a) => dist(a.home!, l) < 70 && routeDist[end.id][hub(a.home!).id] < 96)
+      const end = this.gateOf(l)
+      const local = candidates.filter(
+        (a) => dist(a.home!, l) < 70 && routeDist[end.id][this.gateOf(a.home!).id] < 96,
+      )
       const p =
         local[(l.seed * 79 + i * 139) % local.length] ??
         (end.custom ? this.newcomer(l, candidates) : undefined)
@@ -1141,7 +1192,10 @@ export class Simulation {
     const u = 3.79 + (p.id % 4) * 0.117
     let here: Point = { x: p.x, z: p.z }
     const push = (pt: Point, cross?: number) => {
-      if (dist(pt, here) > 0.02 && (cross === undefined || !crossOnDeck(cross, here, pt, p.route)))
+      if (
+        dist(pt, here) > 0.02 &&
+        (cross === undefined || !crossOnDeck(cross, here, pt, p.route, this.network))
+      )
         p.route.push({ x: pt.x, z: pt.z, cross })
       here = pt
     }
@@ -1160,7 +1214,9 @@ export class Simulation {
       if (n.rotary && Math.abs(X ? q.x : q.z) > 5.8) push(point(a * 5.35, b * 5.35))
       push(point(a * u, b * t))
       if (a !== direction) {
-        const other = n.next.find((i) => {
+        // An elevated highway has no sidewalk. Its mouth is nevertheless
+        // level with the intersection and has to be crossed like any lane.
+        const other = (n.custom ? n.drives : n.next).find((i) => {
           const t = bearing(n, nodes[i]) - n.yaw
           return (X ? -sin(t) : cos(t)) * b > 0.9
         })
@@ -1291,7 +1347,8 @@ export class Simulation {
       // Local crossings run on demand. Allow people waiting together to cross
       // as a group. Leave a gap for a waiting car before the next group.
       const age = this.t - this.wave[n.id]
-      const canStart = signalized(n)
+      const controlled = signalized(n, this.network)
+      const canStart = controlled
         ? f >= 17 && f <= 19
         : age < 1.45 || this.leadCar[n.id] < 0 || (age > 10.8 && !this.crossing.has(n.id))
       if (!spawn && (!canStart || this.occupied.has(b.cross))) {
@@ -1299,7 +1356,7 @@ export class Simulation {
         p.action = '等候过街'
         return
       }
-      if (!signalized(n) && age >= 1.45) this.wave[n.id] = this.t
+      if (!controlled && age >= 1.45) this.wave[n.id] = this.t
       b.started = true
       p.action = '通过斑马线'
     } else if (!b.started && (p.action === '等候过街' || p.action === '通过斑马线'))
@@ -1418,7 +1475,7 @@ export class Simulation {
       if (c.parking || (c.delivery && this.breakfast.offroad)) continue
       if (
         c.turn >= 0 ||
-        signalized(n) ||
+        signalized(n, this.network) ||
         c.wait > 0 ||
         (this.driver === c && !this.cruise && this.throttle <= 0 && c.speed < 0.1)
       ) {
@@ -1596,13 +1653,14 @@ export class Simulation {
       } else this.blocked[c.id] = 0
       const before = incoming(c)
       const lead = this.leadCar[c.to.id]
-      const permitted = green(c.to, this.t, eastWest(c.to, before))
+      const permitted = green(c.to, this.t, eastWest(c.to, before), this.network)
       let free =
         permitted &&
         !this.junctionBusy(c.to.id) &&
         (lead < 0 || lead === c.id) &&
         (last - c.run >= 8 || this.hasExit(c))
-      if (this.walker && !(through(c.from, c.to) && c.y > 2)) {
+      const road = between(c.from, c.to)
+      if (this.walker && !((through(c.from, c.to) || road?.raised) && c.y > 2)) {
         const dx = this.walker.x - c.x,
           dz = this.walker.z - c.z
         const ahead = dx * Math.cos(c.a) - dz * Math.sin(c.a)
@@ -1635,7 +1693,7 @@ export class Simulation {
         carLength(c.kind) <= 2.41 &&
         c.kind !== 1
       ) {
-        const g = garageAt(between(c.from, c.to))
+        const g = garageAt(road)
         if (
           g &&
           ((trip && g === this.trip.destination?.garage) || c.ev?.toPlug === g) &&
@@ -1673,7 +1731,9 @@ export class Simulation {
             ? '通过匝道'
             : through(c.from, c.to)
               ? '快速路行驶'
-              : (between(c.from, c.to)?.rapid ?? '行驶中')
+              : road?.raised
+                ? '高架行驶'
+                : (road?.rapid ?? '行驶中')
           : c.wait > 0
             ? '到站停靠'
             : gap < 1

@@ -3,6 +3,8 @@ import { zoneLot } from './growth.ts'
 import type { Game } from './game.ts'
 import type { Kit } from './kit.ts'
 import { dist, type Point } from './math.ts'
+import { mobilityReason, type Mobility } from './mobility.ts'
+import { fixedLights } from './trafficFlow.ts'
 import {
   canStart,
   closestPad,
@@ -53,6 +55,7 @@ export class Blueprint {
   private pads: Frontage[] = []
   private cachedLots?: Lot[]
   private cachedRoads?: readonly RoadLink[]
+  private cachedMobility?: Mobility
   private points: Point[] = []
   private blocked = false
   reset(g: Game, tool: PlanTool = 'road') {
@@ -65,10 +68,11 @@ export class Blueprint {
   }
   private refresh(g: Game) {
     const { lots, roads } = g.world
-    if (this.cachedLots === lots && this.cachedRoads === roads) return
+    if (this.cachedLots === lots && this.cachedRoads === roads && this.cachedMobility === g.world.mobility) return
     this.cachedLots = lots
     this.cachedRoads = roads
-    this.pads = frontages(roads, lots)
+    this.cachedMobility = g.world.mobility
+    this.pads = frontages(roads, lots, g.world.mobility.raised)
     this.blocked = lots.some(blocksBridge)
     this.points = []
     for (let x = 360; x <= 520; x += 10)
@@ -109,7 +113,7 @@ export class Blueprint {
       }
       this.segment = { a: this.start, b: cursor }
       const result = layStreet(roads, lots, this.start, cursor)
-      g.reason = result.reason
+      g.reason = result.reason || mobilityReason(result.roads, g.world.mobility, lots, fixedLights)
       this.candidate = result.roads
       this.hint = length + ' 米 · 点击铺设并继续延伸'
       return
@@ -126,7 +130,7 @@ export class Blueprint {
       this.segment = nearestRoad(p, roads)
       if (!this.segment) return
       const result = eraseStreet(roads, lots, this.segment)
-      g.reason = result.reason
+      g.reason = result.reason || mobilityReason(result.roads, g.world.mobility, lots, fixedLights)
       this.candidate = result.roads
       this.hint = '拆除 ' + dist(this.segment.a, this.segment.b) + ' 米街段 · 可撤销'
       return
@@ -144,7 +148,7 @@ export class Blueprint {
     const { x, z, turn } = pad,
       id = nextId(lots)
     g.ghost = this.tool === 'park' ? makeLot('park', x, z, id, turn) : zoneLot(this.tool, x, z, id, turn)
-    g.reason = check(g.ghost, lots, roads)
+    g.reason = check(g.ghost, lots, roads, false, g.world.mobility.raised)
   }
   click(g: Game) {
     if (g.reason) return g.notify(g.reason)

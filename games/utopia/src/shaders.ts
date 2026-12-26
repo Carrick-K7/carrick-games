@@ -90,6 +90,8 @@ float jetShade(vec4 f){
 uniform float terrace,capture;
 void main(){
  if(capture>.5 && P.y<-.873)discard;
+ // Keep the traffic legend consistent across seasons, shadows and night lighting.
+ if(V.x==30.){gl_FragColor=vec4(C,1.);return;}
  if(V.x==27.){
    float n=noise(P.xz*.04+vec2(time*.012,-time*.036));
    float f=smoothstep(.23,.49,P.y+.33+n*.39+.07*sin(P.x*7.1));

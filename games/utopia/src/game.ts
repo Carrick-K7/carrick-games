@@ -7,6 +7,8 @@ import { hasSection } from './sectionRooms.ts'
 import { isSite } from './quarters.ts'
 import { blocksBridge, landmark } from './city.ts'
 import { Blueprint } from './blueprint.ts'
+import { TrafficEditor, type TrafficTool } from './trafficEditor.ts'
+import { normalizeRapid, type Mobility } from './mobility.ts'
 import { inDistrict, type RoadLink, type PlanTool } from './planning.ts'
 import { districtStreets } from './districtArt.ts'
 import { arena, carousel } from './rides.ts'
@@ -28,8 +30,8 @@ import { atmosphere } from './atmosphere.ts'
 import { Kit } from './kit.ts'
 import { available, check, makeLot, size, plans, type Lot, type Kind } from './city.ts'
 import { snapshot, read, write, fresh, restoreCity, type State } from './save.ts'
-export type Tool = 'browse' | 'build' | 'move' | 'remove' | 'plan'
-type Edit = { lots: Lot[]; roads: readonly RoadLink[] }
+export type Tool = 'browse' | 'build' | 'move' | 'remove' | 'plan' | 'traffic'
+type Edit = { lots: Lot[]; roads: readonly RoadLink[]; mobility: Mobility }
 const qa = new URLSearchParams(location.search).has('qa')
 function localStorageSafe(report: string) {
   try {
@@ -72,7 +74,9 @@ export class Game {
   scene: Kit
   streets: Kit
   plan = new Blueprint()
+  traffic = new TrafficEditor()
   private lastStreets?: readonly RoadLink[]
+  private lastMobility?: Mobility
   private bridgeOpen = false
   dynamic: Kit
   preview: Kit
@@ -303,8 +307,9 @@ export class Game {
   rebuildStreets() {
     const { roads, lots } = this.world
     const open = !lots.some(blocksBridge)
-    if (this.lastStreets === roads && this.bridgeOpen === open) return
+    if (this.lastStreets === roads && this.bridgeOpen === open && this.lastMobility === this.world.mobility) return
     this.lastStreets = roads
+    this.lastMobility = this.world.mobility
     this.bridgeOpen = open
     const k = this.streets
     k.reset()
@@ -322,19 +327,23 @@ export class Game {
     this.display.dirty = true
     this.needsSave = true
   }
-  commit(lots: Lot[], record = true, roads = this.world.roads) {
+  commit(lots: Lot[], record = true, roads = this.world.roads, mobility = this.world.mobility) {
     this.closeSection()
     const old = this.world
     if (record) {
-      this.prev.push({ lots: old.lots, roads: old.roads })
+      this.prev.push({ lots: old.lots, roads: old.roads, mobility: old.mobility })
       if (this.prev.length > 80) this.prev.shift()
       this.next = []
     }
     const sameBuildings = !this.moving && lots === old.lots
     this.selected = this.moving = null
-    if (roads !== old.roads) {
+    if (sameBuildings && roads === old.roads && mobility !== old.mobility &&
+        mobility.rapid === old.mobility.rapid && mobility.bridges === old.mobility.bridges &&
+        mobility.raised === old.mobility.raised) {
+      old.retime(mobility)
+    } else if (roads !== old.roads || mobility !== old.mobility) {
       if (this.camera.following || this.camera.street || this.camera.activity || this.camera.seat) this.camera.stop()
-      const w = restoreCity({ ...this.state(), buildings: lots, roads }, old)
+      const w = restoreCity({ ...this.state(), buildings: lots, roads, mobility: normalizeRapid(roads, mobility) }, old)
       w.speed = old.speed
       w.t = old.t
       this.world = w
@@ -351,20 +360,39 @@ export class Game {
     const before = redo ? this.next : this.prev,
       after = redo ? this.prev : this.next
     if (!before.length) return
-    after.push({ lots: this.world.lots, roads: this.world.roads })
+    after.push({ lots: this.world.lots, roads: this.world.roads, mobility: this.world.mobility })
     const edit = before.pop()!
-    this.commit(edit.lots, false, edit.roads)
+    this.commit(edit.lots, false, edit.roads, edit.mobility)
     if (this.tool === 'plan') this.setPlanTool(this.plan.tool)
+    if (this.tool === 'traffic') this.setTrafficTool(this.traffic.tool)
     if (this.kind) this.hints()
     this.notify(redo ? '已重做' : '已撤销')
+  }
+  focusDistrict() {
+    const ratio = innerWidth / innerHeight
+    const d = Math.max(338, 284 / ratio, 216 / Math.max(0.38, 1 - 283 / innerHeight))
+    Object.assign(this.camera.goal, { x: 440, z: -494 + d * 0.097, y: 0, pitch: 1.31, yaw: 0, d })
+    this.camera.keys.clear()
+  }
+  beginTraffic() {
+    const here = this.tool === 'plan' || !!this.world.roads.length
+    this.traffic.reset(this, 'heat')
+    this.mode('traffic')
+    this.traffic.focus(this, here ? 'district' : 'city')
+    this.change()
+  }
+  setTrafficTool(tool: TrafficTool) {
+    if (this.tool !== 'traffic') return
+    this.traffic.reset(this, tool)
+    this.change()
+  }
+  trafficExample() {
+    if (this.tool === 'traffic') this.traffic.example(this)
   }
   beginPlan() {
     this.plan.reset(this)
     this.mode('plan')
-    const ratio = innerWidth / innerHeight
-    const d = Math.max(315, 284 / ratio, 219 / Math.max(0.42, 1 - 205 / innerHeight))
-    Object.assign(this.camera.goal, { x: 440, z: -494 + d * 0.071, y: 0, pitch: 1.31, yaw: 0, d })
-    this.camera.keys.clear()
+    this.focusDistrict()
     this.change()
   }
   setPlanTool(tool: PlanTool) {
@@ -424,7 +452,7 @@ export class Game {
   }
   hints() {
     const kind = this.moving?.kind || this.kind
-    this.pads = kind ? available(kind, this.world.lots, this.moving?.id, this.world.roads) : []
+    this.pads = kind ? available(kind, this.world.lots, this.moving?.id, this.world.roads, this.world.mobility.raised) : []
     this.padId = 0
   }
   findPad() {
@@ -440,6 +468,10 @@ export class Game {
       kind = l?.kind || this.kind
     this.ghost = null
     this.reason = ''
+    if (this.tool === 'traffic') {
+      this.traffic.inspect(this, this.lastX < 0 ? null : this.camera.ground(this.lastX, this.lastY))
+      return
+    }
     if (this.tool === 'plan') {
       this.plan.inspect(this, this.lastX < 0 ? null : this.camera.ground(this.lastX, this.lastY))
       return
@@ -481,7 +513,7 @@ export class Game {
     this.ghost = l
       ? { ...l, axis: undefined, x, z, turn: this.turn }
       : makeLot(kind, x, z, Math.max(0, ...lots.map((l) => l.id)) + 1, this.turn)
-    this.reason = check(this.ghost, lots, this.world.roads)
+    this.reason = check(this.ghost, lots, this.world.roads, false, this.world.mobility.raised)
     if (x > 275 && Math.abs(z - linkZ(x)) < 5 + size(this.ghost) * 0.65)
       this.reason = '请避开澄光大桥和人行道'
     if (this.zone && !l) this.ghost = zoneLot(this.zone, x, z, this.ghost.id, this.turn)
@@ -513,6 +545,7 @@ export class Game {
     this.lastY = y
     this.updateGhost()
     if (this.tool === 'plan') return this.plan.click(this)
+    if (this.tool === 'traffic') return this.traffic.click(this)
     if (this.camera.seat) {
       this.camera.reset()
       this.change()
@@ -597,6 +630,7 @@ export class Game {
     const k = this.preview
     k.reset()
     if (this.tool === 'plan') this.plan.draw(k, this.world.t, this.reason)
+    if (this.tool === 'traffic') this.traffic.draw(k, this)
     const kind = this.moving?.kind || this.kind
     if (kind)
       for (const pad of this.pads) {
@@ -635,6 +669,7 @@ export class Game {
     dt = Math.min(0.16, dt)
     this.camera.street?.before(this.camera.keys)
     w.step(dt)
+    this.traffic?.flow.measure(w)
     if (this.growthRevision !== w.revision) this.rebuildGrowth()
     if (this.section) {
       const v = this.section
@@ -687,8 +722,9 @@ export class Game {
       d.u.terrace.value = 2
     }
     d.weather.visible = true
-    if (this.tool === 'plan' || this.kind || this.moving || this.selected || this.ghost || this.preview.root.visible) {
-      this.preview.root.visible = !!(this.tool === 'plan' || this.kind || this.moving || this.selected)
+    const editing = this.tool === 'plan' || this.tool === 'traffic' || this.kind || this.moving || this.selected
+    if (editing || this.ghost || this.preview.root.visible) {
+      this.preview.root.visible = !!editing
       this.drawPreview()
     }
     const pet =

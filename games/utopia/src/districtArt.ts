@@ -1,8 +1,10 @@
 import { Kit, cream, gold, ink, iron, labels, land, paper, sign } from './kit.ts'
 import { tree, shrub } from './botany.ts'
 import { bearing, near, nearest, sampleAt } from './curves.ts'
-import { tideBridge, yieldsToMain, type Edge, type Node } from './map.ts'
-import { causeway, lamp, paving, road } from './avenues.ts'
+import { tideBridge, signalized, yieldsToMain, type Edge, type Node, type RoadNetwork } from './map.ts'
+import { causeway, lamp, paving, road, signalMast } from './avenues.ts'
+import { overpasses } from './bridgeModels.ts'
+import { raisedRoad } from './raisedArt.ts'
 import { cos, pi, rand, sin, type Point } from './math.ts'
 import type { Simulation } from './simulation.ts'
 import { tideShore as shore } from './planning.ts'
@@ -94,8 +96,9 @@ function gateway(k: Kit) {
   }
 }
 
-function zebra(k: Kit, yieldLine: boolean) {
-  for (let j = -4; j <= 4; j++) k.box(3.89, 0.113, j * 0.574, 1.08, 0.025, 0.31, 0xfaf4dc)
+function markings(k: Kit, yieldLine: boolean, crossing = true) {
+  if (crossing)
+    for (let j = -4; j <= 4; j++) k.box(3.89, 0.113, j * 0.574, 1.08, 0.025, 0.31, 0xfaf4dc)
   if (!yieldLine) return
   for (let j = -2; j <= 2; j++) k.box(4.92, 0.117, -1.43 + j * 0.49, 0.135, 0.02, 0.296, cream)
   k.cyl(4.92, 0.931, -3.33, 0.063, 1.54, ink)
@@ -134,9 +137,23 @@ function street(k: Kit, e: Edge) {
   const p = sampleAt(e, e.span / 2)
   k.at(p.x, 0, p.z, p.a)
   k.box(0, 0.028, 0, length, 0.1, 6.08, road, 7)
-  const stripes = Math.max(1, Math.round(length / 2.84))
-  for (let i = 0; i < stripes; i++)
-    k.box(length * ((i + 0.5) / stripes - 0.5), 0.096, 0, 1.36, 0.012, 0.102, 0xffedb4)
+  if (e.rapid) {
+    const posts = Math.ceil(length / 1.72)
+    for (const s of [-1, 1]) {
+      k.box(0, 0.096, s * 0.089, length, 0.012, 0.082, amber)
+      k.box(0, 0.582, s * 3.04, length, 0.269, 0.085, jade)
+      k.box(0, 0.736, s * 3.04, length, 0.062, 0.126, cream, 3)
+      for (let j = 0; j <= posts; j++) {
+        const x = length * (j / posts - 0.5)
+        k.box(x, 0.438, 3.04 * s, 0.093, 0.621, 0.112, iron)
+        if (j % 3 === 1) k.box(x, 0.61, 2.973 * s, 0.167, 0.122, 0.041, amber, 3)
+      }
+    }
+  } else {
+    const stripes = Math.max(1, Math.round(length / 2.84))
+    for (let i = 0; i < stripes; i++)
+      k.box(length * ((i + 0.5) / stripes - 0.5), 0.096, 0, 1.36, 0.012, 0.102, 0xffedb4)
+  }
   for (const s of [-1, 1]) {
     k.box(0, 0.096, 2.76 * s, length, 0.012, 0.08, cream)
     k.box(0, 0.108, 4.14 * s, length, 0.234, 2.2, paving)
@@ -169,7 +186,7 @@ function terminal(k: Kit) {
   for (let j = -2; j <= 2; j++) k.add('b', -4.868, 0.9, j * 0.39, 0.027, 0.312, 0.18, gold, 3, 0, 0.38)
 }
 
-function junction(k: Kit, n: Node, branches: Node[]) {
+function junction(k: Kit, n: Node, branches: Node[], network?: RoadNetwork) {
   const { x, z } = n.center
   k.at(x, 0, z)
   k.box(0, 0.028, 0, 6.08, 0.1, 6.08, road, 7)
@@ -185,7 +202,10 @@ function junction(k: Kit, n: Node, branches: Node[]) {
     }
     k.box(4.14, 0.028, 0, 2.2, 0.1, 6.08, road, 7)
     if (branches.length === 1) terminal(k)
-    else zebra(k, yieldsToMain(n, b))
+    else {
+      markings(k, yieldsToMain(n, b, network), !n.footbridge)
+      if (signalized(n, network)) signalMast(k)
+    }
   }
 }
 
@@ -197,10 +217,14 @@ export function districtStreets(k: Kit, w: Simulation, showBridge = true) {
     gateway(k)
     const n = tideBridge.a
     k.at(n.center.x, 0, n.center.z, n.yaw)
-    zebra(k, true)
+    markings(k, true)
   }
   const { nodes, edges } = w.network
-  for (const e of edges) if (e.custom && !e.bridge) street(k, e)
+  overpasses(k, w.network)
+  for (const e of edges) {
+    if (e.raised) raisedRoad(k, e, w.network)
+    else if (e.custom && !e.bridge) street(k, e)
+  }
   let connected = false
   for (const n of nodes) {
     if (!n.custom || !n.next.length) continue
@@ -208,7 +232,8 @@ export function districtStreets(k: Kit, w: Simulation, showBridge = true) {
     junction(
       k,
       n,
-      n.next.map((id) => nodes[id]),
+      n.drives.map((id) => nodes[id]),
+      w.network,
     )
   }
   if (!connected && showBridge) junction(k, tideBridge.b, [tideBridge.a])

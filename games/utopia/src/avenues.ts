@@ -80,6 +80,18 @@ class Ribbons {
     for (const [shape, color, fx] of this.shapes) k.at().add(shape, 0, 0, 0, 1, 1, 1, color, fx)
   }
 }
+export function signalMast(k: Kit) {
+  k.box(4.94, 0.117, -1.43, 0.13, 0.02, 2.62, paper)
+  k.cyl(3.29, 0.95, -3.31, 0.058, 1.86, ink)
+  k.box(3.29, 1.85, -3.31, 0.14, 0.47, 0.195, 0x263442)
+  k.near = true
+  k.cyl(3.29, 0.31, -3.31, 0.119, 0.275, iron)
+  for (let j = -1; j < 2; j++) {
+    k.add('c', 3.37, 1.85 + j * 0.142, -3.31, 0.116, 0.03, 0.116, 0x15212a, 0, 0, 0, pi / 2)
+    k.box(3.39, 1.917 + j * 0.142, -3.31, 0.11, 0.017, 0.157, ink)
+  }
+  k.near = false
+}
 export function lamp(k: Kit, side: number) {
   k.box(0, 1.55, side * 3.41, 0.093, 3.1, 0.093, ink)
   k.box(0, 3.07, side * 3.1, 0.13, 0.11, 0.77, ink)

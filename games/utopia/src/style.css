@@ -1,4 +1,5 @@
 @import './planningPanel.css';
+@import './trafficPanel.css';
 
 * {
   box-sizing: border-box;
@@ -887,7 +888,7 @@ input[type='range'] {
     display: none;
   }
 }
-@media (max-width: 780px) and (max-height: 365px) {
+@media (max-width: 780px) and (max-height: 420px), (max-height: 340px) {
   #vertical {
     top: calc(var(--pad) + 56px);
     bottom: auto;

@@ -1,8 +1,8 @@
-import { bridges, corner, deck, width, pad } from './bridges.ts'
+import { bridgesFor, corner, deck, width, pad, roadArm } from './bridges.ts'
 import { type Kit, cream, gold, ink, sign, labels } from './kit.ts'
 import { liftY } from './stationAccess.ts'
 import { pi, type Point } from './math.ts'
-import { edges } from './map.ts'
+import { edges, type RoadNetwork } from './map.ts'
 import { sampleAt } from './curves.ts'
 const steel = 0x25666b,
   pavement = 0xf4dbb7,
@@ -11,12 +11,12 @@ const steel = 0x25666b,
 
 // Independent of the rail stations: open-sided cabins face the diagonal
 // pavement approach and both directions of the elevated pedestrian ring.
-export function overpasses(k: Kit) {
+export function overpasses(k: Kit, network?: RoadNetwork) {
   const span = 2 * corner - width,
     inner = span / 2 - pad
   // Mark each approach on the existing elevated beam, facing incoming cars.
-  for (const e of edges)
-    if (e.rapid) {
+  for (const e of network?.edges ?? edges)
+    if (e.rapid && !!e.custom === !!network && !e.raised) {
       for (const reverse of [false, true]) {
         const p = sampleAt(e, corner, 0, reverse)
         k.at(p.x, 0, p.z, p.a)
@@ -24,7 +24,8 @@ export function overpasses(k: Kit) {
         sign(k, -0.82, deck - 0.5, 1.41, 2.43, 0.43, steel, labels.indexOf(e.rapid), -pi / 2)
       }
     }
-  for (const { n, lifts, name } of bridges) {
+  for (const { n, lifts, name } of bridgesFor(network)) {
+    if (!!n.custom !== !!network) continue
     for (let i = 0; i < 4; i++) {
       k.at(n.center.x, 0, n.center.z, n.yaw + (i * pi) / 2)
       k.box(0, deck - 0.134, corner, span + 0.06, 0.253, width, steel)
@@ -50,14 +51,24 @@ export function overpasses(k: Kit) {
       }
       // A direction board hangs outside the railing, clear of vehicle roofs.
       const z = corner + width / 2 + 0.01
-      k.add('round', 0, deck + 0.17, z, 3.42, 0.72, 0.086, steel)
-      sign(k, 0, deck + 0.17, z + 0.047, 2.96, 0.596, steel, labels.indexOf(name))
+      const plate = n.custom ? 4.39 : 3.42
+      k.add('round', 0, deck + 0.17, z, plate, 0.72, 0.086, steel)
+      if (n.custom) {
+        sign(k, -0.53, deck + 0.17, z + 0.047, 2.8, 0.596, steel, labels.indexOf('潮汐天桥'))
+        numberPlate(k, name, z + 0.053)
+      } else sign(k, 0, deck + 0.17, z + 0.047, 2.96, 0.596, steel, labels.indexOf(name))
       for (const dx of [-1, 1]) {
-        k.box(dx * 1.59, deck + 0.17, z + 0.05, 0.055, 0.49, 0.02, trim)
+        k.box(dx * (plate / 2 - 0.12), deck + 0.17, z + 0.05, 0.055, 0.49, 0.02, trim)
         k.box(dx * 3.02, deck - 0.27, corner, 0.71, 0.04, 0.23, cream, 9)
       }
       // Kerb barriers close the former street crossing; the regular signals
       // still stop vehicles before the intersection.
+      if (!roadArm(n, Math.sin((i * pi) / 2), Math.cos((i * pi) / 2), network)) {
+        k.box(0, 0.74, 3.07, 6.14, 0.07, 0.056, steel)
+        k.box(0, 0.45, 3.07, 6.14, 0.044, 0.05, rail)
+        for (let j = -2; j <= 2; j++) k.cyl(j * 1.51, 0.465, 3.07, 0.08, 0.57, steel)
+        continue
+      }
       for (const s of [-1, 1]) {
         k.box(s * 3.07, 0.74, 4.2, 0.056, 0.07, 2.25, steel)
         k.box(s * 3.07, 0.45, 4.2, 0.05, 0.044, 2.25, rail)
@@ -80,6 +91,12 @@ export function overpasses(k: Kit) {
       k.add('round', 0, h, 0, 1.85, 0.19, 1.85, steel)
       k.box(0, h - 0.118, 0, 1.66, 0.062, 1.66, cream, 9)
       k.box(0, h + 0.113, 0, 1.5, 0.062, 1.5, 0x568d8a)
+      if (n.custom) {
+        // Ground-level spandrels keep the rear of each lift solid next
+        // to homes. The open inner corner meets the diagonal approach.
+        k.box(0, 0.58, sz * 0.72, 1.31, 0.7, 0.062, rail)
+        k.box(sx * 0.72, 0.58, 0, 0.062, 0.7, 1.31, rail)
+      }
       k.box(0, 1.83, sz * 0.72, 1.39, 0.389, 0.06, steel)
       sign(k, 0, 1.83, sz * 0.757, 1.27, 0.32, steel, labels.indexOf('直梯 ↑'), sz > 0 ? 0 : pi)
       k.box(sx * 0.72, 1.83, 0, 0.06, 0.389, 1.39, steel)
@@ -89,8 +106,23 @@ export function overpasses(k: Kit) {
   k.at()
 }
 
-export function bridgeCars(k: Kit, t: number, eye: Point) {
-  for (const { n, lifts } of bridges) {
+// The display number follows the UI name. Seven-segment numerals reuse
+// the instanced box geometry instead of growing the texture atlas per edit.
+function numberPlate(k: Kit, name: string, z: number) {
+  const digits = name.match(/\d+/)?.[0] ?? ''
+  k.near = true
+  for (let i = 0; i < digits.length; i++) {
+    const x = 1.46 + (i - (digits.length - 1) / 2) * 0.29
+    const bits = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f][Number(digits[i])]
+    for (const [bit, dx, dy] of [[1, 0, 2], [2, 1, 1], [4, 1, -1], [8, 0, -2], [16, -1, -1], [32, -1, 1], [64, 0, 0]])
+      if (bits & bit)
+        k.box(x + dx * 0.095, deck + 0.17 + dy * 0.105, z, dx ? 0.038 : 0.18, dx ? 0.184 : 0.04, 0.018, gold, 3)
+  }
+  k.near = false
+}
+
+export function bridgeCars(k: Kit, t: number, eye: Point, network?: RoadNetwork) {
+  for (const { n, lifts } of bridgesFor(network)) {
     if ((n.center.x - eye.x) ** 2 + (n.center.z - eye.z) ** 2 > 150 ** 2) continue
     for (const l of lifts) {
       const sx = Math.sign(l.x - n.center.x),

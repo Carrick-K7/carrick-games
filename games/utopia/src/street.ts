@@ -62,6 +62,14 @@ function districtSurface(p: Point, w: Simulation) {
     if (p.x < gate.x + 3.04 && Math.abs(p.z - gate.z) < 3.04) return 0.102
     pavement = true
   }
+  // Only the short approach aprons touch the ground. The middle of
+  // each elevated shortcut leaves the original street below unchanged.
+  for (const { a, b } of w.mobility?.raised ?? []) {
+    const vertical = a.x === b.x
+    const along = vertical ? Math.min(p.z - a.z, b.z - p.z) : Math.min(p.x - a.x, b.x - p.x)
+    const across = Math.abs(vertical ? p.x - a.x : p.z - a.z)
+    if (along > 3 && along <= 5.24 && across < 3.04) return 0.102
+  }
   for (const { a, b } of w.roads ?? []) {
     const x = Math.max(a.x - p.x, p.x - b.x), z = Math.max(a.z - p.z, p.z - b.z)
     if (x < 3.04 && z < 3.04) return 0.102
@@ -92,7 +100,7 @@ function cityGround(p: Point) {
 }
 export function canWalk(p: Point, w: Simulation, obstacles: BlockGrid) {
   const surface = districtSurface(p, w)
-  if (surface === null || protectedRoad(p) || insideShaft(p)) return false
+  if (surface === null || protectedRoad(p, w.network) || insideShaft(p, w.network)) return false
   if (cycleArea(p) && !cycleWalk(p)) return false
   let wharf = false
   for (const l of w.lots) {
@@ -439,7 +447,7 @@ export class Street {
     }
     if (best > 0)
       for (const e of this.w.network?.edges ?? edges) {
-        if (through(e.a, e.b)) continue
+        if (e.raised || through(e.a, e.b)) continue
         const fractions = [0.25, 0.36, 0.55, 0.73]
         if (e.custom) fractions.unshift(clamp(nearest(origin, e).d, 5.75, e.span - 5.75) / e.span)
         for (const i of fractions)
@@ -549,7 +557,7 @@ export class Street {
     this.pitch = this.sitting ? 0.126 : 0.023
   }
   scan() {
-    this.bridgeDoor = nearestBridge(this)
+    this.bridgeDoor = nearestBridge(this, this.w.network)
     this.stationDoor = undefined
     for (const gate of gates) {
       const s = stops[gate.station]

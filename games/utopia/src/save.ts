@@ -10,6 +10,8 @@ import { plans, addSites, suburbs, sample, check, type Lot } from './city.ts'
 import type { Profile, Entry } from './routines.ts'
 import { Simulation } from './simulation.ts'
 import { parseRoads, type RoadLink } from './planning.ts'
+import { configured, parseMobility, type Mobility } from './mobility.ts'
+import { fixedLights } from './trafficFlow.ts'
 export const key = 'carrick.tiny.01'
 export const weatherNames = ['晴朗', '多云', '小雨', '大雨', '雨后']
 export type State = {
@@ -23,6 +25,7 @@ export type State = {
   growth: boolean
   buildings: Lot[]
   roads?: readonly RoadLink[]
+  mobility?: Mobility
   time: number
   weather: number
   locked: boolean
@@ -142,6 +145,7 @@ export function parse(json: string): State {
   }
   const upgrade = (!o.utopia || !o.north || o.format === 'TINY-01') && lots.length > 0
   if (upgrade) addSites(lots)
+  const mobility = parseMobility(o.mobility, roads, lots, fixedLights)
   return {
     format: 'TINY-05',
     layout: 2,
@@ -198,6 +202,7 @@ export function parse(json: string): State {
     growth: o.growth !== false,
     buildings: lots,
     ...(roads.length ? { roads } : {}),
+    ...(configured(mobility) ? { mobility } : {}),
     time: o.time,
     breakfast: o.breakfast,
     social: o.social,
@@ -276,6 +281,7 @@ export function snapshot(w: Simulation, stars: Set<number>, quality: number, dof
     growth: w.growth,
     buildings: w.lots,
     ...(w.roads?.length ? { roads: w.roads } : {}),
+    ...(w.mobility && configured(w.mobility) ? { mobility: w.mobility } : {}),
     time: w.minutes,
     breakfast: w.breakfast.save(w),
     social: w.social.snapshot(),
@@ -297,7 +303,7 @@ export function snapshot(w: Simulation, stars: Set<number>, quality: number, dof
 export function restoreCity(s: State, previous?: Simulation) {
   const oldDay = (s.breakfast as { day?: number } | undefined)?.day
   const calendar = s.social ?? (oldDay ? { day: oldDay } : undefined)
-  const w = new Simulation(s.buildings, s.time, s.weather, s.profiles, calendar, s.roads)
+  const w = new Simulation(s.buildings, s.time, s.weather, s.profiles, calendar, s.roads, s.mobility)
   w.locked = s.locked
   w.growth = s.growth
   Object.assign(w.rooms.pocket, s.pocket)
