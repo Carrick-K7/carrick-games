@@ -100,5 +100,21 @@ for(const [id,j,left,right]of other)for(const o of plans){
 for(const [id,j,l,r]of [[92905,2,7,28],[112431,2,3,14],[2234,34,1,7],[2234,50,1,7],[12254,2,7,12]]){
  assert.deepEqual(fork(id,j,plans[0]).moves.map(t=>t.mask),[l,r])
 }
-assert.deepEqual([arms,correct,denied],[1584,3648,2892])
+// An unspecified movement beside a designated slip lane may not
+// jump across that lane at the gore. Check all such tagged forks.
+let blank=0
+for(const [,,,,incident] of nodes)for(const [id,j] of incident){
+ if(!j||!ways[id][1]['turn:lanes']?.includes('none'))continue
+ const {a,moves}=fork(id,j,plans[0])
+ if(moves.length!==2)continue
+ const signs=arrows(a.w,1)
+ if(!signs)continue
+ const left=signs.reduce((bits,value,i)=>bits|((value&1)<<i),0)
+ const through=signs.reduce((bits,value,i)=>bits|((value===0||(value&2)?1:0)<<i),0)
+ assert.deepEqual(moves.map(r=>r.mask),[left,through],String(id))
+ assert.equal(moves[0].b.w[2],signs.filter(s=>s&1).length)
+ blank++
+}
+assert.equal(blank,13)
+assert.deepEqual([arms,correct,denied],[1584,3540,3000])
 console.log('Motorway branches',{signed,unnumbered,adjacent:other.length,arms,correct,denied})

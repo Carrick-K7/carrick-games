@@ -107,9 +107,9 @@ for(const [node,bit,i,lane,j,index,mm]of runs){
  assert(abs(round(length*1000)-mm)<=1,[key,length,mm].join(' '))
  lengths.push(mm)
 }
-assert.equal(seen.size,2892)
+assert.equal(seen.size,3000)
 assert.equal(used.size,routes.length)
-assert.equal(lengths.length,2884)
+assert.equal(lengths.length,2992)
 assert.deepEqual([...blocked],[[158016522,6],[1541260508,2]])
 console.log('Singapore missed forks',{attempts:seen.size,returned:lengths.length,visits,
  shortest:min(...lengths)/1000,longest:max(...lengths)/1000,blocked:[...blocked]})

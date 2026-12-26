@@ -427,8 +427,13 @@ const exitOrder=new Map([
 // At Joo Koon the first slip opens ahead of the six-lane split. At
 // Ang Mo Kio and Choa Chu Kang the far right turn follows the slip.
  [17699,6,3877,1,91402,63],[56576,4,3397,3,30011,14],[63099,2,22302,3,24444,14],
-// Do not turn the blank rightmost AYE lane into a second left approach.
- [112431,2,3821,3,5305,14],
+// At these physical forks the signed left lane(s) feed a matching
+// one- or two-lane slip. Blank turn:lanes cells continue on the main
+// road. Retain the shared second lane at both AYE 6 and AYE 13.
+ [5271,2,103362,1,28450,30],[5711,6,3838,1,11172,14],[27064,6,888,1,20969,6],
+ [28405,4,3839,1,11173,14],[89315,2,851,1,89314,126],[89406,6,652,1,30700,14],
+ [89454,2,1305,1,89587,14],[91674,4,134316,1,134315,14],[98049,2,727,1,301,30],
+ [108767,2,6671,3,5276,14],[112431,2,3821,3,5305,14],[113238,2,3840,1,5712,14],
 // At the numbered motorway junctions below there is no complete
 // turn:lanes row. Fit the exit lanes to the left branch and keep
 // continuing lanes to the right, including a shared lane where needed.
