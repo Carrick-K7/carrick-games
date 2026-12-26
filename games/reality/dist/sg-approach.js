@@ -1,7 +1,7 @@
 // Distances are measured along the service path, including the inside of
 // a turn. Looking down a single forward ray misses cross traffic at bends.
 import {nearby,point,busHeight} from './sg-net.js'
-import {signalPhase} from './sg-flow.js'
+import {coachGap,signalPhase} from './sg-flow.js'
 const {abs,min,max,cos,sin,sqrt,atan2}=Math
 const signals=new WeakMap(),committed=new WeakMap()
 function stopLines(b){
@@ -118,10 +118,16 @@ export function busApproach(c,b,vehicles,time,preview=busPreview(c,b)){
   const dx=p.x-c.x,dz=p.z-c.z
   const offset=dx*sin(c.h)-dz*cos(c.h)
   if(dx*dx+dz*dz>(reach+14)**2||abs(p.elev-c.elev)>3.2||offset< -7)continue
-  if(offset< -1&&cos(c.h-p.h)>-.6)continue
+  const facing=cos(c.h-p.h)
+  if(offset< -1&&facing>-.6)continue
+  // A car ahead on the inside lane needs room for its rear corner to
+  // swing out. Keep its exit clear before the bus reaches the bend.
+  const side=dx*cos(c.h)+dz*sin(c.h)
+  const passing=p.legs&&offset>0&&offset<19&&facing>.96&&abs(side)>2.37&&abs(side)<3.8&&
+   p.legs.some(e=>e.end>p.d&&e.start<p.d+10&&Math.sign(side)*(e.u*cos(c.h)+e.v*sin(c.h))>.7)&&coachGap(p,c)>4.3
   for(let i=0;i<reach;i++){
    const q=forecast[i]
-   if(!touches(q,p))continue
+   if(!touches(q,p)&&!(passing&&q.dist<offset+3&&coachGap(p,{...q,v:c.v})<4.3))continue
    limit=min(limit,slow(i-(cos(p.h-q.h)<.85?4.8:1.65)))
    break
   }

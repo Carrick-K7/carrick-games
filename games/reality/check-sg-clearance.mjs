@@ -18,3 +18,25 @@ assert.equal(coachGap(alongside(2.23),coach),0)
 assert.equal(coachGap(alongside(2.71,3.52,-.42),coach),0)
 assert.equal(coachGap(alongside(1.32,8.13),coach),0)
 console.log('Clear side passage, tighter merges, faster approaches and tail clearance passed')
+
+// The tail of a turning car can sweep into an otherwise clear adjacent
+// lane. A following coach must hold BEFORE entering that sweep, on either
+// side, without making a second reservation against the departing car.
+const {busApproach}=await import('./dist/sg-approach.js')
+for(const sign of [-1,1]){
+ const side=sign*2.58
+ const arc={x:side,z:-4,a:0,b:-1,u:sign,v:0,r:3}
+ const car={v:3,x:side,z:0,h:0,elev:3,d:50,total:90,legs:[
+  {start:0,end:54,x:side,z:50,u:0,v:-1,l:54,outCurve:arc},
+  {start:54,end:90,x:side,z:-4,u:sign,v:0,l:36,inCurve:arc}
+ ]}
+ const bus={x:0,z:11,h:0,v:4.8,elev:3,spec:'bus'}
+ const forecast=Array.from({length:24},(_,i)=>({...bus,z:bus.z-i-1,s:0,c:1,dist:i+1}))
+ assert.equal(coachGap(car,bus),Infinity,'present position leaves room to turn')
+ assert.equal(coachGap(car,forecast[4]),0,'advancing a bus length would block the car')
+ assert.equal(busApproach(bus,{},[car],0,{forecast}),0,'stop short of the turn')
+ const through={...car,legs:[{start:0,end:90,x:side,z:50,u:0,v:-1,l:90}]}
+ assert.equal(busApproach(bus,{},[through],0,{forecast}),Infinity,'straight lanes stay open')
+ assert.equal(busApproach(bus,{},[{...car,elev:.07}],0,{forecast}),Infinity,'independent decks')
+}
+console.log('Inside lane turn reservations on both sides and clear through lanes passed')
