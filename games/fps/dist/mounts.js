@@ -1,6 +1,6 @@
-import {collect} from './collection.js?v=2.16.0'
-import {installed,sightCode} from './attachments.js?v=2.16.0'
-import {rigs} from './rigs.js?v=2.16.0'
+import {collect} from './collection.js?v=2.16.1'
+import {installed,sightCode} from './attachments.js?v=2.16.1'
+import {rigs} from './rigs.js?v=2.16.1'
 import * as T from './vendor/three.module.js'
 // Shared sockets for the display model, reload clones and both field LODs.
 const axes={vmx:49,micro:42,holo:47,prism:48,reflex:30,variable:52,precision:49,enclosed:32,compact:45}

@@ -1,22 +1,22 @@
-import {outcome} from './outcome.js?v=2.16.0'
-import {readMods,customize} from './attachments.js?v=2.16.0'
-import {workbench,bindBench} from './workbench.js?v=2.16.0'
-import {modeTiles,serviceRecord} from './deck.js?v=2.16.0'
-import {transfers} from './profile.js?v=2.16.0'
-import {formats,sideName} from './matches.js?v=2.16.0'
-import {tricks} from './tricks.js?v=2.16.0'
-import {Redeploy} from './redeploy.js?v=2.16.0'
-import {Confirmation,confirmationDuration} from './confirmation.js?v=2.16.0'
-import {coast,breakthrough} from './harbour.js?v=2.16.0'
-import {icon,embers,silhouette} from './ui.js?v=2.16.0';
-import {Pace,FrameLoop} from './pace.js?v=2.16.0'
-import {Tape,action as drive} from './tape.js?v=2.16.0'
-import {prepare,compactStart,refineField} from './preparation.js?v=2.16.0'
-import {media} from './resources.js?v=2.16.0'
-import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.16.0'
-import {kits,kitSlot,zones,clamp,makePort,mobility} from './world.js?v=2.16.0';
-import {Interface,chart} from './hud.js?v=2.16.0';
-import {AudioEngine} from './sound.js?v=2.16.0';
+import {outcome} from './outcome.js?v=2.16.1'
+import {readMods,customize} from './attachments.js?v=2.16.1'
+import {workbench,bindBench} from './workbench.js?v=2.16.1'
+import {modeTiles,serviceRecord} from './deck.js?v=2.16.1'
+import {transfers} from './profile.js?v=2.16.1'
+import {formats,sideName} from './matches.js?v=2.16.1'
+import {tricks} from './tricks.js?v=2.16.1'
+import {Redeploy} from './redeploy.js?v=2.16.1'
+import {Confirmation,confirmationDuration} from './confirmation.js?v=2.16.1'
+import {coast,breakthrough} from './harbour.js?v=2.16.1'
+import {icon,embers,silhouette} from './ui.js?v=2.16.1';
+import {Pace,FrameLoop} from './pace.js?v=2.16.1'
+import {Tape,action as drive} from './tape.js?v=2.16.1'
+import {prepare,compactStart,refineField} from './preparation.js?v=2.16.1'
+import {media} from './resources.js?v=2.16.1'
+import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.16.1'
+import {kits,kitSlot,zones,clamp,makePort,mobility} from './world.js?v=2.16.1';
+import {Interface,chart} from './hud.js?v=2.16.1';
+import {AudioEngine} from './sound.js?v=2.16.1';
 
 const $=id=>document.getElementById(id),touch=matchMedia('(pointer:coarse)').matches;
 function restore(key,defaults){
@@ -67,7 +67,7 @@ const redeploy=new Redeploy(id=>{
  if(held)unlock()
  else{clearInput();lock()}
 },async id=>{
- const [art,mod]=await Promise.all([preload('rack',[id]),import('./showcase.js?v=2.16.0')])
+ const [art,mod]=await Promise.all([preload('rack',[id]),import('./showcase.js?v=2.16.1')])
  return art&&((host,mask)=>mod.showcase(art,host,id,sfx,mask))
 },()=>issue('respawnNow'))
 sfx.onTrack=scoreStatus
@@ -128,7 +128,7 @@ const loadStage=document.querySelector('#loading span')
 // parallel with the art, reusing native module and per-file caches on play.
 async function battlefield(report){
  const [render,simulation,art]=await Promise.all([
-  import('./render.js?v=2.16.0'),import('./sim.js?v=2.16.0'),prepare(compact?'field':'play',[],report),
+  import('./render.js?v=2.16.1'),import('./sim.js?v=2.16.1'),prepare(compact?'field':'play',[],report),
   // Avoid a serial round trip through the renderer, then three.module, then core.
   import('./vendor/three.module.js'),import('./vendor/three.core.js')
  ])
@@ -234,7 +234,7 @@ function visit(where,begin=null){
    hint()
   })
   watchList.observe(list)
-  Promise.all([preload('rack',[id]),import('./showcase.js?v=2.16.0')]).then(([art,module])=>{
+  Promise.all([preload('rack',[id]),import('./showcase.js?v=2.16.1')]).then(([art,module])=>{
    if(!stage.isConnected||mode!=='home')return
    if(!art)throw Error('Asset unavailable')
    closeGallery=module.showcase(art,page,id,sfx,cfg.mods[id]||0)
@@ -246,7 +246,7 @@ function visit(where,begin=null){
   })
  }else if(where==='inspect'){
   page.innerHTML=ribbon('LOADING')+'<h2>正在加载模型</h2>';
-  Promise.all([preload('catalog'),import('./showcase.js?v=2.16.0')]).then(([art,mod])=>{
+  Promise.all([preload('catalog'),import('./showcase.js?v=2.16.1')]).then(([art,mod])=>{
    if(panel!=='inspect')return;
    if(!art){page.innerHTML='<h2>模型加载失败</h2><button data-do="inspect">重试</button>';return}
    closeGallery?.();closeGallery=mod.gallery(art,page,begin??0,cfg.mods)
