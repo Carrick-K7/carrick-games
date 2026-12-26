@@ -1,6 +1,7 @@
 // Ambient traffic follows connected OSM ways. A path is extended at nodes,
 // never recycled at the end of a short way. Only simulated traffic queues.
 import {indexSignals,signalPhase} from './sg-signals.js'
+import {mergeQueues} from './sg-merge.js'
 import {recordArc} from './sg-running.js'
 import {db,nearby,roadPitch,junctionKey,drivingDeck,inBlock} from './sg-net.js'
 import {oneDirection,routeOptions,advanceTurn,turnOpen,controlOpen,wayOpen,openLanes,laneChoices,offset,arrows,deferredArrow} from './sg-rights.js'
@@ -60,7 +61,7 @@ function continuation(leg,probe){
  if(!controlOpen(join,rules))return null
  const ring=w.sg[8]==='roundabout'
  let best=-Infinity,choice=null
- function consider(b,start,d){
+ function consider(b,start,d,excluded=0){
   if(probe&&choice)return
   const p=b[5],k=start+d*2
   if(k<0||k>=p.length||d<0&&b[3]&1)return
@@ -73,8 +74,8 @@ function continuation(leg,probe){
   const final=j===(m===1?w[5].length-2:0)
   if(leg.pending&&final&&!(leg.pending&(abs(angle)<.48?2:angle<0?1:4)))return
   const allowed=laneChoices(w,j,m,b,angle,rules,d,leg.context),out=openLanes(b,d,rules)
-  if(!allowed||!out)return
-  const lane=selectLane(allowed,leg.lane),change=abs(lane-leg.lane)
+  if(!(allowed&~excluded)||!out)return
+  const lane=selectLane(allowed&~excluded,leg.lane),change=abs(lane-leg.lane)
   // A short approach cannot accommodate a last-second lane change. A
   // driver already in the wrong lane must take another legal exit.
   if(change&&leg.l<15+12*change)return
@@ -95,7 +96,12 @@ function continuation(leg,probe){
    if(probe.metres<=L||probe.depth>=55||continuation(candidate,{metres:probe.metres-L,depth:probe.depth+1}))choice=candidate
    return
   }
-  if(list?.length>2&&L<165&&!continuation(candidate,{metres:165-L,depth:1}))return
+  if(list?.length>2&&L<165&&!continuation(candidate,{metres:165-L,depth:1})){
+   // At a closure, the nearest lane can end at a blocked through arrow
+   // beyond the splitter. Try another legal entry on this approach.
+   // Keep the full 15 + 12 m per lane and never skip a restricted arc.
+   return consider(b,start,d,excluded|1<<lane)
+  }
   // Continuously taking the straightest segment locks every car on the
   // circulating lane. Choose an exit and count actual branches, not nodes.
   const leave=exit&&(leg.wanted!=null?(leg.exits||0)>=leg.wanted:leg.exits>=1||rand()<.51)
@@ -166,6 +172,15 @@ function corner(prev,p){
   if(clear){prev.outCurve=p.inCurve=q;return}
  }
 }
+// Only a continuous one-way street whose lane count actually drops.
+// A fork and a turn pocket have their own lane arrows and entry rules.
+function narrows(w,j){
+ if(!(w[3]&1)||w[2]<2||!w[4]||j!==w[5].length-2)return false
+ const ids=db.joints.get(junctionKey(w,j))
+ if(ids?.length!==2)return false
+ const b=db.roads[ids[0]===w[8]?ids[1]:ids[0]]
+ return b!==w&&b[4]===w[4]&&b[3]&1&&b[2]<w[2]&&b[1]<w[1]&&junctionKey(b,0)===junctionKey(w,j)
+}
 function extend(a){
  let k=0
  while(!a.end&&a.total<a.d+145&&k++<80){
@@ -180,7 +195,10 @@ function extend(a){
   // The lane at a roundabout mouth is offset by the full approach
   // width. Averaging with the ring's zero offset makes opposite cars
   // turn into the same centre point and then block each other.
-  const leave=b&&(p.w.sg[8]==='roundabout'&&b.w.sg[8]!=='roundabout'||(p.w[3]&1)&&!(b.w[3]&1))
+  // Finish a lane reduction at the new width, rather than leaving
+  // the outside lane halfway across the narrower downstream link.
+  const taper=b&&p.l>22&&narrows(p.w,p.j)&&p.u*b.u+p.v*b.v>.98
+  const leave=taper||b&&(p.w.sg[8]==='roundabout'&&b.w.sg[8]!=='roundabout'||(p.w[3]&1)&&!(b.w[3]&1))
   const enter=b&&(p.w.sg[8]!=='roundabout'&&b.w.sg[8]==='roundabout'||!(p.w[3]&1)&&(b.w[3]&1))
   // On a right-angle bend the bisector of the lane offsets is too short:
   // intersect the two offsets so that the two directions retain their width.
@@ -194,7 +212,7 @@ function extend(a){
    const crossing=junction?.length>2?key:null
    const leg={x:a.x1,z:a.z1,u:(xx-a.x1)/l,v:(zz-a.z1)/l,l,start:a.total,end:a.total+l,light,w:p.w,crossing,
     m:p.m,j:p.j,lane,fromLane:p.lane,context:p.context}
-   if(p.lane!==lane)leg.change=offset(p.w,lane)-offset(p.w,p.lane)
+   if(taper||p.lane!==lane)leg.change=(taper?diff:offset(p.w,lane))-offset(p.w,p.lane)
    // Two entry lanes can feed a single circulating lane. A pair of cars
    // heading in parallel at the give-way line will then meet nose to nose.
    if(enter&&b.w.sg[8]==='roundabout'&&b.w[2]===1&&p.w[2]>1)leg.funnel=true
@@ -309,6 +327,9 @@ export function junctionQueues(pool,time){
     // It never owns the exit ahead of the front car in its own lane.
     const dx=q.a.x-a.x,dz=q.a.z-a.z
     if(cos(a.h-q.a.h)>.88&&dx*sin(a.h)-dz*cos(a.h)<-.1&&abs(dx*cos(a.h)+dz*sin(a.h))<2.15)continue
+    // A car circulating in the ring cannot yield to the next entrance.
+    // The shared-lane reservation below still protects the car in front.
+    if(p.w?.sg?.[8]==='roundabout')continue
     if(p.crossing===pioneerBox){
      // Straight traffic keeps its own carriageway in both directions.
      // The ordinary following gap controls cars in the same lane. Making
@@ -456,8 +477,9 @@ function seed(c,initial,time,obstacles){
   if(pool.length>=38||added>=(initial?38:5))break
   const p=pathFrom(v.s,v.t,v.m)
   if(!p)continue
-  const band=rand()>.48||!!p.w.sg[3]
-  p.lane=selectLane(openLanes(p.w,p.m,rules),band&&(p.w[3]&1||p.w[2]>=4)?1:0)
+  const pick=rand(),band=pick>.48||!!p.w.sg[3]
+  const outer=pick>.74&&p.w[2]>2&&narrows(p.w,p.w[5].length-2)
+  p.lane=selectLane(openLanes(p.w,p.m,rules),outer?p.w[2]-1:band&&(p.w[3]&1||p.w[2]>=4)?1:0)
   p.context=advanceTurn(0,p.w[8])
   const r=offset(p.w,p.lane)+nanyangFlare(p.x,p.z,p.u,p.v,p.w[8])
   const x=p.x+p.v*r,z=p.z-p.u*r
@@ -481,9 +503,13 @@ export function stepTraffic(c,time,obstacles=[],preview,now,forecasts){
  pool=pool.filter(a=>hypot(c.x-a.x,c.z-a.z)<390)
  if(spawn||time>next){seed(c,spawn,time,obstacles);next=time+.94}
  const others=[...pool,...obstacles,c]
- while(dt>0){
+ // A flow reset can put a car close to a yield line. Apply the same
+ // safe speed at the initial pose, without advancing the simulation.
+ let initial=spawn
+ while(initial||dt>0){
   const h=min(dt,.1);dt-=h
   junctionQueues(pool,time)
+  mergeQueues(pool,at)
   for(const a of pool){
    extend(a)
    const w=a.w,speed=(w.sg[0]||[82,66,53,47,42,32][w[0]])/3.6*a.pace
@@ -523,6 +549,7 @@ export function stepTraffic(c,time,obstacles=[],preview,now,forecasts){
    }
    target=min(target,Math.sqrt(max(0,4.65*remaining)))
    a.brake=target<a.v-.32||target<.5
+   if(initial){a.v=min(a.v,target);continue}
    a.v=min(a.v+1.92*h,max(a.v-5*h,target))
    const step=max(0,min(a.v*h,remaining,a.total-a.d))
    if(step<.01*h)a.v=0
@@ -534,6 +561,7 @@ export function stepTraffic(c,time,obstacles=[],preview,now,forecasts){
    a.steer=(a.steer||0)+min(1,9*h)*(min(.55,max(-.55,turn))-(a.steer||0))
    while(a.legs.length>1&&a.legs[0].end<a.d-4)a.legs.shift()
   }
+  initial=false
  }
  return pool
 }

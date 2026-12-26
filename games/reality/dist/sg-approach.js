@@ -182,6 +182,8 @@ export function busPreview(c,b){
 }
 export function busApproach(c,b,vehicles,time,preview=busPreview(c,b)){
  if(!preview)return Infinity
+ b.following=Infinity
+ const leaving=b.auto&&b.index>0&&b.at-b.list?.[b.index-1]?.d<85
  let limit=lightLimit(b,c,time)
  const {forecast}=preview,reach=forecast.length
  for(const p of vehicles){
@@ -194,6 +196,13 @@ export function busApproach(c,b,vehicles,time,preview=busPreview(c,b)){
   // A car ahead on the inside lane needs room for its rear corner to
   // swing out. Keep its exit clear before the bus reaches the bend.
   const side=dx*cos(c.h)+dz*sin(c.h)
+  // A moving car can be in front of a coach leaving its stop before
+  // it intersects the sampled path on a bend. Ease off progressively
+  // through busTick, preserving the separate hard limit for a hazard.
+  if(leaving&&p.legs&&p.v>.5&&offset>9&&offset<34&&facing>.75&&abs(side)<2.7){
+   const room=offset-13.2-.72*c.v+4*max(0,abs(side)-1.3)
+   b.following=min(b.following,max(0,p.v*facing+.57*room))
+  }
   const inside=p.legs&&offset>0&&offset<19&&facing>.96&&abs(side)>2.37&&abs(side)<3.8&&
    p.legs.find(e=>e.end>p.d&&e.start<p.d+13&&Math.sign(side)*(e.u*cos(c.h)+e.v*sin(c.h))>.7)
   // Test up to the turn, not just the first few metres ahead of a car

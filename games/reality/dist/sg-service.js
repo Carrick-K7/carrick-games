@@ -205,7 +205,8 @@ export function busTick(c,b,dt,signal,trafficLimit=Infinity,visitor=false){
  const left=b.plan?b.plan[b.index]-b.runTime:0
  const pace=left>9?Math.max(3.1,rem/Math.max(1,left-8)):16.6
  const speed=c.limit>0?Math.min(16.65,c.limit/3.6):16.65
- const target=Math.min(trafficLimit,pace,speed,16.45-11.35*bend,Math.sqrt(Math.max(0,3.04*rem)))
+ const target=Math.min(trafficLimit,b.following??Infinity,pace,speed,16.45-11.35*bend,Math.sqrt(Math.max(0,3.04*rem)))
+ b.following=Infinity
  const old=c.v,g=uphill(c)
  const power=clamp(1.47-g,.58,2.24),retard=clamp(2.8+g,1.75,3.7)
  c.v=Math.min(trafficLimit,clamp(target,Math.max(0,c.v-dt*retard),Math.max(0,c.v)+dt*power))
