@@ -7,15 +7,15 @@ import { overpasses } from './bridgeModels.ts'
 import { raisedRoad } from './raisedArt.ts'
 import { cos, pi, rand, sin, type Point } from './math.ts'
 import type { Simulation } from './simulation.ts'
-import { tideShore as shore } from './planning.ts'
+import { districtShore, eastWall, northWall } from './planning.ts'
 
 const jade = 0x19767b,
   amber = 0xffc456,
   red = 0xe2533b
 // Distance to the inside of the sea wall, including the four mitred corners.
-export function quayInset(p: Point) {
-  const dx = 100 - Math.abs(p.x - 440),
-    dz = 90 - Math.abs(p.z + 494)
+export function quayInset(p: Point, stage = 0) {
+  const dx = Math.min(p.x - 340, eastWall(stage) - p.x),
+    dz = Math.min(p.z - northWall(stage), -404 - p.z)
   return Math.min(dx, dz, (dx + dz - 5) * Math.SQRT1_2)
 }
 
@@ -108,9 +108,13 @@ function markings(k: Kit, yieldLine: boolean, crossing = true) {
   k.near = false
 }
 
-export function districtTerrain(k: Kit) {
+// The geometry registry retains custom shapes. Share the three land meshes
+// across redraws, loading an earlier city and undoing street edits.
+const landMeshes: string[] = []
+export function districtTerrain(k: Kit, stage = 0) {
+  const shore = districtShore(stage)
   const r = rand(82911)
-  k.at().add(land(shore), 0, -0.68, 0, 1, 1.36, 1, 0xb1cd88, 8)
+  k.at().add((landMeshes[stage] ??= land(shore)), 0, -0.68, 0, 1, 1.36, 1, 0xb1cd88, 8)
   for (let i = 0; i < shore.length; i++) {
     const [x, z] = shore[i],
       [X, Z] = shore[(i + 1) % shore.length]

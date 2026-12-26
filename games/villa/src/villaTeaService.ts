@@ -18,6 +18,7 @@ const cupRest=[.405,T.trayTop+.0242*.413,.168] as const, bowlRest=[-.010,T.trayT
 const chaheRest=[-.246,T.top,.418] as const, lidRest=[.235,T.trayTop+.041,-.228] as const;
 const rugBearing=.008;
 const kettleRest=[-.552,T.top+.037,-.129] as const, BOWL=2.18, CUP=TEA_TASTING_SCALE;
+export const TEA_BEARINGS = { cupRest, bowlRest, chaheRest, lidRest, kettleRest, BOWL, CUP } as const;
 const smooth=(x:number,lo:number,hi:number)=>THREE.MathUtils.smoothstep(x,lo,hi);
 const envelope=(x:number,a:number,b:number,c:number,d:number)=>smooth(x,a,b)*(1-smooth(x,c,d));
 const mix=THREE.MathUtils.lerp;
@@ -95,10 +96,16 @@ export function createTeaService(parent: THREE.Object3D) {
   const kyaw=-Math.atan2(bowlRest[2]-kettleRest[2],bowlRest[0]-kettleRest[0]);
   const yaw=Math.atan2(cupRest[0]-bowlRest[0],cupRest[2]-bowlRest[2]),fx=Math.sin(yaw),fz=Math.cos(yaw);
   const stroke=sampleTeaDecant(0),sip=sampleTeaSip(0);
+  // Only the horizontal receivers are in the fixed batch. Lift the contact
+  // with the foot of each vessel before it travels across the tray.
+  const contact = { vessels: new THREE.Vector4(1,1,1,1), scoop: { value: 1 } };
+  const bearing = (y:number, restY:number) => 1-smooth(y-restY,0,.039);
   let lastPhase:TeaRoomState['phase']|undefined,lastLeaf:string|null|undefined,lastElapsed=-1;
   let lastX=NaN,lastY=NaN,lastZ=NaN,lastEye=NaN;
   const update=(state:TeaRoomState=rest,visitor?:Visitor)=>{
     cup.visible = !state.carried;
+    // Picking up a ready cup can leave phase and elapsed unchanged.
+    contact.vessels.x = cup.visible ? bearing(cup.position.y,cupRest[1]) : 0;
     const e=state.elapsed,same=lastPhase===state.phase && lastLeaf===state.leaf;
     // The primary eye can change height/position without ticking the infusion
     // (crouch, resize/view handoff). Recheck only the lifted drinking cup.
@@ -170,9 +177,13 @@ export function createTeaService(parent: THREE.Object3D) {
       const dy=cup.position.y+.044-eye,d=Math.hypot(dx,dz),need=Math.sqrt(Math.max(0,.235**2-dy*dy));
       if(d<need){cup.position.x+=(need-d)*(d>.0001?dx/d:-hand.x);cup.position.z+=(need-d)*(d>.0001?dz/d:-hand.y);}
     }
+    contact.vessels.set(cup.visible ? bearing(cup.position.y,cupRest[1]) : 0,
+      bearing(bowl.position.y,bowlRest[1]), bearing(lid.position.y,lidRest[1]),
+      bearing(kettle.root.position.y,kettleRest[1]));
+    contact.scoop.value=bearing(scoop.position.y,chaheRest[1]);
     liquid.update(state,recipe?.colour??0xc7bd84,progress,kTip,bTip);
     steam.visible=steep&&e>1.28&&cover<.23;
     if(steam.visible){steam.position.set(bowl.position.x+.032,bowl.position.y+.124,bowl.position.z+.012);steam.rotation.y=e*.65;}
   };
-  update();return {root,update};
+  update();return {root,update,contact};
 }

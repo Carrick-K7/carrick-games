@@ -25,8 +25,15 @@ export const plans = {
   clinic: ['社区诊所', 8.6, 6, 0],
   mall: ['晴屿百货', 15, 9.6, 0],
   ...sitePlans,
+  hospital: ['综合医院', 8.6, 6, 0],
+  fire: ['消防救援站', 8.6, 6, 0],
+  police: ['街区警局', 8.6, 6, 0],
+  school: ['社区学校', 8.6, 6, 0],
 } as const
 export type Kind = keyof typeof plans
+export const civicKinds = ['hospital', 'fire', 'police', 'school'] as const
+export type CivicKind = (typeof civicKinds)[number]
+export const civic = (k: string): k is CivicKind => (civicKinds as readonly string[]).includes(k)
 export type Zone = 'home' | 'business' | 'office'
 export type Growth = { zone: Zone; level: number; progress: number; fill: number; age: number }
 export type Lot = Point & {
@@ -46,7 +53,7 @@ export const residentsAt = new WeakMap<Lot, number>()
 export const population = (lots: Lot[]) =>
   lots.reduce((s, l) => s + (residentsAt.get(l) ?? Math.floor(capacity(l) * (l.growth?.fill ?? 1))), 0)
 export const district = (p: Point) =>
-  inDistrict(p) ? '潮汐新城' : p.x < -136 && p.x >= -170 && p.z > -55 && p.z < 23
+  inDistrict(p) ? (p.z < -584 ? '星湾里' : p.x > 540 ? '东岬港' : '潮汐新城') : p.x < -136 && p.x >= -170 && p.z > -55 && p.z < 23
     ? '西港'
     : inValley(p)
       ? valleyName(p)

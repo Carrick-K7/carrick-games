@@ -1,10 +1,12 @@
 import metadata from '../package.json' with { type: 'json' }
 import { socialCard } from './social.ts'
+import { lifeCard, schoolName, schoolOf, student } from './lifePanel.ts'
 import { play } from './pets.ts'
 import { cycleArea } from './cycleArt.ts'
 import { inside } from './map.ts'
 import { bridges } from './bridges.ts'
 import { onLink, worksOutline } from './places.ts'
+import { reports } from './civic.ts'
 import { Board } from './board.ts'
 import { navigate } from './navigation.ts'
 import { operator, vehicleTask } from './distribution.ts'
@@ -21,6 +23,8 @@ import { street } from './interiors.ts'
 import { size } from './city.ts'
 import { tile, imageOf } from './thumbs.ts'
 import { address, diary, remoteWork } from './routines.ts'
+import { driveMap } from './driveMap.ts'
+import { finishes } from './coupe.ts'
 import { garages, slotCount } from './parking.ts'
 import type { Activity } from './rides.ts'
 import { portCalls } from './water.ts'
@@ -39,10 +43,10 @@ import { postcard } from './postcard.ts'
 import { icon, logo } from './icons.ts'
 import { Game, type Tool } from './game.ts'
 import { isLot, viewpoints } from './camera.ts'
-import { plans, population, district, type Kind, type Lot } from './city.ts'
+import { civicKinds, plans, population, district, type Kind, type Lot } from './city.ts'
 import { clock, pi } from './math.ts'
 import { type Person } from './simulation.ts'
-import { read, parse, weatherNames, download } from './save.ts'
+import { read, parse, weatherNames, download, encode } from './save.ts'
 const by = (s: string) => document.getElementById(s)!
 const areaName = (p: { x: number; z: number }) =>
   cycleArea(p)
@@ -85,6 +89,10 @@ function miniature(kind: Kind) {
     marina: '#4186a5',
     depot: '#698393',
     clinic: '#db6458',
+    hospital: '#0e9580',
+    police: '#3564b5',
+    fire: '#d8543f',
+    school: '#dd9c32',
     spire: '#367a90',
     twin: '#3b8f8d',
     tower: '#5881ab',
@@ -199,6 +207,7 @@ export class Interface {
   board: Board
   catalog: Catalog
   fixedName = ''
+  private lastAlert = 0
   panel = ''
   censusPage = 0
   censusFilter = ''
@@ -213,7 +222,7 @@ export class Interface {
           p.job +
           p.hobby +
           this.address(p) +
-          (p.work ? address(p.work) : '') +
+          (student(p) ? schoolName(p) : p.work ? address(p.work) : '') +
           (p.gate ? '北河线' + stops[p.gate.station].name : '') +
           p.dest +
           p.action
@@ -233,7 +242,7 @@ export class Interface {
           '</strong>　' +
           p.job +
           '<small>' +
-          this.address(p) +
+          this.address(p) + (schoolOf(p) ? ' · 就读于' + schoolName(p) : '') +
           '</small></span><i id="live' +
           p.id +
           '">' +
@@ -275,6 +284,7 @@ export class Interface {
    <div id="utilities" class="glass">${ib('sound', '声音与音乐', 'mute')}${ib('photo', '保存无界面照片 · P', 'camera')}${ib('gear', '偏好设置与操作')}</div>
    <div id="vertical" class="glass"><button data-do="north" title="正北朝上" class="icon"><svg id="needle" width="30" height="30" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="none" stroke="#afc5c5"/><path d="M11 17L16 4l5 13-5-2z" fill="#e66b4b"/><path d="M11 17l5-2 5 2-5 11z" fill="#54938b"/></svg></button>${ib('home', '回到全景 · Home')}${sep}${ib('plus', '拉近')}${ib('minus', '拉远')}${sep}
    <button type="button" data-do="traffic" title="交通管理 · J" aria-keyshortcuts="J">${icon('traffic')}交通</button>${ib('hide', '隐藏界面 · H')}</div>
+   <canvas id="driveMap" width="360" height="338" aria-label="车头朝上 · 蓝色 P 为最近停车场入口" hidden></canvas>
    <div id="guide"></div><div id="streetbar" class="glass"></div>
    <nav id="dock" class="glass">${(Object.entries(toolNames) as [Tool, string][]).map(([v, s]) => btn(v, s, v)).join('')}${btn('grow', '规划', 'grow')}${sep}${btn('explore', '漫游', 'walk')}${btn('tour', '巡游', 'tour')}${btn('catalog', '建筑', 'catalog')}${btn('board', '看板', 'chart')}</nav>
    <div id="cityBoard" hidden></div><div id="waterControls" hidden></div>
@@ -294,7 +304,23 @@ export class Interface {
         this.panel = ''
         navigate(g, key, (k) => this.action(k))
       },
+      false,
+      () => {
+        const saved = g.save()
+        this.refresh()
+        return saved
+      },
     )
+    this.board.expandCity = build => g.expandCity(build)
+    this.board.visitDistrict = stage => {
+      this.panel = ''
+      g.mode('browse')
+      g.visitDistrict(stage)
+    }
+    this.board.commitCivic = (lots) => {
+      g.mode('browse')
+      g.commit(lots)
+    }
     this.catalog = new Catalog(by('atlas') as HTMLDialogElement, (record) => {
       this.panel = ''
       if (record.lot) {
@@ -367,10 +393,16 @@ export class Interface {
       const books = w.lots.some((l) => l.kind === 'library')
       html =
         header('漫游晴屿湾') +
-        '<div class="row">' +
+        '<div class="lineMenu"><b>湾岸自驾</b><span>' + Math.floor(w.coupe.distance) + ' m · 泊车 ' + w.coupe.parks + ' 次</span><div class="row">' +
+        btn('coupe', w.coupe.owned ? '回到我的车' : '自由驾驶 · N', 'car', 'cta') +
+        btn('paint', '换色 · '+['赤橙','薄荷','明黄','海蓝','莓紫'][finishes.indexOf(w.coupe.color)], '', 'ghost') +
+        '</div><small>选择停车场调车 · P 自动出入库</small><div class="row">' +
+        garages.map((g,i) => btn('coupe-'+i,g.name,'','ghost')).join('')+'</div></div>' +
+        '<div class="row lifeEntry">' +
         btn('board-7', '南湾乐园与近海', 'pin', 'cta') +
         btn('board-5', '澄光机器人', 'layers', 'ghost') +
         btn('board-10', '生活手记与小狗', 'heart', 'ghost') +
+        btn('life', '家庭人生', 'family', 'ghost') +
         '</div>' +
         '<div class="row gap">' +
         btn('goto-site0', '自动化工厂', '', 'ghost') +
@@ -427,6 +459,10 @@ export class Interface {
           .join('') +
         '</div>' +
         '<div class="row gap">' +
+        btn('board-13','公共服务 · 集章 '+w.coupe.stamps.length+'/4','','ghost') +
+        civicKinds.map((k, i) => w.lots.some((l) => l.kind === k && room(l))
+          ? btn('inside-' + k, ['医院', '消防站', '警局', '学校'][i], '', 'ghost') : '').join('') +
+        '</div><div class="row gap">' +
         btn('journey', w.trip.owner ? '继续跟随旅客' : '空港之旅', 'train', 'ghost') +
         btn('hall', '候机大厅', '', 'ghost') +
         '</div>' +
@@ -568,6 +604,12 @@ export class Interface {
           ['旋转建筑', 'R'],
           ['筑路 / 取消起点', 'L / Esc'],
           ['交通管理 / 切换工具', 'J / 1–5'],
+          ['自由驾驶 / 泊车 / 切换视角', 'N / P / V'],
+          ['转向 / 倒车 / 急停 / 下车','AD / S / Shift / F'],
+          ['家庭人生', 'K'],
+          ['城市经济', 'Y'],
+          ['公共服务', 'U'],
+          ['城市演化', 'O'],
           ['建筑总览', 'G'],
           ['撤销 / 重做', 'Ctrl + Z / Y'],
           ['隐藏 / 显示界面', 'H'],
@@ -607,7 +649,7 @@ export class Interface {
     } else if (this.panel === 'census') {
       html =
         header('居民名册') +
-        '<input id="tenantSearch" type="search" placeholder="姓名、职业、住址、工作地或北河线" aria-label="查找居民" autocomplete="off"><div id="censusList"></div>'
+        '<input id="tenantSearch" type="search" placeholder="姓名、职业、住址、学校或工作地" aria-label="查找居民" autocomplete="off"><div id="censusList"></div>'
     } else if (this.panel === 'data') {
       html =
         header('城市运行') +
@@ -620,7 +662,9 @@ export class Interface {
         ]
           .map(([i, j]) => '<div>' + i + '<b>' + j + '</b></div>')
           .join('')}</div>
-    <div class="row">${btn('catalog', '建筑总览', 'catalog', 'ghost')}${btn('census', '居民名册', 'people', 'ghost')}</div>
+    <div class="row lifeEntry">${btn('catalog', '建筑总览', 'catalog', 'ghost')}${btn('census', '居民名册', 'people', 'ghost')}${btn('life', '家庭人生', 'family', 'ghost')}</div>
+    <div class="row gap">${btn('board-14', '城市演化 · 扩建与世代 · O', 'grow', 'ghost')}</div>
+    <div class="row gap">${btn('economy', '城市经济 · Y', 'chart', 'ghost')}${btn('board-13', '公共服务 · U', 'heart', 'ghost')}</div>
     <h4 class="bet">中环通勤 <b id="cbdJobs"></b></h4>
     <div class="jobs"><div>北郊通勤<b id="workers"></b></div><div>乘车中<b id="ontrain"></b></div><div>已到岗<b id="working"></b></div></div>
     <div class="row gap">${btn('commute', '跟随通勤者', 'people', 'ghost')}${btn('train-3', '跟随北河线', 'train', 'ghost')}</div>
@@ -726,12 +770,12 @@ export class Interface {
 
       let ps: (string | number)[][] = res
         ? [
-            ['年龄与职业', a.age + ' 岁 · ' + a.job],
+            ['年龄与身份', '<span id="residentRole"></span>'],
             ['爱好', a.hobby],
             ['住所', '<button class="placeLink" data-do="visitHome" id="lives" title="定位住宅"></button>'],
             [
-              '工作地',
-              '<button class="placeLink" data-do="visitWork" id="works" title="定位工作地"></button>',
+              '<span id="residentPlace"></span>',
+              '<button class="placeLink" data-do="visitWork" id="works"></button>',
             ],
           ]
         : []
@@ -749,7 +793,9 @@ export class Interface {
         (o.type === 'car' ? '<div id="vehicleDetails"></div>' : res ? '<div id="rideLinks"></div>' : '') +
         (res ? '<h4>最近行踪</h4><div id="diary"></div><p id="forth"></p>' : '') +
         (o.type === 'car'
-          ? (o as Car).delivery
+          ? (o as Car).response
+            ? '<div class="row gap">' + btn('board-13', '查看出勤与现场', 'heart', 'ghost') + '</div>'
+            : (o as Car).delivery
             ? '<div class="row gap">' + btn('board-8', '排班与鲜食批次', '', 'ghost') + '</div>'
             : (o as Car).ev
               ? '<div class="row gap">' +
@@ -822,10 +868,17 @@ export class Interface {
     g.canvas.dataset.view = mode
     g.canvas.classList.toggle('onfoot', !!person)
     by('ui').classList.toggle('first', !!person)
+    by('driveMap').hidden = !w.coupe.active
     const sbar = by('streetbar')
+    sbar.classList.toggle('coupeBar',w.coupe.active)
     if (person) {
       const car = person.car
-      sbar.innerHTML = person.hall
+      sbar.innerHTML = w.coupe.active
+        ? '<div class="speed"><b id="km"></b> km/h</div><div class="directions"><b id="turns"></b><small id="driveHelp"></small></div>' +
+          btn('parkCar', '泊车 · P', '', 'cta') +
+          btn('perspective', w.coupe.cockpit ? '跟车 · V' : '车内 · V', '', 'ghost') +
+          btn('stepOut', '下车 · F') + ib('exitView', '返回全景 · Esc', 'close')
+        : person.hall
         ? '<div class="directions"><b>湾区空港 · A3 候机厅</b><small>WASD 行走 · 拖动环顾</small></div>' +
           btn('exitView', '返回全景 · Esc')
         : car
@@ -935,8 +988,22 @@ export class Interface {
     }
     const ride = d.activity?.mode
     const pad = by('waterControls')
-    pad.hidden = !ride || !marine(ride)
-    if (!pad.hidden) {
+    const foot = !!person && !person.car && !person.guide && !!window.matchMedia?.('(any-pointer: coarse)').matches
+    pad.hidden = !foot && (!ride || !marine(ride))
+    pad.classList.toggle('roadPad',foot)
+    if (foot) {
+      pad.innerHTML = ['KeyA','KeyD','KeyS','KeyW',...(w.coupe.active?['ShiftLeft']:[])]
+        .map((key,i)=>'<button data-key="'+key+'">'+['左','右','退','进','刹'][i]+'</button>').join('')
+      for (const button of pad.querySelectorAll<HTMLButtonElement>('[data-key]')) {
+        const key = button.dataset.key!
+        button.onpointerdown = (event) => {
+          event.preventDefault()
+          button.setPointerCapture(event.pointerId)
+          d.keys.add(key)
+        }
+        button.onlostpointercapture = button.onpointercancel = button.onpointerup = () => d.keys.delete(key)
+      }
+    } else if (!pad.hidden) {
       pad.innerHTML =
         ['A', 'W', 'S', 'D']
           .map((s, i) => '<button data-paddle="' + s + '">' + ['←', '↑', '↓', '→'][i] + '</button>')
@@ -1021,6 +1088,12 @@ export class Interface {
     if (g.tool === 'plan') tickPlanning(g)
     if (g.tool === 'traffic') tickTraffic(g)
     this.board.tick(t)
+    if (w.services.state.next <= this.lastAlert) this.lastAlert = 0
+    const alert = w.services.state.calls.find((a) => !a.exercise && a.no > this.lastAlert)
+    if (alert && !this.board.open) {
+      this.lastAlert = alert.no
+      this.note(reports[alert.kind] + ' · 按 U 查看出勤与现场', 4800)
+    }
     const put = (id: string, v: string) => {
       const el = by(id)
       if (el && el.textContent !== v) el.textContent = v
@@ -1124,7 +1197,18 @@ export class Interface {
     }
     if (c.street) {
       const v = c.street
-      if (v.car) {
+      if (w.coupe.active) {
+        const car = w.coupe
+        driveMap(by('driveMap') as HTMLCanvasElement,w)
+        put('km', String(Math.round(Math.abs(car.speed)*3.6)))
+        const m = car.assist
+        const status = m ? (m.phase==='exit'||m.phase==='back'?'自动出库':'自动入库') :
+          car.bay>=0 ? '已停好 · P 出库' : car.speed<0 ? '倒车' : '自由驾驶'
+        put('turns', car.message || status + ' · ' + car.road)
+        put('driveHelp', m ? 'P 取消辅助' : 'W 加速 · S 减速倒车 · AD 转向 · Shift 急停')
+        act('parkCar').textContent = (m||car.queued?'取消':car.bay>=0?'出库':'泊车')+' · P'
+        act('stepOut').hidden = car.bay<0
+      } else if (v.car) {
         put('km', String(Math.round(v.car.speed * 7.2)))
         put('turns', v.roadName)
         put('driveHelp', (v.car.speed < 0.2 ? v.car.action + ' · ' : '') + 'W 加速 · S 刹车 · Q 巡航')
@@ -1162,6 +1246,7 @@ export class Interface {
         const drive = by('streetbar').querySelector<HTMLButtonElement>('[data-do=drive]')
         if (drive) {
           drive.hidden = !!v.guide
+          if (w.coupe.owned && dist(w.coupe,v)<10) drive.textContent='回到我的车 · F'
         }
         act('enter').hidden = !v.nearby && !v.stationDoor && !v.bridgeDoor && !onPlatform
         if (onPlatform) act('enter').textContent = '扶梯出站 · E'
@@ -1270,15 +1355,25 @@ export class Interface {
         const own = w.drivers.owners.get(a.id)
         const ride = a.cab ?? (a === w.trip.owner ? w.trip.car : undefined)
         const links =
+          lifeCard(w, a) +
           socialCard(w, a) +
           (ride ? btn('goto-c' + ride.id, '定位 · ' + ride.name, 'car', 'ghost') : '') +
           (own && own !== ride ? btn('goto-c' + own.id, '家庭车 · ' + own.name, 'car', 'ghost') : '')
         const box = by('rideLinks')
         if (box && box.dataset.html !== links) box.innerHTML = box.dataset.html = links
         put('lives', this.address(a))
+        put('residentRole', a.age + ' 岁 · ' + a.job)
+        put('residentPlace', student(a) ? '学习地点' : '工作地')
+        const link = by('works') as HTMLButtonElement
+        if (link) {
+          link.disabled = student(a) && !schoolOf(a)
+          link.title = student(a) ? '定位学校' : '定位工作地'
+        }
         put(
           'works',
-          a.farm !== undefined
+          student(a)
+            ? schoolName(a)
+            : a.farm !== undefined
             ? '禾风岛 · 海风农场'
             : remoteWork(a)
               ? '居家办公'
@@ -1401,9 +1496,9 @@ export class Interface {
       else c.street?.facePet(x === 'ball' ? { ...play, back: 2.48 } : play)
       return
     }
-    if (a === 'journal') {
-      this.board.resident = i
-      this.action('board-10')
+    if (a === 'journal' || a === 'life' || a === 'economy') {
+      this.board.resident = Number.isInteger(i) ? i : o && !isLot(o) && o.type === 'person' ? o.id : undefined
+      this.action(a === 'economy' ? 'board-12' : a === 'life' ? 'board-11' : 'board-10')
       return
     }
     if (a === 'board') {
@@ -1568,7 +1663,8 @@ export class Interface {
       case 'visitWork': {
         if (!o || isLot(o) || o.type !== 'person') break
         const resident = o as Person
-        const place = a === 'visitHome' || remoteWork(resident) ? resident.home : resident.work
+        const place = a === 'visitHome' ? resident.home
+          : student(resident) ? schoolOf(resident) : remoteWork(resident) ? resident.home : resident.work
         if (!place) break
         if (resident.farm === undefined) {
           g.follow(place)
@@ -1623,7 +1719,7 @@ export class Interface {
         if (g.tool !== 'browse' || c.street) g.mode('browse')
         c.keys.clear()
         this.refresh()
-        this.catalog.show(w.lots, w.revision, o && isLot(o) ? o : undefined, w.roads, w.mobility)
+        this.catalog.show(w.lots, w.revision, o && isLot(o) ? o : undefined, w.roads, w.mobility, w.era?.stage ?? 0)
         return
       }
       case 'unpin':
@@ -1758,12 +1854,41 @@ export class Interface {
         c.explore(w).walk(point)
         break
       }
+      case 'paint':
+        w.coupe.color = finishes[(finishes.indexOf(w.coupe.color)+1)%finishes.length]
+        break
+      case 'coupe': {
+        const car = w.coupe
+        if (x !== undefined ? !car.garage(w,i) : !car.owned && !garages.some((_,j)=>car.garage(w,j))) {
+          this.note('车位已满，请换一处停车场')
+          break
+        }
+        this.panel=''
+        g.mode('browse')
+        c.explore(w).pilot()
+        w.speed=1
+        this.note(car.bay>=0?'P 自动出库 · F 下车步行':'WASD 驾驶 · V 切换视角')
+        break
+      }
+      case 'perspective':
+        if (c.street && w.coupe.active) {
+          w.coupe.cockpit = !w.coupe.cockpit
+          c.street.pitch = w.coupe.cockpit ? .07 : .34
+        }
+        break
+      case 'parkCar':
+        if (w.coupe.active) this.note(w.coupe.park(w))
+        break
       case 'ride':
       case 'drive': {
         if (c.street?.guide) {
           if (c.street.guide.gate && !c.street.guide.route.length)
             c.street.rideStation(c.street.guide.gate, true, true)
           break
+        }
+        if (a==='drive' && c.street && w.coupe.owned && dist(w.coupe,c.street)<10) {
+          this.action('coupe')
+          return
         }
         const point = c.street || c.now
         const pool = w.cars.filter(
@@ -1781,6 +1906,11 @@ export class Interface {
             : list.reduce((a, b) => (dist(a, origin) < dist(b, origin) ? a : b))
         this.panel = ''
         g.mode('browse')
+        if (vehicle.response) {
+          this.note('应急车辆由救援人员驾驶，可跟车查看')
+          g.follow(vehicle)
+          return
+        }
         if (vehicle.delivery) {
           this.note('冷链班车执行自动排班，可跟看配送')
           g.follow(vehicle)
@@ -1815,7 +1945,10 @@ export class Interface {
         w.cruise = !w.cruise
         break
       case 'stepOut':
-        if (c.street?.car) c.street.walk({ ...c.street })
+        if (w.coupe.active) {
+          c.keys.clear()
+          if (!c.street?.dismount()) this.note('请先在停车场泊车')
+        } else if (c.street?.car) c.street.walk({ ...c.street })
         break
       case 'liftExit':
       case 'enter':
@@ -1948,6 +2081,7 @@ export class Interface {
       }
       case 'exitView':
         if (c.street) {
+          if (w.coupe.active && w.coupe.bay<0) this.note('15 秒后自动移车入库 · 按 N 继续驾驶')
           c.stop()
           Object.assign(c.goal, { pitch: 0.776, d: 67, y: 3 })
         } else if (c.seat) c.reset()
@@ -2090,16 +2224,24 @@ export class Interface {
         break
       case 'trace': {
         this.panel = ''
-        const arr = x === 'car' ? w.cars : x === 'person' ? w.people : w.trains
+        // A resident riding in a car or already inside may still have a speed.
+        // Random follow should offer the street portrait when a walker is available.
+        const arr = x === 'car' ? w.cars : x === 'person' ? w.people.filter(p=>!p.hidden && !p.cab) : w.trains
         const list = arr
           .filter((v) => v.speed > 0.25 || v.type === 'train')
           .sort((a, b) => Math.hypot(a.x - c.now.x, a.z - c.now.z) - Math.hypot(b.x - c.now.x, b.z - c.now.z))
-        g.follow(list[0] || arr[0])
+        const target = list[0] ?? arr[0] ?? w.people[0]
+        if (target) g.follow(target)
+        else this.note('暂无可跟随的居民')
         return
       }
       case 'train':
       case 'person':
         this.panel = ''
+        if (a === 'person' && w.life.exits.has(i)) {
+          this.action('life-' + i)
+          return
+        }
         if (a === 'person' && !w.profiles[i]?.home) {
           this.note('这位居民正在等待新住所')
           break
@@ -2158,7 +2300,7 @@ export class Interface {
         break
       case 'export':
         download(
-          new Blob([JSON.stringify(g.state())], { type: 'application/json' }),
+          new Blob([encode(g.state())], { type: 'application/json' }),
           'Carrick-Utopia-晴屿湾-V' + metadata.version + '.json',
         )
         break
@@ -2334,7 +2476,18 @@ export class Interface {
       { passive: false },
     )
     addEventListener('keydown', (e) => {
+      const field = e.target as HTMLElement | null
+      const editing = field && (field.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(field.tagName))
+      if ((e.code === 'KeyY' || e.code === 'KeyU' || e.code === 'KeyO') && (editing || e.isComposing)) return
       if (this.board.open) {
+        if ((e.code === 'KeyK' || e.code === 'KeyY' || e.code === 'KeyU' || e.code === 'KeyO') && !e.ctrlKey && !e.metaKey && !e.altKey &&
+            !e.repeat && !e.isComposing && !editing) {
+          e.preventDefault()
+          const tab = e.code === 'KeyO' ? 14 : e.code === 'KeyU' ? 13 : e.code === 'KeyY' ? 12 : 11
+          if (this.board.tab === tab) this.board.close()
+          else this.board.show(tab)
+          return
+        }
         if (
           e.code === 'Escape' ||
           (e.code === 'KeyM' && (e.target as Element)?.tagName !== 'INPUT' && !e.repeat)
@@ -2428,6 +2581,13 @@ export class Interface {
       }
       if (c.street && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const v = c.street
+        if (g.world.coupe.active && ['KeyP','KeyV','KeyF','KeyE','ArrowDown'].includes(e.code)) {
+          e.preventDefault()
+          if (e.repeat) return
+          if (e.code === 'ArrowDown') c.keys.add(e.code)
+          else this.action(e.code === 'KeyP' ? 'parkCar' : e.code==='KeyV'?'perspective':'stepOut')
+          return
+        }
         if (!['KeyH', 'KeyP', 'Space', 'Home'].includes(e.code)) {
           if (e.repeat) return
           if (v.hall && ['KeyE', 'KeyF'].includes(e.code)) return
@@ -2500,6 +2660,11 @@ export class Interface {
         Home: 'home',
         KeyT: 'tour',
         KeyM: 'board',
+        KeyK: 'life',
+        KeyY: 'economy',
+        KeyU: 'board-13',
+        KeyO: 'board-14',
+        KeyN: 'coupe',
         KeyB: 'build',
         KeyL: 'plan',
         KeyJ: 'traffic',

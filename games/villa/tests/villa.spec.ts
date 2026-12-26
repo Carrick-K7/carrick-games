@@ -1,11 +1,11 @@
 import { villaCore } from './villaBrowserCases';
 import { test, expect } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
-import { installVillaSwitchTarget, leaveVillaByKeyboard, VILLA_SWITCH_ID } from './villaBrowserHost';
+import { installVillaSwitchTarget, leaveVillaByKeyboard, VILLA_SWITCH_ID, VILLA_COLD_BOOT_MS } from './villaBrowserHost';
 
 test.describe('Warm Villa', () => {
   villaCore('real shell renders the home, supports walking and map, and cleans up on switch', async ({ page }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(180_000);
     const errors: string[] = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', e => { if (e.type() === 'error') errors.push(e.text()); });
@@ -16,7 +16,7 @@ test.describe('Warm Villa', () => {
       await page.goto('/villa/');
       const canvas = page.locator('#gameCanvas');
       // Cold software-WebGL setup can outlast the generic 5s locator timeout.
-      await expect(canvas).toHaveAttribute('data-villa-renderer', 'webgl', { timeout: 45_000 });
+      await expect(canvas).toHaveAttribute('data-villa-renderer', 'webgl', { timeout: VILLA_COLD_BOOT_MS });
       await expect(canvas).toHaveAttribute('data-game-running', 'true');
       // Entering plays immediately; the first canvas click grants mouse capture.
       await canvas.click();

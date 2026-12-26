@@ -32,6 +32,7 @@ export interface VillaTerminalActions extends VillaCarNavigationActions {
   lighting?(action: VillaHouseLightAction): void;
   curtain?(id: 'living' | 'master' | 'guest'): void;
   restoreBays?(): void;
+  arrange?():void;
   time(value: VillaTimeOfDay): void;
   clockMode(mode: VillaClockMode): void;
   clockMinute(minute: number): void;
@@ -198,7 +199,13 @@ div[data-villa-terminal] .vt-car-routes [aria-current=true]{background:var(--vt-
     item.dataset.villaCamera = info.id; cameraButtons.set(info.id, item);
   }
   text('p', 'Live local cameras. North is behind the house; the entrance faces south.', '别墅关键位置的实时画面。屋后为北，大门朝南。', cameraPage, 'vt-note');
-  const homePage = sections.get('home')!, lighting = createVillaLightingPanel(homePage, actions);
+  const homePage = sections.get('home')!;
+  if(actions.arrange){
+    const arrange=document.createElement('div');arrange.className='vt-row';arrange.style.marginBottom='12px';homePage.append(arrange);
+    text('span','Flowers, keepsakes and prints','花器、相框与版画',arrange);
+    button('Arrange the house','布置房间',arrange,actions.arrange).dataset.villaArrange='';
+  }
+  const lighting = createVillaLightingPanel(homePage, actions);
   const allRow = document.createElement('div'); allRow.className = 'vt-house-switches'; homePage.append(allRow);
   text('h3', 'Room switches', '分区开关', allRow);
   button('All on', '全部开灯', allRow, () => actions.allLights(true)); button('All off', '全部关灯', allRow, () => actions.allLights(false));

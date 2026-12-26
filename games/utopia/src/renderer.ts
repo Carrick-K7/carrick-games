@@ -20,6 +20,14 @@ function noise() {
   return t
 }
 export class Display {
+  private shoreStage = 0
+  setShore(stage: number) {
+    if (stage === this.shoreStage) return
+    const previous = this.u.coast.value
+    this.u.coast.value = coastTexture(stage)
+    this.shoreStage = stage
+    previous.dispose()
+  }
   r: T.WebGLRenderer
   reef?: Kit
   scene = new T.Scene()

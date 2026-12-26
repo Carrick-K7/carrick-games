@@ -9,7 +9,7 @@ import { isSite } from './quarters.ts'
 import type { Person, Train } from './simulation.ts'
 
 export const office = (l: Lot) => ['tower', 'spire', 'twin'].includes(l.kind) && district(l) === '晴屿中环'
-export const commuter = (p: Person) => !!(p.home && p.home.z < -224 && p.work && office(p.work))
+export const commuter = (p: Person) => !!(p.age >= 18 && p.home && p.home.z < -224 && p.work && office(p.work))
 export type Transfer = { from: Gate; to: Gate; phase: 'access' | 'wait' | 'ride' | 'exit'; train?: Train }
 export type WalkPoint = Point & Partial<Landing> & { cross?: number; started?: boolean }
 const downtown = { station: 4, id: 20 }
@@ -64,7 +64,7 @@ export function assignWork(
   hubs: Map<Lot, Node>,
 ) {
   const changes = new Set<Person>()
-  const pool = people.filter((p) => p.home)
+  const pool = people.filter((p) => p.home && p.age >= 18)
   const kept = new Set(
     jobs
       .filter((l) => ['shop', 'clinic', 'library'].includes(l.kind))

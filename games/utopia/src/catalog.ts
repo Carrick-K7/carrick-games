@@ -1,3 +1,4 @@
+import { eastWall, northWall } from './planning.ts'
 import { stops, lineX } from './northLine.ts'
 import { built, capacity, district, plans, population, size, type Lot } from './city.ts'
 import { status } from './growth.ts'
@@ -192,16 +193,19 @@ function trafficMap(m?: Mobility) {
     ...m.signals.map((s) => `<circle cx="${s.x}" cy="${s.z}" r="3.5" stroke="#86572e" fill="#ffb452"><title>自定配时</title></circle>`),
   ].join('')
 }
-export function miniMap(items: RecordItem[], visible: RecordItem[], links: readonly RoadLink[] = [], mobility?: Mobility) {
+export function miniMap(items: RecordItem[], visible: RecordItem[], links: readonly RoadLink[] = [], mobility?: Mobility, stage = 0) {
+  const east = eastWall(stage), north = northWall(stage), width = east + 388
   const keys = new Set(visible.map((b) => b.key))
   const streets = links.map(routePath).join('')
-  return `<svg viewBox="-384 -660 928 920" class="harbor-map" role="group" aria-label="晴屿湾建筑分布图，点击彩色标记选中对应建筑">
+  return `<svg viewBox="-384 -660 ${width} 920" class="harbor-map" role="group" aria-label="晴屿湾建筑分布图，点击彩色标记选中对应建筑">
  <defs><pattern id="swell" width="24" height="20" patternUnits="userSpaceOnUse"><path d="M0 11 q6 -3 12 0t12 0" fill="none" stroke="#fff" stroke-opacity=".32"/></pattern></defs>
- <rect x="-384" y="-660" width="928" height="920" fill="#b9e0e3"/><rect x="-384" y="-660" width="928" height="920" fill="url(#swell)"/>
+ <rect x="-384" y="-660" width="${width}" height="920" fill="#b9e0e3"/><rect x="-384" y="-660" width="${width}" height="920" fill="url(#swell)"/>
  <g fill="#f2eddb" stroke="#fffbee" stroke-width="2.4">${patches}<rect x="-163" y="-53" width="23" height="50"/>
- <rect x="340" y="-584" width="200" height="180" rx="5" fill="#deebcd"/></g>
+ <rect x="340" y="${north}" width="${east - 340}" height="${-404 - north}" rx="5" fill="#deebcd"/></g>
  ${streets ? '<path data-streets d="M' + approach + streets + '" stroke="#fff" stroke-width="6" fill="none"/>' : ''}
- <text x="440" y="-593" font-size="15" text-anchor="middle" fill="#26535f" font-weight="600">潮汐新城</text>
+ ${stage >= 1 ? '<text x="580" y="-593" font-size="15" text-anchor="middle" fill="#26535f" pointer-events="none">东岬港</text>' : ''}
+ ${stage >= 2 ? '<text x="440" y="-631" font-size="15" text-anchor="middle" fill="#26535f" pointer-events="none">星湾里</text>' : ''}
+ <text x="440" y="-593" pointer-events="none" font-size="15" text-anchor="middle" fill="#26535f" font-weight="600">潮汐新城</text>
  <path d="M277 -318L342 -328H511 M350 -262V-382H511V-262Z M373 -120V108M411 -120V108M457 -120V108M495 -120V108M342 -91V79M294 -68V36" fill="none" stroke="#ced9d9" stroke-width="7"/>
  <path d="${walks}" stroke="#a1c49b" stroke-width="4" stroke-dasharray="3 1" fill="none"/>
  <path d="M396 -262V-231M349 -231H446" fill="none" stroke="#ced9d9" stroke-width="7"/>
@@ -258,6 +262,7 @@ export class Catalog {
   records: RecordItem[] = []
   roads: readonly RoadLink[] = []
   mobility?: Mobility
+  landStage = 0
   shown: RecordItem[] = []
   scrollTop = 0
   revision = -1
@@ -316,8 +321,9 @@ export class Catalog {
   get open() {
     return this.root.hasAttribute('open')
   }
-  show(lots: Lot[], revision: number, from?: Lot, roads: readonly RoadLink[] = [], mobility?: Mobility) {
+  show(lots: Lot[], revision: number, from?: Lot, roads: readonly RoadLink[] = [], mobility?: Mobility, stage = 0) {
     this.roads = roads
+    this.landStage = stage
     this.mobility = mobility
     this.returnFocus = document.activeElement as HTMLElement | null
     this.records = inventory(lots)
@@ -414,7 +420,7 @@ export class Catalog {
       const j = Number(b.dataset.group)
       b.setAttribute('aria-pressed', String(j === this.query.group))
     }
-    this.element('atlasMap').innerHTML = miniMap(this.records, this.shown, this.roads, this.mobility)
+    this.element('atlasMap').innerHTML = miniMap(this.records, this.shown, this.roads, this.mobility, this.landStage)
     grid.innerHTML = this.shown.length
       ? this.shown.map(card).join('')
       : '<section class="no-results">' +

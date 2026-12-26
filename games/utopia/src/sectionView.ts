@@ -2,7 +2,8 @@ import { cafeMotion, cafeHands } from './cafeArt.ts'
 import * as T from 'three'
 import type { Lot } from './city.ts'
 import { Kit } from './kit.ts'
-import { unit, unitCount } from './units.ts'
+import { unit, unitCount, dwelling } from './units.ts'
+import { asleep, cushionTop, stature } from './childhood.ts'
 import { room } from './interiors.ts'
 import { petScene } from './petView.ts'
 import { pedestrian } from './residents.ts'
@@ -156,8 +157,12 @@ export class Section {
       const ax = (a.x + 1) * 0.5 * width,
         ay = (1 - a.y) * 0.5 * height,
         by = (1 - b.y) * 0.5 * height
-      const radius = Math.max(15, Math.abs(by - ay) * 0.423)
-      const score = Math.hypot(x - ax, y - clamp(y, ay, by))
+      const bx = (b.x + 1) * 0.5 * width
+      const dx = bx - ax, dy = by - ay
+      const span = dx * dx + dy * dy
+      const u = span ? clamp(((x - ax) * dx + (y - ay) * dy) / span) : 0
+      const radius = Math.max(15, Math.sqrt(span) * 0.423)
+      const score = Math.hypot(x - ax - u * dx, y - ay - u * dy)
       if (score < radius && score < best) {
         best = score
         who = face.p
@@ -175,7 +180,8 @@ export class Section {
     this.scale += (this.zoom - this.scale) * ease
     const q = mod(Math.round((this.yaw - standard) / quarter), 4)
     const light = room(l) ? w.rooms.light(l, j, w.minutes) : true
-    const key = [f, j, q, this.plan || this.low, light].join('/')
+    const family = dwelling(l) && w.people.some((p) => p.home === l && p.age < 18 && p.id % unitCount(l) === j)
+    const key = [f, j, q, this.plan || this.low, light, family].join('/')
     if (key !== this.builtKey) {
       this.size = furnish(this.model, w, l, j, f, q, this.plan || this.low)
       const m = this.size,
@@ -246,24 +252,21 @@ export class Section {
       this.shadowDirty = true
     }
     this.people.length = 0
-    // Only show guests actually assigned to this room. Residents currently use
-    // the ground floor for their daily routine. No actors are cloned upstairs.
-    if (!f)
-      for (const p of w.rooms.blocks.get(l.id) ?? []) {
-        const v = p.visit
-        if (!v || v.waiting || v.unit !== j) continue
-        const x = v.x - m.cx,
-          z = v.z - m.cz
-        if (Math.abs(x) > m.width * 0.5 || Math.abs(z) > m.depth * 0.5 + 0.25) continue
-        const local = { ...p, x, z, a: v.a, ox: 0, oz: 0 }
-        pedestrian(this.peopleKit, local, 1, false, w.t, cafeHands(cafe, p.id))
-        const pos = new T.Vector3(x, p.y, z)
-        const head = pos
-          .clone()
-          .add(new T.Vector3(0, v.seated ? 0.789 : 0.981, 0))
-          .project(c)
-        this.people.push({ p, x, y: p.y, z, head, feet: pos.project(c) })
-      }
+    // Convert the occupied floor to the cutaway's local coordinates.
+    // A sleeper's pick segment follows the mattress rather than pointing up.
+    for (const p of w.rooms.blocks.get(l.id) ?? []) {
+      const v = p.visit
+      if (!v || v.waiting || v.unit !== j || (v.floor ?? 0) !== f) continue
+      const x = v.x - m.cx, y = p.y - f * m.height, z = v.z - m.cz
+      if (Math.abs(x) > m.width * 0.5 || Math.abs(z) > m.depth * 0.5 + 0.25) continue
+      const local = { ...p, x, y, z, a: v.a, ox: 0, oz: 0 }
+      pedestrian(this.peopleKit, local, 1, false, w.t, cafeHands(cafe, p.id))
+      const scale = stature(p.age), bed = asleep(v)
+      const feet = new T.Vector3(x, bed ? 0.68 : y, z + (bed ? 0.49 * scale - (1 - scale) * 0.19 : 0))
+      const height = bed ? 0.68 + 0.23 * scale : v.seated ? cushionTop(v) + 0.49 * scale : y + 0.981 * scale
+      const head = new T.Vector3(x, height, z - (bed ? 0.31 * scale + (1 - scale) * 0.19 : 0))
+      this.people.push({ p, x, y, z, head: head.project(c), feet: feet.project(c) })
+    }
     if (this.hot && !this.people.some((a) => a.p === this.hot)) this.hot = null
     this.peopleKit.flush()
   }

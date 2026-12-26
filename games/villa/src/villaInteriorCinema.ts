@@ -4,6 +4,8 @@ import { boundBook } from './villaFurnitureJoinery.js';
 import { pillowForm, seatPad, sofaBody } from './villaFurnitureTextiles.js';
 import { equipmentSurface, inletPrint, wrapCut } from './villaRecreationSurfaces.js';
 
+export const CINEMA_PRINT = { x:22.6,z:-13.6, y:1.948, offset:-4.108, halfWidth:2.633, halfHeight:1.057 } as const;
+
 type Driver = [x: number, y: number, radius: number];
 /** Real drive units seat into a pierced baffle. Surround rolls, dished cones and
  * convex dust caps sit at different depths; the taper continues around the back. */
@@ -72,11 +74,11 @@ export function cinemaEquipment(k: FurnitureKit, acoustic: THREE.MeshStandardMat
   const perimeter = rectXY(5.57, 2.264, .052);
   put(casting(perimeter, .082, [rectXY(5.22, 2.080, .027)]), m.dark, 0, 1.948, -4.108);
   const screen = sheet([-1, -.70, -.36, 0, .36, .70, 1], [-1, -.52, 0, .52, 1], (u, v) =>
-    [u * 2.633, (1 - u * u) * (1 - v * v) * .019 - .005, v * 1.057], true);
+    [u * CINEMA_PRINT.halfWidth, (1 - u * u) * (1 - v * v) * .019 - .005, v * CINEMA_PRINT.halfHeight], true);
   const uv = screen.getAttribute('uv'); for(let i=0;i<uv.count;i++) uv.setY(i,1-uv.getY(i));
   glow.map = glow.emissiveMap = inletPrint(); glow.color.set('#77706b'); glow.emissive.set('#fff3e3'); glow.emissiveIntensity=.86;
   glow.roughness=.96; glow.name='Woven projection screen / receiver lamps';
-  put(screen, glow, 0, 1.948, -4.108, Math.PI / 2);
+  put(screen, glow, 0, CINEMA_PRINT.y, CINEMA_PRINT.offset, Math.PI / 2);
   // A lens recessed into a ventilated projection head, aligned with the real
   // screen. Nothing projects into the standing or seated visitor clearance.
   at(0,2.73,3.03,Math.PI,()=>{

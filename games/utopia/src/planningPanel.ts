@@ -1,6 +1,6 @@
 import type { Game } from './game.ts'
 import { icon } from './icons.ts'
-import { gate, inDistrict, type PlanTool, type RoadLink } from './planning.ts'
+import { gate, reclaimed, type PlanTool, type RoadLink } from './planning.ts'
 
 const options: Record<PlanTool, [string, string, string]> = {
   road: ['道路', 'plan', '从桥头或现有道路起笔，交叉处自动连接'],
@@ -63,7 +63,10 @@ export function refreshPlanning(g: Game) {
   }
   if (!panel.firstChild) panel.innerHTML = editor()
   const { length, junctions } = roadStats(g.world.roads)
-  const lots = g.world.lots.filter(inDistrict).length
+  const stage = g.world.era.stage
+  const lots = g.world.lots.filter((p) => reclaimed(p, stage)).length
+  const focus = panel.querySelector<HTMLButtonElement>('[data-do="planFocus"]')!
+  focus.title = '定位潮汐新城 · Home · ' + ['首次扩建向东增加 80 米', '再次扩建向北增加 60 米', '东岸、北岸均已开放'][stage]
   by('planStats').innerHTML =
     `<span><b>${length}</b> 米</span><span><b>${junctions}</b> 路口</span><span><b>${lots}</b> 地块</span>`
   for (const tool of planTools) {

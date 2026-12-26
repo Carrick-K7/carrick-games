@@ -1,4 +1,7 @@
+import { Era, type EraState } from './era.ts'
 import { inDistrict, type RoadLink } from './planning.ts'
+import { LifeBook } from './households.ts'
+import { unitCount } from './units.ts'
 import { emptyMobility, samePoint, type Mobility } from './mobility.ts'
 import { cost, routing, shortest, speedFactor } from './roadRouting.ts'
 export { shortest } from './roadRouting.ts'
@@ -27,8 +30,9 @@ import { AirportTrip } from './journey.ts'
 import { Rooms, approach, type Visit } from './venues.ts'
 import { room } from './interiors.ts'
 import { design } from './designs.ts'
-import { address, record, type Profile, type Entry } from './routines.ts'
-import { residentsAt, capacity, makeLot } from './city.ts'
+import { address, record, studentRole, type Profile, type Entry } from './routines.ts'
+import { civic, residentsAt, capacity, makeLot } from './city.ts'
+import { Coupe } from './coupe.ts'
 import { Parking, garageAt, spaces, type Maneuver, type Garage, garages } from './parking.ts'
 import { Rides } from './rides.ts'
 import { islandRoutine, homesteads } from './islanders.ts'
@@ -37,6 +41,9 @@ import { bearing, margin, moon, offset, localPoint, eastWest, measured, cubic, s
 import { isSlip, through, arm, expressPoint, lead } from './express.ts'
 import { fleet, fleetCount, fleetMix, carLength, citizens, islandStart } from './fleet.ts'
 import { built } from './city.ts'
+import { Services } from './services.ts'
+import type { Rescue } from './civic.ts'
+import { Economy } from './economy.ts'
 import { potential, develop } from './growth.ts'
 import {
   nodes,
@@ -69,6 +76,7 @@ export type Actor = Point & {
   dest: string
 }
 export type Car = Actor & {
+  response?: Rescue
   onboard?: Person
   delivery?: boolean
   operator: string
@@ -116,6 +124,7 @@ export type Person = Actor & {
   hobby: string
   home?: Lot
   work?: Lot
+  school?: Lot
   goal?: Lot
   clothes: number
   pace: number
@@ -292,11 +301,15 @@ function placeCar(c: Car) {
     : Math.atan2(lane(c.from, c.to, c.run + 0.78).y - lane(c.from, c.to, c.run - 0.78).y, 1.56)
 }
 export class Simulation {
+  readonly era = new Era()
+  readonly life = new LifeBook()
+  readonly money = new Economy()
+  readonly services = new Services()
   readonly network: RoadNetwork
   private readonly paths: ReturnType<typeof routing>
   readonly route = (c: TripLeg) => route(c, this.paths)
   private gates = new WeakMap<Lot, { x: number; z: number; node: Node }>()
-  private gateOf(l: Lot) {
+  gateOf(l: Lot) {
     const old = this.gates.get(l)
     if (old && old.x === l.x && old.z === l.z) return old.node
     const node = this.network.hub(l)
@@ -407,6 +420,7 @@ export class Simulation {
   rides = new Rides()
   rooms = new Rooms()
   trip = new AirportTrip()
+  readonly coupe = new Coupe()
   parking = new Parking()
   minutes = 980
   speed = 1
@@ -472,8 +486,25 @@ export class Simulation {
     calendar?: unknown,
     readonly roads: readonly RoadLink[] = [],
     public mobility: Mobility = emptyMobility(),
+    lifeData?: unknown,
+    eraData?: EraState,
   ) {
     this.network = createRoadNetwork(roads, mobility)
+    this.rooms.onService = (l,item) => {
+      if (!this.coupe.stamps.includes(item)) this.coupe.stamps.push(item)
+      const stamp = ' · 集章 ' + this.coupe.stamps.length + '/4'
+      if (l.kind === 'school')
+        return '公开课 · 全校 ' + this.people.filter(p => p.school === l).length + ' 人' + stamp
+      if (l.kind === 'fire') {
+        const call = this.services.state.calls.find(c=>c.kind==='fire' && c.exercise) ??
+          this.services.open(this, 'fire')
+        return (call ? '消防演练 #' + call.no + ' · U 查看' : '队伍繁忙 · 完成安全培训') + stamp
+      }
+      if (l.kind === 'hospital')
+        return '登记完成 · 出勤救护车 ' + this.services.state.calls.filter(c=>c.kind==='health' && c.car>=0).length + ' 辆' + stamp
+      const near = this.people.filter(p=>p.home).sort((a,b)=>dist(a.home!,l)-dist(b.home!,l))[0]
+      return (near ? '物品已归还给' + near.name : '物品已登记') + stamp
+    }
     this.paths = routing(this.network)
     const { nodes, edges } = this.network
     this.wave = new Float64Array(nodes.length).fill(-100)
@@ -642,12 +673,138 @@ export class Simulation {
       runNorth(t, this.t)
       this.trains.push(t)
     }
+    this.lots = lots
+    this.rooms.checkout = (p, l) => this.money.buy(p, l)
+    this.era.restore(eraData)
+    this.life.restore(this, lifeData, profiles)
+    this.money.quarter = this.life.quarter
     this.connect(lots, profiles, calendar)
     this.fleet.register(this)
     this.drivers.init(this, this.route)
     this.supply.step(this, 0)
     this.spread(0)
     this.spread(0)
+  }
+  // New profiles never consume the traffic or the original city's random
+  // sequence. Their stable append-only ID also anchors journals and saves.
+  newResident(name: string, age: number, home?: Lot): Person {
+    const id = this.profiles.length
+    const personal = rand(17723 + Math.imul(id, 73856093))
+    const occupation = pick(roles, personal)
+    const p: Person = {
+      ...newActor(id, 'person', name),
+      log: [],
+      home,
+      age,
+      job: age < 18 ? studentRole(age) : occupation,
+      hobby: pick(hobbies, personal),
+      node: home ? this.gateOf(home) : this.network.nodes[0],
+      route: [],
+      pace: 0.82 + personal() * 0.38,
+      walk: personal() * 4,
+      clothes: pick(palette, personal),
+      wait: 0,
+      ox: 0,
+      oz: 0,
+      hidden: true,
+    }
+    this.profiles.push(p)
+    return p
+  }
+  private leaveAddress(p: Person) {
+    if (p === this.trip.owner) this.trip.release(this)
+    if (p.cab) {
+      const moving = new Set([p])
+      this.fleet.cancel(this, moving)
+      this.drivers.cancel(this, moving)
+    }
+    this.rooms.drop(p)
+    this.breakfast.eaters.delete(p.id)
+    p.at = p.goal = p.skip = p.breakShop = undefined
+    p.breakAt = p.nextCheck = undefined
+    p.ride = p.gate = undefined
+    p.cab = undefined
+    p.back = []
+    p.route = []
+    p.speed = p.wait = p.ox = p.oz = 0
+    p.dest = ''
+    p.purpose = undefined
+    p.hidden = true
+  }
+  passFarm(from: Person, to: Person) {
+    Object.assign(to,{farm:from.farm,job:from.job,home:from.home,work:from.work})
+    from.home=from.work=from.farm=undefined
+    from.at=from.goal=undefined
+    from.hidden=true
+    islandRoutine(to,this.minutes,this.t,0,this.weather)
+  }
+  retireAddress(p: Person, away: boolean) {
+    this.leaveAddress(p)
+    p.home = p.work = p.school = p.outing = p.meal = p.shelter = undefined
+    p.action = away ? '已迁出' : '已离世'
+    p.log = []
+  }
+  resettle(ids: number[]) {
+    const moving = new Set(ids.map((id) => this.profiles[id]).filter((p) => p && p.farm === undefined))
+    if (!moving.size) return
+    // Leave unrelated bookings, deliveries and terminal reservations running.
+    for (const p of moving) this.leaveAddress(p)
+    this.connect(this.lots)
+  }
+  private housing(mainland: Person[], profiles?: Profile[]) {
+    const homes = new Map(this.homes.map((l) => [l.id, l]))
+    const original = (p: Person) => homes.get(profiles?.[p.id]?.home ?? p.home?.id ?? -1)
+    const room = (l: Lot) => Math.floor(capacity(l) * (l.growth?.fill ?? 1)) - (residentsAt.get(l) ?? 0)
+    const assigned = new Map<Person, Lot>()
+    const held = new Set<Person>()
+    const waiting: Person[][] = []
+    const doors = new Map<number, number>()
+    const familyDoors = new Set<number>()
+    const door = (p: Person, l: Lot) => l.id * 4 + p.id % unitCount(l)
+    const place = (p: Person, l: Lot) => {
+      const old = assigned.get(p)
+      if (old) {
+        residentsAt.set(old, residentsAt.get(old)! - 1)
+        const previous = door(p, old)
+        doors.set(previous, doors.get(previous)! - 1)
+      }
+      assigned.set(p, l)
+      residentsAt.set(l, (residentsAt.get(l) ?? 0) + 1)
+      const key = door(p, l)
+      doors.set(key, (doors.get(key) ?? 0) + 1)
+    }
+    const fits = (p: Person, l: Lot) => room(l) > 0 &&
+      (!familyDoors.has(door(p, l)) || (doors.get(door(p, l)) ?? 0) < 4)
+    const reserve = (family: Person[], l?: Lot) => {
+      if (!l || room(l) < family.length) return false
+      const key = door(family[0], l)
+      if ((doors.get(key) ?? 0) + family.length > 4 || family.some((p) => door(p, l) !== key)) return false
+      familyDoors.add(key)
+      for (const p of family) place(p, l)
+      return true
+    }
+    // Reserve one doorway for each household. When a building is lost, wait
+    // together for sufficient space instead of sending children to other homes.
+    for (const p of mainland) {
+      if (held.has(p) || !this.life.protected(p.id)) continue
+      const family = this.life.household(this, p.id)
+        .map((id) => this.profiles[id])
+        .filter((v) => v && v.farm === undefined && !held.has(v))
+      if (family.length < 2) continue
+      for (const v of family) held.add(v)
+      if (!reserve(family, original(p))) waiting.push(family)
+    }
+    for (const p of mainland) {
+      if (held.has(p)) continue
+      const current = original(p)
+      if (current && fits(p, current)) place(p, current)
+    }
+    for (const family of waiting) {
+      const ref = family[0].home
+      const options = ref ? this.homes.slice().sort((a, b) => dist(a, ref) - dist(b, ref)) : this.homes
+      options.some((l) => reserve(family, l))
+    }
+    return { assigned, held, room, fits, place }
   }
   connect(lots: Lot[], profiles?: Profile[], calendar?: unknown) {
     const { routeDist } = this.paths
@@ -671,7 +828,7 @@ export class Simulation {
     this.jobs = lots.filter(
       (l) =>
         open(l) &&
-        (isSite(l.kind) ||
+        (civic(l.kind) || isSite(l.kind) ||
           ['library', 'clinic', 'tower', 'shop', 'mall', 'spire', 'hotel', 'twin'].includes(l.kind)),
     )
     this.leisure = lots.filter(
@@ -692,13 +849,12 @@ export class Simulation {
         ].includes(l.kind),
     )
     for (const l of lots) residentsAt.set(l, 0)
-    const room = (l: Lot) => Math.floor(capacity(l) * (l.growth?.fill ?? 1)) - (residentsAt.get(l) ?? 0)
     const changes = new Set<Person>()
     const hubs = new Map(lots.map((l) => [l, this.gateOf(l)]))
-    const homes = new Map(this.homes.map((l) => [l.id, l]))
     const jobs = new Map(this.jobs.map((l) => [l.id, l]))
     const initial = this.people.length === 0
-    const mainland = this.profiles.filter((p) => p.farm === undefined)
+    const mainland = this.profiles.filter((p) => p.farm === undefined && !this.life.exits.has(p.id))
+    const { assigned, held, room, fits, place } = this.housing(mainland, profiles)
     // Keep existing households together across edits. Assign only the vacant
     // places, round-robin by household size, never beyond a building's capacity.
     for (const p of mainland) {
@@ -712,10 +868,9 @@ export class Simulation {
       }
       if (saved) p.log = saved.log.slice()
       const old = p.home
-      const candidate = homes.get(saved?.home ?? old?.id ?? -1)
-      const next = candidate && room(candidate) > 0 ? candidate : undefined
+      const next = assigned.get(p)
       p.home = next
-      if (next) residentsAt.set(next, (residentsAt.get(next) ?? 0) + 1)
+      if (old && old.id !== next?.id) this.leaveAddress(p)
       if (
         !old ||
         !next ||
@@ -735,9 +890,8 @@ export class Simulation {
       if (l.growth || !hubs.get(l)?.custom || residentsAt.get(l) || room(l) < 1) continue
       const newcomer = this.newcomer(l, mainland)
       if (!newcomer) continue
-      residentsAt.set(newcomer.home!, residentsAt.get(newcomer.home!)! - 1)
+      place(newcomer, l)
       newcomer.home = l
-      residentsAt.set(l, 1)
       changes.add(newcomer)
       record(newcomer, this.minutes, l.id, 2)
     }
@@ -786,6 +940,14 @@ export class Simulation {
       this.jobs.filter((l) => !isSite(l.kind)),
       5,
     )
+    const localSchool = nearby(this.jobs.filter((l) => l.kind === 'school'), 1)
+    const school = nearby(this.jobs.filter((l) => l.kind === 'library' || l.kind === 'campus'), 1)
+    const gallery = nearby(indoor.filter((l) => l.kind === 'shell'), 1)
+    const study = (home: Lot) => {
+      const close = (l?: Lot) => l && dist(l, home) <= 140 &&
+        routeDist[hubs.get(home)!.id][hubs.get(l)!.id] <= 175 ? l : undefined
+      return close(localSchool(home, 0)) ?? close(school(home, 0)) ?? close(gallery(home, 0))
+    }
     const shelter = nearby(indoor, 4)
     const lunch = nearby(
       indoor.filter((l) => l.kind === 'shop' || l.kind === 'mall'),
@@ -797,16 +959,17 @@ export class Simulation {
       outside.filter((l) => isSite(l.kind)),
       2,
     )
+    const roles = { hospital: '急诊医生', school: '教师', police: '社区民警', fire: '消防员' }
     let cursor = 0
     for (const p of mainland) {
       if (!p.home) {
         let best = Infinity,
           at = -1
-        for (let j = 0; j < this.homes.length; j++) {
+        for (let j = 0; j < this.homes.length && !held.has(p); j++) {
           const k = (cursor + j) % this.homes.length,
             l = this.homes[k]
           const size = residentsAt.get(l) ?? 0
-          if (room(l) > 0 && size < best) {
+          if (fits(p, l) && size < best) {
             best = size
             at = k
             if (!size) break
@@ -816,6 +979,7 @@ export class Simulation {
           p.route = []
           p.at = undefined
           p.goal = undefined
+          p.school = undefined
           p.hidden = true
           p.speed = 0
           p.action = '等待迁入'
@@ -823,8 +987,20 @@ export class Simulation {
         }
         p.home = this.homes[at]
         cursor = (at + 1) % this.homes.length
-        residentsAt.set(p.home, best + 1)
+        place(p, p.home)
       }
+      if (p.age < 18) {
+        const next = p.age >= 6 ? study(p.home) : undefined
+        if (next !== p.school || p.job !== studentRole(p.age)) changes.add(p)
+        p.school = next
+        p.work = p.home
+        p.job = studentRole(p.age)
+        p.gate = undefined
+        p.breakShop = p.outing = p.meal = p.shelter = undefined
+        p.breakAt = undefined
+        continue
+      }
+      p.school = undefined
       const job = profiles?.[p.id]?.job ?? p.work?.id
       p.work = jobs.get(job ?? -1) ?? workplace(p.home, p.id * 31 + 3) ?? p.home
       if (p.work.kind === 'shop')
@@ -839,6 +1015,7 @@ export class Simulation {
           '唱片店员',
           '甜品师',
         ][design(p.work)]
+      else if (civic(p.work.kind)) p.job = roles[p.work.kind]
       else if (p.work.kind === 'library') p.job = '图书管理员'
       else if (p.work.kind === 'clinic') p.job = '社区医生'
       else if (p.work.kind === 'hotel') p.job = '酒店前台'
@@ -866,9 +1043,10 @@ export class Simulation {
           p.outing = special
       }
     }
+    const adults = mainland.filter((p) => p.age >= 18)
     for (const cafe of this.jobs.filter((l) => l.kind === 'shop' && design(l) === 0)) {
-      if (mainland.some((p) => p.home && p.work === cafe)) continue
-      const local = mainland.filter(
+      if (adults.some((p) => p.home && p.work === cafe)) continue
+      const local = adults.filter(
         (p) => p.home && !p.cab && p !== this.trip.owner && dist(p.home, cafe) < 71 && p.job !== '咖啡师',
       )
       const barista = local.sort((a, b) => dist(a.home!, cafe) - dist(b.home!, cafe))[0]
@@ -881,8 +1059,8 @@ export class Simulation {
     // A small shop needs one person on the counter. Fill an uncovered shift from
     // a local office, keeping existing assignments (including restored ones) first.
     for (const l of this.jobs.filter((l) => l.kind === 'shop' && design(l) !== 0).sort((a, b) => b.z - a.z)) {
-      if (mainland.some((p) => p.home && p.work === l)) continue
-      const p = mainland
+      if (adults.some((p) => p.home && p.work === l)) continue
+      const p = adults
         .filter(
           (p) =>
             p.home &&
@@ -916,9 +1094,9 @@ export class Simulation {
         .filter((l) => ['tower', 'hotel', 'mall'].includes(l.kind) && dist(l, cafe) < 40)
         .sort((a, b) => dist(a, cafe) - dist(b, cafe))
       const permanent = new Set(
-        this.jobs.filter((l) => l.kind === 'shop').map((l) => mainland.find((p) => p.work === l && p.home)),
+        this.jobs.filter((l) => l.kind === 'shop').map((l) => adults.find((p) => p.work === l && p.home)),
       )
-      const regulars = mainland
+      const regulars = adults
         .filter(
           (p) =>
             p.home &&
@@ -946,7 +1124,7 @@ export class Simulation {
     }
     const added = this.jobs.some((l) => !previousJobs.some((a) => a.id === l.id) && isSite(l.kind))
     const hires = assignWork(
-      mainland,
+      adults,
       this.jobs,
       routeDist,
       (p) =>
@@ -956,6 +1134,20 @@ export class Simulation {
       this.network,
       hubs,
     )
+    // Offer new service posts to local office workers after essential shops and island shifts are staffed.
+    for (const site of this.jobs) {
+      if (!civic(site.kind) || adults.some((p) => p.home && p.work === site)) continue
+      const staff = adults.filter((p) =>
+        p.home && p.work && ['mall', 'hotel', 'tower', 'twin', 'spire'].includes(p.work.kind) &&
+        !p.cab && !p.ride && !p.gate && !p.breakShop && p !== this.trip.owner &&
+        routeDist[hubs.get(p.home)!.id][hubs.get(site)!.id] < 150,
+      ).sort((a, b) => dist(a.home!, site) - dist(b.home!, site))[0]
+      if (!staff) continue
+      staff.work = site
+      staff.job = roles[site.kind]
+      staff.meal = undefined
+      changes.add(staff)
+    }
     this.people = this.profiles.filter((p) => p.home)
     this.breakfast.connect(this)
     this.pets.link(this)
@@ -963,6 +1155,9 @@ export class Simulation {
     // Build each itinerary once, after jobs, households and appointments are linked.
     for (const p of mainland) if (p.home && (changes.has(p) || hires.has(p))) this.startDay(p)
     this.drivers.assign(this)
+    this.life.ready(this)
+    this.money.connect(this)
+    this.services.connect(this)
   }
   schedule(p: Person) {
     return this.breakfast.schedule(p, this.minutes, this.social.plan(this, p))
@@ -999,6 +1194,15 @@ export class Simulation {
     p.log = []
     p.at = start !== s.place ? start : undefined
     this.plan(p, settled || start === s.place)
+    // Midnight births and loaded children already live inside. Keep the
+    // reverse approach for a real departure once the school day starts.
+    if (p.age < 18 && s.stage === 'home' && p.route.length) {
+      const end = p.route.at(-1)!
+      p.x = end.x
+      p.z = end.z
+      p.route = []
+      this.arrive(p)
+    }
     // Advance along the real path, keeping parked residents out of the street.
     let elapsed = (this.minutes - s.time) / clockRate
     // Seeking the clock reconstructs the ride against the actual headway.
@@ -1055,6 +1259,8 @@ export class Simulation {
     for (const p of pool) {
       if (
         !p.home ||
+        p.age < 18 ||
+        this.life.protected(p.id) ||
         inDistrict(p.home) ||
         (residentsAt.get(p.home) ?? 0) < 2 ||
         p.gate ||
@@ -1081,12 +1287,24 @@ export class Simulation {
     const { routeDist } = this.paths
     const g = l.growth!
     let moved = false
+    const units = unitCount(l)
+    const protectedUnits = new Set<number>()
+    const size = new Array<number>(units).fill(0)
+    if (g.zone === 'home')
+      for (const p of this.people) {
+        if (p.home !== l) continue
+        size[p.id % units]++
+        if (this.life.protected(p.id)) protectedUnits.add(p.id % units)
+      }
     const count = (f: number) =>
       Math.floor(f * (g.zone === 'home' ? Math.min(capacity(l), g.level * 2) : g.level * 2))
     for (let i = count(previous); i < count(g.fill); i++) {
       const candidates = this.people.filter(
         (p) =>
           p.farm === undefined &&
+          p.age >= 18 &&
+          (g.zone !== 'home' || (!this.life.protected(p.id) &&
+            (!protectedUnits.has(p.id % units) || size[p.id % units] < 4))) &&
           !p.gate &&
           !p.ride &&
           !p.cab &&
@@ -1108,6 +1326,7 @@ export class Simulation {
         residentsAt.set(p.home!, Math.max(0, (residentsAt.get(p.home!) ?? 1) - 1))
         p.home = l
         moved = true
+        size[p.id % units]++
         residentsAt.set(l, (residentsAt.get(l) ?? 0) + 1)
         record(p, this.minutes, l.id, 2)
       } else {
@@ -1146,7 +1365,7 @@ export class Simulation {
     p.action = s.place === p.at ? s.at : '已抵达'
     p.hidden =
       !['wheel', 'garden', 'park', 'lake', 'market', 'marina', 'campus'].includes(p.at.kind) ||
-      (p.at.kind === 'campus' && p.work === p.at)
+      (p.at.kind === 'campus' && (p.work === p.at || p.school === p.at))
     p.nextCheck = this.t + 1.3 + (p.id % 9) * 0.21
     record(p, this.minutes, p.at.id, 1)
     this.rooms.enter(p, this.minutes)
@@ -1302,7 +1521,7 @@ export class Simulation {
     if (isSite(place.kind)) {
       const k = place.kind,
         a = sites[k].axis
-      for (const [x, z] of paths(k, p.id, place === p.work)) {
+      for (const [x, z] of paths(k, p.id, place === p.work || place === p.school)) {
         p.back.unshift(here)
         push(offset(place, a, x, z))
       }
@@ -1367,6 +1586,12 @@ export class Simulation {
     p.a = Math.atan2(p.z - b.z, b.x - p.x)
     const step = Math.min(d, dt * v)
     const t = d > 0 ? step / d : 1
+    if (!spawn && this.coupe.blocksWalker(p,b,t)) {
+      p.speed=0
+      p.action='等待车辆通过'
+      return
+    }
+    if(p.action==='等待车辆通过') p.action=p.purpose ?? '前往目的地'
     p.x += (b.x - p.x) * t
     p.z += (b.z - p.z) * t
     p.walk += step * 6.9
@@ -1382,6 +1607,7 @@ export class Simulation {
   reserved(c: Car) {
     return !!(
       c.delivery ||
+      c.response ||
       c.ev ||
       c === this.trip.car ||
       this.drivers.book[c.id]?.order ||
@@ -1546,12 +1772,13 @@ export class Simulation {
         c.dest = label(c.goal)
         c.action = '驶回街道'
       }
+      this.coupe.wake(this)
       return
     }
     const L = laneSpan(c.from, c.to),
       last = L - margin(c.to),
       manual = c === this.driver,
-      limit = c.limit * speedFactor(c.from, c.to)
+      limit = c.limit * speedFactor(c.from, c.to) * (c.response && this.services.current(c) ? 1.23 : 1)
     if (c.turn >= 0) {
       const reverse = c.to.custom && c.next === c.from
       c.action = reverse ? '路口掉头' : c.to.rotary ? '环岛通行' : '通过路口'
@@ -1575,6 +1802,7 @@ export class Simulation {
       // Resolve arrival before entering the turn. A fast frame can otherwise
       // move past the stop check, particularly on an unobstructed A1 approach.
       if (!c.delivery && c.to === c.goal && last - c.run < 0.01) {
+        if (c.response && this.services.arrive(this, c)) return
         c.wait = manual ? 0 : 0.32 + this.r() * 0.48
         const assigned = !trip && !c.ev && this.drivers.arrive(this, c)
         if (assigned) c.wait = Math.max(c.wait, 1.4)
@@ -1758,7 +1986,7 @@ export class Simulation {
         const score = potential(l, this.lots, this.cars, this.network.edges).score
         const prev = l.growth.fill
         const before = Math.floor(capacity(l) * prev)
-        rebuild = Math.max(rebuild, develop(l, this.growthTick, score))
+        rebuild = Math.max(rebuild, develop(l, this.growthTick * this.money.pace(l), score))
         // A partially occupied house can gain a usable room before it reaches
         // 100%. Admit a waiting profile now, exactly as a later reload would.
         if (this.people.length < this.profiles.length && Math.floor(capacity(l) * l.growth.fill) > before)
@@ -1824,11 +2052,15 @@ export class Simulation {
       remaining -= dt
       this.t += dt
       this.rides.idle(this.t)
+      const before = this.minutes
       if (!this.locked) this.minutes = mod(this.minutes + dt * clockRate, 1440)
       this.supply.step(this, dt, this.roadFreight)
       this.breakfast.tick(this, dt)
+      const day = this.social.day
       this.social.tick(this)
+      if (this.minutes < before && this.social.day !== day) this.life.midnight(this)
       for (const dog of this.pets.dogs.values()) dog.tick(dt, this.minutes)
+      this.services.tick(this, dt)
       this.drivers.dispatch(this, dt, this.route)
       this.fleet.tick(this, dt, this.route)
       this.grow(dt * this.supply.service)
@@ -1845,8 +2077,12 @@ export class Simulation {
           record(p, this.minutes, field ? -2 : -1, field ? (!p.at ? 0 : 1) : p.action === '回家' ? 0 : 1)
         } else this.walk(p, dt)
       }
+      this.coupe.tick(this,dt)
       for (const c of this.cars) {
-        this.drive(c, dt)
+        if (this.coupe.blocks(c,dt)) {
+          c.speed=0
+          c.action='礼让自驾车辆'
+        } else this.drive(c, dt)
         this.drivers.sync(this, c)
         const order = c.ev?.order
         if (order?.aboard) {

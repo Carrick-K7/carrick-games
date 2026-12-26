@@ -292,11 +292,11 @@ function shore(k: Kit, r: () => number) {
 }
 import { linkZ } from './places.ts'
 import { worksGround } from './works.ts'
-export function landscape(k: Kit) {
+export function landscape(k: Kit, dynamicShore = false) {
   const r = rand(44)
   relief(k)
   northBank(k)
-  districtTerrain(k)
+  if (!dynamicShore) districtTerrain(k)
   shore(k, r)
   parkingLots(k)
   roads(k, r)

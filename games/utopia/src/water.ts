@@ -1,5 +1,5 @@
 import { banks } from './valley.ts'
-import { tideShore } from './planning.ts'
+import { districtShore } from './planning.ts'
 import { ferry } from './places.ts'
 import { worksOutline, beachOutline, mountainFoot, farmOutline } from './places.ts'
 import { cycleOutline } from './cycleArt.ts'
@@ -10,7 +10,7 @@ import { cos, sin, clamp } from './math.ts'
 export const sea = -0.87
 // Coloured shallows and breaking surf share this distance field. Rasterise only
 // narrow strips around the quays, airfield and the actual beach ellipses.
-export function coastTexture() {
+export function coastTexture(stage = 0) {
   const N = 1280,
     m = N / 1120
   const data = new Uint8Array(N * N).fill(255)
@@ -51,7 +51,7 @@ export function coastTexture() {
     east,
     airport,
     worksOutline,
-    tideShore,
+    districtShore(stage),
     cycleOutline,
     beachOutline,
     mountainFoot,

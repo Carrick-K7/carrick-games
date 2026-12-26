@@ -44,10 +44,14 @@ for (const l of forms.values()) {
             )
         }
         assert.ok(view.cam.projectionMatrix.elements.every(Number.isFinite))
-        if (f || !room(l)) assert.equal(view.people.length, 0)
+        const present = [...(w.rooms.blocks.get(l.id) ?? [])].filter(({ visit: v }) =>
+          v && !v.waiting && v.unit === j && (v.floor ?? 0) === f)
+        if (!room(l)) assert.equal(present.length, 0)
+        assert.equal(view.people.length, present.length)
         for (const person of view.people) {
           assert.ok(w.rooms.blocks.get(l.id).has(person.p))
           assert.equal(person.p.visit.unit, j)
+          assert.equal(person.p.visit.floor ?? 0, f)
           assert.ok(Math.abs(person.head.x) < 1 && Math.abs(person.head.y) < 1)
           assert.ok(
             view.pick((person.head.x + 1) * 0.5 * width, (1 - person.head.y) * 0.5 * height, width, height),

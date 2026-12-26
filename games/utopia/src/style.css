@@ -1,5 +1,8 @@
 @import './planningPanel.css';
 @import './trafficPanel.css';
+@import './lifePanel.css';
+@import './economyPanel.css';
+@import './eraPanel.css';
 
 * {
   box-sizing: border-box;

@@ -8,14 +8,14 @@ import { design } from './designs.ts'
 import { shops } from './shops.ts'
 import { labels, Kit, cream, ink, iron, paper, glass, gold, sign } from './kit.ts'
 import { pi, cos, sin, rand, type Point } from './math.ts'
-import { built, type Lot } from './city.ts'
+import { built, civic, type Lot } from './city.ts'
 const walnut = 0x965738,
   maple = 0xdcaa6d,
   pine = 0x276460,
   jade = 0x43867d,
   brick = 0xb75843
 export const room = (l: Lot) =>
-  built(l) && (l.kind === 'shop' || l.kind === 'library' || l.kind === 'clinic' || dwelling(l))
+  built(l) && (civic(l.kind) || l.kind === 'shop' || l.kind === 'library' || l.kind === 'clinic' || dwelling(l))
 export const depth = (l: Lot) => (l.kind === 'library' ? 5.8 : dwelling(l) ? unit(l).front : 2.18)
 export function local(l: Lot, p: Point) {
   const a = lotAngle(l),
@@ -57,6 +57,8 @@ export function walkable(l: Lot, x: number, z: number, index?: number, upstairs 
     if (z < -4.76 || (Math.abs(x) > 5.82 && z < 3.25)) return false
     if (z < 1.61 && Math.abs(Math.abs(x) - 2.87) < 0.65) return false
   } else if ((z < -0.42 && x < 1.06) || z < -1.31) return false
+  if (l.kind === 'hospital' && x>2.32 && z<.22) return false
+  if (l.kind === 'fire' && x>1.83 && z< -1.2) return false
   const tz = d - 0.83
   for (const t of tables(lib)) if (Math.abs(t - x) < 0.675 && z > tz - 1.02) return false
   return true

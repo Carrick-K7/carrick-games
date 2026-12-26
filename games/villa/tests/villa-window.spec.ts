@@ -1,13 +1,13 @@
 import { villaRegression } from './villaBrowserCases';
 import { test, expect, type Page } from '@playwright/test';
 import { waitForPointerLock } from '../../../tests/support/gameplay';
-import { installVillaSwitchTarget, leaveVillaByKeyboard, VILLA_SWITCH_ID } from './villaBrowserHost';
+import { installVillaSwitchTarget, leaveVillaByKeyboard, VILLA_SWITCH_ID, VILLA_COLD_BOOT_MS } from './villaBrowserHost';
 
 const CANVAS = '#gameCanvas';
 async function startVilla(page: Page, releaseCursor = true) {
   await page.goto('/villa/');
   const canvas = page.locator(CANVAS);
-  await expect(canvas).toHaveAttribute('data-villa-renderer', 'webgl', { timeout: 45_000 });
+  await expect(canvas).toHaveAttribute('data-villa-renderer', 'webgl', { timeout: VILLA_COLD_BOOT_MS });
   await expect(canvas).toHaveAttribute('data-game-running', 'true');
   // Entering plays immediately; the first canvas click grants mouse capture.
   await canvas.click();
@@ -52,7 +52,7 @@ function captureErrors(page: Page) {
 
 test.describe('Villa’s direct help and browser-owned game window', () => {
   test.use({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
-  test.setTimeout(90_000);
+  test.setTimeout(180_000);
 
   villaRegression('help restores captured play only on trusted close and leaves fullscreen to the browser', async ({ page }, testInfo) => {
     await page.addInitScript(() => {

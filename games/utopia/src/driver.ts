@@ -30,9 +30,9 @@ const bus = (c: Car) => c.kind === 2 || c.kind === 11 || c.kind === 13
 const truck = (c: Car) => c.kind === 3 || c.kind === 10
 const service = (c: Car) => bus(c) || truck(c) || c.kind === 1
 const eastResident = (p: Person) =>
-  p.home && p.home.x > 117 && p.home.x < 121 && p.home.z > -68 && p.home.z < -63
+  p.age >= 18 && p.home && p.home.x > 117 && p.home.x < 121 && p.home.z > -68 && p.home.z < -63
 const shift = (m: number) => Math.floor(((m + 1080) % 1440) / 480)
-const privateRide = (c: Car) => !c.ev && !service(c)
+const privateRide = (c: Car) => !c.ev && !c.response && !service(c)
 const wet = (w: Simulation) => w.weather === 2 || w.weather === 3
 const stopName = (n: Node) => {
   const g = garages.find((g) => g.from === n)
@@ -171,6 +171,7 @@ export class Drivers {
     this.owners.clear()
     const available = w.people.filter(
       (p) =>
+        p.age >= 18 &&
         p.home &&
         p.work &&
         !p.gate &&
@@ -221,6 +222,7 @@ export class Drivers {
     const r = this.book[c.id]
     if (c.ev) return '无人驾驶'
     if (c.delivery) return '温室配送'
+    if (c.response) return { health: '医疗急救', fire: '消防救援', police: '治安巡逻' }[c.response]
     if (bus(c)) return c.shuttle ? '空港快线 A1' : badges[lineId(c)]
     if (truck(c)) return '园区货运'
     if (c.kind === 1) return '巡游出租'
@@ -294,6 +296,7 @@ export class Drivers {
     for (const p of w.people) {
       const family = this.owners.get(p.id)
       if (
+        p.age < 18 ||
         p.walkInstead ||
         p === w.trip.owner ||
         p === w.breakfast.guest ||
@@ -392,17 +395,19 @@ export class Drivers {
     c.goal = nodes[r.stops[r.stop]]
     c.dest = stopName(c.goal)
   }
-  cancel(w: Simulation) {
+  cancel(w: Simulation, moving?: ReadonlySet<Person>) {
     for (const c of w.cars) {
       const r = this.book[c.id],
         o = r?.order
-      if (!o) continue
+      if (!o || (moving && !moving.has(o.p))) continue
       r.order = undefined
       c.onboard = undefined
       this.resumeLine(c)
       const p = o.p
       p.cab = undefined
-      if (o.aboard) w.startDay(p)
+      if (moving) {
+        if (!r.stops) c.dest = stopName(c.goal)
+      } else if (o.aboard) w.startDay(p)
       else p.action = p.purpose || '步行'
     }
   }
@@ -629,7 +634,7 @@ export class Drivers {
       const id = rows[c.id].home,
         r = this.book[c.id]
       const p = index(id, w.profiles.length) ? w.profiles[id] : undefined
-      r.owner = p?.home && p.farm === undefined && !this.owners.has(p.id) ? p : undefined
+      r.owner = p?.home && p.age >= 18 && p.farm === undefined && !this.owners.has(p.id) ? p : undefined
       if (r.owner) this.owners.set(r.owner.id, c)
       if (numeric(rows[c.id].entr, 0, 1440)) r.arrival = rows[c.id].entr
       if (numeric(rows[c.id].off, 0, 1440)) r.departure = rows[c.id].off
@@ -703,6 +708,7 @@ export class Drivers {
       if (
         !goal ||
         !p?.home ||
+        p.age < 18 ||
         p.cab ||
         p.farm !== undefined ||
         p === w.trip.owner ||

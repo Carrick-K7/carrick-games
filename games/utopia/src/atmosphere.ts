@@ -1,4 +1,5 @@
 import { fleetCount, citizens, carLength } from './fleet.ts'
+import { stature } from './childhood.ts'
 import * as T from 'three'
 import { Display } from './renderer.ts'
 import { Kit } from './kit.ts'
@@ -55,18 +56,15 @@ export function atmosphere(d: Display, source: Kit) {
   }
   const lamps = [pool(false), pool(true)],
     head = pool(false, true)
-  const poolGeo = g.clone()
-  poolGeo.setAttribute(
-    'lamp',
-    new T.InstancedBufferAttribute(new Float32Array(3 * (citizens + fleetCount + 8)), 3),
-  )
-  poolGeo.setAttribute(
-    'scaleYaw',
-    new T.InstancedBufferAttribute(new Float32Array(3 * (citizens + fleetCount + 8)), 3),
-  )
-  poolGeo.instanceCount = 0
+  function shadows(count: number) {
+    const geo = g.clone()
+    for (const key of ['lamp', 'scaleYaw'])
+      geo.setAttribute(key, new T.InstancedBufferAttribute(new Float32Array(3 * count), 3))
+    geo.instanceCount = 0
+    return geo
+  }
   const blobs = new T.Mesh(
-    poolGeo,
+    shadows(citizens + fleetCount + 8),
     new T.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -119,6 +117,16 @@ export function atmosphere(d: Display, source: Kit) {
   d.weather.add(downpour)
   return (w: Simulation) => {
     let index = 0
+    // A growing family may add several actors at a time. Replace the
+    // geometry on expansion to renew Three's cached instancing limit too.
+    const needed = w.cars.length + w.people.length
+    const capacity = blobs.geometry.getAttribute('lamp').count
+    if (needed > capacity) {
+      const old = blobs.geometry
+      blobs.geometry = shadows(Math.max(needed, 2 * capacity))
+      old.dispose()
+    }
+    const poolGeo = blobs.geometry
     const posn = poolGeo.getAttribute('lamp'),
       size = poolGeo.getAttribute('scaleYaw')
     for (const a of w.cars) {
@@ -128,7 +136,8 @@ export function atmosphere(d: Display, source: Kit) {
     for (const p of w.people) {
       if (p.hidden) continue
       posn.setXYZ(index, p.x + p.ox, p.y + 0.035, p.z + p.oz)
-      size.setXYZ(index++, 0.44, 0.43, 0)
+      const scale = stature(p.age)
+      size.setXYZ(index++, 0.44 * scale, 0.43 * scale, 0)
     }
     poolGeo.instanceCount = index
     posn.needsUpdate = true

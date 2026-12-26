@@ -76,16 +76,18 @@ export class Distribution {
       }
     }
   }
-  cancel(w: Simulation) {
+  cancel(w: Simulation, moving?: ReadonlySet<Person>) {
     for (const c of this.cabs) {
       const o = c.ev!.order
-      if (!o) continue
+      if (!o || (moving && !moving.has(o.p))) continue
       this.release(w, c)
-      if (o.aboard) w.startDay(o.p)
+      if (moving) c.dest = '空车候单'
+      else if (o.aboard) w.startDay(o.p)
     }
   }
   eligible(w: Simulation, p: Person) {
     if (
+      p.age < 18 ||
       !p.home ||
       p.visit ||
       p.gate ||

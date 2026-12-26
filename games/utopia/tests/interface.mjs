@@ -72,6 +72,7 @@ Object.assign(g, {
   report: '',
   display: {
     resize() {},
+    setShore(stage) { assert([0, 1, 2].includes(stage)) },
     dirty: true,
     triangles: 0,
     level: 2,
@@ -294,7 +295,18 @@ btn('gear')
 btn('view-7')
 btn('home')
 btn('data')
+// Crossing a doorway or boarding a cab can leave an indoor person with
+// a nonzero speed. The nearest moving actor need not be camera-visible.
+const indoorTarget = g.world.people.find(p=>p.hidden)
+assert.ok(indoorTarget)
+const indoorSpeed = indoorTarget.speed
+indoorTarget.speed = 1.5
+Object.assign(c.now,{x:indoorTarget.x,z:indoorTarget.z})
 btn('trace-person')
+indoorTarget.speed = indoorSpeed
+assert.notEqual(c.following, indoorTarget)
+assert.equal(c.following.type, 'person')
+assert(!c.following.hidden)
 assert.ok(document.getElementById('lives').textContent.includes(' · '))
 const resident = c.following
 g.world.weather = 0

@@ -58,7 +58,7 @@ export class AirportTrip {
   start(w: Simulation) {
     if (this.owner) return ''
     const p = w.people.find(
-      (p) => p.home && p.home.x > 117 && p.home.x < 121 && p.home.z > -68 && p.home.z < -63,
+      (p) => p.age >= 18 && p.home && p.home.x > 117 && p.home.x < 121 && p.home.z > -68 && p.home.z < -63,
     )
     if (!p?.home) return '东麓联排住宅暂时没有住户'
     if (p.cab || p.ride) return '住户正在乘车，请在到站后再出发'
@@ -149,7 +149,7 @@ export class AirportTrip {
   restore(w: Simulation, a?: Away, traffic = false) {
     if (!a) return
     const p = w.people.find((p) => p.id === a.id)
-    if (!p?.home || p.cab) return
+    if (!p?.home || p.age < 18 || p.cab) return
     const saved = traffic
       ? w.cars.find(
           (c) =>
