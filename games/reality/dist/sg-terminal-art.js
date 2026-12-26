@@ -1,9 +1,10 @@
 import {terminals} from './sg-terminals.js'
 import {batokFinger,batokHall} from './sg-bukit-batok-art.js'
+import {tampinesHall,concourseHall} from './sg-tampines-art.js'
 import {sengkangHall} from './sg-sengkang-art.js'
 import {bedokHall} from './sg-bedok-art.js'
 import {cell,db,inside} from './sg-net.js'
-import {plane,local,box,pole,wall,WHITE,PI} from './geo.js'
+import {face,plane,local,box,pole,wall,WHITE,PI} from './geo.js'
 import {rect,txt,mats} from './paint.js'
 import {surface,LIT} from './render.js'
 const signs=new Map()
@@ -47,6 +48,16 @@ export function prepareTerminals(){
 function trail(seg,wide){
  const {x,z,h,length:l}=seg
  local(x,0,z,h,()=>{
+  if(seg.street)return
+  if(seg.ramp){
+   const [y,Y]=seg.ramp
+   const ribbon=(a,b,d,color,tex=0)=>face([a,Y+d,-l],[b,Y+d,-l],[b,y+d,0],[a,y+d,0],color,tex,1,2,l/1.5)
+   ribbon(-1.38,1.38,.001,0xe0dfce,mats.pave)
+   ribbon(-.17,.17,.012,line)
+   for(const u of [-.1,0,.1])ribbon(u-.014,u+.014,.015,0xe0a521)
+   plane(0,y+.016,0,1.48,.38,line)
+   return
+  }
   if(wide)plane(0,.123,-l/2,2.76,l+.19,0xe0dfce,mats.pave,2,l/1.5)
   plane(0,.162,-l/2,.34,l+.05,line)
   for(const u of [-.1,0,.1])plane(u,.165,-l/2,.028,l,0xe0a521)
@@ -404,6 +415,8 @@ export function terminalTile(o){
    })
   }
   if(t.id==='43009'&&k===cell(t.face.x,t.face.z))batokHall(t,signs,sign)
+  if(t.id==='75009'&&k===cell(t.face.x,t.face.z))tampinesHall(t,signs,sign)
+  if(t.id==='75019'&&k===cell(t.entry.x,t.entry.z))concourseHall(t,signs,sign)
   if(t.id==='67009'&&k===cell(t.face.x,t.face.z))sengkangHall(t,signs,sign)
   if(t.id==='84009'&&k===cell(t.face.x,t.face.z))bedokHall(t,signs,sign)
   if(t.id==='52009'&&k===cell(t.face.x,t.face.z))toaPayoh(t)

@@ -197,3 +197,80 @@ test('Sengkang B4 continues on 83 and A2 terminates on 83T by the LRT', async ({
   expect((await state(page)).foot).toMatchObject({ x: entry.x, z: entry.z, y: entry.y });
   expect(errors).toEqual([]);
 });
+
+test('Tampines pins both entrances, offers the two loop directions and links 39 to Concourse', async ({ page }) => {
+  test.setTimeout(210000);
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await enter(page, '&place=75009&map=places');
+  const first = (await state(page)).foot;
+  expect(first.x).toBeCloseTo(13764.14, 2);
+  expect(first.z).toBeCloseTo(-538.56, 2);
+  const search = page.locator('#search');
+  const rows = page.locator('#rows');
+  const pin = page.locator('#pin');
+  const map = page.locator('#map');
+  const pick = async (query: string, id: string) => {
+    await page.locator('[data-tab="stops"]').click();
+    await search.fill(query);
+    const choice = rows.locator('.row').filter({ hasText: id });
+    await expect(choice).toHaveCount(1);
+    await choice.locator('button').first().click();
+    await expect(pin).toContainText(id);
+  };
+  // Use the real map hit targets, not just the search action. Each
+  // interchange has its own bounds and therefore a different zoom.
+  const clickPin = async (span: number, X: number, Z: number) => {
+    const size = await map.evaluate(el => [el.clientWidth, el.clientHeight]);
+    const scale = Math.min(size[0], size[1] * 1.36) / span;
+    await map.click({ position: { x: size[0] / 2 + X * scale, y: size[1] / 2 + Z * scale } });
+  };
+  await page.locator('[data-tab="stops"]').click();
+  await search.fill('淡滨尼北巴士转换站');
+  await expect(rows.locator('.row').filter({ hasText: '74009' })).toContainText('Tampines Nth Int');
+  await pick('淡滨尼巴士转换站', '75009');
+  await clickPin(324.8, 7.685, 18.205);
+  await expect(pin).toContainText('淡滨尼巴士转换站 · B8');
+  await clickPin(324.8, 44.295, -55.374);
+  await expect(pin).toContainText('75009 · 淡滨尼巴士转换站 · 淡滨尼地铁站 D 出口');
+  await pin.getByRole('button', { name: '经停线路' }).click();
+  const services = rows.locator('.row');
+  const loops = services.filter({ hasText: /^29[13]/ });
+  await expect(loops).toHaveCount(4);
+  for (const title of ['291B9 · 西环', '291B8 · 东环', '293B4 · 西环', '293B3 · 东环']) {
+    await expect(loops.filter({ hasText: title })).toHaveCount(1);
+  }
+  await expect(services.filter({ hasText: /^39B/ })).toHaveCount(0);
+  await rows.getByRole('button', { name: /查看 75019/ }).click();
+  await clickPin(256.65, 1.575, -6.697);
+  await expect(pin).toContainText('淡滨尼广场巴士转换站 · B1');
+  await clickPin(256.65, -14.931, 37.065);
+  await expect(pin).toContainText('75019 · 淡滨尼广场巴士转换站 · 淡滨尼广场转换站西入口');
+  await expect(services).toHaveCount(1);
+  await expect(services).toContainText('39B1');
+  await pin.getByRole('button', { name: '步行路线' }).click();
+  await expect(pin).toContainText('步行 657 m · 75009 ↔ 75019');
+  await pin.getByRole('button', { name: '结束导航' }).click();
+  await pin.getByRole('button', { name: '前往', exact: true }).click();
+  const west = (await state(page)).foot;
+  expect(west.x).toBeCloseTo(13521.66, 1);
+  expect(west.z).toBeCloseTo(-772.68, 1);
+  await page.keyboard.press('m');
+  await pick('75019', '75019');
+  await pin.getByRole('button', { name: '经停线路' }).click();
+  await services.getByRole('button', { name: '候车' }).click();
+  expect((await state(page)).foot.waiting).toBe('75019/B1');
+  await page.keyboard.press('f');
+  await expect(rows.locator('.row em')).toHaveText('39');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('m');
+  await pick('75009', '75009');
+  await pin.getByRole('button', { name: '经停线路' }).click();
+  await loops.filter({ hasText: '291B8 · 东环' }).getByRole('button', { name: '候车' }).click();
+  expect((await state(page)).foot.waiting).toBe('75009/B8');
+  await page.keyboard.press('f');
+  await services.filter({ hasText: '291B8 · 东环' }).locator('em').click();
+  await page.locator('.routeAct button').filter({ hasText: '搭乘' }).click();
+  expect((await state(page)).b).toMatchObject({ no: '291', index: 13, stopId: '75009', auto: true });
+  expect(errors).toEqual([]);
+});

@@ -93,7 +93,9 @@ export function checkInterchange(id,total,flagged,expected){
   }
  }
  const visits=shifted.map(c=>[c.no,c.dir,c.original])
- assert.deepEqual(visits,audit.remaining.find(r=>r.id===id).visits)
+ const original=audit.remaining.find(r=>r.id===id)
+ if(flagged)assert.deepEqual(visits,original.visits)
+ else assert.equal(original,undefined)
  assert.equal(visits.length,flagged)
  const pairs=report.drives.reduce((n,r)=>n+r.neighbours.pairs,0)
  const margin=Math.min(...report.drives.flatMap(r=>Object.values(r.neighbours.nearest).map(a=>a[0])))

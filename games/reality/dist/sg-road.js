@@ -506,6 +506,7 @@ export function roadStrip(s,detail,signs,tree,overlaps){
      const X=xx-u*.09-v*d,Z=zz-v*.09+u*d
      return overlaps(-1,X,0,Z,.38,3.2)||coachPath(X,Z,1.32)||inBlock(X,Z)
     }))continue
+    if(terminalCrossing(xx,zz,1.92))continue
     pole(xx,1.52,zz,.052,3.04,steel,6,1)
     signs.push({x:xx-u*.09,z:zz-v*.09,y:2.88,h:H,name:compact(db.names[cross[4]])})
     break mount

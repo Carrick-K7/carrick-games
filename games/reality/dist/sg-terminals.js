@@ -7,9 +7,10 @@ import {jurongEast} from './sg-jurong-east.js'
 import {toa} from './sg-toa-payoh.js'
 import {batok} from './sg-bukit-batok.js'
 import {bedok} from './sg-bedok.js'
+import {tampines,tampinesConcourse} from './sg-tampines.js'
 import {sengkang} from './sg-sengkang.js'
 
-export const terminals=[woodTemp,kent,michaels,bishan,jurongEast,toa,bedok,batok,sengkang]
+export const terminals=[woodTemp,kent,michaels,bishan,jurongEast,toa,bedok,batok,sengkang,tampines,tampinesConcourse]
 const byId=new Map(terminals.map(t=>[t.id,t]))
 export const terminal=id=>byId.get(id)
 const halls=new Map(terminals.flatMap(t=>t.halls.map(i=>[i,t])))
@@ -33,11 +34,15 @@ export function terminalFrontage(b,edge){
 // A driveway signal belongs to the side road even when the nearest
 // major road is the divided carriageway crossing it. Keep both heads.
 const signalKey=(x,z)=>Math.round(x*10)+Math.round(z*10)*1e6
-const heads=new Map()
+const heads=new Map(),setbacks=new Map()
 for(const t of terminals)for(const [x,z,...head] of t.lights||[]){
  const k=signalKey(x,z)
  if(!heads.has(k))heads.set(k,[])
  heads.get(k).push(head)
+ if(t.stopBack)setbacks.set(k,t.stopBack)
+}
+export function terminalStopOffset(x,z){
+ return setbacks.get(signalKey(x,z))||0
 }
 export function terminalSignal(x,z){
  return heads.get(signalKey(x,z))||[]
@@ -84,9 +89,9 @@ export function terminalLink(link,links,no,dir,from,to,index,last){
  if(b&&(index===last||b.through))handle(b,to,true)
  return link
 }
-export function terminalCrossing(x,z){
+export function terminalCrossing(x,z,clearance=.68){
  for(const t of terminals)if(t.close(x,z)&&(
-  t.lines.some(path=>nearLine(path,x,z,.68))||
+  t.lines.some(path=>nearLine(path,x,z,clearance))||
   t.stands.some(s=>{
    const [u,v]=s.uv(x,z)
    return u>=-1&&u<=5.9&&v>=1.74&&v<=(s.outerEdge??4.56)||nearLine(s.apron,x,z,.68)

@@ -92,7 +92,7 @@ function design(g,v,mini,trip,position){
   }
   if(v.s>.38&&!mini)for(const o of near){
    for(const [x,z,n,street,id]of o.t){
-    const stop=kerb(id)?.wait||{x,z}
+    const stop=terminal(id)?.entry||kerb(id)?.wait||{x,z}
     const [u,t]=toPixels(v,stop.x,stop.z);dot(g,u,t,3,'#80cefe');hits.push([u,t,{...stop,name:n,street,id}])
    }
   }
@@ -138,9 +138,10 @@ function design(g,v,mini,trip,position){
     g.beginPath();line(g,path.flat(),v);g.stroke()
    }
    g.restore();dot(g,a,b,4,'#ffe296');label(a,b+16,t.entry.name,'#ffe296',12)
-   hits.push([a,b,t.entry])
+   hits.push([a,b,{...t.entry,id:t.id}])
    for(const s of t.stands){
-    const [x,y]=toPixels(v,s.wait.x,s.wait.z),color=s.arrival?'#ffaa87':'#71efd1'
+    const p=s.arrival?s.exit:s.wait
+    const [x,y]=toPixels(v,p.x,p.z),color=s.arrival?'#ffaa87':'#71efd1'
     dot(g,x,y,4,color);label(x,y-13,s.label,color,12)
     hits.push([x,y,{...worldStop(t.id),stand:s,berth:s.label}])
    }
@@ -312,8 +313,8 @@ function makeGuide(t,mode){
 function locate(t,zoom=true){
  if(kerb(t.id))t={...t,...kerb(t.id).wait}
  const site=terminal(t.id)
- if(t.stand)t={...t,...t.stand.wait,name:site.title+' · '+t.stand.label}
- else if(site)t={...t,x:site.entry.x,z:site.entry.z,name:site.title+' · '+site.entry.name}
+ if(t.stand)t={...t,...(t.alight||t.stand.arrival?t.stand.exit:t.stand.wait),name:site.title+' · '+t.stand.label}
+ else if(site)t={...t,x:site.entry.x,z:site.entry.z,name:(site.transfer?t.id+' · ':'')+site.title+' · '+site.entry.name}
  else if(t.berth)t={...t,...(t.gate!=null?boardingPoint(t.gate):{x:t.bay.x,z:t.bay.z}),name:t.name+' · '+t.berth}
  pending++
  pin=t
@@ -389,7 +390,7 @@ export function standChooser(s){
   const b=busTrip(line),stop=b.list[i]
   if(stop.stand!==s&&!s.arrival||!stop.stand||stop.alight)continue
   const row=text('div','','row'),action=button('',()=>routeDetails(b,i))
-  action.append(text('em',b.no),text('span',stop.stand.label+' · '+b.title))
+  action.append(text('em',b.no),text('span',stop.stand.label+' · '+(t.direction?.(b.no,i)||'')+b.title))
   stationBoard(action,line,i)
   row.append(action,button('候车',()=>go(stop),'loc'));rows.append(row)
  }
@@ -405,6 +406,14 @@ function stationBoard(action,line,i){
 }
 function atStation(t){
  rows.replaceChildren(button('‹ 返回',renderList),text('div',t.name+' · '+t.id,'note'))
+ const site=terminal(t.id)
+ if(site?.transfer){
+  const other=terminal(site.transfer)
+  const target=worldStop(site.transfer)
+  rows.append(text('div',site.note,'note'),button('查看 '+other.id+' '+other.title,()=>{
+   locate(target);atStation(target)
+  },'routePick'))
+ }
  if(depot(t.id))rows.append(text('div','车场内不办理上下客，请按线路前往首个载客站。','note'))
  if(cargoStop(t.id))rows.append(text('div',visitorsLimit,'note'))
  const k=kerb(t.id)
@@ -421,7 +430,7 @@ function atStation(t){
   if(terminal(t.id)){
    const b=busTrip(line),s=b.list[i].stand
    if(s){
-    act.append(text('em',line[0]),text('span',s.label+' · '+(b.list[i].alight?'下客区':line[2])))
+    act.append(text('em',line[0]),text('span',s.label+' · '+(b.list[i].alight?'下客区':(site.direction?.(b.no,i)||'')+line[2])))
     if(!b.list[i].alight)stationBoard(act,line,i)
     r.append(act,button(b.list[i].alight?'前往':'候车',()=>go(b.list[i]),'loc'));rows.append(r)
     continue
@@ -710,7 +719,9 @@ export function setupMap(api){
  const rank=l=>priority.includes(l.line[0])?priority.indexOf(l.line[0]):99
  lines.sort((a,b)=>rank(a)-rank(b))
  const stops=Object.keys(db.stops).map(id=>{
-  const s=worldStop(id);return index({...s,...kerb(id)?.wait,sub:(depot(id)?'仅调度 · 参看线路上车点 · ':id==='07551'?'福禄寿大厦 · ':id==='27211'?'李伟南图书馆 · NTU · ':'')+s.street+' · '+id+'　'+[...stopCounts.get(id)||[]].join(' / ')})
+  const s=worldStop(id)
+  const local=terminal(id)?.title||(id==='74009'?'淡滨尼北巴士转换站':'')
+  return index({...s,...kerb(id)?.wait,sub:(local?local+' · ':'')+(depot(id)?'仅调度 · 参看线路上车点 · ':id==='07551'?'福禄寿大厦 · ':id==='27211'?'李伟南图书馆 · NTU · ':'')+s.street+' · '+id+'　'+[...stopCounts.get(id)||[]].join(' / ')})
  })
  const poi=db.places.map(([name,zh,cat,x,z])=>index({name,zh,x,z,sub:(zh?name+' · ':'')+cat.replaceAll('_',' ')}))
  for(let [code,name,zh,x,z]of stations)poi.unshift(index({name:code+' · '+name,zh,x,z,sub:code+'  '+name+'  '+zh+'站'}))

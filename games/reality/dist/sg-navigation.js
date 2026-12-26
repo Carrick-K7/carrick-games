@@ -4,6 +4,7 @@ import {db,nearby,distTo,drivingDeck,dry,inBlock,walkwayAt,track,onTrack,junctio
 import {arcPath,arcXZ,arcWalk,arcBarrier,arcGrade} from './sg-arc.js'
 import {footBlock} from './sg-boon.js'
 import {stopObstacle,diversionWalks} from './sg-kerbs.js'
+import {tampinesWalks} from './sg-tampines.js'
 import {hallWalks} from './sg-ntu-walk.js'
 import {cargoZone} from './sg-airline.js'
 import {carLanding} from './sg-landing.js'
@@ -16,7 +17,7 @@ const between=(v,a,b)=>max(a,min(b,v))
 export const metres=d=>d>=1000?(d/1000).toFixed(1)+' km':Math.max(1,round(d))+' m'
 const knownPaths=[
  {path:arcPath.map(([u,v])=>arcXZ(u,v)),label:'The Arc'},
- ...hallWalks,...diversionWalks
+ ...hallWalks,...diversionWalks,...tampinesWalks
 ].map(w=>({...w,seg:track(w.path.flat())}))
 function ground(p){
  if(p.elev!=null)return p.elev
@@ -48,6 +49,7 @@ function pathResult(path,extra={}){
 function localPath(from,to){
  for(const w of knownPaths){
   if(w.x!=null&&(distTo(from,w)>w.metres+6||distTo(to,w)>w.metres+6))continue
+  if(w.street&&(abs(ground(from))>.36||abs(ground(to))>.36))continue
   const a=onTrack(w.seg,from)
   if(!a||a.dist>2.5)continue
   const b=onTrack(w.seg,to)

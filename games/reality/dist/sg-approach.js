@@ -3,6 +3,7 @@
 import {nearby,point,busHeight} from './sg-net.js'
 import {coachGap,signalPhase} from './sg-flow.js'
 import {signalGroup} from './sg-signals.js'
+import {terminalStopOffset} from './sg-terminals.js'
 const {abs,min,max,cos,sin,sqrt,atan2}=Math
 const signals=new WeakMap(),committed=new WeakMap()
 export function stopLines(b){
@@ -43,6 +44,10 @@ export function stopLines(b){
  // Multiple nodes on the effective stop line and the far crossing of a
  // junction should latch a single decision before entering the junction.
  const result=lines.filter((p,i)=>!i||p.d-lines[i-1].d>36)
+ for(const q of result){
+  const back=terminalStopOffset(q.x,q.z)
+  if(back)q.back=max(q.back||0,back)
+ }
  signals.set(b.seg,result)
  return result
 }
