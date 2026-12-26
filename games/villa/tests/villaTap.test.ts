@@ -1,16 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import { villaTap } from '../src/villaTap';
 
-function control(){
+function control(scrollable=false){
   const run=vi.fn(),outside={},label={};
   const button=Object.assign(new EventTarget(),{
     disabled:false,contains:(n:unknown)=>n===label,
     ownerDocument:{elementFromPoint:(x:number)=>x<44?label:outside},
   });
-  villaTap(button as unknown as HTMLButtonElement,run);
+  villaTap(button as unknown as HTMLButtonElement,run,scrollable);
   const send=(type:string,active:number[],changed=1,x=22)=>{
     const e=Object.assign(new Event(type,{cancelable:true}),{
-      touches:active.map(identifier=>({identifier})),changedTouches:[{identifier:changed,clientX:x,clientY:22}]
+      touches:active.map(identifier=>({identifier,clientX:22,clientY:22})),changedTouches:[{identifier:changed,clientX:x,clientY:22}]
     });
     button.dispatchEvent(e);return e;
   };
@@ -24,6 +24,14 @@ describe('Release after a touch drag',()=>{
     expect(run).not.toHaveBeenCalled();
     expect(send('touchend',[]).defaultPrevented).toBe(true);
     send('touchend',[]);
+    expect(run).toHaveBeenCalledOnce();
+  });
+  it('lets the collection tray scroll without committing a long drag inside a button',()=>{
+    const {send,run}=control(true);
+    expect(send('touchstart',[1]).defaultPrevented).toBe(false);
+    expect(send('touchend',[],1,40).defaultPrevented).toBe(true);
+    expect(run).not.toHaveBeenCalled();
+    send('touchstart',[1]);send('touchend',[],1,24);
     expect(run).toHaveBeenCalledOnce();
   });
   it('discards a cancelled touch, a second finger, a mismatched end and a release outside',()=>{

@@ -33,6 +33,7 @@ export interface VillaTerminalActions extends VillaCarNavigationActions {
   curtain?(id: 'living' | 'master' | 'guest'): void;
   restoreBays?(): void;
   arrange?():void;
+  garage?():void;
   time(value: VillaTimeOfDay): void;
   clockMode(mode: VillaClockMode): void;
   clockMinute(minute: number): void;
@@ -220,6 +221,11 @@ div[data-villa-terminal] .vt-car-routes [aria-current=true]{background:var(--vt-
   }
   const cleaner = document.createElement('p'); cleaner.className='vt-note'; cleaner.dataset.villaCleanerStatus=''; homePage.append(cleaner);
   const vehiclesPage = sections.get('vehicles')!;
+  if(actions.garage){
+    const club=document.createElement('div');club.className='vt-row';club.style.marginBottom='12px';vehiclesPage.append(club);
+    text('span','Finishes, doors and timed laps','选配、开合与赛道计时',club);
+    button('Collection · Y','收藏车库 · Y',club,actions.garage).dataset.villaGarage='';
+  }
   const carNavigation = createVillaCarNavigationPanel(vehiclesPage, tabButtons.get('vehicles')!, actions, () => !root.hidden && tab === 'vehicles' && !!current);
   const vehicleList = document.createElement('div'); vehicleList.className = 'vt-weather'; vehiclesPage.append(vehicleList);
   const vehicleRows = new Map<string, { state: HTMLElement; action: HTMLButtonElement }>();

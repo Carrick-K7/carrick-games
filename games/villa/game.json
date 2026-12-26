@@ -345,6 +345,11 @@
             "keys": ["G"],
             "action": "Choose a route in any of the five cars. Press again during a trip to take over.",
             "actionZh": "五辆汽车均可打开车载导航，自动驾驶中再按一次可接管"
+          },
+          {
+            "keys": ["Y"],
+            "action": "Open the collection. Preview paint, wheels and cabin trim, operate the panels or stage a timed lap.",
+            "actionZh": "收藏车库可试装车漆、轮毂与内饰，控制开合或前往赛道起线。"
           }
         ],
         "touch": [
@@ -367,6 +372,11 @@
             "icon": "tap",
             "action": "Tap Navigate and choose a destination. Tap Take over, steer or brake to resume manual driving.",
             "actionZh": "点导航选目的地。想自己开时，点接管、推驾驶杆或踩刹车。"
+          },
+          {
+            "icon": "tap",
+            "action": "Open Vehicles in home controls, then Collection. Drag to look around. Save each car before switching.",
+            "actionZh": "从住宅控制的车辆页打开收藏车库，拖动看车。换车前请先保存选配。"
           }
         ],
         "notes": [
@@ -374,6 +384,11 @@
             "audience": "all",
             "text": "The ZXMOTO 820RR is beside the pet lawn outside the front door. After stopping, release S and press it again to walk the bike back. Rally practice has no reverse. Come to a stop before getting out.",
             "textZh": "张雪 820RR 停在主宅门外的宠物草坪旁。刹停后松开 S 再按，可用脚向后推车。拉力模拟器没有倒挡。停稳后才能下车。"
+          },
+          {
+            "text": "Stop in the driver’s seat and open Collection, then Laps, or drive to either track. Cross the line forwards. A valid lap passes both sector lines on the road and saves your best ghost for this vehicle.",
+            "textZh": "驾驶时停稳，在收藏车库选赛道，也可直接驶入。正向越过起线开始计时，沿赛道依次通过两条分段线。最佳圈按车型保存，可显示幽灵车。",
+            "audience": "all"
           },
           {
             "text": "Car navigation offers an estate loop, the private apron and your own garage bay. The car slows for bends, waits for a clear lane and stops on arrival. Use Home controls → Vehicles to change destination. One-key parking remains separate and also works from outside the car.",

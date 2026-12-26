@@ -1,3 +1,4 @@
+import type { VillaRide } from './villaSuspension.js';
 import { Euler, Quaternion, Vector3 } from 'three';
 import { villaTerrainOrientation } from './villaEstateLayout.js';
 import type { VillaDrivingPose } from './villaDriving.js';
@@ -22,10 +23,18 @@ export function villaRoadGear(speed:number, handbrake=false):'D'|'R'|'P' {
 const angles=new Euler(0,0,0,'YXZ'),chassis=new Quaternion(),head=new Quaternion(),eye=new Vector3();
 /** Free look is relative to the chassis, including on banked roads. In particular eyeHeight cannot be added
  * to world Y: it would put the driver's head on the downhill side of the seat, behind a different spoke. */
-export function villaRoadView(id:VillaRoadVehicle, pose:VillaDrivingPose, yaw:number, pitch:number) {
+export function villaRoadView(id:VillaRoadVehicle, pose:VillaDrivingPose, yaw:number, pitch:number,ride?:VillaRide) {
   const s=VILLA_ROAD_SIGHT[id], road=villaTerrainOrientation(pose.x,pose.z,pose.yaw);
   chassis.setFromEuler(angles.set(road.pitch,pose.yaw,road.roll,'YXZ'));
-  eye.set(s.x,s.y,s.z).applyQuaternion(chassis);
+  eye.set(s.x,s.y,s.z);
+  if(ride){
+    // The seat is rigidly mounted to the sprung cabin. Head stabilization
+    // damps body motion without rolling the horizon over a bank twice.
+    eye.applyEuler(angles.set(ride.pitch.angle,0,ride.roll.angle,'YXZ'));
+    eye.y+=ride.heave.angle;
+  }
+  eye.applyQuaternion(chassis);
+  if(ride)chassis.multiply(head.setFromEuler(angles.set(ride.pitch.angle*.53,0,ride.roll.angle*.38,'YXZ')));
   head.setFromEuler(angles.set(pitch,yaw-pose.yaw,0,'YXZ')).premultiply(chassis);
   angles.setFromQuaternion(head,'YXZ');
   return {x:pose.x+eye.x,y:road.y+eye.y,z:pose.z+eye.z,eyeHeight:0,yaw:angles.y,pitch:angles.x,roll:angles.z,fov:64};

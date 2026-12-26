@@ -7,6 +7,7 @@ import { VILLA_AIRFIELD } from './villaAirfieldLayout.js';
 import { VILLA_AIRPORT_ASPHALT_OUTLINE, VILLA_AIRPORT_MAP_BOUNDS } from './villaAirportApproachLayout.js';
 import { POOL, VILLA_ESTATE_BOUNDS, VILLA_ESTATE_BUILDINGS, VILLA_ESTATE_FIELDS, VILLA_POND } from './villaEstateLayout.js';
 import { VILLA_STREAM_SECTIONS } from './villaStream.js';
+import { registerCircuitGlass } from './villaCircuitDisplay.js';
 import { villaRoadGear } from './villaRoadSight.js';
 import { villaRoadGearInk, villaRoadInkSheet } from './villaRoadSightInk.js';
 
@@ -143,6 +144,7 @@ function estateChart(b:VillaModelBuilder,glass:THREE.MeshBasicMaterial,
   g.setAttribute('position',p);g.computeVertexNormals();g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setDrawRange(0,homeCount);
   glass.vertexColors=true;glass.color.setHex(0xffffff);
   const chart=new THREE.Mesh(g,glass);chart.name='landside-navigation-chart';chart.userData.kind='navigation-chart';b.root.add(chart);
+  registerCircuitGlass(chart,plane,w,h,d);
   // Both chart ranges are immutable on one glass/one draw. No re-upload or
   // accumulated float reprojection error on repeated crossings of the gate.
   const select=(x:number,z:number)=>{

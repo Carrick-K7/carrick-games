@@ -1,7 +1,13 @@
 import * as THREE from 'three';
+import { buildVillaDials } from './villaCollectionDials.js';
+import { registerVillaFinish } from './villaCollectionBindings.js';
+import { fitCabrioletRoof, fitRoadsterRoof } from './villaRoadPanelsRoofs.js';
+import { fitRoadBonnet, fitRoadHatch } from './villaRoadPanelsLids.js';
+import { batchRoadPanels } from './villaRoadPanelsBatch.js';
+import { VillaRoadParts } from './villaRoadPanelsRig.js';
+import { villaRoadDoorHinge } from './villaRoadPanels.js';
 import { VillaModelBuilder, villaMaterial } from './villaModel.js';
 import {
-  coachSheet,
   coachCanopy,
   coachGlass,
   coachFasciaPatch,
@@ -42,6 +48,7 @@ export function createSport(parent: THREE.Object3D, id: SportId) {
   const body = new VillaModelBuilder(root, id + '-body'),
     inside = new VillaModelBuilder(root, id + '-cabin'),
     glasswork = new VillaModelBuilder(root, id + '-glass');
+  const parts = new VillaRoadParts(id);
   const paint = new THREE.MeshPhysicalMaterial({
     color: convertible ? 0x688fa4 : 0xaf1729,
     metalness: 0.39,
@@ -89,8 +96,9 @@ export function createSport(parent: THREE.Object3D, id: SportId) {
     rear: [-0.75, 0.71, 1.192],
     crown: 0.048,
   });
-  hull.deckPanel(body, paint, front, tail, black);
-  hull.deckPanel(body, paint, -tail, rear);
+  const stocks = { paint, dark: black, metal, skin, insert, glass };
+  fitRoadBonnet(parts, body, hull, stocks);
+  fitRoadHatch(parts, body, hull, canopy, stocks);
   const [mouth, a, b] = hull.endPanel(
     body,
     paint,
@@ -180,23 +188,28 @@ export function createSport(parent: THREE.Object3D, id: SportId) {
         );
       coachLine(
         body,
-        (t) => [side * 0.41 + 0.204 * Math.cos(Math.PI * t), 0.789 + 0.285 * Math.sin(Math.PI * t), -0.777],
+        (t) => [side * 0.41 + 0.204 * Math.cos(Math.PI * t), 0.789 + 0.285 * Math.sin(Math.PI * t), -0.696],
         metal,
         0.035,
       );
     } else canopy.pane(glasswork, glass, side, rear, -0.68);
   }
   if (convertible) {
-    inside.box(0, 0.606, -0.929, 1.74, 0.51, 0.49, black, 0.08);
-    for (let i = 0; i < 7; i++) body.box(0, 0.926, -1.3 - i * 0.047, 1.14, 0.025, 0.028, black, 0.01);
-    body.box(0, 0.886, -2.031, 1.569, 0.052, 0.212, paint, 0.022);
+    fitCabrioletRoof(parts, body, canopy, stocks);
+    // A real lined pocket behind the roll hoops. Keep the floor below
+    // the retracted rear light and clear of the engine-cover catches.
+    inside.box(0, .311, -.944, 1.74, .072, .531, black, .014);
+    inside.box(0, .598, -.663, 1.65, .51, .032, black, .007);
+    inside.box(0, .626, -1.214, 1.651, .58, .022, black, .004);
+    for (const sign of [-1, 1]) {
+      inside.box(sign * .851, .594, -.928, .081, .51, .556, black, .016);
+      inside.box(sign * .849, .839, -.937, .108, .049, .546, skin, .019);
+    }
   } else {
-    canopy.frame(body, paint, black);
-    canopy.windPane(glasswork, glass, false, 20);
     // The removable tinted glass roof is fitted on the electric car.
-    glasswork.geometry(coachSheet(24, 18, canopy.roof, [0, 1, 0]), roof);
+    fitRoadsterRoof(parts, body, canopy, roof, black);
     for (const side of [-1, 1])
-      trimmedSeat(inside, 'pearl', side * 0.399, 0.301, -0.986, 0.48, 0.415, skin, insert, black, skin);
+      trimmedSeat(inside, 'pearl', side * 0.399, 0.301, -0.912, 0.48, 0.415, skin, insert, black, skin);
   }
   inside.box(0, 0.252, -0.222, 1.74, 0.064, 2.13, black, 0.02);
   inside.box(0, 0.507, 0.84, 1.77, 0.498, 0.15, black, 0.04);
@@ -212,22 +225,9 @@ export function createSport(parent: THREE.Object3D, id: SportId) {
   const speed = gaugeDigits((x, y) => [-0.023 + x, 0.695 + y, 0.516], 0.03);
   const gear = villaRoadGearInk((x, y) => [0.09 + x, 0.695 + y, 0.516], 0.029);
   const sync = villaRoadInkSheet(root, { speed: speed.geometry, gear: gear.geometry });
-  if (convertible)
-    for (const k of [-2, -1, 0, 1, 2]) {
-      const x = 0.41 + k * 0.088,
-        z = 0.666;
-      inside.cylinder(x, 0.789, z, 0.056, 0.056, 0.09, black, [Math.PI / 2, 0, 0], 28);
-      coachLine(
-        inside,
-        (t) => [x + 0.048 * Math.cos(6.283 * t), 0.789 + 0.048 * Math.sin(6.283 * t), z - 0.046],
-        metal,
-        0.003,
-        28,
-      );
-      inside.beam([x, 0.789, z - 0.049], [x + 0.021, 0.818, z - 0.049], 0.002, light);
-    }
+  if (convertible) buildVillaDials(inside, black, metal, light);
   const rotor = new VillaModelBuilder(root, id + '-steering');
-  rotor.root.position.set(0.41, 0.733, 0.387);
+  rotor.root.position.set(0.41, convertible ? .685 : .733, .387);
   rotor.root.rotation.x = 0.24;
   if (convertible) trimSteeringWheel(rotor, 'touring', 0.163, rubber, black, metal, skin);
   else {
@@ -262,25 +262,29 @@ export function createSport(parent: THREE.Object3D, id: SportId) {
         metal,
       );
       coachLine(door, (t) => canopy.window(side, -0.68 + t * 1.47, 0), metal, 0.009);
-      if (!convertible) canopy.pane(door, glass, side, -0.68, front);
+      canopy.pane(door, glass, side, -0.68, front);
     });
     door.finish();
+    parts.door(pivot, glass, canopy, side);
     doors.push({
       root: pivot,
       driver: side === 1,
       bounds: new THREE.Box3(
-        new THREE.Vector3(side === 1 ? -0.225 : -0.05, 0.195, -1.47),
-        new THREE.Vector3(side === 1 ? 0.05 : 0.225, convertible ? 0.94 : 1.24, 0.028),
+        new THREE.Vector3(side === 1 ? -0.242 : -0.05, 0.195, -1.47),
+        new THREE.Vector3(side === 1 ? 0.05 : 0.242, convertible ? 1.29 : 1.24, 0.028),
       ),
     });
   }
   for (const b of [body, inside, rotor, glasswork]) b.finish();
   finishCoachPaint(root, paint, axles, y);
   finishCabinStock(root, 'pearl', metal, insert);
+  batchRoadPanels(parts, body.root, inside.root, glasswork.root);
+  registerVillaFinish(root, { paint, skin, insert, tyres, spokes: black, light });
   const fallbackPose = { ...p.spawn, yaw: 0, speed: 0, steering: 0 };
   const initialBody = villaCarAnchors(fallbackPose, p).body;
   return bindVillaRoadVehicleRig<SportState, VillaDrivingState | typeof fallbackPose>({
     root,
+    parts,
     wheelRotor: rotor.root,
     localBody: new THREE.Box3(
       new THREE.Vector3(-l.halfWidth, 0, -l.halfLength),
@@ -289,7 +293,7 @@ export function createSport(parent: THREE.Object3D, id: SportId) {
     seedState: {},
     initialBody,
     doors,
-    openAngle: -1.02,
+    openAngle: -villaRoadDoorHinge(parts.id, false).angle,
     maxSteer: l.maxSteer,
     brakeLight: tailLamp,
     fallbackPose,
