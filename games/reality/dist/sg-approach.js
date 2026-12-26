@@ -2,21 +2,42 @@
 // a turn. Looking down a single forward ray misses cross traffic at bends.
 import {nearby,point,busHeight} from './sg-net.js'
 import {coachGap,signalPhase} from './sg-flow.js'
+import {signalGroup} from './sg-signals.js'
 const {abs,min,max,cos,sin,sqrt,atan2}=Math
 const signals=new WeakMap(),committed=new WeakMap()
-function stopLines(b){
+export function stopLines(b){
  if(signals.has(b.seg))return signals.get(b.seg)
- const lines=[]
+ const lines=[],corners=[]
+ let previous
  for(const seg of b.seg){
   const {x,z,u,v,l,start}=seg
   nearby(x,z,tile=>{
    for(const [a,c] of tile.s){
     const dx=a-x,dz=c-z,d=dx*u+dz*v
-    if(d<0||d>l||abs(dx*v-dz*u)>9||abs(busHeight(b,start+d))>1.2)continue
-    const h=point(b.seg,start+d-10).h
-    lines.push({x:a,z:c,d:start+d,h})
+    // A signal beside an outer bend can project beyond the previous
+    // segment and before this one. The common vertex is then the nearest
+    // point. A second head of the same crossing must confirm it below.
+    const corner=d<0&&previous&&dx*previous.u+dz*previous.v>0&&dx*dx+dz*dz<20.25
+    if(!corner&&(d<0||d>l||abs(dx*v-dz*u)>9))continue
+    const at=start+(corner?0:d)
+    if(abs(busHeight(b,at))>1.2)continue
+    const h=point(b.seg,at-10).h
+    ;(corner?corners:lines).push({x:a,z:c,d:at,h})
    }
   },1+Math.floor(l/240))
+  previous=seg
+ }
+ for(const corner of corners){
+  const group=signalGroup(corner.x,corner.z)
+  if(group&&lines.some(q=>q.d>corner.d&&q.d-corner.d<30&&
+   (q.x!==corner.x||q.z!==corner.z)&&signalGroup(q.x,q.z)===group)){
+   // At a kink, arc length overstates the actual nose clearance. Reserve
+   // four metres ahead of a 12.5 m coach, measured on its heading.
+   const p=lookahead(b,0,corner.d-10.5)
+   const along=(corner.x-p.x)*p.s-(corner.z-p.z)*p.c
+   corner.back=min(3,max(0,10.25-along))
+   lines.push(corner)
+  }
  }
  lines.sort((a,c)=>a.d-c.d)
  // Multiple nodes on the effective stop line and the far crossing of a
@@ -30,7 +51,7 @@ export function lightLimit(b,c,t){
  if(b.reverseEnd&&b.at<b.reverseEnd||c.elev>2||c.elev< -1)return Infinity
  const line=stopLines(b).find(q=>q.d>b.at+7.2)
  if(!line||line.d>b.at+69)return Infinity
- const gap=line.d-b.at-10.5
+ const gap=line.d-b.at-10.5-(line.back||0)
  const pass=committed.get(b)
  if(pass&&(pass.line!==line||b.at<pass.at-.01))committed.delete(b)
  if(committed.has(b)||gap< -1.5)return Infinity
@@ -41,8 +62,8 @@ export function lightLimit(b,c,t){
  }
  return slow(max(0,gap))
 }
-function lookahead(b,dist){
- const a=b.at+dist,p=point(b.seg,a),u=point(b.seg,a+5.1),v=point(b.seg,a-4.7)
+function lookahead(b,dist,a=b.at+dist){
+ const p=point(b.seg,a),u=point(b.seg,a+5.1),v=point(b.seg,a-4.7)
  const h=atan2(u.x-v.x,v.z-u.z)
  return {x:p.x*.61+(u.x+v.x)*.195,z:p.z*.61+(u.z+v.z)*.195,
   h,s:sin(h),c:cos(h),dist,elev:.072+busHeight(b,a)}
@@ -79,6 +100,12 @@ export function busPreview(c,b){
    q.h+=atan2(sin(h),cos(h))*t
    q.s=sin(q.h);q.c=cos(q.h)
   }
+  // A hand-steered turn can tighten after the coach commits. The rear
+  // overhang sweeps outwards, beyond the centreline-based preview.
+  if(!b.auto&&q.dist<=reserve){
+   const turn=sin(q.h-c.h)
+   if(abs(turn)>.18)q.swing=turn
+  }
   forecast.push(q)
  }
  return {
@@ -104,6 +131,11 @@ export function busPreview(c,b){
      const q=forecast[i]
      if(q.dist>reserve)break
      if(touches(q,position,.38))return true
+     if(q.swing&&abs(cos(position.h-q.h))<.72){
+      const x=position.x-q.x,z=position.z-q.z
+      if(x*q.s-z*q.c<0&&(x*q.c+z*q.s)*q.swing<0&&
+       touches(q,position,.38+min(1.25,2.65*abs(q.swing))))return true
+     }
     }
     return false
    }
