@@ -16,6 +16,7 @@ import {roadProfiles,serviceProfile,lowSpans,tunnelHeight} from './sg-grades.js'
 import {surfaceLink} from './sg-surface.js'
 import {approach} from './sg-kerb-links.js'
 import {walkways,stairways} from './sg-walk-data.js'
+import {coincident} from './sg-coincident.js'
 import {aliases,interior} from './sg-nodes.js'
 import {decks} from './sg-deck-data.js'
 import {tunnels} from './sg-tunnel-data.js'
@@ -364,7 +365,8 @@ export function indexData([names,roads,signals,runways],blocks,[ground,coast,wat
   let w=roads[id],a=w[5],flags=w[3],total=0
   for(let j=2;j<a.length;j+=2)total+=dist(a[j]-a[j-2],a[j+1]-a[j-1])
   w[7]=total;w[8]=id
-  if(w[4]&&(!db.roadIndex.has(w[4])||total>db.roadIndex.get(w[4])[7]))db.roadIndex.set(w[4],w)
+  if(coincident.has(id))w.duplicateOf=coincident.get(id)
+  if(w.duplicateOf==null&&w[4]&&(!db.roadIndex.has(w[4])||total>db.roadIndex.get(w[4])[7]))db.roadIndex.set(w[4],w)
   const tube=useTunnels&&tunnels.get(id),above=useDecks&&decks.get(id)
   const samples=tube||above
   if(tube)w.tunnel=true
@@ -393,6 +395,8 @@ export function indexData([names,roads,signals,runways],blocks,[ground,coast,wat
     const k=w.deck?.length??0
     const height=(j,t)=>samples?samples[j]*.001+(underground?level(t):0):y(t)
     const segment=[id,u,v,U,V,len/n,height(k,d),height(k+1,d+len/n),d,l===0?m0:0,l===n-1?m1:0]
+    // Keep the source stream intact for independent deck replays. The
+    // renderer, physics and route graph all use the canonical way only.
     add(u+dx*.5/n,v+dz*.5/n,'r',segment)
     if(elevated)(w.deck??=[]).push(segment)
     d+=len/n
@@ -657,7 +661,7 @@ export function drivingDeck(x,z,y,h,previous=null,reverse=false){
  let best=null,cost=Infinity
  for(const s of localRoads(x,z)){
   const w=db.roads[s[0]]
-  if(w[0]===7||underground&&!w.b1)continue
+  if(w.duplicateOf!=null||w[0]===7||underground&&!w.b1)continue
   const dx=x-s[1],dz=z-s[2],along=dx*s[3]+dz*s[4],k=clamp(along,0,s[5])
   const across=dx*s[4]-dz*s[3],end=Math.abs(along-k),radius=w[1]*.05
   if(across*across+end*end>(radius+.35)**2)continue
@@ -682,7 +686,17 @@ export function drivingDeck(x,z,y,h,previous=null,reverse=false){
 export function parking(x,z){
  if(cargoZone(x,z))return null
  let p=nearRoad(x,z,1,true)||nearRoad(x,z,4,true)||nearRoad(x,z,3)||nearRoad(x,z,12,true)
+ // The raw nearest-road scan intentionally retains old source IDs.
+ // Parking must never grant access under an alternate street name.
  if(!p||cargoZone(p.x,p.z))return null
+ if(p.w.duplicateOf!=null){
+  const w=db.roads[p.w.duplicateOf]
+  if(w[3]&16)return null
+  if(w[5][0]===p.w[5].at(-2)&&w[5][1]===p.w[5].at(-1)){
+   p.u=-p.u;p.v=-p.v;p.h=Math.atan2(p.u,-p.v)
+  }
+  p.w=w;p.name=db.names[w[4]]
+ }
  const off=p.w[2]>1?(p.w[1]*.05-p.w[1]*.05/p.w[2]):0
  return {...p,x:p.x+p.v*off,z:p.z-p.u*off}
 }

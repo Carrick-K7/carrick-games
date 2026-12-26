@@ -83,7 +83,7 @@ function design(g,v,mini,trip,position){
    g.lineWidth=Math.max(n<3?1.8:.81,[14,12,10,8,7,5,3,2][n]*v.s)
    g.beginPath()
    for(let o of near)for(let [i,x,z,u,t,l]of o.r){
-    const w=db.roads[i];if(w[0]!==n)continue
+    const w=db.roads[i];if(w[0]!==n||w.duplicateOf!=null)continue
     const [xx,yy]=toPixels(v,x,z)
     g.moveTo(xx,yy);g.lineTo(xx+u*l*v.s,yy+t*l*v.s)
     if(n<6&&l*v.s>24&&w[4])labels.push([xx+u*l*v.s*.5,yy+t*l*v.s*.5,db.names[w[4]]])

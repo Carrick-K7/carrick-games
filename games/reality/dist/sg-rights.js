@@ -1,6 +1,7 @@
 // Mode-specific access for route suggestions and simulated drivers.
 // No state in this module takes control of a player's pedals or steering.
 import {windows,permissions,roadRules,laneRules,controls,viaNode,viaWay} from './sg-rule-data.js'
+import {canonicalRoad} from './sg-coincident.js'
 import {db,junctionKey} from './sg-net.js'
 import {dayMS,localNow,minuteAt,isPublicHoliday} from './sg-dispatch.js'
 const CAR=1,TAXI=2,BUS=4,FOOT=8,ONLY=16
@@ -9,7 +10,8 @@ const rights=new Map(roadRules.map(([id,i])=>[id,permissions[i]]))
 const gates=new Map(controls.map(([key,rule,type])=>[key,{rule,type}]))
 const bands=new Map(laneRules.map(([id,a,b,k])=>[id,{car:a.split('|'),bus:b.split('|'),k}]))
 const turns=new Map()
-for(const r of viaNode){
+for(const [id,j,to,mask,when] of viaNode){
+ const r=[canonicalRoad(id),j,canonicalRoad(to),mask,when]
  if(!turns.has(r[0]))turns.set(r[0],[])
  turns.get(r[0]).push(r)
 }
@@ -66,6 +68,11 @@ export function permitted(a,o,d=1,local=o.local){
 export function wayOpen(w,m,o){
  if(o.bit!==FOOT&&m<0&&w[3]&1)return false
  if(w.walk)return o.bit===FOOT&&permitted(w.walk,o.walking||o,m)
+ if(w.duplicateOf!=null)return false
+ // Airport cargo checkpoint. The Airline Road entry's outer lane
+ // crosses the gate before the centreline ends. Its one-way approach
+ // has no public exit. The second service spur is wholly behind it.
+ if(w[8]===138000||w[8]===106070&&o.bit!==BUS)return false
  const rule=rights.get(w[8])
  if(w.spur){
   if(o.bit!==FOOT&&!(w.traffic&o.bit))return false
@@ -87,7 +94,8 @@ export function controlOpen(key,o,from,to){
 // Keep the longest live prefix and its suffixes as part of each search
 // state, so a legal detour through the same junction remains discoverable.
 const states=[{next:new Map(),fail:0,checks:[]}]
-for(const [path,mask,when]of viaWay){
+for(const [source,mask,when]of viaWay){
+ const path=source.map(canonicalRoad)
  let at=0
  for(let j=0;j<path.length-1;j++){
   const w=path[j],q=states[at]
@@ -184,13 +192,14 @@ function markedJunctions(){
  if(db.markedJoints)return db.markedJoints
  const map=new Map()
  for(const w of db.roads){
-  if(!w.sg?.[1]&&!w.sg?.[2])continue
+  if(w.duplicateOf!=null||!w.sg?.[1]&&!w.sg?.[2])continue
   for(let j=0;j<w[5].length;j+=2){
    const key=junctionKey(w,j)
    if(!map.has(key))map.set(key,[])
   }
  }
  for(const w of db.roads){
+  if(w.duplicateOf!=null)continue
   for(let j=0;j<w[5].length;j+=2){
    const q=map.get(junctionKey(w,j))
    if(!q)continue

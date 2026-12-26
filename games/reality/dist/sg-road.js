@@ -103,7 +103,7 @@ export function edgeIndex(o,radius=1){
  nearby(o.x,o.z,t=>{
   for(const s of t.r){
    const [id,x,z,u,v,len]=s,w=db.roads[id]
-   if(w[0]>6||!w.tunnel&&min(s[6],s[7])<0)continue
+   if(w.duplicateOf!=null||w[0]>6||!w.tunnel&&min(s[6],s[7])<0)continue
    const r=w[1]*.05+3.13,xx=x+u*len,zz=z+v*len
    const i0=Math.floor((min(x,xx)-r)/size),j0=Math.floor((min(z,zz)-r)/size)
    const i1=Math.floor((max(x,xx)+r)/size),j1=Math.floor((max(z,zz)+r)/size)
@@ -200,6 +200,7 @@ function viaductPier(s,w,overlaps){
 }
 export function roadStrip(s,detail,signs,tree,overlaps){
  const [id,x,z,u,v,len,sy,ey,start,m0=0,m1=0]=s,way=db.roads[id]
+ if(way.duplicateOf!=null)return
  const [type,width,n,flags,name]=way,t=way.sg||[],one=flags&1
  // These multi-lane service roads still have lane markings. Only the
  // drawing style changes, never the road type or the private access bit.
