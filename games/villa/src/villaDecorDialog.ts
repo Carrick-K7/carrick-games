@@ -1,3 +1,4 @@
+import { villaTap } from './villaTap.js';
 import { DATA_FONT, TITLE_FONT, UI_FONT } from './villaTypography.js';
 import { beginDecor, chooseDecor, collectDecor, endDecor, moveDecor, selectDecorSite, selectedDecor, turnDecor, undoDecor, type VillaDecor } from './villaDecor.js';
 import { DECOR_ART, type DecorArtId } from './villaDecorArt.js';
@@ -83,7 +84,7 @@ export class VillaDecorDialog {
     };
     const button=(parent:HTMLElement,id:string,text:string,fire:()=>void)=>{
       const b=add('button',parent,text);b.type='button';
-      b.setAttribute('data-villa-decor-'+id,'');b.onclick=fire;
+      b.setAttribute('data-villa-decor-'+id,'');villaTap(b,fire);
       return b;
     };
     const name=t('布置房间','Arrange the house');

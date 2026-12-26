@@ -74,6 +74,33 @@ villaRegression('Collector · inspect, move, undo and save pieces without moving
       return !r.width||r.width>=43&&r.height>=43&&r.right<=innerWidth+.5&&r.bottom<=innerHeight+.5&&r.left>=-.5&&r.top>=-.5;
     }));
     expect(await checkFit()).toBe(true);
+    // The leaf is well above its shelf. Grab it on that high point, then
+    // lift the finger. Only a single undo should be needed for the gesture.
+    const cdp=await page.context().newCDPSession(page);
+    const touch=(type:'touchStart'|'touchMove'|'touchEnd',x?:number)=>
+      cdp.send('Input.dispatchTouchEvent',{type,touchPoints:x===undefined?[]:[{x,y:444,id:1}]});
+    const jade=await current(page);
+    try{
+      await touch('touchStart',212);
+      for(const x of [204,191,180,167])await touch('touchMove',x);
+      await touch('touchEnd');
+      const moved=await current(page);
+      expect(moved.selected.u).toBeLessThan(jade.selected.u-.05);
+      await el('undo').tap();expect((await current(page)).items).toEqual(jade.items);
+      await touch('touchStart',212);await touch('touchMove',167);await touch('touchEnd');
+      expect((await current(page)).items).toEqual(moved.items);
+      const undo=(await el('undo').boundingBox())!;
+      const at={x:undo.x+undo.width/2,y:undo.y+undo.height/2,id:1};
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[at]});
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...at,y:545}]});
+      await touch('touchEnd');
+      expect((await current(page)).items).toEqual(moved.items);
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[at]});
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+      expect((await current(page)).items).toEqual(moved.items);
+    }finally{await cdp.detach();}
+    expect((await current(page)).selected.u).toBeLessThan(jade.selected.u-.05);
+    await el('undo').tap();expect((await current(page)).items).toEqual(jade.items);
     await viewport(page,667,375);await el('site').selectOption('patio');
     await shot('landscape-mode');expect(await checkFit()).toBe(true);
     await el('collect').tap();
