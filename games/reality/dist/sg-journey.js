@@ -6,13 +6,14 @@ import {depot,lastPublic} from './sg-depots.js'
 import {restoreLine} from './sg-detour.js'
 import {boardingPoint} from './sg-boon.js'
 import {kerb} from './sg-kerbs.js'
+import {parkedCar} from './sg-connection.js'
 import {weather,validRain} from './sg-weather.js'
 import {terminal} from './sg-terminals.js'
 // Restore a complete city in isolation. Never apply half a damaged trip to the player.
 export function saveSingapore(journey,{car,foot,bus,fare,hour,virtualTime,mouse,sound,level,sensitivity,viewMode,pan,tilt,zoom}){
  let b=null,j=null
  if(bus){
-  const {no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,detour}=bus;b={no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,detour,stopId:bus.list[index]?.id,rev:34,approachRev:1,libraryRev:1,ntuRev:bus.list.some(s=>s.id==='27111')?1:undefined}
+  const {no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,detour}=bus;b={no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,detour,parkedCar:bus.parkedCar,live:bus.live,stopId:bus.list[index]?.id,rev:34,approachRev:1,libraryRev:1,ntuRev:bus.list.some(s=>s.id==='27111')?1:undefined}
  }
  if(fare){const {seg,...rest}=fare;j=rest}
  try{
@@ -53,6 +54,8 @@ export function readSingapore(journey){
    if(b.auto)Object.assign(car,busPose(trip,b.at))
   }
   bus=Object.assign(trip,s.b)
+  bus.parkedCar=parkedCar(s.b.parkedCar)
+  if(!bus.parkedCar)delete bus.live
   if(!bus||!bus.list[bus.index])return false
   if(s.b.rev<22||!s.b.rev||s.b.rev<26&&(bus.no==='179'||bus.list.some(q=>q.east||q.alight&&q.id==='22009'&&s.b.stopId==='22009'))||s.b.rev===22&&bus.wood?.length||s.b.rev<24&&bus.list.some(q=>q.id==='22009')||s.b.stopId!==bus.list[bus.index].id){
    const current=bus.list[bus.index]

@@ -1,4 +1,4 @@
-import {terminal,standAt,terminalFloor,docked} from './sg-terminals.js'
+import {terminal,standAt,docked} from './sg-terminals.js'
 import {depot,depotAccess,lastPublic,depotGate} from './sg-depots.js'
 import {activateBiology} from './sg-biology.js'
 import {datedLine,boardingChoice} from './sg-detour.js'
@@ -15,26 +15,26 @@ import {applyFare,dropLanding,startTransfer,tickFare} from './sg-hire.js'
 import {taxiLanding} from './sg-landing.js'
 import {stepWipers,wiperMode,wiperModes,runningLights} from './sg-wipers.js'
 import {readSingapore,saveSingapore} from './sg-journey.js'
-import {arcWalk,arcGrade,arcBarrier,arcClose,base as lwn} from './sg-arc.js'
-import {kerb,atKerb,atBay,stopObstacle,platformAt} from './sg-kerbs.js'
-import {outbound,eastU,eastV,eastRow,gates,gateAt,footBlock,defaults,world,gateX,closeToBL,boardingPoint,origin,uv,inConcourse} from './sg-boon.js'
+import {base as lwn} from './sg-arc.js'
+import {kerb,atKerb,atBay} from './sg-kerbs.js'
+import {outbound,eastU,eastV,eastRow,gates,gateAt,defaults,world,gateX,closeToBL,boardingPoint,origin,uv,inConcourse} from './sg-boon.js'
 import {chase} from './sg-chase.js'
 import {frameDuration} from './journey.js'
 import {progress as saveSlot} from './progress.js'
 import {drawGarages} from './sg-garage-art.js'
 import {garageAt,localPoint} from './sg-garages.js'
-import {pedestrianExit,garageWalk,nearParked} from './sg-garage-walk.js'
+import {pedestrianExit,nearParked} from './sg-garage-walk.js'
 import {observe,locateLot} from './parking.js'
 import {drawLots} from './lot-model.js'
 import {onGround} from './sg-hills.js'
-import {atHall,hallWalkGrade} from './sg-ntu-walk.js'
-import {stairGrade} from './sg-faculties.js'
+import {walkStep} from './sg-walk.js'
 import {mountParking} from './parking-ui.js'
 import {localNow,midnight,minuteAt,hm,vehicle,departureState,timetable,selectedRun,nextRun,dateStr,methodLabel,runKey,prepareDispatch,punctuality} from './sg-dispatch.js'
-import {streetTraffic,drawServices} from './sg-traffic.js'
+import {streetTraffic,drawServices,waitingService,embark,disembark} from './sg-traffic.js'
+import {parkedCar} from './sg-connection.js'
 import {init,view,sky,resize,upload,startFrame,staticWorld,finish,software} from './render.js'
 import {districtLight} from './sg-sun.js'
-import {readData,worldStop,indexData,indexGuidance,db,marks,nearRoad,parking,inBlock,dry,distTo,busTrip,roadPitch,walkwayAt,tunnelAt,hubZone} from './sg-net.js'
+import {readData,worldStop,indexData,indexGuidance,db,marks,nearRoad,parking,inBlock,dry,distTo,busTrip,roadPitch,tunnelAt,hubZone} from './sg-net.js'
 import {createWorld,drawWorld,masks,trafficAt} from './sg-world.js'
 import {sgEye,prepareSGFleet,drawSGVehicle,updateSGMirrors} from './sg-fleet.js'
 import {gearLabel,shiftGear,shiftKey,pedals,mouseMotion} from './driver.js'
@@ -171,6 +171,15 @@ function otherGate(i){
  if(call?.east&&call.gate===i&&distTo(car,call.bay)<1.9)return false
  return distTo(car,foot)>=9
 }
+function stepOff(landing){
+ foot=landing
+ openLandingDoor(car,foot)
+ if(bus?.parkedCar){
+  car=disembark(car,bus)
+  bus=null
+ }
+ resetCam();save()
+}
 function board(){
  stop()
  if(fare?.boarding>0){toast('请等乘客上下车并关好车门');return}
@@ -179,42 +188,53 @@ function board(){
  if(!foot&&depotGate(bus)){toast(depotGate(bus));return}
  if(!foot&&cargoZone(car.x,car.z)){toast('机场货运区内请留在驾驶室，返回门岗后可下车');return}
  const k=atKerb(foot)
- if(k&&foot.waiting===k.id&&!bus&&kerbServices(k.id))return
+ if(k&&!bus&&car.parked&&!nearParked(foot,car)){
+  const ride=embark(k,car)
+  if(!ride){toast('请等巴士停稳开门再按 F　·　5 查看线路');return}
+  ;({car,bus}=ride)
+  foot=null;resetCam();save()
+  toast(bus.no+' 路　·　'+bus.parkedCar.parked+' 已保留　·　到站按 F 下车')
+  return
+ }
+ if(k&&!bus&&!car.parked&&kerbServices(k.id))return
  const i=gateAt(foot)
  if(otherGate(i)){
   const t=stationTrip(i)
   if(t){startBus(t,t.list.findIndex(s=>s.id==='22009'),true);return}
  }
  if(foot){
-  if(car.parked&&car.garage&&!nearParked(foot,car)){
+  if(car.parked&&!nearParked(foot,car)){
    toast('请跟随车位标记，回到同一层车旁再上车');return
   }
   if(foot.fromArcBus&&bus&&k?.id!=='27211'){toast('沿原路返回 27211 站候车区，再按 F 上车');return}
   foot=null;resetCam();save();return
  }
  if(Math.abs(car.v)>.17){toast('请先停车');return}
+ if(bus?.live&&bus.auto&&(!car.open||car.door<.93)){
+  toast('到站开门后按 F 下车');return
+ }
  if(bus)bus.auto=false
  car.v=0
  const call=bus?.list[bus.index]
  if(call?.stand&&docked(car,call.stand)){
   const s=call.stand
-  foot={...s.exit,base:0,ok:true,waiting:s.key};openLandingDoor(car,foot);resetCam();save()
-  toast(s.label+'　·　沿黄色引导带步行换乘　·　F 返回车内')
+  stepOff({...s.exit,base:0,ok:true,waiting:s.key})
+  toast(s.label+'　·　沿黄色引导带步行换乘'+(bus?'　·　F 返回车内':''))
   return
  }
  if(atBay(car,call)){
   const e=kerb(call.id).exit
-  foot={...e,y:e.y??1.67,base:0,ok:true};openLandingDoor(car,foot);resetCam();save()
+  stepOff({...e,y:e.y??1.67,base:0,ok:true})
   if(call.id==='27211'){
-   Object.assign(foot,{h:lwn[2]-PI/2,y:1.82,fromArcBus:true})
+   Object.assign(foot,{h:lwn[2]-PI/2,y:1.82,fromArcBus:!!bus});save()
    toast('沿有盖步道直行，过支路右转，再向左上坡至 The Arc',5200)
-  }else toast('已到 '+call.name+'　·　5 换乘　·　F 返回车内')
+  }else toast('已到 '+call.name+(bus?'　·　5 换乘　·　F 返回车内':'　·　5 换乘　·　跟随车位标记找车'))
   return
  }
  if(call?.id==='22009'&&call.berth&&distTo(car,call.bay)<1.9){
   const e=call.east?boardingPoint(call.gate):null
   const [x,z]=e?[e.x,e.z]:call.alight?world(51.6,uv(call.bay.x,call.bay.z)[1]):world(gateX(call.gate),3.1)
-  foot={x,z,h:origin[2]+(e?-PI/2:PI),y:1.67,base:0,ok:true};openLandingDoor(car,foot);resetCam();save();return
+  stepOff({x,z,h:origin[2]+(e?-PI/2:PI),y:1.67,base:0,ok:true});return
  }
  if(car.garage&&!bus){
   const spot=pedestrianExit(car)
@@ -233,7 +253,10 @@ function board(){
   if(cargoZone(x,z))continue
   const below=car.elev<-.17&&!hubZone(x,z)
   if(below?!tunnelAt(x,z,car.elev-.073,-.2):!dry(x,z)&&car.elev<.6||inBlock(x,z,car.elev))continue
-  foot={x,z,h:car.h,y:car.elev+1.65,base:0,ok:true};resetCam();save();return
+  const landing={x,z,h:car.h,y:car.elev+1.65,base:0,ok:true}
+  if(bus?.parkedCar)stepOff(landing)
+  else{foot=landing;resetCam();save()}
+  return
  }
  toast('请在路边空地停车后下车')
 }
@@ -252,7 +275,9 @@ function startBus(t,i,auto,departure=null){
  i=line.ordinals?line.ordinals.indexOf(choice.i):choice.i
  const fleet=vehicle(t.no,chosen?.m,t.dir,chosen?.ts,chosen?.origin)
  if(chosen){virtualTime=chosen.at-6000;lastClock=-Infinity;settings()}
+ const parked=bus?.parkedCar||parkedCar(car)
  bus=Object.assign(t,departureState(t,i,auto,chosen))
+ if(parked)bus.parkedCar=parked
  if(chosen&&auto&&bus.index>i)virtualTime+=(bus.plan?.[bus.index]||0)*1000
  const empty=!auto&&i<bus.index
  const q=busPose(t,bus.at,fleet.model)
@@ -315,32 +340,9 @@ function physics(dt,trafficLimit){
   if(!f&&!s)return
   const speed=(pressed('ShiftLeft','ShiftRight')?5.4:1.65)*dt/Math.hypot(f,s)
   const x=foot.x+(f*S(foot.h)+s*C(foot.h))*speed,z=foot.z+(-f*C(foot.h)+s*S(foot.h))*speed
-  const inside=garageWalk(foot,x,z)
-  if(inside!=null){
-   if(typeof inside==='string'){toast(inside);save()}
-   return
-  }
-  const inHall=foot.y<0&&Math.abs(x-96)<36&&Math.abs(z-10315)<36
-  const w=nearRoad(x,z,1,false,foot.y-1.67,foot.y<0&&hubZone(x,z))
-  const arc=arcWalk(x,z)
-  if(arcBarrier(arc))return
-  const span=walkwayAt(x,z,foot.y-1.67),on=w&&w.d<w.w[1]*.05+1.3
-  const below=foot.y<1.43&&!hubZone(x,z)
-  const passage=below&&tunnelAt(x,z,foot.y-1.67,-.2)
-  const apron=terminalFloor(x,z,foot.y-1.67)??platformAt(x,z,foot.y-1.67)
-  if(below&&!passage&&apron==null)return
-  const y=apron??(below?passage.y:inHall?-7.2:arcGrade(arc)??stairGrade(x,z)??span??hallWalkGrade(x,z)??(on?w.elev:0))
-  if(span==null&&foot.y>2.05&&walkwayAt(foot.x,foot.z,foot.y-1.67)!=null)return
-  if(cargoZone(x,z)){if($('toast').hidden)toast('机场货运区　·　限制通行');return}
-  if(Math.abs(y+1.67-foot.y)>1.85||apron==null&&((span==null&&!on&&!dry(x,z))||inBlock(x,z,y))||
-     y<2.3&&(footBlock(x,z)||stopObstacle(x,z,y)))return
-  if(arcClose(arc)&&!foot.reachedArc){
-   foot.reachedArc=true;toast('The Arc · 北区教学楼入口'+(foot.fromArcBus?'　沿原路返回 27211 站可继续行程':''),4900)
-  }
-  const residence=atHall(x,z)
-  const sign=residence?.label||''
-  if(sign&&foot.name!==sign)toast(sign+'　沿原路返回 '+residence.id+' 站可继续行程',4300)
-  Object.assign(foot,{x,z,y:y+1.67,name:arcClose(arc)?'NTU · The Arc':sign});return
+  const moved=walkStep(foot,x,z,(msg,ms,quiet)=>{if(!quiet||$('toast').hidden)toast(msg,ms)})
+  if(typeof moved==='string'){toast(moved);save()}
+  return
  }
  if(car.parked){car.v=0;car.throttle=0;return}
  const inLot=!bus&&!fare&&locateLot('sg',car.x,car.z)&&(!!car.garage||Math.abs(car.elev)<.35)
@@ -482,7 +484,10 @@ function hud(){
  }
  const label=(id,word,key)=>{const e=$(id);if(e.dataset.word===word)return;e.dataset.word=word;e.textContent=word;const k=document.createElement('kbd');k.textContent=key;e.append(k)}
  const choose=stand&&!stand.arrival&&!(bus&&docked(car,stand))
- label('drive',choose?stand.label+' 线路':foot?.fromArcBus&&!k?'返回站台后上车':k&&foot.waiting===k.id&&!bus?'经停线路':otherGate(gate)?'搭乘 '+selectedAt(gate):foot?'上车':'下车','F')
+ const waiting=k&&!bus&&car.parked&&!nearParked(foot,car)
+ const ride=waiting&&waitingService(k)
+ const platform=waiting?ride?'搭乘 '+ride.b.no:'等车':k&&!bus&&!car.parked?'经停线路':''
+ label('drive',choose?stand.label+' 线路':foot?.fromArcBus&&!k?'返回站台后上车':platform||(otherGate(gate)?'搭乘 '+selectedAt(gate):foot?'上车':'下车'),'F')
  $('pickup').hidden=!!foot||!!personalCar(car.spec)
  $('inputMode').hidden=!!foot
  label('pickup',bus?(car.open?'关门':'开门'):!fare?'接客':fare.boarding>0?'请稍候':remaining()<32?'下客':'行程','T')
@@ -564,7 +569,13 @@ function paint(t,{coaches,cars},space=spaceAt(player())){
  const pose=camera(W/H,coaches),first=!foot&&(viewMode===1||pose.cabin)
  const cam=pose.cabin?[...sgEye(car,0,tilt,zoom,mode,W/H),.59]:pose
  const traffic=a=>{
-  drawGarages(a,car,drawSGVehicle)
+  const parked=bus?.parkedCar
+  drawGarages(a,parked||car,drawSGVehicle)
+  if(parked&&distTo(p,parked)<450){
+   exposure(parked)
+   parked.night=car.night;parked.dusk=car.dusk
+   drawSGVehicle(parked,false)
+  }
   drawServices(p,coaches)
   if(cars)trafficAt(p,seconds,runningLights(car),coaches,cars)
  }

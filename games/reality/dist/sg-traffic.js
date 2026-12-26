@@ -7,6 +7,7 @@ import {coachPlate} from './sg-coaches.js'
 import {S,C,clamp} from './geo.js'
 import {stepTraffic} from './sg-flow.js'
 import {depot} from './sg-depots.js'
+import {canEmbark,parkedCar} from './sg-connection.js'
 import {datedLine,exception} from './sg-detour.js'
 import {busPreview,busApproach,lightLimit} from './sg-approach.js'
 // Public timetables anchor simulated trips. In-between calls are estimates.
@@ -82,7 +83,41 @@ function instantiate(item,run,key,now){
   detour:b.detour,method:run.method,assignment:fleet.grade,ts:run.ts,origin:run.origin}
  for(let age=elapsed;age>0;age-=.4)advance(c,b,Math.min(age,.4))
  c.nextStop=list[b.index]?.id
- return {c,b,key}
+ return {c,b,key,run}
+}
+// Transfer the actual stopped service to the passenger. Do not instantiate
+// another coach or advance the city clock to match a timetable prediction.
+export function waitingService(k){
+ return k&&coaches.find(({c,b})=>canEmbark(k,c,b))
+}
+export function embark(k,parked){
+ const a=waitingService(k),saved=parkedCar(parked)
+ if(!a||!saved)return
+ const {c,b,run}=a
+ coaches.splice(coaches.indexOf(a),1)
+ forecasts.delete(c)
+ b.forecast=b.prediction=null
+ b.departure=run
+ b.parkedCar=saved
+ b.live=true
+ b.paused=false
+ return {car:c,bus:b}
+}
+export function disembark(c,b){
+ const saved=b?.parkedCar
+ if(!saved)return
+ delete b.parkedCar
+ if(b.live&&c.runKey&&!coaches.some(a=>a.key===c.runKey)){
+  const run=b.departure
+  delete b.live
+  b.auto=true;b.paused=false;b.wait=Math.max(1.4,b.wait||0)
+  b.forecast=b.prediction=null
+  c.nextStop=b.list[b.index].id
+  delete c.doorPanels
+  delete c.doorMask
+  coaches.push({c,b,key:c.runKey,run})
+ }
+ return saved
 }
 function collect(p,now,player){
  const options=new Map()
