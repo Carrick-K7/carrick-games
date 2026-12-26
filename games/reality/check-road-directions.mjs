@@ -67,6 +67,16 @@ assert(!turn(474467369,-1,45065627,car)&&turn(474467369,-1,45065627,bus),'Fort R
 assert(!turn(594262582,-1,594262590,car)&&turn(594262582,-1,594262590,taxi),'Clementi PSV exception')
 assert(!turn(572409118,0,718260599,car,1,-1)&&turn(572409118,0,718260599,at('car',9),1,-1))
 assert(!turn(676587727,-1,669033839,at('car',13),-1)&&turn(676587727,-1,669033839,at('car',13,0,25),-1))
+// Both halves of divided source relation 8932097 appear in *both*
+// roles. Forbidding the Cartesian product closes Nanyang Drive to 179.
+assert.equal(relations.relationIds.splitReversal.length,16)
+assert(relations.relationIds.splitReversal.includes(8932097))
+for(const o of [car,bus,taxi]){
+ assert(turn(699889832,-1,1498112810,o))
+ assert(turn(1498112810,0,699889832,o,-1,-1))
+ assert(!turn(699889832,-1,699889832,o,-1))
+ assert(!turn(1498112810,0,1498112810,o,1,-1))
+}
 // Changing Thomson Road to the opposite carriageway via Novena Rise
 // would be a prohibited U-turn (relation 3472872). Another approach to
 // exactly the same final pair of ways may take that exit.

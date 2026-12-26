@@ -198,6 +198,14 @@ def restrictions(data, ids, refs):
             results['untyped'].append(rid)
             continue
         when = hours(cond or tags.get('access:conditional'), exc == 'ph')
+        # Editors can split a single bidirectional way into several
+        # segments while retaining all segments in both roles of the
+        # original reversal restriction. A Cartesian product here would
+        # ban continuing straight, e.g. relation 8932097 on Nanyang Drive.
+        if (kind == 'no_u_turn' and not via and len(source) > 1
+                and set(source) == set(targets) and not when and mask == VEHICLES):
+            results['splitReversal'].append(rid)
+            continue
         for fr in source:
             for to in targets:
                 seq = [fr, *via, to]
