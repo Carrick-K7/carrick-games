@@ -1,22 +1,22 @@
-import {outcome} from './outcome.js?v=2.16.2'
-import {readMods,customize} from './attachments.js?v=2.16.2'
-import {workbench,bindBench} from './workbench.js?v=2.16.2'
-import {modeTiles,serviceRecord} from './deck.js?v=2.16.2'
-import {transfers} from './profile.js?v=2.16.2'
-import {formats,sideName} from './matches.js?v=2.16.2'
-import {tricks} from './tricks.js?v=2.16.2'
-import {Redeploy} from './redeploy.js?v=2.16.2'
-import {Confirmation,confirmationDuration} from './confirmation.js?v=2.16.2'
-import {coast,breakthrough} from './harbour.js?v=2.16.2'
-import {icon,embers,silhouette} from './ui.js?v=2.16.2';
-import {Pace,FrameLoop} from './pace.js?v=2.16.2'
-import {Tape,action as drive} from './tape.js?v=2.16.2'
-import {prepare,compactStart,refineField} from './preparation.js?v=2.16.2'
-import {media} from './resources.js?v=2.16.2'
-import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.16.2'
-import {kits,kitSlot,zones,clamp,makePort,mobility} from './world.js?v=2.16.2';
-import {Interface,chart} from './hud.js?v=2.16.2';
-import {AudioEngine} from './sound.js?v=2.16.2';
+import {outcome} from './outcome.js?v=2.16.3'
+import {readMods,customize} from './attachments.js?v=2.16.3'
+import {workbench,bindBench} from './workbench.js?v=2.16.3'
+import {modeTiles,serviceRecord} from './deck.js?v=2.16.3'
+import {transfers} from './profile.js?v=2.16.3'
+import {formats,sideName} from './matches.js?v=2.16.3'
+import {tricks} from './tricks.js?v=2.16.3'
+import {Redeploy} from './redeploy.js?v=2.16.3'
+import {Confirmation,confirmationDuration} from './confirmation.js?v=2.16.3'
+import {coast,breakthrough} from './harbour.js?v=2.16.3'
+import {icon,embers,silhouette} from './ui.js?v=2.16.3';
+import {Pace,FrameLoop} from './pace.js?v=2.16.3'
+import {Tape,action as drive} from './tape.js?v=2.16.3'
+import {prepare,compactStart,refineField} from './preparation.js?v=2.16.3'
+import {media} from './resources.js?v=2.16.3'
+import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.16.3'
+import {kits,kitSlot,zones,clamp,makePort,mobility} from './world.js?v=2.16.3';
+import {Interface,chart} from './hud.js?v=2.16.3';
+import {AudioEngine} from './sound.js?v=2.16.3';
 
 const $=id=>document.getElementById(id),touch=matchMedia('(pointer:coarse)').matches;
 function restore(key,defaults){
@@ -67,7 +67,7 @@ const redeploy=new Redeploy(id=>{
  if(held)unlock()
  else{clearInput();lock()}
 },async id=>{
- const [art,mod]=await Promise.all([preload('rack',[id]),import('./showcase.js?v=2.16.2')])
+ const [art,mod]=await previewAssets('rack',[id])
  return art&&((host,mask)=>mod.showcase(art,host,id,sfx,mask))
 },()=>issue('respawnNow'))
 sfx.onTrack=scoreStatus
@@ -128,14 +128,44 @@ const loadStage=document.querySelector('#loading span')
 // parallel with the art, reusing native module and per-file caches on play.
 async function battlefield(report){
  const [render,simulation,art]=await Promise.all([
-  import('./render.js?v=2.16.2'),import('./sim.js?v=2.16.2'),prepare(compact?'field':'play',[],report),
+  import('./render.js?v=2.16.3'),import('./sim.js?v=2.16.3'),prepare(compact?'field':'play',[],report),
   // Avoid a serial round trip through the renderer, then three.module, then core.
   import('./vendor/three.module.js'),import('./vendor/three.core.js')
  ])
  return {Display:render.Display,Round:simulation.Round,art}
 }
-function preload(which,ids){
- return prepare(which,ids,undefined,{deferPortrait:true}).catch(error=>{console.warn('Preview unavailable',error);return null})
+function previewAssets(which,ids){
+ // Avoid three successive network round trips through showcase and Three.
+ // This entry point is shared with the in-match editor, never the lobby.
+ return Promise.all([
+  prepare(which,ids,undefined,{deferPortrait:true,compactPreview:compact||which==='catalog'}),
+  import('./showcase.js?v=2.16.3'),import('./vendor/three.core.js'),import('./vendor/three.module.js')
+ ])
+}
+let coldPreview=true
+function pendingModel(host,id){
+ const frame=document.createElement('div'),operator=id==null
+ frame.className='modelPending'
+ frame.setAttribute('role','status')
+ frame.innerHTML=(operator?'':silhouette(id))+'<span>'+(operator?'突击队员':'原装外观')+' · 正在加载 3D</span>'
+ host.append(frame)
+ // Queue the first small image ahead of the large 3D transfers on slow links.
+ // Later switches usually have the scene already, so give it a short head start.
+ const show=()=>{
+  if(!frame.isConnected||mode!=='home')return
+  const image=new Image()
+  image.alt='';image.fetchPriority='high'
+  image.src=media('preview'+(operator?'-recon':id)+'.webp')
+  image.decode().then(()=>{
+   if(!frame.isConnected)return
+   frame.querySelector('svg')?.remove()
+   frame.prepend(image)
+  }).catch(()=>{}) // The 3D viewer never depends on this optional image.
+ }
+ if(compact&&coldPreview)show()
+ else setTimeout(show,compact?90:180)
+ coldPreview=false
+ return frame
 }
 function note(msg,duration=2100){$('notice').textContent=msg;$('notice').hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').hidden=true,duration)}
 function sync(){
@@ -183,7 +213,7 @@ function visit(where,begin=null){
   else b.removeAttribute('aria-current')
  })
  if(where==='armory'){
-  sfx.effects()
+  if(!compact)sfx.effects()
   const id=featured=galleryItems.includes(begin)?begin:cfg.kit,k=customize(id,cfg.mods[id])
   const selected=equipped(cfg)
   const group=(items,slot)=>'<div class="slot"><h3><b>'+(slot+1)+'</b>'+slotNames[slot]+'</h3>'+items.map(i=>{
@@ -217,7 +247,9 @@ function visit(where,begin=null){
    sync();closeGallery?.fit?.(mask)
   })
   const stage=$('kitStage')
-  stage.parentElement.dataset.waiting='正在加载模型'
+  const pending=pendingModel(stage.parentElement,id)
+  const posesPanel=page.querySelector('.poses')
+  for(const button of posesPanel.children)button.disabled=true
   for(const jump of page.querySelectorAll('[data-jump]'))jump.addEventListener('click',()=>visit('armory',+jump.dataset.jump))
   const list=page.querySelector('.weaponPicker aside'),focused=list.querySelector('.pick.focused')
   const hint=()=>list.parentElement.classList.toggle('more',list.scrollHeight>list.scrollTop+list.clientHeight+2)
@@ -234,22 +266,26 @@ function visit(where,begin=null){
    hint()
   })
   watchList.observe(list)
-  Promise.all([preload('rack',[id]),import('./showcase.js?v=2.16.2')]).then(([art,module])=>{
+  previewAssets('rack',[id]).then(([art,module])=>{
    if(!stage.isConnected||mode!=='home')return
-   if(!art)throw Error('Asset unavailable')
-   closeGallery=module.showcase(art,page,id,sfx,cfg.mods[id]||0)
-   delete stage.parentElement.dataset.waiting
+   closeGallery=module.showcase(art,page,id,sfx,cfg.mods[id]||0,compact)
+   pending.remove()
+   for(const button of posesPanel.children)button.disabled=false
   }).catch(error=>{
    if(!stage.isConnected)return
-   stage.parentElement.dataset.waiting='模型加载失败，重新选择即可重试'
+   pending.querySelector('span').textContent='模型加载失败，重新选择即可重试'
    console.error(error)
   })
  }else if(where==='inspect'){
-  page.innerHTML=ribbon('LOADING')+'<h2>正在加载模型</h2>';
-  Promise.all([preload('catalog'),import('./showcase.js?v=2.16.2')]).then(([art,mod])=>{
-   if(panel!=='inspect')return;
-   if(!art){page.innerHTML='<h2>模型加载失败</h2><button data-do="inspect">重试</button>';return}
+  page.replaceChildren()
+  const pending=pendingModel(page,begin>=3?galleryItems[begin-3]:null)
+  previewAssets('catalog').then(([art,mod])=>{
+   if(!pending.isConnected||panel!=='inspect'||mode!=='home')return
    closeGallery?.();closeGallery=mod.gallery(art,page,begin??0,cfg.mods)
+  }).catch(error=>{
+   if(!pending.isConnected)return
+   page.innerHTML='<h2>模型加载失败</h2><button data-do="inspect">重试</button>'
+   console.warn('Preview unavailable',error)
   })
  }else if(where==='record'){
   page.innerHTML=serviceRecord(stats,formats)

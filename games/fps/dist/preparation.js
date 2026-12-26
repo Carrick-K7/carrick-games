@@ -1,6 +1,6 @@
-import {media} from './resources.js?v=2.16.2'
-import {galleryItems} from './world.js?v=2.16.2'
-const cache=new Map(),art={meshes:{}}
+import {media} from './resources.js?v=2.16.3'
+import {galleryItems} from './world.js?v=2.16.3'
+const cache=new Map(),decoded=new Set(),art={meshes:{}}
 const common=['ripstop','oxide','hide','alloy','sky','grain','patina']
 const landscape=['airframe','pier','operator','recovery','ground','plate','graphite','cement']
 // The lobby's module graph is our first real transfer sample. A nominal
@@ -108,7 +108,7 @@ function mesh(k,required=false){
  const job=once('mesh:'+k,async(signal,progress)=>{
   const [buffer,{decodeModels}]=await Promise.all([
    download(file,signal,progress,required?'high':'auto'),
-   import('./collection.js?v=2.16.2').catch(cause=>{
+   import('./collection.js?v=2.16.3').catch(cause=>{
     throw Object.assign(Error('模型解码器不可用',{cause}),{permanent:true,decoder:true})
    })
   ])
@@ -123,6 +123,7 @@ function mesh(k,required=false){
     }
     if(set.kestrel0)art.meshes.kestrel2??=set.kestrel0
    }else Object.assign(art.meshes,set)
+   decoded.add(k)
   }
   return set
  },required?45000:13000,undefined,required?()=>retryState(file,true):null)
@@ -179,6 +180,7 @@ function map(k,optional=false){
   art[k]=img
   for(const replace of previews.get(preview)||[])replace(img)
   previews.delete(preview)
+  return true
  },25000).catch(e=>{
   console.warn('Using base finish',k,e)
   if(optional)return false
@@ -201,7 +203,35 @@ export function refineField(id){
  })().finally(()=>{refining=null})
 }
 export const detailFor=i=>galleryItems.includes(i)?mesh('portrait'+i).catch(()=>null):Promise.resolve(null)
-export async function prepare(which,ids=[],progress=()=>{},{deferPortrait=false}={}){
+// The rack and the catalog share the match's compact assets. Upgrade only the
+// exhibit in view. Let any transfer shared with the match finish if we leave.
+const exhibitMaps={
+ recon:['operator','ripstop','hide','ak47-base'],
+ atlas:['recovery','oxide','alloy'],
+ flight:['airframe','alloy']
+}
+export async function refinePreview(item,active,refresh){
+ const gun=typeof item==='number'
+ const geometry=gun?['addons','arms']:[item]
+ const atlas=propAtlas(item)
+ const finishes=gun?[atlas&&atlas+'-base','patina','sky','ripstop','oxide',
+  [1,3,6,7].includes(item)&&'grain']:exhibitMaps[item]
+ let changed=false
+ for(const name of geometry){
+  if(!active())return
+  if(decoded.has(name))continue
+  try{await mesh(name,true);changed=true}
+  catch(error){console.warn('Using field model for '+name,error)}
+ }
+ if(changed&&active())refresh(true)
+ changed=false
+ for(const key of finishes){
+  if(!active())return
+  if(key&&previews.has(art[key])&&await map(key,true))changed=true
+ }
+ if(changed&&active())refresh(false)
+}
+export async function prepare(which,ids=[],progress=()=>{},{deferPortrait=false,compactPreview=false}={}){
  const maps=which==='rack'?ids.map(propAtlas).filter(Boolean):['ak47','mosin']
  const files=new Set()
  const required=k=>{files.add(k+'.bin');return mesh(k,true)}
@@ -209,7 +239,9 @@ export async function prepare(which,ids=[],progress=()=>{},{deferPortrait=false}
  // groups in the cache, including any full models already in the armory.
  const group=(packed,names)=>{
   const originals=()=>Promise.all(names.map(required))
-  if(names.every(name=>cache.has('mesh:'+name)))return originals()
+  // A background upgrade may still be downloading. Never block a compact
+  // entry, weapon switch or redeployment on those pending promises.
+  if(names.every(name=>decoded.has(name)))return originals()
   return required(packed).catch(error=>{
    // All archives need the same decoder.
    if(error.decoder)throw error
@@ -222,12 +254,12 @@ export async function prepare(which,ids=[],progress=()=>{},{deferPortrait=false}
  const gear=['arms','addons'],units=['recon','atlas','flight']
  const finishes=[...common,...maps.map(k=>k+'-base')]
  const images=keys=>Promise.all(keys.map(k=>map(k)))
- if(which==='field'){
+ if(which==='field'||compactPreview){
   jobs['武器']=kit
   jobs['动作与配件']=group('field-gear',gear)
-  jobs['小队与载具']=group('field-units',units)
+  if(which!=='rack')jobs['小队与载具']=group('field-units',units)
   files.add('field-surfaces.bin')
-  const surfaces=[...finishes,...landscape]
+  const surfaces=which==='rack'?finishes:[...finishes,...landscape]
   jobs['东岬港']=surfaces.every(k=>art[k] instanceof Image)?Promise.resolve():fieldSurfaces().catch(error=>{
    console.warn('Using original textures for field-surfaces',error)
    return images(surfaces)

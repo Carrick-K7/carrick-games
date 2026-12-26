@@ -1,8 +1,8 @@
-import {coast,breakthrough} from './harbour.js?v=2.16.2'
+import {coast,breakthrough} from './harbour.js?v=2.16.3'
 const {x:XMAX,z:ZMAX}=coast
-import {galleries,galleryAt,flightAt,landingAt} from './gallery.js?v=2.16.2'
-import {buildDistrict,deckAt} from './layout.js?v=2.16.2'
-import {roofs,roofAt} from './roofs.js?v=2.16.2'
+import {galleries,galleryAt,flightAt,landingAt} from './gallery.js?v=2.16.3'
+import {buildDistrict,deckAt} from './layout.js?v=2.16.3'
+import {roofs,roofAt} from './roofs.js?v=2.16.3'
 // All distances are game-space units. The x,z plane is shared by physics, AI, map and renderer.
 export const clamp=(x,l=0,h=1)=>Math.min(h,Math.max(l,x)), rand=(a,b)=>a+Math.random()*(b-a), dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const zones=breakthrough.zones;
@@ -33,7 +33,7 @@ export const kits=[
  {name:'QBU-88',weight:4.7,type:'精确射手步枪',factory:true,scope:true,reticle:'mil',single:true,mag:10,interval:.34,damage:72,kick:.062,spread:.034,zoom:4,reload:2.26,stats:[89,29,96]},
  {name:'QJY-201',weight:7.2,type:'机枪',factory:true,scope:true,reticle:'horse',mag:100,interval:.089,damage:28,kick:.027,spread:.036,zoom:3,reload:3.42,stats:[59,82,66]}
 ]
-export {primaries,sidearms,galleryItems,kitSlot} from './loadout.js?v=2.16.2'
+export {primaries,sidearms,galleryItems,kitSlot} from './loadout.js?v=2.16.3'
 export const cycleCues=[[.285,'lift'],[.411,'brush'],[.682,'clasp'],[.868,'seat']]
 export const surfaceOf=type=>type==='crate'?'timber':['truss','wagon','tank','car','container','drum','panel','freight','pillar','bridge','deck','lintel','gallery','guard','stringer','plant'].includes(type)?'metal':type==='ground'?'dirt':'stone'
 

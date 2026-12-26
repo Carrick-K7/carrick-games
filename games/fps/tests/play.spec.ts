@@ -786,3 +786,89 @@ test('a late lobby module cannot expose a non-responsive play button', async ({ 
   await expect(play).toBeVisible();
   await expect(page.locator('#formats button')).toHaveCount(4);
 });
+
+test('a slow armory shows the selected gun while both engine modules are still loading', async ({ page }) => {
+  const errors: string[] = [], requests: string[] = [], blocked: Route[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('request', r => requests.push(new URL(r.url()).pathname.split('/').pop()!));
+  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  const engine = /\/vendor\/three\.(module|core)\.js$/;
+  await page.route(engine, route => { blocked.push(route); });
+  try {
+    await page.goto('/fps/#armory/m4a1', { waitUntil: 'domcontentloaded' });
+    const stage = page.locator('#kitStage');
+    const pending = page.locator('.stage .modelPending');
+    await expect(pending.locator('img')).toHaveAttribute('src', /preview14\.webp/);
+    await expect.poll(() => blocked.length).toBe(2);
+    await page.locator('.pick[data-do=kit19]').click();
+    await page.locator('[data-fit=steady]').click();
+    await expect(pending.locator('img')).toHaveAttribute('src', /preview19\.webp/);
+    await expect(pending.locator('img')).toBeVisible();
+    await expect(page.locator('[data-pose=aim]')).toBeDisabled();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('breakwater-settings-v1')!).mods['19']);
+    const choice = await saved();
+    expect(choice).toBeGreaterThan(0);
+    expect(requests.filter(f => f.endsWith('.bin')).sort()).toEqual([
+      'field-gear.bin', 'field-kit.bin', 'field-surfaces.bin',
+    ]);
+    expect(requests).not.toContain('field-bank.mp3');
+    await Promise.all(blocked.splice(0).map(r => r.continue()));
+    await page.unroute(engine);
+    await expect(pending).toHaveCount(0);
+    await expect(stage).toHaveAttribute('data-detail', 'studio');
+    await expect(page.locator('[data-pose=aim]')).toBeEnabled();
+    expect(requests).not.toContain('portrait14.bin');
+    expect(await saved()).toBe(choice);
+    expect(errors).toEqual([]);
+  } finally {
+    await Promise.all(blocked.map(r => r.abort()));
+  }
+});
+
+test('the live catalog keeps the selected subject, motion and pause across a late upgrade', async ({ page }) => {
+  const errors: string[] = [], requests: string[] = [], blocked: Route[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('request', r => requests.push(new URL(r.url()).pathname.split('/').pop()!));
+  await page.route(/\/art\/recon\.bin\?v=/, route => { blocked.push(route); });
+  try {
+    await page.goto('/fps/#models', { waitUntil: 'domcontentloaded' });
+    const canvas = page.locator('#orbit');
+    await expect(canvas).toBeVisible();
+    await expect.poll(() => blocked.length).toBe(1);
+    expect(requests).not.toContain('atlas.bin');
+    expect(requests).not.toContain('flight.bin');
+    for (const index of [1, 2, 0]) {
+      const item = page.locator('[data-pick="' + index + '"]');
+      await item.click();
+      await expect(item).toHaveAttribute('aria-pressed', 'true');
+    }
+    const run = page.locator('[data-motion="2"]');
+    await run.click();
+    await page.locator('[data-toggle]').click();
+    await page.locator('[data-step="2"]').click();
+    const model = page.locator('[data-pick="0"]');
+    await expect(model).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-toggle]')).toHaveText('播放');
+    // Wait for a paused draw, then prove the higher detail actually replaced it.
+    const stamp = () => canvas.evaluate((el: HTMLCanvasElement) => {
+      const pixels = el.getContext('2d')!.getImageData(0, 0, el.width, el.height).data;
+      let ink = 0;
+      for (let i = 0; i < pixels.length; i += 296) ink += pixels[i];
+      return ink;
+    });
+    await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+    const before = await stamp();
+    expect(before).toBeGreaterThan(0);
+    await blocked.shift()!.continue();
+    await expect.poll(stamp).not.toBe(before);
+    await expect(model).toHaveAttribute('aria-pressed', 'true');
+    await expect(run).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-toggle]')).toHaveText('播放');
+    expect(requests.filter(f => f === 'recon.bin')).toHaveLength(1);
+    expect(errors).toEqual([]);
+  } finally {
+    await Promise.all(blocked.map(r => r.abort()));
+  }
+});

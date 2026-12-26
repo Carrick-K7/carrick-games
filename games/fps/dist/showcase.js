@@ -1,18 +1,18 @@
-import {detailFor} from './preparation.js?v=2.16.2'
-import {Inspection,inspectDuration} from './inspection.js?v=2.16.2'
-import {equipment as galleryItems,knifeTime} from './loadout.js?v=2.16.2'
-import {bind,characterPose,hanging,strideLength} from './motion.js?v=2.16.2'
-import {mannequin} from './skin.js?v=2.16.2'
-import {dress} from './collection.js?v=2.16.2';
+import {detailFor,refinePreview} from './preparation.js?v=2.16.3'
+import {Inspection,inspectDuration} from './inspection.js?v=2.16.3'
+import {equipment as galleryItems,knifeTime} from './loadout.js?v=2.16.3'
+import {bind,characterPose,hanging,strideLength} from './motion.js?v=2.16.3'
+import {mannequin} from './skin.js?v=2.16.3'
+import {dress} from './collection.js?v=2.16.3';
 import * as T from './vendor/three.module.js';
-import {viewmodel,cycleProp} from './models.js?v=2.16.2';
-import {Raster} from './raster.js?v=2.16.2';
-import {paint} from './geo.js?v=2.16.2';
-import {poseHands,Carriage} from './models.js?v=2.16.2'
-import {cuesForCast,cast,castPose,loadPlan} from './handling.js?v=2.16.2'
-import {drawSight} from './hud.js?v=2.16.2'
-import {fitModel,paintGlass} from './mounts.js?v=2.16.2'
-import {customize} from './attachments.js?v=2.16.2'
+import {viewmodel,cycleProp} from './models.js?v=2.16.3';
+import {Raster} from './raster.js?v=2.16.3';
+import {paint} from './geo.js?v=2.16.3';
+import {poseHands,Carriage} from './models.js?v=2.16.3'
+import {cuesForCast,cast,castPose,loadPlan} from './handling.js?v=2.16.3'
+import {drawSight} from './hud.js?v=2.16.3'
+import {fitModel,paintGlass} from './mounts.js?v=2.16.3'
+import {customize} from './attachments.js?v=2.16.3'
 function aimStage(r,q){
  const {w,h,ctx:c}=r,x=w/2,y=h/2,g=q.visualGun
  c.save();c.globalCompositeOperation='destination-over'
@@ -56,14 +56,28 @@ function displayBounds(model){
 }
 // Keep the first usable preview independent of the selected portrait's network
 // transfer. Do not fetch portraits for guns skipped by fast keyboard navigation.
-function focusDetail(id,model,apply){
- if(model.userData.level!==1)return ()=>{}
+function focusDetail(id,model,apply,refine){
  let live=true
- const timer=setTimeout(()=>detailFor(id).then(set=>{if(live&&set)apply()}),120)
+ const timer=setTimeout(async()=>{
+  if(model.userData.level===1&&await detailFor(id)&&live)apply(true)
+  if(refine&&live)await refinePreview(id,()=>live,apply)
+ },120)
  return ()=>{live=false;clearTimeout(timer)}
 }
-export function showcase(art,parent,id,sfx,mask=0){
- const m=dress(paint(art),art),scene=new T.Scene(),camera=new T.PerspectiveCamera(19,2,.015,12)
+// Compact surfaces include both prop atlases. Reuse their texture subscriptions
+// and woven fabric instead of retaining one set for every gun the player visits.
+const studios=new WeakMap()
+function studioMaterials(art){
+ let m=studios.get(art)
+ if(!m){
+  m=dress(paint(art),art)
+  if(art.operator&&art['ak47-base']&&art['mosin-base'])studios.set(art,m)
+ }
+ m.visor.userData.sky=m.coating.userData.sky=art.sky
+ return m
+}
+export function showcase(art,parent,id,sfx,mask=0,refine=false){
+ const m=studioMaterials(art),scene=new T.Scene(),camera=new T.PerspectiveCamera(19,2,.015,12)
  const cv=parent.querySelector('#kitStage,#deployStage'),r=new Raster(cv,null)
  let model=viewmodel(id,m,true,2,mask)
  const bb=displayBounds(model)
@@ -186,22 +200,25 @@ export function showcase(art,parent,id,sfx,mask=0){
  const auditions=parent.querySelectorAll('[data-sample]')
  for(const b of auditions)b.addEventListener('click',stopPose)
  const ro=new ResizeObserver(()=>{resize(still()?1.62:action?1.05:1.72);if(still())tick(start)});ro.observe(cv)
- const cancelDetail=focusDetail(id,model,()=>{
+ const cancelDetail=focusDetail(id,model,rebuild=>{
   if(closed||!cv.isConnected)return
-  const previous=model
-  model=viewmodel(id,m,true,2,mask)
-  model.visible=previous.visible
-  bb.copy(displayBounds(model));bb.getSize(size)
-  model.position.copy(bb.getCenter(new T.Vector3())).negate()
-  scene.remove(previous);scene.add(model)
-  if(hands){
-   const shown=hands.visible
-   scene.remove(hands)
-   hands=viewmodel(id,m,false,2,mask);hands.visible=shown;scene.add(hands)
+  if(rebuild){
+   const previous=model
+   model=viewmodel(id,m,true,2,mask)
+   model.visible=previous.visible
+   bb.copy(displayBounds(model));bb.getSize(size)
+   model.position.copy(bb.getCenter(new T.Vector3())).negate()
+   scene.remove(previous);scene.add(model)
+   if(hands){
+    const shown=hands.visible
+    scene.remove(hands)
+    hands=viewmodel(id,m,false,2,mask);hands.visible=shown;scene.add(hands)
+   }
   }
+  m.coating.userData.sky=art.sky
   if(!action)resize(1.72)
   else if(still())tick(start)
- })
+ },refine)
  const close=()=>{closed=true;cancelDetail();sfx.cancelHands();clearTimeout(settle);for(const [type,fn] of Object.entries(listeners))cv.removeEventListener(type,fn);ro.disconnect();cancelAnimationFrame(raf);for(const b of auditions)b.removeEventListener('click',stopPose);for(const b of buttons)b.removeEventListener('click',run)}
  close.inspect=down=>{
   held=down
@@ -224,9 +241,9 @@ export function showcase(art,parent,id,sfx,mask=0){
  return close
 }
 
-import {collect} from './collection.js?v=2.16.2';
-import {helicopter} from './models.js?v=2.16.2';
-import {kits,clamp} from './world.js?v=2.16.2';
+import {collect} from './collection.js?v=2.16.3';
+import {helicopter} from './models.js?v=2.16.3';
+import {kits,clamp} from './world.js?v=2.16.3';
 
 export const catalog=[
  ['突击队员','RECON','步兵',-.55,.083,2.52],
@@ -240,7 +257,7 @@ export function objectAt(n,m,mods={}){
 }
 const help='拖动旋转　·　滚轮缩放　·　右键平移';
 export function gallery(art,parent,begin=0,mods={}){
- const m=dress(paint(art),art);
+ const m=studioMaterials(art)
  parent.innerHTML='<section class="catalog"><div class="eyebrow"><i class="slashes"></i>FIELD ARCHIVE</div><h2>模型检视</h2><div id="choices">'+
  catalog.map((o,i)=>'<button data-pick="'+i+'"><span>'+String(i+1).padStart(2,'0')+'</span>'+o[0]+'<small>'+(i>=3?o[1]:o[2])+'</small></button>').join('')+
  '</div></section><div class="exhibit"><div id="motions"></div><div id="footprint"></div><canvas id="orbit" aria-label="可旋转的三维模型" tabindex="0"></canvas><div class="viewtools"><strong id="objectCode"></strong><span>'+help+'</span><div><button data-step="-1" title="缩小" aria-label="缩小">−</button><button data-step="1" title="放大" aria-label="放大">+</button><button data-step="2">特写</button><button data-step="0">复位</button></div></div></div>';
@@ -376,13 +393,19 @@ export function gallery(art,parent,begin=0,mods={}){
   cancelDetail?.()
   n=i;if(model)scene.remove(model)
   model=objectAt(n,m,mods);scene.add(model)
-  if(n>=3)cancelDetail=focusDetail(galleryItems[n-3],model,()=>{
-   if(!alive||n!==i)return
-   scene.remove(model)
-   model=objectAt(n,m,mods);scene.add(model)
-   displayBounds(model).getSize(span)
+  const subject=n<3?['recon','atlas','flight'][n]:galleryItems[n-3]
+  cancelDetail=focusDetail(subject,model,rebuild=>{
+   if(!alive||n!==i||!cv.isConnected)return
+   if(rebuild){
+    scene.remove(model)
+    model=objectAt(n,m,mods);scene.add(model)
+    if(n>2)displayBounds(model).getSize(span)
+    // Reapply the current pose without advancing the clock or resetting orbit.
+    setPose(0)
+   }
+   m.visor.userData.sky=m.coating.userData.sky=art.sky
    schedule()
-  })
+  },true)
   const bounds=n>2?displayBounds(model):new T.Box3().setFromObject(model);bounds.getCenter(center);bounds.getSize(span)
   if(n===0){center.set(0,.914,-.063);span.set(.755,1.821,1.21)}
   if(n===1)center.y=1.36;

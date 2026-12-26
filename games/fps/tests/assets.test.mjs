@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
-import {unpack,characterPose} from '../dist/collection.js?v=2.16.2'
+import {unpack,characterPose} from '../dist/collection.js?v=2.16.3'
 
 const firearms=[0,1,2,3,5,6,7,8,9,13,14,15,16,17,18,19,20]
 const db={}
@@ -54,10 +54,10 @@ for(let i=0;i<=100;i++){
 console.log('Validated',Object.keys(db).length,'mesh sets and 101 running poses.')
 
 import * as T from '../dist/vendor/three.module.js'
-import {blades,knifeTime} from '../dist/loadout.js?v=2.16.2'
-import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.16.2'
-import {kits} from '../dist/world.js?v=2.16.2'
-import {cast} from '../dist/handling.js?v=2.16.2'
+import {blades,knifeTime} from '../dist/loadout.js?v=2.16.3'
+import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.16.3'
+import {kits} from '../dist/world.js?v=2.16.3'
+import {cast} from '../dist/handling.js?v=2.16.3'
 const palette={assets:db}
 for(const key of ['edge','blued',...Object.values(db).flat().map(r=>r.material)]){
  if(!palette[key]){palette[key]=new T.MeshStandardMaterial();palette[key].name=key}
