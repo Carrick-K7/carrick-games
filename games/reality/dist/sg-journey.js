@@ -13,7 +13,7 @@ import {terminal,streetTerminal} from './sg-terminals.js'
 export function saveSingapore(journey,{car,foot,bus,fare,hour,virtualTime,mouse,sound,level,sensitivity,viewMode,pan,tilt,zoom}){
  let b=null,j=null
  if(bus){
-  const {no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,detour}=bus;b={no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,detour,parkedCar:bus.parkedCar,live:bus.live,stopId:bus.list[index]?.id,rev:34,approachRev:1,libraryRev:1,ntuRev:bus.list.some(s=>s.id==='27111')?1:undefined}
+  const {no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,detour}=bus;b={no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,detour,parkedCar:bus.parkedCar,live:bus.live,stopId:bus.list[index]?.id,rev:34,approachRev:1,libraryRev:1,woodRev:bus.wood?.length?1:undefined,ntuRev:bus.list.some(s=>s.id==='27111')?1:undefined}
  }
  if(fare){const {seg,...rest}=fare;j=rest}
  try{
@@ -105,10 +105,21 @@ export function readSingapore(journey){
   // library fork follows the new kerb on their original stop pair.
   const library=!s.b.libraryRev&&bus.list.some((q,i)=>i<=bus.index&&i>0&&
    (q.id==='27221'&&bus.list[i-1].id==='27211'||q.id==='27219'&&bus.list[i-1].id==='27051'))
-  const reroute=upgraded||library||approach||campus||oldGali||movedStop||airline||interchanged||(s.b.rev||0)<changed&&trip.surfaceFrom!=null&&bus.index>=trip.surfaceFrom
+  // A turn can change the odometer before the first passenger stop
+  // or on the 911/912/913 cross-town link while its berth stays fixed.
+  const wood=!s.b.woodRev&&bus.wood?.length&&bus.wood.some(([from])=>from<=target.d)
+  const reroute=upgraded||wood||library||approach||campus||oldGali||movedStop||airline||interchanged||(s.b.rev||0)<changed&&trip.surfaceFrom!=null&&bus.index>=trip.surfaceFrom
   if(reroute){
    const start=bus.list[bus.index-1]?.d??0
    bus.at=held?target.d:onTrack(bus.seg,car,start,target.d)?.d??start
+  }
+  // The old B1 ramps had constant pitch. Retain a manual driver's
+  // horizontal pose, and refit the height only on the same busway.
+  if(wood&&!bus.auto&&bus.wood.some(([start,end])=>bus.at>=start-6&&bus.at<=end+6)){
+   const q=drivingDeck(car.x,car.z,car.elev-.073,car.h)
+   if(q&&db.roads[q.s[0]].b1){
+    car.elev=q.elev+.073;car.pitch=roadPitch(q.s,car.h)
+   }
   }
   // Revision 24 used the end of the old link at 51011. Test against that
   // berth before any general change of level can translate the pair.

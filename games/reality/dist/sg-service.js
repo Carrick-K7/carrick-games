@@ -5,7 +5,7 @@ import {depot,lastPublic} from './sg-depots.js'
 import {docked} from './sg-terminals.js'
 import {cargoZone,cargoService,visitorsEnd,visitorsLimit} from './sg-airline.js'
 import {eastHall,eastU,eastV,westHall,uv,gateX,inConcourse,closeToBL} from './sg-boon.js'
-import {hubZone,db,nearby,nearRoad,onTrack,point,distTo,dry,inBlock,busHeight,roadPitch,drivingDeck,lowRoof} from './sg-net.js'
+import {hubDepth,hubZone,db,nearby,nearRoad,onTrack,point,distTo,dry,inBlock,busHeight,roadPitch,drivingDeck,lowRoof} from './sg-net.js'
 import {clamp,C,S} from './geo.js'
 import {personalCar} from './sg-cars.js'
 import {coachLaunch,coachWheelbase,recovery} from './sg-coaches.js'
@@ -103,6 +103,12 @@ import {atBay} from './sg-kerbs.js'
 export function aligned(c,s){
  if(s.stand)return docked(c,s.stand)
  if(s.platform)return atBay(c,s)
+ // The public pin covers multiple Woodlands bays and another road above.
+ if(s.id==='46008'||s.id==='46009'){
+  const {x,z,h}=s.bay,dx=c.x-x,dz=c.z-z
+  return Math.abs(c.elev-hubDepth)<.46&&Math.cos(c.h-h)>.976&&
+   Math.abs(dx*C(h)+dz*S(h))<.79&&Math.abs(dx*S(h)-dz*C(h))<1.4
+ }
  if(s.id==='22009'&&s.berth){
   const [u,v]=uv(c.x,c.z)
   if(s.east)return Math.cos(c.h-s.bay.h)>.984&&Math.abs(u-eastU)<.49&&Math.abs(v-eastV(s.gate))<.49

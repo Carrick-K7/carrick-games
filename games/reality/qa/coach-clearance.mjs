@@ -110,14 +110,20 @@ export function coachClearance(){
   }
   if(kind==='street'||kind==='landmark')mesh.clear()
  }
- function measure(){
+ // An underground driving camera renders the dedicated interior alone.
+ // Use its actual triangles and the same chassis and mirror tolerances.
+ function measureScene(collect){
   setCollector(batch=>batch)
-  try{
-   createWorld()
-   visitStreetMeshes(districts,visit)
-  }finally{setCollector(null)}
+  try{collect(visit)}finally{setCollector(null)}
   return {samples,tiles:districts.size,triangles,checked,contacts:[...contacts.values()].sort((a,b)=>a.travel-b.travel)}
  }
- return {sample,measure,walk:(x,z,elev,travel,run)=>sample({x,z,elev,h:0,travel},run,true)}
+ function measure(additionalMeshes){
+  return measureScene(visit=>{
+   createWorld()
+   visitStreetMeshes(districts,visit)
+   additionalMeshes?.(visit)
+  })
+ }
+ return {sample,measure,measureScene,walk:(x,z,elev,travel,run)=>sample({x,z,elev,h:0,travel},run,true)}
 }
 function flat(x,y,z){return [x,y,z]}

@@ -40,6 +40,7 @@ const sections=new Map([
  ['48/1',['84439',40,'84299',0]]
 ])
 
+const woodStop=id=>id==='46008'||id==='46009'
 export function prepareBusway(){
  cells.clear()
  profiles=new WeakMap()
@@ -48,7 +49,7 @@ export function prepareBusway(){
  for(const line of db.lines){
   const section=sections.get(line[0]+'/'+line[1])
   const full=line[0]==='179'||line[0]==='199'
-  if(!section&&!full&&!line[3].some(terminal))continue
+  if(!section&&!full&&!line[3].some(id=>terminal(id)||woodStop(id)))continue
   const trip=busTrip(line)
   if(!trip)continue
   if(full)sample(trip,0,trip.total)
@@ -60,6 +61,18 @@ export function prepareBusway(){
   // common section once even when many services share the same stand.
   for(let i=1;i<trip.list.length;i++){
    const a=trip.list[i-1],b=trip.list[i]
+   // Protect the approach to each Woodlands portal. Bus bays and
+   // turns in the underground hall do not occupy the street overhead.
+   const leaving=woodStop(a.id)
+   if(leaving||woodStop(b.id)){
+    const grade=trip.wood.find(([start,end])=>leaving?start===a.d:end===b.d)
+    const key='B1/'+a.id+'/'+b.id
+    if(grade&&!sampled.has(key)){
+     sampled.add(key)
+     sample(trip,leaving?grade[1]-16:a.d,leaving?b.d:grade[0]+16,true)
+    }
+    continue
+   }
    if(!a.stand&&!b.stand)continue
    const key=[a.stand?.key||a.id,b.stand?.key||b.id,Math.round(10*(b.d-a.d))].join('-')
    if(sampled.has(key))continue
@@ -68,12 +81,16 @@ export function prepareBusway(){
   }
  }
  prepareShoulders(segments)
- function sample(trip,from,to){
-  const start=max(0,floor(from/100)*100),end=min(trip.total,to)
+ function sample(trip,from,to,exact=false){
+  const start=max(0,exact?from:floor(from/100)*100),end=min(trip.total,to)
+  let tile=start
   for(let next=start;next<end+1.25;next+=1.25){
    const d=min(next,end)
    const p=point(trip.seg,d),ahead=point(trip.seg,d+5.1),back=point(trip.seg,d-4.7)
-   if(d%100===0)nearby(p.x,p.z,t=>{for(const s of t.r)segments.add(s)},1)
+   if(next>=tile){
+    nearby(p.x,p.z,t=>{for(const s of t.r)segments.add(s)},1)
+    tile+=100
+   }
    // The coach is centred on its last stop. Clamping just the forward
    // axle would leave the final metre out of the pier clearance test.
    const half=min(d,trip.total-d,4.9)

@@ -11,6 +11,7 @@ import {kerb,pioneerStops} from './sg-kerbs.js'
 import {blSpots,passage,boonLink} from './sg-boon.js'
 import {aprons} from './sg-aprons.js'
 import {woodLinks} from './sg-wood-data.js'
+import {woodPath} from './sg-wood-path.js'
 import {passages} from './sg-passages.js'
 import {priorityWays} from './sg-priority.js'
 import {accessTags,accessWays,localLinks,usableWidths,endCaps} from './sg-access-data.js'
@@ -389,7 +390,13 @@ export function indexData([names,roads,signals,runways],blocks,[ground,coast,wat
   // West of the concourse both ends of 175840095 join B1 links.
   // Its two 124–133 m straight approaches rise to the open turning loop.
   const west=id===143627&&[dist(a[2]-a[0],a[3]-a[1]),dist(a.at(-2)-a.at(-4),a.at(-1)-a.at(-3))]
+  const busRamp=woodWays.has(id)&&depth[0]!==depth[1]
   const level=t=>{
+   if(busRamp){
+    // Match both flat decks, including the rear overhang at the portal.
+    const u=clamp(t/total,0,1)
+    return hubDepth*(depth[0]+(depth[1]-depth[0])*u*u*(3-2*u))
+   }
    if(west){
     const u=clamp(Math.min(t/west[0],(total-t)/west[1]),0,1)
     return hubDepth*(1-u*u*(3-2*u))
@@ -405,7 +412,7 @@ export function indexData([names,roads,signals,runways],blocks,[ground,coast,wat
    const x=a[j-2],z=a[j-1],dx=a[j]-x,dz=a[j+1]-z,len=dist(dx,dz)
    if(len<.02)continue
    const detail=tube&&w[0]===6&&!above&&!profile||elevated&&fineGrade(id)
-   const n=Math.ceil(len/(west?4:detail?3:elevated?13:underground?22:155)),U=dx/len,V=dz/len
+   const n=Math.ceil(len/(west?4:busRamp?2:detail?3:elevated?13:underground?22:155)),U=dx/len,V=dz/len
    const start=d
    const y=t=>underground?level(t):profile?profile(j/2-1,t-start,len,t,total):0
    if(elevated||underground)(w.offsets??=[])[j/2-1]=start
@@ -793,7 +800,7 @@ export function busTrip(line,links=db.links,{library=libraryLink}={}){
  // disconnected, use the matching portion of the published service shape.
  const direct=list.map((s,i)=>i?distTo(s,list[i-1]):0)
  let total=direct.reduce((x,y)=>x+y,0),cut=0,prev=0,unmatched=0,surfaceFrom=null,approachFrom=null
- const path=[],anchors=[]
+ const path=[],anchors=[],woodLevels=[]
  const append=(x,z)=>{if(!path.length||Math.hypot(path.at(-2)-x,path.at(-1)-z)>.21)path.push(x,z)}
  for(let i=0;i<list.length;i++){
   const stop=list[i]
@@ -811,6 +818,11 @@ export function busTrip(line,links=db.links,{library=libraryLink}={}){
      link=approach(links,link,ids,i,linkAt(i-2))
      if(link!==surface)approachFrom??=i
     }
+   }
+   if(shift){
+    const path=links===db.links?woodPath(shift,link):null
+    if(path)link=path.link
+    woodLevels[i]=path?.level??shift[1]
    }
    link=boonLink(link,no,list[i-1],stop)
    link=terminalLink(link,links,no,dir,list[i-1],stop,i,list.length-1)
@@ -851,8 +863,8 @@ export function busTrip(line,links=db.links,{library=libraryLink}={}){
  }
  const wood=[]
  for(let i=1;i<list.length;i++){
-  const w=woodLinks[key(i-1)]
-  if(w)wood.push(w[1]>0?[list[i-1].d,list[i-1].d+w[1]]:[list[i].d+w[1],list[i].d])
+  const d=woodLevels[i]
+  if(d)wood.push(d>0?[list[i-1].d,list[i-1].d+d]:[list[i].d+d,list[i].d])
  }
  let hub=null
  if(no==='123'&&dir===0){
