@@ -1,0 +1,530 @@
+[
+ {
+  "name": "Sungei Kadut",
+  "kind": "left",
+  "dt": 0.025,
+  "mode": "taxi",
+  "legs": [
+   "24487/0",
+   "59524/0"
+  ],
+  "distance": 49.253,
+  "steps": 646,
+  "worst": 1.527,
+  "end": 0.134,
+  "heading": 1,
+  "cosine": 0.515,
+  "deck": 1,
+  "step": 0.08,
+  "minLeft": 3.408,
+  "corner": 1.961,
+  "degrees": -92.357
+ },
+ {
+  "name": "Sungei Kadut",
+  "kind": "left",
+  "dt": 0.1,
+  "mode": "taxi",
+  "legs": [
+   "24487/0",
+   "59524/0"
+  ],
+  "distance": 49.305,
+  "steps": 156,
+  "worst": 1.572,
+  "end": 0.133,
+  "heading": 1,
+  "cosine": 0.546,
+  "deck": 1,
+  "step": 0.344,
+  "minLeft": 3.363,
+  "corner": 1.913,
+  "degrees": -92.385
+ },
+ {
+  "name": "Sungei Kadut",
+  "kind": "left",
+  "dt": 0.025,
+  "mode": "bus",
+  "legs": [
+   "24487/0",
+   "59524/0"
+  ],
+  "distance": 47.909,
+  "steps": 853,
+  "worst": 1.77,
+  "end": 0.114,
+  "heading": 0.999,
+  "cosine": 0.643,
+  "deck": 1,
+  "step": 0.059,
+  "minLeft": 3.368,
+  "corner": 0.379,
+  "degrees": -95.352
+ },
+ {
+  "name": "Sungei Kadut",
+  "kind": "left",
+  "dt": 0.1,
+  "mode": "bus",
+  "legs": [
+   "24487/0",
+   "59524/0"
+  ],
+  "distance": 48.003,
+  "steps": 209,
+  "worst": 1.719,
+  "end": 0.03,
+  "heading": 0.999,
+  "cosine": 0.651,
+  "deck": 1,
+  "step": 0.248,
+  "minLeft": 3.35,
+  "corner": 0.363,
+  "degrees": -95.447
+ },
+ {
+  "name": "Clementi",
+  "kind": "right",
+  "dt": 0.025,
+  "mode": "taxi",
+  "legs": [
+   "30105/4",
+   "51141/2",
+   "51170/1",
+   "51169/1"
+  ],
+  "distance": 90.851,
+  "steps": 1743,
+  "worst": 1.818,
+  "end": 0.142,
+  "heading": 1,
+  "cosine": 0.46,
+  "deck": 0.686,
+  "step": 0.08,
+  "degrees": 93.427,
+  "hold": 13.55,
+  "release": 23.9,
+  "separation": 16.784,
+  "crossed": [
+   22.525,
+   36.25
+  ],
+  "pathGap": 0.028
+ },
+ {
+  "name": "Clementi",
+  "kind": "right",
+  "dt": 0.1,
+  "mode": "taxi",
+  "legs": [
+   "30105/4",
+   "51141/2",
+   "51170/1",
+   "51169/1"
+  ],
+  "distance": 91.127,
+  "steps": 422,
+  "worst": 1.87,
+  "end": 0.076,
+  "heading": 1,
+  "cosine": 0.472,
+  "deck": 0.692,
+  "step": 0.344,
+  "degrees": 93.429,
+  "hold": 13.1,
+  "release": 23.1,
+  "separation": 16.782,
+  "crossed": [
+   21.7,
+   35
+  ],
+  "pathGap": 0.105
+ },
+ {
+  "name": "Clementi",
+  "kind": "right",
+  "dt": 0.025,
+  "mode": "bus",
+  "legs": [
+   "30105/4",
+   "51141/2",
+   "51170/1",
+   "51169/1"
+  ],
+  "distance": 90.699,
+  "steps": 2168,
+  "worst": 3.816,
+  "end": 0.124,
+  "heading": 0.999,
+  "cosine": 0.429,
+  "deck": 0.473,
+  "step": 0.059,
+  "degrees": 90.283,
+  "hold": 13.625,
+  "release": 27.475,
+  "separation": 16.639,
+  "crossed": [
+   25.4,
+   44.2
+  ],
+  "pathGap": 0.034
+ },
+ {
+  "name": "Clementi",
+  "kind": "right",
+  "dt": 0.1,
+  "mode": "bus",
+  "legs": [
+   "30105/4",
+   "51141/2",
+   "51170/1",
+   "51169/1"
+  ],
+  "distance": 90.747,
+  "steps": 529,
+  "worst": 3.853,
+  "end": 0.114,
+  "heading": 0.999,
+  "cosine": 0.442,
+  "deck": 0.487,
+  "step": 0.248,
+  "degrees": 90.25,
+  "hold": 13.2,
+  "release": 26.7,
+  "separation": 16.634,
+  "crossed": [
+   24.6,
+   43
+  ],
+  "pathGap": 0.071
+ },
+ {
+  "name": "Pioneer",
+  "kind": "ring",
+  "dt": 0.025,
+  "mode": "taxi",
+  "legs": [
+   "60979/1",
+   "130031/0",
+   "16456/0",
+   "46460/0"
+  ],
+  "distance": 85.213,
+  "steps": 1107,
+  "worst": 0.643,
+  "end": 0.077,
+  "heading": 1,
+  "cosine": 0.903,
+  "deck": 0.913,
+  "step": 0.08,
+  "degrees": 94.792,
+  "clockwise": 176.203
+ },
+ {
+  "name": "Pioneer",
+  "kind": "ring",
+  "dt": 0.1,
+  "mode": "taxi",
+  "legs": [
+   "60979/1",
+   "130031/0",
+   "16456/0",
+   "46460/0"
+  ],
+  "distance": 85.187,
+  "steps": 268,
+  "worst": 0.588,
+  "end": 0.108,
+  "heading": 1,
+  "cosine": 0.909,
+  "deck": 0.924,
+  "step": 0.344,
+  "degrees": 94.789,
+  "clockwise": 175.519
+ },
+ {
+  "name": "Pioneer",
+  "kind": "ring",
+  "dt": 0.025,
+  "mode": "bus",
+  "legs": [
+   "60979/1",
+   "130031/0",
+   "16456/0",
+   "46460/0"
+  ],
+  "distance": 84.183,
+  "steps": 1486,
+  "worst": 1.099,
+  "end": 0.1,
+  "heading": 1,
+  "cosine": 0.932,
+  "deck": 0.938,
+  "step": 0.059,
+  "degrees": 93.679,
+  "clockwise": 174.717
+ },
+ {
+  "name": "Pioneer",
+  "kind": "ring",
+  "dt": 0.1,
+  "mode": "bus",
+  "legs": [
+   "60979/1",
+   "130031/0",
+   "16456/0",
+   "46460/0"
+  ],
+  "distance": 84.18,
+  "steps": 365,
+  "worst": 1.095,
+  "end": 0.107,
+  "heading": 1,
+  "cosine": 0.934,
+  "deck": 0.938,
+  "step": 0.247,
+  "degrees": 93.693,
+  "clockwise": 174.619
+ },
+ {
+  "name": "Paterson",
+  "kind": "return",
+  "dt": 0.025,
+  "mode": "taxi",
+  "legs": [
+   "6/4",
+   "5177/5",
+   "5455/0"
+  ],
+  "distance": 82.274,
+  "steps": 1067,
+  "worst": 1.063,
+  "end": 0.106,
+  "heading": 1,
+  "cosine": 0.577,
+  "deck": 0.641,
+  "step": 0.08,
+  "degrees": 186.508
+ },
+ {
+  "name": "Paterson",
+  "kind": "return",
+  "dt": 0.1,
+  "mode": "taxi",
+  "legs": [
+   "6/4",
+   "5177/5",
+   "5455/0"
+  ],
+  "distance": 82.377,
+  "steps": 258,
+  "worst": 1.11,
+  "end": 0.075,
+  "heading": 1,
+  "cosine": 0.568,
+  "deck": 0.671,
+  "step": 0.344,
+  "degrees": 186.502
+ },
+ {
+  "name": "Paterson",
+  "kind": "return",
+  "dt": 0.025,
+  "mode": "bus",
+  "legs": [
+   "6/4",
+   "5177/5",
+   "5455/0"
+  ],
+  "distance": 81.33,
+  "steps": 1430,
+  "worst": 1.802,
+  "end": 0.126,
+  "heading": 1,
+  "cosine": 0.661,
+  "deck": 0.684,
+  "step": 0.059,
+  "degrees": 185.177
+ },
+ {
+  "name": "Paterson",
+  "kind": "return",
+  "dt": 0.1,
+  "mode": "bus",
+  "legs": [
+   "6/4",
+   "5177/5",
+   "5455/0"
+  ],
+  "distance": 81.374,
+  "steps": 350,
+  "worst": 1.813,
+  "end": 0.119,
+  "heading": 1,
+  "cosine": 0.658,
+  "deck": 0.686,
+  "step": 0.248,
+  "degrees": 185.153
+ },
+ {
+  "name": "Pasir Panjang",
+  "kind": "return",
+  "dt": 0.025,
+  "mode": "taxi",
+  "legs": [
+   "92126/3",
+   "28515/0",
+   "34638/0"
+  ],
+  "distance": 103.055,
+  "steps": 1332,
+  "worst": 0.853,
+  "end": 0.075,
+  "heading": 1,
+  "cosine": 0.714,
+  "deck": 0.788,
+  "step": 0.08,
+  "degrees": 177.599
+ },
+ {
+  "name": "Pasir Panjang",
+  "kind": "return",
+  "dt": 0.1,
+  "mode": "taxi",
+  "legs": [
+   "92126/3",
+   "28515/0",
+   "34638/0"
+  ],
+  "distance": 103.195,
+  "steps": 322,
+  "worst": 0.798,
+  "end": 0.055,
+  "heading": 1,
+  "cosine": 0.72,
+  "deck": 0.798,
+  "step": 0.344,
+  "degrees": 177.599
+ },
+ {
+  "name": "Pasir Panjang",
+  "kind": "return",
+  "dt": 0.025,
+  "mode": "bus",
+  "legs": [
+   "92126/3",
+   "28515/0",
+   "34638/0"
+  ],
+  "distance": 102.467,
+  "steps": 1795,
+  "worst": 1.613,
+  "end": 0.094,
+  "heading": 0.999,
+  "cosine": 0.713,
+  "deck": 0.79,
+  "step": 0.059,
+  "degrees": 177.087
+ },
+ {
+  "name": "Pasir Panjang",
+  "kind": "return",
+  "dt": 0.1,
+  "mode": "bus",
+  "legs": [
+   "92126/3",
+   "28515/0",
+   "34638/0"
+  ],
+  "distance": 102.454,
+  "steps": 439,
+  "worst": 1.573,
+  "end": 0.13,
+  "heading": 0.999,
+  "cosine": 0.717,
+  "deck": 0.792,
+  "step": 0.248,
+  "degrees": 177.094
+ },
+ {
+  "name": "New Upper Changi",
+  "kind": "return",
+  "dt": 0.025,
+  "mode": "taxi",
+  "legs": [
+   "94178/2",
+   "25653/0",
+   "93568/0"
+  ],
+  "distance": 111.917,
+  "steps": 1445,
+  "worst": 0.774,
+  "end": 0.135,
+  "heading": 1,
+  "cosine": 0.782,
+  "deck": 0.822,
+  "step": 0.08,
+  "degrees": 175.738
+ },
+ {
+  "name": "New Upper Changi",
+  "kind": "return",
+  "dt": 0.1,
+  "mode": "taxi",
+  "legs": [
+   "94178/2",
+   "25653/0",
+   "93568/0"
+  ],
+  "distance": 111.983,
+  "steps": 349,
+  "worst": 0.717,
+  "end": 0.077,
+  "heading": 1,
+  "cosine": 0.788,
+  "deck": 0.83,
+  "step": 0.344,
+  "degrees": 175.737
+ },
+ {
+  "name": "New Upper Changi",
+  "kind": "return",
+  "dt": 0.025,
+  "mode": "bus",
+  "legs": [
+   "94178/2",
+   "25653/0",
+   "93568/0"
+  ],
+  "distance": 111.039,
+  "steps": 1943,
+  "worst": 1.299,
+  "end": 0.145,
+  "heading": 0.999,
+  "cosine": 0.856,
+  "deck": 0.845,
+  "step": 0.059,
+  "degrees": 175.231
+ },
+ {
+  "name": "New Upper Changi",
+  "kind": "return",
+  "dt": 0.1,
+  "mode": "bus",
+  "legs": [
+   "94178/2",
+   "25653/0",
+   "93568/0"
+  ],
+  "distance": 111.198,
+  "steps": 476,
+  "worst": 1.294,
+  "end": 0.01,
+  "heading": 0.999,
+  "cosine": 0.867,
+  "deck": 0.85,
+  "step": 0.248,
+  "degrees": 175.224
+ }
+]
