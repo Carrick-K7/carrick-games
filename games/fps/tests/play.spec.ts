@@ -728,10 +728,15 @@ test('compact textures can be upgraded after the first upload without invalidati
   const result = await page.evaluate(async () => {
     const version = document.querySelector<HTMLMetaElement>('meta[name="version"]')!.content;
     const module = (name: string) => import(new URL(name, document.baseURI).href);
-    const [T, { prepare, refineField }, { texImage }] = await Promise.all([
+    const [T, { prepare, refineField }, { texImage }, { Raster }] = await Promise.all([
       module('vendor/three.module.js'), module('preparation.js?v=' + version), module('geo.js?v=' + version),
+      module('raster.js?v=' + version),
     ]);
     const art = await prepare('field');
+    const field = new Raster(document.createElement('canvas'), art);
+    const preview = field.sky;
+    const cap = () => new Set(field.sky.subarray(0, 2048)).size;
+    const lowCap = cap();
     const canvas = document.createElement('canvas');
     const gl = canvas.getContext('webgl2');
     const renderer = gl && new T.WebGLRenderer({ canvas, context: gl });
@@ -750,8 +755,11 @@ test('compact textures can be upgraded after the first upload without invalidati
     texture.dispose();
     const count = renderer?.info.memory.textures ?? 0;
     renderer?.dispose();
-    return { before, after, count, errors };
+    return { before, after, count, errors, lowCap, highCap: cap(), replaced: preview !== field.sky };
   });
+  expect(result.lowCap).toBe(1);
+  expect(result.highCap).toBe(1);
+  expect(result.replaced).toBe(true);
   expect(result.before).toBe(512);
   expect(result.after).toBeGreaterThan(result.before);
   expect(result.errors.every(error => error === 0)).toBe(true);
