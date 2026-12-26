@@ -240,7 +240,13 @@ function extend(a){
 // Reserve a junction before the front axle enters it. Cars already in the
 // intersection leave before a conflicting turn is admitted. Keep opposing
 // straight-through movements and parallel queues independent.
-function junctionQueues(pool,time){
+// The stopping point and the commitment test must use the same line.
+// A car 8.02 m from the far node of a split junction had already passed
+// the 8.8 m yield line, but was still told to stop for a car at the near
+// node which was itself waiting for it. Keep the full braking distance.
+const yieldLine=8.8
+const committed=d=>d<yieldLine-1e-6
+export function junctionQueues(pool,time){
  const crossings=new Map()
  for(const a of pool){
   a.giveWay=Infinity
@@ -282,7 +288,7 @@ function junctionQueues(pool,time){
   if(list.length<2)continue
   // Every node of one crossing uses the same priority. Sorting by the
   // distance to each node separately creates circular waits on split roads.
-  list.sort((x,y)=>Number(y.d<8)-Number(x.d<8)||Number(y.inside)-Number(x.inside)||
+  list.sort((x,y)=>Number(committed(y.d))-Number(committed(x.d))||Number(y.inside)-Number(x.inside)||
    (x.approach?.queuedAt??time)-(y.approach?.queuedAt??time)||
    x.a.w[0]-y.a.w[0]||x.hold-y.hold||x.a.id-y.a.id)
   for(let i=1;i<list.length;i++){
@@ -290,15 +296,15 @@ function junctionQueues(pool,time){
    // Keep the first stop line when entering. Even with priority through
    // a divided road, a blocked car must not roll into an occupied far
    // crossing as its own leader starts to move.
-   if(inside&&d<8)continue
-   const hold=inside?d-8.8:list[i].hold
+   if(inside&&committed(d))continue
+   const hold=inside?d-yieldLine:list[i].hold
    for(let j=0;j<i;j++){
     const q=list[j]
     if(q.a===a||inside&&!q.inside||!q.inside&&q.hold>2&&q.a.v<1)continue
     // A stopped follower cannot reserve a second node beyond the
     // leading vehicle. Otherwise right of way can cycle between the
     // follower, crossing traffic and the leader at the far stop line.
-    if(q.d>=8&&q.a.v<.35&&waitingForLeader(q.a))continue
+    if(!committed(q.d)&&q.a.v<.35&&waitingForLeader(q.a))continue
     // A follower may be committed to an earlier node on a split road.
     // It never owns the exit ahead of the front car in its own lane.
     const dx=q.a.x-a.x,dz=q.a.z-a.z
