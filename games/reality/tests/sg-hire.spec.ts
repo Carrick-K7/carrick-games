@@ -6,7 +6,10 @@ const state = (page: Page) =>
 test('Singapore Prius holds the fare while boarding and alighting at the left kerb', async ({ page }) => {
   test.setTimeout(165000);
   const errors: string[] = [];
-  page.on('pageerror', e => errors.push(e.message));
+  page.on('pageerror', e => {
+    errors.push(e.message);
+    console.error(e.stack || e.message);
+  });
   await page.goto('/reality/?city=sg&place=gb&time=day&view=cab&cpu=1');
   const task = page.locator('#task');
   await page.waitForURL('**/singapore.html*');
@@ -15,6 +18,8 @@ test('Singapore Prius holds the fare while boarding and alighting at the left ke
   await page.keyboard.press('t');
   await expect(task).toContainText('乘客上车中');
   expect((await state(page)).car).toMatchObject({ open: true, hired: true, meter: 4.4, stage: 'boarding' });
+  expect((await state(page)).j.walkSeconds).toBeGreaterThan(0);
+  expect((await state(page)).j.walk).toBeUndefined();
   await page.keyboard.down('w');
   await expect(page.locator('#speed')).toHaveText('0');
   await page.keyboard.press('f');

@@ -27,8 +27,8 @@ export function startTransfer(c,fare,p,alighting=false){
  const left=(c.x-p.x)*cos(c.h)+(c.z-p.z)*sin(c.h)
  if(left<1.81||left>3.44)return false
  // Reserve the last half metre before the seat for crouching and turning.
- fare.walk=(left-.425)/1.28+.41
- fare.boarding=2*swing+fare.walk
+ fare.walkSeconds=(left-.425)/1.28+.41
+ fare.boarding=2*swing+fare.walkSeconds
  fare.left=left
  fare.alighting=alighting
  c.v=0;c.throttle=0;c.brake=true
@@ -40,10 +40,10 @@ export function applyFare(c,fare){
  c.hired=!!fare
  c.dest=fare?.drop||''
  c.meter=fare?.cash||0
- if(fare?.boarding>0&&fare.walk>0){
-  const t=fare.boarding,q=clamp((t-swing)/fare.walk)
+ if(fare?.boarding>0&&fare.walkSeconds>0){
+  const t=fare.boarding,q=clamp((t-swing)/fare.walkSeconds)
   c.open=t>swing
-  c.door=ease(min(t,2*swing+fare.walk-t)/swing)
+  c.door=ease(min(t,2*swing+fare.walkSeconds-t)/swing)
   c.ride=fare.alighting?q:1-q
   c.kerb=fare.left
   c.stage=fare.alighting?'alighting':'boarding'

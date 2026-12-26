@@ -111,7 +111,7 @@ function design(g,v,mini,trip,position){
   g.beginPath();line(g,trip.path,v)
   g.lineCap='round';g.lineJoin='round';g.lineWidth=mini?10:7;g.strokeStyle='#192b45';g.stroke()
   g.lineWidth=mini?6:4.4;g.strokeStyle=trip.no?'#57dbff':trip.mode==='foot'?'#7bf3ec':'#cfff73';g.stroke()
-  if(trip.walk){
+  if(trip.walk?.path){
    g.save()
    g.beginPath();line(g,trip.walk.path,v)
    g.lineWidth=mini?9:6;g.strokeStyle='#112e3e';g.stroke()
