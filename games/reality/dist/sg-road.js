@@ -726,7 +726,7 @@ export function infrastructure(o,near,tree,overlaps){
   if((k==='tree'||k==='street_lamp')&&overlaps(-1,x,0,z,k==='tree'?.55:.28))continue
   if(k==='tree'){if(arcWalk(x,z))continue;tree(x,z,6.8+abs(round(x+z))%5,abs(round(x-2*z)));continue}
   if(k==='street_lamp'){pole(x,3.76,z,.103,7.52,steel,6,.6);plane(x,7.5,z,.45,.78,0xffedbc,LIT);continue}
-  if(!['crossing','stop','give_way','motorway_junction'].includes(k))continue
+  if(!['crossing','stop','give_way'].includes(k))continue
   const a=nearRoad(x,z,1)
   if(!a||a.d>4.8||a.w[0]>6||a.w[3]&4)continue
   const w=a.w[1]*.05
@@ -750,17 +750,6 @@ export function infrastructure(o,near,tree,overlaps){
       }
      }
     }
-    return
-   }
-   if(k==='motorway_junction'&&ref){
-    // At PIE exit 8A the slip road starts inside the five-lane
-    // mainline. Its left verge only clears the through lanes after
-    // 14 m. Move the post and its entire 2.27 m panel together.
-    const slip=a.s[0]===3987&&ref==='8A'
-    const off=w+(slip?1.8:1),advance=slip?14:0
-    pole(-off,1.8,-advance,.068,3.6,steel,6,1)
-    o.labels.push({x:a.x+a.v*off+a.u*(advance-.09),z:a.z-a.u*off+a.v*(advance-.09),
-     h:a.h,y:3.47,name:'EXIT  '+ref,exit:true})
     return
    }
    if(k==='stop'||k==='give_way'){

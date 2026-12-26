@@ -1,125 +1,96 @@
 // Singapore Traffic Police, Basic Theory of Driving, part B, items 42–43.
-// Junction numbers and destinations are mapped. Sign sites are inferred by
-// measuring distance upstream on the incoming expressway, not surveyed.
-import {db,tiles,cell,inBlock,nearby,junctionKey} from './sg-net.js'
-import {box,pole,local,PI} from './geo.js'
+// Candidate sites are selected on the actual incoming and outgoing lanes
+// by qa/roads-exits.mjs. The register does not contain the printed legends.
+import {db,tiles,cell,nearby} from './sg-net.js'
+import {box,pole,local} from './geo.js'
 import {rect,txt} from './paint.js'
-const {hypot,round,atan2,min,max}=Math
-const key=(x,z)=>round(x*10)+1e6*round(z*10)
-function direction(w,n,offset=0){
- const a=w[5].slice(offset),dx=a.at(-2)-a[0],dz=a.at(-1)-a[1]
- let X=a[0],Z=a[1]
- for(let j=2;j<a.length;j+=2){
-  const x=a[j]-X,z=a[j+1]-Z,l=hypot(x,z)
-  if(l>n)return [X+x*n/l-a[0],Z+z*n/l-a[1]]
-  X=a[j];Z=a[j+1];n-=l
- }
- return [dx,dz]
-}
-function upstream(w,metres){
- let p=w
- for(let ctr=0;ctr<42&&p;ctr++){
-  const a=p[5]
-  if(p[7]>=metres){
-   for(let j=a.length-2;j>0;j-=2){
-    const dx=a[j]-a[j-2],dz=a[j+1]-a[j-1],len=hypot(dx,dz)
-    if(len<=.01)continue
-    if(metres>len){metres-=len;continue}
-    const x=a[j]-dx*metres/len,z=a[j+1]-dz*metres/len
-    return {x,z,w:p,u:dx/len,v:dz/len,h:atan2(dx,-dz)}
-   }
-  }
-  metres-=p[7]
-  const prev=db.joints.get(junctionKey(p,0))||[]
-  p=prev.map(i=>db.roads[i]).find(q=>q!==p&&q[0]===0&&!(q[3]&8)&&q[4]===w[4]&&q[5].at(-2)===a[0]&&q[5].at(-1)===a[1])
- }
+import {exitSites} from './sg-exit-data.js'
+const {sin,cos,min,max}=Math
+const compact=s=>s?.replace(/\bRoad\b/g,'Rd').replace(/\bStreet\b/g,'St').replace(/\bAvenue\b/g,'Ave')
+ .replace(/\bExpressway\b/g,'Expwy').replace(/\bBoulevard\b/g,'Blvd').replace(/\bDrive\b/g,'Dr')
+ .replace(/\bUpper\b/g,'Upp').replace(/National University of Singapore/g,'NUS')
+function unpack([id,x,z,y,h,r,cx,mount]){
+ h*=.000001
+ return {x:x*.001,z:z*.001,elev:y*.001,h,u:sin(h),v:-cos(h),r:r*.001,cx:cx*.001,
+  w:db.roads[id],mount,tunnel:mount==='tunnel'}
 }
 export function prepareExits(){
  const result=[]
- for(let o of tiles.values()){
-  o.exitSigns=[]
+ for(const tile of tiles.values()){
+  tile.exitSigns=[]
+  tile.exitMarkers=[]
+  tile.exitViews=[]
  }
- for(let o of tiles.values())for(const [x,z,type,ref]of o.d){
-  if(type!=='motorway_junction'||!ref)continue
-  const links=(db.joints.get(key(x,z))||[]).map(id=>db.roads[id])
-  let incoming=links.find(w=>w[0]===0&&!(w[3]&8)&&w[5].at(-2)===x&&w[5].at(-1)===z)
-  let pivot=0,tail=0
-  // On the KPE, several exits are interior motorway nodes. Follow
-  // the incoming portion of the same way when measuring upstream.
-  if(!incoming)for(const w of links){
-   const a=w[5]
-   if(w[0]!==0||w[3]&8)continue
-   for(let j=2;j<a.length-2;j+=2)if(a[j]===x&&a[j+1]===z){
-    incoming=w;pivot=j
-    for(let i=j+2;i<a.length;i+=2)tail+=hypot(a[i]-a[i-2],a[i+1]-a[i-1])
-    break
-   }
-   if(incoming)break
-  }
-  if(!incoming)continue
-  const arms=links.filter(w=>w[5][0]===x&&w[5][1]===z)
-  const ahead=pivot?incoming:arms.find(w=>!(w[3]&8)&&w[4]===incoming[4])
-  const slip=arms.find(w=>w[3]&8&&w.sg[5])
-  if(!ahead||!slip)continue
-  const [u,v]=direction(ahead,42,pivot),[a,b]=direction(slip,42)
-  const turn=(u*b-v*a)/(hypot(u,v)*hypot(a,b))
-  if(!Number.isFinite(turn)||Math.abs(turn)<.019)continue
-  const side=Math.sign(turn)
-  const names=[...new Set(slip.sg[5].split(/[;|]/).map(t=>t.trim()).filter(Boolean))].slice(0,2)
-  if(!names.length)continue
-  const code=(incoming.sg[6]||'').split(/[;|]/)[0]
-  for(let distance of [300,200,100,400]){
-   const q=upstream(incoming,distance+tail)
-   if(!q)continue
-   const tile=tiles.get(cell(q.x,q.z))
-   if(!tile)continue
-   let elev,err=1
-   nearby(q.x,q.z,t=>{
-    for(const [id,X,Z,U,V,L,A,B]of t.r){
-     if(id!==q.w[8])continue
-     const along=max(0,min(L,(q.x-X)*U+(q.z-Z)*V))
-     const gap=hypot(q.x-X-along*U,q.z-Z-along*V)
-     if(gap>=err)continue
-     elev=A+(B-A)*along/L;err=gap
-    }
-   })
-   if(elev==null||elev<-.1&&elev>-5.45||result.some(r=>hypot(q.x-r.x,q.z-r.z)<46&&Math.abs(r.elev-elev)<2))continue
-   const row={...q,side,names,ref,code,distance,elev,source:[x,z],exit:slip[8],tunnel:elev<=-5.45}
-   tile.exitSigns.push(row);result.push(row)
-   break
-  }
+ for(const [x,z,code,ref,side,exit,lanes,names,distance,site,end]of exitSites){
+  const q={...unpack(site),source:[x*.1,z*.1],code,ref,side,exit,lanes,names,distance}
+  const marker={...unpack(end),ref,exit}
+  tiles.get(cell(q.x,q.z)).exitSigns.push(q)
+  tiles.get(cell(marker.x,marker.z)).exitMarkers.push(marker)
+  if(!q.tunnel)nearby(q.x,q.z,tile=>tile.exitViews.push(q))
+  q.marker=marker
+  result.push(q)
  }
  return result
 }
-const compact=s=>s?.replace(/\bRoad\b/g,'Rd').replace(/\bStreet\b/g,'St').replace(/\bAvenue\b/g,'Ave').replace(/\bExpressway\b/g,'Expwy')
-export function exitTile(o,overlaps){
+// Retain the roadside planting. Prune crowns which grow into the
+// sightline from the approach lane, including across tile boundaries.
+export function crownHeight(x,z,h){
+ const views=tiles.get(cell(x,z))?.exitViews
+ if(!views?.length)return h
+ for(const q of views){
+  const dx=x-q.x,dz=z-q.z,back=-dx*q.u-dz*q.v
+  if(back<-.6*h||back>45+.6*h||h<q.elev+1.3)continue
+  const offset=Math.abs(dz*q.u-dx*q.v-q.cx)
+  const clear=max(0,offset-3.15-.05*max(0,back))
+  if(clear>=.6*h)continue
+  // The two canopy quads extend at most 60% of the height either
+  // side. A tree under the viewing cone can stay below its lower edge.
+  h=min(h,max(clear/.6,q.elev+5.28-.107*max(0,back+.6*h),2.15))
+ }
+ return h
+}
+// Keep the board above the turning lane even where only the opposite
+// verge has room for a support. The beam runs between actual endpoints.
+function cantilever(q,width,height,level){
+ const {x,z,elev,h,r,cx,mount}=q
+ const left=min(r,cx-width*.5),right=max(r,cx+width*.5)
+ const large=width>3,y=level+(large?.15:.26)
+ local(x,elev,z,h,()=>{
+  pole(r,(y+.18)*.5,0,large?.156:.094,y+.18,0x818989,8,.86)
+  const base=mount==='parapet'||elev>.6?.43:.63
+  box(r,.39,0,base,.84,.67,0x909491,true)
+  box((left+right)*.5,y,0,right-left,large?.32:.17,.39,0x879699)
+  box(cx,level,.21,width,height,.18,0x636f72,true)
+  if(large)for(const a of [-2,-.6,.6,2])box(cx+a,level,.07,.099,height,.17,0x94a2a6)
+ })
+}
+function centre(q,y,gap){
+ const {x,z,elev,u,v,cx,h}=q
+ return {x:x-v*cx-u*gap,z:z+u*cx-v*gap,h,y:elev+y}
+}
+export function exitTile(o){
  for(const q of o.exitSigns||[]){
-  const {elev,x,z,side,h,w,u,v}=q
-  if(q.tunnel){
-   // No tall roadside post in a bore. Fit a low-profile illuminated
-   // name strip between the clearance envelope and the ceiling.
-   const cx=side*Math.max(0,w[1]*.05-3.41)
-   o.labels.push({x:x-v*cx,z:z+u*cx,h,y:elev+4.974,name:compact(q.names[0]),
-    sub:compact(q.names[1]),ref:q.ref,express:q.code,side,distance:q.distance,advance:true,tunnel:true})
-   q.installed=true
-   continue
+  if(!q.tunnel)cantilever(q,5.72,2.91,7.19)
+  const here=q.tunnel?centre(q,4.974,0):centre(q,7.19,.318)
+  o.labels.push({...here,name:compact(q.names[0]),sub:compact(q.names[1]),ref:q.ref,express:q.code,
+   side:q.side,distance:q.distance,advance:true,tunnel:q.tunnel})
+  q.installed=true
+ }
+ for(const q of o.exitMarkers||[]){
+  const {mount,x,z,h,elev,r}=q
+  let here
+  if(mount==='bore'){
+   // A 5.36 m bore leaves 4.705 m of clear headroom below the strip.
+   here=centre(q,4.998,0)
+  }else if(mount==='over'){
+   cantilever(q,2.28,.76,5.5)
+   here=centre(q,5.5,.318)
+  }else{
+   local(x,elev,z,h,()=>pole(r,1.8,0,.068,3.6,0x66757a,6,1))
+   here=centre(q,3.47,.09)
   }
-  let installed=false
-  for(let extra of [1.25,2.15,3.08,4.36,5.6]){
-   const edge=w[1]*.05,r=(edge+extra)*side,px=x-v*r,pz=z+u*r
-   if(overlaps(w[8],px,elev,pz,.72)||inBlock(px,pz,elev))continue
-   const cx=side*(edge-2.35),span=Math.abs(r-cx)+2.9
-   local(x,elev,z,h,()=>{
-    pole(r,3.76,0,.156,7.52,0x818989,8,.86)
-    box(r,.39,0,.63,.84,.67,0x909491,true)
-    box(r-side*span*.5,7.34,0,span,.32,.39,0x879699)
-    box(cx,7.19,.21,5.72,2.91,.18,0x636f72,true)
-    for(let a of [-2,-.6,.6,2])box(cx+a,7.19,.07,.099,2.91,.17,0x94a2a6)
-   })
-   o.labels.push({x:x-v*cx-u*.318,z:z+u*cx-v*.318,h,y:7.19+elev,name:compact(q.names[0]),sub:compact(q.names[1]),ref:q.ref,express:q.code,side,distance:q.distance,advance:true})
-   installed=true;break
-  }
-  q.installed=installed
+  o.labels.push({...here,name:'EXIT  '+q.ref,exit:true,bore:mount==='bore'})
+  q.installed=true
  }
 }
 export function badge(g,ref,x,y){

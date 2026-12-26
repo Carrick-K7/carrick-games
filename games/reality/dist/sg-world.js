@@ -13,7 +13,7 @@ import {kerb} from './sg-kerbs.js'
 import {prepareKerbs,shelter,fuLuShou} from './sg-kerb-art.js'
 import {prepareBL,replaceBLWall,boonHall} from './sg-boon-hall.js'
 import {prepareWoodlands,drawWoodlands} from './sg-woodlands.js'
-import {prepareExits,exitTile,advanceSign,badge} from './sg-exits.js'
+import {prepareExits,exitTile,advanceSign,badge,crownHeight} from './sg-exits.js'
 import {prepareFlow,stepTraffic,signalPhase} from './sg-flow.js'
 import {coachPath} from './sg-busway.js'
 import {prepareHub,drawHub} from './sg-hub.js'
@@ -169,7 +169,7 @@ export function createWorld(){
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128
   const tex=surface(512,128,()=>{},2,1)
   const panel=(w,h)=>model(()=>wall(0,0,0,w,h,0,WHITE,tex))
-  signs.push({canvas,tex,mesh:panel(3.14,.53),tunnel:panel(6.35,.665),advance:panel(5.71,2.9),board:panel(6.84,1.72),bus:panel(5.19,.66),info:panel(.835,1.78),exit:panel(2.27,.75),last:''})
+  signs.push({canvas,tex,mesh:panel(3.14,.53),tunnel:panel(6.35,.665),advance:panel(5.71,2.9),board:panel(6.84,1.72),bus:panel(5.19,.66),info:panel(.835,1.78),exit:panel(2.27,.75),bore:panel(2.27,.585),last:''})
  }
  prepareGarages()
  prepareTunnels(art.sea)
@@ -194,6 +194,7 @@ function tri(a,t,y,color,tex=0,uv=11){
 }
 function tree(x,z,h,index){
  if(academicPath(x,z))return
+ h=crownHeight(x,z,h)
  const palm=index%7===0,tex=palm?palms[index%2]:trees[index%4]
  const trunk=palm?h*.756:h*.31
  pole(x,trunk*.5-.06,z,palm?.154:.238,trunk+.18,palm?0x836749:0x584c3d,5,.64)
@@ -540,7 +541,7 @@ export function visitStreetMeshes(districts,visit){
   for(const s of o.labels)visit(signs[0][signKind(s)],'sign',s.x,s.y+groundAt(s.x,s.z),s.z,s.h)
  }
 }
-const signKind=s=>s.tunnel?'tunnel':s.advance?'advance':s.board?'board':s.info?'info':s.bus?'bus':s.exit?'exit':'mesh'
+const signKind=s=>s.bore?'bore':s.tunnel?'tunnel':s.advance?'advance':s.board?'board':s.info?'info':s.bus?'bus':s.exit?'exit':'mesh'
 function signAt(s,i,cam,lights){
  const [x,,z]=cam,reflect=signLight(s,cam,lights)
  const slot=signs[i],kind=signKind(s)
