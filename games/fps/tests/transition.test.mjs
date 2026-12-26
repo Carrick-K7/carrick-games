@@ -1,9 +1,9 @@
-import {loadout,hotKey,nextKey,cycleChoice} from '../dist/loadout.js?v=2.15.0'
+import {loadout,hotKey,nextKey,cycleChoice} from '../dist/loadout.js?v=2.16.0'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.15.0'
-import {sideName,checkMatch,stations} from '../dist/matches.js?v=2.15.0'
-import {Tape,action as drive} from '../dist/tape.js?v=2.15.0'
+import {Round} from '../dist/sim.js?v=2.16.0'
+import {sideName,checkMatch,stations} from '../dist/matches.js?v=2.16.0'
+import {Tape,action as drive} from '../dist/tape.js?v=2.16.0'
 // Drive the shipped key events, round boundary and result handlers. Only DOM,
 // pointer lock, rendering and persistent storage are stubs.
 const code=readFileSync(new URL('../dist/app.js',import.meta.url),'utf8')
@@ -109,7 +109,9 @@ console.log('Demolition · survivor, spectator, held/released keys, stick and ma
  s.down('Digit3');s.up('Digit3');s.down('Numpad1');s.up('Numpad1')
  assert.equal(s.r.pending.blade,11)
  assert.equal(s.r.pending.kit,13)
- s.down('Digit1');s.up('Digit1');assert.equal(s.r.pending.kit,6)
+ for(const kit of [14,15,6]){
+  s.down('Digit1');s.up('Digit1');assert.equal(s.r.pending.kit,kit)
+ }
  s.down('Digit2');s.up('Digit2');assert.equal(s.r.pending.secondary,9)
  s.down('Numpad2');s.up('Numpad2');assert.equal(s.r.pending.secondary,5)
  assert.equal(s.r.pending.sidearm,9);assert.equal(s.r.pending.alternate,5)

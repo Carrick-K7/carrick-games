@@ -1,11 +1,11 @@
-import {fallState} from './fallen.js?v=2.15.0'
-import {deckAt} from './layout.js?v=2.15.0'
-import {bind,characterPose,hanging} from './motion.js?v=2.15.0'
-import {mannequin} from './skin.js?v=2.15.0'
+import {fallState} from './fallen.js?v=2.16.0'
+import {deckAt} from './layout.js?v=2.16.0'
+import {bind,characterPose,hanging} from './motion.js?v=2.16.0'
+import {mannequin} from './skin.js?v=2.16.0'
 export {characterPose}
 import * as T from './vendor/three.module.js';
-import {texImage,texture} from './geo.js?v=2.15.0';
-import {clamp,trace} from './world.js?v=2.15.0';
+import {texImage,texture} from './geo.js?v=2.16.0';
+import {clamp,trace} from './world.js?v=2.16.0';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Undo tools/compact.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.
@@ -54,12 +54,14 @@ export function restoreGeometry(raw){
  return dst.buffer
 }
 export function unpack(raw){
+ raw=restoreGeometry(raw)
  const view=new DataView(raw);
  const size=view.getUint32(0,true);
  let offset=4+size;
  const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(raw,4,size))),out={};
  for(const [name,part,material,count,n,cl] of meta){
   const tile=/^(AK|MN)_/.test(material)?16384:4096
+  const projected=tile===4096&&/^(gear|addon_).*_1$/.test(name)
   const g=new T.BufferGeometry(),pos=new Float32Array(count*3),uv=new Float32Array(count*2),norm=new Float32Array(count*3),color=new Float32Array(count*3);
   for(let i=0;i<count;i++,offset+=16){
    for(let j=0;j<3;j++){
@@ -67,7 +69,11 @@ export function unpack(raw){
     norm[i*3+j]=view.getInt8(offset+6+j)/127;
     color[i*3+j]=linearColor[view.getUint8(offset+9+j)]
    }
-   for(let j=0;j<2;j++)uv[i*2+j]=view.getInt16(offset+12+j*2,true)/tile
+   if(projected){
+    const x=pos[i*3],y=pos[i*3+1],z=pos[i*3+2],wood=material==='walnut'
+    uv[i*2]=(z+.14*x)*(wood?1.85:3)
+    uv[i*2+1]=(y+.4*x)*(wood?4:5)
+   }else for(let j=0;j<2;j++)uv[i*2+j]=view.getInt16(offset+12+j*2,true)/tile
   }
   for(const [key,data,stride] of [['position',pos,3],['normal',norm,3],['color',color,3],['uv',uv,2]])g.setAttribute(key,new T.BufferAttribute(data,stride))
   g.setIndex(new T.BufferAttribute(new Uint32Array(raw,offset,n),1));offset+=n*4
@@ -83,7 +89,7 @@ export function unpack(raw){
 }
 export async function decodeModels(buffer){
  if(new Uint8Array(buffer)[0]===31)buffer=await new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
- return unpack(restoreGeometry(buffer))
+ return unpack(buffer)
 }
 export function dress(m,art){
  const create=(name,map,roughness=.75,metalness=0,detail=0,color=0xffffff)=>{

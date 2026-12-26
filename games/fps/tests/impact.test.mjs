@@ -1,8 +1,9 @@
-import {AudioEngine,layers} from '../dist/sound.js?v=2.15.0'
+import {AudioEngine,layers} from '../dist/sound.js?v=2.16.0'
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.15.0'
-import {kits,primaries,galleryItems,cycleCues,surfaceOf} from '../dist/world.js?v=2.15.0'
-import {cues} from '../dist/cues.js?v=2.15.0'
+import {Round} from '../dist/sim.js?v=2.16.0'
+import {kits,primaries,galleryItems,cycleCues,surfaceOf} from '../dist/world.js?v=2.16.0'
+import {fieldCues} from '../dist/field-cues.js?v=2.16.0'
+import {cues} from '../dist/cues.js?v=2.16.0'
 import {readFileSync} from 'node:fs'
 let state=9414
 Math.random=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
@@ -17,8 +18,8 @@ const start=(kit=5)=>{
  return r
 }
 function ticks(r,num,fire=false){for(let f=0;f<num;f++)r.update(1/60,{fire})}
-assert.deepEqual(primaries.map(i=>kits[i].name),['莫辛纳甘','AK47','AWP','M1 加兰德','PPSH-41','MG42','MP40','QBZ-191'])
-assert.deepEqual(galleryItems,[5,0,2,6,1,7,8,13,3,9])
+assert.deepEqual(primaries.map(i=>kits[i].name),['莫辛纳甘','AK47','AWP','M1 加兰德','PPSH-41','MG42','MP40','QBZ-191','M4A1','AUG A1','MP5K','P90','QBU-191','QBU-88','QJY-201'])
+assert.deepEqual(galleryItems,[5,0,2,6,1,7,8,13,14,15,16,17,18,19,20,3,9])
 {
  const r=start()
  assert.equal(r.zoom,4.2)
@@ -78,8 +79,8 @@ for(const [kit,pitch,head,kill] of [[0,-.02,false,false],[5,-.02,false,true],[5,
  assert.equal(hit.kill,kill)
  assert.ok(b.impactPower>0)
 }
-assert.equal(kits.length,14)
-assert.deepEqual(kits.slice(10).map(k=>k.name),['蝴蝶刀','爪子刀','RPG-7','QBZ-191'])
+assert.equal(kits.length,21)
+assert.deepEqual(kits.slice(10).map(k=>k.name),['蝴蝶刀','爪子刀','RPG-7','QBZ-191','M4A1','AUG A1','MP5K','P90','QBU-191','QBU-88','QJY-201'])
 for(const i of [...galleryItems,4])assert.ok(cues.entries['fire'+layers[i]].length>=3)
 for(const key of ['metal','stone','timber','dirt','hit','precision','down','field','open','short','long','foot','boom',...cycleCues.map(c=>c[1])])assert.ok(cues.entries[key]?.length,key)
 // The QBZ has a layered attack and an independent tail. Every sound must
@@ -88,7 +89,7 @@ for(const key of ['metal','stone','timber','dirt','hit','precision','down','fiel
  const rig=new AudioEngine({volume:70}),calls=[]
  rig.duck=()=>{};rig.bank={}
  rig.voice=(key,volume,at,pan,pitch)=>{
-  assert(cues.entries[key]&&volume>0&&Number.isFinite(at+pan+pitch),key)
+  assert(cues.entries[key]&&fieldCues[key]&&volume>0&&Number.isFinite(at+pan+pitch),key)
   calls.push(key)
  }
  rig.direct(13,null,0)
@@ -99,6 +100,19 @@ for(const key of ['metal','stone','timber','dirt','hit','precision','down','fiel
  calls.length=0
  rig.distant(13,20,.3,false,1)
  assert.deepEqual(calls,['fire0','trail8'])
+ const signatures=new Set()
+ for(const id of [13,14,15,16,17,18,19,20]){
+  calls.length=0;rig.direct(id,null,id)
+  assert.equal(calls.length,3)
+  assert.equal(calls[0],'fire'+layers[id]);assert.match(calls[1],/^fire/);assert.match(calls[2],/^trail/)
+  signatures.add(calls.join('/'))
+  const [body,,tail]=calls
+  calls.length=0;rig.direct(id,null,id+.4,{suppressed:true})
+  assert.deepEqual(calls,[body,'clasp',tail])
+  calls.length=0;rig.distant(id,17,.2,true,id+.7)
+  assert.deepEqual(calls,[body,tail])
+ }
+ assert.equal(signatures.size,8)
 }
 let last=0
 const all=Object.values(cues.entries).flat().sort((a,b)=>a[0]-b[0])

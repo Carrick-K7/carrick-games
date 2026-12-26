@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict'
+import {gzipSync} from 'node:zlib'
+
+export function header(meta){
+ const text=Buffer.from(JSON.stringify(meta))
+ const result=Buffer.alloc(4+((text.length+3)&~3),32)
+ result.writeUInt32LE(result.length-4)
+ text.copy(result,4)
+ return result
+}
+// Keep every bit of the selected meshes. Adjacent positions, colours and
+// indices tend to be close, so gzip their byte-wise differences in planes.
+function planes(blocks,stride){
+ const src=Buffer.concat(blocks),out=Buffer.alloc(src.length)
+ // The baked lighting varies across a surface but usually tints RGB together.
+ // Store R−G, G, B−G modulo 256 so all three channels round-trip exactly.
+ if(stride===16)for(let i=9;i<src.length;i+=stride){
+  src[i]-=src[i+1]
+  src[i+2]-=src[i+1]
+ }
+ let offset=0
+ for(let b=0;b<stride;b++){
+  let previous=0
+  for(let i=b;i<src.length;i+=stride){
+   out[offset++]=src[i]-previous
+   previous=src[i]
+  }
+ }
+ return out
+}
+export function packMeshes(archives,accept=()=>true){
+ const rows=[],points=[],faces=[],bounds=[]
+ for(const src of archives){
+  let offset=4+src.readUInt32LE()
+  for(const row of JSON.parse(src.subarray(4,offset))){
+   const [model,,,vertices,indices,chunks]=row
+   const end=offset+vertices*16+(indices+chunks)*4
+   if(accept(model)){
+    rows.push(row)
+    const start=offset+vertices*16
+    points.push(src.subarray(offset,start))
+    faces.push(src.subarray(start,start+indices*4))
+    bounds.push(src.subarray(start+indices*4,end))
+   }
+   offset=end
+  }
+  assert.equal(src.length,offset)
+ }
+ const meta=header(rows)
+ meta[3]|=0xc0 // 0x80 byte planes, 0x40 colour differences.
+ return gzipSync(Buffer.concat([meta,planes(points,16),planes(faces,4),...bounds]),{level:9})
+}

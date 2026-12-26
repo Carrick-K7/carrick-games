@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
-import {Round,redeployTime} from '../dist/sim.js?v=2.15.0'
-import {kits,galleryItems,trace,free,move,zones} from '../dist/world.js?v=2.15.0'
-import {longarms} from '../dist/loadout.js?v=2.15.0'
-import {coast} from '../dist/harbour.js?v=2.15.0'
-import {dispatch} from '../dist/elevation.js?v=2.15.0'
-import {Tape,action} from '../dist/tape.js?v=2.15.0'
-import {Confirmation} from '../dist/confirmation.js?v=2.15.0'
-import {scoreScene} from '../dist/score.js?v=2.15.0'
+import {Round,redeployTime} from '../dist/sim.js?v=2.16.0'
+import {kits,galleryItems,trace,free,move,zones} from '../dist/world.js?v=2.16.0'
+import {longarms} from '../dist/loadout.js?v=2.16.0'
+import {coast} from '../dist/harbour.js?v=2.16.0'
+import {dispatch} from '../dist/elevation.js?v=2.16.0'
+import {Tape,action} from '../dist/tape.js?v=2.16.0'
+import {Confirmation} from '../dist/confirmation.js?v=2.16.0'
+import {scoreScene} from '../dist/score.js?v=2.16.0'
 const r=new Round({seed:534}),{nav,boxes}=r
 assert.equal(zones.length,6)
 assert.equal(nav.w*nav.h,(2*coast.x+1)*(2*coast.z+1))
@@ -80,7 +80,7 @@ for(const id of galleryItems){
  assert.equal(live.gun.name,kits[primary].name)
  assert.equal(live.ads,0)
 }
-console.log('All 10 firearm overrides, last-moment choices, inventory resets and replay identity passed.')
+console.log('All 17 firearm overrides, last-moment choices, inventory resets and replay identity passed.')
 const fx=new Confirmation(),events=[]
 const game=new Round({seed:644},(k,e)=>{
  if(k==='kill'&&e.a===game.p&&e.v!==game.p){fx.register(game.time,e);events.push(e)}

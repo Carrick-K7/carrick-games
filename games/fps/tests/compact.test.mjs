@@ -3,16 +3,17 @@ import {readFileSync} from 'node:fs'
 import {resolveObjectURL} from 'node:buffer'
 import {gunzipSync} from 'node:zlib'
 import {loadImage} from '@napi-rs/canvas'
-import {compactStart,prepare,refineField} from '../dist/preparation.js?v=2.15.0'
-import {cues} from '../dist/cues.js?v=2.15.0'
-import {pieces} from '../dist/score.js?v=2.15.0'
-import {fieldCues} from '../dist/field-cues.js?v=2.15.0'
-import {texImage} from '../dist/geo.js?v=2.15.0'
-import {fullMask} from '../dist/attachments.js?v=2.15.0'
-import {equipment} from '../dist/loadout.js?v=2.15.0'
-import {viewmodel,rover,helicopter} from '../dist/models.js?v=2.15.0'
+import {compactStart,prepare,refineField} from '../dist/preparation.js?v=2.16.0'
+import {cues} from '../dist/cues.js?v=2.16.0'
+import {pieces} from '../dist/score.js?v=2.16.0'
+import {fieldCues} from '../dist/field-cues.js?v=2.16.0'
+import {texImage} from '../dist/geo.js?v=2.16.0'
+import {Display} from '../dist/render.js?v=2.16.0'
+import {fullMask} from '../dist/attachments.js?v=2.16.0'
+import {equipment} from '../dist/loadout.js?v=2.16.0'
+import {viewmodel,rover,helicopter} from '../dist/models.js?v=2.16.0'
 import {MeshStandardMaterial} from '../dist/vendor/three.module.js'
-import {restoreGeometry} from '../dist/collection.js?v=2.15.0'
+import {restoreGeometry} from '../dist/collection.js?v=2.16.0'
 import {loadArt} from '../tools/framebench.cjs'
 
 assert(!compactStart(350))
@@ -43,7 +44,10 @@ function blocks(raw){
  return result
 }
 function checkPack(file,sources,include){
- const original=sources.flatMap(name=>blocks(gunzipSync(read(name+'.bin')))).filter(({row})=>include(row[0]))
+ const original=sources.flatMap(name=>{
+  const raw=Uint8Array.from(gunzipSync(read(name+'.bin'))).buffer
+  return blocks(Buffer.from(restoreGeometry(raw)))
+ }).filter(({row})=>include(row[0]))
  const packed=gunzipSync(read('field-'+file+'.bin'))
  const raw=restoreGeometry(Uint8Array.from(packed).buffer)
  assert.equal(restoreGeometry(raw),raw)
@@ -123,7 +127,7 @@ try{
  assert.equal(requests.length,4)
  assert(requests.every(r=>r.priority==='high'))
  assert(requests.reduce((sum,r)=>sum+r.bytes,0)<1000000)
- assert(events.at(-1)>900)
+ assert.equal(events.at(-1),requests.reduce((sum,r)=>sum+Math.floor(r.bytes/1024),0))
  assert.equal(Object.values(art).filter(value=>value instanceof Image).length,17)
  const m={assets:art.meshes}
  for(const {material} of Object.values(m.assets).flat())m[material]??=new MeshStandardMaterial({name:material})
@@ -157,11 +161,39 @@ try{
  assert.equal(m.assets.recon2,high)
  assert.equal(requests.length,n)
 
+ // Browsing the catalog or scrolling past a gun should not request every
+ // portrait. A single upgrade is shared between rack and catalog.
+ await prepare('rack',[14],undefined,{deferPortrait:true})
+ await prepare('catalog')
+ assert.equal(requests.length,n)
+ assert(!m.assets.gear14_2)
+ const [rack,catalog]=await Promise.all([prepare('rack',[14]),prepare('catalog',[14])])
+ assert.equal(rack,catalog)
+ assert.equal(requests.length,n+1)
+ assert.equal(requests.at(-1).file,'portrait14.bin')
+ assert(m.assets.gear14_2?.length)
+ assert.equal(m.assets.gear18_2,undefined)
+
+ // The low quality option takes effect on WebGL too. It must not request
+ // the other portrait or the normal/ORM maps even after visiting the rack.
+ const screen=Object.assign(Object.create(Display.prototype),{
+  cfg:{quality:0},soft:false,saveData:false,materials:m,guns:new Map(),
+  finishes:new Set(),triedDetail:new Set(),mods:{},vm:{add(){}}
+ })
+ assert.equal(screen.equip(14).userData.level,1)
+ assert.equal(screen.equip(0).userData.level,1)
+ assert.equal(screen.equip(18).userData.level,1)
+ assert(!screen.finishes.size&&!screen.triedDetail.size)
+ assert.equal(requests.length,n+1)
+ screen.cfg.quality=1
+ assert.equal(screen.equip(14).userData.level,2)
+ assert.equal(requests.length,n+1)
+
  // Failure in any one group must not re-fetch other groups at full size.
  const serve=globalThis.fetch
  const missing=new Set(['field-gear.bin'])
  globalThis.fetch=(url,opts)=>missing.has(url.split('?')[0].slice(4))?new Response(null,{status:404}):serve(url,opts)
- const {prepare:recover}=await import('../dist/preparation.js?v=2.15.0#fallback')
+ const {prepare:recover}=await import('../dist/preparation.js?v=2.16.0#fallback')
  const warn=console.warn,warnings=[]
  console.warn=(...args)=>warnings.push(args[0])
  try{
@@ -174,7 +206,7 @@ try{
   assert.deepEqual(warnings,['Using original models for field-gear'])
   missing.clear()
   missing.add('field-units.bin')
-  const {prepare:units}=await import('../dist/preparation.js?v=2.15.0#units')
+  const {prepare:units}=await import('../dist/preparation.js?v=2.16.0#units')
   requests.length=0
   const squad=await units('field')
   assert.notEqual(squad.meshes.atlas1,squad.meshes.atlas2)
@@ -182,7 +214,7 @@ try{
   assert.deepEqual(originals(),['atlas.bin','flight.bin','recon.bin'])
   missing.clear()
   missing.add('field-surfaces.bin')
-  const {prepare:maps}=await import('../dist/preparation.js?v=2.15.0#surfaces')
+  const {prepare:maps}=await import('../dist/preparation.js?v=2.16.0#surfaces')
   requests.length=0
   const field=await maps('field')
   assert(field['ak47-base'].bytes===read('ak47-base.jpg').length)
@@ -194,13 +226,13 @@ try{
 
   missing.clear()
   missing.add('field-kit.bin')
-  const {prepare:kitFallback}=await import('../dist/preparation.js?v=2.15.0#kit')
+  const {prepare:kitFallback}=await import('../dist/preparation.js?v=2.16.0#kit')
   requests.length=0
   const rescued=await kitFallback('field')
   assert(rescued.meshes.gear0_1?.length)
   assert.equal(requests.length,4)
   assert(requests.some(r=>r.file==='kit.bin'))
-  const {prepare:broken}=await import('../dist/preparation.js?v=2.15.0#missing')
+  const {prepare:broken}=await import('../dist/preparation.js?v=2.16.0#missing')
   missing.add('kit.bin')
   requests.length=0
   await assert.rejects(broken('field'),/kit.bin.*404/)

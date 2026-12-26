@@ -3,17 +3,18 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {createCanvas} from '@napi-rs/canvas'
 import * as T from '../dist/vendor/three.module.js'
-import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.15.0'
-import {sockets,fullMask,customize,readMods,installed,dispersion,support,opticChoices,withSight,sightCode} from '../dist/attachments.js?v=2.15.0'
-import {fitModel,paintGlass} from '../dist/mounts.js?v=2.15.0'
-import {unpack} from '../dist/collection.js?v=2.15.0'
-import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.15.0'
-import {flourish} from '../dist/blade-art.js?v=2.15.0'
-import {Round} from '../dist/sim.js?v=2.15.0'
-import {Tape} from '../dist/tape.js?v=2.15.0'
-import {drawSight} from '../dist/hud.js?v=2.15.0'
-import {knifeTime,secondaries} from '../dist/loadout.js?v=2.15.0'
-import {profile,readProfile} from '../dist/profile.js?v=2.15.0'
+import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.16.0'
+import {rigs} from '../dist/rigs.js?v=2.16.0'
+import {aimRate,pickAttachment,variantsFor,validMask,sockets,fullMask,customize,readMods,installed,dispersion,support,opticChoices,withSight,sightCode} from '../dist/attachments.js?v=2.16.0'
+import {fitModel,paintGlass} from '../dist/mounts.js?v=2.16.0'
+import {unpack} from '../dist/collection.js?v=2.16.0'
+import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.16.0'
+import {flourish} from '../dist/blade-art.js?v=2.16.0'
+import {Round} from '../dist/sim.js?v=2.16.0'
+import {Tape} from '../dist/tape.js?v=2.16.0'
+import {drawSight} from '../dist/hud.js?v=2.16.0'
+import {knifeTime,secondaries} from '../dist/loadout.js?v=2.16.0'
+import {profile,readProfile} from '../dist/profile.js?v=2.16.0'
 
 const m={assets:{}}
 const camera=new T.PerspectiveCamera(59,1.5,.015,4)
@@ -44,8 +45,8 @@ for(const id of galleryItems){
   assert.equal(g.damage,k.damage)
   assert.equal(g.interval,k.interval)
   assert.equal(!!g.laser,!!(u&8))
-  assert.equal(!!g.reticle,!!(u&1))
-  assert.equal(!!g.scope,g.zoom>2)
+  assert.equal(!!g.reticle,!!(u&1)||!!k.reticle)
+  assert.equal(!!g.scope,u&1?g.zoom>1:!!k.scope)
   assert(g.kick>0&&g.kick<=k.kick&&g.mag>=k.mag&&g.reload>0)
   const chosen=installed(id,u)
   assert.equal(chosen.reduce((a,p)=>a|p.bit,0),u)
@@ -108,8 +109,8 @@ for(const id of galleryItems){
   const prev=[...d.accessories]
   fitModel(model,m,0)
   assert(prev.every(o=>o.parent===null))
-  assert.equal(d.cy,k.bolt?id===2?.108:.084:d.iron)
-  if(k.bolt)assert.equal(d.parts.factoryLens.visible,true)
+  assert.equal(d.cy,k.factory?rigs[id].factory/1000:d.iron)
+  if(k.factory)assert.equal(d.parts.factoryLens.visible,true)
   fitModel(model,m,mask)
   assert.equal(d.accessories.length,prev.length)
   if(id===6||!r.gun.scope){
@@ -126,13 +127,13 @@ for(const id of galleryItems){
  }
 }
 assert.deepEqual(kits,base)
-assert.equal(total,58);assert.equal(combinations,576)
+assert.equal(total,100);assert.equal(combinations,1024)
 let configurations=0,pictures=0
 const noReticle=new Proxy({},{get(){throw Error('Unexpected HUD marking on iron sight')}})
 for(const id of galleryItems){
  const sights=opticChoices(id),k=kits[id],bare=sights[0].code
  assert.equal(sights[0].key,'iron')
- assert.equal(sights.length,k.bolt?5:4)
+ assert.equal(sights.length,k.factory?6:5)
  assert.equal(sights.filter(s=>s.key==='vmx').length,1)
  assert.equal(new Set(sights.map(p=>p.key)).size,sights.length)
  const known=new Set()
@@ -145,7 +146,7 @@ for(const id of galleryItems){
    assert.equal(readMods({[id]:v},true)[id]||0,v)
    const g=customize(id,v),mods=installed(id,v)
    assert.equal(g.mask||0,v)
-   assert.equal(!!g.reticle,!!(v&1));assert.equal(g.damage,k.damage);assert.equal(g.bolt,k.bolt)
+   assert.equal(!!g.reticle,!!(v&1)||!!(s.key==='factory'&&k.reticle));assert.equal(g.damage,k.damage);assert.equal(g.bolt,k.bolt)
    assert.deepEqual(mods.map(p=>p.bit),sockets[id].filter(p=>v&p.bit).map(p=>p.bit))
    if(v&1)assert.equal(mods[0].key,s.key)
    if(s.key==='iron')assert(!g.scope&&!g.reticle)
@@ -167,7 +168,7 @@ for(const id of galleryItems){
    const mounted=d.accessories.filter(o=>o.userData.socket===1)
    assert.equal(d.pane,s.key==='vmx'?mounted[0]:null)
    assert.deepEqual(mounted.map(o=>o.name),s.code&1?[s.key]:[])
-   if(k.bolt)assert.equal(d.parts.factoryLens.visible,s.key==='factory')
+   if(k.factory)assert.equal(d.parts.factoryLens.visible,s.key==='factory')
    if(id===2)assert.equal(d.parts.backup.visible,s.key==='iron')
    if(s.key==='iron'){
     assert.equal(d.cy,d.iron);assert.equal(r.scopeMix,0)
@@ -210,7 +211,79 @@ for(const id of galleryItems){
   }
  }
 }
-assert.equal(configurations,1216)
+assert.equal(configurations,2784)
+
+// Enumerate compound selections, including the high bits. Swapping a part,
+// cycling the sights and restoring the stock component must be lossless.
+let loadouts=0
+for(const id of galleryItems){
+ const slots=sockets[id],seen=new Set()
+ function enumerate(i,mask){
+  if(i===slots.length){
+   assert(validMask(id,mask));assert(!seen.has(mask));seen.add(mask)
+   const gun=customize(id,mask)
+   assert.equal(gun.mask||0,mask)
+   assert.equal(gun.damage,kits[id].damage)
+   assert.equal(gun.interval,kits[id].interval)
+   assert(gun.kick>0&&gun.kick<=kits[id].kick&&gun.mag>=kits[id].mag&&gun.reload>0)
+   assert.equal(readMods({[id]:mask},true)[id]||0,mask)
+   const parts=installed(id,mask)
+   assert.equal(parts.reduce((bits,p)=>pickAttachment(id,bits,p.bit,p.key),sightCode(mask)),mask)
+   return
+  }
+  const {bit}=slots[i]
+  if(bit!==1)enumerate(i+1,mask)
+  for(const part of variantsFor(id,bit)){
+   const next=pickAttachment(id,mask,bit,part.key)
+   assert.equal(pickAttachment(id,next,bit,null),mask)
+   enumerate(i+1,next)
+  }
+ }
+ enumerate(0,0)
+ loadouts+=seen.size
+ const models=[1,2].map(level=>viewmodel(id,m,false,level,0))
+ for(const {bit} of slots.slice(1)){
+  const options=variantsFor(id,bit),effects=new Set()
+  assert(options.length>=2)
+  for(const {key,name,effect} of options){
+   assert(key&&name&&effect)
+   const mask=pickAttachment(id,0,bit,key),g=customize(id,mask)
+   const [selected]=installed(id,mask)
+   assert.equal(selected.key,key)
+   assert.equal(withSight(id,withSight(id,mask,129),0),mask)
+   effects.add(JSON.stringify([g.kick,g.reload,g.mag,g.bipod,g.suppressed,g.flashScale,g.movePenalty,g.laserSpread,aimRate(g)]))
+   for(const model of models){
+    fitModel(model,m,mask)
+    const d=model.userData,part=d.accessories.find(o=>o.userData.socket===bit)
+    assert.equal(part?.name,key,'Missing '+key+' on '+id+' level '+d.level)
+    assert(part.children.length)
+    if(bit===2)assert(d.L>0)
+    if(bit===4)assert.equal(!!d.legs,!!g.bipod)
+    if(bit===8)assert(d.diode&&/^#[0-9a-f]{6}$/.test(g.laserColor))
+    if(bit===16&&[1,7,20].includes(id)){
+     const children=d.parts.pack.children.filter(o=>o.isMesh)
+     assert(children.length)
+     assert(children.every(o=>o.visible===(key==='pull')))
+    }
+    model.updateMatrixWorld(true)
+    part.traverse(o=>assert(o.matrixWorld.elements.every(Number.isFinite)))
+    fitModel(model,m,0)
+    assert.equal(part.parent,null)
+    assert.equal(d.accessories.length,0)
+   }
+  }
+  assert.equal(effects.size,options.length,'Repeated socket effect '+id+' / '+bit)
+ }
+}
+assert.equal(loadouts,48312)
+for(const invalid of [(3<<8)|2,(3<<10)|4,(3<<12)|8,(2<<14)|16,(2<<16)|32,1<<18]){
+ assert(!validMask(0,invalid))
+ assert.throws(()=>readMods({0:invalid},true))
+}
+assert(!validMask(3,(1<<16)|32))
+assert.throws(()=>pickAttachment(3,0,4,'pod'))
+console.log(loadouts,'unique valid loadouts and variant meshes at both levels')
+
 for(const v of [256,-1,1.5,'65',null,Infinity,NaN,2**32+65])assert.throws(()=>readMods({0:v},true))
 console.log(configurations,'validated builds and',pictures,'unobstructed open sight pictures')
 assert.deepEqual(readMods({0:1,1:-2,3:32,4:1,10:1}),{0:1})

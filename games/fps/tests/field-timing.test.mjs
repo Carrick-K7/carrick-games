@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.15.0'
-import {kits,mobility} from '../dist/world.js?v=2.15.0'
-import {cast,castPose,fuseLeft} from '../dist/handling.js?v=2.15.0'
-import {equipment,knifeTime} from '../dist/loadout.js?v=2.15.0'
-import {Tape} from '../dist/tape.js?v=2.15.0'
+import {Round} from '../dist/sim.js?v=2.16.0'
+import {kits,mobility} from '../dist/world.js?v=2.16.0'
+import {cast,castPose,fuseLeft} from '../dist/handling.js?v=2.16.0'
+import {equipment,knifeTime} from '../dist/loadout.js?v=2.16.0'
+import {Tape} from '../dist/tape.js?v=2.16.0'
 
 const dt=1/60
 function solo(cfg={}){
@@ -19,7 +19,7 @@ const close=(a,b)=>assert.ok(Math.abs(a-b)<.0001,a+' vs '+b)
 
 // Compare real distances after acceleration, including diagonal movement.
 const gunIds=equipment.filter(id=>!kits[id].melee).sort((a,b)=>kits[a].weight-kits[b].weight)
-assert.equal(gunIds.length,10)
+assert.equal(gunIds.length,17)
 for(const id of [10,11])assert.equal(mobility(kits[id]),1)
 // Ratios shown in the armoury, from sidearm through heavy machine gun.
 for(const [id,percent] of [[3,94],[1,88],[0,84],[2,75],[7,68]]){

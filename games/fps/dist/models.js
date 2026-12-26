@@ -1,11 +1,12 @@
-import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.15.0'
-import {fitModel,setLegs} from './mounts.js?v=2.15.0'
-import {support} from './attachments.js?v=2.15.0'
-import {inspectDuration} from './inspection.js?v=2.15.0'
-import {skin,poseSkin} from './blade-art.js?v=2.15.0'
-import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.15.0'
+import {rigs} from './rigs.js?v=2.16.0'
+import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.16.0'
+import {fitModel,setLegs} from './mounts.js?v=2.16.0'
+import {support} from './attachments.js?v=2.16.0'
+import {inspectDuration} from './inspection.js?v=2.16.0'
+import {skin,poseSkin} from './blade-art.js?v=2.16.0'
+import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.16.0'
 import * as T from './vendor/three.module.js';
-import {collect} from './collection.js?v=2.15.0';
+import {collect} from './collection.js?v=2.16.0';
 export function viewmodel(id,m,showcase=false,level=2,mask=0){
  if(level===2&&!m.assets['gear'+id+'_2'])level=1
  const melee=id===10||id===11
@@ -15,14 +16,14 @@ export function viewmodel(id,m,showcase=false,level=2,mask=0){
  d.id=id;d.small=melee||id===3||id===9
  if(!melee){
  d.level=level;d.studio=showcase;assembleFeed(gun,m)
- d.baseLength=[.631,.438,.779,.265,0,.877,.773,.766,.432,.233,0,0,0,.64][id]
- d.iron=[.0641,.079,.094,.058,0,.0591,.069,.089,.076,.068,0,0,0,.086][id]
+ d.baseLength=rigs[id].end/1000
+ d.iron=rigs[id].iron/1000
  }
  if(!showcase){
   const small=d.small,hands=collect(m,'hands'+(small?1:0)+'_'+level,true)
   const bones=hands.userData.parts
   d.left=bones.sleeveL;d.right=bones.sleeveR
-  d.offset=melee?0:[-.311,-.306,-.438,0,0,-.428,-.427,-.381,-.229,0,0,0,0,-.33][id]
+  d.offset=melee?0:rigs[id].hand/1000
   d.digits=Array.from({length:4},(_,j)=>bones['digit'+j])
   d.gripDigits=Array.from({length:4},(_,j)=>bones['grip'+j])
   d.right.add(...d.gripDigits)
@@ -160,19 +161,31 @@ export function cycleProp(gun,t){
 const docks=[
  [0,-.107,-.165],[0,-.157,-.168],[0,-.067,-.173],[0,-.044,-.115],null,
  [0,-.069,-.152],[0,-.039,-.17],[-.068,-.088,-.204],[0,-.142,-.171],[0,-.118,.017],
- null,null,null,[0,-.113,-.154]
+ null,null,null,[0,-.122,-.154],[0,-.118,-.123],[0,-.108,.136],
+ [0,-.109,-.153],[0,.042,.094],[0,-.114,-.151],[0,-.059,.129],[0,-.095,-.197]
 ]
+const drumDock=[0,-.084,-.182]
+const leftHandles={13:[-.036,.078,-.151],15:[-.027,.063,-.072],16:[-.024,.103,-.227],17:[-.035,.048,-.156],18:[-.036,.076,-.137]}
 const outArc=[[.225,0,0,0,0,0,0],[.286,.001,-.071,.004,.045,0,-.015],
  [.352,-.043,-.168,.047,.21,.18,-.12],[.435,-.156,-.316,.115,.45,.45,-.41],[.522,-.246,-.56,.2,.73,.56,-.83]]
 const inArc=[[.457,.055,-.593,-.074,-.45,-.58,.16],[.526,.017,-.319,-.056,-.27,-.4,.14],
  [.604,-.023,-.169,.008,.12,-.12,.072],[.664,-.008,-.083,.006,.04,.019,-.021],
  [seatAt,0,0,0,0,0,0]]
+// The P90's top magazine clears the hood by sliding toward the shoulder
+// first. The right hand carries both props while the other supports the grip.
+const topOut=[[.225,0,0,0,0,0,0],[.26,0,0,.049,0,0,0],[.309,0,0,.191,0,0,0],
+ [.347,.064,.075,.21,.04,-.07,.047],[.39,.21,-.021,.19,.19,-.43,.32],
+ [.46,.36,-.43,.14,.32,-.46,.31]]
+const topIn=[[.457,.36,-.43,.14,-.16,.54,-.25],[.535,.249,-.054,.16,-.146,.44,-.135],
+ [.593,.084,.083,.209,.023,.13,-.09],[.642,0,0,.19,0,0,0],
+ [.679,0,0,.057,0,0,0],[seatAt,0,0,0,0,0,0]]
 const carrierKeys=[[0,0,0,0,0,0,0],[.09,.17,-.018,-.032,-.09,.012,-.065],[.213,.93,.015,.005,.082,0,-.065],
  [.303,1,-.006,.01,.018,.07,.065],[.42,.97,-.013,.004,-.016,.02,.041],
  [.56,.94,.004,-.003,.034,-.065,-.039],[.665,1,.01,0,0,0,-.018],
  [.726,1,.021,-.012,.058,.022,.046],[.785,.95,.013,-.003,.016,.007,-.05],
  [.862,.72,.006,.002,-.042,.026,-.037],[.955,.034,-.009,0,-.05,.01,.029],[1,0,0,0,0,0,0]]
-const atBelt=new T.Vector3(-.05,.082,-.188),reachLow=new T.Vector3(-.038,-.586,.008),pt=new T.Vector3(),rot=new T.Quaternion(),rev=new T.Quaternion()
+const atBag=new T.Vector3(-.041,.086,-.163),atBelt=new T.Vector3(-.05,.082,-.188)
+const reachLow=new T.Vector3(-.038,-.586,.008),pt=new T.Vector3(),rot=new T.Quaternion(),rev=new T.Quaternion()
 const mix=(a,b,k)=>a+(b-a)*k
 function pivot(obj,x,y,z,angle,yaw,roll){
  obj.rotation.set(angle,yaw,roll,'YXZ')
@@ -191,11 +204,25 @@ function swapPiece(obj,arc,t,anchor,id){
  const leave=arc===outArc
  const lift=leave?ramp(t,.225,.314):1-ramp(t,.61,seatAt)
  if(id===7){x+=.99*y;y*=.49;z*=.37;c+=.28*lift}
+ if(id===20){x+=.73*y;y*=.76;z*=.51;c+=.19*lift}
+ if(id===15||id===19){x-=.05*lift;z*=.38;b-=.18*lift}
  if(id===0){a+=.36*lift;z-=.039*lift}
  if(id===9)z-=.31*y
- if(id===1||id===8)y*=1.12
+ if(id===1||id===8||id===16)y*=1.12
  pivot(obj,...anchor,a,b,c)
  obj.position.x+=x;obj.position.y+=y;obj.position.z+=z
+}
+// Keep the forearm directed toward the same point below the camera, even
+// while rolling the hand over a top or rear feed. Rotate about the palm contact.
+const palm=new T.Vector3(),forearm=new T.Vector3()
+function alignWrist(gun,left,k){
+ palm.set(0,-.034,.008)
+ forearm.set(-.378,-.261,.442).sub(palm).applyQuaternion(left.quaternion).normalize()
+ pt.set(-.32,-.46,.05).sub(gun.position).applyQuaternion(rev.copy(gun.quaternion).invert()).sub(left.position)
+ pt.sub(palm.applyQuaternion(left.quaternion)).normalize()
+ rot.identity().slerp(rev.setFromUnitVectors(forearm,pt),sat(k))
+ left.position.add(palm).sub(palm.applyQuaternion(rot))
+ left.quaternion.premultiply(rot)
 }
 function enactLoad(gun,r,f,plan){
  const d=gun.userData,{left,newPack:next}=d,old=d.parts.pack
@@ -205,66 +232,84 @@ function enactLoad(gun,r,f,plan){
   fingers(d,.51*k)
   return topLoad(gun,r,f,k,impact,plan)
  }
- const bulk=d.id===7||d.id===1,tiny=d.small
- const tilt=tiny?-.57:d.id===7?.46:bulk?-.73:-.835
- gun.position.x=mix(gun.position.x,tiny?.112:bulk?.168:.145,k)
- gun.position.y=mix(gun.position.y,bulk?.005:tiny?.017:-.037,k)+dy+.012*impact
- gun.position.z=mix(gun.position.z,tiny?-.557:bulk?-.52:-.446,k)+dz
- gun.rotation.x=mix(gun.rotation.x,tiny?.115:.179,k)+rx+.041*impact
- gun.rotation.y=mix(gun.rotation.y,tiny?.63:.72,k)+ry
+ const belt=plan.style==='belt',bulk=belt||d.id===1,tiny=d.small
+ const rear=d.id===15||d.id===19,top=d.id===17
+ const tilt=top?.175:tiny?-.57:belt?.46:bulk?-.73:-.835
+ gun.position.x=mix(gun.position.x,top?-.073:rear?.068:tiny?.112:bulk?.168:.145,k)
+ gun.position.y=mix(gun.position.y,top?-.106:bulk?.005:tiny?.017:-.037,k)+dy+.012*impact
+ gun.position.z=mix(gun.position.z,top?-.543:rear||tiny?-.557:bulk?-.52:-.446,k)+dz
+ gun.rotation.x=mix(gun.rotation.x,top?.233:tiny?.115:.179,k)+rx+.041*impact
+ gun.rotation.y=mix(gun.rotation.y,top?.86:tiny||rear?.63:.72,k)+ry
  gun.rotation.z=mix(gun.rotation.z,tilt,k)+rz
  // Shift weight during the hand-off. Motion settles later for the heavy model.
- const weight=d.id===7?1:d.id===1?.68:tiny?.18:.38
+ const weight=belt?1:d.id===1?.68:tiny?.18:.38
  const settle=ramp(f,.246,.456)*(1-ramp(f,.602,.817))
  gun.position.y-=weight*.03*settle
  gun.position.z-=weight*.048*settle
  gun.rotation.x-=weight*.093*settle
  gun.rotation.z+=weight*.046*Math.sin((f-.25)*17)*settle
- if(d.id===7){
+ if(belt){
   gun.position.y-=.069*k;gun.position.z-=.049*k
   // Follow the cover hinge on its way up and back and press the belt home.
   const lid=d.parts.lid
   const reach=ramp(f,.006,.077)*(1-ramp(f,.196,.28))+ramp(f,.65,.768)*(1-ramp(f,.91,.998))
-  pt.set(.019,.066,-.104).applyQuaternion(lid.quaternion).add(lid.position)
+  pt.set(.019,.066,d.id===20?-.027:-.104).applyQuaternion(lid.quaternion).add(lid.position)
   d.right.position.set((pt.x+.03)*reach,(pt.y+.083)*reach,(pt.z+.051)*reach)
   d.right.rotation.set(-.54*reach,-.27*reach,.21*reach)
- }else if(d.id===0||d.id===2||d.id===8||d.id===1||d.id===13){
+ }else if(r.reloadEmpty&&!leftHandles[d.id]&&!tiny){
   const reach=ramp(f,.725,.792)*(1-ramp(f,.835,.95))
-  if(r.reloadEmpty){
-   const handle=d.parts.action||d.parts.slide
-   const side=d.id===8?-.049:.05
-   d.right.position.set((side-.008)*reach,.123*reach,(handle.position.z+(d.id===2?0:d.id===0?-.115:d.id===13?-.089:-.062))*reach)
-   d.right.rotation.set(.24*reach,-.18*reach,-.19*reach)
-  }
+  const handle=d.parts.handle||d.parts.action||d.parts.slide
+  const side=d.id===8?-.049:.05
+  const z=d.id===2?0:d.id===0?-.115:d.id===14?.066:d.id===19?-.029:-.062
+  d.right.position.set((side-.008)*reach,.123*reach,((handle?.position.z||0)+z)*reach)
+  d.right.rotation.set(.24*reach,-.18*reach,-.19*reach)
  }
- const anchor=docks[d.id],out=f<.46,drop=r.reloadEmpty&&d.id!==7&&!(d.id===1&&(d.mask&16))
+ const drum=d.feedKey==='drum'
+ const anchor=drum?drumDock:docks[d.id],out=f<.46,drop=r.reloadEmpty&&!belt&&!top&&!drum
  const piece=out?old:next
- old.visible=f<.52;next.visible=f>=.457
+ old.visible=top?out:f<.52;next.visible=top?!out:f>=.457
  if(old.visible){
-  swapPiece(old,outArc,f,anchor,d.id)
+  swapPiece(old,top?topOut:outArc,f,anchor,d.id)
   if(drop&&f>.304){
    const u=ramp(f,.304,.495)
    old.position.y-=u*.27;old.position.z-=u*.13;old.rotation.x+=1.8*u;old.rotation.z-=.57*u
   }
  }
- if(next.visible)swapPiece(next,inArc,d.id===7?.457+(f-.457)*1.56:f,anchor,d.id)
+ if(next.visible)swapPiece(next,top?topIn:inArc,belt?.457+(f-.457)*1.56:f,anchor,d.id)
  const reach=ramp(f,.046,.195)*(1-ramp(f,.774,.984))
- const release=(drop?ramp(f,.292,.39):ramp(f,.383,.45))*(1-ramp(f,.45,.515))
+ const release=top?ramp(f,.418,.46)*(1-ramp(f,.46,.51)):(drop?ramp(f,.292,.39):ramp(f,.383,.45))*(1-ramp(f,.45,.515))
  const spread=Math.sin(reach*Math.PI)
  rot.copy(piece.quaternion)
  pt.set(...anchor).applyQuaternion(rot).add(piece.position)
  if(tiny){pt.y+=.094;pt.z+=.008;pt.x+=.012}
+ else if(top){pt.x+=.005;pt.z-=.011}
  else{pt.y+=.034;pt.z+=.012;pt.x+=.014}
- if(d.id===7){
+ if(belt){
   const lay=ramp(f,.592,.68)*(1-ramp(f,.724,.825))
-  pt.lerp(atBelt,lay)
+  pt.lerp(d.id===20?atBag:atBelt,lay)
  }
  const grasp=reach*(1-release)
- pt.lerp(reachLow,release)
- left.position.set(pt.x*reach-.088*spread,pt.y*reach-.064*spread,mix(d.offset,pt.z,reach))
- left.rotation.set(-.055*spread,-.144*spread,-.09*reach-.24*spread,'YXZ')
- if(grasp>0)left.quaternion.premultiply(rev.identity().slerp(rot,grasp))
- fingers(d,Math.min(1,.64*spread+.66*release))
+ if(top){
+  const hand=d.right
+  pt.lerp(palm.set(.365,-.388,.223),release)
+  hand.position.set(pt.x*reach+.093*spread,(pt.y+.033)*reach+.038*spread,(pt.z+.084)*reach)
+  hand.rotation.set(.98*reach,-.12*reach,-.28*reach-.24*spread,'YXZ')
+  if(grasp>0)hand.quaternion.premultiply(rev.identity().slerp(rot,grasp))
+ }else{
+  pt.lerp(reachLow,release)
+  left.position.set(pt.x*reach-(rear?.145:.088)*spread,pt.y*reach-.064*spread,mix(d.offset,pt.z,reach))
+  left.rotation.set(-.055*spread,-.144*spread,-.09*reach-.24*spread,'YXZ')
+  if(grasp>0)left.quaternion.premultiply(rev.identity().slerp(rot,grasp))
+ }
+ if(r.reloadEmpty&&leftHandles[d.id]){
+  const pull=ramp(f,.71,.775)*(1-ramp(f,.83,.946))
+  const handle=d.parts.handle||d.parts.action
+  pt.set(...leftHandles[d.id]);pt.z+=handle?.position.z||0
+  left.position.lerp(pt,pull)
+  left.rotation.z=mix(left.rotation.z,-.68,pull)
+ }
+ if(!tiny)alignWrist(gun,left,k)
+ fingers(d,top?0:Math.min(1,.64*spread+.66*release))
  return sat(k)
 }
 function cameraPose(gun,obj,blend){
@@ -324,9 +369,10 @@ export function animateProp(gun,r,body){
  if(d.legs)setLegs(d,support(r))
  if(d.grip&&!r.throwTime){
   d.left.position.z=mix(d.grip,d.left.position.z,weight)
-  d.left.position.y-=.015*(1-weight)
-  d.left.rotation.x+=.108*(1-weight)
+  d.left.position.y-=(d.upright?.041:.015)*(1-weight)
+  d.left.rotation.x+=(d.upright?.22:.108)*(1-weight)
  }
+ if(!r.throwTime&&!d.grip&&d.id!==5)d.left.position.y+=(rigs[d.id].raise||0)*.001*(1-weight)
  // Seat the hands against each imported fore-end and wrist. Keep the
  // support hand in place during a top load while the other hand lifts.
  if(!r.throwTime&&(d.id===0||d.id===5)){
@@ -364,7 +410,7 @@ function inspectionPose(gun,r,aspect){
  const shift=Math.sin(phase)*turn+.097*Math.sin(Math.PI*2*(u-.22)/.56)
  const side=r.inspectVariant===1,high=r.inspectVariant===2
  const narrow=Math.max(0,1/Math.max(.45,aspect)-.72)
- const compact=id===1||id===8,stock=id===7||id===5||id===2||id===6
+ const compact=id===1||id===8||id===16||id===17,stock=id===7||id===5||id===2||id===6||id>=18
  const optic=r.visualGun.scope
  const depth=(d.small?.337:compact?.413:stock?.534:.471)+narrow*(d.small?.21:.42)
  const reach=d.small?.074:compact?.095:stock?.14:.116
@@ -399,11 +445,11 @@ export function poseHands(gun,r,carrier,aspect=1.7,dead=0,impulse=0){
  const z0=d.small?-.508:-.315
  gun.position.set(((d.small?.153:.178)*small+.008*sway*bob-.023*run)*hip,((d.small?-.149:-.215)-.008*walk*bob)*hip-d.cy*r.ads-.083*run-.52*swap+.003*Math.sin(t*1.9)*hip,z0+kick*.034-run*.02)
  gun.rotation.set(.052*hip+.055*kick-.29*run-.66*swap,.158*hip+.55*run,-.034*hip-.53*swap-.34*run+.028*sway*bob,'YXZ')
- if(ix===5||ix===6||ix===7){gun.position.y-=.019*hip;gun.position.x+=.006*hip;gun.position.z-=.049}
+ if(ix===5||ix===6||ix===7||ix>=18){gun.position.y-=.019*hip;gun.position.x+=.006*hip;gun.position.z-=.049}
  if(!r.visualGun.scope&&(d.mask&1))gun.position.z+=(d.small?.152:.087)*r.ads
  // Shoulder each iron-sighted model at its own eye relief. Keep the sight
  // axis on centre and let recoil move the actual mesh, including the post.
- if(!r.visualGun.scope&&!(d.mask&1))gun.position.z+=[.103,.088,.074,.111,0,.132,.071,.095,.065,.094,0,0,0,.072][ix]*r.ads
+ if(!r.visualGun.scope&&!(d.mask&1))gun.position.z+=rigs[ix].eye*.001*r.ads
  if(checking){
   const {amount,x,y,z,pitch,yaw,roll}=checking
   gun.position.lerp(pt.set(x,y,z),amount)

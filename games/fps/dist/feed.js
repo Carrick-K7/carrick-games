@@ -1,10 +1,20 @@
 // Display props. The fixed underside stays part of the gun throughout the pose.
 // These meshes share materials and buffers with the rest of the accessory kit.
 import * as T from './vendor/three.module.js'
-import {collect} from './collection.js?v=2.15.0'
-import {smooth as ramp,seatAt,hasOptic} from './handling.js?v=2.15.0'
+import {collect} from './collection.js?v=2.16.0'
+import {smooth as ramp,seatAt,hasOptic} from './handling.js?v=2.16.0'
 const mix=(a,b,k)=>a+(b-a)*k
 const peak=(t,a,b,c,d)=>ramp(t,a,b)*(1-ramp(t,c,d))
+// Case scale and ejection anchor in each authored pose (scene millimetres).
+// Rear-fed props have a positive z. The P90 exits beneath the stock.
+const ports={
+ 0:[.93,23,44,-150],1:[.54,0,51,-110],2:[1.21,23,44,-102],
+ 3:[.57,0,35,-93],5:[1.29,23,44,-93],6:[1.36,23,44,-114],
+ 7:[1.25,23,-39,-187],8:[.49,23,44,-102],9:[.83,23,44,-98],
+ 13:[.89,17,31,-145],14:[.88,19,26,-112],15:[.88,23,21,128],
+ 16:[.52,21,42,-126],17:[.56,0,-37,112],18:[.93,17,27,-135],
+ 19:[.93,23,19,104],20:[.93,26,33,-178]
+}
 const hinge=new T.Vector3()
 function tilt(obj,y,z,x,r=0){
  obj.rotation.set(x,0,r)
@@ -18,9 +28,9 @@ export function assembleFeed(gun,m){
   host.add(o);return o
  }
  d.fixed=[3,5,6].includes(id)
- if(id===7){
-  d.belt=Array.from({length:6},()=>part('link'))
-  poseBelt(d,50,0,0)
+ if(id===7||id===20){
+  d.belt=Array.from({length:id===20?8:6},()=>part('link'))
+  poseBelt(d,d.belt.length,0,0)
  }
  // Imported staging props live in their own reference frame. They must
  // never be visible alongside the closed weapon in the rack or in ADS.
@@ -32,7 +42,7 @@ export function assembleFeed(gun,m){
   const o=brass?brass.clone():part('case')
   if(brass)gun.add(o)
   o.visible=false
-  if(!brass)o.scale.z=[.93,.54,1.21,.57,0,1.29,1.36,1.25,.49,.83,0,0,0,.89][id]
+  if(!brass)o.scale.z=ports[id][0]
   return {o,origin:new T.Vector3(),velocity:new T.Vector3()}
  })
  if(!d.fixed){
@@ -55,12 +65,11 @@ export function assembleFeed(gun,m){
  if(garand){d.ejected=part('enbloc');d.ejected.visible=false}
 }
 const inverse=new T.Quaternion()
-const portZ=[-.15,-.097,-.102,-.113,0,-.093,-.114,-.187,-.102,-.098,0,0,0,-.12]
 // Preserve the launch position in camera space so recoil and subsequent
 // handling do not drag flying props along with the weapon.
 export function poseShells(gun,r){
  const {id,shells}=gun.userData
- const under=id===7,up=id===1||id===3
+ const port=ports[id],under=id===7||id===17,up=id===1||id===3
  for(let j=0;j<shells.length;j++){
   const slot=shells[j],{o,origin,velocity}=slot,event=r.shells?.[j]
   const t=event?r.time-event.at:-1
@@ -69,7 +78,7 @@ export function poseShells(gun,r){
   const turn=Math.sin(event.seed*13.45)
   if(slot.event!==event){
    slot.event=event
-   origin.set(up?0:.023,under?-.039:up?.055:.044,portZ[id]).applyQuaternion(gun.quaternion).add(gun.position)
+   origin.set(port[1]*.001,port[2]*.001,port[3]*.001).applyQuaternion(gun.quaternion).add(gun.position)
    velocity.set((under?.29:up?.87:1.72)+.29*turn,under?-1.24:up?2.14:1.42+.28*turn,.26+.14*turn).applyQuaternion(gun.quaternion)
   }
   inverse.copy(gun.quaternion).invert()
@@ -81,21 +90,29 @@ export function poseShells(gun,r){
  }
 }
 function poseBelt(d,count,f,stroke){
- const raise=peak(f,.055,.207,.765,.93)
- tilt(d.parts.lid,.055,-.289,-1.23*raise)
+ const raise=peak(f,.055,.207,.765,.93),bag=d.id===20
+ if(bag)tilt(d.parts.lid,.061,-.21,-1.08*raise)
+ else tilt(d.parts.lid,.055,-.289,-1.23*raise)
  const handoff=peak(f,.186,.274,.599,seatAt)
  for(let j=0;j<d.belt.length;j++){
-  const o=d.belt[j],v=(j-stroke)/5
+  const o=d.belt[j],v=(j-stroke)/(d.belt.length-1)
   o.visible=j<count&&handoff<.98
-  o.position.set(-.018-.077*v-.069*handoff,.052-.028*v*v+.033*handoff,-.202+.022*handoff)
-  o.rotation.z=.66*v
+  if(bag){
+   // The soft pouch sits under the action. Curve the strip around its lip.
+   const angle=v*2.06
+   o.position.set(-.004-.043*Math.sin(angle)-.052*handoff,.052-.053*(1-Math.cos(angle))+.041*handoff,-.17+.011*handoff)
+   o.rotation.z=angle
+  }else{
+   o.position.set(-.018-.077*v-.069*handoff,.052-.028*v*v+.033*handoff,-.202+.022*handoff)
+   o.rotation.z=.66*v
+  }
  }
 }
 // The moving surface is visible during the shot and in empty holds. A held
 // slide never follows the player onto another weapon during a switch.
 export function poseAction(d,r,f){
  const {id,parts:p}=d,age=r.lastArm===id?r.time-r.lastShot:9
- const live=r.activeKit===id&&r.supply,remaining=live?live[r.mag]:r.gun.mag
+ const live=r.activeKit===id&&r.supply,remaining=live?live[r.mag]:f&&r.reloadEmpty?0:r.gun.mag
  const empty=r.reload?r.reloadEmpty:remaining===0
  const stroke=peak(age,0,.032,.039,Math.min(.105,r.gun.interval||.105))
  if(d.carrier)d.carrier.visible=false
@@ -108,7 +125,7 @@ export function poseAction(d,r,f){
    d.ejected.rotation.set(t*7,-t*3,t*6)
   }
  }
- if(d.belt)poseBelt(d,f>=.52?r.gun.mag:remaining,f,stroke)
+ if(d.belt)poseBelt(d,f>=.52?(r.loadPlan?.total??r.gun.mag):remaining,f,stroke)
  if(p.topRound)p.topRound.visible=!empty
  if(p.follower){
   const plan=r.loadPlan
@@ -120,12 +137,14 @@ export function poseAction(d,r,f){
   const kick=peak(age,0,.018,.047,Math.min(.12,r.gun.interval||.12))
   tilt(p.trigger,id===5?-.016:-.017,id===5?-.011:-.031,-.206*kick)
  }
- if(p.action){
+ if(p.action||p.handle){
   const open=id===1||id===8
   const lock=empty&&[3,6,9].includes(id)?ramp(age,.001,.033)*(1-ramp(f,.747,.842)):0
-  const tug=empty&&(id===0||id===13)?peak(f,.74,.80,.81,.86):0
+  const tug=empty&&(id===0||id>=13&&id<=19)?peak(f,.74,.80,.81,.86):0
   const spent=open&&empty?ramp(age,.003,.037)*(1-ramp(f,.755,.829)):0
-  p.action.position.z=(open?-.049:id===6?.082:id===3?.045:id===9?.041:.067)*Math.max(stroke,lock,tug,spent)
+  const travel=open?-.049:id===6?.082:id===3?.045:id===9?.041:id===16||id===17?.042:.067
+  if(p.action)p.action.position.z=travel*Math.max(stroke,lock,tug,spent)
+  if(p.handle)p.handle.position.z=travel*tug
  }
  if(id===2&&f&&empty){
   const lift=peak(f,.054,.18,.819,.91),slide=peak(f,.129,.233,.76,.854)
@@ -136,7 +155,7 @@ export function topLoad(gun,r,f,k,impact,plan){
  const d=gun.userData,{id,parts,carrier,rounds,clip}=d
  const single=plan.style==='round',enbloc=id===6,short=id===3
  // The left hand keeps the weight while the right works above the receiver.
- const z=short?-.116:id===5?-.0925:-.128,y=short?.047:id===5?.04:.052
+ const z=short?-.101:id===5?-.0925:-.126,y=short?.041:id===5?.04:.052
  const rise=peak(f,.045,.145,.83,.938)
  const open=peak(f,.116,.221,.773,.855)
  gun.position.x=mix(gun.position.x,short?.076:.081,k)
