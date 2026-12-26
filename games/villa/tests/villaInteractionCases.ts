@@ -1,7 +1,7 @@
 import { villaCore, villaRegression } from './villaBrowserCases';
 import { test, expect, type Page } from '@playwright/test';
 import { gameModuleUrl } from '../../../tests/support/releases';
-import { openVillaFixturePage, installVillaSwitchTarget, VILLA_SWITCH_ID } from './villaBrowserHost';
+import { openVillaFixturePage, installVillaSwitchTarget, VILLA_SWITCH_ID, VILLA_COLD_BOOT_MS } from './villaBrowserHost';
 import { observeVillaColdShell } from './villaColdShellWitness';
 import { VILLA_TEA_BAR } from '../src/villaLivingLayout';
 import { VILLA_CAR, VILLA_RACING } from '../src/villaActivities';
@@ -78,10 +78,11 @@ export function registerVillaInteractionTests() {
     // page-wide network interception. Let the real browser discover and load Villa.
     await observeVillaColdShell(page, test.info(), async (mark,waitForReady) => {
       await page.goto('/villa/'); mark('navigation returned; renderer assertion begins');
-      // The actual usable frame must arrive within 45s, independent of when the
-      // locator can next poll on software GL. Retain the host's longer watchdog
-      // for re-reading that live DOM state; it cannot extend the frame deadline.
-      await waitForReady(45_000); mark('usable frame delivered within deadline');
+      // The actual usable frame must arrive within the cold-boot budget,
+      // independent of when the locator can next poll on software GL. Retain
+      // the host's longer watchdog for re-reading that live DOM state; it
+      // cannot extend the frame deadline.
+      await waitForReady(VILLA_COLD_BOOT_MS); mark('usable frame delivered within deadline');
       await expect(page.locator('#gameCanvas')).toHaveAttribute('data-villa-renderer', 'webgl', { timeout: 90_000 });
       await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
       mark('running observed');
