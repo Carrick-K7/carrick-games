@@ -30,10 +30,12 @@ const {onGround}=await import('./dist/sg-hills.js')
 const dir=process.argv[2];fs.mkdirSync(dir,{recursive:true})
 await init()
 console.time('index')
+const {bindFronts}=await import('./dist/sg-property.js')
 const {activateBiology}=await import('./dist/sg-biology.js')
 const data=['roads','blocks','land','transit','places'].map(load),links=load('links')
 // The film and the v2.8 comparisons use the December 19 stop numbers.
 if(process.env.SERVICE_DAY)activateBiology(data[3],links,Date.parse(process.env.SERVICE_DAY))
+data[4]=bindFronts(data[1],data[4],load('fronts'))
 const db=indexData(...data,masks,load('streets'),load('volumes'))
 db.links=links
 indexGuidance(null,load('markings'))

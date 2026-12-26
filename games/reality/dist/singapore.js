@@ -5,6 +5,7 @@ import {datedLine,boardingChoice} from './sg-detour.js'
 import {standChooser,guidanceLanding} from './sg-map.js'
 import {cargoZone,restrictedCall,visitorsEnd,visitorsLimit} from './sg-airline.js'
 import {personalCar,parkingSize} from './sg-cars.js'
+import {bindFronts} from './sg-property.js'
 import {areaIndex} from './sg-areas.js'
 import {setupSettings} from './sg-settings.js'
 import {weather,rainOptions} from './sg-weather.js'
@@ -756,11 +757,12 @@ async function launch(){
  await progress(7,'正在读取道路、海岸与公交站点')
  await init()
  let done=0
- const data=await Promise.all(['roads','blocks','land','transit','places','links','streets','areas','volumes','walk','markings'].map(async key=>{
-  const value=await readData(key);$('progress').value=10+(++done)*4;return value
+ const data=await Promise.all(['roads','blocks','land','transit','places','links','streets','areas','volumes','walk','markings','fronts'].map(async key=>{
+  const value=await readData(key);$('progress').value=10+40*(++done)/12;return value
  }))
  await progress(50,'正在连接全岛街区与公交线路')
- const markings=data.pop(),walk=data.pop(),volumes=data.pop(),areas=areaIndex(data.pop()),streets=data.pop(),links=data.pop()
+ const fronts=data.pop(),markings=data.pop(),walk=data.pop(),volumes=data.pop(),areas=areaIndex(data.pop()),streets=data.pop(),links=data.pop()
+ data[4]=bindFronts(data[1],data[4],fronts)
  activateBiology(data[3],links,localNow())
  indexData(...data,masks,streets,volumes);db.links=links;db.areas=areas
  indexGuidance(walk,markings)

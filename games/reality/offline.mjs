@@ -48,7 +48,7 @@ const sg=await build({
 const code=sg.outputFiles[0].text.replaceAll('./render.wasm',data('render.wasm','application/wasm'))
 new Script(code)
 const pack={}
-for(let k of ['roads','blocks','land','transit','places','links','streets','areas','volumes','walk','markings']){
+for(let k of ['roads','blocks','land','transit','places','links','streets','areas','volumes','walk','markings','fronts']){
  const b=readFileSync(new URL('sg/'+k+'.bin',root))
  assert(JSON.parse(gunzipSync(b)))
  pack[k]=b.toString('base64')

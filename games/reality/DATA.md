@@ -598,3 +598,7 @@ node check-coverage.mjs
 7. 地形参考 [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)，Skadi 数据块 [N22E114](https://s3.amazonaws.com/elevation-tiles-prod/skadi/N22/N22E114.hgt.gz)，取样简化为局部相对高程。
 8. [龙岗政府在线园区外观参考](https://www.lg.gov.cn/xxgk/xwzx/lgyw/bmdt/content/post_10511497.html) 和 [华为科研中心参考](https://www.szadg.com/1331.html)。园区归属参考 OSM 地块 218215502 与 1068798210。外观和标识位置为示意。
 9. 布龙路与坂雪岗大道路口参考 [深圳晚报](https://www.sznews.com/news/content/mb/2026-03/10/content_31970957.htm) 和 [南方+](https://static.nfnews.com/content/202604/13/c12332534.html?enterColumnId=79) 的改造报道和现场图。
+
+## 新加坡建筑、入口与商业地址
+
+`sg/fronts.bin` 使用 © OpenStreetMap contributors（[ODbL](https://www.openstreetmap.org/copyright)，2026-12-16）、[HDB 组屋资料](https://data.gov.sg/datasets/d_17f5382f26140b1fdae0ba2ef6239d2f/view)、[URA 保护建筑边界](https://data.gov.sg/datasets/d_a328030a7344573a34fd92808cb5713c/view)和 [NEA 熟食中心](https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view)。三项政府公开数据受 [Singapore Open Data Licence 1.0](https://data.gov.sg/open-data-licence) 许可。详见源码中的 qa/address-review.md。街景陈设和立面为模拟，店名依据地图快照，营业状态及现场出入口可能变化。
