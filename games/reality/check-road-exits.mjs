@@ -175,7 +175,7 @@ function clearance(site,plate,paved,marker){
  for(let k=-30;k<=30;k++){
   const [X,Z]=pos(cx+span*k/30,gap)
   if(mount==='marker'){
-   assert(!paved(-1,X,elev,Z,.43,top)&&!coachPath(X,Z,1.32),label)
+   assert(!paved(-1,X,elev,Z,.43,top)&&!coachPath(X,Z,1.75),label)
   }else{
    assert(bottom-elev>5&&!paved(-1,X,bottom,Z,.07,top),label)
   }

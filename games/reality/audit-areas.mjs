@@ -26,7 +26,7 @@ for(const file of [...proof,'sg-directions.js','sg-dispatch.js']){
 }
 globalThis.document={getElementById(){},createElement:()=>createCanvas(1,1)}
 const {prepareExits,exitTile}=await import('./dist/sg-exits.js')
-const {edgeIndex}=await import('./dist/sg-road.js')
+files['sg-exit-data.js']=createHash('sha256').update(readFileSync('dist/sg-exit-data.js')).digest('hex')
 const {model}=await import('./dist/geo.js')
 const {setCollector}=await import('./dist/render.js')
 const {masks}=await import('./dist/sg-world.js')
@@ -110,14 +110,31 @@ for(const [i,b] of db.blocks.entries()){
  if(b.source===3)r.partial++
  r.estimated++
 }
+// Count a directed exit once, at the rendered advance face. Its marker
+// may be in another tile or subzone. Neither the road centreline nor the
+// location of the fork necessarily falls in the sign's subzone.
+const signs=prepareExits(),faces=new Map()
 setCollector(b=>b.clear())
-const signs=prepareExits()
-for(const tile of tiles.values())if(tile.exitSigns?.length){
- tile.labels=[];model(()=>exitTile(tile,edgeIndex(tile)))
-}
+try{
+ for(const tile of tiles.values()){
+  const boards=tile.exitSigns,markers=tile.exitMarkers
+  if(!boards.length&&!markers.length)continue
+  tile.labels=[];model(()=>exitTile(tile))
+  assert.equal(tile.labels.length,boards.length+markers.length)
+  for(const [i,site]of [...boards,...markers].entries()){
+   assert(!faces.has(site))
+   faces.set(site,tile.labels[i])
+  }
+ }
+}finally{setCollector(null)}
+assert.equal(faces.size,2*signs.length)
 for(const s of signs){
- const r=rowAt(s.x,s.z)
- r.signs++;if(s.installed)r.installed++
+ const board=faces.get(s),marker=faces.get(s.marker)
+ assert(board?.advance&&board.ref===s.ref&&board.express===s.code)
+ assert(marker?.exit&&marker.name==='EXIT  '+s.ref)
+ const r=rowAt(board.x,board.z)
+ r.signs++
+ if(s.installed&&s.marker.installed)r.installed++
  // An inferred sign is never evidence for the real sign's legend or location.
 }
 const measurements=original=>['e200','carrera','jazz'].map(model=>{
@@ -159,5 +176,5 @@ console.log(total,'outside',outside)
 console.log('no open road',zones.filter(r=>!r.open).map(r=>r.name))
 assert.equal(total.entries,31539);assert.equal(total.ends,2522)
 assert.equal(total.buildings+total.underground,124293);assert.equal(total.initialEstimated,86194)
-assert.equal(total.signs,184);assert.equal(total.installed,178)
+assert.equal(total.signs,216);assert.equal(total.installed,total.signs);assert.equal(total.verified,0)
 writeFileSync(join(dir,'areas.json'),JSON.stringify(result,(k,v)=>typeof v==='number'?+v.toFixed(4):v,1)+'\n')

@@ -280,11 +280,15 @@ function confirm(q){
   if(!hit)continue
   const p=pose(hit[0],n-hit[1]),paved=blockers(p)
   if(!paved||p.y<-.1||p.y>.6)continue
-  for(const extra of [1.8,2.24,2.85,3.5]){
-   const r=d*(p.edge+extra)
+  // A five-centimetre lateral adjustment can retain the surveyed
+  // station between two carriageways without losing edge clearance.
+  for(const extra of [1.8,2.24,2.85,3.5])for(const shift of [0,-.05,.05]){
+   const r=d*(p.edge+extra)+shift
    let clear=true
-   for(let k=-1.14;k<1.16;k+=.14){
-    const [X,Z]=world(p,r+k),x=X-p.u*.09,z=Z-p.v*.09
+   // Include both outer edges. Stepping from -1.14 in 14 cm
+   // increments stopped 35 mm short of the 854e-side face at PIE 8A.
+   for(let k=-30;k<=30;k++){
+    const [X,Z]=world(p,r+1.14*k/30),x=X-p.u*.09,z=Z-p.v*.09
     if(paved(-1,x,p.y,z,.5,p.y+4)||coachPath(x,z,1.75)||
      inBlock(x,z,p.y)||inBlock(x,z,p.y+3.5))clear=false
    }
