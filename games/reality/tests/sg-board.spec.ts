@@ -81,3 +81,34 @@ test('Orchard diversion removes the closed call from the playable service and su
   await expect(page.locator('#loader')).toBeHidden({ timeout: 70000 });
   await expect(page.locator('#task')).toContainText('/ 42');
 });
+
+test('term holidays postpone 983M and preserve the registered BYD duty', async ({ page }) => {
+  test.setTimeout(150000);
+  await timetable(page, '983M', '2026-12-20T22:10:00Z');
+  await expect(page.locator('.departures')).toContainText('放假停驶');
+  await expect(page.locator('.when')).toContainText('1月4日');
+  await page.locator('.times [data-time="410"]').click();
+  await expect(page.locator('.fleet')).toContainText('班次配车 · BYD B12');
+  await page.locator('.routeAct').getByText('搭乘', { exact: true }).click();
+  const journey = await state(page);
+  expect(journey.b.departure.ts).toBe(Date.UTC(2027, 0, 4, 6, 50));
+  expect(journey.car.model).toBe('BC12A04');
+});
+
+test('a short working of 95 starts at Holland Village and keeps its origin after reload', async ({ page }) => {
+  test.setTimeout(185000);
+  await timetable(page, '95', '2026-12-20T21:58:00Z');
+  await page.locator('#rows .row').filter({ hasText: '11261' }).locator('.loc').click();
+  const entry = page.locator('.departures [data-origin="11261"]').first();
+  await expect(entry).toContainText('06:00');
+  await entry.click();
+  await expect(page.locator('.when')).toContainText('11261 区间发车 06:00');
+  await page.locator('.routeAct').getByText('搭乘', { exact: true }).click();
+  const state1 = await state(page);
+  expect(state1.b).toMatchObject({ no: '95', stopId: '11261', index: 14, departure: { origin: '11261', m: 360 } });
+  expect(state1.car.runKey).toBe('95/0/' + Date.UTC(2026, 11, 21, 6) + '@11261');
+  await page.reload();
+  await expect(page.locator('#loader')).toBeHidden({ timeout: 70000 });
+  await expect(page.locator('.serviceClock')).toContainText('区间发车 06:00');
+  expect((await state(page)).car.runKey).toBe(state1.car.runKey);
+});

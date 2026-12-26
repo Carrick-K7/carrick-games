@@ -127,11 +127,11 @@ export function readSingapore(journey){
    }
    bus.index=1
   }
-  const duty=selectedRun(timetable(bus.no,bus.dir),bus.departure,0)
+  const duty=selectedRun(timetable(bus.no,bus.dir),bus.departure,bus.ordinals?.[bus.index]??bus.index)
   bus.departure=duty
-  if(duty)car.runKey=runKey(bus.no,bus.dir,duty.ts)
+  if(duty)car.runKey=runKey(bus.no,bus.dir,duty.ts,duty.origin)
   else delete car.runKey
-  const v=vehicle(bus.no,duty?.m,bus.dir,duty?.ts)
+  const v=vehicle(bus.no,duty?.m,bus.dir,duty?.ts,duty?.origin)
   car.model=v.model;car.operator=v.operator
  }
  if(s.j)fare={...s.j,seg:track(s.j.path)}

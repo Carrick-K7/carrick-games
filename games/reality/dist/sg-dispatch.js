@@ -264,6 +264,11 @@ export function punctuality(bus,now){
 // Individually rechecked after the December 19 assignment snapshot.
 // City Direct 648, Blk 875, weekday 07:33 — SMB1553A, MAN NL323F.
 const revisions={
+ // As of 26 December the 654 table still names an October transfer
+ // for 18:30. Its interlining notes also assign the 18:40 bus to
+ // 18:30. Neither entry proves a current trip assignment.
+ '654/1/0/1110':{model:null,reason:'原调配已结束'},
+ '654/1/0/1120':{model:null,reason:'调配时刻冲突'},
  '648/0/0/453':{model:'A22',source:'https://sgwiki.com/index.php?title=City_Direct_Services_646_-_649&oldid=757953#City_Direct_648'}
 }
 export function vehicle(no,minute=null,dir=null,ts=null,origin=null){
@@ -295,8 +300,8 @@ export function vehicle(no,minute=null,dir=null,ts=null,origin=null){
  const grade=specific===model?'trip':specific||!list.length?'fallback':assigned.length?'line':'photo'
  const proof=grade==='trip'?'班次配车':grade==='line'?'线路配车参考':grade==='photo'?'线路实拍参考':'同层替代'
  const deckOnly=grade==='photo'&&entry&&rec.note==='deck-only'
- const note=(deckOnly?(entry==='SD'?'单层':'双层')+' · 车型未核，按线路实拍示意':proof)+' · '+models[model]+(specific&&specific!==model?'（原车 '+(models[specific]||specific)+'）':'')
- return {model,operator:rec.operator,note,grade,required,specific,operatorSource:rec.operatorSource,source:update?.source||rec.source,photo:row.photoSource||rec.photoSource}
+ const note=(update?.reason?update.reason+' · ':'')+(deckOnly?(entry==='SD'?'单层':'双层')+' · 车型未核，按线路实拍示意':proof)+' · '+models[model]+(specific&&specific!==model?'（原车 '+(models[specific]||specific)+'）':'')
+ return {model,operator:rec.operator,note,grade,required,specific,review:update?.reason,operatorSource:rec.operatorSource,source:update?.source||rec.source,photo:row.photoSource||rec.photoSource}
 }
 export const bandNames=['06:30–08:30','08:31–16:59','17:00–19:00','19:00 后']
 export function frequency(row,ts){

@@ -354,10 +354,10 @@ function routeDetails(t,i=0){
    const ix=t.ordinals?.[j]??j
    r.classList.toggle('skipped',!!gap&&ix>=gap.from&&ix<=gap.to)
   }
-  const c=vehicle(t.no,selected?.m,t.dir,selected?.ts)
+  const c=vehicle(t.no,selected?.m,t.dir,selected?.ts,selected?.origin)
   fleet.textContent=(operators[c.operator]||c.operator||'')+' · '+c.note
-  when.textContent=selected?dateStr(selected.ts)+' · 首站'+methodLabel(selected)+' '+hm(selected.m)+(pick?' · 本站预计 '+hm(minuteAt(selected.at)):''):pick?'从所选站自由出发':'自由出发 · 当前游戏时间'
-  for(const b of controls.children)b.setAttribute('aria-pressed',b.dataset.at?selected?.at===+b.dataset.at:b.dataset.time===(selected?String(selected.m):'free'))
+  when.textContent=selected?dateStr(selected.ts)+' · '+(selected.origin?selected.origin+' ':'首站')+methodLabel(selected)+' '+hm(selected.m)+(pick?' · 本站预计 '+hm(minuteAt(selected.at)):''):pick?'从所选站自由出发':'自由出发 · 当前游戏时间'
+  for(const b of controls.children)b.setAttribute('aria-pressed',b.dataset.at?selected?.at===+b.dataset.at&&(selected.origin||'')===(b.dataset.origin||''):b.dataset.time===(selected?String(selected.m):'free'))
  }
  card.append(closure,fleet)
  const e=specialDay(info,now)
@@ -368,8 +368,11 @@ function routeDetails(t,i=0){
    const entry=boardingRun(line,at,original,kind)
    if(!entry)break
    const label=(midnight(entry.at)===midnight(now)?'':dateStr(entry.at)+' ')+hm(minuteAt(entry.at))
-   const b=button((pick?'预计到站':methodLabel(entry))+' '+label,()=>{selected=entry;update()})
-   b.dataset.at=entry.at;controls.append(b);at=entry.at+1
+   for(const trip of [entry,...(entry.also||[])]){
+    const b=button((trip.origin?'区间 '+trip.origin+' · ':pick?'预计到站':methodLabel(trip))+' '+label,()=>{selected=trip;update()})
+    b.dataset.at=trip.at;b.dataset.origin=trip.origin||'';controls.append(b)
+   }
+   at=entry.at+1
   }
   const free=button('自由出发',()=>{selected=null;update()})
   free.dataset.time='free';controls.append(free)
@@ -380,10 +383,11 @@ function routeDetails(t,i=0){
   const days=text('div','','times')
   const schedules=[info.times,...(info.departures?.slice(1).map(d=>d.map(a=>a[0]))||[])]
   if(e)card.append(text('small','今日节前调班 · '+(e.exact?.map(hm).join(' / ')||e.window?.map(hm).join(' – ')+'，未公布逐班时间')))
+  if(info.term)card.append(text('small',info.term==='MOE'?'仅中小学学期工作日 · 放假停驶':'南大学期工作日 · 休课周及假期停驶'))
   if(info.boarding)card.append(text('small','首站只发车，搭乘从 '+t.list[1].name+' 开始，约晚 3 分钟。'))
-  if(info.shortStarts)card.append(text('small','此表列全程班次，不含中途站始发的区间班次。'))
+  if(info.partial)card.append(text('small','首站表仅列全程车。区间起点 '+info.partial.map(p=>p.origin).join('、')+' 可在下方站序选择。'))
   if(info.rosterSource)card.append(text('small','采用配车登记表，旧时刻表另列的 5 班未计入。'))
-  if(schedules.filter(v=>v.length).length===1)card.append(text('small','工作日发车 · 周末及公共假日停驶'))
+  if(!info.term&&schedules.filter(v=>v.length).length===1)card.append(text('small','工作日发车 · 周末及公共假日停驶'))
   if(!pick){
    const change=(type,initial=false)=>{
     controls.replaceChildren()
@@ -401,7 +405,7 @@ function routeDetails(t,i=0){
     if(e?.exact&&type===0)slots.unshift(...e.exact.filter(m=>m*60000>=now%86400000))
     for(const m of new Set(slots)){
      const b=button(hm(m),()=>{selected=nextRun(info,now,m,type);update()})
-     b.dataset.time=m;controls.append(b)
+     b.dataset.time=m;b.disabled=!nextRun(info,now,m,type);controls.append(b)
     }
     const free=button('自由出发',()=>{selected=null;update()});free.dataset.time='free';controls.append(free)
     update()
@@ -421,6 +425,7 @@ function routeDetails(t,i=0){
   card.append(controls)
   if(info.review)card.append(text('small','部分时刻待复核 · 按 Land Transport Guru 表发车','review'))
  }else if(info.windows){
+  if(info.partial)card.append(text('small','区间起点 '+info.partial.map(p=>p.origin).join('、')+' · 在站序中选择查看。'))
   let day=dayType(now)
   const days=text('div','','times'),slot=text('small','','interval')
   const change=()=>{
@@ -453,9 +458,11 @@ function routeDetails(t,i=0){
  if(t.list.some(s=>cargoStop(s.id)))link('机场货运区访客限制','https://landtransportguru.net/bus19/')
  for(const site of new Set(t.list.map(s=>terminal(s.id)).filter(Boolean)))link(site.title+'泊位与出入口',site.source)
  if(info.lta)link('LTA 站序','https://www.lta.gov.sg/map/busService/bus_route_xml/'+t.no+'.xml')
+ if(info.term==='MOE')link('教育部校历','https://www.moe.gov.sg/calendar')
+ if(info.term==='NTU')link('南大校历','https://www.ntu.edu.sg/admissions/matriculation/academic-calendars')
  if(info.eve)link('节前调整','https://www.lta.gov.sg/content/dam/ltagov/Interactive_map/pdf/XmasNYEve_OpHrAdjustmentPM_20261224.pdf')
  if(info.times||info.bands||['177','454','455','456','460'].includes(t.no))link('时刻与班距','https://landtransportguru.net/bus'+t.no.toLowerCase()+'/')
- if(t.no==='95'||t.no==='660'||t.no==='660M')link('SBS Transit','https://www.sbstransit.com.sg/Service/BusService?Dir='+(t.dir+1)+'&ServiceNo='+t.no+'&ServiceType='+(t.no==='95'?'Basic':'Non-Basic'))
+ if(['95','123','660','660M'].includes(t.no))link('SBS Transit','https://www.sbstransit.com.sg/Service/BusService?Dir='+(t.dir+1)+'&ServiceNo='+t.no+'&ServiceType='+(['95','123'].includes(t.no)?'Basic':'Non-Basic'))
  const v=vehicle(t.no,null,t.dir)
  if(v.operatorSource)link('运营商服务时段',v.operatorSource)
  if(v.source)link('配车记录',v.source)

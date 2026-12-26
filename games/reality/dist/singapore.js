@@ -210,14 +210,14 @@ function startBus(t,i,auto,departure=null){
  if(!line){toast('活动绕行路线未接通');return}
  if(t.detour!==line.detour)t=busTrip(line)
  i=line.ordinals?line.ordinals.indexOf(choice.i):choice.i
- const fleet=vehicle(t.no,chosen?.m,t.dir,chosen?.ts)
+ const fleet=vehicle(t.no,chosen?.m,t.dir,chosen?.ts,chosen?.origin)
  if(chosen){virtualTime=chosen.at-6000;lastClock=-Infinity;settings()}
  bus=Object.assign(t,departureState(t,i,auto,chosen))
  if(chosen&&auto&&bus.index>i)virtualTime+=(bus.plan?.[bus.index]||0)*1000
  const empty=!auto&&i<bus.index
  const q=busPose(t,bus.at,fleet.model)
  car={...newCar(q,'bus'),elev:q.elev,model:fleet.model,operator:fleet.operator,route:t.no,dest:t.list.at(-1).name,door:empty?0:1,open:!empty}
- if(chosen)car.runKey=runKey(t.no,t.dir,chosen.ts)
+ if(chosen)car.runKey=runKey(t.no,t.dir,chosen.ts,chosen.origin)
  foot=fare=null;resetCam();save()
  if(empty){toast('总站不载客　·　空车驶往 44069 Blk 634 CP',4650);return}
  if(auto&&bus.index>i&&t.list[0].id==='44989'){toast(t.no+' 路　·　已在首个载客站 44069 Blk 634 CP 上车',4650);return}
