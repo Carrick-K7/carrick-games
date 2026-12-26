@@ -22,7 +22,7 @@ export function isTeaRoomSeat(id: string | null | undefined): boolean {
 }
 export type TeaRoomAction = 'select' | 'brew' | 'pour' | 'drink' | 'busy';
 export type TeaRoomPhase = 'idle' | 'steeping' | 'infused' | 'pouring' | 'served' | 'drinking';
-export interface TeaRoomState { leaf: string | null; phase: TeaRoomPhase; elapsed: number }
+export interface TeaRoomState { carried?: boolean; leaf: string | null; phase: TeaRoomPhase; elapsed: number }
 export const TEA_POUR_SECONDS = 2.4, TEA_DRINK_SECONDS = 2.8;
 export function createTeaRoom(): TeaRoomState { return { leaf: null, phase: 'idle', elapsed: 0 }; }
 /** No mutable inventory, real clocks or callbacks survive the owning session. */
@@ -58,6 +58,7 @@ export function advanceTeaRoom(state: TeaRoomState, dt: number): boolean {
 const both = (name: string, zh: string) => ({ name, zh });
 export function teaRoomPrompt(state: TeaRoomState, target: TeaRoomTarget) {
   if (target === 'tea-cabinet') return state.phase === 'idle' ? both('Choose tea leaves', '开茶柜选茶') : both('Finish the tea at the table', '请先品完茶席上的茶');
+  if (state.carried) return both('Return the cup', '放回茶杯');
   const recipe = teaLeaf(state.leaf);
   if (!recipe) return both('Take tea from the caddy', '从茶罐取茶');
   switch (state.phase) {

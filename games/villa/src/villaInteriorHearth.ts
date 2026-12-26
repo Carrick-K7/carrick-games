@@ -107,18 +107,33 @@ export function fireplace(k:FurnitureKit,backZ:number,press:THREE.Material=k.m.d
   fuel(k,press,-.165,.414,.32,1.046,.088,1.61,.014,1);fuel(k,press,.103,.409,.483,1.175,.077,1.46,-.032,3);
   fuel(k,press,.124,.495,.37,.859,.070,1.10,-.065,5);
 }
-export const HEARTH_FLAMES=[[-.531,.411,.331,.094,.257],[-.317,.442,.453,.133,.362],[-.068,.481,.337,.115,.327],[.177,.453,.432,.160,.445],[.443,.456,.422,.093,.269]] as const;
-/** The hot band clings to the fuel. Thin, asymmetric copper tips, a brighter
- * inner foot and a cool shaded reverse under additive light, not seven identical
- * opaque yellow shapes. Geometry and vertex colour stay fixed during the tick. */
+/** Roots in the three real split logs, then short licks where their sides meet.
+ * Width is a radius in metres. Leave a few cool gaps along the front rail. */
+export const HEARTH_FLAMES = [
+  [-.531,.411,.331,.094,.257],[-.317,.442,.453,.133,.362],[-.068,.481,.337,.115,.327],
+  [.177,.486,.405,.160,.445],[.443,.456,.533,.093,.269],[-.184,.45,.361,.064,.238],
+  [-.446,.429,.446,.046,.175],[-.205,.507,.219,.054,.194],[.058,.435,.534,.065,.172],
+  [.244,.443,.513,.044,.244],[.365,.485,.478,.062,.371],[.581,.417,.544,.052,.171],
+] as const;
+
+/** Each contour carries the heat of its core into a fine curl. Independent
+ * cross sections allow the tip to fold without rotating the base off the log. */
 export function flameTongue(index:number){
   const sign=index%2?1:-1;
-  const ring=(s:number,y:number,dx:number,dz:number)=>oval(2*s,1.63*s,y,7).map(([x,yy,z],i):Point=>[dx+x*(1+.09*Math.sin(i+index)), yy+.034*s*Math.sin(i*2.1+index),dz+z]);
-  const g=loft([ring(.21,.0,0,0),ring(.80,.13,.03,0),ring(.91,.29,-sign*.10,.02),ring(.49,.48,sign*.06,0),ring(.32,.69,sign*.26,.05),ring(.12,.86,sign*.18,-.03),ring(.017,1.06,sign*.43,-.06)]);
+  const rings = [.31,.72,.89,.85,.69,.56,.47,.36,.32,.219,.154,.071,.013].map((radius,j)=>{
+    const y = j / 12;
+    const dx = y * (sign * .26 + .24 * Math.sin(7 * y + index));
+    const dz = y * .22 * Math.sin(6 * y - index);
+    return oval(2 * radius, 1.47 * radius, y, 9).map(([x,h,z],i): Point => [
+      dx + x * (1 + .137 * Math.sin(i * 2 + index + 4*y)), h + .016 * radius * Math.sin(i*2.1+index), dz+z,
+    ]);
+  });
+  const g=loft(rings,false,false);
   const p=g.getAttribute('position'),rgb:number[]=[];
   for(let i=0;i<p.count;i++){
-    const t=Math.max(0,Math.min(1,p.getY(i))),edge=Math.min(1,Math.abs(p.getX(i))*.85),hot=Math.max(0,1-Math.abs(t-.21)*2.25)*(1-edge*.64);
-    rgb.push(.47+.52*hot-.19*t,.13+.51*hot-.075*t,.016+.15*hot);
+    const t=Math.max(0,Math.min(1,p.getY(i)));
+    const hot = Math.max(0, 1 - Math.abs(t - .265) * 1.62) ** 1.35;
+    rgb.push(1.14 + .85*hot - .46*t, .066 + .62*hot - .041*t, .004 + .143*hot*hot);
   }
   g.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));return g;
 }

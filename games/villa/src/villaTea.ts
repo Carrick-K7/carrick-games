@@ -1,7 +1,7 @@
 /** Pure tea lifecycle; durations and dt are simulation seconds, never wall-clock expiries. */
 export const VILLA_TEA = { brewSeconds: 10, drinkSeconds: 2.8 } as const;
 export type VillaTeaPhase = 'empty' | 'brewing' | 'ready' | 'drinking';
-export interface VillaTeaState { phase: VillaTeaPhase; elapsed: number; fill: number }
+export interface VillaTeaState { carried?: boolean; phase: VillaTeaPhase; elapsed: number; fill: number }
 export function createVillaTea(): VillaTeaState { return { phase: 'empty', elapsed: 0, fill: 0 }; }
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 const smooth = (v: number) => { const t = clamp(v); return t * t * (3 - 2 * t); };

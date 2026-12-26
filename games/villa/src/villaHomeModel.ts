@@ -6,6 +6,8 @@ import { VillaModelBuilder, villaMaterial } from './villaModel.js';
 import { makeCeilingFixture, makeShieldedPathLight } from './villaLightFixtures.js';
 import { createVillaPathColliders, villaPathCircuit, VILLA_PATH_LIGHTS, type VillaPathLight } from './villaPathLights.js';
 import { VILLA_HOME_LIGHTS, villaAtmosphere, type VillaHomeLight, type VillaHomeState } from './villaHome.js';
+import { VILLA_ENTRY_CIRCUIT } from './villaHouseLights.js';
+import { fitVillaHouseOptics, tintVillaLamp, VILLA_ENTRY_BULB, type VillaHouseBounce } from './villaHouseLightOptics.js';
 import { VILLA_EAST_WALL as EAST, VILLA_WEST_WALL as WEST, VILLA_NORTH_WALL as NORTH, VILLA_SOUTH_WALL as SOUTH, VILLA_ESTATE_BUILDINGS, villaTerrainHeight } from './villaEstateLayout.js';
 import { VILLA_BLOCKS, type VillaCollider, type VillaPosition } from './villaWorld.js';
 import { VILLA_STREAM, villaStreamContains } from './villaStream.js';
@@ -13,6 +15,7 @@ import { VILLA_STREAM, villaStreamContains } from './villaStream.js';
 export type VillaPracticalSink = (room: string, position: VillaPosition, kind: 'standing' | 'reading' | 'bedside' | 'pendant') => void;
 export interface VillaHomeModel {
   readonly pathLampLevel: THREE.IUniform<number>;
+  readonly houseBounce: VillaHouseBounce;
   readonly pathColliders: VillaCollider[];
   readonly addPractical: VillaPracticalSink;
   glow(room: string): THREE.MeshStandardMaterial;
@@ -73,7 +76,7 @@ export function createVillaHomeModel(parent: THREE.Object3D): VillaHomeModel {
     return material;
   };
   const pathLampLevel = { value: 0 }, rooms = new Map(VILLA_HOME_LIGHTS.map(room => [room.id,room]));
-  type Lamp = { room: VillaHomeLight; p: VillaPosition; kind: 'ceiling' | 'practical' | 'path'; id: string;
+  type Lamp = { room: VillaHomeLight; p: VillaPosition; kind: 'ceiling' | 'practical' | 'path' | 'entry'; id: string;
     tint: THREE.Color; cd: number; range: number; reach: number; gain: number; score: number; output: number };
   const fixtures: Lamp[] = [], dayTint = new THREE.Color('#ffd5a2');
   function register(room: VillaHomeLight,p: VillaPosition,kind: Lamp['kind'],id: string,color: string,cd: number,range: number,reach: number) {
@@ -131,6 +134,8 @@ export function createVillaHomeModel(parent: THREE.Object3D): VillaHomeModel {
   const bandDepth = bandSouth - bandNorth;
   for (const x of [bandWest + .0175, bandEast - .0175]) b.box(x, 7.045, (bandNorth + bandSouth) / 2, .035, .085, bandDepth, roof, .008);
   b.finish();
+  const optics = fitVillaHouseOptics(root);
+  register(rooms.get(VILLA_ENTRY_CIRCUIT)!, VILLA_ENTRY_BULB, 'entry', 'canopy', '#ffcb91', 11.5, 6.2, 16);
   const pool = Array.from({ length: 6 }, (_, i) => {
     const light = new THREE.PointLight(dayTint, 0, 14, 2);
     light.name = `villa-home-light-slot-${i}`; light.castShadow = false; root.add(light); return light;
@@ -145,7 +150,9 @@ export function createVillaHomeModel(parent: THREE.Object3D): VillaHomeModel {
     let nearbyInterior=false;
     for(const lamp of fixtures) {
       const {p,room,kind}=lamp, path=kind==='path', practical=kind==='practical';
-      const level=(state.lightLevels[room.id]??0)*(path||practical?cell:1);
+      const circuit = practical ? state.lighting.practicalLevels[room.id] * (.12 + .88 * cell)
+        : path ? cell : kind === 'entry' ? state.lighting.entryLevel : state.lighting.ceilingLevels[room.id];
+      const level = (state.lightLevels[room.id] ?? 0) * circuit;
       if(level<=.001 || (indoors&&path)) continue;
       const distance=Math.hypot(p.x-view.x,p.y-view.y,p.z-view.z);
       if(distance>=lamp.reach) continue;
@@ -160,9 +167,12 @@ export function createVillaHomeModel(parent: THREE.Object3D): VillaHomeModel {
       if(!path && distance>.6 && opaqueWallBlocksLight(view,p)) gain*=practical?.065:.17;
       if(gain<=.004) continue;
       const bedroom=room.id==='master'||room.id==='guest';
-      const power=lamp.cd*(path||practical?1:a.lampStrength*(bedroom?1-.34*a.night:room.id==='living'?1+.08*a.night:1));
+      const power=lamp.cd*(kind!=='ceiling'?1:a.lampStrength*(bedroom?1-.34*a.night:room.id==='living'?1+.08*a.night:1));
       lamp.gain=gain; lamp.output=gain*power;
-      lamp.score=distance+(1-gain)*13+(practical?1.8:0);
+      // A dimmer should reduce incident light without surrendering all the
+      // local slots to full-power lamps on the far side of a wall.
+      const priority = Math.min(1, gain * 100 / state.lighting.zones[room.id].brightness);
+      lamp.score=distance+(1-priority)*13+(practical?1.8:0);
       if(!path && gain>.20) nearbyInterior=true;
       candidates.push(lamp);
     }
@@ -180,7 +190,8 @@ export function createVillaHomeModel(parent: THREE.Object3D): VillaHomeModel {
       const c=selected[i]; if(!c){light.intensity=0;return;}
       const taper=i===5 && runnerUp ? Math.min(1,(runnerUp.score-c.score)/2.2) : 1;
       light.position.set(c.p.x,c.p.y,c.p.z);
-      light.color.copy(dayTint).lerp(c.tint,a.darkness); light.intensity=c.output*taper; light.distance=c.range;
+      tintVillaLamp(light.color.copy(dayTint).lerp(c.tint,a.darkness), state.lighting.temperatures[c.room.id]);
+      light.intensity=c.output*taper; light.distance=c.range;
       light.userData.room=c.room.id; light.userData.fixture=c.id; light.userData.kind=c.kind;
     });
   };
@@ -193,8 +204,12 @@ export function createVillaHomeModel(parent: THREE.Object3D): VillaHomeModel {
   const update = (time: number, state: VillaHomeState, view: VillaPosition) => {
     const atmosphere = villaAtmosphere(state);
     setView(state, view);
-    for (const [room, material] of materials) material.emissiveIntensity = room==='garden' ? pathLampLevel.value*1.48 :
-      (state.lightLevels[room] ?? 0) * atmosphere.lampStrength * (room === 'terrace' ? 3.5 : 1.8);
+    optics.update(state);
+    for (const [room, material] of materials) {
+      tintVillaLamp(material.emissive.setHex(0xffd397), state.lighting.temperatures[room]);
+      material.emissiveIntensity = room==='garden' ? pathLampLevel.value*1.48 :
+        (state.lightLevels[room] ?? 0) * (state.lighting.ceilingLevels[room] ?? 1) * atmosphere.lampStrength * (room === 'terrace' ? 3.5 : 1.8);
+    }
     rain.visible = state.rain > .001; rainMaterial.opacity = state.rain * (.35 + atmosphere.night * .1);
     if (!rain.visible) return;
     for (let i = 0; i < count; i++) {
@@ -209,5 +224,5 @@ export function createVillaHomeModel(parent: THREE.Object3D): VillaHomeModel {
     rainGeometry.getAttribute('position').needsUpdate = true;
   };
   root.userData = { roomCount: VILLA_HOME_LIGHTS.length, physicalLightBudget: pool.length, weather: true };
-  return { glow, update, setView, pathLampLevel, addPractical, pathColliders: createVillaPathColliders() };
+  return { glow, update, setView, pathLampLevel, houseBounce: optics.houseBounce, addPractical, pathColliders: createVillaPathColliders() };
 }
