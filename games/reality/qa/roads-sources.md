@@ -130,3 +130,25 @@ node check-junctions.mjs
 node check-decks.mjs
 node check-cargo.mjs
 ```
+
+## 按街道与行驶方向复核
+
+[现行道路清单](roads-inventory.json.gz) 3,834,117 字节。2026 年 12 月 26 日以独立的 SLA 国家底图、URA 街名碎片和 LTA 箭头及文字方向复查 161,933 个当前数据编号。SLA 只提供高速、匝道和主要道路，不能用它判断停车道是否缺失。逐条保留 OSM 编号、原始两端和未能对照的结果。登记规则如下。
+
+- `rows` 按游戏 ID 顺序列 OSM ID、游戏街名索引、单行位、起点和终点 OSM ID、水平长度分米、SLA 对照线数量、URA 文字片段数、正反向 LTA 标记数。按 `names` 街名索引汇总。4,707 个非空名称，84,920 条无名。道路级名义方向共 246,713 个，含尚未逐方式核准的记录，与逐路段可行方向分开。
+- `missing` 逐条登记没有纳入车道的 12,547 个附加 OSM 候选。字段为 OSM ID、名称、highway、oneway、两端 OSM 节点、两端分米位置和原因。施工、计划、权限、专用、等级、室内、重复、未连到开放网络及碰撞等区别保留。`duplicates` 列完全重合的 3 对、共边 17 段和端点接近的 17 对。不能因两条路接近就合并。
+- `sla.rows` 按 OBJECTID 列街名、道路类别、水平长度分米、样本数、命中数、同名数、两端比较和行进顺序。两端比较依次是游戏道路 ID、中心偏差分米、超出路宽的偏差分米、轴夹角度数、绘制顺逆、同名位。沿线用 ±(道路 ID + 1) 区分底图绘制方向与道路形状的顺逆，不据此决定交通方向。
+- SLA 两期道路图形与名称、INC_CRC 的 9,195 条记录未变。按不超过 8 米的步长，含两端核对。超出游戏道路宽度 7 米或轴角超过 44° 列入残差。`sla.gaps` 为 OBJECTID、起始里程、残差段长度、首末坐标、最大超宽、最大角度，距离和坐标均为分米。8,790 条全部落在范围内，337 条部分、68 条全部超出。共 460 处约 22,467 米，保留原始阈值不作二次覆盖。
+- `sla.reviews` 同序保留处置线索、中心距离中值、峰值、游戏候选和附近未采用的 OSM ID。294 处同街名有偏差、54 处同街名但中位偏移至少 20 米、98 处位于其他主路走向附近、2 处短接缝、1 处 Clementi Road 与 Ulu Pandan Road 分隔式路口。2 段同名施工、5 段与规划道邻近、4 段为旧榜鹅路步行化。附近施工也可能仅为平行项目，不据此封闭现行路线。
+- `ura` 对照 URA 12,232 个文字片段，10,163 条道路至少一个相邻片段匹配。未把片段拼成官方全名。`lta` 分别列 107,952 枚箭头和 27,498 个路面文字的 OBJECTID_1、±(道路 ID + 1)。0 表示无近邻且方向吻合的记录。34,073 条路有正向记录，8,212 条双向路有反向记录。另 1,296 条单行记录在最近轴线上出现方向分歧，`opposition` 保存全部 2,251 条疑点的位置、方向、原匹配与候选。805 个另有相近的同向候选，1,446 个在此范围没有。真实逆行、旧标线、辅路偏移、立交分层需在车道复核时区分，本清单未用箭头自动翻转道路。
+
+[JTC 旧榜鹅路永久封路通知](https://onemotoring.lta.gov.sg/content/dam/onemotoring/Driving/Road_Closures/17Aug18/MD7601_JTCCMD_Puggol_Road_Closure_Notic.pdf#page=1)与 [NParks 步道首段开放说明](https://www.nparks.gov.sg/news/news-detail/nparks-opens-first-stretch-of-punggol-heritage-trail-with-features-of-old-punggol-road-retained)解释 SLA 71958、66810、71577 和 70008 的残差。车辆改走 New Punggol Road，游戏 142430 只供人行。核对首段开放并不表示已确认剩余步道全部开放。
+
+[LTA 白沙与樟宜道路调整](https://www.lta.gov.sg/content/ltagov/en/newsroom/2022/10/news-releases/road_closures_and_bus_route_changes.html)和 [OneMotoring 长期施工和改道清单](https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/traffic_information/traffic_updates_and_road_closures.html)核对 Pasir Ris Drive 1、Loyang Avenue、Airline Road 访客换证点。抽取封段两侧道路的中点，Pasir Ris 两方向分别绕行约 1,119、1,114 米，Loyang 两方向分别约 2,013、2,113 米。Loyang 旧线中 131432 等为公交专用，单独验证公交可行。距离由游戏路由求得，未当作官方标牌里程。施工期改变时要重取源资料。
+
+```sh
+python3 -B qa/roads-inventory.py "$work"
+cmp "$work/roads-inventory.json.gz" qa/roads-inventory.json.gz
+node check-road-inventory.mjs
+node check-road-identity.mjs
+```
