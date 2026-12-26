@@ -1,20 +1,20 @@
-import {onFullSize} from './preparation.js?v=2.16.1'
-import {galleryArt} from './gallery-art.js?v=2.16.1'
-import {roofArt} from './roof-art.js?v=2.16.1'
-import {roofAt} from './roofs.js?v=2.16.1'
-import {galleries,landingAt,upperLevel} from './gallery.js?v=2.16.1'
-import {control} from './control.js?v=2.16.1'
-import {viaducts} from './viaduct.js?v=2.16.1'
-import {spanAt} from './elevation.js?v=2.16.1'
-import {coast} from './harbour.js?v=2.16.1'
-import {quays} from './quays.js?v=2.16.1'
-import {district,screenPanel,hoist} from './district.js?v=2.16.1'
-import {halls,roomAt,deckAt} from './layout.js?v=2.16.1'
-import {marker} from './fabric.js?v=2.16.1'
-import {rover} from './models.js?v=2.16.1';
+import {onFullSize} from './preparation.js?v=2.16.2'
+import {galleryArt} from './gallery-art.js?v=2.16.2'
+import {roofArt} from './roof-art.js?v=2.16.2'
+import {roofAt} from './roofs.js?v=2.16.2'
+import {galleries,landingAt,upperLevel} from './gallery.js?v=2.16.2'
+import {control} from './control.js?v=2.16.2'
+import {viaducts} from './viaduct.js?v=2.16.2'
+import {spanAt} from './elevation.js?v=2.16.2'
+import {coast} from './harbour.js?v=2.16.2'
+import {quays} from './quays.js?v=2.16.2'
+import {district,screenPanel,hoist} from './district.js?v=2.16.2'
+import {halls,roomAt,deckAt} from './layout.js?v=2.16.2'
+import {marker} from './fabric.js?v=2.16.2'
+import {rover} from './models.js?v=2.16.2';
 import * as T from './vendor/three.module.js';
-import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.16.1';
-import {zones,rand} from './world.js?v=2.16.1';
+import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.16.2';
+import {zones,rand} from './world.js?v=2.16.2';
 
 const steel=0x434b4a,dark=0x1e292b,yellow=0xe69836,rust=0xc14e2a,light=0xffdb8f;
 // Faded marine paint. Reserve the stronger cyan and vermilion for combatants.

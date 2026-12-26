@@ -1,7 +1,7 @@
 // A serializable choice per gun. Each bit identifies a socket, never a
 // particular inventory slot. Model names refer to our own display meshes.
-import {kits} from './world.js?v=2.16.1'
-import {galleryItems} from './loadout.js?v=2.16.1'
+import {kits} from './world.js?v=2.16.2'
+import {galleryItems} from './loadout.js?v=2.16.2'
 const parts={
  vmx:['VMX 无框','VMX 无框反射瞄具','1× 开放视野 · 精细红点'],
  compact:['SLx 3×','Primary Arms SLx 3× 微型棱镜','3× 马蹄形分划'],

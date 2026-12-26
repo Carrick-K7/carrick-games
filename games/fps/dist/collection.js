@@ -1,11 +1,11 @@
-import {fallState} from './fallen.js?v=2.16.1'
-import {deckAt} from './layout.js?v=2.16.1'
-import {bind,characterPose,hanging} from './motion.js?v=2.16.1'
-import {mannequin} from './skin.js?v=2.16.1'
+import {fallState} from './fallen.js?v=2.16.2'
+import {deckAt} from './layout.js?v=2.16.2'
+import {bind,characterPose,hanging} from './motion.js?v=2.16.2'
+import {mannequin} from './skin.js?v=2.16.2'
 export {characterPose}
 import * as T from './vendor/three.module.js';
-import {texImage,texture} from './geo.js?v=2.16.1';
-import {clamp,trace} from './world.js?v=2.16.1';
+import {texImage,texture} from './geo.js?v=2.16.2';
+import {clamp,trace} from './world.js?v=2.16.2';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Undo tools/compact.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.
@@ -314,7 +314,7 @@ export function infantry(world,m,software){
   for(const [body,entry] of resting)if(!entry.seen)release(body,entry)
  }
  const seen=new WeakMap(),pos=new T.Vector3(),screen=M();
- return (r,cam,dt=1/60,field,lightweight=false)=>{
+ function draw(r,cam,dt=1/60,field,lightweight=false){
   for(const batch of batches)for(const {mesh} of batch)mesh.count=0;
   screen.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
   used.fill(0);
@@ -391,6 +391,21 @@ export function infantry(world,m,software){
   for(let k=0;k<4;k++)for(let n=used[k];n<pools[k].length;n++)pools[k][n].visible=false
 
  }
+ // A fading uniform needs different shaders from a living soldier. One real
+ // pooled rig of each kind covers the rigid and skinned variants on both teams.
+ draw.reserveFallen=function*(){
+  for(const lod of [1,2]){
+   const entry=borrow(0,lod)
+   entry.model.visible=false
+   freeBodies[entry.key].push(entry)
+   const seen=new Set()
+   for(const mesh of entry.objects)if(!seen.has(mesh.material)){
+    seen.add(mesh.material)
+    yield mesh
+   }
+  }
+ }
+ return draw
 }
 
 // A shared prefiltered sky provides directionally consistent reflections on coated and bare surfaces.
