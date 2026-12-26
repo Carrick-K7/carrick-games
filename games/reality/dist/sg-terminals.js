@@ -5,9 +5,10 @@ import {michaels,tenteram} from './sg-michaels.js'
 import {bishan} from './sg-bishan.js'
 import {jurongEast} from './sg-jurong-east.js'
 import {toa} from './sg-toa-payoh.js'
+import {batok} from './sg-bukit-batok.js'
 import {bedok} from './sg-bedok.js'
 
-export const terminals=[woodTemp,kent,michaels,bishan,jurongEast,toa,bedok]
+export const terminals=[woodTemp,kent,michaels,bishan,jurongEast,toa,bedok,batok]
 const byId=new Map(terminals.map(t=>[t.id,t]))
 export const terminal=id=>byId.get(id)
 const halls=new Map(terminals.flatMap(t=>t.halls.map(i=>[i,t])))
@@ -82,7 +83,7 @@ export function terminalCrossing(x,z){
   t.lines.some(path=>nearLine(path,x,z,.68))||
   t.stands.some(s=>{
    const [u,v]=s.uv(x,z)
-   return u>=-1&&u<=5.9&&v>=1.74&&v<=4.56||nearLine(s.apron,x,z,.68)
+   return u>=-1&&u<=5.9&&v>=1.74&&v<=(s.outerEdge??4.56)||nearLine(s.apron,x,z,.68)
   })))return true
  return false
 }
@@ -97,7 +98,7 @@ export function standAt(p){
  if(!p||Math.abs(p.y-1.67)>.7)return
  for(const t of terminals)if(t.close(p.x,p.z))for(const s of t.stands){
   const [u,v]=s.uv(p.x,p.z)
-  if(u> -5&&u<7.3&&v>1.75&&v<7.25)return s
+  if(u>(s.outerEdge?-.86:-5)&&u<7.3&&v>1.75&&v<(s.outerEdge??7.25))return s
  }
 }
 export function docked(c,s){

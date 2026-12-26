@@ -1,4 +1,5 @@
 import {terminals} from './sg-terminals.js'
+import {batokFinger,batokHall} from './sg-bukit-batok-art.js'
 import {bedokHall} from './sg-bedok-art.js'
 import {cell,db,inside} from './sg-net.js'
 import {plane,local,box,pole,wall,WHITE,PI} from './geo.js'
@@ -114,6 +115,7 @@ function endOn(s){
  for(const a of s.apron)trail(a,true)
 }
 function platform(s){
+ if(s.id==='43009'&&s.endOn)return batokFinger(s,signs,sign,trail)
  if(s.endOn)return endOn(s)
  local(s.x,0,s.z,s.h,()=>{
   const curb=s.curb??1.86
@@ -400,6 +402,7 @@ export function terminalTile(o){
     box(-1.6,3.68,.15,5.14,.17,6,0x9b453b,true)
    })
   }
+  if(t.id==='43009'&&k===cell(t.face.x,t.face.z))batokHall(t,signs,sign)
   if(t.id==='84009'&&k===cell(t.face.x,t.face.z))bedokHall(t,signs,sign)
   if(t.id==='52009'&&k===cell(t.face.x,t.face.z))toaPayoh(t)
   if(t.id==='16009'&&k===cell(t.entry.x,t.entry.z))kentRidge(t)

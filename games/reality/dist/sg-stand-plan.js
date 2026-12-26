@@ -79,7 +79,8 @@ export function stand(id,label,services,x,z,h,options={}){
  }
  const arrival=label.startsWith('A')
  return {...f,id,label,services:services.split(' ').filter(Boolean),height,arrival,
-  wait:place(3.98,depth,PI/2),front:place(4.95,2.86,PI/2),exit:place(-.14,2.98,-PI/2),...options}
+  wait:place(3.98,depth,PI/2),front:place(4.95,options.doorDepth??2.86,PI/2),
+  exit:place(-.14,options.doorDepth??2.98,-PI/2),...options}
 }
 // A platform measured relative to the interchange, linked to its public
 // concourse by a sequence of points in the same metre grid.
@@ -102,7 +103,7 @@ export function finishPlan(site){
   if(!site.close(x,z))return
   for(const s of site.stands){
    const [u,v]=s.uv(x,z)
-   if(u>=(s.endOn?-.86:-6.8)&&u<=7.5&&v>=(s.curb??1.86)&&v<(s.endOn?3.86:6.1)||nearLine(s.apron,x,z,1.03))return s.height
+   if(u>=(s.endOn?-.86:-6.8)&&u<=7.5&&v>=(s.curb??1.86)&&v<(s.outerEdge??(s.endOn?3.86:6.1))||nearLine(s.apron,x,z,s.outerEdge ? .6 : 1.03))return s.height
   }
   if(site.lines.some(path=>nearLine(path,x,z,1.23)))return .15
  }

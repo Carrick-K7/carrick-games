@@ -103,3 +103,53 @@ test('Bedok routes the express arrival, regular departure and EW5 exit separatel
   await expect(page.locator('#loader')).toBeHidden({ timeout: 65000 });
   expect((await state(page)).foot).toMatchObject({ x: entry.x, z: entry.z, y: entry.y });
 });
+
+test('Bukit Batok keeps the north transfer and adjacent end-on queues separate', async ({ page }) => {
+  test.setTimeout(150000);
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await enter(page, '&bus=941&ride=0&stop=17&time=day');
+  await page.keyboard.press('5');
+  const end = page.locator('#rows .row').last();
+  await expect(end).toContainText('43009');
+  await expect(end).toContainText(' · B2');
+  await end.locator('.loc').click();
+  expect((await state(page)).foot.waiting).toBe('43009/B2');
+  await page.keyboard.press('5');
+  const choices = page.locator('#rows .row em');
+  const card = page.locator('.departures');
+  await expect(choices).toHaveCount(18);
+  await choices.filter({ hasText: /^173$/ }).click();
+  await expect(card).toContainText('A1、A2 为无障碍专用');
+  await card.getByRole('button', { name: '步行前往 43009 A4 候车区' }).click();
+  const wait = (await state(page)).foot;
+  expect(wait.waiting).toBe('43009/A4');
+  await page.reload();
+  await expect(page.locator('#loader')).toBeHidden({ timeout: 65000 });
+  expect((await state(page)).foot).toMatchObject({ x: wait.x, z: wait.z, waiting: wait.waiting });
+  await page.keyboard.press('f');
+  await expect(choices).toHaveText(['173']);
+  await choices.click();
+  await page.locator('.routeAct button').filter({ hasText: '驾驶' }).click();
+  expect((await state(page)).b).toMatchObject({ no: '173', dir: 0, stopId: '43009', auto: false });
+  await page.keyboard.press('f');
+  expect((await state(page)).foot.waiting).toBe('43009/A4');
+  // The 947 alighting bay borders A4. Its departure uses A7 in the
+  // same published A5–A7 group, and cannot offer an A4 departure.
+  await enter(page, '&bus=947&ride=0&stop=12&time=night');
+  await page.keyboard.press('5');
+  await expect(end).toContainText(' · A5');
+  await end.locator('.loc').click();
+  expect((await state(page)).foot.waiting).toBe('43009/A5');
+  await page.keyboard.press('5');
+  await choices.filter({ hasText: /^947$/ }).click();
+  await card.getByRole('button', { name: '步行前往 43009 A7 候车区' }).click();
+  expect((await state(page)).foot.waiting).toBe('43009/A7');
+  await page.keyboard.press('f');
+  await expect(choices).toHaveText(['947']);
+  await choices.click();
+  await page.locator('.routeAct button').filter({ hasText: '搭乘' }).click();
+  expect((await state(page)).b).toMatchObject({ no: '947', stopId: '43009', auto: true });
+  await expect(page.locator('#task')).toContainText('倒车出位', { timeout: 35000 });
+  expect(errors).toEqual([]);
+});
