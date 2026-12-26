@@ -50,3 +50,23 @@ for(let delta=0;delta<.25;delta+=.01){
  assert(gap>1.9&&gap<2.4)
  assert.equal(coachGap(car,{...coach,x:coach.x+1}),Infinity)
 }
+
+// 179 after stop 27321 at 22:00. At 2,820.75 m the outside vehicle
+// has passed the coach centre. Its tail clears by 17 cm at the apex.
+// The bus must wait for it. An encroaching or moving bus still blocks it.
+{
+ const bus={x:-14467.13232,z:340.96927,h:-1.505774,v:0,elev:.073}
+ const points=[[-14465.45045,338.24595],[-14470.12347,337.58983],[-14475.57519,338.49845],[-14486.88321,340.49987]]
+ let total=0
+ const legs=points.slice(1).map(([X,Z],i)=>{
+  const [x,z]=points[i],l=Math.hypot(X-x,Z-z),start=total
+  return {x,z,l,u:(X-x)/l,v:(Z-z)/l,start,end:total+=l}
+ })
+ const [a,b]=legs
+ a.outCurve=b.inCurve={x:b.x,z:b.z,a:a.u,b:a.v,u:b.u,v:b.v,r:.962914}
+ const outside={x:-14471.69288,z:337.86922,h:-1.707934,d:a.l+1.486296,v:0,elev:.073,total,legs}
+ assert.equal(coachGap(outside,bus),Infinity)
+ assert.equal(coachGap(outside,{...bus,v:2}),0)
+ assert.equal(coachGap(outside,{...bus,z:bus.z-.25}),0)
+ assert.equal(coachGap(outside,bus,{conflict:()=>()=>true}),0)
+}

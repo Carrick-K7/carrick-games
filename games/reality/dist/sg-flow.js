@@ -411,7 +411,11 @@ export function coachGap(a,b,preview,horizon=34){
  // exit even though the extra margin for a new merge is gone. Sample the
  // entire path more closely in that case, keeping at least the full 12.5 m
  // by 2.55 m bus and 4.90 m by 1.94 m car envelopes plus clearance.
- const beside=along<0&&facing>.98&&a.v<5.5&&abs(b.v)<4.2
+ // On a bend a car can already be beyond the coach's centre while
+ // the two tangents diverge by 12–18 degrees. Permit this exit only
+ // past the rear axle, with a stationary coach and a full sweep.
+ const exiting=along< -2.45&&facing>.94&&facing<=.98&&a.v<5.5&&abs(b.v)<.16
+ const beside=exiting||along<0&&facing>.98&&a.v<5.5&&abs(b.v)<4.2
  // A stopped bus at a signal can also be passed crosswise. Once the
  // car is inside that crossing, use the same physical safety margins
  // and trace the full bend. Keep checking any active bus reservation.
@@ -421,7 +425,7 @@ export function coachGap(a,b,preview,horizon=34){
  // A car beginning a tight turn beside a stopped bus can sweep its
  // rear corner across the margin for less than 20 cm of travel. Check
  // the bend before the heading changes, while the driver can still wait.
- const turning=beside&&abs(b.v)<.2&&a.legs.some(e=>e.outCurve&&e.end>=a.d-2.5&&e.end<a.d+upper+3)
+ const turning=exiting||beside&&abs(b.v)<.2&&a.legs.some(e=>e.outCurve&&e.end>=a.d-2.5&&e.end<a.d+upper+3)
  const W=close?1.34:1.51,L=turning?6.46:close?6.42:6.67,w=close?1:1.04,l=close?2.49:2.55
  const step=turning?.05:crossing?.125:beside?.25:1
  for(let k=max(0,along-12);k<upper;k+=step){
