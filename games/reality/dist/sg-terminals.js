@@ -5,8 +5,9 @@ import {michaels,tenteram} from './sg-michaels.js'
 import {bishan} from './sg-bishan.js'
 import {jurongEast} from './sg-jurong-east.js'
 import {toa} from './sg-toa-payoh.js'
+import {bedok} from './sg-bedok.js'
 
-export const terminals=[woodTemp,kent,michaels,bishan,jurongEast,toa]
+export const terminals=[woodTemp,kent,michaels,bishan,jurongEast,toa,bedok]
 const byId=new Map(terminals.map(t=>[t.id,t]))
 export const terminal=id=>byId.get(id)
 const halls=new Map(terminals.flatMap(t=>t.halls.map(i=>[i,t])))
@@ -27,6 +28,13 @@ export function terminalFrontage(b,edge){
   return true
  })
 }
+// A driveway signal belongs to the side road even when the nearest
+// major road is the divided carriageway crossing it. Keep both heads.
+const signalKey=(x,z)=>Math.round(x*10)+Math.round(z*10)*1e6
+const heads=new Map(terminals.flatMap(t=>(t.lights||[]).map(([x,z,...head])=>[signalKey(x,z),head])))
+export function terminalSignal(x,z){
+ return heads.get(signalKey(x,z))
+}
 export function terminalHall(id,b){
  if(entries.has(id))b.entrances=entries.get(id)
  const t=halls.get(id)
@@ -42,6 +50,7 @@ export function terminalHall(id,b){
  // The solid outline on the old ground floor included the boarding hall.
  const [name,rings,columns,lights]=b.passage
  const closed=rings.filter(([a])=>{
+  if(t.parkingRing?.(a))return false
   for(let j=2;j<a.length;j+=2){
    const x=a[j-2],z=a[j-1],dx=a[j]-x,dz=a[j+1]-z,n=Math.ceil(Math.hypot(dx,dz))
    for(let i=0;i<=n;i++)if(t.walk(x+dx*i/n,z+dz*i/n)!=null)return false

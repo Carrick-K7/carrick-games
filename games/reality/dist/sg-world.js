@@ -1,5 +1,5 @@
 import {prepareTerminals,terminalTile} from './sg-terminal-art.js'
-import {terminal} from './sg-terminals.js'
+import {terminal,terminalSignal} from './sg-terminals.js'
 import {arcMask,arcWalk} from './sg-arc.js'
 import {canopyMesh} from './sg-canopy-art.js'
 import {groundAt,hillsNear} from './sg-relief.js'
@@ -415,6 +415,8 @@ function building(b,near){
 }
 function roadItems(o,labels,overlaps){
  for(const [x,z]of o.s){
+  const head=terminalSignal(x,z)
+  if(head)o.lights.push([...head,x,z,0])
   let a=nearRoad(x,z,1)
   if(!a||a.w[0]>5)continue
   const r=a.w[1]*.05+.55
