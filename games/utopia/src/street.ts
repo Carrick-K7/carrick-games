@@ -630,13 +630,13 @@ export class Street {
   }
   look(dx: number, dy: number) {
     if (this.guide?.route.length) this.glance = clamp(this.glance - dx * 0.0048, -2, 2)
-    else if (this.car || this.w.coupe.active) this.glance = clamp(this.glance - dx * 0.0048, -1.25, 1.25)
+    else if (this.car || this.w.coupe?.active) this.glance = clamp(this.glance - dx * 0.0048, -1.25, 1.25)
     else this.yaw -= dx * 0.0048
     this.pitch = clamp(this.pitch + dy * 0.0043, -0.98, 1.05)
   }
   before(keys: Set<string>) {
     const c = this.w.coupe
-    if (c.active) {
+    if (c?.active) {
       const held = (k: string, alt: string) => Number(keys.has(k) || keys.has(alt))
       c.gas = held('KeyW','ArrowUp') - held('KeyS','ArrowDown')
       c.wheel = held('KeyA','ArrowLeft') - held('KeyD','ArrowRight')
@@ -651,7 +651,7 @@ export class Street {
       this.guideStep(dt)
       return
     }
-    if (this.w.coupe.active) {
+    if (this.w.coupe?.active) {
       const c = this.w.coupe
       this.glance *= Math.exp(-dt * 2)
       this.yaw = c.a - pi / 2 + this.glance
@@ -720,7 +720,7 @@ export class Street {
     }
   }
   close() {
-    if (this.w.coupe.active) {
+    if (this.w.coupe?.active) {
       this.w.coupe.cancel(this.w)
       this.w.coupe.active = false
     }

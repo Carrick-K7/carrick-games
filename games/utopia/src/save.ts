@@ -304,7 +304,7 @@ export function snapshot(w: Simulation, stars: Set<number>, quality: number, dof
     breakfast: w.breakfast.save(w),
     social: w.social.snapshot(),
     pets: w.pets.snapshot(),
-    coupe: w.coupe.save(),
+    coupe: w.coupe?.save(),
     traffic: w.drivers.save(w),
     passengerTrips: w.drivers.trips,
     handovers: w.drivers.changes,

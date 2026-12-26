@@ -407,11 +407,11 @@ export function move(k: Kit, w: Simulation, cam: PerspectiveCamera, street: Stre
     (eye.x - a.x) ** 2 + (eye.z - a.z) ** 2 + eye.y * eye.y < d * d
   incidentArt(k, w)
   const coupe = w.coupe
-  if (coupe.active) {
+  if (coupe?.active) {
     parkingPaint(k,w)
     if (coupe.cockpit) cockpitArt(k,coupe)
   }
-  if (coupe.owned && !(coupe.active && coupe.cockpit) && visible(coupe,2)) coupeArt(k,coupe,near(coupe,62))
+  if (coupe?.owned && !(coupe.active && coupe.cockpit) && visible(coupe,2)) coupeArt(k,coupe,near(coupe,62))
   for (const c of w.cars) if (c !== w.driver && visible(c, 3.2)) {
     if (c.response) emergencyVehicle(k,c,c.response,w.t,near(c,50),!!w.services.current(c))
     else car(k, c, near(c, 50), !near(c, 132))
