@@ -117,4 +117,15 @@ for(const id of [32911,141036]){
 }
 assert.equal(withdrawn,2)
 assert.equal(sourceDirections+withdrawn,575500)
-assert(Math.abs(metres-8118385.078)<.001)
+// The only omitted lengths are the tips of two parking bays that
+// rounded onto the corner of a wall. Check against the original
+// decimetre coordinates before comparing the source length.
+let tips=0
+for(const [id,x,z]of [[149395,47762,30062],[161590,32566,50663]]){
+ const p=db.roads[id][5],[a,b,X,Z]=p.slice(-4)
+ const tip=Math.hypot(x*.1-a,z*.1-b)-Math.hypot(X-a,Z-b)
+ assert(tip>0&&tip<.23)
+ tips+=tip
+}
+assert(Math.abs(metres+tips-8118385.078)<.001)
+assert(Math.abs(metres-8118384.715)<.001)

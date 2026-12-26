@@ -62,7 +62,9 @@ class Roads:
         self.osm = read(DIST / 'validation/lineage.json.gz')['roads'] + read(
             ROOT / 'qa/roads-relations.json.gz')['supplement']
         assert len(self.roads) == len(self.osm) == 144063
-        access = (DIST / 'sg-access-data.js').read_text().split('=>', 1)[1]
+        header, access = (DIST / 'sg-access-data.js').read_text().split('=>', 1)
+        widths, ends = [dict(json.loads(header.split('const '+key+'=new Map(')[1].split(')')[0]))
+                        for key in ['usableWidths', 'endCaps']]
         names = {name: i for i, name in enumerate(self.names)}
         for oid, k, width, lanes, flags, name, p, *_ in json.loads(access):
             if name and name not in names:
@@ -70,7 +72,9 @@ class Roads:
                 self.names.append(name)
             for j in range(2, len(p)):
                 p[j] += p[j-2]
-            self.roads.append([k, width, lanes, flags, names[name] if name else 0, p, 0])
+            if oid in ends:
+                p[-2:] = ends[oid]
+            self.roads.append([k, widths.get(oid, width), lanes, flags, names[name] if name else 0, p, 0])
             self.osm.append(oid)
         assert self.osm[144063:] == read(ROOT / 'qa/roads-open.json.gz')['ids']
         # Geometry kept in lockstep with indexData() for the one adjusted

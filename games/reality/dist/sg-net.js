@@ -11,7 +11,7 @@ import {aprons} from './sg-aprons.js'
 import {woodLinks} from './sg-wood-data.js'
 import {passages} from './sg-passages.js'
 import {priorityWays} from './sg-priority.js'
-import {accessTags,accessWays,localLinks} from './sg-access-data.js'
+import {accessTags,accessWays,localLinks,usableWidths,endCaps} from './sg-access-data.js'
 import {groundFloor,bounds,within,openFloor} from './sg-clearance.js'
 import {roadProfiles,serviceProfile,lowSpans,tunnelHeight} from './sg-grades.js'
 import {surfaceLink} from './sg-surface.js'
@@ -356,7 +356,11 @@ export function indexData([names,roads,signals,runways],blocks,[ground,coast,wat
  for(const [oid,k,width,n,flags,name,p,tag,area,traffic,alias] of accessWays()){
   if(name&&!nameIndex.has(name)){nameIndex.set(name,names.length);names.push(name)}
   for(let j=2;j<p.length;j++)p[j]+=p[j-2]
-  const w=[k,width,n,flags,name?nameIndex.get(name):0,p,0]
+  const end=endCaps.get(oid)
+  if(end)p.splice(-2,2,...end)
+  // Width is an OSM value or an estimate. Only narrow estimated
+  // margins where the existing buildings bound the parking aisle.
+  const w=[k,usableWidths.get(oid)??width,n,flags,name?nameIndex.get(name):0,p,0]
   w.sg=details[tag];w.spur=oid;w.area=area;w.traffic=traffic
   if(alias)for(let j=0;j<alias.length;j+=2)(w.aliases??={})[alias[j]]=1e12+alias[j+1]
   roads.push(w)
