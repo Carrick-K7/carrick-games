@@ -1,6 +1,8 @@
 // Local coordinates use metres / 2. A single set of full-detail, furnished
 // rooms is needed at the camera. Tenancy and reservations live in the simulation.
 import { type Kit, cream, iron, ink, paper, gold, sign } from './kit.ts'
+import { bedFrame } from './bedroom.ts'
+import { lounge } from './lounge.ts'
 import { unit, unitCount, homeSeat } from './units.ts'
 import { stair, stairBack, stairY } from './homeMotion.ts'
 import { rand } from './math.ts'
@@ -31,14 +33,6 @@ function cactus(k: Kit, x: number, y: number, z: number) {
       0,
       0.47,
     )
-}
-function bed(k: Kit, x: number, y: number, z: number, w: number, c: number) {
-  k.add('round', x, y + 0.119, z, w, 0.229, 1.334, teak)
-  k.add('round', x, y + 0.28, z, w, 0.161, 1.31, paper)
-  k.box(x, y + 0.373, z - 0.666, w + 0.04, 0.644, 0.069, oak)
-  k.add('round', x, y + 0.37, z + 0.188, w + 0.02, 0.133, 0.969, c)
-  k.box(x, y + 0.441, z - 0.175, w, 0.026, 0.186, milk)
-  for (const a of [-1, 1]) k.ball(x + w * 0.214 * a, y + 0.401, z - 0.439, w * 0.404, 0.168, 0.278, paper)
 }
 function bookcase(k: Kit, x: number, y: number, z: number, seed: number, span = 1) {
   const r = rand(seed)
@@ -73,8 +67,7 @@ export function household(
     mid = f - u.depth / 2,
     family = w.people.filter((p) => p.home === l && p.id % unitCount(l) === u.j),
     kids = family.some((p) => p.age < 18),
-    fav = family[0]?.hobby || '',
-    music = /音乐|唱|琴/.test(fav) || l.seed % 3 === 1
+    music = family.some(p => /音乐|爵士|唱|琴|吉他/.test(p.hobby))
   const c = [0x568785, 0xcb755a, 0x537799, 0x80a56e][(l.seed + index) % 4]
   const lit = w.rooms.light(l, u.j, w.minutes),
     lamp = lit ? 10 : 0
@@ -123,51 +116,7 @@ export function household(
       k.box(u.entry, 1.258, f - 0.156, 0.442, 0.452, 0.046, 0xe8c89f)
       k.ball(u.entry + 0.25, 0.917, f - 0.181, 0.069, 0.069, 0.069, gold)
     }
-    // Entry rug, sofa, throw cushions and family photographs.
-    k.box(u.entry, 0.243, f - 0.501, 0.738, 0.019, 0.472, teal)
-    k.add('round', u.x, 0.244, f - 2.565, Math.min(1.6, u.w * 0.53), 0.018, 1.44, c)
-    k.add('round', u.x, 0.254, f - 2.565, Math.min(1.48, u.w * 0.5), 0.012, 1.32, 0xefdbb7)
-    const x = X(R - 0.408)
-    k.add('round', x, 0.361, f - 2.487, 0.588, 0.251, 1.438, c)
-    k.add('round', X(R - 0.191), 0.571, f - 2.487, 0.18, 0.67, 1.503, c)
-    for (let j = -1; j < 2; j++) {
-      k.add('round', x, 0.503, f - 2.48 + j * 0.416, 0.486, 0.104, 0.404, 0xe6c398)
-      k.add(
-        'round',
-        X(R - 0.291),
-        0.675,
-        f - 2.48 + j * 0.413,
-        0.128,
-        0.283,
-        0.331,
-        j ? c : milk,
-        0,
-        0,
-        0,
-        -s * 0.11,
-      )
-      if (section && !section.right) continue
-      k.box(X(R - 0.131), 1.316, f - 2.51 + j * 0.41, 0.055, 0.416, 0.316, teak)
-      k.box(X(R - 0.168), 1.316, f - 2.51 + j * 0.41, 0.02, 0.361, 0.274, j === 0 ? c : cream)
-      k.ball(X(R - 0.185), 1.364, f - 2.48 + j * 0.41, 0.013, 0.124, 0.12, j === 0 ? gold : c)
-    }
-    const h = homeSeat(l, index),
-      tx = X(R - 0.54)
-    k.cyl(tx, 0.435, f - 0.5, 0.077, 0.412, ink)
-    k.cyl(tx, 0.63, f - 0.5, 0.724, 0.095, oak)
-    for (let j = 0; j < Math.min(3, Math.max(1, family.length)); j++) {
-      k.cyl(tx + 0.19 * Math.sin(j * 2.2), 0.689, f - 0.5 + 0.17 * Math.cos(j * 2.2), 0.223, 0.036, milk)
-      k.ball(
-        tx + 0.19 * Math.sin(j * 2.2),
-        0.732,
-        f - 0.5 + 0.17 * Math.cos(j * 2.2),
-        0.135,
-        0.082,
-        0.122,
-        j % 2 ? gold : 0xcc7044,
-      )
-    }
-    k.add('round', h.x, 0.354, h.z, 0.394, 0.252, 0.379, c)
+    lounge(k, u, homeSeat(l, index), family, c, !section || section.right)
     // Bedroom with a sliding divider, staircase and a small loft studio.
     for (const side of [-1, 1]) {
       const a = X(side * (0.405 + (R - 0.405) / 2))
@@ -179,7 +128,7 @@ export function household(
       k.box(a, 1.13, f - 3.506, R - 0.405, 1.799, 0.074, milk)
       k.box(X(side * 0.426), 1.13, f - 3.496, 0.063, 1.786, 0.119, teak)
     }
-    bed(k, X(R - 0.618), 0.231, f - 4.47, 0.934, c)
+    bedFrame(k, X(R - 0.618), 0.231, f - 4.47, 0.934, c, s, lit, false)
     k.box(X(-R + 0.293), 0.87, f - 4.51, 0.354, 1.26, 1.26, oak)
     for (const a of [-0.29, 0.29]) k.box(X(-R + 0.48), 0.87, f - 4.51 + a, 0.042, 1.19, 0.555, 0xe7c092)
     if (kids) {
@@ -224,20 +173,37 @@ export function household(
     }
   }
   if (section && !section.floor) return
-  bed(k, X(R - 0.677), 2.067, f - 2.74, 1.086, c)
+  bedFrame(k, X(R - 0.677), 2.067, f - 2.74, 1.086, c, s, lit, true)
   bookcase(k, X(-R + 0.249), 2.07, f - 4.38, l.seed)
   k.box(u.x, 2.495, f - 4.86, 1.136, 0.062, 0.48, oak)
   for (const j of [-1, 1]) k.box(X(j * 0.475), 2.281, f - 4.86, 0.078, 0.426, 0.38, teak)
   if (music) {
-    k.box(u.x, 2.591, f - 4.876, 1.041, 0.131, 0.346, ink)
-    for (let j = -10; j <= 10; j++)
-      k.box(X(j * 0.047), 2.668, f - 4.835, 0.043, 0.026, 0.211, j % 3 ? milk : ink)
+    const z = f - 4.84
+    k.add('round', u.x, 2.579, z, 1.041, .106, .348, ink)
+    for (let i = 0; i < 21; i++) {
+      const x = u.x + (i - 10) * .046
+      k.box(x, 2.642, z + .05, .043, .025, .211, milk)
+      if (i % 7 !== 2 && i % 7 !== 6)
+        k.box(x + .023, 2.668, z + .007, .026, .027, .125, 0x28303d)
+    }
+    k.add('round', u.x, 2.636, z - .108, .186, .022, .072, c)
+    for (let i = 0; i < 4; i++)
+      k.cyl(u.x - .419 + i * .061, 2.645, z - .11, .043, .025, i ? iron : gold)
+    for (let i = 0; i < 6; i++)
+      k.box(u.x + .204 + i * .045, 2.635, z - .11, .031, .009, .048, 0x263347)
   } else {
     k.box(u.x, 2.773, f - 5.031, 0.66, 0.443, 0.073, ink)
     k.box(u.x, 2.78, f - 4.988, 0.591, 0.349, 0.03, c, 3)
     k.box(u.x, 2.543, f - 4.746, 0.509, 0.035, 0.164, paper)
   }
-  cactus(k, X(0.413), 2.536, f - 4.792)
+  if (!music) {
+    // Keep the drink clear of the screen and keyboard on the small desk.
+    const x = X(.422), z = f - 4.798
+    k.cyl(x, 2.534, z, .187, .016, teak)
+    k.cyl(x, 2.599, z, .121, .114, milk)
+    k.cyl(x, 2.657, z, .092, .004, 0x764329)
+    k.add('ring', x + s * .069, 2.607, z, .073, .073, .56, milk)
+  }
   // Soft wool rug, a chair, a framed horizon and a bedside reading light.
   const rug = Math.min(2.06, u.w * 0.47, u.w - 1.6)
   k.add('round', u.x, 2.086, f - 2.78, rug, 0.019, 1.554, teal)
@@ -266,10 +232,18 @@ export function household(
       )
   }
   const lx = X(R - 0.45)
-  k.box(lx, 2.264, f - 1.716, 0.521, 0.37, 0.48, oak)
-  k.cyl(lx, 2.464, f - 1.716, 0.217, 0.039, teak)
-  k.cyl(lx, 2.624, f - 1.716, 0.045, 0.314, gold)
-  k.add('cone', lx, 2.793, f - 1.716, 0.412, 0.299, 0.412, 0xffce8a, lamp)
+  const lz = f - 1.716
+  k.add('round', lx, 2.264, lz, .521, .37, .48, teak)
+  for (const y of [2.176, 2.347]) {
+    k.box(lx - s * .257, y, lz, .027, .154, .418, oak)
+    k.cyl(lx - s * .297, y, lz, .026, .039, gold)
+    k.rod(lx - s * .303, y, lz - .062, lx - s * .303, y, lz + .062, .024, gold)
+  }
+  k.add('round', lx, 2.459, lz, .561, .032, .508, oak)
+  k.cyl(lx, 2.495, lz, .204, .04, teak)
+  k.cyl(lx, 2.635, lz, .037, .252, gold)
+  k.cyl(lx, 2.788, lz, .372, .217, lit ? 0xffce8a : milk, lamp)
+  for (const h of [2.684, 2.893]) k.cyl(lx, h, lz, .377, .012, c)
   if (!u.row) {
     k.add('round', X(0.95), 2.091, f - 2.49, 2.275, 0.025, 1.618, 0xc16b56)
     k.add('round', X(0.95), 2.106, f - 2.49, 2.128, 0.012, 1.492, 0xffdbad)

@@ -11,6 +11,11 @@
 正常运行、验证和发布均使用已入库的资源，无需 Blender 或原稿目录。仅在重新烘焙时从 `games/fps` 操作。此次使用 Blender 5.2.1 后台模式和本游戏的环境光遮蔽工具。将项目方原稿库的根目录设为 `FPS_STUDIO_ROOT`，路径结构为 `<工程名>/blend/<工程名中的连字符改为下划线>.blend`。输出到独立工作树的临时目录。重建 kit 也会一并烘焙 VMX。请将 `BUILD123D_PYTHON` 指向已安装 build123d 0.15.0 的 Python，详见[外观生成脚本](../vmx.py)。
 
 ```sh
+export BUILD123D_PYTHON=/root/.local/share/venvs/build123d/bin/python
+export FPS_PRISM="$PWD/../../.ci/prism.json"
+PYTHONDONTWRITEBYTECODE=1 "$BUILD123D_PYTHON" tools/prism.py "$PWD/../../.ci/prism-cad.json"
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
+  --python tools/prism_normals.py -- "$PWD/../../.ci/prism-cad.json" "$FPS_PRISM"
 export FPS_STUDIO="$PWD/../../.ci/studio"
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
   --python tools/props/studio.py -- "$FPS_STUDIO_ROOT" "$FPS_STUDIO"
@@ -19,6 +24,13 @@ node tools/compact.mjs --models
 node tools/resources.mjs
 ```
 
-已导出时可以直接从第二步重建。使用分离的编辑器环境时，可预先用同一后台模式运行 `tools/props/read.py`，将 `--` 后的输出文件路径提供给 `FPS_GLB_DATA`。脚本不保存、修改或执行原工程中的脚本。更新原稿时按实际交付范围复核来源，再更新清单。
+只重烘配件时，先生成 `FPS_PRISM`，然后运行 `sh tools/rebuild.sh addons`、`node tools/compact.mjs --models` 和 `node tools/resources.mjs`。使用 Windows 版 Blender 时，用 `wslpath -w` 将传入 Blender 的脚本、输入和输出转换成 Windows 路径。另一个系统中使用对应的 Python 和 Blender 安装路径。已在本工作树内导出两份中间数据后，可以从 `sh tools/rebuild.sh` 开始。使用分离的编辑器环境时，可预先用同一后台模式运行 `tools/props/read.py`，将 `--` 后的输出文件路径提供给 `FPS_GLB_DATA`。脚本不保存、修改或执行原工程中的脚本。更新原稿时按实际交付范围复核来源，再更新清单。
 
 `dist/rigs.js` 记录镜头轴线，`tools/props/studio.mjs` 处理游戏坐标、材质和可动组件。镜头和动作共用两档模型。首局低细节贴图投影由客户端还原，原始图集保留纹理坐标。近景与首局模型使用相同的可逆压缩。可通过 `tests/imported.test.mjs`、`tests/assets.test.mjs`、`tests/attachments.test.mjs`、`tests/arsenal.test.mjs` 和 `tests/compact.test.mjs` 检查贴图、几何、配装、回放及加载预算。
+
+
+## 2.21.0 外观
+
+- [镜座](../prism.py)沿用 [VMX](../vmx.py) 的外观浮雕工具，在本游戏的虚拟美术坐标中独立制作。两档的外框、支撑和压板由 build123d 0.15.0 生成。[Blender 网格整理](../prism_normals.py)在 5.2.1 中合并共面，按两档显示精度吸附顶点、重划分、核对封闭性，再按硬边拆分法线。过程不导入场景脚本或第三方模型。临时数据留在工作树的 .ci。构建应用和游戏运行均不需要这两个工具。
+- [外形](../portrait.mjs)、[手套和投掷物](../equipment.mjs)、[军服](../operator.mjs)和[材质](../finish/README.md)均为本游戏原创。重烘后用 `node tools/previews.mjs` 将原装预览输出到工作树的 .ci/quick，复核通过后更新 dist/art 下对应预览，再运行 `node tools/resources.mjs`。
+- [网格整理](../mesh.mjs)在环境遮蔽烘焙和显示精度量化后处理枪模。只移除零面积三角形，且仅在同一绘制区块内按坐标、法线、颜色和 UV 全部相等合并顶点。可见面的顺序和活动件分组都保留。用 `node tests/finish.test.mjs`、`node tests/fittings.test.mjs`、`node tests/hold.test.mjs` 和 `node tests/wrist.test.mjs` 复测。

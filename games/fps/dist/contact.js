@@ -1,7 +1,7 @@
-import {plinth} from './tanks.js?v=2.20.0'
+import {plinth} from './tanks.js?v=2.21.0'
 import * as T from './vendor/three.module.js'
-import {rand,dist} from './world.js?v=2.20.0'
-import {texture} from './geo.js?v=2.20.0'
+import {rand,dist} from './world.js?v=2.21.0'
+import {texture} from './geo.js?v=2.21.0'
 const V=(...v)=>new T.Vector3(...v)
 const materials={
  metal:[0xffbe71,0x514c46,7,0xffba66],

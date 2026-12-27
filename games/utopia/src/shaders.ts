@@ -1,3 +1,4 @@
+import { quiltMaterial } from './quilt.ts'
 import { mapleShader } from './maple.ts'
 // Colours are authored in display space. These shaders form a single display-referred pipeline.
 export const common = `
@@ -71,6 +72,7 @@ varying vec2 U;
 flat varying vec4 V;
 uniform sampler2D signs;
 ${mapleShader}
+${quiltMaterial}
 uniform vec4 jets[2];
 uniform vec4 subject;
 // The daylight shadow map is cached. Project a soft silhouette on the apron
@@ -113,6 +115,7 @@ void main(){
  float sty=V.x, lit=1.-day;
  vec3 a=C, em=vec3(0.),spec=vec3(0.);
  float amb=1.,soft=0.;
+ if(sty==57.) a=quiltColor(a,U);
  bool curtain=sty==1.||sty==13.;
  // Homes reserve the street-facing ground floor for a real entrance and
  // separate panes. The upper and rear windows still share the wall mesh.

@@ -196,6 +196,41 @@ export class Sculpt{
   this.poly(pts,tris,null,val)
  }
 }
+// The packed vertex grid can collapse a tiny bevel or weld points on a
+// cap. Work after AO so surviving positions, tint, normals and seams keep
+// exactly their baked values. Never weld across a software culling chunk.
+export function cleanSurface(verts,indices,pieces){
+ const points=Buffer.allocUnsafe(verts.length),faces=[],ranges=[]
+ const seen=new Uint8Array(verts.length/16),remap=new Uint32Array(seen.length)
+ let count=0
+ const axis=(i,j)=>verts.readInt16LE(i*16+j)
+ for(let k=0;k<pieces.length;k+=8){
+  const first=pieces[k+4],last=first+pieces[k+5],off=pieces[k+6],end=off+pieces[k+7]
+  const start=count,index=faces.length
+  for(let t=off;t<end;t+=3){
+   const a=indices[t],b=indices[t+1],c=indices[t+2]
+   const x=axis(a,0),y=axis(a,2),z=axis(a,4)
+   const u=axis(b,0)-x,v=axis(b,2)-y,w=axis(b,4)-z
+   const r=axis(c,0)-x,s=axis(c,2)-y,l=axis(c,4)-z
+   if(u*s===v*r&&v*l===w*s&&w*r===u*l)continue
+   seen[a]=seen[b]=seen[c]=1
+   faces.push(a,b,c)
+  }
+  if(faces.length===index)continue
+  const ids=new Map()
+  for(let i=first;i<last;i++)if(seen[i]){
+   const key=verts.toString('latin1',16*i,16*i+16)
+   if(!ids.has(key)){
+    verts.copy(points,count*16,i*16,i*16+16)
+    ids.set(key,count++)
+   }
+   remap[i]=ids.get(key)
+  }
+  for(let j=index;j<faces.length;j++)faces[j]=remap[faces[j]]
+  ranges.push(...pieces.subarray(k,k+4),start,count-start,index,faces.length-index)
+ }
+ return [points.subarray(0,count*16),Uint32Array.from(faces),Float32Array.from(ranges)]
+}
 export function archive(models,output,ao=true){
  const descriptor=[],data=[];let sum=0;
  for(const model of models){
@@ -233,8 +268,12 @@ export function archive(models,output,ao=true){
     if(!projected)for(let a=0;a<2;a++)verts.writeInt16LE(clip(Math.round(p.v[j+6+a]*(native?16384:4096)),-32767,32767),k+12+a*2)
    }
    offset+=n
-   descriptor.push([model.name,p.j,p.m,n,indices.length,pieces.length]);
-   data.push(verts,Buffer.from(indices.buffer),Buffer.from(pieces.buffer))
+   const [points,faces,ranges]=/^gear\d+_/.test(model.name)?cleanSurface(verts,indices,pieces):[verts,indices,pieces]
+   count+=points.length/16-n
+   nt+=(faces.length-indices.length)/3
+   if(!faces.length)continue
+   descriptor.push([model.name,p.j,p.m,points.length/16,faces.length,ranges.length])
+   data.push(points,Buffer.from(faces.buffer),Buffer.from(ranges.buffer))
   }
   sum+=nt;console.log(model.name,count,'verts',nt,'triangles')
  }
