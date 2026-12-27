@@ -3,7 +3,7 @@ import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { classifyLockChanges, classifyManifestChanges, compareSemver, selectAffected } from './affected.mjs';
+import { classifyLockChanges, classifyManifestChanges, compareSemver, releaseTooling, selectAffected } from './affected.mjs';
 import { ids, libraries, workspacePath, read } from './targets.mjs';
 import { ROOT } from './files.mjs';
 
@@ -51,6 +51,7 @@ export function portalMedia(plan, state) {
       // A different game may have shipped between two portal revisions.
       if (from !== triggerBase && path.startsWith('games/')) continue;
       if (!regular) return [];
+      if (from !== triggerBase && releaseTooling(path)) continue;
       if (path === portalPackage || path === 'package-lock.json') continue;
       const owner = mediaOwner(path);
       if (!owner) return [];

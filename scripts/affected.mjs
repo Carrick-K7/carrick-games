@@ -108,6 +108,14 @@ function verificationPath(path) {
     || path.startsWith('.github/');
 }
 
+// A completed platform rollout can be newer than the last *runtime*
+// release of the portal. Only ignore these files in that historical diff.
+export function releaseTooling(path) {
+  return (path.startsWith('scripts/') && verificationPath(path)) ||
+    path.startsWith('.github/') || /^tests\/apps\/[^/]+\.test\.mjs$/.test(path) ||
+    path === 'AGENTS.md' || path.startsWith('docs/independent-apps/');
+}
+
 // The plan job runs `node --test tests/release/*.test.mjs` before selection. A PR
 // that changes only the selector or its contract tests is already checked there;
 // sending that PR through every game's full suite cannot exercise the change

@@ -363,6 +363,14 @@ test('two pushes, a failed sibling, docs, sparse checkout and a shared gate', as
     put('package-lock.json', JSON.stringify(next));
     return commit();
   };
+  // A check-only V4 migration must not widen the first later media update.
+  put('scripts/release-intent.mjs', 'export const check = true;');
+  put('AGENTS.md', 'Updated rollout instructions');
+  const tools = commit();
+  publish('81.0.1', 'villa');
+  assert.deepEqual(plan(tools).media, ['villa']);
+  assert.equal(plan(initial).media, undefined, 'same-push policy changes still need all checks');
+  git('switch', '--detach', '-q', initial);
   const one = publish('81.0.1', 'fps');
   const fps = plan(initial);
   assert.deepEqual(fps.media, ['fps']);

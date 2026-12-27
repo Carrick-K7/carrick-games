@@ -58,6 +58,7 @@ test('per-app signing uses only checked artifacts and a fresh runner on a main p
   for (const key of ['app-check-${{ inputs.application }}-${{ github.run_attempt }}', 'node scripts/verify-app.mjs',
     'app-build-${{ inputs.application }}-${{ github.run_attempt }}', "CG_FULL_RENDER: '1'", 'contents: read'])
     assert.ok(verify.includes(key), key);
+  assert.ok(flow.indexOf('name: app-plan-') < flow.indexOf('run: npm run test:release'));
   assert.doesNotMatch(verify, /: write|GH_TOKEN/);
   for (const key of ['needs: check', 'id-token: write', 'attestations: write', 'actions/attest@', 'archiveDigest',
     "github.event_name == 'push'", "github.ref == 'refs/heads/main'", "github.repository == 'Carrick-K7/carrick-games'",

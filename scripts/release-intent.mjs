@@ -1,7 +1,7 @@
 // A main push inherits a complete eight-application intent from exactly its
 // predecessor. Only an all-application gate can establish a new anchor.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { ids } from './targets.mjs';
@@ -15,7 +15,24 @@ const ancestor = (from, to) => {
   execFileSync('git', ['merge-base', '--is-ancestor', from, to], { stdio: 'ignore' });
 };
 
-function scope(plan, check) {
+// Compare the exact producer of the previous plan to this checkout, even
+// when this push restores an older workflow. Game versions, workspace locks
+// and app files are legitimate inputs to the policy, not the policy itself.
+const policy = [
+  '.github/workflows/deploy.yml', 'scripts/affected.mjs', 'scripts/ci-apps.mjs',
+  'scripts/files.mjs', 'scripts/plan.mjs', 'scripts/release-intent.mjs', 'scripts/targets.mjs',
+];
+const listTree = (sha, files) => execFileSync('git', ['ls-tree', '-z', '--full-tree', sha, '--', ...files],
+  { encoding: 'utf8' });
+
+function policyEntries(sha, tree) {
+  const entries = tree(sha, policy).split('\0').filter(Boolean);
+  const paths = entries.map((line) => /^100(?:644|755) blob [0-9a-f]{40}\t(.+)$/.exec(line)?.[1]);
+  assert.deepEqual(paths, policy, 'Incomplete release policy');
+  return entries;
+}
+
+function scope(plan, check, tree) {
   assert.ok(plan.schema === 3 && plan.mode === 'main' && plan.main === true && plan.repository === repo &&
     plan.ref === 'refs/heads/main' && plan.event === 'push' && typeof plan.full === 'boolean' &&
     typeof plan.run === 'string' && /^[1-9]\d*$/.test(plan.run) &&
@@ -25,13 +42,20 @@ function scope(plan, check) {
   const selected = new Set(plan.targets.map(({ id }) => id));
   assert.ok(selected.size === plan.targets.length && [...selected].every((id) => ids.includes(id)) &&
     (!plan.full || selected.size === ids.length), 'Invalid target set');
+  if (!plan.full) {
+    assert.deepEqual(policyEntries(plan.triggerBase, tree), policyEntries(plan.revision, tree),
+      'Predecessor policy mismatch. A complete shared gate is required.');
+  }
   return selected;
 }
 
 // Verification jobs have no token. They independently recompute the plan,
 // then check that its extra intent names precisely those targets and commits.
-export function validateIntent(plan, check = ancestor) {
-  const selected = scope(plan, check);
+export function validateIntent(plan, check = ancestor, tree = listTree) {
+  validateEntries(plan, scope(plan, check, tree), check);
+}
+
+function validateEntries(plan, selected, check) {
   const { intent, revision, triggerBase } = plan;
   assert.deepEqual(Object.keys(intent).sort(), ['apps', 'gate', 'revision', 'schema']);
   assert.ok(intent.schema === 1 && intent.revision === revision && commit(intent.gate));
@@ -50,17 +74,26 @@ export function validateIntent(plan, check = ancestor) {
   }
 }
 
-function github(path, binary = false) {
+const temporary = (error) =>
+  ['ETIMEDOUT', 'ECONNRESET', 'EAI_AGAIN', 'ENETUNREACH', 'ECONNREFUSED', 'EHOSTUNREACH'].includes(error?.code) ||
+  [408, 429, 500, 502, 503, 504].includes(error?.status);
+
+function github(path, binary, timeout) {
   assert.ok(process.env.GH_TOKEN, 'Reading a previous plan requires actions:read');
-  let raw;
-  try {
-    raw = execFileSync('gh', ['api', '--hostname', 'github.com', 'repos/' + repo + '/' + path], {
-      maxBuffer: limit, timeout: 20000, stdio: ['ignore', 'pipe', 'ignore'],
-    });
-  } catch {
-    throw Error('Cannot read the predecessor from GitHub Actions');
+  const result = spawnSync('gh', ['api', '--hostname', 'github.com', 'repos/' + repo + '/' + path], {
+    maxBuffer: limit, timeout, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  if (result.error || result.status !== 0) {
+    // Never print gh's stderr or the redirected artifact URL.
+    const detail = result.stderr?.toString() ?? '';
+    const error = Error('Cannot read the predecessor from GitHub Actions');
+    error.status = Number(/\bHTTP (\d{3})\b/.exec(detail)?.[1]);
+    error.code = result.error?.code;
+    if (!error.status && !error.code && /timeout|temporary failure|connection reset|unexpected EOF/i.test(detail))
+      error.code = 'ETIMEDOUT';
+    throw error;
   }
-  return binary ? raw : JSON.parse(raw);
+  return binary ? result.stdout : JSON.parse(result.stdout);
 }
 
 function rows(data, key) {
@@ -135,8 +168,8 @@ function readPrevious(api, current) {
   return previous;
 }
 
-export async function releaseIntent(plan, { api = github, check = ancestor, wait = sleep } = {}) {
-  const selected = scope(plan, check);
+export async function releaseIntent(plan, { api = github, check = ancestor, tree = listTree, wait = sleep } = {}) {
+  const selected = scope(plan, check, tree);
   const revision = plan.revision;
   let gate = revision;
   const apps = {};
@@ -144,9 +177,16 @@ export async function releaseIntent(plan, { api = github, check = ancestor, wait
     // A newer push can start before the preceding plan upload. Wait only for
     // that job, never for any app's tests, and never fall back to an older run.
     const deadline = Date.now() + 180000;
+    const unavailable = 'Predecessor plan unavailable. Check its latest full run.';
+    let failures = 0;
     let previous, newest;
+    function request(path, binary = false) {
+      const remaining = deadline - Date.now();
+      assert.ok(remaining > 0, unavailable);
+      return api(path, binary, Math.min(20000, remaining));
+    }
     function current() {
-      const run = latest(api, plan.triggerBase);
+      const run = latest(request, plan.triggerBase);
       // Never accept a stale API response after observing a rerun.
       if (!run || (newest && (run.run_number < newest.run_number ||
         (run.run_number === newest.run_number && (run.id !== newest.id || run.run_attempt < newest.run_attempt)))))
@@ -155,17 +195,22 @@ export async function releaseIntent(plan, { api = github, check = ancestor, wait
       return run;
     }
     for (let attempt = 0; ; attempt++) {
-      previous = readPrevious(api, current);
+      try {
+        previous = readPrevious(request, current);
+      } catch (error) {
+        if (!temporary(error) || ++failures > 3) throw error;
+      }
       if (previous) break;
-      assert.ok(attempt < 36 && Date.now() < deadline, 'Predecessor plan unavailable. Check its latest full run.');
-      await wait(5000);
+      const remaining = deadline - Date.now();
+      assert.ok(attempt < 36 && remaining > 0, unavailable);
+      await wait(Math.min(5000, remaining));
     }
-    validateIntent(previous, check);
+    validateIntent(previous, check, tree);
     gate = previous.intent.gate;
     Object.assign(apps, previous.intent.apps);
   }
   for (const id of selected) apps[id] = revision;
   const intent = { schema: 1, revision, gate, apps };
-  validateIntent({ ...plan, intent }, check);
+  validateEntries({ ...plan, intent }, selected, check);
   return intent;
 }
