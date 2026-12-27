@@ -4,12 +4,13 @@ import {
   advanceVillaWardrobes, createVillaWardrobe, createVillaWardrobes, toggleVillaWardrobe,
   VILLA_MASTER_WARDROBE as W, villaOpenableLabel,
 } from '../src/villaWardrobe.js';
-import { villaCollides } from '../src/villaWorld.js';
+import { PLAYER_RADIUS, villaCollides } from '../src/villaWorld.js';
 
 const room = new THREE.Group(), wardrobe = createVillaWardrobe(room);
 const doors = wardrobe.root.children.filter((o): o is THREE.InstancedMesh => o instanceof THREE.InstancedMesh);
 const brass = doors.find(o => (o.material as THREE.Material).name === 'wardrobe/satin-pull')!;
 const leaves = Array.from({ length: 10 }, (_, i) => room.getObjectByName(`wardrobe/door-${i + 1}`)!);
+const pivots = leaves.map((leaf, i) => leaf.getObjectByName(`wardrobe/pivot-${i + 1}`)!);
 beforeEach(() => { wardrobe.update(); room.updateMatrixWorld(true); });
 afterAll(() => {
   const materials = new Set<THREE.Material>();
@@ -73,7 +74,30 @@ describe('master wardrobe brasswork', () => {
     expect(top.normal!.normalize().dot(base.normal!.normalize())).toBeGreaterThan(.9999);
   });
 
-  it('holds the hinge axis and fourth-bay interaction through a timed open and close', () => {
+  it('keeps both oak stains in one static batch and only translates the sliding hardware', () => {
+    const meshes: THREE.Mesh[] = [];
+    wardrobe.root.traverse(o => { if (o instanceof THREE.Mesh) meshes.push(o); });
+    expect(meshes).toHaveLength(12);
+    const dynamic = meshes.filter(m => m.geometry.getAttribute('position').usage === THREE.DynamicDrawUsage);
+    expect(dynamic).toHaveLength(1);
+    expect(dynamic[0].geometry.getAttribute('position').count).toBeLessThanOrEqual(1344);
+    expect(dynamic[0].geometry.userData.villaRigidBatch).toBe(false);
+    const wood = meshes.filter(m => !(m instanceof THREE.InstancedMesh)
+      && (m.material as THREE.Material).userData.villaInteriorFinish === 'oak');
+    expect(wood).toHaveLength(1);
+    expect((wood[0].material as THREE.MeshStandardMaterial).vertexColors).toBe(true);
+    const tint = wood[0].geometry.getAttribute('color');
+    for (const [x, expected] of [[-15.64, 0xa79079], [-14.86, 0xfff2db]]) {
+      const ray = new THREE.Raycaster(new THREE.Vector3(x, W.y + .95, 1.1), new THREE.Vector3(0, 0, -1));
+      const i = ray.intersectObjects(wood)[0].face!.a;
+      const c = new THREE.Color(expected);
+      expect(tint.getX(i)).toBeCloseTo(c.r, 2);
+      expect(tint.getY(i)).toBeCloseTo(c.g, 2);
+      expect(tint.getZ(i)).toBeCloseTo(c.b, 2);
+    }
+  });
+
+  it('keeps each paired hinge on its guide while the outer two stay fixed through a timed open and close', () => {
     const state = createVillaWardrobes(), bay = room.getObjectByName('Bedroom/wardrobe-bay-4')!;
     const carcass = wardrobe.colliders.filter(c => !wardrobe.doorColliders.includes(c));
     expect(2.90 - Math.max(...carcass.map(c => c.maxZ))).toBeCloseTo(1.97, 5);
@@ -81,6 +105,13 @@ describe('master wardrobe brasswork', () => {
     expect(W.approach).toEqual({ x: -12.26, y: 3.6, z: 2.05 });
     const pivot = (leaf: THREE.Object3D, i: number) => leaf.localToWorld(new THREE.Vector3(i % 2 ? .248 : -.248, 0, 0));
     const hinges = leaves.map(pivot);
+    const hardware: THREE.Mesh[] = [];
+    wardrobe.root.traverse(o => {
+      if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && o.material.metalness > .5) hardware.push(o);
+    });
+    const probe = (x: number, y: number, z: number, sign = -1) =>
+      new THREE.Raycaster(new THREE.Vector3(x, W.y + y, W.z + z), new THREE.Vector3(0, 0, sign), 0, .05)
+        .intersectObjects(hardware, false)[0].point.z - W.z;
     for (const opening of [true, false]) {
       expect(toggleVillaWardrobe(state, W.id)).toBe(true);
       expect(villaOpenableLabel(W.id, state.wardrobes[W.id].open, true)).toBe(opening ? '关闭衣柜' : '打开衣柜');
@@ -91,14 +122,77 @@ describe('master wardrobe brasswork', () => {
         expect(villaCollides(W.approach, wardrobe.colliders, 1.75)).toBe(false);
         for (const [i, leaf] of leaves.entries()) {
           expect(leaf.userData.openFraction).toBeCloseTo(progress);
-          expect(pivot(leaf, i).distanceTo(hinges[i])).toBeLessThan(1e-6);
-          const handle = cast(leaf, [0, -.15, .14], [0, -.15, .10]);
+          const axis = pivot(leaf, i), sign = i % 2 ? -1 : 1;
+          expect(pivots[i].getWorldPosition(new THREE.Vector3()).distanceTo(axis)).toBeLessThan(1e-6);
+          expect(axis.z).toBeCloseTo(hinges[i].z, 6);
+          expect(leaf.rotation.y).toBeCloseTo(-sign * progress * Math.PI * .49, 6);
+          if (i === 0 || i === 9) expect(axis.distanceTo(hinges[i])).toBeLessThan(1e-6);
+          else {
+            const travel = sign * (axis.x - hinges[i].x);
+            expect(travel).toBeCloseTo(progress === 1 ? .1036 : progress === .5 ? .0423 : 0, 3);
+            for (const y of [.41, 1.37, 2.34]) {
+              // Solid pin and sliding shoe at the new axis, fixed lips and
+              // recessed channel floor on the unoccupied half of the rail.
+              expect(probe(axis.x, y + .012, .45)).toBeCloseTo(.43193, 4);
+              expect(probe(axis.x, y + .026, .3765, 1)).toBeCloseTo(.378, 4);
+              const free = hinges[i].x + sign * (travel < .052 ? .104 : 0);
+              expect(probe(free, y + .041, .394)).toBeCloseTo(.390, 4);
+              expect(probe(free, y + .026, .394)).toBeCloseTo(.376, 4);
+            }
+          }
+          const handle = cast(leaf, [0, -.15, .123], [0, -.15, .10]);
           expect(handle.object).toBe(brass);
           expect(handle.instanceId).toBe(i);
+          expect(cast(leaf, [-.055, -.15, .078], [.055, -.15, .078])).toBeUndefined();
           if (!progress) expect(handle.point.z).toBeCloseTo(W.handleFrontZ, 5);
           expect(leaf.worldToLocal(handle.point).z).toBeCloseTo(.119, 5);
+          for (const margin of [-.001, .001]) {
+            const p = leaf.localToWorld(new THREE.Vector3(0, 0, .119 + PLAYER_RADIUS + margin));
+            expect(villaCollides({ x: p.x, y: W.y, z: p.z }, [wardrobe.doorColliders[i]])).toBe(margin < 0);
+          }
         }
       }
     }
+  });
+
+  it('separates the visible timber, pulls and straps across every bay and encloses them in the live bounds', () => {
+    const state = createVillaWardrobes(), matrix = new THREE.Matrix4();
+    const parts = doors.map(mesh => {
+      const p = mesh.geometry.getAttribute('position'), projected = new Map<string, [number, number]>();
+      for (let i = 0; i < p.count; i++) projected.set(p.getX(i) + ',' + p.getZ(i), [p.getX(i), p.getZ(i)]);
+      return { mesh, points: [...projected.values()] };
+    });
+    const probes = Array.from({ length: 5 }, (_, i) => ({ ...W.approach, x: W.x + (i - 2) * W.width / W.bays }));
+    let dividerGap = Infinity, meetingGap = Infinity, openWidth = Infinity, spill = -Infinity;
+    // X separation of projections suffices at every height. A corner moves
+    // less than 2 mm between a sample and its nearest unsampled pose.
+    for (let frame = 0; frame <= 480; frame++) {
+      state.wardrobes[W.id].progress = frame / 480;
+      wardrobe.update(state);
+      expect(probes.some(p => villaCollides(p, wardrobe.colliders))).toBe(false);
+      let previous = -Infinity;
+      for (const [i, bound] of wardrobe.doorColliders.entries()) {
+        let lo = Infinity, hi = -Infinity, back = Infinity, front = -Infinity;
+        for (const { mesh, points } of parts) {
+          mesh.getMatrixAt(i, matrix);
+          const m = matrix.elements;
+          for (const [x, z] of points) {
+            const px = m[0] * x + m[8] * z + m[12], pz = m[2] * x + m[10] * z + m[14];
+            lo = Math.min(lo, px); hi = Math.max(hi, px);
+            back = Math.min(back, pz); front = Math.max(front, pz);
+          }
+        }
+        spill = Math.max(spill, bound.minX - lo, hi - bound.maxX, bound.minZ - back, front - bound.maxZ);
+        if (i % 2) {
+          meetingGap = Math.min(meetingGap, lo - previous);
+          if (frame === 480) openWidth = Math.min(openWidth, lo - previous);
+        } else dividerGap = Math.min(dividerGap, lo - previous);
+        previous = hi;
+      }
+    }
+    expect(spill).toBeLessThan(1e-6);
+    expect(dividerGap).toBeGreaterThan(.008);
+    expect(meetingGap).toBeGreaterThan(.017);
+    expect(openWidth).toBeGreaterThan(.719);
   });
 });
