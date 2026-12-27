@@ -7,6 +7,7 @@ import {canopyMesh} from './sg-canopy-art.js'
 import {groundAt,hillsNear} from './sg-relief.js'
 import {levelPlot,terrainMesh} from './sg-hills.js'
 import {prepareHalls,isHall,residence,hallTile,prepareSouth,southFront} from './sg-halls.js'
+import {facadeColumns,prepareFacade} from './sg-ntu-facade.js'
 import {prepareFaculties,faculty,academicFrontage,facultyTile,academicPath} from './sg-faculties.js'
 import {prepareArc,drawArc} from './sg-arc-art.js'
 import {kerb} from './sg-kerbs.js'
@@ -124,6 +125,7 @@ function turf(){
   for(let j=0;j<28000;j++)rect(g,rand()>.45?'#355d2432':'#ece6a730',rand()*256,rand()*256,1,rand()*2.3)
  },1)
 }
+let medicine
 export function createWorld(){
  setAltitude(groundAt)
  prepareHalls(db);prepareSouth(db)
@@ -131,6 +133,7 @@ export function createWorld(){
  initPaint(true);nightWindows();prepareBL();prepareCore();prepareUniversity();prepareArc();prepareMetro();prepareHub();prepareWoodlands();prepareLocals();prepareStreets();prepareRoad();prepareExits();prepareKerbs(db)
  art.contact=surface(64,64,g=>{const q=g.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,'#09262077');q.addColorStop(.47,'#122f2259');q.addColorStop(1,'#09302300');rect(g,q,0,0,64,64)},4)
  prepareTerminals()
+ medicine=prepareFacade()
  art.sea=seaTex();art.gr=greenRoof()
  art.bus=label('SINGAPORE   •   BUS STOP','#1e413b','#f3fff0',8,'',2)
  art.stop=label('BUS','#236862','#ffffff',1,'SG',2)
@@ -416,7 +419,9 @@ function building(b,near){
    const u=a[j],v=a[j+1],l=a[i]-u,d=a[i+1]-v,len=hypot(l,d)
    if(len<.02)continue
    const h=(base+y)*.5,w=glass?15:12,shade=.83+.14*l/len-.08*d/len
-   wall(u+l*.5,h-.04,v+d*.5,len,y-base+.08,Math.atan2(d,l),WHITE,tex,shade,max(.2,len/w),max(.21,(y-base)/(glass?38:26)))
+   const bays=facadeColumns(b,j,i)
+   if(bays)wall(u+l*.5,h-.04,v+d*.5,len,y-base+.08,Math.atan2(d,l),WHITE,medicine[bays],shade)
+   else wall(u+l*.5,h-.04,v+d*.5,len,y-base+.08,Math.atan2(d,l),WHITE,tex,shade,max(.2,len/w),max(.21,(y-base)/(glass?38:26)))
    if(!near)continue
   }
   if(!b.tiers&&y>=24&&a.length>=8&&inside(a,x,z)){
