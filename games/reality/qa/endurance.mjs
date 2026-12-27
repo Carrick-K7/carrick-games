@@ -6,6 +6,8 @@ import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
+import {biologyDay} from '../dist/sg-biology.js'
+import {localNow} from '../dist/sg-dispatch.js'
 
 const [, ,file,out,flag]=process.argv,smoke=flag==='--smoke'
 assert(file?.endsWith('.html')&&out?.endsWith('.json')&&(!flag||smoke))
@@ -71,12 +73,23 @@ try{
   await game.locator('#rows .row em').filter({hasText:/^179$/}).first().click()
   await game.locator('.routeAct button').filter({hasText:'搭乘'}).click()
   const since=elapsed()
-  let next=0,index=-1
+  let next=0,index=-1,stops
   while(true){
    const {b}=await state('sg')
    assert(b?.auto&&b.no==='179'&&!b.paused)
+   if(!stops){
+    // Follow the original departure even when the trip crosses midnight.
+    const day=b.departure?.day??localNow()
+    const file=day<biologyDay?'coach-179.json':'coach-27111.json'
+    const ref=new URL('../dist/validation/'+file,import.meta.url)
+    stops=JSON.parse(readFileSync(ref)).runs[0].calls.map(c=>c.id)
+    assert.equal(stops.length,day<biologyDay?24:25)
+    assert.equal(stops.indexOf('27111'),day<biologyDay?-1:13)
+    log.reference=file
+   }
    if(index!==b.index||b.finished){
-    assert(b.index>=index)
+    assert(b.index===index+1||b.finished&&b.index===index)
+    assert.equal(b.stopId,stops[b.index])
     log.ride.push({at:elapsed(),index:b.index,stop:b.stopId,metres:Math.round(b.at),done:b.finished})
     console.log('179',b.index+1,b.stopId,Math.round(b.at)+' m',elapsed()+' s')
     index=b.index
@@ -92,7 +105,7 @@ try{
    assert(elapsed()-since<(smoke?80:3300),'The coach is no longer progressing')
    await waitUntil(elapsed()+(smoke?1:4))
   }
-  if(!smoke)assert.equal(index,23)
+  if(!smoke)assert.equal(index,stops.length-1)
   await press('2')
   await game.locator('#task strong').filter({hasText:'179'}).waitFor({state:'hidden'})
  }

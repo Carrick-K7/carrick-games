@@ -216,20 +216,31 @@ for(const [i,s] of clip.samples.entries()){
 }
 assert(clip.samples[4].metres>1464&&clip.samples[4].metres<1498)
 const current=json(root+'coach-179.json'),stress=json(root+'coach-stress.json')
-assert.equal(current.runs.length,4)
-assert.equal(new Set(current.runs.map(r=>r.auto+'/'+r.night)).size,4)
-assert.equal(stress.runs.length,8)
-assert.deepEqual(new Set(stress.runs.map(r=>r.date)),new Set([18,19,20,21]))
-assert(stress.runs.some(r=>!r.auto&&r.night&&r.dt===1/60))
-assert(stress.runs.some(r=>r.auto&&!r.night&&r.dt===1/60))
-for(const run of [...current.runs,...stress.runs]){
- assert.deepEqual(run.calls.map(c=>c.id),loops[0].calls.map(c=>c.id))
- assert.deepEqual(run.blocked,[]);assert.deepEqual(run.fail,[]);assert.deepEqual(run.impacts,[])
- assert(run.checks>1000000&&run.cars>100&&run.services.length>2&&run.braking>0)
- assert(run.calls.every(c=>c.offset<1)&&run.maxStep<.55&&Math.abs(run.wheel-r.trips[179].metres)<6)
- assert(run.dt>0&&run.dt<=1/30&&Math.abs(run.steps*run.dt-run.seconds)<.06)
- if(run.auto)assert(run.seconds>=2100&&run.seconds<=2880)
+function verifyOriginalStops(current,stress){
+ assert.equal(current.runs.length,4)
+ assert.equal(new Set(current.runs.map(r=>r.auto+'/'+r.night)).size,4)
+ assert.equal(stress.runs.length,8)
+ assert.deepEqual(new Set(stress.runs.map(r=>r.date)),new Set([18,19,20,21]))
+ assert(stress.runs.some(r=>!r.auto&&r.night&&r.dt===1/60))
+ assert(stress.runs.some(r=>r.auto&&!r.night&&r.dt===1/60))
+ for(const run of [...current.runs,...stress.runs]){
+  assert.deepEqual(run.calls.map(c=>c.id),loops[0].calls.map(c=>c.id))
+  assert.deepEqual(run.blocked,[]);assert.deepEqual(run.fail,[]);assert.deepEqual(run.impacts,[])
+  assert(run.checks>1000000&&run.cars>100&&run.services.length>2&&run.braking>0)
+  assert(run.calls.every(c=>c.offset<1)&&run.maxStep<.55&&Math.abs(run.wheel-r.trips[179].metres)<6)
+  assert(run.dt>0&&run.dt<=1/30&&Math.abs(run.steps*run.dt-run.seconds)<.06)
+  if(run.auto)assert(run.seconds>=2100&&run.seconds<=2880)
+ }
 }
+verifyOriginalStops(current,stress)
+// Exercise the old service day again after the junction changes without
+// replacing the 2.7.0 recordings that are still downloadable.
+const prior=JSON.parse(gunzipSync(read('qa/traffic-before-27111.json.gz')))
+verifyOriginalStops(prior.normal,prior.extra)
+const checked=prior.normal.geometry
+assert(checked.samples>200000&&checked.triangles>1000000&&checked.checked>1000000)
+assert.deepEqual(checked.contacts,[])
+for(const run of [...prior.normal.runs,...prior.extra.runs])assert(run.maxDev<1.9)
 const geometry=current.geometry
 // Retain both older archives and verify every new camera and call against
 // the old stop sequence with one explicitly announced insertion.

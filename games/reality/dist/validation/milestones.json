@@ -228,8 +228,8 @@
    "criteria": "手动驾驶和搭乘各跑白天、夜间一圈。24 次停靠按序完成，无漏站、穿模、强制传送或时间压缩。分别列出游戏耗时与公开时长参考。",
    "stage": 1,
    "status": "通过",
-   "summary": "增站后 25 站。手动昼夜 2,270.4 和 2,270.3 秒，搭乘昼夜均为 2,494.6 秒。12 圈累计 54,541,222 对邻车检查，未见碰撞、漏站或互等超时。时间为游戏模拟。",
-   "command": "node check-179.mjs --biology && node check-179.mjs --biology --extended",
+   "summary": "旧站序 24 站与增站后 25 站各跑 12 圈，累计 108,835,672 对邻车检查。两套标准昼夜搭乘均为 2,494.6 秒，增站后标准手动昼夜 2,270.4 和 2,270.3 秒。未见碰撞、漏站、近车消失或互等超时。时间为游戏模拟。",
+   "command": "node check-179.mjs && node check-179.mjs --extended && node check-179.mjs --biology && node check-179.mjs --biology --extended",
    "refs": [
     "biologyDec",
     "journeyTime",
