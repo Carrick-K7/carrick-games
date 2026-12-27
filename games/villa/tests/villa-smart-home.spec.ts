@@ -3,6 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { openVillaFixturePage } from './villaBrowserHost';
 import { VILLA_FEEDER_WRITER_LOCK } from '../src/villaPetFeederOwner';
 import { canvas, terminal, mount, tick, captureSmartView, cleanup } from './villaSmartHomeFixture';
+import { checkSavedResidents, expectNoResidents, savedResidentTitle, watchSavedResidents } from './villaSavedResidents';
 import { checkParking, initialParking } from './villaParkingCases';
 
 async function keyboardSettings(page: Page) {
@@ -69,13 +70,16 @@ async function keyboardSettings(page: Page) {
 // time and meals. Do not write a pet position, feeding count, dish, light or clock state.
 test.describe('Kathmandu household',()=>{
   test.use({timezoneId:'Asia/Kathmandu'});
-  villaRegression('local night opens with seven resting pets · Villa1.1 terminal: keyboard range · one-key parking',async({page})=>{
-    test.setTimeout(600_000);
+  villaRegression('local night opens with seven resting pets · Villa1.1 terminal: keyboard range · one-key parking · ' + savedResidentTitle,async({page})=>{
+    test.setTimeout(600_000 + 180_000);
+    const checkPreference = await watchSavedResidents(page);
     try {
       const cold = await test.step('the feeder dispenses once on a real minute and never on resume or an edit', async () => {
         const start = await test.step('cold start at 02:35 with five parked cars', async () => {
           await page.clock.setFixedTime('2026-06-17T20:50:00Z'); // 02:35 on the 18th in Nepal (+05:45)
           await mount(page);
+          await checkPreference();
+          await expectNoResidents(page);
           return initialParking(page);
         }, { timeout: 120_000 });
         const c=canvas(page), get=async(key:string)=>JSON.parse((await c.getAttribute('data-villa-'+key))!);
@@ -124,6 +128,15 @@ test.describe('Kathmandu household',()=>{
       await keyboardSettings(page);
       await test.step('one-key parking returns the sedan from the estate and scenic oval and refuses its own bay',
         () => checkParking(page,cold), { timeout: 300_000 });
-    } finally { await cleanup(page); }
+      await test.step(savedResidentTitle, async () => {
+        await captureSmartView(page, 'villa-smart-parking');
+        await checkPreference();
+        await checkSavedResidents(page);
+        await checkPreference();
+      }, { timeout: 180_000 });
+    } finally {
+      await cleanup(page);
+      await checkPreference();
+    }
   });
 });

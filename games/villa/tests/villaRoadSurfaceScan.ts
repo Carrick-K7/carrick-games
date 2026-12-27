@@ -34,14 +34,16 @@ export function roadSurfaceScan(roadMeshes: THREE.Mesh[]) {
     const skin = m instanceof THREE.SkinnedMesh ? m : undefined;
     if (!(skin || g.userData.villaRigidBatch || g.userData.animated) ||
         !(p instanceof THREE.BufferAttribute) || Array.isArray(m.material) || g.index ||
-        p.count < 432 || g.morphAttributes.position || g.drawRange.start || g.drawRange.count !== Infinity) {
+        p.count < 432 || (!skin && g.morphAttributes.position) || g.drawRange.start || g.drawRange.count !== Infinity) {
       direct.push(m);
       continue;
     }
     // A large rigid batch can span many metres. Bin whole triangles by
     // centroid; the rejection bounds enclose all three corners, not the cell.
     // On wheels, group by the first vertex's bone and re-fit actual positions
-    // on each step, even for triangles with mixed weights.
+    // on each step, even for triangles with mixed weights. SkinnedMesh's
+    // getVertexPosition includes tyre contact morphs before skinning. Keep
+    // unskinned morphs on Three's direct path as they have no pose update.
     const cells = new Map<string | number, number[]>();
     const bone = g.getAttribute('skinIndex');
     for (let i = 0; i < p.count; i += 3) {

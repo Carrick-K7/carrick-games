@@ -179,23 +179,30 @@ villaRegression('villa life: immersive HUD keeps only location/map and fallback 
       const utilityIds = game.buttons().map((button: any) => button.id);
       press('i'); const normalText = hudText(), restored = game.canvas.dataset.villaImmersive === 'false' && game.buttons().some((b: any) => b.id === 'map');
       const normalUtilityIds = game.utilityButtons().map((button: any) => button.id);
-      walk(0, 1.4); walk(liftX, 1.4); walk(liftX, landingZ); press('e'); tick(18); walk(liftX, carZ); tick(140);
+      const entranceFooter = footerText;
+      walk(0, 1.4); hudText(); // Outside the pet call area, before entering the lift.
+      walk(liftX, 1.4); walk(liftX, landingZ); press('e'); tick(18); walk(liftX, carZ); tick(140);
       const heldOpen = game.state.elevator.phase === 'open' && game.state.elevator.door === 1 && game.state.elevator.idleFor === 0;
       walk(liftX, landingZ); tick(60); const beforeTimeout = game.state.elevator.phase === 'open';
       const y = game.state.elevator.y; let noTravel = true;
       for (let i = 0; i < 50; i++) { tick(1); noTravel &&= game.state.elevator.phase !== 'moving' && game.state.elevator.y === y; }
       const closed = game.state.elevator.phase === 'closed' && game.state.elevator.door === 0;
       press('e'); tick(18); const reopened = game.state.elevator.phase === 'open' && game.state.elevator.y === y;
-      return { hudFonts, immersiveText, immersive, promptHidden, utilityIds, normalText, normalUtilityIds, footerText, restored, heldOpen, beforeTimeout, noTravel, closed, reopened };
+      return { hudFonts, immersiveText, immersive, promptHidden, utilityIds, normalText, normalUtilityIds, entranceFooter, footerText, restored, heldOpen, beforeTimeout, noTravel, closed, reopened };
     }, { liftX: liftShaftX, landingZ: liftLandingZ, carZ: liftCarZ });
     expect(result.immersive).toBe('true'); expect(result.utilityIds).toEqual(['map', 'menu']);
-    expect(result.immersiveText).toEqual(['1F', 'Welcome home', 'Terminal']);
+    // Without the page host, Villa draws the compact fallback menu. The
+    // hosted page has its own pause button (covered by menu-controls.local).
+    const fallback = ['1F', 'Welcome home', 'Ⅱ'];
+    expect(result.immersiveText).toEqual(fallback);
     expect(result.hudFonts[0]).toContain('Villa Mono');
     expect(result.hudFonts[1]).toMatch(/Villa Display.*Villa Song/);
-    expect(result.hudFonts[2]).toMatch(/Villa Display.*Villa Song/);
+    expect(result.hudFonts[2]).toMatch(/Villa Sans.*Villa Hei/);
     expect(result.normalUtilityIds).toEqual(['map', 'menu']);
-    expect(result.normalText.length).toBeGreaterThan(1); expect(result.normalText.slice(0, 2)).toEqual(['1F', 'Welcome home']);
-    expect(result.normalText).toContain('Terminal');
+    expect(result.normalText.slice(0, 3)).toEqual(fallback);
+    expect(result.hudFonts.slice(3, 6)).toEqual(result.hudFonts.slice(0, 3));
+    expect(result.normalText).not.toContain('Terminal');
+    expect(result.entranceFooter).toEqual(['X  Call pets']);
     expect(result.footerText).toEqual([]); // No persistent shortcut footer or duplicate map/time/home controls.
     for (const flag of ['promptHidden', 'restored', 'heldOpen', 'beforeTimeout', 'noTravel', 'closed', 'reopened'] as const) expect(result[flag], flag).toBe(true);
   } finally { await dispose(page); }

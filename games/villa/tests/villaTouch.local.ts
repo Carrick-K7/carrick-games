@@ -49,8 +49,20 @@ villaRegression('villa hover-look works without dragging when capture is denied,
   await expect.poll(() => canvas.getAttribute('data-villa-look')).not.toBe(before);
   await page.keyboard.press('Escape');
   await expect(canvas).toHaveAttribute('data-villa-mouse-look', 'cursor');
+  const pause = page.locator('#overflowMenu');
+  await expect(pause).toBeVisible();
+  await expect(canvas).toHaveAttribute('data-game-presentation', 'paused');
+  await expect(canvas).toHaveJSProperty('inert', true);
   const freed = await canvas.getAttribute('data-villa-look');
   await page.mouse.move(box.x + box.width * 0.7, y + 5, { steps: 3 });
+  expect(await canvas.getAttribute('data-villa-look')).toBe(freed);
+  // The pause menu owns the page until dismissed. Escape must leave the
+  // pointer free. A new trusted click can then re-enable hover look.
+  await page.keyboard.press('Escape');
+  await expect(pause).toBeHidden();
+  await expect(canvas).toHaveAttribute('data-game-presentation', 'active');
+  await expect(canvas).toHaveJSProperty('inert', false);
+  await waitForPointerLock(page, null);
   expect(await canvas.getAttribute('data-villa-look')).toBe(freed);
   await canvas.click({ position: { x: box.width * 0.5, y: box.height * 0.5 } });
   await expect(canvas).toHaveAttribute('data-villa-mouse-look', 'active');

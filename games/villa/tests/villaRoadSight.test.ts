@@ -151,6 +151,26 @@ describe.each(['car','pickup','suv'] as const)('%s physical driver visibility',i
     }
   });
 
+  it('matches the direct contact patch of both deformed front tyres through steering', () => {
+    home();
+    const tyres = f.roadMeshes.filter(m => m instanceof THREE.SkinnedMesh && m.geometry.morphAttributes.position?.length);
+    expect(tyres).toHaveLength(2);
+    for (const steer of [0, -.65, .75]) {
+      f.state.steering = steer * f.spec.limits.maxSteer;
+      f.update();
+      for (const tyre of tyres) {
+        // Approach from underneath, slightly off the joint between tread triangles.
+        const from = tyre.localToWorld(v(.016, -.65, .029));
+        const up = v(0, 1, 0).transformDirection(tyre.matrixWorld);
+        const expected = new THREE.Raycaster(from, up, .001, .65).intersectObject(tyre, false);
+        const actual = f.cast(from, up, .65).filter(h => h.object === tyre);
+        expect(expected.length).toBeGreaterThan(0);
+        expect(actual.map(h => h.faceIndex)).toEqual(expected.map(h => h.faceIndex));
+        actual.forEach((h, i) => expect(h.distance).toBeCloseTo(expected[i].distance, 9));
+      }
+    }
+  });
+
   it('matches the unpartitioned raycast before and after lifting the bonnet',()=>{
     home();
     const compare=()=>{
