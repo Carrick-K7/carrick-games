@@ -82,7 +82,7 @@ function checkHome(l, id) {
       if (!v) return assert.equal(until, 'outside')
       if (!v.still) assert(walkable(l, v.x, v.z, v.unit), 'walking through furniture ' + v.phase)
       assert(rig.cam.position.distanceTo(new T.Vector3(p.x, p.y + 0.88, p.z)) > 0.86)
-      if (v.still && v.phase === until) return
+      if (v.still && !v.motion && v.phase === until) return
     }
     assert.fail('missed ' + until)
   }

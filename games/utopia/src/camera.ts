@@ -5,6 +5,8 @@ import { spots, type Experience } from './leisure.ts'
 import { isSite } from './quarters.ts'
 import { local, street } from './interiors.ts'
 import { unit, dwelling, entrance } from './units.ts'
+import { stair, stairBack } from './homeMotion.ts'
+import type { Visit } from './venues.ts'
 import { asleep, cushionTop, stature, upperFloor } from './childhood.ts'
 import { pony, arena, type Activity, type Rides } from './rides.ts'
 import { trailLength, ferry, gondola, ridgeY } from './places.ts'
@@ -59,6 +61,51 @@ export const viewpoints = [
   { name: '杉谷联排', eye: [-171, 14, -268], look: [-183, 2, -295] },
   { name: '白石溪独栋', eye: [261, 16, -444], look: [242, 2, -471] },
 ]
+// Place the eye from the resident's local coordinates. Rewinding the route or
+// starting to follow halfway up the flight gives the same unobstructed shot.
+function homeEye(v: Visit) {
+  const u = unit(v.l, v.unit)
+  const x = (v.x - u.x) * u.mirror, back = u.front - v.z
+  const flight = -u.w / 2 + stair.x
+  let side: number, depth: number, height = 1.35
+  if (v.motion?.tread !== undefined) {
+    const t = v.motion.tread / stair.end
+    // Pass the bookcase before moving sideways into the stairwell. Cross
+    // the ceiling only once the lens is above the first tread.
+    side = flight + lerp(0.76, 0.05, smooth((t - 0.53) / 0.19))
+    depth = 0.32 + 1.02 * smooth(t / 0.76) + 0.76 * smooth((t - 0.78) / 0.22)
+    height += upperFloor * smooth((t - 0.52) / 0.48)
+  } else if (v.floor) {
+    side = Math.max(flight + 0.05, x - 1.87)
+    // Keep a view over the landing rail until the resident clears it.
+    const landing = smooth((back - stairBack(stair.end)) / (stair.landing - stairBack(stair.end)))
+    const bedside = smooth((stairBack(stair.end) - back) / 0.86)
+    depth = lerp(2.1 + 0.26 * landing - 0.63 * bedside, 0.74, smooth(x - flight - 0.48))
+    height += upperFloor
+  } else {
+    // Look back at the door, then move along the front window. On the
+    // way to the bedroom, align with the divider opening before entering.
+    const door = 1 - smooth((back - 0.46) / (stair.start - 0.46))
+    const approach = smooth(x / flight) * smooth((back - 0.75) / (stair.start - 0.75))
+    const aisle = Math.max(flight - 0.1, -1.2, x - 2.16)
+    side = lerp(lerp(aisle, flight + 0.76, approach), 0, smooth((back - 2.78) / 1.24))
+    const sofa = v.seated && v.seat > 0 ? v.motion?.bend ?? 1 : 0
+    // Ease through the opening as the inner sleeper approaches the foot of the bed.
+    const bedside = smooth((x - 0.16) / 0.66) * smooth((back - 3.6) / 0.48)
+    const bedroom = lerp(3.2 * smooth((back - 2.88) / 1.59), 3.25, bedside)
+    depth = 0.32 + 1.37 * door + 0.79 * sofa + bedroom
+  }
+  return { ...street(v.l, u.x + u.mirror * side, u.front - depth), y: height }
+}
+
+function indoorEye(v: Visit) {
+  if (dwelling(v.l)) return homeEye(v)
+  const point = v.l.kind === 'library'
+    ? street(v.l, v.x < 0 ? 1.32 : -1.32, 1.62)
+    : street(v.l, v.x > 0 ? -2.49 : 2.49, 1.68)
+  return { ...point, y: 1.62 }
+}
+
 export type Target = Actor | Lot
 export const isLot = (a: Target): a is Lot => 'kind' in a && typeof a.kind === 'string'
 export class CameraRig {
@@ -379,31 +426,20 @@ export class CameraRig {
       }
       if (v && !v.waiting && v.z < entrance(v.l, v.unit).z - 0.24) {
         w.rooms.watching = p
-        const u = unit(v.l, v.unit),
-          house = dwelling(v.l),
-          lib = v.l.kind === 'library'
-        // The entrance is on the stair side of a mirrored row house. Look
-        // back from the divider until the resident has cleared that corner.
-        const back = u.front - v.z
-        const bedroom = house && back > 3.5
-        const byDoor = house && back < 1.38 && (v.x - u.x) * u.mirror < 0.31
-        const side = u.mirror * (u.w * 0.5 - 0.36)
-        const young = p.age < 18
-        const close = young && house && v.seated
-        const eye = v.floor
-          ? street(v.l, u.x - 0.65 * side, u.front - 0.74)
-          : close
-            ? street(v.l, u.x + u.mirror * Math.max(-0.65, u.w / 2 - 2.33), u.front - 0.87)
-          : house
-          ? street(v.l, u.x + (byDoor ? side : -side), u.front - (bedroom ? 3.72 : byDoor ? 3.13 : 0.34))
-          : lib
-            ? street(v.l, v.x < 0 ? 1.32 : -1.32, 1.62)
-            : street(v.l, v.x > 0 ? -2.49 : 2.49, 1.68)
-        const height = young && !asleep(v)
-          ? v.seated ? cushionTop(v) + 0.32 * stature(p.age) : p.y + 0.58 * stature(p.age)
-          : p.y + 0.58
+        const eye = indoorEye(v)
+        const size = stature(p.age)
+        let height = p.y + 0.58 * size
+        if (v.motion?.tread !== undefined) {
+          // Frame the lower foot as the view rises behind the climber.
+          height -= 0.06 * size * sin(pi * v.motion.tread / stair.end)
+        } else if (asleep(v)) {
+          const rest = 0.4325 + size * lerp(0.28, 0.14, v.motion?.lie ?? 1)
+          height = lerp(height, p.y + rest, v.motion?.bend ?? 1)
+        } else if (v.seated && (p.age < 18 || dwelling(v.l))) {
+          height = lerp(height, cushionTop(v) + 0.32 * size, v.motion?.bend ?? 1)
+        }
         const target = { x: p.x, y: height, z: p.z }
-        this.cam.position.set(eye.x, v.floor ? 1.57 + upperFloor : close ? 1.33 : house ? 1.57 : 1.62, eye.z)
+        this.cam.position.set(eye.x, eye.y, eye.z)
         this.cam.lookAt(target.x, target.y, target.z)
         this.cam.rotateY(clamp(this.offset - (this.frontView ? pi : followOffset), -0.64, 0.64) * 0.35)
         if (this.cam.near !== 0.055 || this.cam.fov !== 64) {

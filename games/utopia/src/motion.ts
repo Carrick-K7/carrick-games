@@ -398,7 +398,7 @@ export function move(k: Kit, w: Simulation, cam: PerspectiveCamera, street: Stre
       if (pet) petScene(k, pet)
     } else building(k, enclosed)
     for (const p of w.rooms.blocks.get(enclosed.id) ?? [])
-      if (p.visit?.unit === j && (p.visit.floor ?? 0) === floor && !p.visit.waiting && visible(p, 1.84))
+      if (p.visit?.unit === j && ((p.visit.floor ?? 0) === floor || p.visit.motion?.stair) && !p.visit.waiting && visible(p, 1.84))
         pedestrian(k, p, 4, false, w.t, cafeHands(cafe, p.id))
     k.flush()
     return
