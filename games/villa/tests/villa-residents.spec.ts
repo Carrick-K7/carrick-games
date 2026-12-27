@@ -4,6 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { gameModuleUrl } from '../../../tests/support/releases';
 import { openVillaFixturePage } from './villaBrowserHost';
+import { checkSoftwareFrames, shareSoftwareScene, softwareTitle } from './villaSoftwareFrames';
 
 /** Villa 1.25.1 suspended the two optional residents (呼呼 Huhu, 啾啾 Jiujiu) that 1.25.0 shipped
  *  switched off. The terminal switch, the play-as controls, every runtime creation path and the
@@ -56,6 +57,7 @@ async function mount(page: Page, minute?: number) {
     const g = new VillaGame({ canvas, logicalWidth: innerWidth, logicalHeight: innerHeight, isDarkTheme: () => false, isZhLang: () => f.zh,
       isPixelMode: () => false, getRecord: () => null, reportScore: () => f.scores++, requestShellRender: () => {} }) as any;
     f.g = g;
+    f.initialAudio = g.audio?.enabled;
     // prepare() paints a real world, so give it the measured viewport rather than a discarded default.
     g.setViewport({ width: innerWidth, height: innerHeight, dpr: Math.min(2, devicePixelRatio), safeArea: { top: 0, right: 0, bottom: 0, left: 0 } });
     g.prepare(); g.start(); cancelAnimationFrame(g.animationId); g.audio?.setEnabled(false);
@@ -101,8 +103,11 @@ async function unmount(page: Page) {
   const result = await page.evaluate(() => {
     const f = (window as any).__villaResidents; if (!f) return { clean: true, scores: 0 };
     f.g.scene.renderer.info.autoReset = true;
-    f.g.destroy(); const clean = !Object.keys(f.g.canvas.dataset).some(k => k.startsWith('villa'));
-    f.g.canvas.remove(); delete (window as any).__villaResidents; return { clean, scores: f.scores };
+    try {
+      f.g.destroy();
+      const clean = !Object.keys(f.g.canvas.dataset).some(k => k.startsWith('villa'));
+      return { clean, scores: f.scores };
+    } finally { f.g.canvas.remove(); delete (window as any).__villaResidents; }
   });
   expect(result).toEqual({ clean: true, scores: 0 });
   await expect(terminal(page)).toHaveCount(0);
@@ -150,16 +155,49 @@ function entryState(page: Page) {
   });
 }
 
-villaCore('default visits keep residents out of the tea room, storage and both settings languages', async ({ page }) => {
-  test.setTimeout(180_000 + 120_000);
+const residentTitle = 'default visits keep residents out of the tea room, storage and both settings languages';
+villaCore(shareSoftwareScene ? residentTitle + ' / ' + softwareTitle : residentTitle, async ({ page }) => {
+  test.setTimeout(180_000 + 120_000 + (shareSoftwareScene ? 90_000 : 0));
   const chunk: string[] = [];
   page.on('request', request => { if (/villaResidentData/.test(request.url())) chunk.push(request.url()); });
   // Take the tea-room samples before any movement, setting change or clock tick.
   const log = await test.step('villa 1.25.1: consecutive tea-room frames are consistent in this build with no residents drawn',
     () => checkTeaRoom(page), { timeout: 180_000 });
-  await test.step('default visits expose no residents in the scene, storage or either settings language',
-    () => checkDefaultVisit(page, log, chunk), { timeout: 120_000 });
+  try {
+    await test.step('default visits expose no residents in the scene, storage or either settings language',
+      () => checkDefaultVisit(page, log, chunk), { timeout: 120_000 });
+    if (shareSoftwareScene) await test.step(softwareTitle, () => checkSoftwareVisit(page), { timeout: 90_000 });
+  } finally {
+    await unmount(page);
+    expect(log.runtime).toEqual([]);
+    expect(chunk).toEqual([]);
+  }
 });
+
+async function checkSoftwareVisit(page: Page) {
+  const fixture = await page.evaluateHandle(key => {
+    const f = (window as any).__villaResidents, game = f.g;
+    const canvas: HTMLCanvasElement = game.canvas, scene = game.scene, renderer = scene.renderer;
+    // Undo the fixture's clock, language and mute choices. prepare/start in
+    // checkSoftwareFrames must reset gameplay on the original renderer.
+    localStorage.removeItem(key);
+    f.zh = true;
+    game.audio.setEnabled(f.initialAudio);
+    game.setViewport({ width: 400, height: 250, dpr: devicePixelRatio, safeArea: { top: 0, right: 0, bottom: 0, left: 0 } });
+    return { game, canvas, language: f, checkStart: () => {
+      if (!game.running || game.scene !== scene || scene.renderer !== renderer || scene.readback?.pending)
+        throw Error('Expected the same live scene with no earlier readback');
+      if (game.width !== 400 || game.height !== 250 || game.getDiagnostics().cameraAspect !== 400 / 250)
+        throw Error('Expected a 400 × 250 software-frame viewport');
+      if (!game.host.isZhLang() || game.audio.enabled !== f.initialAudio || game.state.home.clock.mode !== 'real' ||
+          !game.state.snooker.aimAssist || canvas.dataset.villaRenderer !== 'webgl' ||
+          game.time !== 0 || game.presentationPaused || game.terminal.visible || game.keys.size || f.scores)
+        throw Error('Resident settings or visit state leaked into the software-frame checks');
+    } };
+  }, CLOCK_KEY);
+  try { await checkSoftwareFrames(fixture); }
+  finally { await fixture.dispose(); }
+}
 
 async function checkDefaultVisit(page: Page, log: Log, chunk: string[]) {
   try {
@@ -194,7 +232,10 @@ async function checkDefaultVisit(page: Page, log: Log, chunk: string[]) {
     for (const key of ABSENT_ATTRIBUTES) await expect(canvas(page)).not.toHaveAttribute(key);
     expect(await residentsState(page)).toBeUndefined();
     expect(await stored(page)).toBeNull();
-  } finally { await cleanup(page, log); }
+  } finally {
+    await recordVisit(page, log, 'villa-residents');
+    expect(log.runtime).toEqual([]);
+  }
 }
 
 villaRegression('even a saved 1.25.0 opt-in cannot fetch a broken resident chunk or rewrite the preference', async ({ page }) => {
