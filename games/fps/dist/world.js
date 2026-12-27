@@ -1,8 +1,9 @@
-import {coast,breakthrough} from './harbour.js?v=2.19.1'
+import {plinth,tankEntry,onShell,tankSlide} from './tanks.js?v=2.20.0'
+import {coast,breakthrough} from './harbour.js?v=2.20.0'
 const {x:XMAX,z:ZMAX}=coast
-import {galleries,galleryAt,flightAt,landingAt} from './gallery.js?v=2.19.1'
-import {buildDistrict,deckAt} from './layout.js?v=2.19.1'
-import {roofs,roofAt} from './roofs.js?v=2.19.1'
+import {galleries,galleryAt,flightAt,landingAt} from './gallery.js?v=2.20.0'
+import {buildDistrict,deckAt} from './layout.js?v=2.20.0'
+import {roofs,roofAt} from './roofs.js?v=2.20.0'
 // All distances are game-space units. The x,z plane is shared by physics, AI, map and renderer.
 export const clamp=(x,l=0,h=1)=>Math.min(h,Math.max(l,x)), rand=(a,b)=>a+Math.random()*(b-a), dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const zones=breakthrough.zones;
@@ -33,9 +34,11 @@ export const kits=[
  {name:'QBU-88',weight:4.7,type:'精确射手步枪',factory:true,scope:true,reticle:'mil',single:true,mag:10,interval:.34,damage:72,kick:.062,spread:.034,zoom:4,reload:2.26,stats:[89,29,96]},
  {name:'QJY-201',weight:7.2,type:'机枪',factory:true,scope:true,reticle:'horse',mag:100,interval:.089,damage:28,kick:.027,spread:.036,zoom:3,reload:3.42,stats:[59,82,66]}
 ]
-export {primaries,sidearms,galleryItems,kitSlot} from './loadout.js?v=2.19.1'
+export {primaries,sidearms,galleryItems,kitSlot} from './loadout.js?v=2.20.0'
 export const cycleCues=[[.285,'lift'],[.411,'brush'],[.682,'clasp'],[.868,'seat']]
 export const surfaceOf=type=>type==='crate'?'timber':['truss','wagon','tank','car','container','drum','panel','freight','pillar','bridge','deck','lintel','gallery','guard','stringer','plant'].includes(type)?'metal':type==='ground'?'dirt':'stone'
+
+export const impactSurface=(box,y)=>box.type==='tank'&&y<=box.y+plinth+.001?'stone':surfaceOf(box.type)
 
 export function makePort(){
  const boxes=[];
@@ -101,7 +104,9 @@ export function trace(boxes,x,y,z,dx,dy,dz,limit,result){
    else if(rise>0)far=Math.min(far,gap/rise)
    else if(gap<0)continue
   }
-  if(near<limit&&near<=far){limit=near;hit=b}
+  if(near>far)continue
+  if(b.type==='tank')near=tankEntry(b,x,y,z,dx,dy,dz,near,far)
+  if(near<limit){limit=near;hit=b}
  }
  if(!useCells||Math.min(ax,az)>=limit)break
  if(ax<az){ix0+=sx;ax+=16*Math.abs(ix)}else{iz0+=sz;az+=16*Math.abs(iz)}
@@ -113,7 +118,10 @@ export function trace(boxes,x,y,z,dx,dy,dz,limit,result){
 export function clear(boxes,a,b,y=1.42,yt=1.42){return trace(boxes,a.x,y,a.z,b.x-a.x,yt-y,b.z-a.z,1)>=.998}
 export function free(boxes,x,z,r=.47,y=0){
  if(x < -XMAX+r||x>XMAX-r||z< -ZMAX+r||z>ZMAX-r)return false;
- for(const b of (r>3?boxes:around(boxes,x,z)))if(!b.dead&&!(b.type==='gallery'&&y>=b.top-.33)&&(b.falling||b.y<=y+1.74)&&b.type!=='deck'&&b.top>y+.03&&x>b.minX-r&&x<b.maxX+r&&z>b.minZ-r&&z<b.maxZ+r)return false;
+ for(const b of (r>3?boxes:around(boxes,x,z)))if(!b.dead&&!(b.type==='gallery'&&y>=b.top-.33)&&(b.falling||b.y<=y+1.74)&&b.type!=='deck'&&b.top>y+.03&&x>b.minX-r&&x<b.maxX+r&&z>b.minZ-r&&z<b.maxZ+r){
+  if(b.type==='tank'&&y>=b.y+plinth-.03&&!onShell(b,x,z,r))continue
+  return false
+ }
  return true
 }
 export function move(boxes,a,x,z,r=.38){
@@ -121,11 +129,17 @@ export function move(boxes,a,x,z,r=.38){
  const near=around(boxes,nx,nz);
  for(const b of near){
   if(b.dead||b.top<=a.y+.04||b.type==="gallery"&&a.y>=b.top-.33||(!b.falling&&b.y>a.y+1.75)||b.type==="deck")continue;
-  if(nx>b.minX-r && nx<b.maxX+r && a.z>b.minZ-r && a.z<b.maxZ+r)nx=x>0?b.minX-r:b.maxX+r;
+  if(nx>b.minX-r && nx<b.maxX+r && a.z>b.minZ-r && a.z<b.maxZ+r){
+   if(b.type==='tank'&&a.y>=b.y+plinth-.03)nx=tankSlide(b,nx,a.z,b.x,b.z,r)
+   else nx=x>0?b.minX-r:b.maxX+r
+  }
  }
  for(const b of near){
   if(b.dead||b.top<=a.y+.04||b.type==="gallery"&&a.y>=b.top-.33||(!b.falling&&b.y>a.y+1.75)||b.type==="deck")continue;
-  if(nx>b.minX-r+.00001 && nx<b.maxX+r-.00001 && nz>b.minZ-r && nz<b.maxZ+r)nz=z>0?b.minZ-r:b.maxZ+r;
+  if(nx>b.minX-r+.00001 && nx<b.maxX+r-.00001 && nz>b.minZ-r && nz<b.maxZ+r){
+   if(b.type==='tank'&&a.y>=b.y+plinth-.03)nz=tankSlide(b,nz,nx,b.z,b.x,r)
+   else nz=z>0?b.minZ-r:b.maxZ+r
+  }
  }
  const step=(x,z)=>{
   const room=galleryAt(x,z),flight=room&&flightAt(room,x,z)

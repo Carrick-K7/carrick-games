@@ -18,12 +18,34 @@ function planes(blocks,stride){
   src[i]-=src[i+1]
   src[i+2]-=src[i+1]
  }
+ // Predict complete signed deltas for coordinates and UVs before
+ // splitting into low/high planes. ZigZag keeps small negative steps cheap.
+ const dst=new DataView(src.buffer,src.byteOffset,src.byteLength)
+ if(stride===16){
+  for(const component of [0,2,4,12,14]){
+   let previous=0
+   for(let i=component;i<src.length;i+=stride){
+    const value=dst.getUint16(i,true)
+    const delta=(value-previous)<<16>>16
+    dst.setUint16(i,(delta<<1)^(delta>>15),true)
+    previous=value
+   }
+  }
+ }else{
+  let previous=0
+  for(let i=0;i<src.length;i+=stride){
+   const value=dst.getUint32(i,true),delta=(value-previous)|0
+   dst.setUint32(i,(delta<<1)^(delta>>31),true)
+   previous=value
+  }
+ }
  let offset=0
  for(let b=0;b<stride;b++){
+  const absolute=stride===4||b<6||b>=12
   let previous=0
   for(let i=b;i<src.length;i+=stride){
    out[offset++]=src[i]-previous
-   previous=src[i]
+   previous=absolute?0:src[i]
   }
  }
  return out
@@ -47,6 +69,6 @@ export function packMeshes(archives,accept=()=>true){
   assert.equal(src.length,offset)
  }
  const meta=header(rows)
- meta[3]|=0xc0 // 0x80 byte planes, 0x40 colour differences.
+ meta[3]|=0xe0 // 0x80 byte planes, 0x40 colour differences, 0x20 ZigZag deltas.
  return gzipSync(Buffer.concat([meta,planes(points,16),planes(faces,4),...bounds]),{level:9})
 }

@@ -41,14 +41,31 @@ function usableTimes(times: unknown): times is number[] {
   return Array.isArray(times) && times.length === VILLA_FEEDER_SCHEDULE.length && times.every((v, i) => minuteValid(v)
     && VILLA_FEEDER_SCHEDULE.every((s, j) => j >= i || s.kind !== VILLA_FEEDER_SCHEDULE[i].kind || times[j] < v));
 }
+// The first six station offsets are part of the v1/v2 wire format. Keep
+// those intact for a previously opened Villa tab. The younger dog's meal,
+// if any, is committed in the same atomic write and under the same owner.
+const seventh=index['dog-teddy'];
+type TeddyRecord={stock:number;tray:number|null;paired:boolean};
+function encode(s:Save) {
+  const paired=s.last?.kind==='dog' && s.last.portions===2;
+  const teddy:TeddyRecord={stock:s.stock[seventh],tray:s.tray[seventh],paired};
+  return JSON.stringify({...s,stock:s.stock.slice(0,seventh),tray:s.tray.slice(0,seventh),
+    last:paired?{...s.last,portions:1}:s.last,teddy});
+}
 function restore(raw: string): Save | null {
   if (raw.length > 3072) return null;
   try {
-    const v = JSON.parse(raw) as (Omit<Save, 'version'|'times'> & { version:1|2; times?:number[] }) | null;
+    const v = JSON.parse(raw) as (Omit<Save, 'version'|'times'> & { version:1|2; times?:number[]; teddy?:TeddyRecord }) | null;
     if (!v || (v.version !== 1 && v.version !== 2) || typeof v.enabled !== 'boolean'
       || !list(v.through, VILLA_FEEDER_SCHEDULE.length, n => n === null || dayValid(n))
-      || !list(v.stock, sites.length, n => integer(n, 0, VILLA_FEEDER_CAPACITY))
-      || !list(v.hay, 2, n => n === null || stampValid(n)) || !list(v.tray, sites.length, n => n === null || stampValid(n))) return null;
+      || !list(v.stock, seventh, n => integer(n, 0, VILLA_FEEDER_CAPACITY))
+      || !list(v.hay, 2, n => n === null || stampValid(n)) || !list(v.tray, seventh, n => n === null || stampValid(n))) return null;
+    const teddy=v.version===2?v.teddy:undefined;
+    if(teddy!==undefined && (!teddy || !integer(teddy.stock,0,VILLA_FEEDER_CAPACITY)
+      || (teddy.tray!==null&&!stampValid(teddy.tray)) || typeof teddy.paired!=='boolean'
+      || (teddy.paired&&(v.last?.kind!=='dog'||v.last.portions!==1))))return null;
+    v.stock.push(teddy?.stock??VILLA_FEEDER_CAPACITY);
+    v.tray.push(teddy?.tray??null);
     const tray: (number|null)[] = [];
     for (const [i, serving] of v.tray.entries()) {
       if (serving === null) { tray.push(null); continue; }
@@ -61,10 +78,10 @@ function restore(raw: string): Save | null {
     }
     const d = v.last;
     if (d !== null && (!d || !dayValid(d.dayKey) || !minuteValid(d.minute) || !minuteValid(d.scheduledMinute)
-      || !integer(d.portions, 1, sites.filter(s => s.kind === d.kind).length))) return null;
+      || !integer(d.portions, 1, sites.slice(0,seventh).filter(s => s.kind === d.kind).length))) return null;
     // Invalid/missing optional time preferences must not clear otherwise sound food and deduplication data.
     return { version: 2, enabled: v.enabled, times: usableTimes(v.times) ? v.times : defaultTimes(), through: v.through, stock: v.stock, tray, hay: v.hay,
-      last: d ? { dayKey: d.dayKey, minute: d.minute, kind: d.kind, scheduledMinute: d.scheduledMinute, portions: d.portions } : null };
+      last: d ? { dayKey: d.dayKey, minute: d.minute, kind: d.kind, scheduledMinute: d.scheduledMinute, portions: teddy?.paired?2:d.portions } : null };
   } catch { return null; }
 }
 
@@ -146,7 +163,7 @@ export class VillaPetFeeders implements VillaPetFeedingPort {
     if (!this.store) return;
     // One key: reserve the meal, debit the bin, fill the actual assigned tray and log the delivery
     // together. A subsequent same-origin instance reads the latest record before each mutation.
-    try { this.raw = JSON.stringify(this.saved); this.store.setItem(VILLA_FEEDER_STORAGE_KEY, this.raw); }
+    try { this.raw = encode(this.saved); this.store.setItem(VILLA_FEEDER_STORAGE_KEY, this.raw); }
     catch { this.owner.privateOnly(); } // Release promptly; keep this page's food and settings in private memory.
   }
   private hayIndex(id: VillaPetId) { return id === 'rabbit-female' ? 1 : 0; }

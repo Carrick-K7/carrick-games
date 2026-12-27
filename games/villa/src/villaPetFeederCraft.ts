@@ -78,7 +78,7 @@ function hayCrib(s: Surface, steel: Surface) {
   s.put(panel(.351,.035,.53),0x547668,undefined,[cx,.426,.276],[-.11,0,0]);
   s.put(panel(.34,.012,.035),cream,undefined,[cx,.391,.015],[-.11,0,0]);
 }
-/** Local origin = centre of the serving dish. Fixed parts of all six stations share material batches. */
+/** Local origin = centre of the serving dish. Fixed parts of all seven stations share material batches. */
 export function craftFeeder(b: VillaModelBuilder, matte: THREE.Material, bright: THREE.Material, window: THREE.Material, site: VillaPetFeederSite) {
   const s = new Surface(b, matte), steel = new Surface(b, bright);
   const { kind, binZ:z, binRadius:r, binBottom:y, binHeight:h } = site, top=y+h, pigment=paint[kind], bird=kind==='parrot';

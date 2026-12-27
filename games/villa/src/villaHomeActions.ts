@@ -23,7 +23,7 @@ export function homeActions(state:VillaSceneState,p:VillaPosition,near:string|un
   else if(!state.seated&&near?.startsWith('grill-'))add('cook','f','烧烤','Cook');
   else if(near==='tea-bar' && state.tea?.phase==='ready') add('take-bar','f','端走','Take cup');
   else if((near==='tea-service'||isTeaRoomSeat(state.relaxSeatId))&&state.teaRoom?.phase==='served') add('take-room','f','端走','Take cup');
-  else if(near==='pet-dog'||near==='pet-cat') {
+  else if(near?.startsWith('pet-')) {
     const pet=state.pets.pets.find(v=>'pet-'+v.id===near);
     if(pet&&canStrokeCompanion(pet,state.pets,p))add('stroke','f','抚摸','Pet');
   } else if(room) {

@@ -2,19 +2,20 @@ import { villaTimeInput, type VillaLifeMoment } from './villaHouseClock.js';
 import type { VillaPetId } from './villaPets.js';
 import type { VillaCollider } from './villaWorld.js';
 
-/** These are the routines of six fictional individuals, NOT feeding or sleep prescriptions.
+/** These are the routines of seven fictional individuals, NOT feeding or sleep prescriptions.
  * Species references: RSPCA NSW, Meeting the Needs of Dogs; Cats Protection, Cats at Night / Hide & Sleep;
  * RSPCA Australia (Bob Doneley, avian veterinarian), What kind of enclosure does my bird need?;
  * San Diego Zoo Wildlife Alliance, Macaw (dusk roost); RSPCA Australia, Rabbit enrichment (crepuscular,
  * several entrances). Times below are authored local civil minutes, not astronomical sunrise or veterinary targets. */
 type Window = readonly [start: number, end: number];
 const naps: Readonly<Record<VillaPetId, readonly Window[]>> = {
+  'dog-teddy': [[21*60+15,6*60+53],[12*60+30,13*60+20],[16*60+10,16*60+56]],
   dog: [[21*60+40, 6*60+35], [11*60+40, 12*60+55], [15*60+5, 15*60+55]],
   cat: [[22*60+35, 60+15], [2*60, 4*60+55], [8*60+40, 10*60+25], [11*60+30, 13*60+10], [14*60, 16*60+10], [20*60+35, 21*60+30]],
   parrot: [[19*60+25, 6*60+5]], 'parrot-blue': [[19*60+55, 6*60+30]],
   rabbit: [[10*60+15, 14*60+20], [15, 3*60+40]], 'rabbit-female': [[11*60+5, 15*60+10], [60+5, 4*60+10]],
 };
-const individual: Readonly<Record<VillaPetId, number>> = { dog: 13, cat: 7, parrot: 3, 'parrot-blue': 17, rabbit: 5, 'rabbit-female': 11 };
+const individual: Readonly<Record<VillaPetId, number>> = { dog: 13, 'dog-teddy': 9, cat: 7, parrot: 3, 'parrot-blue': 17, rabbit: 5, 'rabbit-female': 11 };
 // Only a few minutes' variation. Identical local dates sample identically, without touching the gait RNG.
 const drift = (id:VillaPetId,day:number) => ((Math.imul(day,7)+individual[id])%13+13)%13-6;
 export function villaPetWantsRest(id: VillaPetId, clock: VillaLifeMoment): boolean {
@@ -35,6 +36,8 @@ function spot(type: VillaPetRestSpot['type'], area: VillaPetRestSpot['area'], x:
   return { type, area, x, y, z, yaw, run, name, zh };
 }
 export const VILLA_PET_REST_SPOTS = {
+  // Pair the headrests and keep both approach paths clear of the hall.
+  'teddy-mat': spot('mat','living',-4.60,.024,3.02,0,1.05,'Teddy’s cushion','泰迪的卧垫'),
   'living-mat': spot('mat','living', -4.6,.024,4.5, Math.PI,1.15,'Quilt in the living room','客厅绗缝卧垫'),
   'window-cushion': spot('cushion','living', -5.55,.33,7.85, 0,.90,'Padded window stool','客厅窗边软凳'),
   // Keep the established west vegetable-bed aisle at x=-12.6 open to a full standing walker.
@@ -51,6 +54,7 @@ export const VILLA_PET_REST_SPOTS = {
 } as const;
 export type VillaPetRestId = keyof typeof VILLA_PET_REST_SPOTS;
 const spots: Readonly<Record<VillaPetId, readonly [VillaPetRestId, VillaPetRestId]>> = {
+  'dog-teddy':['teddy-mat','teddy-mat'],
   dog: ['living-mat','living-mat'], cat: ['window-cushion','window-cushion'],
   parrot: ['green-bough','sheltered-green-bough'], 'parrot-blue': ['blue-bough','sheltered-blue-bough'],
   rabbit: ['willow-hide','sheltered-willow-hide'], 'rabbit-female': ['reed-hide','sheltered-reed-hide'],
@@ -74,7 +78,7 @@ export function villaPetRestHint(id:VillaPetId,clock:VillaLifeMoment,raining:boo
   return `${when} ${time(from)}–${time(to)} · ${label}`;
 }
 export const villaPetRestEntry = (s: VillaPetRestSpot): [number, number] => [s.x - Math.sin(s.yaw) * s.run, s.z - Math.cos(s.yaw) * s.run];
-/** Physical fixtures, separate from the six live vehicle-only animal boxes. Route to the free side, NOT the
+/** Physical fixtures, separate from the seven live vehicle-only animal boxes. Route to the free side, NOT the
  * centre of a solid footprint. Only the assigned mount/dismount sweep may enter this one fixture. */
 function footprint(s: VillaPetRestSpot): VillaCollider {
   // The low face of the dog's quilt is walkable; its rolled headrest is solid.

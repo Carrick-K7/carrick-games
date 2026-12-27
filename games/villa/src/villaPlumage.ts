@@ -1,17 +1,20 @@
 import * as THREE from 'three';
 import { NatureMesh, turn, type P3 } from './villaNatureGeometry.js';
 import type { VillaPetId } from './villaPets.js';
-import { Surface, axialFur, drapedHide, eyelids, faceOf, fade, fibreUV, form, noise, section, tint, vaneUV, type Sections, type UV } from './villaCoatSurface.js';
+import { Surface, axialFur, coatLocks, drapedHide, eyelids, faceOf, fade, fibreUV, form, noise, section, tint, vaneUV, type Sections, type UV } from './villaCoatSurface.js';
 
 const palette = (id: VillaPetId) => id === 'parrot-blue' ? {
-  crown:0x77a6b1, nape:0x4c7888, breast:0x8cafb0, throat:0xcad2c2, primary:0x435d72, secondary:0x577889, covert:0x668d98,
-} : {crown:0x94a569, nape:0x617d56, breast:0x919e69, throat:0xc6c38c, primary:0x405c59, secondary:0x627e67, covert:0x7a9266};
+  crown:0x44abd1, nape:0x226997, breast:0x59b4c6, throat:0xe3f3e8, primary:0x1c416e, secondary:0x286c99, covert:0x3698ba,
+} : {crown:0xaece51, nape:0x388460, breast:0x87ba50, throat:0xf4dd77, primary:0x174961, secondary:0x237d71, covert:0x52a25a};
 // Horizontal sections: height, centre of mass in Z, lateral radius, dorsoventral radius.
-const thorax:Sections=[[.088,-.038,0,0],[.110,-.029,.052,.065],[.148,-.026,.073,.082],[.191,-.018,.086,.099],
-  [.235,-.011,.096,.104],[.279,.000,.098,.103],[.312,.009,.089,.095],[.341,.014,.073,.082],[.377,.018,.058,.069],[.406,.018,.035,.045],[.422,.021,0,0]];
-const skull:Sections=[[-.112,-.037,0,0],[-.097,-.028,.043,.049],[-.074,-.014,.065,.070],[-.048,.000,.077,.084],
-  [-.018,.008,.081,.088],[.012,.010,.082,.082],[.038,.009,.078,.072],[.055,.004,.067,.062],[.072,-.005,.052,.050],
-  [.087,-.011,.034,.035],[.095,-.013,.018,.022],[.101,-.016,0,0]];
+// Sloped shoulders overlap the folded coverts. The keel flattens into
+// the vent and the two leg feathers wrap the top of each tarsus.
+const thorax:Sections=[[.071,-.055,0,0],[.087,-.041,.059,.074],[.125,-.035,.080,.098],[.172,-.018,.091,.113],
+  [.222,-.006,.102,.115],[.259,.003,.101,.109],[.301,.013,.093,.101],
+  [.333,.019,.080,.089],[.366,.018,.067,.077],[.394,.022,.047,.061],[.415,.031,0,0]];
+const skull:Sections=[[-.120,-.044,0,0],[-.103,-.021,.050,.066],[-.084,-.008,.069,.088],[-.060,.000,.086,.084],
+  [-.024,.009,.090,.087],[.012,.011,.089,.083],[.039,.009,.084,.079],[.055,.007,.076,.072],[.072,.000,.058,.054],
+  [.083,-.009,.035,.039],[.092,-.017,.023,.026],[.101,-.020,0,0]];
 const horizontal=(rows:Sections,n:number)=>{
   const m=new NatureMesh();m.skin(rows.map(([y,z,w,d])=>w?Array.from({length:n},(_,i):P3=>[w*Math.sin(turn*i/n),y,z+d*Math.cos(turn*i/n)]):[[0,y,z]]));return m.geometry();
 };
@@ -21,7 +24,7 @@ const onBreast=(y:number,a:number,lift:number):P3=>{
   // Paired pectorals flow forward of the shoulder. Their lower flank folds over
   // the thigh before the shank emerges; the sternum is not the point of an egg.
   const muscle=bell((y-.241)/.090), flanks=bell((y-.150)/.046)*bell((Math.abs(side)-.76)/.26);
-  return [(w+lift)*side*(1+.09*muscle*front),y-.021*flanks,z+(d+lift)*front+.014*muscle*bell((Math.abs(side)-.46)/.27)*front];
+  return [(w+lift)*side*(1+.09*muscle*front),y-.018*flanks,z+(d+lift)*front+.014*muscle*bell((Math.abs(side)-.46)/.27)*front];
 };
 const vec=(p:P3)=>new THREE.Vector3(...p);
 type Feather='contour'|'covert'|'primary'|'tail';
@@ -80,37 +83,50 @@ export function featheredBody(c:Surface,id:VillaPetId){
   };
   const shell=new NatureMesh(); shell.skin(thorax.map(([y,z,w])=>w ? Array.from({length:20},(_,i)=>onBreast(y,turn*i/20,0)) : [[0,y,z]]));
   c.put(shell.geometry(),pigment,(x,y,z)=>fibreUV(.12+.75*Math.atan2(Math.abs(x),z-section(thorax,y)[1])/Math.PI,.1+.76*fade(.409-y,0,.316)));
+  // Folded breeches cover the shank up to the intertarsal joint. Their
+  // axes converge at the moving feet, clear of the toes in the perch grip.
+  for(const side of [-1,1]){
+    const down=new NatureMesh();
+    down.skin([[[side*.042,.043,.012]],...[[.052,.014,.017],[.089,.024,.030],[.127,.031,.043]].map(
+      ([y,w,d])=>Array.from({length:6},(_,k):P3=>[side*.042+w*Math.sin(k*turn/6),y,.012+d*Math.cos(k*turn/6)])),
+      [[side*.042,.163,-.003]]]);
+    c.put(down.geometry(),(x,y,z)=>tint(pigment(x,y,z),p.nape,.23+.4*fade(.092-y,0,.048)),
+      (x,y,z)=>fibreUV(.5+(x-side*.042+.24*z)*8,.13+.66*fade(.15-y,0,.1)));
+  }
   // The throat feathers part at the keel and sweep down to opposite flanks.
   for(const side of [-1,1]) for(const [row,count] of [3,2,2].entries()) for(let j=0;j<count;j++){
-    const a=side*(.17+j*.34+(row%2?.15:0)+.045*noise(13*j+row+side)),y=.353-.039*row+.006*Math.sin(j*2+row+side),l=.053+.010*noise(j+41*row);
+    const a=side*(.17+j*.34+(row%2?.15:0)+.045*noise(13*j+row+side)),y=.347-.041*row+.006*Math.sin(j*2+row+side),l=.062+.012*noise(j+41*row);
     const at=(t:number):P3=>onBreast(y-l*t,a+side*(.17+.035*j)*t,-.004+.008*t+.002*Math.sin(Math.PI*t));
-    const tone=tint(pigment(...at(.70)),p.nape,.11+.08*j);vane(c,'contour',at,[Math.sin(a),.13,Math.cos(a)],.017+.004*noise(j*7+row),tone,row*53+j+613,side);
+    const tone=tint(pigment(...at(.70)),p.nape,.068+.055*j);vane(c,'contour',at,[Math.sin(a),.13,Math.cos(a)],.020+.005*noise(j*7+row),tone,row*53+j+613,side);
   }
 }
 function hookedBill(c:Surface,blue:boolean){
   // The culmen initially climbs out of the forehead and turns *back* past
   // the bite. A separate lower mandible hinges wider behind the tapered hook.
-  const upper:Sections=[[-.073,.099,0,0],[-.067,.108,.004,.004],[-.055,.115,.009,.008],[-.040,.112,.018,.016],
-    [-.024,.103,.027,.025],[-.005,.096,.034,.029],[.010,.088,.038,.026],[.021,.078,.034,.022],[.029,.069,.027,.016],[.033,.064,0,0]];
+  // The cutting edge turns back towards the lower bill. Retain the
+  // feeding contact at the middle of the hook, not at its deepest point.
+  const upper:Sections=[[-.075,.101,0,0],[-.066,.108,.003,.005],[-.052,.111,.009,.010],[-.038,.109,.017,.016],
+    [-.022,.102,.023,.025],[-.006,.095,.028,.030],[.013,.084,.031,.027],[.024,.078,.028,.023],[.032,.070,.020,.016],[.037,.061,0,0]];
   c.put(horizontal(upper,16),(x,y,z)=>{
-    const horn=tint(blue?0xbacac6:0xaeb3a1,blue?0x415864:0x495950,(1-fade(y,-.060,.002))*.97);
-    return tint(horn,0x63716b,.44*fade(Math.abs(x),.010,.034)+.24*(1-fade(z,.085,.119)));
+    const horn=tint(blue?0x638098:0xed8653,blue?0x182638:0x672e28,(1-fade(y,-.056,.010))*.98);
+    const ridge=bell(x/.010)*fade(z,.098,.127);
+    return tint(tint(horn,blue?0x213645:0xb65731,.52*fade(Math.abs(x),.010,.034)),blue?0x95b4c1:0xffcf84,.24*ridge);
   });
-  c.put(form([[.049,-.042,0,0],[.063,-.043,.028,.019],[.079,-.044,.035,.021],[.095,-.045,.029,.019],
-    [.108,-.045,.017,.013],[.115,-.040,.008,.008],[.118,-.034,0,0]],14),
-    (x,y,z)=>tint(0x64635a,0xa49479,fade(y,-.060,-.041)*(.76-.30*fade(z,.089,.113))+.13*fade(Math.abs(x),.020,.031)));
-  const m=new NatureMesh(), tones:number[]=[], wax=blue?0x91acad:0xbdb88c;
+  c.put(form([[.049,-.042,0,0],[.063,-.043,.028,.019],[.079,-.039,.030,.020],[.094,-.042,.026,.016],
+    [.102,-.045,.014,.011],[.108,-.040,.007,.006],[.111,-.034,0,0]],14),
+    (x,y,z)=>tint(blue?0x203039:0x503a2b,blue?0x4d6269:0xb17f50,fade(y,-.060,-.041)*(.76-.30*fade(z,.089,.113))+.13*fade(Math.abs(x),.020,.031)));
+  const m=new NatureMesh(), tones:number[]=[], wax=blue?0x879eaf:0xe2b871;
   // A low transverse band at the base of the horn, broader than it is tall.
   // Seat its perimeter in the bill, returning down into the oval nares.
   const edge=[[0,.005],[.42,.002],[.79,.004],[.98,.009],[.97,.016],[.73,.022],[.35,.025],[0,.024],[0,.016],[0,.009]];
   for(const side of [-1,1]){
     const outline=side>0?edge:[...edge].reverse();
     const loop=(band:number):P3[]=>outline.map(([u,y])=>{
-      const x=u*section(upper,y)[2], a=Math.atan2((y-.013)/.013,(x-.015)/.018), ca=Math.cos(a),sa=Math.sin(a);
+      const x=u*.81*section(upper,y)[2], a=Math.atan2((y-.013)/.013,(x-.015)/.018), ca=Math.cos(a),sa=Math.sin(a);
       const xx=band===0?x:.015+(band===1?.0065:.0044)*ca, h=band===0?y:.013+(band===1?.0040:.0026)*sa+.0017*ca;
       const [,cz,w,d]=section(upper,h), z=cz+d*Math.sqrt(Math.max(0,1-(xx/w)**2));
       tones.push(band===0?tint(wax,0xb1a087,.36):band===1?wax:0x75675e);
-      return [side*xx,h,z+(band===0?-.0016:band===1?.008:.0032)];
+      return [side*xx,h,z+(band===0?-.0028:band===1?.0058:.0025)];
     });
     const [,cz,w,d]=section(upper,.013);
     m.skin([loop(0),loop(1),loop(2),[[side*.015,.013,cz+d*Math.sqrt(1-(.015/w)**2)+.001]]]); tones.push(0x534e48);
@@ -120,10 +136,11 @@ function hookedBill(c:Surface,blue:boolean){
 export function featheredHead(c:Surface,id:VillaPetId){
   const p=palette(id), blue=id==='parrot-blue';
   const rings=skull.map(([z,cy,w,h]):P3[]=>!w?[[0,cy,z]]:Array.from({length:20},(_,i):P3=>{
-    const a=-turn*i/20, side=Math.sin(a), up=Math.cos(a), face=fade(z,-.043,.038), cheek=bell((up+.29)/.39)*face;
+    const a=-turn*i/20, side=Math.sin(a), up=Math.cos(a), face=fade(z,-.054,.035), cheek=bell((up+.21)/.36)*face;
     const brow=bell((up-.54)/.27)*bell((z-.036)/.041), orbit=bell((up-.20)/.23)*bell((z-.058)/.029);
-    return [side*(w+.008*brow+.014*cheek-.006*orbit),cy+h*up+(blue?.001:.007)*brow,
-      z+face*(.008*brow+.009*cheek-.012*up*up)];
+    const crown=fade(up,.1,.9)*bell((z+.031)/.072);
+    return [side*(w+.006*brow+.013*cheek-.005*orbit),cy+h*up+(blue?.006:.001)*crown-.002*brow,
+      z+face*(.008*brow+.013*cheek-.013*up*up)-(blue?.015:.006)*crown];
   }));
   const head=drapedHide(skull.map(row=>row[0]),rings), face=faceOf(head.geometry);
   const pigment=(x:number,y:number,z:number)=>{
@@ -131,16 +148,26 @@ export function featheredHead(c:Surface,id:VillaPetId){
     const malar=bell((y+.016-.12*z)/.032)*fade(Math.abs(x),.027,.062)*fade(z,-.039,.037);
     const orbit=bell((z-.057)/.029)*bell((y-.021)/.020), temple=bell((z-.019)/.045)*bell((y+.004)/.017);
     const crown=tint(tint(p.nape,p.crown,.27+.73*cap),p.secondary,.24*temple), face=tint(crown,p.throat,.70*mask);
-    return tint(tint(face,blue?0xb7b6c0:0xc8ad88,.77*malar),blue?0xcfcec1:0xd0c29b,.53*orbit);
+    const sun=fade(y+.55*z,.048,.091)*fade(z,-.018,.046);
+    const temples=tint(face,blue?0xf4f6ed:0xf7c85e,.79*malar);
+    return tint(tint(temples,blue?0xaadddd:0xffdd4d,sun*.82),blue?0xdadfd8:0xe2d9ac,.82*orbit);
   };
   c.put(head.geometry,pigment,axialFur(skull));
+  coatLocks(c,head.at,pigment,[[.035,-.070,.22,.28,5,blue?.015:.010],[.016,-.065,.64,.38,4,.013]],blue?96:73);
+  // The cheek extends further forward than the temple. Project the
+  // eye in its own oblique plane so its round iris stays round.
+  const tilt=.78,sn=Math.sin(tilt),cs=Math.cos(tilt);
+  const oblique=head.geometry.clone().rotateY(tilt), orbit=faceOf(oblique);
+  const station=.060*cs-sn*face(1,.060,.024,0)[0];
   for(const side of [-1,1]){
-    eyelids(c,side,(s,y,l)=>face(side,s,y,l),.060,.022,.0095,.0075,tint(p.crown,0xc9bd9d,.60),0xc0ab88,.61,.13);
-    for(let k=0;k<4;k++){
-      const z=.087-k*.015, y=-.007+.002*k, at=(t:number):P3=>face(side,z-(.043+.005*k)*t,y-(.030+.003*k)*t,-.002+.006*t);
-      vane(c,'contour',at,[side*.84,-.06,.55],.012+.0013*k,tint(p.throat,p.secondary,.17+.16*k),821+k,side);
-    }
+    const eye=(u:number,h:number,lift:number):P3=>{
+      const [x,y,z]=orbit(1,u,h,lift);
+      return [side*(cs*x-sn*z),y,sn*x+cs*z];
+    };
+    eyelids(c,side,eye,station,.024,.0104,.00885,tint(p.crown,0xece6bf,.83),0xc4a26b,.72,.02);
   }
+  oblique.dispose();
+  coatLocks(c,head.at,pigment,[[.057,-.052,1.77,.53,8,.016],[.044,-.047,2.09,.40,7,.017]],blue?43:127);
   hookedBill(c,blue);
 }
 export function tuckedWing(c:Surface,id:VillaPetId,side:number){
@@ -154,8 +181,8 @@ export function tuckedWing(c:Surface,id:VillaPetId,side:number){
   // shoulder into flight exposes a pointed hand-wing and a shorter inner fan.
   for(let j=0;j<7;j++){
     const f=j/6,arc=Math.sin(f*Math.PI),root:P3=[side*(.020-.013*f),-.007-.056*f,.051-.116*f];
-    const tip:P3=[side*(.008-.038*f),-.190+.097*f-.013*arc,-.184+.045*f-.027*arc];
-    longVane(c,'primary',root,tip,face,.021+.005*arc,tint(p.primary,p.secondary,.12+.57*f),37+j,side,.018,.019*(1-f));
+    const tip:P3=[side*(.005-.034*f),-.169+.096*f-.023*arc,-.197+.064*f-.026*arc];
+    longVane(c,'primary',root,tip,face,.019+.006*arc,tint(p.primary,p.secondary,.06+.69*f),37+j,side,.018,.019*(1-f));
   }
   for(let j=0;j<5;j++){
     const f=j/4,root:P3=[side*(.016+.007*f),.030-.044*f,.046-.074*f],tip:P3=[side*(.046-.025*f),-.084+.021*f,-.031-.085*f];
@@ -172,7 +199,7 @@ export function tuckedWing(c:Surface,id:VillaPetId,side:number){
 export function rectrices(c:Surface,id:VillaPetId){
   const p=palette(id);
   for(const j of [-2,2,-1,1,0]){
-    const k=Math.abs(j);longVane(c,'tail',[j*.006,.005,.020],[j*.015-.001*(j%2),-.074+.009*k,-.183+.025*k],[0,1,0],.018-.001*k,
+    const k=Math.abs(j);longVane(c,'tail',[j*.006,.005,.020],[j*.022-.001*(j%2),-.075+.012*k,-.216+.039*k],[0,1,0],.018-.001*k,
       tint(p.primary,j===0?p.nape:p.secondary,.33+.14*k),177+j,Math.sign(j)||1,.006);
   }
 }

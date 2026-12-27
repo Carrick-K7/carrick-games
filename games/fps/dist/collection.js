@@ -1,19 +1,20 @@
-import {fallState} from './fallen.js?v=2.19.1'
-import {deckAt} from './layout.js?v=2.19.1'
-import {bind,characterPose,hanging} from './motion.js?v=2.19.1'
-import {mannequin} from './skin.js?v=2.19.1'
+import {fallState} from './fallen.js?v=2.20.0'
+import {deckAt} from './layout.js?v=2.20.0'
+import {bind,characterPose,hanging} from './motion.js?v=2.20.0'
+import {mannequin} from './skin.js?v=2.20.0'
 export {characterPose}
 import * as T from './vendor/three.core.js';
-import {texImage,texture} from './geo.js?v=2.19.1';
-import {clamp,trace} from './world.js?v=2.19.1';
+import {texImage,texture} from './geo.js?v=2.20.0';
+import {carryFor} from './carry.js?v=2.20.0'
+import {kits,clamp,trace} from './world.js?v=2.20.0';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Undo tools/compact.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.
 export function restoreGeometry(raw){
  const src=new Uint8Array(raw)
  if(!(src[3]&128))return raw
- const colourDelta=src[3]&0x40
- const size=new DataView(raw).getUint32(0,true)&0x3fffffff
+ const colourDelta=src[3]&0x40,zigzag=src[3]&0x20
+ const size=new DataView(raw).getUint32(0,true)&0x1fffffff
  const rows=JSON.parse(new TextDecoder().decode(new Uint8Array(raw,4,size)))
  const header=4+size
  let end=header
@@ -27,17 +28,35 @@ export function restoreGeometry(raw){
  if(end!==src.length)throw Error('Incomplete mesh archive')
  const dst=new Uint8Array(end)
  dst.set(src.subarray(0,header))
- dst[3]&=0x3f
+ dst[3]&=0x1f
  let offset=header
  for(const [column,stride] of [[0,16],[1,4]]){
   for(let b=0;b<stride;b++){
    let value=0
+   const absolute=zigzag&&(stride===4||b<6||b>=12)
    for(const span of spans){
     for(let i=span[column]+b;i<span[column+1];i+=stride){
-     value=(value+src[offset++])&255
+     value=absolute?src[offset++]:(value+src[offset++])&255
      dst[i]=value
     }
    }
+  }
+ }
+ if(zigzag){
+  const view=new DataView(dst.buffer)
+  for(const component of [0,2,4,12,14]){
+   let previous=0
+   for(const [start,faces] of spans)for(let i=start+component;i<faces;i+=16){
+    const code=view.getUint16(i,true)
+    previous=(previous+((code>>>1)^-(code&1)))&65535
+    view.setUint16(i,previous,true)
+   }
+  }
+  let previous=0
+  for(const [,faces,bounds] of spans)for(let i=faces;i<bounds;i+=4){
+   const code=view.getUint32(i,true)
+   previous=(previous+((code>>>1)^-(code&1)))>>>0
+   view.setUint32(i,previous,true)
   }
  }
  // The earlier byte-plane format stored absolute RGB channels.
@@ -219,7 +238,7 @@ function uniforms(m){
    const a=bind['upper'+s],b=bind['elbow'+s]
    const center=a.clone().lerp(b,.46)
    if(distant){center.x=.228*s;center.y=1.36}
-   return tape(near?'upper'+s:'arms',center,.088,near?.048:.067,a.clone().sub(b),near)
+   return tape('upper'+s,center,.088,near?.048:.067,a.clone().sub(b),near)
   })
   assets[key]=[...assets[key],...sleeves]
  }
@@ -238,7 +257,7 @@ const palette=(m,side)=>{
  return dict
 }
 const {sin,cos}=Math;
-export function infantry(world,m,software){
+export function infantry(world,m,software,arms){
  m=uniforms(m)
  const teams=[palette(m,0),palette(m,1)],batches=[];
  for(let i=0;i<2;i++)for(let l=0;l<2;l++){
@@ -317,7 +336,7 @@ export function infantry(world,m,software){
  function draw(r,cam,dt=1/60,field,lightweight=false){
   for(const batch of batches)for(const {mesh} of batch)mesh.count=0;
   screen.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
-  used.fill(0);
+  used.fill(0);arms?.begin()
   for(const a of r.units){
    if(!a.i||a.hp<=0)continue;
    const d=Math.hypot(cam.position.x-a.x,cam.position.z-a.z);
@@ -376,16 +395,23 @@ export function infantry(world,m,software){
     ?rel<limit(5.8,2)?2:rel<limit(21,1)?1:0
     :rel<limit(software?4.45:20,3)?3:rel<limit(software?10.1:45,2)?2:rel<limit(software?27:88,1)?1:0
    state.lod=lod
+   state.near=d<18
+   state.close=rel<4.45
+   state.hold=carryFor(a.tracking?12:a.voice)
+   state.feed=!a.tracking&&!state.operating&&a.ammo===0&&a.spare>0&&a.fire>0
+    ?clamp(1-a.fire/kits[a.voice].reload):0
    if(lod>1)hanging(state,dt,a.phase||0,state.move,state.turn,r.time)
    const joints=characterPose(state,r.time,state.yaw,state.pitch,state.fall,state.move);
    const head=joints.head.elements
    a.markerY=head[5]*1.837-head[9]*.026+head[13]
    // Match the flags and scoreboard after changing factions or replaying.
    const opponent=+(a.team!==r.team)
+   arms?.attach(a,state,joints)
    if(lod>1)applySkin(opponent,lod,joints)
    else for(const {part,mesh} of batches[opponent*2+lod])mesh.setMatrixAt(mesh.count++,joints[part])
    if(field&&d<28)field.person(a,joints)
   }
+  arms?.end()
   if(resting.size||r.fallen?.length)drawFallen(r,cam,field,lightweight)
   for(const batch of batches)for(const {mesh} of batch){mesh.visible=mesh.count>0;mesh.instanceMatrix.needsUpdate=true}
   for(let k=0;k<4;k++)for(let n=used[k];n<pools[k].length;n++)pools[k][n].visible=false
