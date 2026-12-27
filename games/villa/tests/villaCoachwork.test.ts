@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { roadSurfaceScan } from './villaRoadSurfaceScan.js';
+import { beforeAll, afterAll, afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { stationarySurfaces } from './villaStationarySurfaces.js';
 import { createVillaVehicle } from '../src/villaVehicle.js';
@@ -19,8 +20,8 @@ const specs = [
   { id: 'suv', root: 'villa-suv', prefix: 'suv', limits: VILLA_SUV_LIMITS, seat: eye('suv'), roof: [-1.15, -.65, 0], roofFloor: 1.60, hood: [1.02, 1.4, 1.8, 2.3], doorY: 1.44, frontY: 1.48, wheel: 'suv-steering-wheel', mount: 'suv-steering-column', marker: 'suv-wheel-top-marker', hub: [.52, 1.024, .385] as Point, rim: .19, axle: 1.45, hubY: .42, arch: .437, screen: [-.20, 1.20, .67] as Point },
 ] as const;
 const scenes: THREE.Object3D[] = [];
-function fixture(spec: typeof specs[number]) {
-  const scene = new THREE.Group(); scenes.push(scene);
+function fixture(spec: typeof specs[number], live = true) {
+  const scene = new THREE.Group(); if(live)scenes.push(scene);
   const sedan = spec.id === 'sedan' ? createVillaVehicle(scene) : undefined;
   const pickup = spec.id === 'pickup' ? createVillaPickupModel(scene) : undefined;
   const suv = spec.id === 'suv' ? createVillaSuvModel(scene) : undefined;
@@ -39,12 +40,27 @@ function fixture(spec: typeof specs[number]) {
   ).intersectObjects(targets, true);
   return { scene, root, model, update, ray };
 }
-// The dense scans use a single closed, stationary pose. No update method
-// is exposed after taking this snapshot of the final material batches.
+// Read-only cases share one closed pose per car. No controls are exposed:
+// all moving, steering and graded positions still get their own live model.
 function stationaryScan(spec: typeof specs[number]) {
-  const { root, ray } = fixture(spec);
-  const fixed = stationarySurfaces(root);
-  return { root, ray: (from: Point, dir: Point) => ray(from, dir, 6, [fixed]) };
+  const { scene, root, ray } = fixture(spec, false);
+  const originals = new Map<THREE.Object3D,THREE.Mesh>();
+  const fixed = stationarySurfaces(root, originals), scan = roadSurfaceScan(meshes(fixed));
+  return {
+    root,
+    ray(from: Point, dir: Point, far = 6, targets?: THREE.Object3D[]) {
+      if (targets) return ray(from, dir, far, targets);
+      const hits = scan.cast(root.localToWorld(new THREE.Vector3(...from)),
+        new THREE.Vector3(...dir).transformDirection(root.matrixWorld),far,.0001);
+      for (const hit of hits) hit.object = originals.get(hit.object)!;
+      return hits;
+    },
+    dispose() {
+      scan.dispose();
+      for (const mesh of meshes(fixed)) if (mesh.geometry !== originals.get(mesh)!.geometry) mesh.geometry.dispose();
+      disposeScene(scene);
+    },
+  };
 }
 function meshes(root: THREE.Object3D) { const out: THREE.Mesh[] = []; root.traverse(n => { if (n instanceof THREE.Mesh) out.push(n); }); return out; }
 function material(hit: THREE.Intersection) { return (hit.object as THREE.Mesh).material as THREE.Material; }
@@ -56,16 +72,26 @@ function localBounds(root: THREE.Object3D, targets = meshes(root)) {
   }
   return b;
 }
-afterEach(() => {
-  for (const scene of scenes) {
-    const materials = new Set<THREE.Material>();
-    for (const mesh of meshes(scene)) { mesh.geometry.dispose(); (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach(m => materials.add(m)); }
-    materials.forEach(m => { Object.values(m).forEach(v => { if (v instanceof THREE.Texture) v.dispose(); }); m.dispose(); });
+function disposeScene(scene: THREE.Object3D) {
+  const materials = new Set<THREE.Material>();
+  for (const mesh of meshes(scene)) {
+    mesh.geometry.dispose();
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) materials.add(m);
   }
+  materials.forEach(m => {
+    for (const value of Object.values(m)) if (value instanceof THREE.Texture) value.dispose();
+    m.dispose();
+  });
+}
+afterEach(() => {
+  for (const scene of scenes) disposeScene(scene);
   scenes.length = 0;
 });
 
 describe.each(specs)('$id fitted coachwork geometry', spec => {
+  let closed: ReturnType<typeof stationaryScan>;
+  beforeAll(()=>{closed=stationaryScan(spec);});
+  afterAll(()=>closed?.dispose());
   it('fits actual closed mesh vertices inside the declared envelope, including on terrain', () => {
     const f = fixture(spec);
     for (const [yaw, terrain] of [[0, false], [1.1, true]] as const) {
@@ -80,7 +106,7 @@ describe.each(specs)('$id fitted coachwork geometry', spec => {
     }
   });
   it('has finite unit normals aligned with triangle winding and bounded real draw calls', () => {
-    const f = fixture(spec), surfaces = meshes(f.root);
+    const f = closed, surfaces = meshes(f.root);
     expect(surfaces.length).toBeLessThanOrEqual(60);
     let count = 0, badNormals = 0, reversed = 0, degenerate = 0;
     const normalFailures: string[] = [];
@@ -109,7 +135,7 @@ describe.each(specs)('$id fitted coachwork geometry', spec => {
     expect(count).toBeLessThan(100_000);
   });
   it('covers a genuinely crowned opaque roof and tapered hood with outward-facing surfaces', () => {
-    const f = fixture(spec);
+    const f = closed;
     for (const z of spec.roof) {
       const heights: number[] = [];
       for (const x of [-.64, 0, .64]) {
@@ -130,7 +156,7 @@ describe.each(specs)('$id fitted coachwork geometry', spec => {
     expect(near.y - far.y).toBeGreaterThan(.075);
   });
   it('raises each front wing above the bonnet valley and returns the wheel house over the tread', () => {
-    const f = fixture(spec);
+    const f = closed;
     const [valley, peak, edge, track] = spec.id === 'pickup' ? [.62, .82, 1.02, .967]
       : spec.id === 'suv' ? [.46, .73, .93, .858] : [.50, .76, .92, .875];
     const cowl = spec.id === 'pickup' ? 1.21 : spec.id === 'suv' ? .92 : .90;
@@ -174,7 +200,7 @@ describe.each(specs)('$id fitted coachwork geometry', spec => {
     }
   });
   it('intercepts real grazing rays across roof/side/windscreen seams without a far-side fallback', () => {
-    const f = stationaryScan(spec);
+    const f = closed;
     const datums = spec.id === 'sedan' ? { front: .17, back: -.95, fw: .750, bw: .751, fy: 1.407, by: 1.40, crown: .060 }
       : spec.id === 'pickup' ? { front: .65, back: -.58, fw: .913, bw: .926, fy: 1.9, by: 1.9, crown: .047 }
         : { front: .13, back: -1.35, fw: .787, bw: .799, fy: 1.661, by: 1.61, crown: .047 };
@@ -200,7 +226,7 @@ describe.each(specs)('$id fitted coachwork geometry', spec => {
     }
   });
   it('has rounded front corners, a swept lower bumper and recessed front-facing optical geometry', () => {
-    const f = stationaryScan(spec);
+    const f = closed;
     const dims = spec.id === 'sedan' ? { middle: .48, low: .29, high: .61, lamps: [.53, .65] }
       : spec.id === 'pickup' ? { middle: .81, low: .48, high: 1.00, lamps: [.79, .98] }
         : { middle: .65, low: .36, high: .82, lamps: [.75, .88] };
@@ -219,7 +245,7 @@ describe.each(specs)('$id fitted coachwork geometry', spec => {
     expect(frontOptics).toBeGreaterThan(8);
   });
   it('uses exterior smoke tint but retains low-opacity inner pane shader transmission', () => {
-    const f = fixture(spec), hit = f.ray([0, spec.frontY, 3.5], [0, 0, -1])[0], glass = material(hit) as THREE.MeshPhysicalMaterial;
+    const f = closed, hit = f.ray([0, spec.frontY, 3.5], [0, 0, -1])[0], glass = material(hit) as THREE.MeshPhysicalMaterial;
     expect(glass.transparent).toBe(true); expect(glass.opacity).toBeGreaterThanOrEqual(.60); expect(glass.depthWrite).toBe(false);
     const shader = { vertexShader: '', fragmentShader: '#include <opaque_fragment>', uniforms: {} } as Parameters<typeof glass.onBeforeCompile>[0];
     glass.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
@@ -227,7 +253,7 @@ describe.each(specs)('$id fitted coachwork geometry', spec => {
     expect(glass.forceSinglePass).toBe(true);
   });
   it('occludes upholstered door cards behind real exterior door skin from low and elevated views', () => {
-    const f = fixture(spec), painted = spec.id === 'sedan' ? 'pearl-clearcoat' : spec.id === 'pickup' ? 'sage-utility-clearcoat' : 'gentian-clearcoat';
+    const f = closed, painted = spec.id === 'sedan' ? 'pearl-clearcoat' : spec.id === 'pickup' ? 'sage-utility-clearcoat' : 'gentian-clearcoat';
     const ys = spec.id === 'sedan' ? [.47, .61, .76] : spec.id === 'pickup' ? [.72, .86, 1.01] : [.52, .69, .84];
     for (const side of [-1, 1]) for (const y of ys) for (const z of [-.18, .02, .22, .42]) for (const slope of [0, -.15]) {
       const hit = f.ray([side * 2.5, y - slope * 1.6, z], [-side, slope, 0])[0];
@@ -235,7 +261,7 @@ describe.each(specs)('$id fitted coachwork geometry', spec => {
     }
   });
   it('has transparent forward/side sightlines and real headroom at the actual seat eye', () => {
-    const f = fixture(spec), eye = spec.seat;
+    const f = closed, eye = spec.seat;
     for (const direction of [[0, 0, 1], [1, 0, 0], [-1, 0, 0]] as Point[]) {
       const hit = f.ray([...eye], direction)[0]; expect(hit).toBeDefined(); expect(material(hit).transparent).toBe(true);
       expect(hit.distance).toBeGreaterThan(.22);

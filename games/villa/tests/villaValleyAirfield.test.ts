@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { hangarTow } from '../src/villaHangar.js';
+import { VILLA_PRIVATE_G700 } from '../src/villaPrivateApron.js';
+import { VILLA_GRAND_JET_GEAR, grandJetSection } from '../src/villaGrandJetModelDatums.js';
 import { indexVillaRigidSurfaces } from '../src/villaIndexedSurface.js';
 import { describe,it,expect } from 'vitest';
 import {addVillaValleyAirfield,createVillaApronService,VILLA_AIRFIELD_OBSTACLES} from '../src/villaValleyAirfield.js';
@@ -54,6 +57,86 @@ describe('the estate runway, paved taxi lanes and private hangar',()=>{
     const coupler=tug.localToWorld(new THREE.Vector3(0,.27,3.67));
     expect(coupler.x).toBeCloseTo(120+8.33);
     expect(coupler.z).toBeCloseTo(150);
+  });
+  it('keeps all twenty glazed doors on rigid tracks and the whole open span clear',()=>{
+    const scene=new THREE.Scene(),update=createVillaApronService(scene);
+    const doors=scene.getObjectByName('hangar / folding doors')!;
+    const panels: THREE.Mesh[]=[];
+    doors.traverse(o=>{if(o instanceof THREE.Mesh)panels.push(o)});
+    expect(panels).toHaveLength(2);
+    indexVillaRigidSurfaces(scene);
+    const sample=(m:THREE.Mesh,i:number)=>{
+      const p=m.geometry.attributes.position;
+      return new THREE.Vector3().fromBufferAttribute(p,i*p.count/20);
+    };
+    update(0,false,0,0);scene.updateMatrixWorld(true);
+    const origin=panels.map(m=>Array.from({length:20},(_,i)=>sample(m,i)));
+    const cast=(dx:number,y:number)=>new THREE.Raycaster(
+      new THREE.Vector3(hangar.x-35,y,hangar.z+dx),new THREE.Vector3(1,0,0),0,47);
+    for(let i=0;i<20;i++){
+      const hits=cast(2*i-19,7.93).intersectObject(doors);
+      expect(hits.length).toBeGreaterThan(0);
+      const mat=(hits[0].object as THREE.Mesh).material;
+      expect(mat).toMatchObject({transparent:true,depthWrite:false});
+      expect(mat.opacity).toBeLessThan(.4);
+    }
+    for(const open of [.125,.5,1,0,1]){
+      update(open,false,0,0);
+      const offsets=panels.map((m,k)=>{
+        const box=new THREE.Box3().setFromBufferAttribute(m.geometry.attributes.position);
+        expect(m.geometry.boundingBox!.containsBox(box)).toBe(true);
+        return origin[k].map((v,i)=>sample(m,i).sub(v));
+      });
+      for(let i=0;i<20;i++){
+        expect(offsets[0][i].distanceTo(offsets[1][i])).toBeLessThan(.00001);
+        expect(offsets[0][i].x).toBeCloseTo((i<10?-1:1)*Math.min(open*18,2*i,2*(19-i)),5);
+      }
+    }
+    const building=root.getObjectByName('estate / private hangar')!;
+    expect(building).toBeTruthy();
+    const blocked=[];
+    for(const h of [3,6,8,10.35])for(let x=-16;x<=16;x+=.25){
+      if(cast(x,h).intersectObjects([building,doors]).length)blocked.push([x,h]);
+    }
+    expect(blocked).toEqual([]);
+  });
+  it('couples both sockets through the tow curve without putting the battery case into the nose',()=>{
+    const scene=new THREE.Scene(),update=createVillaApronService(scene);
+    indexVillaRigidSurfaces(scene);
+    const tug=scene.getObjectByName('G700 / ground tug')!;
+    const axles=tug.children.filter(o=>o.name==='tug / axle');
+    expect(axles).toHaveLength(2);
+    const nose=VILLA_GRAND_JET_GEAR[0],point=new THREE.Vector3();
+    const eyes=[0,0];
+    let top=0,clearance=Infinity;
+    update(1,true,VILLA_PRIVATE_G700.x,VILLA_PRIVATE_G700.z,0);
+    scene.updateMatrixWorld(true);
+    const inverse=tug.matrixWorld.clone().invert();
+    tug.traverse(m=>{
+      if(!(m instanceof THREE.Mesh))return;
+      const a=m.geometry.attributes.position,tr=inverse.clone().multiply(m.matrixWorld);
+      for(let i=0;i<a.count;i++){
+        const {x,y,z}=point.fromBufferAttribute(a,i).applyMatrix4(tr);
+        const {cy,ry}=grandJetSection(z-12);
+        // The keel is a conservative bound, even away from centre.
+        clearance=Math.min(clearance,cy-ry-y);top=Math.max(top,y);
+        if(Math.abs(Math.abs(x)-.203)<1e-5&&Math.abs(Math.hypot(y-nose.r,z-12-nose.z)-.056)<1e-5)
+          eyes[Number(x>0)]++;
+      }
+    });
+    expect(eyes.every(n=>n>=12)).toBe(true);
+    expect(top).toBeGreaterThan(.8);expect(clearance).toBeGreaterThan(.135);
+    for(let j=0;j<=128;j++){
+      const {x,z,heading}=hangarTow(VILLA_PRIVATE_G700,1-Math.abs(1-j/64));
+      const prev=axles.map(o=>o.rotation.x);
+      update(1,true,x,z,heading);
+      const pin=tug.localToWorld(new THREE.Vector3(0,nose.r,12+nose.z));
+      expect(pin.x).toBeCloseTo(x-Math.sin(heading)*nose.z,5);
+      expect(pin.z).toBeCloseTo(z+Math.cos(heading)*nose.z,5);
+      expect(pin.y).toBeCloseTo(field.pavementY+nose.r,5);
+      if(j>0)expect(axles.every((o,i)=>(o.rotation.x-prev[i])*(j>64?1:-1)>0)).toBe(true);
+    }
+    expect(axles.every(o=>Math.abs(o.rotation.x)<1e-8)).toBe(true);
   });
   it('supports 2000 by 45 metres, with thresholds, interrupted centreline and edge markings',()=>{
     const r=field.runway;

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { villaTerrainHeight } from './villaEstateLayout.js';
+import { sectionLoft } from './villaVehicleSections.js';
 import { LeisureCraft, turn, type Point } from './villaLeisureCraft.js';
 import { leisureSpots } from './villaLeisure.js';
 
@@ -59,9 +60,51 @@ function basket(b: LeisureCraft) {
     b.rod(handle[0], handle[1], .018, 0x834524);
     b.rod(handle[15], handle[16], .018, 0x834524);
   }
-  b.oval([x + .047, y + .19, z + .062], [.17, .104, .083], 0x9a6238, [.6, .12, .665], 0xf8c477, 18);
-  b.oval([x - .117, y + .222, z + .047], [.062, .059, .057], 0x8d331e, undefined, 0xf88e38);
-  b.oval([x - .106, y + .282, z + .047], [.041, .007, .016], 0x71914a, [0, 0, -.34]);
+  // A folded cotton lining turns over the inner rim, with a stitched red welt.
+  const edge = (r: number, level: number, folds: number) => Array.from({length:64}, (_,i) => {
+    const a = i*turn/64;
+    return path(a, level+folds*Math.sin(.34-9*a),r+.016*Math.cos(9*a));
+  });
+  b.shape(sectionLoft([edge(.979,.208,.005),edge(.986,.244,.006),edge(.95,.248,.006),
+    edge(.889,.223,.005),edge(.806,.104,.009),edge(.756,.039,.006)],false,true,[0,1,0]),
+    [0,0,0],0xa15640,undefined,0xffecd0);
+  // Folded fabric cushions the contents against the narrow base.
+  b.oval([x-.105,y+.101,z+.023],[.111,.071,.096],0xa55640,undefined,0xedc39b,12);
+  b.oval([x+.082,y+.122,z-.066],[.132,.086,.077],0x874131,undefined,0xe79169,14);
+  b.oval([x,y+.072,z+.038],[.143,.045,.102],0xa76953,undefined,0xf2cb9c,10);
+  const welt=edge(.942,.248,.006);
+  b.tube([...welt,welt[0]],.003,0x9e4830,64);
+  for (const side of [-1,1]) {
+    const px=x+side*.263;
+    b.oval([px,y+.233,z],[.022,.062,.044],0x72462b,[0,0,side*.097],0x995637,10);
+    b.rod([px,y+.223,z],[px+side*.026,y+.223,z],.012,0xeac480,.009,10);
+  }
+  const handle=(u:number):Point=>[x+u,y+.209+.301*Math.sqrt(1-(u/.269)**2),z];
+  b.tube([-.099,-.066,0,.066,.099].map(handle),.037,0x824323,12);
+  for(const u of [-.099,-.084,.084,.099])
+    b.ring(handle(u),.036,.004,0xdb9852,[0,Math.PI/2,0],12);
+  // A baked loaf, an apple and a cluster of grapes under the carry handle.
+  const loaf = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(.6,.12,.665));
+  loaf.setPosition(x+.047,y+.19,z+.062);
+  b.shape(new THREE.SphereGeometry(1,20,12).scale(.17,.104,.083).applyMatrix4(loaf),
+    [0,0,0],0x824321,undefined,0xfabc66);
+  for(let i=-2;i<=2;i++){
+    const u=i*.044, h=Math.sqrt(1-(u/.17)**2);
+    const cut=[-.67,-.36,0,.36,.67].map(a=>
+      new THREE.Vector3(u+.018*a,.103*h*Math.cos(a),.083*h*Math.sin(a)).applyMatrix4(loaf).toArray());
+    b.tube(cut,.0055,0xffdd90,6);
+  }
+  b.turned([x-.119,y+.217,z+.05],[[0,-.044],[.033,-.05],[.049,-.032],[.061,.011],
+    [.058,.038],[.042,.059],[.021,.063],[0,.048]],0x8b3024,0xe4642a,16);
+  b.rod([x-.119,y+.26,z+.05],[x-.125,y+.303,z+.051],.004,0x58331f,.003,6);
+  b.oval([x-.099,y+.294,z+.052],[.034,.005,.015],0x5f7931,[.3,0,-.22],0x98a448,8);
+  for(let j=0;j<16;j++){
+    const a=j*2.41,r=.056*Math.sqrt(j/16);
+    b.oval([x+.109+r*Math.sin(a),y+.262-j*.0035,z-.071+r*Math.cos(a)],
+      [.021,.022,.019],0x42192a,undefined,j%2?0x9f5065:0x7d4570,7);
+  }
+  b.rod([x+.118,y+.248,z-.082],[x+.081,y+.291,z-.069],.003,0x765438,.002,6);
+  b.oval([x+.087,y+.28,z-.07],[.03,.005,.016],0x628239,[.2,-.52,-.15],0x91a858,7);
   // Stemmed meadow daisies behind the folded linen.
   for (let j = 0; j < 5; j++) {
     const a = 2.41 * j;
@@ -99,25 +142,63 @@ export function picnicModel(host: THREE.Group, stock: THREE.MeshStandardMaterial
   rug.receiveShadow = true;
   host.add(rug);
   const b = new LeisureCraft(host, 'leisure-picnic-hamper', stock);
+  // Each fringe is one twisted flat tape, with a narrow raised spine
+  // above the meadow. The underside is already against the grass.
+  const fringe:number[]=[], colours:number[]=[], indices:number[]=[];
+  const warm=new THREE.Color(0xffecb8), red=new THREE.Color(0xaa4739);
   for (const z of [-1.724, 0]) for (let i = 0; i < 65; i++) {
     const x = (i - 32) * .032, end = z + (z ? -.043 : .043) * (1 + .17 * Math.sin(i * 24));
-    b.rod([x, clothY(x, z), z], [x + .011 * Math.cos(3.1 * i), clothY(x, end), end], .0035,
-      i % 4 ? 0xffecb8 : 0xaa4739, .003, 5);
+    const start=fringe.length/3;
+    for(let j=0;j<3;j++) {
+      const u=j*.5, tz=z+(end-z)*u, tx=x+.011*Math.cos(3.1*i)*u;
+      for(const s of [-1,0,1]){
+        const px=tx+s*(.0049-u*.0014)*(z?-1:1);
+        fringe.push(px,clothY(px,tz)+(s===0?.0032:.0006),tz);
+        colours.push(...(i%4?warm:red).toArray());
+      }
+      if(j>0)for(let k=0;k<2;k++){
+        const a=start+(j-1)*3+k;
+        indices.push(a,a+3,a+1,a+1,a+3,a+4);
+      }
+    }
   }
+  const tassels=new THREE.BufferGeometry();
+  tassels.setAttribute('position',new THREE.Float32BufferAttribute(fringe,3));
+  tassels.setAttribute('color',new THREE.Float32BufferAttribute(colours,3));
+  tassels.setIndex(indices);tassels.computeVertexNormals();
+  b.shape(tassels,[0,0,0],0xffffff);
   basket(b);
-  // Two pieces of matching speckled enamel and a little screw-top flask.
-  const enamel = 0x2e6655, lip = 0xffeaba;
-  const x = .356, z = -.91, h = clothY(x, z);
-  b.turned([x, h, z], [[0, .003], [.061, .003], [.072, .116], [.063, .116], [.057, .018], [0, .018]], enamel, 0x548673);
-  b.ring([x, h + .118, z], .069, .005, lip);
-  b.rod([x, h + .08, z], [x, h + .094, z], .062, 0x713f24, .062, 24);
-  b.ring([x + .096, h + .059, z], .036, .009, enamel, [0, 0, 0]);
-  const fx = .24, fz = -1.39, fy = clothY(fx, fz);
-  b.turned([fx, fy, fz], [[0, 0], [.065, 0], [.072, .018], [.072, .271], [.06, .298], [.044, .31],
-    [.044, .327], [0, .327]], 0x203e36, 0x5b8779);
-  b.rod([fx, fy + .309, fz], [fx, fy + .369, fz], .048, 0xd3a463, .048, 24);
-  b.ring([fx, fy + .316, fz], .049, .004, 0xfae8b3);
-  b.ring([fx, fy + .361, fz], .047, .003, 0x8f5b33);
-  for (const h of [.034, .042, .26]) b.ring([fx, fy + h, fz], .072, .0019, 0xb69764);
+  // The foot, rolled lip and liner are separate returns of the same cup.
+  const enamel=0x285d52, lip=0xffedca, brass=0xc79c60;
+  const x=.356, z=-.91, h=clothY(x,z);
+  b.turned([x,h,z],[[0,.003],[.047,.003],[.05,0],[.059,0],[.062,.006],[.062,.02],
+    [.067,.043],[.071,.108],[.071,.115],[.065,.116]],0x153b36,0x568275,24);
+  b.turned([x,h,z],[[.071,.113],[.073,.116],[.073,.12],[.07,.122],[.064,.12],[.062,.106],
+    [.06,.076],[0,.074]],0xb78854,lip,24);
+  b.ring([x,h+.019,z],.062,.0016,brass);
+  b.ring([x,h+.106,z],.071,.0021,brass);
+  b.turned([x,h,z],[[.062,.092],[.061,.097],[.056,.0945],[.049,.094],[0,.094]],0x4c2719,0xa66632,24);
+  for(const y of [.029,.097])
+    b.rod([x+.06,h+y,z],[x+.077,h+y,z],.015,enamel,.011,10);
+  b.tube([[x+.074,h+.097,z],[x+.103,h+.103,z],[x+.13,h+.093,z],[x+.134,h+.067,z],
+    [x+.117,h+.046,z],[x+.074,h+.029,z]],.0095,enamel,14);
+  // Screw collar, shallow knurl and a leather carry loop returning to the neck.
+  const fx=.24, fz=-1.39, fy=clothY(fx,fz);
+  b.turned([fx,fy,fz],[[0,0],[.056,0],[.068,.006],[.072,.018],[.072,.255],[.071,.274],
+    [.065,.286],[.053,.295],[.044,.301],[.044,.321],[0,.321]],0x1a3831,0x557c6b,24);
+  b.turned([fx,fy,fz],[[.046,.299],[.048,.301],[.047,.313],[.051,.318],[.05,.325],
+    [.045,.33]],0x8d795e,0xffefcc,24);
+  b.turned([fx,fy,fz],[[.05,.321],[.053,.326],[.053,.362],[.051,.369],[.04,.373],
+    [0,.373]],0x895631,0xe3b579,24);
+  b.ring([fx,fy+.335,fz],.053,.002,0x7c4329);
+  b.ring([fx,fy+.368,fz],.051,.002,brass);
+  for(let i=0;i<20;i++){
+    const a=i*turn/20, ux=fx+.053*Math.cos(a), uz=fz+.053*Math.sin(a);
+    b.rod([ux,fy+.341,uz],[ux,fy+.359,uz],.0021,0xc19053,.0021,4);
+  }
+  for(const v of [.026,.036,.247,.257]) b.ring([fx,fy+v,fz],.072,.0018,brass);
+  b.tube([[fx+.044,fy+.312,fz],[fx+.081,fy+.276,fz],[fx+.131,fy+.18,fz],
+    [fx+.149,fy+.219,fz],[fx+.119,fy+.29,fz],[fx+.043,fy+.312,fz]],.006,0x995335,16);
+  b.rod([fx+.046,fy+.31,fz-.01],[fx+.046,fy+.31,fz+.01],.009,brass,.009,8);
   b.finish();
 }

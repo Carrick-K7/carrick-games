@@ -1,7 +1,46 @@
 import * as THREE from 'three';
 import { VillaModelBuilder } from './villaModel.js';
-import { bent, board, casting, loft, rail, rectRing, sheet, stock, turn, type FurnitureKit, type Point } from './villaFurnitureForms.js';
+import { bent, casting, loft, rail, rectRing, sheet, stock, turn, type FurnitureKit, type Point } from './villaFurnitureForms.js';
 import { pillowForm } from './villaFurnitureTextiles.js';
+
+// Ends of a socketed bar are entirely inside a rail or a bracket.
+// Only the round outside is needed on the repeated steel stock.
+function strut(k: FurnitureKit, a: Point, b: Point, radius: number, steel: THREE.Material, sides = 8) {
+  const u = new THREE.Vector3(...a), v = new THREE.Vector3(...b), d = v.clone().sub(u);
+  const g = new THREE.CylinderGeometry(radius, radius, d.length(), sides, 1, true);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0), d.normalize()));
+  k.put(g, steel, ...u.lerp(v,.5).toArray());
+}
+
+function dialMarks(count: number, radius: number, major: number) {
+  const xyz: number[] = [], ix: number[] = [];
+  for (let j = 0; j <= count; j++) {
+    const a = (j/count-.5)*4.62, x = Math.sin(a), y = Math.cos(a);
+    const w = j%3===0 ? .0021 : .0013, start = radius-(j%3===0 ? major : major*.56);
+    const q = xyz.length/3;
+    for (const [u,v] of [[-w,start],[w,start],[w,radius],[-w,radius]]) xyz.push(x*v+y*u, y*v-x*u, 0);
+    ix.push(q,q+1,q+2,q,q+2,q+3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(xyz,3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(xyz.length/3*2),2));
+  g.setIndex(ix);g.computeVertexNormals();
+  return g;
+}
+
+function gasValve(k: FurnitureKit, x: number) {
+  const {m,put} = k;
+  put(turn([[.063,-.029],[.071,.009],[.069,.016],[.037,.016]],18),m.steel,x,.786,.396,Math.PI/2);
+  put(dialMarks(12,.066,.01),m.black,x,.786,.413);
+  // Scalloped Bakelite rim with a recessed index on the polished cap.
+  const flutes = (z: number): Point[] => Array.from({length:32},(_,i) => {
+    const a = i*Math.PI/16, r = i%2 ? .044 : .048;
+    return [r*Math.cos(a),r*Math.sin(a),z];
+  });
+  put(loft([flutes(.411),flutes(.444)],false,false),m.black,x,.786,0);
+  put(turn([[.049,0],[.041,.005],[0,.005]],18),m.steel,x,.786,.444,Math.PI/2);
+  k.box(x,.806,.449,.006,.032,.003,m.black,0);
+}
 
 export function grillCart(k: FurnitureKit) {
   const { m, put } = k;
@@ -14,12 +53,18 @@ export function grillCart(k: FurnitureKit) {
         put(turn([[0, -.034], [.066, -.034], [.093, -.027], [.101, -.012], [.101, .013], [.094, .028], [.067, .033], [.048, .022], [.021, .022], [0, .028]], 14), m.dark, x, .102, z * 1.14, 0, 0, Math.PI / 2);
         put(turn([[0, 0], [.026, 0], [.023, .008], [0, .009]], 8), m.steel, x - .033, .102, z * 1.14, 0, 0, Math.PI / 2);
       }
-      rail(k, [x * .93, .615, z], [x * 1.84, .833, z], .015, m.steel);
+      k.box(x*1.466,.826,z,.532,.022,.029,m.steel,0);
+      strut(k, [x*.93,.615,z], [x*1.84,.828,z], .015, m.steel);
     }
-    for (let i = 0; i < 4; i++) put(board(.485, .162, .043, .023, .008), m.oak, Math.sign(x) * 1.056, .861, -.274 + i * .183);
+    for(const u of [.859,1.196]) k.box(Math.sign(x)*u,.829,0,.031,.027,.653,m.steel,0);
+    for (let i = 0; i < 4; i++) {
+      const slat = loft([rectRing(.485,.162,.019,-.021,0,0,1),rectRing(.485,.162,.019,.016,0,0,1),
+        rectRing(.476,.153,.017,.021,0,0,1)]);
+      put(slat, m.oak, Math.sign(x)*1.056,.861,-.274+i*.183);
+    }
   }
-  for (const z of [-.262, .262]) rail(k, [-.641, .223, z], [.641, .223, z], .021, m.black);
-  for (let i = 0; i < 6; i++) rail(k, [-.617 + i * .247, .224, -.263], [-.617 + i * .247, .224, .263], .014, m.steel);
+  for (const z of [-.289,.289]) strut(k, [-.641,.223,z], [.641,.223,z], .021, m.black);
+  for (let i = 0; i < 6; i++) strut(k, [-.617+i*.247,.224,-.29], [-.617+i*.247,.224,.29], .014, m.steel);
   // Drawn firebox turns back below the grates. The porcelain floor and tented
   // burner covers are visible between bars when the independent lid is raised.
   put(loft([rectRing(.89, .333, .111, .458), rectRing(1.06, .453, .141, .471), rectRing(1.31, .658, .126, .568),
@@ -28,14 +73,17 @@ export function grillCart(k: FurnitureKit) {
     rectRing(1.239, .553, .091, .614), rectRing(.974, .341, .117, .526)]), m.black, 0, 0, 0);
   for (let i = 0; i < 4; i++) {
     const cover = casting([[-.070, .004], [0, .067], [.070, .004], [.067, 0], [0, .056], [-.067, 0]], .513);
-    put(cover, m.dark, -.498 + i * .332, .655, 0);
+    const x=-.498+i*.332;
+    put(cover,m.dark,x,.655,0);
+    for(const side of [-1,1]){
+      const jet=x+side*.064;
+      strut(k,[jet,.65,-.223],[jet,.65,.223],.013,m.steel,7);
+    }
   }
-  for (const z of [-.315, .315]) rail(k, [-.706, .889, z], [.706, .889, z], .011, m.steel);
-  for (let i = 0; i < 13; i++) rail(k, [-.660 + i * .110, .909, -.352], [-.660 + i * .110, .909, .352], .009, m.steel, 7);
-  for (const x of [-.401, 0, .401]) {
-    put(turn([[0, 0], [.059, 0], [.063, .009], [.048, .015], [.044, .036], [.038, .044], [0, .044]], 14), m.steel, x, .786, .389, Math.PI / 2);
-    k.box(x, .805, .434, .005, .024, .004, m.black, 0);
-  }
+  for (const z of [-.223,.223]) k.box(0,.646,z,1.3,.024,.036,m.dark,0);
+  for (const z of [-.36,.36]) strut(k, [-.747,.9,z], [.747,.9,z], .014, m.steel);
+  for (let i = 0; i < 13; i++) strut(k, [-.66+i*.11,.909,-.36], [-.66+i*.11,.909,.36], .009, m.steel, 7);
+  for (const x of [-.401,0,.401]) gasValve(k,x);
   for (const x of [-.48, .48]) rail(k, [x - .064, .923, -.410], [x + .064, .923, -.410], .024, m.steel);
   k.hit(0, 0, 0, 2.62, 1.27, .93);
 }
@@ -49,12 +97,33 @@ export function grillHood(builder: VillaModelBuilder, k: FurnitureKit) {
     rectRing(1.558, .828, .068, .018, 0, .416), rectRing(1.504, .747, .087, .076, 0, .396),
     rectRing(1.438, .593, .106, .144, 0, .380), rectRing(1.314, .346, .101, .201, 0, .35), rectRing(1.167, .124, .058, .219, 0, .342)];
   builder.geometry(loft(rings), m.steel);
-  const handle = stock([[-.316, .073, .733, .015], [-.316, .103, .783, .016], [-.292, .122, .799, .017], [.292, .122, .799, .017], [.316, .103, .783, .016], [.316, .073, .733, .015]], 9);
-  builder.geometry(handle, m.black);
-  builder.geometry(turn([[0, 0], [.041, 0], [.042, .005], [.036, .012], [.032, .013], [0, .013]], 14), m.black, [0, .186, .508], [.42, 0, 0]);
-  const needle = new THREE.BoxGeometry(.032, .002, .003);
-  builder.geometry(needle, m.steel, [-.004, .199, .514], [.42, -.53, 0]);
+  // Heat shield, stand-offs and a bowed grip. The heater side is hollow.
+  builder.geometry(stock([[-.32,.074,.731,.017],[-.32,.118,.793,.02],[-.295,.123,.806,.018],
+    [.295,.123,.806,.018],[.32,.118,.793,.02],[.32,.074,.731,.017]],12),m.steel);
+  for(const side of [-1,1]){
+    builder.geometry(turn([[.031,0],[.036,.009],[.023,.017],[.016,.024]],16),m.black,
+      [side*.32,.073,.754],[.941,0,0]);
+  }
+  builder.geometry(stock([[-.274,.123,.806,.02],[-.253,.126,.81,.024],[-.18,.128,.813,.025],
+    [0,.133,.818,.024],[.18,.128,.813,.025],[.253,.126,.81,.024],[.274,.123,.806,.02]],14),m.black);
+  for(const x of [-.252,-.233,.233,.252])
+    builder.geometry(turn([[.022,-.004],[.025,-.003],[.025,.003],[.022,.004]],14),m.steel,[x,.127,.811],[0,0,Math.PI/2]);
+  // The gauge foot sits between the skins, normal to the slope of the lid.
+  const slope=.356, centre=(v:number):Point=>[0,.16+Math.cos(slope)*v,.589+Math.sin(slope)*v];
+  builder.geometry(turn([[.055,0],[.065,.017],[.065,.031],[.063,.036],[.055,.036],[.054,.029]],32),
+    m.steel,centre(0),[slope,0,0]);
+  builder.geometry(turn([[.055,.027],[.055,.03],[0,.03]],28),m.black,centre(0),[slope,0,0]);
+  builder.geometry(dialMarks(24,.05,.011),m.steel,centre(.0305),[slope-Math.PI/2,0,0]);
+  builder.geometry(turn([[.008,.03],[.008,.036],[0,.037]],12),m.steel,centre(0),[slope,0,0]);
+  const pointer = new THREE.Mesh(casting([[-.004,-.012],[.004,-.012],[.001,.044],[-.001,.044]],.0018),m.steel);
+  pointer.position.set(...centre(.033));
+  pointer.name = 'grill-thermometer';
+  pointer.rotation.x=slope-Math.PI/2;
+  builder.root.add(pointer);
   for (const x of [-.60, .60]) builder.geometry(stock([[x - .035, .007, .013, .022], [x + .035, .007, .013, .022]], 10, .005), m.steel);
+  const setHeat=(level:number)=>{ pointer.rotation.z=2.31-4.62*level; };
+  setHeat(0);
+  return setHeat;
 }
 
 export function patioTable(k: FurnitureKit) {

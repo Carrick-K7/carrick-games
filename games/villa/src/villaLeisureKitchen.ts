@@ -4,11 +4,33 @@ import { LeisureCraft, ease, mix, speckledFish, turn } from './villaLeisureCraft
 import { clothY, picnicModel } from './villaLeisurePicnic.js';
 import { teaGrip } from './villaTeaGrip.js';
 
-// The terrace cart is preserved. Its steel bars are 9 mm in radius with
+// The terrace cart's steel bars are 9 mm in radius with
 // axes at .909 above the terrace. The burner tents sit 19.6 cm lower.
 const grate = .918, at = -GRILL_REACH;
 const plateBase = .022;
 const rise = { bread: .041, fruit: .02, fish: .044, vegetables: .036, meals: .041 };
+
+/** A scored bâtard, baked with the belly against the board. The cuts
+ * open in the crust itself, so they turn with the bread and take grill marks. */
+function roll(b: LeisureCraft, z: number) {
+  const g = new THREE.SphereGeometry(1,18,40).rotateZ(-Math.PI/2);
+  const p = g.getAttribute('position'), rgb = new Float32Array(p.count*3);
+  const crust = new THREE.Color(0xb56128), toast = new THREE.Color(0xeb9f4a);
+  const crumb = new THREE.Color(0xffe5aa), tone = new THREE.Color();
+  for(let i=0;i<p.count;i++){
+    const u=p.getX(i), v=p.getY(i), w=p.getZ(i);
+    const x=.174*u, flank=1+.27*u*u, dz=.0465*flank*w;
+    const t=(x-.43*dz)/.051;
+    const cut = Math.abs(t)<2.5 ? ease(1-Math.abs(t-Math.round(t))*4.7)*ease((v-.26)*2.2) : 0;
+    const y=Math.max(-.041,.044*v*flank-.003)-.007*cut;
+    p.setXYZ(i,x,y,dz);
+    tone.copy(crust).lerp(toast,.24+.57*ease(v+.18)+.09*Math.cos(5*u+11*w));
+    tone.lerp(crumb,cut).toArray(rgb,3*i);
+  }
+  g.setAttribute('color',new THREE.BufferAttribute(rgb,3));
+  g.computeVertexNormals();
+  b.shape(g,[0,0,z],0xffffff);
+}
 
 function fruitSlice(b: LeisureCraft, x: number, z: number, radius: number, orange: boolean) {
   b.rod([x, -.018, z], [x, .018, z], radius, orange ? 0xefa735 : 0x839146, radius, 18);
@@ -73,11 +95,7 @@ function servings(host: THREE.Group, stock: THREE.MeshStandardMaterial, key: Lei
     }
     if (key === 'bread' || key === 'meals') {
       for (const z of key === 'meals' ? [-.05] : [-.051, .051]) {
-        b.oval([0, 0, z], [.174, .041, .05], 0x9f5928, undefined, 0xfad795, 18);
-        for (let i = -2; i <= 2; i++) {
-          const h = .04 - .0025 * i * i;
-          b.oval([.051 * i, h, z], [.009, .004, .024], 0xb46a3a, [0, -.46, 0], 0xffe69d, 8);
-        }
+        roll(b,z);
       }
     }
   }
@@ -86,16 +104,17 @@ function servings(host: THREE.Group, stock: THREE.MeshStandardMaterial, key: Lei
   const p = g.getAttribute('position'), uv = g.getAttribute('uv');
   for (let i = 0; i < p.count; i++) {
     const down = key === 'fish' ? p.getZ(i) : -p.getY(i);
-    uv.setXY(i, .5 + p.getX(i) / .11, ease(.5 + down / rise[key]));
+    uv.setXY(i, .5 + (p.getX(i)+.0013*Math.sin(p.getZ(i)*173+p.getY(i)*37))/.11, ease(.5 + down / rise[key]));
   }
   return serving;
 }
 
 function platter(host: THREE.Group, stock: THREE.MeshStandardMaterial) {
   const plate = new LeisureCraft(host, 'leisure-serving-plate', stock);
-  plate.turned([0, 0, 0], [[0, .004], [.151, .004], [.199, .019], [.228, .037], [.229, .042],
+  plate.turned([0, 0, 0], [[0,.004],[.119,.004],[.121,-.006],[.129,-.006],[.132,.004],[.151,.004], [.199, .019], [.228, .037], [.229, .042],
     [.217, .043], [.192, .032], [.159, .022], [0, plateBase]], 0xa4bdb2, 0xfff5df, 40);
   for (const radius of [.221, .209]) plate.ring([0, radius > .22 ? .043 : .039, 0], radius, .002, 0x276659, undefined, 36);
+  plate.ring([0,.043,0],.216,.0013,0xc49754,undefined,48);
   for (const x of [-.043, .051]) {
     for (let i = 0; i < 3; i++) {
       plate.oval([x + i * .019, .033, -.139 - .007 * i], [.024, .006, .01],
@@ -124,21 +143,45 @@ function platter(host: THREE.Group, stock: THREE.MeshStandardMaterial) {
 }
 
 function fireBox(host: THREE.Group) {
-  const stock = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0x862107 });
+  const stock = new THREE.MeshStandardMaterial({
+    vertexColors:true, emissive:0x221409, transparent:true, depthWrite:false, roughness:.97,
+  });
   const b = new LeisureCraft(host, 'leisure-burners', stock);
-  // A row of tapered jets rises on either side of each existing burner
-  // tent. The brass bars sit well above their tips.
-  for (const x of [-.498, -.166, .166, .498]) {
-    for (const side of [-1, 1]) for (let i = -5; i <= 5; i++) {
-      const jet = x + side * .064, z = at + .044 * i;
-      const sway = Math.sin(x * 27 + i * 2.33 + side);
-      const h = .105 + .032 * sway;
-      const profile = [[.005, 0], [.019, .023], [.012, .058], [.001, h]];
-      const flame = new THREE.LatheGeometry(profile.map(v => new THREE.Vector2(...v)), 6);
-      b.shape(flame, [jet, .663, z], 0x6f699f, [.12 * sway, 0, .21 * side], 0xffae25);
+  // Short, blue gas cones with intermittent amber tips. Each rim starts
+  // at a burner rail. The exposed flame flexes independently above it.
+  const base=.661;
+  let jets=0;
+  const cold=new THREE.Color(0x4174ec), core=new THREE.Color(0x94dcff);
+  const honey=new THREE.Color(0xffaf34), tip=new THREE.Color(0xff6825);
+  for (const x of [-.498,-.166,.166,.498]) {
+    for (const side of [-1,1]) for(let i=-5; i<=5; i++){
+      jets++;
+      const jet=x+side*.064, z=at+.044*i;
+      const offset=x*27+i*2.33+side, h=.098+.035*Math.sin(offset);
+      const profile=[[.008,0],[.014,.015],[.011,h*.37],[.006,h*.72],[.0005,h]];
+      const flame=new THREE.LatheGeometry(profile.map(p=>new THREE.Vector2(...p)),7);
+      const pos=flame.getAttribute('position'), colour=[];
+      const gold=core.clone().lerp(honey,.85+.1*Math.cos(offset));
+      const bands=[cold,core,gold,honey,tip];
+      for(let k=0;k<pos.count;k++){
+        const r=k%5, f=pos.getY(k)/h;
+        pos.setX(k,pos.getX(k)+side*(.014*f+.006*Math.sin(f*4)*f));
+        pos.setZ(k,pos.getZ(k)+Math.sin(offset)*.018*f*f);
+        colour.push(...bands[r].toArray(),[.84,.91,.82,.63,.12][r]);
+      }
+      flame.setAttribute('color',new THREE.Float32BufferAttribute(colour,4));
+      flame.computeVertexNormals();
+      b.shape(flame,[jet,base,z],0xffffff);
     }
   }
-  const glow = b.finish();
+  const glow=b.finish();
+  const geometry=(glow.children[0] as THREE.Mesh).geometry;
+  const column=geometry.getAttribute('position') as THREE.BufferAttribute;
+  column.setUsage(THREE.DynamicDrawUsage);
+  const rest=column.array.slice();
+  const stride=column.count/jets;
+  geometry.computeBoundingSphere();
+  geometry.boundingSphere!.radius+=.04;
   // One soft particle batch for the wisps of cooking steam.
   const d = 24, rgba = new Uint8Array(d * d * 4);
   rgba.fill(255);
@@ -157,10 +200,33 @@ function fireBox(host: THREE.Group) {
   wisps.name = 'leisure-steam';
   host.add(wisps);
   return (s: VillaLeisureState, hot: boolean) => {
-    glow.visible = wisps.visible = hot;
-    if (!hot) return;
+    const picnic=s.spot?.kind==='meadow';
+    glow.visible=hot;
+    wisps.visible=hot||picnic;
+    if(!wisps.visible)return;
+    wisps.material.size=picnic ? .049 : .135;
+    wisps.material.opacity=picnic ? .225 : .36;
+    if(picnic){
+      const base=clothY(.356,-.91)+.112;
+      for(let i=0;i<p.count;i++){
+        const f=(i*.618+s.clock*.53)%1;
+        p.setXYZ(i,.356+.014*Math.cos(i+f*5)+.028*f*Math.sin(8*f-s.clock),
+          base+.16*f,-.91+.022*Math.sin(i*4.78)-.031*f);
+      }
+      p.needsUpdate=true;
+      g.computeBoundingSphere();
+      return;
+    }
     stock.emissiveIntensity = .94 + .46 * Math.sin(s.clock * 8);
-    glow.scale.y = 1 + .016 * Math.sin(s.clock * 11);
+    for(let j=0;j<jets;j++){
+      const pulse=Math.sin(s.clock*10.2+j*5.11), sway=.071*Math.cos(s.clock*7.2-j*1.71);
+      for(let i=j*stride;i<(j+1)*stride;i++){
+        const h=rest[i*3+1]-base;
+        column.setY(i,base+h*(1+.175*pulse));
+        column.setZ(i,rest[i*3+2]+sway*h);
+      }
+    }
+    column.needsUpdate=true;
     for (let i = 0; i < p.count; i++) {
       const f = (i * .618 + s.clock * .72) % 1;
       p.setXYZ(i, .126 * Math.cos(i * 1.91) + .073 * Math.sin(s.clock * 2 + f * 3),
@@ -174,9 +240,14 @@ function fireBox(host: THREE.Group) {
 function cutlery(host: THREE.Group, stock: THREE.MeshStandardMaterial) {
   const fork = new LeisureCraft(host, 'leisure-picnic-fork', stock);
   const steel = 0xc6d3ce;
-  fork.rod([0, 0, 0], [.072, 0, .131], .005, steel);
+  fork.rod([0,0,0],[.072,0,.131],.006,steel,.005);
+  fork.oval([0,.002,0],[.024,.004,.021],steel,[.21,.51,0],undefined,10);
   fork.rod([.068, 0, .122], [.148, 0, .27], .011, 0x86522f, .014);
-  for (let i = -1; i <= 1; i++) fork.rod([.008 * i, 0, 0], [-.037 + .011 * i, .012, -.048], .003, steel, .0017, 5);
+  for (const v of [.5,.86]) {
+    fork.rod([.148*v,0,.27*v],[.148*v+.004,0,.27*v+.007],.0137,0xd8b475,.0137,10);
+  }
+  for (const i of [-1.5,-.5,.5,1.5]) fork.rod([.009*i,0,-.005*i],
+    [-.027+.01*i,.012,-.05-.005*i],.003,steel,.0012,5);
   const turning = new LeisureCraft(host, 'leisure-grill-tongs', stock);
   for (const sign of [-1, 1]) {
     turning.tube([[.012, .012, sign * .045], [.063, .033, sign * .06],

@@ -72,6 +72,7 @@ export interface VillaFurnishingState {
   wardrobes?: VillaWardrobeState;
   bathDoors?: VillaBathDoorState;
   grillLids?: boolean[];
+  grillHeat?: { id:number; level:number };
   roomLights?: Readonly<Record<string, boolean>>;
   home?: Pick<VillaHomeState, 'lightLevels'> & Partial<Pick<VillaHomeState, 'lighting'>>;
   nightFactor?: number;
@@ -597,6 +598,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   // Three BBQ grills beside the east roof lounge, each with a hinged lid that
   // opens and closes (grill hotspots toggle them individually).
   const grillLids: THREE.Group[] = [];
+  const thermometers: ReturnType<typeof grillHood>[] = [];
   const buildGrill = (x: number, z: number) => {
     at(x, 7.2, z, 0, () => grillCart(kit));
     // Lid pivot sits on the hinge line at the grill's back edge.
@@ -605,7 +607,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     lidPivot.userData = { animated: true, progress: 0 };
     root.add(lidPivot);
     const lid = new VillaModelBuilder(lidPivot, 'grill-lid');
-    grillHood(lid, kit);
+    thermometers.push(grillHood(lid, kit));
     lid.finish();
     grillLids.push(lidPivot);
   };
@@ -716,6 +718,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     poseVacuum();
     // Grill lids ease toward their open/closed targets.
     for (let i = 0; i < grillLids.length; i++) {
+      thermometers[i](state.grillHeat?.id===i ? state.grillHeat.level : 0);
       const target = state.grillLids?.[i] ? 1 : 0;
       const current = grillLids[i].userData.progress as number;
       const next = reset ? target : current + Math.sign(target - current) * Math.min(Math.abs(target - current), dt / 0.7);
