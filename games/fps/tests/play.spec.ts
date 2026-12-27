@@ -195,7 +195,19 @@ for (const scope of [false, true]) test(`fallen camera, loadout and frozen ${sco
         const last = layers.map(c => c.toDataURL());
         this.end(this.team);
         setTimeout(() => {
-          if (layers.every((c, i) => c.toDataURL() === last[i])) document.body.dataset.frozen = 'yes';
+          // Observe the canvases and the overlay together. A sequence of
+          // driver round trips can span the entire three-second verdict.
+          const banner = document.querySelector<HTMLElement>('#verdict')!;
+          const report = document.querySelector<HTMLElement>('#overlay')!;
+          const visible = (el: HTMLElement) => el.checkVisibility({ visibilityProperty: true }) && el.getClientRects().length > 0;
+          Object.assign(window, {
+            frozenFrame: {
+              victory: visible(banner) && banner.textContent!.includes('胜利'),
+              reportHidden: report.hidden && !visible(report),
+              visible: layers.map(visible),
+              unchanged: layers.map((c, i) => c.toDataURL() === last[i]),
+            },
+          });
         }, 350);
         return;
       }
@@ -243,11 +255,9 @@ for (const scope of [false, true]) test(`fallen camera, loadout and frozen ${sco
   await expect(panel.locator('.deployName')).toContainText('爪子刀');
   await page.keyboard.press('Enter');
   await expect(panel).toBeHidden();
-  await expect(page.locator('#verdict')).toContainText('胜利');
-  await expect(page.locator('body')).toHaveAttribute('data-frozen', 'yes');
-  await expect(page.locator('#hud')).toBeVisible();
-  await expect(page.locator('#view')).toBeVisible();
-  await expect(page.locator('#overlay')).toBeHidden();
+  await expect.poll(() => page.evaluate(() => (window as typeof window & { frozenFrame?: unknown }).frozenFrame)).toEqual({
+    victory: true, reportHidden: true, visible: [true, true], unchanged: [true, true],
+  });
   await expect(page.locator('#overlay[data-outcome=victory]')).toBeVisible({ timeout: 7000 });
   await expect(page.locator('#verdict')).toBeHidden();
   expect(errors).toEqual([]);
@@ -358,8 +368,10 @@ test('QBZ-191 preview keeps the saved primary until selected and retains all six
   await expect(page.locator('.benchHead output')).toContainText('弧形弹匣 · 30 发');
   await pick.click();
   await expect(stage).toBeVisible();
+  await page.locator('[data-mod="1"]').click();
   await expect(page.locator('.sightRail button')).toHaveText(['机瞄', 'EXPS3 1×', 'SLx 3×', 'VMX 无框 1×', 'Micro T-2 1×']);
   await page.locator('[data-sight="129"]').click();
+  await page.locator('[data-apply]').click();
   await page.locator('[data-fit=fill]').click();
   await expect(page.locator('[data-pose=load]')).toHaveAttribute('title', '弧形弹匣 · 42 发');
   await page.reload();
@@ -368,6 +380,7 @@ test('QBZ-191 preview keeps the saved primary until selected and retains all six
   await expect(page.locator('[data-sight="129"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.sockets [aria-pressed=true]')).toHaveCount(5);
   await expect(page.locator('.pick[aria-pressed=true]')).toHaveCount(3);
+  await page.locator('[data-upgrade]').click();
   await page.locator('[data-fit=clear]').click();
   await expect(page.locator('[data-pose=load]')).toHaveAttribute('title', '弧形弹匣 · 30 发');
 });
@@ -392,9 +405,13 @@ test('armory stays interactive during a delayed portrait and keeps custom builds
     await expect(stage).toHaveAttribute('data-detail', 'field');
     await expect.poll(() => pending.length).toBe(1);
     await expect(page.locator('.pick[data-do=kit0]')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('[data-upgrade]').click();
     await page.locator('[data-fit="rush"]').click();
     await feed.click();
     await choose.click();
+    await expect(caption).toHaveAttribute('title', /30 发/);
+    await expect(page.locator('.compareFit dd').first()).toContainText('30 发 → 45 发');
+    await page.locator('[data-apply]').click();
     await expect(caption).toHaveAttribute('title', /45 发/);
     const rect = (await stage.boundingBox())!;
     await page.mouse.move(rect.x + rect.width * .44, rect.y + rect.height * .5);
@@ -422,6 +439,8 @@ test('armory stays interactive during a delayed portrait and keeps custom builds
     await expect(choose).toHaveAttribute('aria-pressed', 'true');
     await expect(caption).toHaveAttribute('title', /45 发/);
     expect(await saved()).toBe(mask);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
     await page.locator('#nav [data-do=inspect]').click();
     await expect(page.locator('#orbit')).toBeVisible();
     await page.locator('#choices button').filter({ hasText: 'QBU-88' }).click();
@@ -433,25 +452,93 @@ test('armory stays interactive during a delayed portrait and keeps custom builds
   }
 });
 
+test('workshop projects sockets, previews without saving and restores the equipped optic', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.setViewportSize({ width: 1440, height: 850 });
+  await page.goto('/fps/#armory/m4a1');
+  const stage = page.locator('#kitStage');
+  const optics = page.locator('[data-mod="1"]');
+  const vmx = page.locator('[data-sight="129"]');
+  const scope = page.locator('[data-sight="65"]');
+  const back = page.locator('[data-back]');
+  const apply = page.locator('[data-apply]');
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('breakwater-settings-v1')!).mods[14]);
+  await expect(stage).toHaveAttribute('data-detail', 'studio');
+  await page.locator('[data-upgrade]').click();
+  await page.locator('[data-fit=rush]').click();
+  const initial = await saved();
+  await expect(page.locator('.weaponPicker')).toBeHidden();
+  await expect(page.locator('.leaders path[d]')).toHaveCount(6);
+  const pin = page.locator('[data-pin="1"] path');
+  const anchor = await pin.getAttribute('d');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect.poll(() => pin.getAttribute('d')).not.toEqual(anchor);
+  await optics.click();
+  await expect(page.locator('.sightRail canvas')).toHaveCount(4);
+  await expect(vmx).toHaveAttribute('aria-pressed', 'true');
+  await scope.hover();
+  await expect(page.locator('.compareFit strong')).toContainText('ACOG');
+  await expect(page.locator('.compareFit .loss')).toContainText('−14%');
+  await expect(scope).toHaveAttribute('data-trial', '');
+  await expect(scope).toHaveAttribute('aria-pressed', 'false');
+  expect(await saved()).toBe(initial);
+  await page.keyboard.press('KeyV');
+  await expect(page.locator('[data-pose=aim]')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(optics).toContainText('VMX');
+  await expect(page.locator('[data-pose=aim]')).toHaveAttribute('aria-pressed', 'false');
+  expect(await saved()).toBe(initial);
+  await optics.click();
+  await vmx.focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(scope).toBeFocused();
+  await expect(apply).toBeEnabled();
+  await apply.click();
+  await expect(optics).toContainText('ACOG');
+  expect(await saved()).not.toEqual(initial);
+  await back.click();
+  await expect(page.locator('.pick[data-do=kit0]')).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await expect(optics).toContainText('ACOG');
+  await page.locator('[data-mod="8"]').click();
+  await page.locator('[data-rail="8"] [data-part=empty]').click();
+  await expect(apply).toHaveText('确认拆下');
+  await apply.click();
+  await expect(page.locator('[data-mod="8"]')).toHaveAttribute('aria-pressed', 'false');
+  expect(errors).toEqual([]);
+});
+
 test('VMX remains independent per gun, fits narrow screens and draws a centred red dot', async ({ page }) => {
+  test.setTimeout(90_000);
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/fps/');
   await page.locator('#kitBadge').click();
-  const vmx = page.getByRole('button', { name: 'VMX 无框 1×' });
+  const vmx = page.locator('[data-sight="129"]');
+  const sights = page.locator('[data-mod="1"]');
+  const apply = page.locator('[data-apply]');
   const pick = (id: number) => page.locator('.pick[data-do=kit' + id + ']');
   for (const id of [0, 1, 2, 3, 5, 6, 7, 8, 9, 13, 14, 15, 16, 17, 18, 19, 20]) {
     if (id) await pick(id).click();
     await expect(vmx).toHaveAttribute('aria-pressed', 'false');
+    await sights.click();
+    await expect(page.getByRole('button', { name: 'VMX 无框 1×' })).toBeVisible();
     await vmx.click();
-    await expect(vmx).toHaveAttribute('aria-pressed', 'true');
+    await expect(vmx).toHaveAttribute('aria-pressed', 'false');
     expect(await page.locator('.sightRail button').evaluateAll(buttons =>
       buttons.every(button => button.scrollWidth <= button.clientWidth + 1))).toBe(true);
+    await apply.click();
+    await expect(vmx).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('[data-back]').click();
   }
   await page.setViewportSize({ width: 1280, height: 800 });
   await pick(2).click();
+  await page.locator('[data-upgrade]').click();
   await page.locator('[data-fit=fill]').click();
   await expect(vmx).toHaveAttribute('aria-pressed', 'true');
-  await vmx.click();
+  await sights.click();
+  await page.locator('[data-sight="128"]').click();
+  await apply.click();
   await expect(page.locator('[data-sight="128"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-mod="2"]')).toHaveAttribute('aria-pressed', 'true');
   await page.reload();
@@ -497,6 +584,7 @@ test('briefing draws the complete map before spawning and after switching teams'
 });
 
 test('a slow connection gets one short welcome cue, then silence without a full track download', async ({ page }) => {
+  test.setTimeout(50_000);
   const errors: string[] = [], audio: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('request', req => {
@@ -512,6 +600,7 @@ test('a slow connection gets one short welcome cue, then silence without a full 
         this.connect(meter);
         const data = new Float32Array(meter.fftSize);
         Object.assign(window, {
+          cueElapsed: () => meter.context.currentTime - (args[0] || 0),
           cuePlaying() {
             meter.getFloatTimeDomainData(data);
             return data.some(x => Math.abs(x) > .0002);
@@ -529,7 +618,12 @@ test('a slow connection gets one short welcome cue, then silence without a full 
   await page.locator('#formats button').nth(2).click();
   await expect(music).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(signal).toBe(true);
-  await expect(music).toHaveAttribute('aria-pressed', 'false', { timeout: 15000 });
+  // Headless audio may advance slower than wall time on a busy host.
+  // The source must still play exactly ten seconds on its audio clock.
+  const elapsed = () => page.evaluate(() => (window as typeof window & { cueElapsed: () => number }).cueElapsed());
+  await expect.poll(elapsed, { timeout: 30000 }).toBeGreaterThanOrEqual(10);
+  await expect(music).toHaveAttribute('aria-pressed', 'false');
+  expect(await elapsed()).toBeLessThan(15);
   await expect.poll(signal).toBe(false);
   await page.locator('#formats button').first().click();
   await expect(music).toHaveAttribute('aria-pressed', 'false');
@@ -815,6 +909,7 @@ test('a slow armory shows the selected gun while the core loads and defers WebGL
     await expect(pending.locator('img')).toHaveAttribute('src', /preview14\.webp/);
     await expect.poll(() => blocked.map(r => new URL(r.request().url()).pathname.split('/').pop())).toEqual(['three.core.js']);
     await page.locator('.pick[data-do=kit19]').click();
+    await page.locator('[data-upgrade]').click();
     await page.locator('[data-fit=steady]').click();
     await expect(pending.locator('img')).toHaveAttribute('src', /preview19\.webp/);
     await expect(pending.locator('img')).toBeVisible();
@@ -834,6 +929,7 @@ test('a slow armory shows the selected gun while the core loads and defers WebGL
     await expect(page.locator('[data-pose=aim]')).toBeEnabled();
     expect(requests).not.toContain('portrait14.bin');
     expect(await saved()).toBe(choice);
+    await page.locator('[data-back]').click();
     await enterFromPreview(page, requests, () => page.locator('.dispatch [data-do=play]').click());
     expect(errors).toEqual([]);
   } finally {

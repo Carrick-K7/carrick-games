@@ -167,7 +167,7 @@ export function cafeArt(k:Kit,rear=true,section=false,lot?: number) {
   k.box(-.824,.252,-1.45,4.19,.072,.474,walnut)
   k.add('round',-.916,.476,-.88,3.78,.526,.531,jade)
   k.add('round',-.916,.743,-.88,3.901,.051,.613,walnut)
-  k.add('round',-.916,.794,-.88,3.943,.052,.637,0xffe0b4)
+  k.add('round',-.916,.794,-.88,3.943,.052,.637,0xffe0b4,lot === 19 ? [53, .42] : 0)
   for(let i=0;i<39;i++) {
     const x=-2.732+i*.095
     k.add('round',x,.487,-.606,.047,.379,.031,i%3?0x327e70:0x418775)

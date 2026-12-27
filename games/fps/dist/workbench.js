@@ -1,6 +1,6 @@
-import {hasOptic,loadPlan} from './handling.js?v=2.16.4'
-import {sockets,fullMask,customize,installed,opticChoices,sightCode,withSight,variantsFor,pickAttachment,aimRate} from './attachments.js?v=2.16.4'
-import {kits} from './world.js?v=2.16.4'
+import {hasOptic,loadPlan} from './handling.js?v=2.17.0'
+import {sockets,fullMask,customize,installed,opticChoices,sightCode,withSight,variantsFor,pickAttachment,aimRate} from './attachments.js?v=2.17.0'
+import {kits} from './world.js?v=2.17.0'
 
 // Small engraved side profiles for each slot. The stage uses the actual meshes.
 const outlines=[
@@ -97,12 +97,17 @@ function rail(id,p){
  return '<div class="partRail'+(isSight?' sightRail':'')+'" role="group" aria-label="'+p.slot+'选项" id="parts-'+p.bit+'" data-rail="'+p.bit+'"'+(isSight?'':' hidden')+'>'+
   (isSight?'':choice(id,empty,false))+items.map(item=>choice(id,item,isSight)).join('')+'</div>'
 }
-export function workbench(id){
+export function workbench(id,studio=false){
  const slots=sockets[id]
  if(!slots)return ''
- return '<section class="bench" aria-label="改装配件"><div class="benchHead"><b></b><output aria-live="polite"></output>'+
+ const tools=studio?'<div class="studioTop"><button data-back><span>‹</span> <em>武器库</em> <kbd>ESC</kbd></button>'+
+  '<h2>'+kits[id].name+'</h2><span class="sectionName"></span></div>'+
+  '<svg class="leaders" aria-hidden="true">'+slots.map(p=>'<g data-pin="'+p.bit+'"><path/><circle r="3.5"/></g>').join('')+'</svg>'+
+  '<section class="compareFit" aria-live="polite"><div class="decision"><span></span><strong></strong></div><p></p><dl></dl></section>'+
+  '<div class="studioFoot"><button data-reset>复位 <kbd>R</kbd></button><span>拖动旋转　滚轮缩放</span><button data-apply>确认装配</button></div>':''
+ return '<section class="bench" aria-label="改装配件">'+tools+'<div class="benchHead"><b></b><output aria-live="polite"></output>'+
  '<div class="builds" role="group" aria-label="快捷方案"><button data-fit="rush">突击</button><button data-fit="steady">稳射</button>'+
- '<button data-fit="fill" title="按当前配置装满空槽">全部装配</button><button data-fit="clear" title="恢复出厂配置">复原</button></div></div>'+
+ '<button data-fit="fill" title="按当前配置装满空槽">全部装配</button><button data-fit="clear" title="恢复出厂配置">复原</button></div>'+(studio?'<button data-upgrade>改装武器 <span>↗</span></button>':'')+'</div>'+
  '<div class="slotBar" role="group" aria-label="配件槽">'+card(slots[0],0)+'<div class="sockets">'+slots.slice(1).map((p,i)=>card(p,i+1)).join('')+'</div></div>'+
  slots.map(p=>rail(id,p)).join('')+'</section>'
 }
@@ -121,7 +126,7 @@ function preset(id,rush){
 const mechanism=(id,g)=>['弧形弹匣',g.mag===71?'弹鼓':'弧形弹匣','栓动 · 弹匣','C96 · 桥夹','',
  hasOptic(g)?'顶部逐发':'桥夹 / 逐发','漏夹','弹链','直弹匣','握把弹匣',null,null,null,
  '弧形弹匣','弧形弹匣','后置弹匣','弧形弹匣','顶部弹匣','弧形弹匣','后置弹匣','弹链'][id]
-export function bindBench(parent,id,mask,other,apply){
+export function bindBench(parent,id,mask,other,apply,viewer){
  const bench=parent.querySelector('.bench')
  if(!bench)return
  const find=selector=>[...bench.querySelectorAll(selector)]
@@ -130,7 +135,7 @@ export function bindBench(parent,id,mask,other,apply){
  const rush=preset(id,true),steady=preset(id,false)
  const layout=kind=>kind==='fill'?withSight(id,mask|fullMask(id),mask&1?sightCode(mask):1):kind==='rush'?rush:kind==='steady'?steady:0
  const load=parent.querySelector('[data-pose="load"]')
- let active=1,details,compact
+ let active=viewer?0:1,details,compact
  function summary(part){
   const text=part?part.name+'　'+part.effect:details
   readout.textContent=text;readout.title=text
@@ -155,6 +160,7 @@ export function bindBench(parent,id,mask,other,apply){
    const part=bit===1?sights.find(p=>p.code===sightCode(mask)):equipped.find(p=>p.bit===bit)
    const short=slotLabel[part?.key]||part?.short?.split(' ')[0]||'原装'
    card.setAttribute('aria-pressed',!!(mask&bit))
+   card.dataset.piece=part?.key||''
    card.setAttribute('aria-label',defaultPart.slot+' · '+short)
    card.querySelector('strong').textContent=short
    card.querySelector('path').setAttribute('d',variants[part?.key||defaultPart.key]||outlines[i])
@@ -183,12 +189,22 @@ export function bindBench(parent,id,mask,other,apply){
   if(value===mask)return
   mask=value;refresh();apply(mask)
  }
- for(const card of cards)card.addEventListener('click',()=>{select(+card.dataset.mod);summary()})
+ const studio=viewer&&workshop(parent,id,viewer,select,commit,()=>mask)
+ for(const card of cards)card.addEventListener('click',()=>{
+  if(studio)studio.show(+card.dataset.mod)
+  else{select(+card.dataset.mod);summary()}
+ })
  for(const rail of rails){
   const bit=+rail.dataset.rail
   const options=bit===1?sights:[empty,...variantsFor(id,bit)]
   for(const [index,b] of [...rail.children].entries()){
    const part=options[index]
+   if(studio){
+    b.dataset.piece=part.key
+    const trial=()=>studio.tryPart(b,part,bit===1?withSight(id,mask,part.code):pickAttachment(id,mask,bit,part===empty?null:part.key))
+    studio.bindChoice(b,trial)
+    continue
+   }
    for(const ev of ['focus','pointerenter'])b.addEventListener(ev,()=>summary(part))
    for(const ev of ['blur','pointerleave'])b.addEventListener(ev,()=>summary())
    b.addEventListener('click',()=>{
@@ -198,13 +214,19 @@ export function bindBench(parent,id,mask,other,apply){
    })
   }
  }
- for(const b of builds)b.addEventListener('click',()=>commit(layout(b.dataset.fit)))
+ for(const b of builds)b.addEventListener('click',()=>{commit(layout(b.dataset.fit));studio?.ready()})
  bench.addEventListener('keydown',e=>{
   if(e.code==='Space'&&e.target.closest('button'))e.stopPropagation()
   if(!e.key.startsWith('Arrow'))return
   const b=e.target.closest('button')
-  if(!b||b.dataset.fit)return
+  if(!b||!b.closest('.partRail,.slotBar'))return
   e.preventDefault();e.stopPropagation()
+  if(studio){
+   const group=cards.includes(b)?cards:[...b.parentElement.children]
+   const step=['ArrowUp','ArrowLeft'].includes(e.key)?-1:1
+   group[(group.indexOf(b)+group.length+step)%group.length].focus()
+   return
+  }
   const slot=cards.find(c=>+c.dataset.mod===active)
   const row=rails.find(r=>+r.dataset.rail===active)
   if(e.key==='ArrowDown')row.querySelector('[aria-pressed=true]')?.focus()
@@ -217,4 +239,100 @@ export function bindBench(parent,id,mask,other,apply){
   }
  })
  select(active);refresh()
+ return studio
+}
+
+// A trial is local to the currently displayed weapon. Only confirm writes
+// through the existing loadout path. The in-round editor remains immediate.
+function workshop(page,id,viewer,select,commit,saved){
+ const get=s=>page.querySelector(s),back=get('[data-back]'),confirm=get('[data-apply]')
+ const rail=bit=>get('[data-rail="'+bit+'"]')
+ const focus=b=>b?.focus({preventScroll:true})
+ const info=get('.compareFit'),upgrade=get('[data-upgrade]')
+ let socket=0,trial=saved(),item=null,open=false,hover=0
+ const choices=new Map(),base=kits[id]
+ const compare=g=>[g.mag,+loadPlan(id,g).span.toFixed(2),Math.round((g.kick/base.kick-1)*100),Math.round((aimRate(g)/aimRate(base)-1)*100)]
+ function bindChoice(b,preview){
+  choices.set(b,preview)
+  // Ignore flyovers on the way to another choice or the confirm control.
+  // Keyboard, clicks and touch do not wait for the hover delay.
+  b.addEventListener('pointerenter',e=>{
+   if(e.pointerType!=='mouse')return
+   clearTimeout(hover);hover=setTimeout(preview,85)
+  })
+  b.addEventListener('pointerleave',()=>clearTimeout(hover))
+  for(const event of ['focus','click'])b.addEventListener(event,()=>{clearTimeout(hover);preview()})
+  b.addEventListener('keydown',e=>{
+   if(e.key==='Enter'){
+    e.preventDefault()
+    if(!e.repeat)confirm.click()
+   }
+  })
+ }
+ function tryPart(b,part,value){
+  if(!socket||b.parentElement!==rail(socket)||item===b)return
+  item=b;trial=value
+  for(const el of b.parentElement.children)el.toggleAttribute('data-trial',el===b)
+  const same=value===saved()
+  info.querySelector('span').textContent=same?'当前装配':'试装中'
+  info.querySelector('strong').textContent=part.name
+  info.querySelector('p').textContent=part.effect
+  const before=compare(customize(id,saved())),after=compare(customize(id,value))
+  const metric=(i,v)=>i>1?signed(v)+'%':i?v.toFixed(2)+' 秒':v+' 发'
+  info.querySelector('dl').innerHTML=['弹量','换弹','后坐','瞄速'].map((name,i)=>{
+   const v=after[i],old=before[i],up=(v>old)===(i===0||i===3)
+   return '<div><dt>'+name+'</dt><dd>'+metric(i,old)+(v===old?'':' <em class="'+(up?'gain':'loss')+'">→ '+metric(i,v)+'</em>')+'</dd></div>'
+  }).join('')
+  confirm.disabled=same
+  confirm.setAttribute('aria-description',part.name)
+  confirm.textContent=same?'已装配':part===empty?'确认拆下':'确认装配'
+  viewer()?.fit(trial)
+ }
+ function ready(){
+  const v=viewer()
+  if(!v)return
+  if(open)v.fit(socket?trial:saved())
+  v.workshop(open,socket)
+ }
+ function show(bit){
+  const previous=socket
+  clearTimeout(hover)
+  open=true;socket=bit;item=null;trial=saved()
+  for(const b of page.querySelectorAll('[data-trial]'))b.removeAttribute('data-trial')
+  page.dataset.studio=bit?'parts':'overview'
+  page.scrollTop=0
+  select(bit)
+  back.querySelector('em').textContent=bit?'改装总览':'武器库'
+  get('.sectionName').textContent=bit?sockets[id].find(p=>p.bit===bit).slot:'武器改装'
+  if(bit){
+   const current=rail(bit).querySelector('[aria-pressed=true]')
+   choices.get(current)()
+   focus(current)
+   current.scrollIntoView({block:'nearest',inline:'nearest'})
+  }else focus(previous?get('[data-mod="'+previous+'"]'):back)
+  ready()
+ }
+ function dispose(){
+  clearTimeout(hover)
+  open=false;socket=0;item=null
+  delete page.dataset.studio
+ }
+ function leave(){
+  if(!open)return false
+  if(socket)show(0)
+  else{
+   dispose();ready();focus(upgrade)
+  }
+  return true
+ }
+ upgrade.onclick=()=>show(0)
+ back.onclick=leave
+ confirm.onclick=()=>{
+  if(socket&&trial!==saved()){
+   commit(trial)
+   show(0)
+  }
+ }
+ get('[data-reset]').onclick=()=>viewer()?.reset()
+ return {show,tryPart,ready,dispose,bindChoice,back:leave,get open(){return open}}
 }

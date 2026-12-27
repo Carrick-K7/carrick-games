@@ -3,18 +3,18 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {createCanvas} from '@napi-rs/canvas'
 import * as T from '../dist/vendor/three.module.js'
-import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.16.4'
-import {rigs} from '../dist/rigs.js?v=2.16.4'
-import {aimRate,pickAttachment,variantsFor,validMask,sockets,fullMask,customize,readMods,installed,dispersion,support,opticChoices,withSight,sightCode} from '../dist/attachments.js?v=2.16.4'
-import {fitModel,paintGlass} from '../dist/mounts.js?v=2.16.4'
-import {unpack} from '../dist/collection.js?v=2.16.4'
-import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.16.4'
-import {flourish} from '../dist/blade-art.js?v=2.16.4'
-import {Round} from '../dist/sim.js?v=2.16.4'
-import {Tape} from '../dist/tape.js?v=2.16.4'
-import {drawSight} from '../dist/hud.js?v=2.16.4'
-import {knifeTime,secondaries} from '../dist/loadout.js?v=2.16.4'
-import {profile,readProfile} from '../dist/profile.js?v=2.16.4'
+import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.17.0'
+import {rigs} from '../dist/rigs.js?v=2.17.0'
+import {aimRate,pickAttachment,variantsFor,validMask,sockets,fullMask,customize,readMods,installed,dispersion,support,opticChoices,withSight,sightCode} from '../dist/attachments.js?v=2.17.0'
+import {fitModel,paintGlass,socketPoint} from '../dist/mounts.js?v=2.17.0'
+import {unpack} from '../dist/collection.js?v=2.17.0'
+import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.17.0'
+import {flourish} from '../dist/blade-art.js?v=2.17.0'
+import {Round} from '../dist/sim.js?v=2.17.0'
+import {Tape} from '../dist/tape.js?v=2.17.0'
+import {drawSight} from '../dist/hud.js?v=2.17.0'
+import {knifeTime,secondaries} from '../dist/loadout.js?v=2.17.0'
+import {profile,readProfile} from '../dist/profile.js?v=2.17.0'
 
 const m={assets:{}}
 const camera=new T.PerspectiveCamera(59,1.5,.015,4)
@@ -67,6 +67,21 @@ for(const id of galleryItems){
  assert.equal(r.supply[r.mag],r.gun.mag)
  assert.equal(r.reserve[r.mag],r.gun.mag*5-1)
  for(const level of [1,2]){
+  // Both bare and mounted workshop anchors follow the recentered display
+  // model, even for native moving magazines and folding supports.
+  const display=viewmodel(id,m,true,level,0)
+  for(const bits of [0,mask,withSight(id,mask,129)]){
+   fitModel(display,m,bits)
+   display.position.set(0,0,0);display.updateMatrixWorld(true)
+   for(const {bit} of parts){
+    const anchor=socketPoint(display,bit)
+    assert(anchor.length()<1.3,'Invalid workshop anchor '+id+'/'+bit)
+    const offset=new T.Vector3(.04,-.12,.27)
+    display.position.copy(offset);display.updateMatrixWorld(true)
+    assert(socketPoint(display,bit).distanceTo(anchor.add(offset))<1e-6)
+    display.position.set(0,0,0);display.updateMatrixWorld(true)
+   }
+  }
   const model=viewmodel(id,m,false,level,mask),d=model.userData
   assert.equal(d.level,level)
   if(id===13){
