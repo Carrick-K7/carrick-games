@@ -3,7 +3,7 @@ import { VILLA_POND } from './villaEstateLayout.js';
 import { VILLA_STREAM, villaStreamSectionAt } from './villaStream.js';
 import { CAST_SECONDS, type VillaLeisureState } from './villaLeisure.js';
 import { LeisureCraft, ease, mix, speckledFish, turn } from './villaLeisureCraft.js';
-import { corkGrip, windingHand } from './villaAnglingHands.js';
+import { teaGrip } from './villaTeaGrip.js';
 
 const tip = new THREE.Vector3(0, -.015, -1.372);
 function tackle(host: THREE.Group, stock: THREE.MeshStandardMaterial) {
@@ -26,14 +26,26 @@ function tackle(host: THREE.Group, stock: THREE.MeshStandardMaterial) {
   }
   rod.rod([0, -.085, -.079], [0, -.023, -.29], .0017, 0xe3dec0);
   const pole = rod.finish();
-  pole.add(corkGrip(pole));
+  // Keep the visitor's knitted cuff. Re-seat each finger around the 23 mm
+  // cork instead of scaling down the hand and shortening the arm as well.
+  const grip = teaGrip();
+  grip.name = 'leisure-rod-grip';
+  const skin = grip.geometry.getAttribute('position');
+  for (let i = 0; i < skin.count; i++) {
+    const x = skin.getX(i), y = skin.getY(i), z = skin.getZ(i);
+    const r = Math.max(.001, Math.hypot(x, z));
+    const at = Math.max(.0243, r - .016 * ease((.138 - r) / .075));
+    skin.setXYZ(i, x * at / r, y, z * at / r);
+  }
+  grip.geometry.computeVertexNormals();
+  grip.position.z = .105;
+  grip.rotation.set(-Math.PI / 2, 0, -.84, 'ZXY');
+  pole.add(grip);
   const crank = new LeisureCraft(pole, 'leisure-fly-reel', stock);
   crank.rod([0, 0, 0], [.016, .034, .016], .006, gold);
   crank.rod([.012, .034, .016], [.037, .034, .016], .009, graphite);
   const handle = crank.finish();
-  handle.position.set(-.032, -.085, -.024);
-  handle.scale.x=-1;
-  const wind=windingHand(pole,handle);
+  handle.position.set(.032, -.085, -.024);
   const float = new LeisureCraft(host, 'leisure-float', stock);
   float.turned([0, 0, 0], [[0, -.066], [.012, -.059], [.035, -.024], [.034, .015], [.018, .047], [0, .055]],
     0xec6339, 0xffad38, 16);
@@ -43,7 +55,7 @@ function tackle(host: THREE.Group, stock: THREE.MeshStandardMaterial) {
   float.rod([0, .126, 0], [0, .174, 0], .011, 0xff4528, .009);
   const fish = new LeisureCraft(host, 'leisure-river-fish', stock.clone());
   speckledFish(fish);
-  return { pole, handle, wind, bobber: float.finish(), catchFish: fish.finish(), scales: fish.stock };
+  return { pole, handle, bobber: float.finish(), catchFish: fish.finish(), scales: fish.stock };
 }
 
 function line(host: THREE.Group) {
@@ -81,7 +93,7 @@ function line(host: THREE.Group) {
 }
 
 export function fishingModel(host: THREE.Group, stock: THREE.MeshStandardMaterial) {
-  const { pole, handle, wind, bobber, catchFish, scales } = tackle(host, stock);
+  const { pole, handle, bobber, catchFish, scales } = tackle(host, stock);
   const trace = line(host);
   const ring = new THREE.Mesh(new THREE.RingGeometry(.972, 1, 42),
     new THREE.MeshBasicMaterial({ color: 0xfff5d4, transparent: true, depthWrite: false }));
@@ -107,7 +119,6 @@ export function fishingModel(host: THREE.Group, stock: THREE.MeshStandardMateria
     pole.position.set(.22, 1.071, -.574);
     pole.rotation.set(.292 + .46 * arc - .14 * t + .18 * lift + hook * .203, -.064 * s.aim + .015, 0, 'YXZ');
     handle.rotation.x = s.reeled * turn * 4;
-    wind(phase==='reel'?ease(age/.18):phase==='caught'?1-ease(age/.52):0);
     const dip = bite ? -.094 + .038 * Math.sin(clock * 19) : .009 * Math.sin(clock * 4);
     const flutter = Math.sin(clock * 12);
     bobber.position.set(mix(mix(.055, x, t), .018, back), mix(mix(.64, wet + dip, t) + .826 * arc + .065 * hook,

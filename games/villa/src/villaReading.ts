@@ -18,7 +18,7 @@ export class VillaReading {
   get visible(){ return !!this.dialog; }
   close(){this.dismiss?.();}
 
-  open(host:HTMLElement,zh:boolean,done:(native:boolean)=>void,print?:string,carrying=false) {
+  open(host:HTMLElement,zh:boolean,done:(native:boolean)=>void) {
     if(this.visible) return false;
     const doc=host.ownerDocument;
     const root=doc.createElement('dialog');
@@ -32,7 +32,7 @@ export class VillaReading {
     add('style',root,`
       .villa-essays{box-sizing:border-box;width:min(32rem,calc(100vw - 2.8rem));padding:0;border:0;
         max-height:84dvh;background:transparent;overflow:visible;color:#392e25;isolation:isolate;
-        --grasp:clamp(74px,min(21vh,19vw),232px);font:400 1rem/1.65 ${UI_FONT}}
+        font:400 1rem/1.65 ${UI_FONT}}
       .villa-essays::backdrop{background:#1e161359;backdrop-filter:blur(3px)}
       .villa-essays .villa-leaf{box-sizing:border-box;position:relative;max-height:84dvh;overflow:auto;
         scrollbar-width:thin;overscroll-behavior:contain;border:1px solid #ad8960;
@@ -43,12 +43,6 @@ export class VillaReading {
       .villa-essays .villa-leaf:before{content:"";position:absolute;top:0;left:12%;width:.84rem;height:1.6rem;
         background:linear-gradient(90deg,#88422b,#b6603e 54%,#864228);
         clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%)}
-      .villa-essays img{position:absolute;pointer-events:none;user-select:none;display:block;
-        width:calc(2 * var(--grasp));height:auto;bottom:calc(-2.036 * var(--grasp));z-index:2;
-        mask-image:linear-gradient(#000 80%,transparent);
-        filter:drop-shadow(1px 3px 3px #50240940)}
-      .villa-essays img[data-side="left"]{left:calc(-1.75 * var(--grasp));scale:-1 1}
-      .villa-essays img[data-side="right"]{right:calc(-1.75 * var(--grasp))}
       .villa-essays .leaf-fold{position:absolute;top:0;bottom:0;right:0;width:27%;pointer-events:none;
         opacity:0;border-radius:0 13px 12px 0;
         background:linear-gradient(90deg,#78583700,#805d3b45 39%,#f2dcb4 42%,#fff0d5 58%,#f5e0be)}
@@ -62,9 +56,9 @@ export class VillaReading {
         padding:.35rem .15rem;cursor:pointer;font:500 .96rem ${UI_FONT}}
       .villa-essays button:disabled{opacity:.45;cursor:default}
       .villa-essays button:focus-visible{outline:2px solid #78532a;outline-offset:1px}
-      @media(max-width:520px){.villa-essays{--grasp:72px}.villa-essays .villa-leaf:before{height:1rem}
+      @media(max-width:520px){.villa-essays .villa-leaf:before{height:1rem}
         .villa-essays p{font-size:1.02rem;line-height:1.82}.villa-essays button{font-size:.87rem}}
-      @media(max-height:480px){.villa-essays{--grasp:64px;max-height:88dvh}
+      @media(max-height:480px){.villa-essays{max-height:88dvh}
         .villa-essays .villa-leaf{padding:10px 24px;max-height:88dvh}
         .villa-essays .villa-leaf:before{display:none}.villa-essays h2{margin:.3rem 0}
         .villa-essays p{font-size:1rem;line-height:1.65;min-height:0;margin-bottom:.35em}}
@@ -82,13 +76,6 @@ export class VillaReading {
     const prev=add('button',nav,zh?'‹ 上一页':'‹ Back'),folio=add('span',nav),next=add('button',nav,zh?'下一页 ›':'Next ›');
     const edge=add('div');
     edge.className='leaf-fold';edge.setAttribute('aria-hidden','true');
-    const thumb=(side:string)=>{
-      if(!print)return;
-      const image=add('img');
-      image.alt='';image.draggable=false;image.dataset.side=side;image.src=print;
-      return image;
-    };
-    const left=thumb('left'),right=carrying?undefined:thumb('right');
     let page=0;
     try {
       const saved=Number(window.localStorage.getItem(BOOKMARK));
@@ -99,11 +86,11 @@ export class VillaReading {
       page=Math.min(villaEssays.length-1,Math.max(0,page+delta));
       title.textContent=villaEssays[page][zh?0:1]; body.textContent=villaEssays[page][zh?2:3];
       prev.disabled=page===0; next.disabled=page===villaEssays.length-1;
-      folio.textContent=String(page+1).padStart(2,'0')+' / 06';leaf.scrollTop=0;
+      folio.textContent=String(page+1).padStart(2,'0')+' / '+String(villaEssays.length).padStart(2,'0');leaf.scrollTop=0;
       const win=doc.defaultView;
       if(page!==before && win && !win.matchMedia?.('(prefers-reduced-motion: reduce)').matches && edge.animate){
         const forward=page>before;
-        for(const part of [left,right,article,edge])part?.getAnimations().forEach(a=>a.cancel());
+        for(const part of [article,edge])part.getAnimations().forEach(a=>a.cancel());
         edge.style.scale=forward?'1':'-1';
         edge.style.left=forward?'auto':'0';
         const time={duration:340,easing:'cubic-bezier(.28,.61,.34,1)'};
@@ -111,8 +98,6 @@ export class VillaReading {
           {opacity:0,transform:'translateX(-240%)'}],time);
         article.animate([{opacity:.16,transform:'translateX('+(forward?9:-9)+'px)'},
           {opacity:1,transform:'none'}],time);
-        (forward?right??left:left)?.animate([{transform:'none'},
-          {transform:'translate(-7%, -7%) rotate(-4deg)',offset:.32},{transform:'none'}],time);
       }
       if(delta)try{window.localStorage.setItem(BOOKMARK,String(page));}catch{ /* No bookmark. */ }
     };

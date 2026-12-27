@@ -127,7 +127,7 @@ export function motorcycleFork(fork:THREE.Group,m:MotorcycleFinish) {
   const brakes=new VillaModelBuilder(fork,'820RR/brake-lever');
   for(const side of [-1,1]) {
     const hand=side<0?brakes:new VillaModelBuilder(fork,'820RR/clutch');
-    hand.root.position.set(side*.154,.581,-.258);
+    hand.root.position.set(side*.154,.581,-.231);
     hand.geometry(bentRail([[0,0,0],[side*.051,.006,.035],[side*.117,.006,.012],[side*.179,-.009,-.015]],.006,7),m.nickel);
     hand.cylinder(0,.004,0,.009,.009,.019,m.carbon);
     hand.finish();
