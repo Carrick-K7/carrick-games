@@ -1,38 +1,35 @@
-import { villaRegression } from './villaBrowserCases';
 import { expect, test, type Page } from '@playwright/test';
-import { gameModuleUrl } from '../../../tests/support/releases';
-import { openVillaFixturePage } from './villaBrowserHost';
 import { VILLA_CAR } from '../src/villaActivities';
+
+/** Read the cold-start state before a household control can move or reset a car. */
+export async function initialParking(page: Page) {
+  const canvas = page.locator('canvas[data-villa-park]');
+  const initial = JSON.parse((await canvas.getAttribute('data-villa-park'))!);
+  expect(initial.map((v: any) => v.id)).toEqual(['car', 'pickup', 'suv', 'roadster', 'cabriolet']);
+  expect(initial.every((v: any) => v.parked && v.canPark && !v.active)).toBe(true);
+  expect(await page.evaluate(() => (window as any).__villaSmart.g.state.park.car.active)).toBe(false);
+  return { cars: initial, position: await canvas.getAttribute('data-villa-position') };
+}
 
 /** One-key parking through the real game loop: no scene stubbing, the shipped
  *  autopilot drives the shipped car along the shipped roads. */
-async function fixture(page: Page) {
-  await openVillaFixturePage(page);
-  const url = gameModuleUrl('villa');
-  await page.evaluate(async url => {
-    const { VillaGame } = await import(url);
-    const canvas = document.createElement('canvas'); document.body.append(canvas);
-    const game = new VillaGame({ canvas, logicalWidth: 1120, logicalHeight: 700, isDarkTheme: () => false, isZhLang: () => false,
-      isPixelMode: () => false, getRecord: () => null, reportScore: () => {}, requestShellRender: () => {} }) as any;
-    game.prepare(); game.start(); cancelAnimationFrame(game.animationId);
-    (window as any).__villaPark = { game, canvas };
-  }, url);
-}
-
-villaRegression('one-key parking returns the sedan from the estate and scenic oval and refuses its own bay', async ({ page }) => {
-  test.setTimeout(300_000);
+export async function checkParking(page: Page, cold: Awaited<ReturnType<typeof initialParking>>) {
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   const canvas = page.locator('canvas[data-villa-park]');
   await test.step('one-key parking refuses a car that is already home and offers the ones outside', async () => {
-    // The original startup snapshot and its deadline belong here, before the route fixture moves anything.
-    await fixture(page);
-    const initial = JSON.parse((await canvas.getAttribute('data-villa-park'))!);
-    expect(initial.map((v: any) => v.id)).toEqual(['car', 'pickup', 'suv', 'roadster', 'cabriolet']);
-    expect(initial.every((v: any) => v.parked && v.canPark && !v.active)).toBe(true);
-    expect(await page.evaluate(() => (window as any).__villaPark.game.state.park.car.active)).toBe(false);
+    // The settings persistence check has just restarted the game. Restore the
+    // parking viewport and compare the fresh run with the original cold world.
+    await page.setViewportSize({width:1120, height:700});
+    const state = await page.evaluate(() => {
+      const f = (window as any).__villaSmart, g = f.g;
+      f.resize();
+      return { width:g.width, height:g.height, running:g.running, keys:g.keys.size, seat:g.state.seated, panel:g.terminal.visible };
+    });
+    expect(state).toEqual({width:1120, height:700, running:true, keys:0, seat:null, panel:false});
+    expect(await initialParking(page)).toEqual(cold);
     await page.keyboard.press('v');
     await expect(canvas).toHaveAttribute('data-villa-use-feedback', 'No car nearby that can park itself.');
-    expect(JSON.parse((await canvas.getAttribute('data-villa-park'))!)).toEqual(initial);
+    expect(JSON.parse((await canvas.getAttribute('data-villa-park'))!)).toEqual(cold.cars);
   }, { timeout: 120_000 });
 
   for (const { name, pose } of [
@@ -44,7 +41,7 @@ villaRegression('one-key parking returns the sedan from the estate and scenic ov
   ]) {
     await test.step('park from the ' + name, async () => {
       const before = await page.evaluate(pose => {
-        const { game, canvas } = (window as any).__villaPark;
+        const game = (window as any).__villaSmart.g, canvas = game.canvas;
         Object.assign(game.state.driving, pose, { speed: 0, steering: 0 });
         game.publishState();
         return JSON.parse(canvas.dataset.villaPark);
@@ -52,7 +49,7 @@ villaRegression('one-key parking returns the sedan from the estate and scenic ov
       expect(before.filter((v: any) => v.canPark && !v.parked).map((v: any) => v.id)).toEqual(['car']);
       await page.keyboard.press('v');
       const result = await page.evaluate(() => {
-        const { game, canvas } = (window as any).__villaPark;
+        const game = (window as any).__villaSmart.g, canvas = game.canvas;
         const engaged = game.state.park.car.active;
         for (let i = 0; i < 60 * 300 && game.state.park.car.active; i++) game.update(1 / 60);
         const { x, z, collisions } = game.state.driving;
@@ -68,16 +65,16 @@ villaRegression('one-key parking returns the sedan from the estate and scenic ov
   // The on-foot selector omits all parked cars. From inside this very sedan, V
   // targets it explicitly: require the actual own-bay refusal, not an unhandled key.
   await page.evaluate(door => {
-    const { game } = (window as any).__villaPark;
+    const game = (window as any).__villaSmart.g;
     game.position = { ...door }; game.eyeY = door.y; game.yaw = Math.PI / 2; game.pitch = -.12;
     game.update(.05);
   }, VILLA_CAR.exit);
   await expect(canvas).toHaveAttribute('data-villa-target', 'car');
   await page.keyboard.press('e');
-  await page.evaluate(() => { const { game } = (window as any).__villaPark; for (let i = 0; i < 40; i++) game.update(.05); });
+  await page.evaluate(() => { const game = (window as any).__villaSmart.g; for (let i = 0; i < 40; i++) game.update(.05); });
   await expect(canvas).toHaveAttribute('data-villa-seat', 'car');
   await page.keyboard.press('v');
   await expect(canvas).toHaveAttribute('data-villa-use-feedback', 'That car is already in its own bay.');
   expect(JSON.parse((await canvas.getAttribute('data-villa-park'))!)).toEqual(after);
   expect(errors).toEqual([]);
-});
+}

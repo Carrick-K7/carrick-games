@@ -270,6 +270,15 @@ try {
   console.log('PASS manual reload and FPS arithmetic with a synthetic 60 Hz clock')
   await btn('files')
   await enterCity('demo')
+  for (let i = 0; i < 2; i++) {
+    await btn('explore')
+    await btn('cutSample')
+    await draw()
+    assert.equal(await ev('game.section.lot.id'), 19)
+    assert(await ev('game.display.u.maple.value.isDataTexture && game.section.u.maple.value === game.display.u.maple.value'))
+    await btn('cutBack')
+  }
+  console.log('PASS coffee shop reuses the display wood texture when reopening the cutaway')
   await btn('board')
   await nav('tab8')
   await nav('shift0')
