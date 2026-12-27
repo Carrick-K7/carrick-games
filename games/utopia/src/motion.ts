@@ -30,6 +30,7 @@ import { pedestrian } from './residents.ts'
 import { fleet } from './fleet.ts'
 import { Kit, sign, labels, ink, cream, paper, glass, gold, iron } from './kit.ts'
 import { signals } from './landscape.ts'
+import { schoolClock } from './civicDetails.ts'
 import { spin } from './architecture.ts'
 import { pi, sin } from './math.ts'
 import { type Car, type Simulation } from './simulation.ts'
@@ -310,7 +311,11 @@ export function move(k: Kit, w: Simulation, cam: PerspectiveCamera, street: Stre
   liftCars(k, w.t, eye.x, eye.z)
   bridgeCars(k, w.t, eye, w.network)
   for (const tr of w.trains) if (visible(tr, 13)) express(k, tr, near(tr, 76))
-  for (const l of w.lots) if (l.kind === 'wheel' && visible({ ...l, y: 8 }, 13)) spin(k, l, w.t)
+  for (const l of w.lots) {
+    if (l.kind === 'wheel' && visible({ ...l, y: 8 }, 13)) spin(k, l, w.t)
+    else if (l.kind === 'school' && l !== moving && near(l, 125) && visible({ ...l, y: 4.6 }, 4))
+      schoolClock(k, l, w.minutes)
+  }
   const current = street?.building ?? w.rooms.watching?.visit?.l
   if (current && dwelling(current)) {
     const j = street?.unit ?? w.rooms.watching?.visit?.unit ?? 0

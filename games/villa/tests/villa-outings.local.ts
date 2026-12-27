@@ -67,12 +67,34 @@ villaRegression('Estate outings · one harvest, two banks, the roof grill, a pic
     await key('e');expect((await status()).phase).toBe('reel');
     for(let n=0;n<3;n++)await tap('primary');await shot('catch',35);
     expect((await status()).basket.fish).toBe(1);
+    // Compare rendered needle axes in the open lids, not just the recipe timer.
+    const dials=()=>page.evaluate(()=>{
+      const scene=(window as any).sight.g.scene.scene;
+      return [1,2,3].map(i=>{
+        const needle=scene.getObjectByName('roof-grill-lid-'+i).getObjectByName('grill-thermometer');
+        const m=needle.matrix.elements;
+        return Math.atan2(-m[4],m[0]);
+      });
+    });
     await choose('grill',0);await shot('grill-ready',30);
+    const cold=await dials();
     await tap('primary');await shot('grill-first',52);
+    const first=await dials();
     await tap('primary');await shot('grill-second',52);
+    const second=await dials();
+    expect(first[0]).toBeLessThan(cold[0]-1);
+    expect(second[0]).toBeLessThan(first[0]-.25);
+    expect(second.slice(1)).toEqual(cold.slice(1));
     await tap('primary');await shot('served');expect((await status()).basket.meals).toBe(1);
     expect((await status()).basket.fish).toBe(0);
-    await tap('leave');await tick(page,30);expect((await status()).lids[0]).toBe(false);
+    await shot('grill-cooling',24);
+    const cooling=await dials();
+    expect(cooling[0]).toBeGreaterThan(second[0]+.5);
+    expect(cooling[0]).toBeLessThan(cold[0]-.5);
+    expect(cooling.slice(1)).toEqual(cold.slice(1));
+    // Local matrices are refreshed by Three during a draw, not by the simulation ticks alone.
+    await tap('leave');await shot('grill-closed',30);expect((await status()).lids[0]).toBe(false);
+    expect(await dials()).toEqual(cold);
     await key('e');expect((await status()).lids[0]).toBe(true);
     await key('f');expect((await status()).kind).toBe('grill');await key('r');expect((await status()).lids[0]).toBe(true);
     await choose('meadow');await shot('picnic',30);

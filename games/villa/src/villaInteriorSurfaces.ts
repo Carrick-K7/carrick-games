@@ -124,7 +124,10 @@ export function bindRoomSurfaces(scene: THREE.Scene, maps: Record<RoomSwatch, TH
         m.map = maps[k];
         bindSurfacePolish(m);
         m.color.set(m.userData.villaInteriorSwatchTint ?? 0xffffff);
-        if (normals) { m.normalMap = normals[k]; m.normalScale.set(ROOM_NORMAL_SCALE[k], ROOM_NORMAL_SCALE[k]); }
+        if (normals) {
+          m.normalMap = normals[k];
+          m.normalScale.setScalar(m.userData.villaInteriorRelief ?? ROOM_NORMAL_SCALE[k]);
+        }
         m.needsUpdate = true;
       }
     }

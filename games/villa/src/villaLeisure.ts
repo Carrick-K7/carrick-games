@@ -112,6 +112,17 @@ export function selectedFood(s: VillaLeisureState, basket: HolidayBasket): Leisu
   return s.food ?? available(s, basket)[0];
 }
 
+/** Unitless heat indicator for the selected burner. Recover from the phase
+ * clock on resume and let the needle fall while plating the cooked portion. */
+export function grillHeat(s?: VillaLeisureState) {
+  if (s?.spot?.kind !== 'grill') return;
+  let level = 0;
+  if (s.phase === 'first') level = .72*Math.min(1,Math.max(0,Math.min(s.age,s.clock-.71)/1.45));
+  if (s.phase === 'second') level = .72+.17*Math.min(1,s.age/GRILL_SECONDS);
+  if (s.phase === 'served') level = .89*Math.exp(-s.age/3);
+  return { id:s.spot.id, level };
+}
+
 /** Plates are stacked as they are cooked. A count without a recipe, as
  * on an earlier save, remains a usable mixed plate on the picnic cloth. */
 export function leisureDish(s: VillaLeisureState, food: LeisureFood): LeisureFood {

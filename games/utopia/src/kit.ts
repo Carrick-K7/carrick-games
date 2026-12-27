@@ -1,6 +1,6 @@
 import { boulder } from './outcrop.ts'
 import * as T from 'three'
-import { shops } from './shops.ts'
+import { shops, towerNames } from './shops.ts'
 import { pi } from './math.ts'
 // One unit is approximately two metres. All solid parts share one material.
 export type FX = number | number[]
@@ -523,6 +523,7 @@ export const labels = [
   '海岸环线',
   '北郊快线',
   '港湾观光线',
+  ...towerNames,
 ]
 export function signs() {
   const c = document.createElement('canvas')

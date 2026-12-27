@@ -161,6 +161,7 @@ describe.each(['car','pickup','suv'] as const)('%s physical driver visibility',i
         expect(actual.length).toBe(expected.length);
         for(let j=0;j<expected.length;j++){
           expect(actual[j].object.id).toBe(expected[j].object.id);
+          expect(actual[j].faceIndex).toBe(expected[j].faceIndex);
           expect(actual[j].distance).toBeCloseTo(expected[j].distance,9);
         }
         nearest.push(...actual.map(h=>h.distance));
