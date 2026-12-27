@@ -36,6 +36,21 @@ function motorRubber(color: THREE.ColorRepresentation, cut: TyreCut) {
   const map = new THREE.DataTexture(data, w, h); map.name = `mould/${cut}`; map.wrapT = THREE.RepeatWrapping;
   map.magFilter = THREE.LinearFilter; map.minFilter = THREE.LinearMipmapLinearFilter; map.generateMipmaps = true; map.needsUpdate = true;
   const material = new THREE.MeshStandardMaterial({ color, map, bumpMap: map, bumpScale: cut === 'utility' ? .0042 : .0024, roughness: .86, vertexColors: true });
+  // The bead rings do not repeat across the tread. Two raised sidewall
+  // ribs and a fine fluted shoulder use the same UV chart as the mould.
+  material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>', `
+      float sidewall=abs(vMapUv.x-.5);
+      float blur=max(.0025,fwidth(sidewall));
+      float groove=1.-smoothstep(.0,blur+.006,min(abs(sidewall-.364),abs(sidewall-.428)));
+      float flute=sin(vMapUv.y*31.4159)*.5+.5;
+      float detail=smoothstep(.366,.39,sidewall)*(1.-smoothstep(.407,.429,sidewall));
+      float grain=detail*flute*(1.-smoothstep(.024,.086,fwidth(vMapUv.y)));
+      outgoingLight*=1.43+groove*.36+grain*.35;
+      #include <opaque_fragment>
+    `);
+  };
+  material.customProgramCacheKey=()=> 'villa-mould-v2';
   material.name = `vulcanised-${cut}`; return material;
 }
 
@@ -103,6 +118,9 @@ function readRoad(road: THREE.Object3D, wholeBatch=false) {
     const p = mesh.geometry.getAttribute('position'), ix = mesh.geometry.index, bins = new Map<number, number[]>();
     for (let i = 0; i < (ix?.count ?? p.count); i += 3) {
       const a = ix?.getX(i) ?? i, b = ix?.getX(i+1) ?? i+1, c = ix?.getX(i+2) ?? i+2;
+      // The approach batch includes the path lights. Never drape the
+      // tyres or undertray over a raised lamp or the top of its post.
+      if (wholeBatch && p.getZ(a) < 20 && Math.max(p.getY(a), p.getY(b), p.getY(c)) > .16) continue;
       const x0 = p.getX(a), x1 = p.getX(b), x2 = p.getX(c), z0 = p.getZ(a), z1 = p.getZ(b), z2 = p.getZ(c);
       const right = Math.floor(Math.max(x0,x1,x2) / cell), top = Math.floor(Math.max(z0,z1,z2) / cell);
       for (let row = Math.floor(Math.min(z0,z1,z2) / cell); row <= top; row++) for (let col = Math.floor(Math.min(x0,x1,x2) / cell); col <= right; col++) {
@@ -231,6 +249,20 @@ export function finishCoachPaint(root: THREE.Object3D, paint: THREE.MeshPhysical
   const peel=new THREE.DataTexture(bytes,size,size);peel.name='coachpaint/clear-lacquer';peel.wrapS=peel.wrapT=THREE.RepeatWrapping;
   peel.generateMipmaps=true;peel.minFilter=THREE.LinearMipmapLinearFilter;peel.magFilter=THREE.LinearFilter;peel.needsUpdate=true;
   paint.clearcoatRoughnessMap=peel; paint.vertexColors=true;
+  // A narrow sky band follows the stamped contours, in world space.
+  // Scale the lobe by the lit substrate so parked cars do not glow at night.
+  paint.customProgramCacheKey=()=> 'villa-coach-pearlescent-1';
+  paint.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>', `
+      vec3 skyRay = inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+      float edge = pow(1. - clamp(dot(normalize(vViewPosition),normal),0.,1.), 3.);
+      float daylight = smoothstep(.002,.105,dot(outgoingLight,vec3(.30,.55,.15)));
+      float ribbon = smoothstep(-.095,.047,skyRay.y) * (1.-smoothstep(.060,.33,skyRay.y));
+      vec3 coatTint=mix(vec3(.42,.48,.57),vec3(.78,.88,.96),clamp(skyRay.y,0.,1.));
+      outgoingLight += daylight * coatTint * (ribbon * (.051 + edge*.093) + edge*.040);
+      #include <opaque_fragment>
+    `);
+  };
   grip.bumpMap = peel;
   root.traverse(o=>{
     if(!(o instanceof THREE.Mesh)||o.material!==paint)return;
@@ -240,7 +272,7 @@ export function finishCoachPaint(root: THREE.Object3D, paint: THREE.MeshPhysical
       uv.setXY(i,(v.x+.53*v.y)/.056,(v.z+.61*v.y)/.056);
       const low=smooth((hub+.34-v.y)/.46), outside=smooth((Math.abs(v.x)-.58)/.24);
       let wake=0; if(low*outside>0) for(const axle of axles) wake=Math.max(wake,Math.exp(-((v.z-axle+.42)**2)/.11));
-      const dust=outside*low*(.34+.51*wake+.10*Math.sin(v.z*13+v.y*17));
+      const dust=outside*low*(.19+.24*wake+.025*Math.sin(v.z*13+v.y*17));
       c.set([1+dust*.18,1+dust*.025,1-dust*.12],i*3);
     }
     o.geometry.setAttribute('color',new THREE.BufferAttribute(c,3));

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { rearValance, sideDuct } from './villaCoachDetails.js';
 import { registerVillaFinish } from './villaCollectionBindings.js';
 import { batchRoadPanels } from './villaRoadPanelsBatch.js';
 import { fitRoadRearDoors } from './villaRoadPanelsDoors.js';
@@ -8,7 +9,7 @@ import { villaRoadDoorHinge } from './villaRoadPanels.js';
 import { VILLA_CAR, type VillaActivityState } from './villaActivities.js';
 import { VillaModelBuilder, villaMaterial } from './villaModel.js';
 import { registerVillaVehicleColliders, type VillaDrivingState } from './villaDriving.js';
-import { coachCanopy, coachCoolingFins, coachFasciaPatch, coachGlass, coachHull, coachHeadlamp, coachLine, coachMix, coachPanel, coachSheet, coachHatch, coachWheels } from './villaCoachwork.js';
+import { coachCanopy, coachCoolingFins, coachGlass, coachHull, coachHeadlamp, coachLine, coachMix, coachPanel, coachSheet, coachHatch, coachWheels } from './villaCoachwork.js';
 import { finishCoachPaint, motorContact } from './villaMotorFinish.js';
 
 import { cupConsole, doorMirror, trimDoor } from './villaVehicleTrim.js';
@@ -44,7 +45,7 @@ export function createVillaVehicle(parent: THREE.Object3D): VillaRoadModel<Villa
     [-2.34, .735, .742], [-2.09, .878, .856], [-1.46, .941, .943], [-.3, .928, .935],
     [.43, .921, .93], [.9, .910, .912], [1.46, .936, .871], [2.09, .855, .721], [2.34, .710, .661],
   ], axles, .355, .383, .249, .045, { style: 'fastback', hoodBase: .9, rearGlass: -1.84, front: .21, rear: .13 });
-  const canopy = coachCanopy(hull, { frontBase: .9, rearBase: -1.84, front: [.17, .750, 1.407], rear: [-.95, .751, 1.40], crown: .060 });
+  const canopy = coachCanopy(hull, { frontBase: .9, rearBase: -1.84, front: [.17, .750, 1.407], rear: [-.95, .751, 1.40], crown: .060, bow: .069 });
   for (const side of [-1, 1]) {
     hull.sides(body, paint, side, .9, 2.34);
     body.box(side * .852, .234, .01, .12, .046, 1.84, dark, .013);
@@ -68,7 +69,8 @@ export function createVillaVehicle(parent: THREE.Object3D): VillaRoadModel<Villa
   for (const lamp of [left, right]) coachHeadlamp(body, lamp, silver, headlight, 'fastback');
   // Slim front camera surround below the hood joint and dark forged wheels.
   body.geometry(coachSheet(16,3,(u,v)=>hull.fascia(2.34,(u-.5)*.743,.806+.047*v+.041*(2*u-1)**2,.004),[0,0,1]),dark);
-  coachFasciaPatch(body, hull, -2.34, -.91, .91, .12, .29, dark, .007);
+  rearValance(body,hull,-2.34,'car',dark,silver,taillight);
+  for (const side of [-1,1]) sideDuct(body,hull,2.34,side,dark,silver);
   coachPanel(glazing, canopy.roof, roofGlass, [0, 1, 0], [0, -.033, 0], 28, 30);
   cabin.geometry(coachSheet(24, 24, (u, v) => { const p = canopy.roof(u, v); p[1] -= .037; return p; }, [0, -1, 0]), dark);
   for (const side of [-1, 1]) cabin.box(side * .42, 1.365, .125, .35, .024, .14, insert, .010);

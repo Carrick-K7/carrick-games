@@ -11,6 +11,7 @@ type Surface = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
  * of coachWheels in hub coordinates, before the animated body moves. */
 function cutWheel(mesh: Surface, tyre: MotorTyre, rim: number, utility: boolean, alloy: boolean) {
   const { x, y, z } = tyre.mesh.position, face = tyre.width * .405;
+  const uv = mesh.geometry.getAttribute('uv');
   const p = mesh.geometry.getAttribute('position'), n = mesh.geometry.getAttribute('normal');
   const spoke: number[] = [], lip: number[] = [];
   const span = rim - .006 - .039;
@@ -41,7 +42,12 @@ function cutWheel(mesh: Surface, tyre: MotorTyre, rim: number, utility: boolean,
       if (!option) {
         p.setXYZ(i, p.getX(i), saved[k], saved[k + 1]);
         n.setXYZ(i, saved[k + 2], saved[k + 3], saved[k + 4]);
-        rgb.setXYZ(i, 1, 1, 1);
+        // Keep the turned face bright on one flank of a swept spoke.
+        // The stock coating returns with its original geometry on reset.
+        const facing = Math.max(0, saved[k+2] * Math.sign(x));
+        const highlight = uv.getX(i) ** 3 * facing;
+        const sheen = .55 + facing * .42 + highlight * (utility ? .71 : 1.58);
+        rgb.setXYZ(i, sheen, sheen, sheen);
         continue;
       }
       const dy = saved[k] - y, dz = saved[k + 1] - z, r = Math.hypot(dy, dz);
@@ -67,14 +73,24 @@ function surfaceFinish(mesh: Surface, stocks: VillaFinishStocks, rim: number, al
   const { geometry } = mesh;
   // Isolate the axle batch from other parts that use the same dark trim
   // without creating a second mesh or changing the number of draw calls.
-  if (mesh.material === stocks.spokes) mesh.material = mesh.material.clone();
+  if (mesh.material === stocks.spokes) {
+    mesh.material = mesh.material.clone();
+    // The dark factory castings share a source colour with black door trim.
+    // Give only this axle batch a brighter, machined graphite finish.
+    if (mesh.material.color.r < .04) {
+      mesh.material.color.setHex(stocks.tyres[0].width > .19 ? 0x393f46 : 0x434e57);
+      mesh.material.roughness = .305;
+      mesh.material.metalness = .575;
+    }
+  }
   const material = mesh.material;
   material.vertexColors = true;
   // The position/normal references below must survive a later scene-wide
   // compaction pass, including a scene built in a different authoring order.
   geometry.userData.animated = true;
   delete geometry.userData.villaRigidBatch;
-  const color = new THREE.BufferAttribute(new Float32Array(geometry.getAttribute('position').count * 3).fill(1), 3);
+  const color = geometry.getAttribute('color') as THREE.BufferAttribute
+    ?? new THREE.BufferAttribute(new Float32Array(geometry.getAttribute('position').count * 3).fill(1), 3);
   geometry.setAttribute('color', color);
   const cuts = stocks.tyres.map(tyre => cutWheel(mesh, tyre, rim, !stocks.spokes, alloy));
   const relative = (tint?: string) => {
@@ -100,5 +116,7 @@ export function prepareVillaWheels(stocks: VillaFinishStocks) {
     const alloy = mesh.material.name === 'wheel/turned-alloy';
     if (alloy || mesh.material === stocks.spokes) finishes.push(surfaceFinish(mesh, stocks, radius * .70, alloy));
   }
-  return (option?: Wheel) => { for (const apply of finishes) apply(option); };
+  const setFinish = (option?: Wheel) => { for (const apply of finishes) apply(option); };
+  setFinish();
+  return setFinish;
 }

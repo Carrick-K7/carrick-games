@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { brakeCaliper, markRotor, turnAlloy } from './villaWheelCasting.js';
+import { fitRunningGear } from './villaRunningGear.js';
 import { VillaModelBuilder } from './villaModel.js';
 import { bentRail, roundedLoop, sectionLoft, turnedSection } from './villaVehicleSections.js';
 import { motorTyreStock, type MotorTyre } from './villaMotorFinish.js';
@@ -96,10 +98,10 @@ export function coachHull(stations: readonly CoachStation[], axles: readonly num
   const side = (sign: number, z: number, t: number): CoachPoint => {
     const s = section(z), d = nearest(z), y = coachMix(bottomAt(outerR, d), s.belt, t);
     const h = (y - sill) / (s.belt - sill), flare = ease(sat((outerHalf + .19 - d) / .24));
-    // The fastback's low prow leaves a very steep forward heel on its wing.
+    // The steep ends of a fastback wheel arch both meet the rocker.
     // Release the rocker hollow over just this chord; taper back to the usual
     // flare within 6 cm. No change to either axle, the arch or the door leaf.
-    const heel = form.style === 'fastback' ? 1 - ease(sat((Math.abs(z - axles[axles.length - 1] - outerHalf) - .020) / .040)) : 0;
+    const heel = form.style === 'fastback' ? 1 - ease(sat((Math.abs(d - outerHalf) - .020) / .040)) : 0;
     const wheel = coachMix(flare, 1, heel);
     const beltLine = .82 - .060 * (z - startZ) / (endZ - startZ);
     // The upper stamping rolls back under the window; below it a drawn hollow
@@ -208,6 +210,12 @@ export function coachHull(stations: readonly CoachStation[], axles: readonly num
       // above the tread, not its spoke windows or the loaded contact patch.
       b.geometry(coachSheet(columns.length - 1, 2, (u, v) => roll(u, along([1, .96, .84], v),
         along([reach * .74, -.010, utility ? -.225 : -.197], v)), [0, -1, 0]), liner);
+      // Give the wheel well an inner wall so daylight cannot cross the
+      // chassis above a loaded tyre. Stay inboard of the turning envelope.
+      b.geometry(coachSheet(18, 1, (u, v) => {
+        const point = roll(u, .84, utility ? -.225 : -.197);
+        return [point[0], coachMix(Math.min(sill, hubY) - .012, point[1], v), point[2]];
+      }, [sign, 0, 0]), liner);
     }
   };
   return { section, side, deck, fascia, sides, deckPanel, endPanel, arches, lower, acrossAt, split, startZ, endZ };
@@ -217,10 +225,12 @@ export function coachHull(stations: readonly CoachStation[], axles: readonly num
  * clipped corners, front, inner skin and perimeter give it physical depth. */
 export function coachFasciaPatch(builder: VillaModelBuilder, hull: ReturnType<typeof coachHull>, z: number, a0: number, a1: number, v0: number, v1: number, material: THREE.Material, lift = .009) {
   const sample = (u: number, v: number, extra = 0): CoachPoint => {
-    const mid = (a0 + a1) / 2, across = mid + (coachMix(a0, a1, u) - mid) * (.88 + .12 * Math.sin(Math.PI * v));
+    // A deep round-over on a thin spoiler folds the two corner normals over.
+    const mid = (a0 + a1) / 2, roll = Math.min(.12, Math.abs(v1 - v0) * .19);
+    const across = mid + (coachMix(a0, a1, u) - mid) * (1 - roll * (1 - Math.sin(Math.PI * v)));
     return hull.fascia(z, across, coachMix(v0, v1, v), lift + extra);
   };
-  coachPanel(builder, sample, material, [0, 0, Math.sign(z)], [0, 0, -Math.sign(z) * .012], 16, 8);
+  coachPanel(builder, sample, material, [0, 0, Math.sign(z)], [0, 0, -Math.sign(z) * .012], 16, 4);
   return sample;
 }
 
@@ -249,17 +259,21 @@ function coachProjector(b: VillaModelBuilder, face: OpticalFace, center: number,
 }
 /** The light guide follows the rolled brow of its pocket. A folded optical
  * carrier, not an emissive disk, fills the outer end under that brow. */
-export function coachHeadlamp(b: VillaModelBuilder, face: OpticalFace, alloy: THREE.Material, light: THREE.Material, style: CoachStyle) {
+export function coachHeadlamp(b: VillaModelBuilder, face: OpticalFace, alloy: THREE.Material, light: THREE.Material, style: CoachStyle | 'roadster') {
   const blade = (u: number, v: number) => {
     const h = style === 'utility' ? .23 : .18 - .064 * u;
     return face(coachMix(.045, .965, u), .95 - h + h * v, .009 + .007 * Math.sin(Math.PI * v));
   };
   if(style==='touring'){
-    // Four separate light chambers, set in pairs inside a black housing.
-    for(const u of [.23,.69])for(const v of [.26,.68]){
-      b.geometry(coachSheet(6,2,(i,j)=>face(u+.28*(i-.5),v+j*.12+.053*i,.017),[0,0,1]),light);
+    // Four reflective cups with a separate lower light guide, leaving the
+    // centre of the housing dark. All four use the same switched stock.
+    for (const u of [.254, .708]) for (const v of [.272, .665]) {
+      const ring = (s: number, d: number) => roundedLoop(.303*s,.304*s,.056,1).map(([x,y]) =>
+        face(u+x, v+y+.101*x, d));
+      b.geometry(sectionLoft([ring(1,.004),ring(.93,.014),ring(.76,.009)],false,false,[0,0,1]),alloy);
+      b.geometry(coachSheet(5,2,(i,j)=>face(u+.22*(i-.5),v-.063+j*.137+.024*i,
+        .01+.006*Math.sin(i*Math.PI)+.003*Math.sin(j*Math.PI)),[0,0,1]),light);
     }
-    coachProjector(b,face,.464,.107,alloy,light);
     return;
   }
   b.geometry(coachSheet(16, 4, blade, [0, 0, 1]), light);
@@ -273,9 +287,17 @@ export function coachHeadlamp(b: VillaModelBuilder, face: OpticalFace, alloy: TH
         .010 + .005 * Math.sin(Math.PI * v) + .002 * Math.cos(u * Math.PI * 8)), [0, 0, 1]), light);
     }
   } else {
+    if (style === 'roadster') {
+      // Twin tapered blades nested in the Roadster's upturned lens.
+      coachProjector(b, face, .187, .096, alloy, light);
+      for (const y of [.16, .428]) b.geometry(coachSheet(16,3,(u,v) =>
+        face(.342+.587*u, y+(.23-.25*y)*u+.123*v, .009+.006*Math.sin(v*Math.PI)),[0,0,1]),light);
+      return;
+    }
     coachProjector(b, face, .225, .132, alloy, light);
+    coachProjector(b, face, .49, .091, alloy, light);
     // Narrow flashed facets share a continuous, slightly cupped reflector.
-    b.geometry(coachSheet(10, 4, (u, v) => face(.405 + u * .532, .17 + .205 * u + (.51 - .16 * u) * v,
+    b.geometry(coachSheet(10, 4, (u, v) => face(.616 + u * .321, .17 + .205 * u + (.51 - .16 * u) * v,
       .004 + .008 * Math.sin(Math.PI * v) + .0025 * Math.cos(u * Math.PI * 10)), [0, 0, 1]), alloy);
   }
 }
@@ -297,22 +319,80 @@ export function coachTailLens(b: VillaModelBuilder, face: OpticalFace, lens: THR
   }
 }
 
-/** Rolled liftback pressing with inset optics and a blank registration plate.
- * Even the light-bar bridge lies below the metal, not across it as a wire. */
+type Back = 'car' | 'suv' | 'roadster' | 'cabriolet';
+
+/** Stamped fleet tags. Both the punches and the turned border are local to
+ * the plate, never an extra texture, HTML text or a replica registration. */
+function fleetTag(b: VillaModelBuilder, plate: OpticalFace, id: Back, dark: THREE.Material, metal: THREE.Material) {
+  const mid = plate(.5, .46, .008);
+  const face = (x: number, y: number, d: number): CoachPoint => [mid[0] + x, mid[1] + y, mid[2] - d];
+  const ring = (w: number, h: number, d: number) => roundedLoop(w, h, .014, 2).map(([x, y]) => face(x, y, d));
+  b.geometry(sectionLoft([ring(.397, .116, -.021), ring(.391, .111, .004)], true, true, [0, 0, -1]), dark);
+  b.geometry(sectionLoft([ring(.378, .098, .0041), ring(.37, .09, .007)], false, true, [0, 0, -1]), metal);
+  const glyph = (x: number, coords: number[]) => {
+    for (let i = 2; i < coords.length; i += 2) {
+      const a = coords[i - 2], c = coords[i - 1], dx = coords[i] - a, dy = coords[i + 1] - c;
+      const k = .09 / Math.hypot(dx, dy);
+      b.geometry(coachSheet(1, 1, (u, v) => face(x - .021 * (a + u * dx - dy * k * (2*v-1)),
+        .027 * (c + u * dy + dx * k * (2*v-1)), .009), [0, 0, -1]), dark);
+    }
+  };
+  const loop = [ .79, 1, -.76, 1, -.93, .78, -.93, -.78, -.76, -1, .79, -1 ];
+  glyph(.100, loop);
+  glyph(.044, [-1, 1, 0, -1, 1, 1]);
+  glyph(.001, [-.4, 0, .4, 0]);
+  glyph(-.047, [...loop, .94, -.78, .94, .78, .79, 1]);
+  glyph(-.104, {
+    car: [-.64, .44, 0, 1, 0, -1],
+    suv: [-.91, 1, .91, 1, .91, -1, -.91, -1],
+    roadster: [ .68, -1, .68, 1, -.95, -.29, .98, -.29],
+    cabriolet: [ .94, 1, -.91, 1, -.91, 0, .91, 0, .91, -1, -.91, -1],
+  }[id]);
+  if (id === 'suv') glyph(-.104, [-.82, 0, .85, 0]);
+  for (const x of [-.155, .155]) glyph(x, [-.12, 0, .12, 0]);
+}
+
+/** Shared press tooling, distinct light signatures. The coupe and cabriolet
+ * have a single sweep with no painted supports dividing the lamp chambers. */
 export function coachHatch(b: VillaModelBuilder, hull: ReturnType<typeof coachHull>, z: number, paint: THREE.Material,
-  dark: THREE.Material, metal: THREE.Material, red: THREE.Material, clear: THREE.Material, touring = false) {
+  dark: THREE.Material, metal: THREE.Material, red: THREE.Material, clear: THREE.Material, id: Back = 'car') {
+  const touring = id === 'suv', turbo = id === 'cabriolet';
   const wing = touring ? .437 : .405, bay = touring ? .56 : .54;
-  const [plate, bar, left, right] = hull.endPanel(b, paint, z, [
-    { rect: [-bay, bay, .33, touring ? .69 : .71], depth: touring ? .086 : .071, shape: 'press', stock: paint },
-    { rect: [-wing + .008, wing - .008, .795, .887], depth: .012, shape: 'press', stock: dark },
+  const tag: CoachOpening = { rect: [-bay, bay, .33, touring ? .69 : .71], depth: touring ? .086 : .071, shape: 'press', stock: paint };
+  if (turbo || id === 'roadster') {
+    const [plate, bar] = hull.endPanel(b, paint, z, [tag,
+      { rect: [-.997, .997, turbo ? .728 : .762, turbo ? .94 : .963], depth: .021, shape: 'press', stock: dark },
+    ]);
+    // A thin bowed red cord over a second row of deep optical flutes.
+    const guide = (u: number) => turbo ? .72 + .102 * (2*u-1)**2 : .42 + .33 * (2*u-1)**4;
+    b.geometry(coachSheet(44, 4, (u, v) => bar(u, guide(u) + (v-.5) * (turbo ? .172 : .265),
+      .013 + .006 * Math.sin(v * Math.PI)), [0, 0, -1]), red);
+    for (const side of [-1, 1]) {
+      const start = turbo ? .59 : .38;
+      const pos = (u: number) => .5 + side * .5 * coachMix(start, .983, u);
+      for (const row of (turbo ? [0, 1] : [0])) {
+        b.geometry(coachSheet(26, 3, (u, v) => bar(pos(u),
+          (turbo ? .12 + .207 * row + .136 * v : .073 + (.13 + .21*u) * v) + .055 * u,
+          .009 + .003 * Math.cos(u * 26 * Math.PI) + .003 * Math.sin(v*Math.PI)), [0, 0, -1]), red);
+      }
+      b.geometry(coachSheet(6, 1, (u, v) => bar(.5 + side * ((start-.147) + .122*u)*.5, .135+.113*v, .012), [0, 0, -1]), clear);
+    }
+    fleetTag(b, plate, id, dark, metal);
+    return;
+  }
+  const [plate, bar, left, right] = hull.endPanel(b, paint, z, [tag,
+    { rect: [-wing + .008, wing - .008, touring ? .758 : .807, touring ? .924 : .896], depth: .012, shape: 'press', stock: dark },
     { rect: [-wing, -.996, touring ? .724 : .740, .950], depth: .022, shape: 'press', stock: dark },
     { rect: [wing, .996, touring ? .724 : .740, .950], depth: .022, shape: 'press', stock: dark },
   ]);
   for (const lamp of [left, right]) coachTailLens(b, lamp, red, clear);
-  b.geometry(coachSheet(22, 3, (u, v) => bar(u, .35 + .38 * v, .005 + .003 * Math.sin(Math.PI * v)), [0, 0, -1]), red);
-  const ring = (w: number, h: number, d: number) => roundedLoop(w, h, .040, 2).map(([x, y]) => plate(.5 + x, .46 + y, d));
-  b.geometry(sectionLoft([ring(.68, .55, .001), ring(.671, .52, .008)], true, true, [0, 0, -1]), dark);
-  b.geometry(sectionLoft([ring(.634, .435, .0081), ring(.628, .427, .010)], false, true, [0, 0, -1]), metal);
+  const bright = touring ? red : metal;
+  b.geometry(coachSheet(22, 3, (u, v) => bar(u, .42 + .31 * v, .005 + .003 * Math.sin(Math.PI * v)), [0, 0, -1]), bright);
+  if (touring) {
+    // Turn the return across the two narrow lands between the press dies.
+    b.geometry(coachSheet(46, 2, (u,v) => hull.fascia(z, (u-.5)*1.92, .837 + .027*v, .004 + v*.003), [0,0,-1]), red);
+  }
+  fleetTag(b, plate, id, dark, metal);
 }
 
 /** Exterior smoke tint remains legible without an environment map, while the
@@ -330,9 +410,15 @@ export function coachGlass(color: THREE.ColorRepresentation, opacity = .64): THR
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
       float grazing = 1.0 - abs(dot(normalize(vViewPosition),normal));
       float film = pow(clamp(grazing,0.,1.), 2.0);
-      float sky = smoothstep(.16,.88,reflect(-normalize(vViewPosition),normal).y);
+      vec3 air = inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+      float sky = smoothstep(.06,.79,air.y);
       vec3 reflection = mix(vec3(.124,.177,.176), vec3(.69,.83,.9), sky);
       outgoingLight = mix(outgoingLight,reflection,.18+.52*film);
+      if (gl_FrontFacing) {
+        outgoingLight *= vec3(.49,.66,.73);
+        float horizon = smoothstep(-.045,.05,air.y)*(1.-smoothstep(.06,.33,air.y));
+        outgoingLight += vec3(.061,.088,.098)*horizon;
+      }
       diffuseColor.a *= gl_FrontFacing ? .79+.21*film : .29+.44*film;
       vec2 rim=min(vUv,1.0-vUv);
       float seal=1.0-smoothstep(.006,.012,min(2.0*rim.x,rim.y));
@@ -346,7 +432,7 @@ export function coachGlass(color: THREE.ColorRepresentation, opacity = .64): THR
       #include <opaque_fragment>
     `);
   };
-  material.customProgramCacheKey = () => 'villa-laminated-glass-v3';
+  material.customProgramCacheKey = () => 'villa-laminated-glass-v4';
   return material;
 }
 
@@ -354,6 +440,7 @@ export interface CoachCanopy {
   frontBase: number; rearBase: number;
   front: CoachStation; rear: CoachStation;
   crown: number;
+  bow?: number;
 }
 /** All six greenhouse boundaries use the same samplers. Glazing is a thin
  * surface; only the opaque roof has thickness. Door panes are not duplicated. */
@@ -362,9 +449,18 @@ export function coachCanopy(hull: ReturnType<typeof coachHull>, shape: CoachCano
     const across = u * 2 - 1, t = ease(v);
     return [across * coachMix(shape.rear[1], shape.front[1], t), coachMix(shape.rear[2], shape.front[2], t) + shape.crown * (1 - across * across), coachMix(shape.rear[0], shape.front[0], v)];
   };
+  // Slightly barrel the screen between the posts. Keep both endpoint
+  // chords and the door seams exact, including on the moving rear hatch.
+  const curved = (p:CoachPoint,front:boolean,u:number,v:number) => {
+    if (!shape.bow) return p;
+    const height = shape.bow * (front ? .82 : 1) * 6.75 * v*v*(1-v);
+    p[1] += height;
+    p[2] += height * (front ? .63 : -.52) * (4*u*(1-u));
+    return p;
+  };
   const wind = (front: boolean, u: number, v: number): CoachPoint => {
     const top = roof(u, front ? 1 : 0), base = hull.deck(u * 2 - 1, front ? shape.frontBase : shape.rearBase);
-    return base.map((x, i) => coachMix(x, top[i], v)) as CoachPoint;
+    return curved(base.map((x, i) => coachMix(x, top[i], v)) as CoachPoint,front,u,v);
   };
   const windPane = (b: VillaModelBuilder, glass: THREE.Material, front: boolean, rows: number) => {
     const base = front ? shape.frontBase : shape.rearBase, coarse = hull.acrossAt(base);
@@ -374,7 +470,7 @@ export function coachCanopy(hull: ReturnType<typeof coachHull>, shape: CoachCano
     const edge = coarse.map(a => hull.deck(a, base)), points = xs.map(x => edgePoint(coarse, edge, x));
     b.geometry(coachSheet(28, rows, (u, v) => {
       const top = roof(u, front ? 1 : 0), row = u * 28, i = Math.min(27, Math.floor(row));
-      return top.map((n, k) => coachMix(coachMix(points[i][k], points[i + 1][k], row - i), n, v)) as CoachPoint;
+      return curved(top.map((n, k) => coachMix(coachMix(points[i][k], points[i + 1][k], row - i), n, v)) as CoachPoint,front,u,v);
     }, [0, 1, front ? 1 : -1]), glass);
   };
   const topAt = (z: number): CoachPoint => {
@@ -411,17 +507,21 @@ export function coachWheels(body: VillaModelBuilder, options: { axles: readonly 
   const stock = motorTyreStock(y,radius,width,options.design,(rubber as THREE.MeshStandardMaterial).color), tyres: MotorTyre[] = [];
   const alloy = new THREE.MeshStandardMaterial({color:utility?0xb0afa3:0xb7bfc1,metalness:utility?.74:.76,roughness:utility?.28:.24});
   alloy.name='wheel/turned-alloy';
+  turnAlloy(alloy, !utility);
   for (const side of [-1, 1]) for (const z of axles) {
-    const band = (section: [number, number][], mat: THREE.Material) => builder.geometry(
-      turnedSection(section.map(([a,r]) => [side * a,r]), 44), mat, [side*x,y,z]);
+    const band = (section: [number, number][], mat: THREE.Material, count = 44, rotor = false) => {
+      const g = turnedSection(section.map(([a,r]) => [side * a,r]), count);
+      builder.geometry(rotor ? markRotor(g, rim) : g, mat, [side*x,y,z]);
+    };
     tyres.push(stock.mount(builder.root,[side*x,y,z]));
     const face = width * .405;
     band([[-width*.39,rim+.003],[face-.009,rim+.004],[face,rim+.006],[face+.003,rim],[face-.002,rim-.010],
       [face-.027,rim-.014],[-width*.38,rim-.018]], alloy);
     // A recessed swept brake track and hat. Leave the model-specific spoke
     // windows open; no bright disk across the whole inner barrel.
-    band([[-width*.24,rim*.77],[-width*.15,rim*.77],[-width*.15,rim*.48],[-width*.24,rim*.46]],alloy);
-    band([[-width*.20,rim*.48],[-width*.09,rim*.47],[-width*.09,rim*.26],[-width*.20,rim*.26]],dark);
+    band([[-width*.24,rim*.77],[-width*.15,rim*.77],[-width*.15,rim*.48],[-width*.24,rim*.46]],alloy,36,true);
+    band([[-width*.20,rim*.48],[-width*.09,rim*.47],[-width*.09,rim*.26],[-width*.20,rim*.26]],dark,24);
+    brakeCaliper(builder, [side*x,y,z], rim, width, alloy, options.design, spokes);
     builder.cylinder(side*(x-width*.10),y,z,rim*.29,rim*.29,width*.84,dark,[0,0,Math.PI/2],24);
     for (let i=0; i<spokes; i++) for (const branch of (touring ? [-1,1] : [0])) {
       const angle = i*Math.PI*2/spokes;
@@ -435,11 +535,13 @@ export function coachWheels(body: VillaModelBuilder, options: { axles: readonly 
       },accent === metal ? alloy : accent,[side,0,0],[-side*.012,0,0],2,5);
     }
     builder.cylinder(side*(x+face-.019), y,z,.053,.061,.028,alloy,[0,0,Math.PI/2],24);
-    for (let i=0;i<spokes;i++) {
-      const a=(i+.5)*Math.PI*2/spokes;
+    band([[face-.007,.026],[face+.001,.023],[face+.001,.017],[face-.006,.016]],dark,utility?12:20);
+    const nuts = utility ? 6 : 5;
+    for (let i=0;i<nuts;i++) {
+      const a=(i+.5)*Math.PI*2/nuts;
       builder.cylinder(side*(x+face-.003),y+.040*Math.cos(a),z+.040*Math.sin(a),.0055,.007,.007,dark,[0,0,Math.PI/2],6);
     }
   }
-  builder.finish();
+  fitRunningGear(builder.finish(), tyres, radius, stock.repeats);
   return tyres;
 }

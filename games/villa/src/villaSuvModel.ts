@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { rearValance } from './villaCoachDetails.js';
 import { registerVillaFinish } from './villaCollectionBindings.js';
 import { batchRoadPanels } from './villaRoadPanelsBatch.js';
 import { fitRoadRearDoors, fitRoadSash } from './villaRoadPanelsDoors.js';
@@ -34,7 +35,6 @@ export function createVillaSuvModel(parent: THREE.Object3D): VillaRoadModel<{ su
   const bronze=villaMaterial(0xb89969,.28,.55);
   for(const side of [-1,1]) {
     body.box(side*.925,.307,.06,.038,.034,1.89,metal,.009);
-    for(const r of [.068,.054])body.cylinder(side*.128,.341,-2.406,r,r,r>.06?.088:.097,r>.06?metal:dark,[Math.PI/2,0,0],26);
   }
   const stocks = { paint, dark, metal, glass, skin: leather, insert };
   const axles = [-1.45, 1.45];
@@ -42,7 +42,7 @@ export function createVillaSuvModel(parent: THREE.Object3D): VillaRoadModel<{ su
     [-2.44, .79, .97], [-2.20, .91, 1.055], [-1.45, .955, 1.105], [-.65, .941, 1.10],
     [.4, .935, 1.105], [.92, .948, 1.10], [1.45, .955, 1.075], [2.13, .902, .985], [2.44, .76, .88],
   ], axles, .42, .437, .32, .046, { style: 'touring', hoodBase: .92, rearGlass: -2.08, front: .22, rear: .13 });
-  const canopy = coachCanopy(hull, { frontBase: .92, rearBase: -2.08, front: [.13, .787, 1.661], rear: [-1.35, .799, 1.61], crown: .047 });
+  const canopy = coachCanopy(hull, { frontBase: .92, rearBase: -2.08, front: [.13, .787, 1.661], rear: [-1.35, .799, 1.61], crown: .047, bow: .055 });
   for (const side of [-1, 1]) {
     hull.sides(body, paint, side, .92, 2.44);
     body.box(side * .869, .30, .01, .105, .085, 1.94, dark, .025);
@@ -56,7 +56,7 @@ export function createVillaSuvModel(parent: THREE.Object3D): VillaRoadModel<{ su
     { rect: [-.39, -.996, .732, .992], shape: 'wing', depth: .034, stock: dark },
     { rect: [.39, .996, .732, .992], shape: 'wing', depth: .034, stock: dark },
   ]);
-  coachHatch(body, hull, -2.44, paint, dark, metal, taillight, headlight, true);
+  coachHatch(body, hull, -2.44, paint, dark, metal, taillight, headlight, 'suv');
   hull.arches(body, dark, dark);
   const tyres = coachWheels(body, { axles, x: .858, y: .42, radius: .407, width: .164, spokes: 5, design: 'split' }, rubber, dark, metal, bronze);
   body.box(0,.296,-.10,1.60,.064,4.08,dark,.020);
@@ -78,8 +78,7 @@ export function createVillaSuvModel(parent: THREE.Object3D): VillaRoadModel<{ su
     body.geometry(coachSheet(9, 3, (u, v) => duct(u, .37 + .11 * u + .065 * v, .042 + .013 * Math.sin(v * Math.PI)), [0, 0, 1]), metal);
     coachHeadlamp(body, side < 0 ? leftLamp : rightLamp, metal, headlight, 'touring');
   }
-  coachFasciaPatch(body, hull, -2.44, -.93, .93, .09, .27, dark, .007);
-  coachFasciaPatch(body, hull, -2.44, -.54, .54, .09, .15, metal, .011);
+  rearValance(body,hull,-2.44,'suv',dark,metal,taillight);
   // The same coloured lacquer over a darker fixed carbon substrate. Its
   // separate shell lets the roof keep the clearcoat of every selected finish.
   const carbon = new VillaModelBuilder(root, 'suv-fixed-carbon-roof');

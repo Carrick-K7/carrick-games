@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { villaTerrainGroundHeight } from './villaEstateLayout.js';
+import { registerVillaAirportContact } from './villaMotorFinish.js';
 import { AirportStock } from './villaAirportStock.js';
 import { VILLA_APRON_CAR_PARK,VILLA_APRON_CAR_PARK_NORTH,VILLA_APRON_CAR_PARK_MID } from './villaAirfieldLayout.js';
 import { villaApproachCapPoint, villaAirportRoadbedHeight } from './villaAirportApproachLayout.js';
@@ -33,5 +34,6 @@ export function addVillaAirportApproach(parent:THREE.Object3D){
   for(let x=67;x<92;x+=6)for(const z of [9.6,16.4]){
     b.box(x,.38,z,.17,.73,.17,0x394d46);b.box(x,.695,z,.19,.084,.19,0xffdd9d);
   }
-  b.finish();return root;
+  registerVillaAirportContact(parent, b.finish());
+  return root;
 }
