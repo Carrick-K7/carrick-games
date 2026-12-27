@@ -2,6 +2,7 @@
 // rooms is needed at the camera. Tenancy and reservations live in the simulation.
 import { type Kit, cream, iron, ink, paper, gold, sign } from './kit.ts'
 import { unit, unitCount, homeSeat } from './units.ts'
+import { stair, stairBack, stairY } from './homeMotion.ts'
 import { rand } from './math.ts'
 import type { Lot } from './city.ts'
 import type { Simulation } from './simulation.ts'
@@ -39,20 +40,20 @@ function bed(k: Kit, x: number, y: number, z: number, w: number, c: number) {
   k.box(x, y + 0.441, z - 0.175, w, 0.026, 0.186, milk)
   for (const a of [-1, 1]) k.ball(x + w * 0.214 * a, y + 0.401, z - 0.439, w * 0.404, 0.168, 0.278, paper)
 }
-function bookcase(k: Kit, x: number, y: number, z: number, seed: number) {
+function bookcase(k: Kit, x: number, y: number, z: number, seed: number, span = 1) {
   const r = rand(seed)
-  k.box(x, y + 0.606, z, 0.263, 1.212, 1.06, teak)
+  k.box(x, y + 0.606, z, 0.263, 1.212, 1.06 * span, teak)
   for (let j = 0; j < 4; j++) {
-    k.box(x, y + 0.027 + 0.301 * j, z, 0.317, 0.05, 1.073, oak)
+    k.box(x, y + 0.027 + 0.301 * j, z, 0.317, 0.05, 1.073 * span, oak)
     for (let i = 0; i < 10; i++) {
       const h = 0.107 + 0.142 * r()
       k.box(
         x + 0.046,
         y + 0.057 + j * 0.301 + h / 2,
-        z - 0.461 + i * 0.1,
+        z + (i * 0.1 - 0.461) * span,
         0.268,
         h,
-        0.083,
+        0.083 * span,
         [cream, teal, 0xe7994d, blue, 0xa45043][Math.floor(r() * 5)],
       )
     }
@@ -83,8 +84,25 @@ export function household(
   // Paired front windows and a framed view across the actual garden.
   if (!section)
     for (const y of [0, 1.84]) {
-      k.box(u.x, 0.198 + y, mid, u.w - 0.051, 0.067, u.depth - 0.043, 0xe2b480)
-      for (let i = 1; i < 18; i++) k.box(u.x, 0.233 + y, f - i * 0.296, u.w - 0.1, 0.004, 0.012, 0xb68465)
+      const width = u.w - 0.051, depth = u.depth - 0.043
+      const start = stair.start, end = stairBack(11) + 0.09
+      // Keep the landing intact, but leave headroom through the slab and trim.
+      const cut = 0.74
+      if (!y) k.box(u.x, 0.198, mid, width, 0.067, depth, 0xe2b480)
+      else {
+        k.box(X(cut / 2), 0.198 + y, mid, width - cut, 0.067, depth, 0xe2b480)
+        const x = X((cut - width) / 2)
+        for (const [a, b] of [[0.0215, start], [end, u.depth - 0.0215]]) {
+          k.box(x, 0.198 + y, f - (a + b) / 2, cut, 0.067, b - a, 0xe2b480)
+        }
+        const rail = X(-R + 0.737)
+        for (let i = 0; i <= 4; i++) k.cyl(rail, 2.327, f - start - i * 0.47, 0.035, 0.517, ink)
+        k.box(rail, 2.586, f - start - 0.94, 0.063, 0.063, 1.94, teak)
+      }
+      for (let i = 1; i < 18; i++) {
+        const back = i * 0.296, trim = y && back > start && back < end ? cut : 0
+        k.box(X(trim / 2), 0.233 + y, f - back, u.w - 0.1 - trim, 0.004, 0.012, 0xb68465)
+      }
       for (const side of [-1, 1]) {
         k.box(X((R - 0.058) * side), y + 1.12, mid, 0.086, 1.87, u.depth - 0.04, side > 0 ? 0xedd4af : milk)
         k.box(X((R - 0.108) * side), y + 0.294, mid, 0.045, 0.125, u.depth - 0.044, oak)
@@ -177,10 +195,10 @@ export function household(
       for (let i = 0; i < 3; i++)
         k.box(x, 1.564 + 0.124 * i, f - 4.783, 0.136, 0.124, 0.137, [blue, gold, 0xd96e4c][i], 0, i * 0.25)
     }
-    for (let i = 0; i < 11; i++) {
-      const y = 0.27 + i * 0.157
-      k.box(X(-R + 0.399), y, f - 1.369 - i * 0.168, 0.559, 0.123, 0.18, oak)
-      if (i % 2 === 0) k.cyl(X(-R + 0.673), y + 0.213, f - 1.37 - i * 0.168, 0.03, 0.421, ink)
+    for (let i = 1; i < stair.end; i++) {
+      const y = stairY(i) - 0.0615
+      k.box(X(-R + stair.x), y, f - stairBack(i), 0.559, 0.123, 0.18, oak)
+      if (i % 2 === 1) k.cyl(X(-R + 0.673), y + 0.213, f - stairBack(i), 0.03, 0.421, ink)
     }
     k.rod(X(-R + 0.673), 0.679, f - 1.37, X(-R + 0.673), 2.26, f - 3.05, 0.055, teak)
     if (!u.row) {
@@ -198,7 +216,7 @@ export function household(
       k.cyl(X(1.14), 0.931, f - 0.33, 0.311, 0.021, 0x212229)
       k.cyl(X(1.14), 0.948, f - 0.33, 0.091, 0.015, 0xf7b157)
       k.rod(X(1.43), 0.96, f - 0.22, X(1.265), 0.971, f - 0.39, 0.026, cream)
-      bookcase(k, X(-R + 0.301), 0.235, f - 0.661, l.id)
+      bookcase(k, X(-R + 0.301), 0.235, f - 0.55, l.id, 0.63)
       cactus(k, X(-R + 0.31), 1.448, f - 0.618)
       k.box(X(-0.923), 0.425, f - 2.47, 0.528, 0.39, 0.94, oak)
       k.box(X(-0.923), 0.637, f - 2.47, 0.538, 0.061, 0.969, milk)
@@ -221,7 +239,7 @@ export function household(
   }
   cactus(k, X(0.413), 2.536, f - 4.792)
   // Soft wool rug, a chair, a framed horizon and a bedside reading light.
-  const rug = Math.min(2.06, u.w * 0.47)
+  const rug = Math.min(2.06, u.w * 0.47, u.w - 1.6)
   k.add('round', u.x, 2.086, f - 2.78, rug, 0.019, 1.554, teal)
   k.add('round', u.x, 2.099, f - 2.78, rug - 0.108, 0.014, 1.46, milk)
   for (const side of [-1, 1])

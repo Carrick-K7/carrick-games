@@ -10,6 +10,7 @@ import { CameraRig } from '../src/camera.ts'
 import { Section } from '../src/sectionView.ts'
 import { pedestrian } from '../src/residents.ts'
 import { cushionTop, upperFloor } from '../src/childhood.ts'
+import { stair, stairBack } from '../src/homeMotion.ts'
 import { atmosphere } from '../src/atmosphere.ts'
 import { fleetCount } from '../src/fleet.ts'
 
@@ -77,7 +78,18 @@ function familyAt(l, j) {
         if (v.waiting) continue
         assert.equal(v.unit, j)
         if (!v.still) {
-          assert(!v.floor && walkable(l, v.x, v.z, j), 'passed through a divider or bed')
+          const onFlight = Math.abs(v.x - u.x + u.mirror * (u.w / 2 - stair.x)) < 1e-5
+          if (v.motion?.stair) {
+            assert(onFlight, 'missed the staircase')
+            assert(p.y >= 0.235 && p.y <= 0.235 + upperFloor, 'left the stairwell')
+          } else {
+            // The player cannot walk off the landing. A resident using the
+            // stairs crosses that buffer along the centreline of the flight.
+            const back = u.front - v.z
+            const landing = v.floor && onFlight && back >= stairBack(stair.end) - 1e-5 && back <= stair.landing
+            assert(landing || walkable(l, v.x, v.z, j, !!v.floor), 'passed through a divider or bed')
+            assert.equal(p.y, 0.235 + (v.floor ? upperFloor : 0))
+          }
           assert(p.age >= 2, 'infant walked across the room')
         }
         if (v.seat >= 0) {
