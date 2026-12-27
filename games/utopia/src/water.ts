@@ -130,6 +130,13 @@ export function vessels(t: number) {
     return new T.Vector4(a.x, a.z, 1000 * (b.x - a.x), 1000 * (b.z - a.z))
   })
 }
+// At altitude, one mirror texel spans more than a passing car moves
+// between captures. Bound the motion to one texel at typical street speed.
+// Panning, relighting and continuous water displacement are independent.
+export function mirrorInterval(eyeY: number, projectionY: number, height: number) {
+  const texel = 2 * (eyeY - sea) / (projectionY * height)
+  return clamp(texel / 6, .105, .34)
+}
 export function reflectCamera(c: T.PerspectiveCamera, m: T.PerspectiveCamera) {
   m.copy(c)
   m.position.y = 2 * sea - c.position.y

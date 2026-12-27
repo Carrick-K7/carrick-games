@@ -13,43 +13,51 @@ on:
 permissions:
   contents: read
 
-# Only a main push can produce a publication plan. All writes belong to the host.
+# The server remains the sole publisher. A plan describes an intent, never a live version.
 env:
   CG_BASE: ${{ github.event.pull_request.base.sha || inputs.base || (github.ref == 'refs/heads/main' && github.event.before) || 'origin/main' }}
   CG_FULL_RENDER: '1'
 jobs:
   plan:
     name: plan
+    permissions:
+      actions: read
+      contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     outputs:
       targets: ${{ steps.plan.outputs.targets }}
       full: ${{ steps.plan.outputs.full }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24.14.1
       - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: node scripts/ci-apps.mjs
-      - if: steps.plan.outputs.media != 'true'
-        run: npm run test:release
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: app-plan-${{ github.run_attempt }}
           path: .ci/apps.json
           include-hidden-files: true
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 90
+      - if: steps.plan.outputs.media != 'true'
+        run: npm run test:release
   app:
     name: verify-${{ matrix.app }}
     needs: plan
     if: needs.plan.outputs.targets != '[]'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 100
+    # Maximum delegated permissions. The called workflow gives its test runner only contents: read.
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     strategy:
       fail-fast: false
       matrix:
@@ -57,33 +65,9 @@ jobs:
     concurrency:
       group: app-check-${{ github.ref }}-${{ matrix.app }}
       cancel-in-progress: false
-    env:
-      TARGET: ${{ matrix.app }}
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24.14.1
-      - run: node scripts/ci-apps.mjs --scope "$TARGET"
-      - uses: actions/download-artifact@v4
-        with:
-          name: app-plan-${{ github.run_attempt }}
-          path: .ci
-      - run: npm run install:app -- "$TARGET"
-      - uses: ./.github/actions/browsers
-        with:
-          webkit: ${{ matrix.app == 'villa' }}
-      - run: node scripts/verify-app.mjs "$TARGET"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: app-check-${{ matrix.app }}-${{ github.run_attempt }}
-          path: .ci/${{ matrix.app }}.receipt.json
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 3
+    uses: ./.github/workflows/verify-application.yml
+    with:
+      application: ${{ matrix.app }}
   integration:
     name: integration
     needs: plan
@@ -91,10 +75,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24.14.1
       - run: npm ci

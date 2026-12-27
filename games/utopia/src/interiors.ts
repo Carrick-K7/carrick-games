@@ -89,7 +89,7 @@ function plant(k: Kit, x: number, z: number, y = 0.203) {
 function lamp(k: Kit, x: number, z: number, h: number) {
   k.cyl(x, h - 0.24, z, 0.021, 0.5, ink)
   k.add('cone', x, h - 0.578, z, 0.431, 0.221, 0.431, pine)
-  k.cyl(x, h - 0.71, z, 0.352, 0.06, 0xffd180, 10)
+  k.cyl(x, h - 0.71, z, 0.352, 0.06, 0xffd180, [10, 1])
 }
 function desk(k: Kit, x: number, z: number, lib: boolean, style: number) {
   k.box(x, 0.635, z, 1.21, 0.081, 0.622, maple)

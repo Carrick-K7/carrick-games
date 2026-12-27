@@ -1,3 +1,5 @@
+import { roomShader } from './roomShader.ts'
+import { wetPostShader, wetStreetShader } from './wetStreet.ts'
 import { tideShader } from './shoreline.ts'
 import { outcropShader } from './outcrop.ts'
 import { plantingShader } from './planting.ts'
@@ -64,8 +66,11 @@ float shadows(vec3 p,float bias){
  vec3 s=(lightPV*vec4(p,1.)).xyz*.5+.5;
  if(abs(s.x-.5)>.498||abs(s.y-.5)>.498)return 1.;
  s.z-=bias*px;
- vec2 t=vec2(px*.64,0.);
- return .25*(texture(depthMap,s+t.xxy)+texture(depthMap,s-t.xxy)+texture(depthMap,s+t.xyy-t.yxy)+texture(depthMap,s-t.xyy+t.yxy));
+ // Rotate the four bilinear taps off the texel axes. Broaden the
+ // penumbra in overcast light, keeping the same number of depth reads.
+ float radius=px*(.84+.68*rain+.21*dusk);
+ vec3 dx=vec3(.88,.41,0.)*radius,dy=vec3(-.41,.88,0.)*radius;
+ return .25*(texture(depthMap,s+dx)+texture(depthMap,s-dx)+texture(depthMap,s+dy)+texture(depthMap,s-dy));
 }`
 export const frag =
   common +
@@ -97,6 +102,8 @@ float jetShade(vec4 f){
   return (1.-smoothstep(-edge,edge,sd))*(1.-smoothstep(6.,38.,h));
 }
 uniform float terrace,capture;
+${wetStreetShader}
+${roomShader}
 void main(){
  if(capture>.5 && P.y<-.873)discard;
  // Keep the traffic legend consistent across seasons, shadows and night lighting.
@@ -117,7 +124,8 @@ void main(){
   }
  }
  vec3 n=normalize(N), eye=normalize(cameraPosition-P);
- float sty=V.x, lit=1.-day;
+ bool wired=V.x>=100., power=V.x>=100.&&V.x<200.;
+ float sty=V.x-(wired?(power?100.:200.):0.), lit=1.-day;
  vec3 a=C, em=vec3(0.),spec=vec3(0.);
  float amb=1.,soft=0.;
  if(sty==57.) a=quiltColor(a,U);
@@ -159,7 +167,7 @@ void main(){
    // Within the window, let the curtains recede behind the glass as the
    // viewer walks past. Fade out the folds before they become subpixel.
    float drape=0.;
-   if((homeWall||casement)&&panel>.0){
+   if((homeWall||casement||(wired&&!curtain))&&panel>.0){
      vec2 uv=(fract(g)-.5)/(casement?vec2(1.):win)+.5;
      float detail=1.-smoothstep(.018,.125,df.x);
      float dx=uv.x+.064*dot(eye,vec3(n.z,0.,-n.x));
@@ -175,7 +183,7 @@ void main(){
    }
    // Each office suite shares its light and closing time. At a distance the
    // transoms and the indirect ceiling glow merge into a continuous ribbon.
-   if(lit>.001){
+   if(power||lit>.001){
      vec2 uv=fract(g);
      float face=sty==13.?0.:(side?12.+sign(F.x):sign(F.z));
      float row=hash(vec2(tile.y+37.,V.w*.029+3.));
@@ -187,7 +195,19 @@ void main(){
      float level=hash(vec2(V.w*.071+face,tile.y*.91));
      vec3 paneTint=vec3(.10,.16,.23);
      vec3 nightGlow=vec3(0.);
-     if(curtain){
+     if(wired){
+       // The whole room follows its own switch. Light falls away toward
+       // the skirting and the edges of the fabric, behind the street glass.
+       float x=uv.x+.066*dot(eye,vec3(n.z,0.,-n.x));
+       float sideLight=.42+.58*smoothstep(.0,.33,min(x,1.-x));
+       float pool=exp(-6.*abs(uv.y-.69))*(.78+.22*r);
+       float falloff=(.35+.26*uv.y+.39*pool)*(.78+.24*r);
+       vec3 warm=mix(vec3(1.,.686,.356),vec3(1.,.847,.621),.24+.36*r);
+       float cloth=1.-drape*(.42+.16*cos(uv.x*95.));
+       if(power)nightGlow=warm*panel*mix(sideLight*falloff*cloth,.426,farView);
+       paneTint=vec3(.087,.139,.203)+vec3(.062,.07,.083)*uv.y;
+       spec+=vec3(.044,.062,.087)*lit*panel*(.4+.39*uv.y+.21*drape);
+     }else if(curtain){
        float run=floor((tile.x+floor(5.*row))/(3.+floor(4.*row)));
        float room=hash(vec2(run*2.61+face,tile.y+V.w*.17));
        float tenant=.43*row+.24*level+.33*room;
@@ -217,8 +237,8 @@ void main(){
        float mullion=smoothstep(.0,.038+aa.x*.24,abs(uv.x-.53));
        nightGlow=vec3(1.,.765,.529)*panel*mix(wall*(.5+.5*mullion),.49,farView)*(.061+.94*on)*(1.-.43*drape);
      }
-     a=mix(a,curtain?paneTint*mix(.67,1.,panel):mix(a,paneTint,panel),ambientNight);
-     em+=nightGlow*lit;
+     a=mix(a,curtain&&!wired?paneTint*mix(.67,1.,panel):mix(a,paneTint,panel),ambientNight);
+     em+=nightGlow*(wired?.08+.94*lit:lit);
    }
    amb*=.87+.13*st.y;
  }else if(sty==15.||sty==16.){
@@ -229,7 +249,9 @@ void main(){
    em=lit*metal*(sty==15.?.42*uplight:.62);
    a=mix(a,metal*.66,lit);
  }else if(sty==3.||sty==9.||sty==10.){
-   em=a*(sty==10.?1.15:lit*(sty==9.?1.52:1.08));
+   bool indoorBulb=sty==10.&&V.y==1.;
+   if(indoorBulb&&((wired&&!power)||(!wired&&terrace>2.5)))a*=.61;
+   else em=a*(sty==10.?1.15:lit*(sty==9.?1.52:1.08));
  }else if(sty==4.){
    vec2 loc=P.xz+P.y*vec2(.51,.78);
    float branch=noise(loc*.009);
@@ -334,8 +356,6 @@ void main(){
       if(P.y>3.)lamp=min(lamp,length(q-vec2(11.,2.)));
       em+=lit*vec3(.35,.232,.108)*exp(-lamp*lamp*.071);
     }
-    float puddle=smoothstep(.45,.78,noise(P.xz*vec2(.003,.007)))*wet;
-    spec+=puddle*(haze*.24+vec3(.45,.30,.14)*lit*pow(max(0.,sin(P.x*1.5+P.z*.18)),12.));
    }
  }else if(sty==14.&&n.y>.5){
    vec2 w=vec2(noise(P.xz*.018+time*.0021),noise(P.zx*vec2(.014,.047)-time*.0039))-.5;
@@ -350,7 +370,7 @@ void main(){
  float nl=dot(n,sun);
  float sh=1.;
  if(nl>-.04){
-   float bias=1.0+1.18*(1.-max(0.,nl));
+   float bias=.49+1.22*(1.-max(0.,nl))+.23*rain;
    if(sty==19.||sty==18.)bias+=1.35*(1.-smoothstep(.18,.48,nl));
    sh=shadows(P+n*px*100.,bias);
  }
@@ -389,10 +409,12 @@ void main(){
  vec3 c=a*amb*(ai+key*(max(nl,0.)*(1.-soft)+soft)*(.07+.93*sh))+em+spec;
  if(sty==4.&&V.z>0.) c/=1.+.671*max(0.,max(c.r,c.g)-.92);
  if(sty==12.) c+=a*mix(vec3(.24,.17,.113),vec3(.246,.183,.143)*(1.-.79*sh*max(nl,0.)),day);
- if(terrace>.5){
+ if(terrace>1.5){
+  if(roomExtent.x>0.)c+=roomLighting(P,n,a,day,terrace<2.5?1.:0.);
+  else if(terrace<2.5)c+=a*vec3(.203,.189,.161)*(.53+.47*lit);
+ }else if(terrace>.5){
   float bounce=1.-smoothstep(1.22,3.64,length(cameraPosition-P));
-  if(terrace>1.5&&terrace<2.5)c+=a*vec3(.245,.219,.158)*(1.-smoothstep(1.,10.,distance(cameraPosition,P)));
-  if(terrace<2.5)c+=a*vec3(.235,.194,.123)*bounce*lit*(.81+.19*max(0.,n.y));
+  c+=a*vec3(.235,.194,.123)*bounce*lit*(.81+.19*max(0.,n.y));
  }
  c=mix(c,c*vec3(.76,.83,.92),rain*.45);
  // Traffic leaves the playable world before its next dispatch. Ordered transparency
@@ -400,7 +422,8 @@ void main(){
  // Outbound aircraft pass above the new north shore before fading at sea.
  float edgeFade=sty==18.?0.:P.x>343.?max(smoothstep(412.,624.,P.z),smoothstep(610.,755.,-P.z)):max(smoothstep(290.,495.,P.z),smoothstep(448.,690.,-P.x));
  if(edgeFade>.001&&hash(floor(gl_FragCoord.xy))<edgeFade)discard;
- gl_FragColor=vec4(mix(mist(c,P),haze,.63*edgeFade),1.);
+ float coverage=streetWater(c,sty,n,eye);
+ gl_FragColor=vec4(mix(mist(c,P),haze,.63*edgeFade),coverage);
 }`
 export const skyVert = `varying vec3 ray;
 void main(){ray=position;gl_Position=(projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.)).xyww;}`
@@ -419,7 +442,8 @@ void main(){
   vec2 pos=v.xz/(v.y+.035)*.0035+vec2(.00027,.00008)*time;
   float cloud=noise(pos)*.59+noise(pos*2.15)*.31+noise(pos*5.)*.10;
   c=mix(c,mix(vec3(.94,.965,1.),haze,.33),(.09+.65*day)*smoothstep(.54-rain*.14,.72,cloud)*smoothstep(0.,.17,v.y));
-  c+=step(.9992,hash(floor(v.xy*870.)))*(1.-day)*.31;
+  float clear=(1.-smoothstep(.18,.64,rain))*(1.-smoothstep(.47,.71,cloud));
+  c+=step(.9992,hash(floor(v.xy*870.)))*(1.-day)*clear*.31;
  }
  gl_FragColor=vec4(mix(haze,c,smoothstep(-.03,.08,v.y)),1.);
 }`
@@ -556,9 +580,12 @@ uniform vec2 pixel;
 uniform float level, dof,day,focus,street;
 uniform float nearClip;
 float z(vec2 u){return nearClip/(1.-texture2D(zbuf,u).x*(1.-nearClip/2100.));}
+${wetPostShader}
 void main(){
- vec3 col=texture2D(src,U).rgb;
+ vec4 surface=texture2D(src,U);
+ vec3 col=surface.rgb;
  float d=z(U);
+ if(level>.5&&surface.a<.999)col=streetMirror(col,U,d,1.-surface.a);
  vec3 bloom=vec3(0.),focal=vec3(0.);
  if(level>.5){
   float ao=0.;

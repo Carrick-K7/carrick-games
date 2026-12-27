@@ -1,3 +1,4 @@
+import { roomShader } from './roomShader.ts'
 import { quiltMaterial } from './quilt.ts'
 import { mapleShader } from './maple.ts'
 // All colours match Kit's display-referred palette. Orthographic depth is linear.
@@ -21,6 +22,7 @@ uniform highp sampler2DShadow shade;
 uniform sampler2D signs;
 ${mapleShader}
 ${quiltMaterial}
+${roomShader}
 uniform mat4 lightPV;
 uniform float pixelSize,day,lamps;
 uniform vec2 span;
@@ -93,11 +95,18 @@ void main(){
  vec3 diffuse=vec3(1.,.934,.812)*(.36*lambert*sun+.048);
  float soft=1.-.08*exp(-7.*abs(height))*(1.-abs(n.y));
  c*=soft*(fill+diffuse);
- vec3 night=c*vec3(.42,.551,.702);
- float downlight=1.-smoothstep(.07,.79,length(P.xz/span));
- vec3 warm=c*vec3(1.18,.91,.636)*(.7+downlight*.41);
- c=mix(mix(night,warm,lamps),c,day);
- c+=vec3(.041,.022,.007)*downlight*lamps;
+ if(roomExtent.x>0.){
+   // Keep the existing small shadow map for contact under furniture.
+   vec3 night=c*vec3(.321,.424,.538);
+   c=mix(night,c,day)+roomLighting(P,n,C,day,lamps)*(.76+.24*sun);
+ }else{
+   // Illustrative floors have no simulated fixtures or switches.
+   vec3 night=c*vec3(.42,.551,.702);
+   float downlight=1.-smoothstep(.07,.79,length(P.xz/span));
+   vec3 warm=c*vec3(1.18,.91,.636)*(.7+downlight*.41);
+   c=mix(mix(night,warm,lamps),c,day);
+   c+=vec3(.041,.022,.007)*downlight*lamps;
+ }
  if(style==3.||style==9.||style==10.)c+=C*(.31+.42*(1.-day));
  if(style==5.)c+=.09*C;
  gl_FragColor=vec4(c,1.);

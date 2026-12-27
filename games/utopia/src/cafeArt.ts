@@ -187,7 +187,7 @@ export function cafeArt(k:Kit,rear=true,section=false,lot?: number) {
     k.cyl(x,2.283,-.84,.014,.5,black)
     k.add('cone',x,2.04,-.84,.368,.177,.368,jade)
     k.cyl(x,1.967,-.84,.339,.026,copper)
-    k.ball(x,1.946,-.84,.214,.083,.214,0xffd497,9)
+    k.ball(x,1.946,-.84,.214,.083,.214,0xffd497,[10,1])
   }
   // Leave space on the tables for whichever breakfast the simulation assigns.
   for(const tx of [-1.77,1.77]) {
