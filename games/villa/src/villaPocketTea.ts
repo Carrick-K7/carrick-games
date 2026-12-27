@@ -4,7 +4,7 @@ import { teaLeaf } from './villaTeaCollection.js';
 import { teaCupShell, teaFreeSurface } from './villaTeaWare.js';
 import { kilnFinish } from './villaKilnFinish.js';
 import type { VillaTeaState } from './villaTea.js';
-import { finishRoomCup, type TeaRoomState } from './villaTeaRoom.js';
+import { finishRoomCup, LARGE_CUP_RATIO, type TeaRoomState } from './villaTeaRoom.js';
 import { createGongfuCup, GONGFU_CUP_SIDES, GONGFU_WARE } from './villaGongfuWare.js';
 import { teaLiquorFinish } from './villaTeaLiquorSurface.js';
 
@@ -12,6 +12,7 @@ export type TeaSource = 'bar' | 'room';
 export interface CarriedTea {
   source: TeaSource | null;
   porcelain?: boolean;
+  largePot?: boolean;
   colour: number;
   cupsLeft: number;
   lift: number;
@@ -35,6 +36,7 @@ export function takeTea(c:CarriedTea, bar:VillaTeaState, room:TeaRoomState, sour
   else {
     room.carried=true;
     if (room.gongfu !== undefined) c.porcelain=true;
+    if (room.largePot) { c.largePot=true; c.fill=LARGE_CUP_RATIO; }
   }
   return true;
 }
@@ -53,6 +55,7 @@ export function putAwayTea(c:CarriedTea,bar:VillaTeaState,room:TeaRoomState) {
     finishRoomCup(room);
   }
   delete c.porcelain;
+  delete c.largePot;
   Object.assign(c,createCarriedTea());
 }
 
@@ -61,7 +64,7 @@ export function advanceCarriedTea(c:CarriedTea,dt:number) {
   c.lift=Math.min(1,c.lift+dt/.55);
   if(c.sip<=0) return false;
   c.sip=Math.max(0,c.sip-dt);
-  c.fill=(c.cupsLeft-smooth((1-c.sip/duration-.36)/.31))/3;
+  c.fill=(c.cupsLeft-smooth((1-c.sip/duration-.36)/.31))/3*(c.largePot?LARGE_CUP_RATIO:1);
   if(c.sip===0) return --c.cupsLeft===0;
   return false;
 }

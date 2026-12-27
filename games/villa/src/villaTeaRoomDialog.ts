@@ -19,6 +19,10 @@ dialog.villa-tea-album::backdrop {background:#26231ac2;overflow:hidden;overscrol
 .villa-tea-album .vt-method label {display:flex;align-items:center;gap:.6rem;min-height:44px;cursor:pointer;margin:0}
 .villa-tea-album .vt-method input {width:1.2rem;height:1.2rem;accent-color:#3d5544;margin:0;flex:none}
 .villa-tea-album .vt-method p {font-size:.9rem;line-height:1.6;margin:0}
+.villa-tea-album .vt-pots:not([hidden]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin:.15rem 0 .65rem}
+.villa-tea-album .vt-pots button {text-align:start;padding:.52rem .6rem;min-height:54px;line-height:1.27}
+.villa-tea-album .vt-pots button[aria-pressed=true] {color:#fff9e7;background:#384d40;border-color:#384d40}
+.villa-tea-album .vt-pots small {display:block;font-size:.8rem;margin-top:.22rem;opacity:.9}
 .villa-tea-album select,.villa-tea-album button {font:inherit;min-block-size:44px;color:inherit;border:1px solid #928775;background:#fffbf1;border-radius:6px}
 .villa-tea-album select {inline-size:100%;max-inline-size:100%;padding:.38rem}
 .villa-tea-album button {cursor:pointer;padding:.4rem .85rem;touch-action:manipulation}
@@ -30,6 +34,13 @@ dialog.villa-tea-album::backdrop {background:#26231ac2;overflow:hidden;overscrol
 .villa-tea-album .vt-sample {display:inline-block;vertical-align:middle;inline-size:1.45rem;block-size:.88rem;margin-inline-end:.45rem;background:var(--tea-liquor);border:1px solid #6d644a;border-radius:50%}
 .villa-tea-album footer {display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.68rem 1rem;border-block-start:1px solid #d0c4ad}
 .villa-tea-album footer span {font-size:.82rem;color:#645840}.villa-tea-album button[value=take] {background:#3d5544;border-color:#3d5544;color:#fffaf0;flex:none}
+@media(max-height:710px) {
+  .villa-tea-album header,.villa-tea-album footer,.villa-tea-album .vt-page {padding-block:.5rem}
+  .villa-tea-album .vt-leaf {font-size:1.05rem;margin-block-start:.6rem}
+  .villa-tea-album .vt-origin {margin-block-end:.5rem}
+  .villa-tea-album dl {row-gap:.23rem;margin-block-start:.5rem}
+  .villa-tea-album .vt-method {margin-top:.5rem;padding-top:.15rem}
+}
 @media(max-height:450px){.villa-tea-album header,.villa-tea-album footer {padding-block:.27rem}.villa-tea-album .vt-edition{display:none}}
 `;
 let albumSerial = 0;
@@ -38,7 +49,7 @@ export class TeaRoomDialog {
   private disposed = false;
   constructor(private readonly host: HTMLElement) {}
   get visible(): boolean { return this.active !== null; }
-  open(state: TeaRoomState, zh: boolean, onChoose: (id: string, gongfu?: boolean) => void, onClose?: () => void, source: 'cabinet' | 'caddy' = 'cabinet'): boolean {
+  open(state: TeaRoomState, zh: boolean, onChoose: (id: string, gongfu?: boolean, largePot?: boolean) => void, onClose?: () => void, source: 'cabinet' | 'caddy' = 'cabinet'): boolean {
     if (this.disposed || this.active || state.phase !== 'idle') return false;
     const d = this.host.ownerDocument, dialog = d.createElement('dialog');
     if (typeof dialog.showModal !== 'function') return false;
@@ -76,8 +87,25 @@ export class TeaRoomDialog {
     const toggle = add('label', method), gongfu = add('input', toggle);
     gongfu.type = 'checkbox'; gongfu.dataset.villaGongfu = '';
     add('span', toggle, l('Chaozhou gongfu tea', '潮州工夫茶'));
+    const pots=add('div',method);pots.className='vt-pots';
+    pots.setAttribute('role','group');pots.setAttribute('aria-label',l('Choose a pot','选择茶壶'));
+    let largePot=!!state.largePot;
+    const potButtons=(['small','large'] as const).map((size,i)=>{
+      const b=add('button',pots,i?l('Large pot','大壶 · 宽腹'):l('Small pot','小壶 · 圆珠'));
+      b.type='button';b.dataset.villaPot=size;
+      add('small',b,i?l('156 mL · 6 cups','156 mL · 六杯'):l('107 mL · 3 cups','107 mL · 三杯'));
+      b.addEventListener('click',()=>{largePot=size==='large';describe();});
+      return b;
+    });
     const guide = add('p', method);
     const describe = () => {
+      pots.hidden=!gongfu.checked;
+      potButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===Number(largePot))));
+      if(gongfu.checked&&largePot) {
+        guide.textContent=l('Pour three cups. After tasting, refill them from the same pot and share the last drops.',
+          '高冲低斟，先分三杯。品完可用同一壶续茶，第二轮再点尽余汤。');
+        return;
+      }
       guide.textContent = gongfu.checked
         ? l('Warm the red clay pot and three porcelain cups. Pour from high, then circle low and share the last drops.',
           '砂铫温壶烫杯，朱泥壶纳茶。高冲低斟，三杯轮流分茶，最后几滴也分匀。')
@@ -110,7 +138,7 @@ export class TeaRoomDialog {
       const selected = commit && state.phase === 'idle' ? teaLeaf(select.value) : undefined;
       dialog.returnValue = ''; if (dialog.open) dialog.close(); dialog.remove();
       try {
-        if (selected?.family === 'oolong' && gongfu.checked) onChoose(selected.id, true);
+        if (selected?.family === 'oolong' && gongfu.checked) onChoose(selected.id, true, largePot);
         else if (selected) onChoose(selected.id);
       } finally { onClose?.(); }
     };

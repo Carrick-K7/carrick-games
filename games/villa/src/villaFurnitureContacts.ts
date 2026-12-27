@@ -3,7 +3,7 @@ import { TEA_DISPLAY as D } from './villaTeaDisplay.js';
 import { TEA_TABLE as T } from './villaTeaRoom.js';
 import { TEA_CADDY } from './villaTeaCaddy.js';
 import { TEA_BEARINGS as B, type createTeaService } from './villaTeaService.js';
-import { cupOffsets } from './villaGongfu.js';
+import { cupOffsets, potDish } from './villaGongfu.js';
 
 type Plane = {
   left:number; top:number; cols:number; rows:number;
@@ -157,7 +157,8 @@ function footprint(role:Role) {
           float feet=dot(1.-smoothstep(vec3(.010),vec3(.029),distances),villaGuests.xyz);
           float clay=1.-smoothstep(.018,.046,length(${at(B.bowlRest)}));
           float knob=1.-smoothstep(.016,.030,length(${at(B.lidRest)}));
-          access=1.-.65*feet-.65*clay*villaTeaFeet.y-.53*knob*villaTeaFeet.z;
+          float spare=1.-smoothstep(.020,.052,length(q.xz-${coords(T.x+potDish.x,T.z+potDish.z)}));
+          access=1.-.65*feet-.65*clay*villaTeaFeet.y-.53*knob*villaTeaFeet.z-.64*spare;
         }
       }
       if(abs(q.y-.451)<.006)

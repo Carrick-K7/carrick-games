@@ -26,12 +26,18 @@ export interface TeaRoomState {
   carried?: boolean;
   /** Guest cup being served. Absent for the single-cup gaiwan. */
   gongfu?: 0 | 1 | 2;
+  largePot?: boolean;
+  secondRound?: boolean;
   leaf: string | null;
   phase: TeaRoomPhase;
   elapsed: number;
 }
 export const HOUSE_DANCONG = 'fenghuang-milanxiang';
 export const GONGFU_PREP = 6, GONGFU_POUR = 5.6;
+// Six servings of about 21 mL from the broad pot leave room for the leaves.
+export const LARGE_CUP_RATIO = .84;
+export const holdBackTea = (s: TeaRoomState) => !!s.largePot && !s.secondRound;
+export const gongfuPourTime = (s: TeaRoomState) => holdBackTea(s) ? 4.2 : GONGFU_POUR;
 export function tableSteepSeconds(state: TeaRoomState) {
   const t = teaLeaf(state.leaf);
   return t ? teaSteepSeconds(t) + (state.gongfu === undefined ? 0 : GONGFU_PREP) : 0;
@@ -42,8 +48,14 @@ export function finishRoomCup(state: TeaRoomState) {
   if (state.gongfu === 0 || state.gongfu === 1) {
     state.gongfu = state.gongfu === 0 ? 1 : 2;
     state.phase = 'served';
+  } else if (state.gongfu === 2 && holdBackTea(state)) {
+    state.gongfu = 0;
+    state.secondRound = true;
+    state.phase = 'infused';
   } else {
     delete state.gongfu;
+    delete state.largePot;
+    delete state.secondRound;
     state.phase = 'idle';
     state.leaf = null;
   }
@@ -51,10 +63,14 @@ export function finishRoomCup(state: TeaRoomState) {
 export const TEA_POUR_SECONDS = 2.4, TEA_DRINK_SECONDS = 2.8;
 export function createTeaRoom(): TeaRoomState { return { leaf: null, phase: 'idle', elapsed: 0 }; }
 /** No mutable inventory, real clocks or callbacks survive the owning session. */
-export function selectTeaRoomLeaf(state: TeaRoomState, id: string, gongfu = false): boolean {
+export function selectTeaRoomLeaf(state: TeaRoomState, id: string, gongfu = false, largePot = false): boolean {
   const t = teaLeaf(id);
   if (state.phase !== 'idle' || !t || (gongfu && t.family !== 'oolong')) return false;
-  if (state.leaf === id && (state.gongfu !== undefined) === gongfu) return false;
+  if (largePot && !gongfu) return false;
+  if (state.leaf === id && (state.gongfu !== undefined) === gongfu && !!state.largePot === largePot) return false;
+  if (largePot) state.largePot = true;
+  else delete state.largePot;
+  delete state.secondRound;
   if (gongfu) state.gongfu = 0;
   else delete state.gongfu;
   state.leaf = id; return true;
@@ -77,7 +93,7 @@ export function advanceTeaRoom(state: TeaRoomState, dt: number): boolean {
   let duration: number, next: TeaRoomPhase;
   switch (state.phase) {
     case 'steeping': duration = tableSteepSeconds(state); next = 'infused'; break;
-    case 'pouring': duration = state.gongfu === undefined ? TEA_POUR_SECONDS : GONGFU_POUR; next = 'served'; break;
+    case 'pouring': duration = state.gongfu === undefined ? TEA_POUR_SECONDS : gongfuPourTime(state); next = 'served'; break;
     case 'drinking': duration = TEA_DRINK_SECONDS; next = 'idle'; break;
     default: return false;
   }
@@ -97,16 +113,19 @@ export function teaRoomPrompt(state: TeaRoomState, target: TeaRoomTarget) {
   if (state.gongfu !== undefined) {
     const t = state.elapsed;
     switch (state.phase) {
-      case 'idle': return both(`Brew ${recipe.name} · Chaozhou style`, `潮州工夫茶 · 冲泡${recipe.zh}`);
+      case 'idle': return both(`Brew ${recipe.name} · ${state.largePot?'large':'small'} clay pot`, `潮州工夫茶 · ${state.largePot?'大壶':'小壶'}冲泡${recipe.zh}`);
       case 'steeping':
         if (t < 1.2) return both('Warm the clay pot', '开水热罐');
         if (t < 3.3) return both('Warm the three cups', '温杯 · 水入茶船');
         if (t < 4.5) return both('Add the oolong leaves', '壶纳乌龙');
         if (t < GONGFU_PREP) return both('Pour from high along the rim', '提铫高冲 · 沿壶口注水');
         return both(`Steep · ${Math.ceil(tableSteepSeconds(state)-t)}s`, `静候茶香 · 余 ${Math.ceil(tableSteepSeconds(state)-t)} 秒`);
-      case 'infused': return both('Pour low into three cups', '低斟 · 三杯分茶');
-      case 'pouring': return t < 3.6 ? both('Circle the cups · share each pour', '关公巡城 · 三杯轮斟') : both('Share the last drops', '韩信点兵 · 点尽余汤');
-      case 'served': return both(`Sip ${recipe.name} · ${state.gongfu+1}/3`, `闻香细啜 · ${recipe.zh} ${state.gongfu+1}/3`);
+      case 'infused': return state.secondRound ? both('Refill three cups · second round','大壶续茶 · 再斟三杯') : both('Pour low into three cups', '低斟 · 三杯分茶');
+      case 'pouring': return t < 3.6 || holdBackTea(state) ? both('Circle the cups · share each pour', '关公巡城 · 三杯轮斟') : both('Share the last drops', '韩信点兵 · 点尽余汤');
+      case 'served': {
+        const count=`${state.gongfu+(state.secondRound?4:1)}/${state.largePot?6:3}`;
+        return both(`Sip ${recipe.name} · ${count}`, `闻香细啜 · ${recipe.zh} ${count}`);
+      }
       case 'drinking': return both('Smell the empty cup', '细啜回甘 · 闻杯底香');
     }
   }

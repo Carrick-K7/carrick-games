@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { createGongfuWare, GONGFU_CUP_SIDES, GONGFU_WARE as W } from '../src/villaGongfuWare.js';
+import { createGongfuLargePot, createGongfuWare, GONGFU_CUP_SIDES, GONGFU_LARGE as L, GONGFU_WARE as W } from '../src/villaGongfuWare.js';
 
 const table = new THREE.Group();
 const { pot, lid, kettle, stove, cups } = createGongfuWare(table);
@@ -120,5 +120,74 @@ describe('the Chaozhou stove, kettle, red clay pot and three porcelain cups', ()
     expect(capacity - 3 * dose).toBeGreaterThan(28); // Room for the expanded leaves.
     const water = ml(kettle, .005, .078, 36);
     expect(water).toBeGreaterThan(450); expect(water).toBeLessThan(470);
+  });
+});
+
+describe('the wide Chaozhou pot with a lifting bridge', () => {
+  const tray = new THREE.Group();
+  const { pot: wide, lid: cover } = createGongfuLargePot(tray);
+  const body = wide.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  const lidMesh = cover.children[0] as typeof body;
+  afterAll(() => {
+    body.geometry.dispose(); lidMesh.geometry.dispose(); body.material.dispose();
+  });
+
+  it('adds two independent batches and enough working capacity for two rounds of three', () => {
+    expect(tray.children.map(o => o.name)).toEqual(['gongfu/large-pot', 'gongfu/large-lid']);
+    expect(wide.children).toHaveLength(1);
+    expect(cover.children).toHaveLength(1);
+    expect(body.material).toBe(lidMesh.material);
+    expect(body.material.customProgramCacheKey()).toBe('gongfu-zhuni');
+    expect(body.castShadow || lidMesh.castShadow).toBe(false);
+    expect((body.geometry.index!.count + lidMesh.geometry.index!.count) / 3).toBeLessThan(6400);
+    const base = step(wide, 0, 0, .09, 0)!;
+    expect(base).toBeCloseTo(.004, 5);
+    const volume = ml(wide, base, L.potMouth, 40);
+    expect(volume).toBeGreaterThan(155);
+    expect(volume).toBeLessThan(159);
+    expect(volume).toBeGreaterThan(6 * ml(cups[0], W.cupFloor, W.cupFill, GONGFU_CUP_SIDES));
+    expect(new THREE.Box3().setFromObject(wide).max.z).toBeGreaterThan(.043);
+    expect(L.potMouth).toBeLessThan(W.potMouth);
+    expect(step(wide, .023, 0, -.01, .02)).toBeCloseTo(0, 6);
+  });
+
+  it('keeps the three heights level and the entire curved spout hollow', () => {
+    const heights = [0, 0, 0], p = body.geometry.getAttribute('position');
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), j = x > .05 ? 0 : x < -.045 ? 2 : 1;
+      heights[j] = Math.max(heights[j], p.getY(i));
+    }
+    expect(heights[1]).toBeCloseTo(L.potMouth, 5);
+    expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(.002);
+    expect(hit(wide, v(-.058, .024, .03), v(-.058, .024, -.03))).toBeUndefined();
+    const path = [v(0, .017), v(.046, .017), v(.052, .0189), v(.066, .0276),
+      v(.079, .0352), v(.082, .037), v(.0835, .0391), v(...L.potTip), v(.085, .046)];
+    for (let i = 1; i < path.length; i++) for (const z of [-.001, .001]) {
+      const a = path[i - 1].clone().setZ(z), b = path[i].clone().setZ(z);
+      expect(hit(wide, a, b)).toBeUndefined();
+      expect(hit(wide, b, a)).toBeUndefined();
+    }
+    const a = v(.0835, .0391), b = a.clone().setZ(.012);
+    expect(hit(wide, b, a)!.point.z - hit(wide, a, b)!.point.z).toBeGreaterThan(.001);
+  });
+
+  it('seats the vented cover on its flange and lifts clear for the tea scoop', () => {
+    expect(hit(wide, v(0, .04), v(.04, .04))!.distance).toBeCloseTo(L.potRadius, 5);
+    expect(step(wide, .025, 0, .08, 0)).toBeCloseTo(L.potMouth, 5);
+    expect(step(cover, .025, 0, -.01, .04)! + L.lidHeight).toBeCloseTo(L.potMouth, 5);
+    expect(step(cover, .022, 0, -.01, .04)).toBeCloseTo(0, 5);
+    expect(step(cover, 0, 0, -.01, .014)).toBeUndefined(); // through the vent
+    expect(hit(cover, v(0, .013, -.02), v(0, .013, .02))).toBeUndefined(); // under the bridge
+    expect(step(cover, 0, 0, .04, .015)).toBeGreaterThan(.021);
+    try {
+      cover.position.y = L.lidHeight; tray.updateMatrixWorld(true);
+      expect(step(tray, .006, 0, .09, 0)).toBeGreaterThan(L.potMouth);
+      cover.position.y += .012; tray.updateMatrixWorld(true);
+      expect(new THREE.Box3().setFromObject(cover).min.y).toBeGreaterThan(L.potMouth);
+      cover.position.z += .10; tray.updateMatrixWorld(true);
+      expect(step(tray, .006, 0, .09, 0)).toBeCloseTo(.004, 5);
+    } finally {
+      cover.position.set(0, 0, 0); tray.updateMatrixWorld(true);
+    }
   });
 });

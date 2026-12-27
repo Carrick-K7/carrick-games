@@ -5,6 +5,7 @@ import { turn, type FurnitureKit } from './villaFurnitureForms.js';
 import { barMaterial, drainingBoat, kilnFinish, TeaBench } from './villaKilnFinish.js';
 import { coupe, teaCloth } from './villaKilnTable.js';
 import { createGongfuService } from './villaGongfuService.js';
+import { potDish } from './villaGongfu.js';
 import { teaLeaf, teaSteepSeconds } from './villaTeaCollection.js';
 import { makeTeaDose } from './villaTeaDryLeaves.js';
 import { createTeaRoom, TEA_TABLE as T, VILLA_TEA_ROOM_HOTSPOTS, type TeaRoomState } from './villaTeaRoom.js';
@@ -33,9 +34,10 @@ export function fitTeaTable(k: FurnitureKit) {
     at(.205,T.top,0,0,()=>drainingBoat((g,mat,x=0,y=0,z=0)=>put(g,mat,x,y,z),1.12,.68,13,m.oak,m.dark));
     // The pot, lid and three small guest cups share these same dishes.
     put(turn([[0,0],[.129,0],[.148,.004],[.153,.015],[.146,.027],[.127,.037],[.045,.037],[0,.029]],18),m.black,kettleRest[0],T.top,kettleRest[2]);
-    coupe(k,bowlRest[0],T.trayTop,bowlRest[2],.125,.0315,'celadon',44);
-    coupe(k,cupRest[0],T.trayTop,cupRest[2],.079,.0242,'tenmoku',48);
-    coupe(k,lidRest[0],T.trayTop,lidRest[2],.092,.041,'tenmoku',36);
+    coupe(k,bowlRest[0],T.trayTop,bowlRest[2],.125,.0315,'celadon',40);
+    coupe(k,cupRest[0],T.trayTop,cupRest[2],.079,.0242,'tenmoku',36);
+    coupe(k,lidRest[0],T.trayTop,lidRest[2],.092,.041,'tenmoku',32);
+    coupe(k,potDish.x,T.trayTop,potDish.z,potDish.radius,potDish.height,'celadon',36);
     at(-.649,T.top,.370,.10,()=>teaCloth(k,.295,.217,.037));
     // A rectangular handle is pinned into a V-cut bamboo lid tool.
     at(-.670,T.top+.032,.376,.22,()=>put(formedTube([[-.098,0,0,.005],[-.070,.002,.002,.007],

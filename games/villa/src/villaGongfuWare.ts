@@ -157,6 +157,52 @@ function mengchen(parent: THREE.Object3D) {
   return { pot: pot.finish(), lid: lid.finish() };
 }
 
+export const GONGFU_LARGE = {
+  potTip: [.084, .0414, 0] as XYZ, potRadius: .024, potMouth: .042, lidHeight: .0365,
+} as const;
+
+/** The wider pot is thrown low with a full shoulder, a collared rim and a
+ * lifting bridge. It has its own cavity, bore and skirt, all in millimetres. */
+export function createGongfuLargePot(parent: THREE.Object3D) {
+  const pot = new TeaBench(parent, 'gongfu/large-pot'), lid = new TeaBench(parent, 'gongfu/large-lid');
+  const clay = ceramic(false), plum = 0x693736;
+  const body = piercedTurn(
+    [[20, 2], [21, .5], [21.5, 0], [25, 0], [25.4, .6], [25.4, 2.3], [31, 3.1], [36, 4.8], [39, 6.7]],
+    [[41.2, 9], [43.2, 12], [44.2, 16], [44.2, 20], [43.7, 24]],
+    [[43.3, 26], [43.6, 26.4], [43.6, 27], [43.2, 27.5], [42.5, 27.6],
+      [42.3, 28.4], [42.6, 28.8], [41.1, 31.5], [38.3, 34], [33, 36.4], [28, 37.8],
+      [26.6, 38.5], [26.6, 40.6], [27.6, 41.1], [27.3, 42], [24, 42], [24, 36],
+      [31.1, 34.5], [36.1, 32], [38.4, 30], [40.1, 27]],
+    [[38.1, 9], [40.1, 12], [41.1, 16], [41.1, 20], [40.6, 24]],
+    [[33.1, 6], [28, 4.7], [22, 4], [0, 4], [0, 2]],
+    [point(46, 17, 7.5), point(52, 18.9, 6), point(59, 23, 4.8), point(66, 27.6, 4.1),
+      point(74, 32.2, 3.6), point(79, 35.2, 3.3), point(82, 37, 3.2),
+      point(83.5, 39.1, 3.3), point(84, 41.4, 3.5)], 1.35, 40);
+  pot.geometry(fire(body, plum, (c, y) => {
+    if (y > 27.5 && y < 28.8) c.multiplyScalar(.55);
+    if (y === 27 || y === 42) c.multiplyScalar(1.3);
+  }), clay);
+  pot.geometry(fire(formedTube([[-40.2, 30.1, 0, 4.3, 5.2], [-46.3, 35.2, 0, 4.1, 5.4],
+    [-50, 37.2, 0, 3.9, 5], [-56, 38.2, 0, 3.8, 4.8], [-63, 38, 0, 3.8, 4.2],
+    [-68, 36.4, 0, 3.6, 4.1], [-71, 33, 0, 3.5, 4], [-72.2, 28, 0, 3.5, 4],
+    [-72, 21, 0, 3.5, 4], [-70, 14.6, 0, 3.5, 4], [-66, 10, 0, 3.6, 4.1],
+    [-60, 7, 0, 3.8, 4.3], [-53, 5.4, 0, 3.8, 4.7], [-46.2, 5.7, 0, 3.8, 5],
+    [-40.3, 10, 0, 3.8, 5.2]], 12), plum), clay);
+
+  // The central vent exits beneath the bridge. Its feet are joined only to
+  // the outer dome, leaving the underside and the air channel clear.
+  lid.geometry(fire(vessel([[1, 7.6], [12, 6.8], [20, 5], [21.2, 4.6], [21.3, .6],
+    [21.8, 0], [23, 0], [23.4, .6], [23.4, 5.3], [24, 5.5], [27.4, 5.5],
+    [28, 6.1], [27.9, 7], [26.8, 7.4], [25, 7.4], [23, 8], [17, 9], [10, 9.8],
+    [2, 10.3], [1, 10.1], [1, 7.6]], 40), plum), clay);
+  lid.geometry(fire(formedTube([[-14.5, 8.2, 0, 3.3, 4.5], [-14.2, 11.2, 0, 3.1, 4.3],
+    [-12.2, 15.6, 0, 2.8, 3.8], [-9.4, 17.9, 0, 2.6, 3.6], [-5, 19.1, 0, 2.5, 3.6],
+    [0, 19.4, 0, 2.5, 3.6], [5, 19.1, 0, 2.5, 3.6], [9.4, 17.9, 0, 2.6, 3.6],
+    [12.2, 15.6, 0, 2.8, 3.8], [14.2, 11.2, 0, 3.1, 4.3], [14.5, 8.2, 0, 3.3, 4.5]], 12), plum), clay);
+  for (const batch of [pot.finish(), lid.finish()]) for (const part of batch.children) part.castShadow = false;
+  return { pot: pot.root, lid: lid.root };
+}
+
 function sandKettle(parent: THREE.Object3D) {
   const kettle = new TeaBench(parent, 'gongfu/yushu');
   const sand = barMaterial(0xffffff, .72, 'ash'), reed = barMaterial(0xffffff, .58, 'elm');

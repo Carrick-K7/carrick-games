@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { createCarriedTea, takeTea, advanceCarriedTea, sipTea, putAwayTea } from '../src/villaPocketTea';
+import { createVillaTea } from '../src/villaTea';
+import { LARGE_CUP_RATIO } from '../src/villaTeaRoom';
 import { describe, expect, it } from 'vitest';
 import { cupOffsets, cupRatio, gongfuStrokes, gongfuView } from '../src/villaGongfu';
 import { GONGFU_WARE as dimensions } from '../src/villaGongfuWare';
@@ -6,6 +9,43 @@ import { createTeaService, TEA_BEARINGS } from '../src/villaTeaService';
 import { advanceTeaRoom, createTeaRoom, GONGFU_POUR, HOUSE_DANCONG, interactTeaRoom, selectTeaRoomLeaf, tableSteepSeconds, teaRoomPrompt } from '../src/villaTeaRoom';
 
 describe('Chaozhou gongfu at the low table',()=>{
+  it('reserves half of the broad pot for a refill and clears it after six cups, including a carried third cup',()=>{
+    const s=createTeaRoom(), hand=createCarriedTea(), bar=createVillaTea();
+    expect(selectTeaRoomLeaf(s,HOUSE_DANCONG,false,true)).toBe(false);
+    expect(selectTeaRoomLeaf(s,HOUSE_DANCONG,true)).toBe(true);
+    expect(selectTeaRoomLeaf(s,HOUSE_DANCONG,true,true)).toBe(true);
+    expect(interactTeaRoom(s)).toBe('brew');advanceTeaRoom(s,10);
+    for(let round=0;round<2;round++) {
+      expect(s.phase).toBe('infused');
+      expect(advanceTeaRoom(s,99)).toBe(false);
+      expect(interactTeaRoom(s)).toBe('pour');
+      advanceTeaRoom(s,3.87);
+      expect(teaRoomPrompt(s,'tea-service').zh).toContain(round?'点兵':'巡城');
+      for(let i=0;i<3;i++)expect(cupRatio(4.2,i,true)).toBe(1);
+      advanceTeaRoom(s,.35);
+      expect(s.phase).toBe(round?'pouring':'served');
+      advanceTeaRoom(s,2);
+      for(let i=0;i<3;i++){
+        expect(teaRoomPrompt(s,'tea-service').zh).toContain((round*3+i+1)+'/6');
+        expect(selectTeaRoomLeaf(s,'xihu-longjing')).toBe(false);
+        if(i===2){
+          expect(takeTea(hand,bar,s,'room')).toBe(true);
+          expect(hand.fill).toBe(LARGE_CUP_RATIO);
+          advanceCarriedTea(hand,1);
+          for(let k=0;k<3;k++){
+            expect(sipTea(hand)).toBe(true);
+            expect(advanceCarriedTea(hand,2)).toBe(k===2);
+            expect(hand.fill).toBeCloseTo(LARGE_CUP_RATIO*(2-k)/3,8);
+          }
+          putAwayTea(hand,bar,s);
+        }else { expect(interactTeaRoom(s)).toBe('drink');advanceTeaRoom(s,3); }
+      }
+      if(!round)expect(teaRoomPrompt(s,'tea-service').zh).toContain('续茶');
+    }
+    expect(s).toEqual(createTeaRoom());
+    expect(hand).toEqual(createCarriedTea());
+  });
+
   it('offers all three oolongs, retains the gaiwan and waits for a deliberate pour',()=>{
     const s=createTeaRoom();
     expect(selectTeaRoomLeaf(s,'xihu-longjing',true)).toBe(false);
@@ -61,6 +101,17 @@ describe('Chaozhou gongfu at the low table',()=>{
     for(let i=0;i<3;i++){
       const [x,z]=cupOffsets[i], [u,v]=cupOffsets[(i+1)%3];
       expect(Math.hypot(x-u,z-v)).toBeGreaterThan(2*dimensions.cupRadius+.002);
+    }
+  });
+
+  it('keeps each lid seated when switching the parked pot into service',()=>{
+    const scene=new THREE.Scene(), service=createTeaService(scene);
+    const at=(name:string)=>scene.getObjectByName('gongfu/'+name)!;
+    for(const [largePot,secondRound,elapsed] of [[false,false,1],[true,false,.75],[true,true,4.28],[false,false,4.28]] as const) {
+      service.update({leaf:HOUSE_DANCONG,gongfu:0,largePot,secondRound,phase:'pouring',elapsed});
+      for(const [body,cover] of [['mengchen','lid'],['large-pot','large-lid']]){
+        expect(at(cover).quaternion.angleTo(at(body).quaternion)).toBeLessThan(1e-6);
+      }
     }
   });
 
