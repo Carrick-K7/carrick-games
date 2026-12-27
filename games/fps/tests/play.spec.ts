@@ -188,7 +188,7 @@ test('3G combat sounds play before the full bank and the selected portrait arriv
       value: { downlink: 1.45, effectiveType: '3g', saveData: false },
     });
   });
-  type Early = { step: boolean; fire: boolean; duration?: number; audible?: number; full: boolean };
+  type Early = { step: boolean; fire: boolean; duration?: number; audible?: number; full: boolean; order: string[] };
   const read = () => page.evaluate(() => (window as typeof window & { early: Early }).early);
   try {
     await page.goto('/fps/');
@@ -197,8 +197,20 @@ test('3G combat sounds play before the full bank and the selected portrait arriv
       const { AudioEngine } = await import(src.replace('app.js?', 'sound.js?'));
       const { fieldCues } = await import(src.replace('app.js?', 'field-cues.js?'));
       const voice = AudioEngine.prototype.voice;
-      const state: Early = { step: false, fire: false, full: false };
+      const state: Early = { step: false, fire: false, full: false, order: [] };
       Object.assign(window, { early: state });
+      // On a software GPU the 13 s portrait idle timer can expire before
+      // we finish walking and firing. Observe the actual abort in-page.
+      const request = window.fetch.bind(window);
+      window.fetch = (input, options) => {
+        const path = new URL(input instanceof Request ? input.url : String(input), location.href).pathname;
+        if (path.endsWith('/portrait0.bin')) {
+          state.order.push('portrait');
+          options?.signal?.addEventListener('abort', () => state.order.push('aborted'), { once: true });
+        }
+        if (path.includes('/art/ak47-')) state.order.push('texture');
+        return request(input, options);
+      };
       AudioEngine.prototype.voice = function (key: string, ...args: unknown[]) {
         const node = voice.call(this, key, ...args);
         if (!node) return;
@@ -226,12 +238,15 @@ test('3G combat sounds play before the full bank and the selected portrait arriv
     await expect.poll(async () => (await read()).step, { timeout: 15000 }).toBeTruthy();
     await page.keyboard.up('w');
     await page.mouse.click(360, 203);
-    await expect.poll(async () => (await read()).fire).toBeTruthy();
-    expect(await read()).toMatchObject({ audible: 99, full: false });
-    expect((await read()).duration).toBeCloseTo(48.232, 2);
+    await expect.poll(async () => (await read()).fire, { timeout: 15000 }).toBeTruthy();
+    const first = await read();
+    expect(first).toMatchObject({ audible: 99, full: false });
+    expect(first.duration).toBeCloseTo(48.232, 2);
+    expect(first.order[0]).toBe('portrait');
+    if (first.order.includes('texture')) expect(first.order[1]).toBe('aborted');
     expect(files).toContain('field-mips.bin');
     expect(files.filter(f => f === 'field-fx.mp3')).toHaveLength(1);
-    expect(files.filter(f => /^(ak47-|field-surfaces|harbor)/.test(f))).toEqual([]);
+    expect(files.filter(f => /^(field-surfaces|harbor)/.test(f))).toEqual([]);
     await Promise.all(stalled.splice(0).map(route => route.continue()));
     await page.keyboard.down('w');
     await expect.poll(async () => (await read()).full, { timeout: 15000 }).toBeTruthy();

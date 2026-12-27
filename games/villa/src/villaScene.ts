@@ -99,6 +99,7 @@ import type { VillaSuspension } from './villaSuspension.js';
 import type { CircuitTrial, CircuitVehicle } from './villaCircuit.js';
 import type { VillaHoliday } from './villaHoliday.js';
 import { createBuggyModel } from './villaBuggyModel.js';
+import { grillHeat } from './villaLeisure.js';
 import { createLeisureModel } from './villaLeisureModel.js';
 import { createGolfModel } from './villaGolfModel.js';
 import { createCircuitModel } from './villaCircuitModel.js';
@@ -677,7 +678,7 @@ export class VillaScene {
     // Wardrobe hinges and narrow phases must be current for the controller's
     // tentative-advance/overlap/rollback, including all six cached input frames.
     const home = this.homeState(state);
-    if (this.furnishings.update(time, { ...state, roomLights: home.roomLights, nightFactor: home.darkness }, this.primaryView)) this.renderer.shadowMap.needsUpdate = true;
+    if (this.furnishings.update(time, { ...state, grillHeat: grillHeat(state.holiday?.leisure), roomLights: home.roomLights, nightFactor: home.darkness }, this.primaryView)) this.renderer.shadowMap.needsUpdate = true;
     const motorTime=time+(state.garageOffset??0);
     for(const id of VILLA_ROAD_VEHICLES){
       const body=this.roadModel(id),ride=state.ride?.[id];
@@ -699,7 +700,7 @@ export class VillaScene {
       if(this.gardenUpdate?.(holiday.book.garden))this.renderer.shadowMap.needsUpdate=true;
       this.leisureModel?.(holiday.leisure);
       this.golfModel?.(holiday.golf);
-      this.buggyModel?.(holiday.buggy,this.primaryView);
+      this.buggyModel?.(holiday.buggy,this.primaryView,holiday.golf.phase==='idle'?undefined:holiday.golf.ball);
     }
     if (this.scooter.update(time, state)) this.renderer.shadowMap.needsUpdate = true;
     this.elevatorCollisions.update(state.elevator);
