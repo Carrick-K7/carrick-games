@@ -1,12 +1,12 @@
-import {rigs} from './rigs.js?v=2.18.0'
-import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.18.0'
-import {fitModel,setLegs} from './mounts.js?v=2.18.0'
-import {support} from './attachments.js?v=2.18.0'
-import {inspectDuration} from './inspection.js?v=2.18.0'
-import {skin,poseSkin} from './blade-art.js?v=2.18.0'
-import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.18.0'
+import {rigs} from './rigs.js?v=2.19.0'
+import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.19.0'
+import {fitModel,setLegs} from './mounts.js?v=2.19.0'
+import {support} from './attachments.js?v=2.19.0'
+import {inspectDuration} from './inspection.js?v=2.19.0'
+import {skin,poseSkin} from './blade-art.js?v=2.19.0'
+import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.19.0'
 import * as T from './vendor/three.core.js';
-import {collect} from './collection.js?v=2.18.0';
+import {collect} from './collection.js?v=2.19.0';
 // Material Maker roughness, packed by tools/finish/bake.mjs. Share one
 // finish per palette without changing other blued parts, sights or arms.
 const oxideTile='ETJEZVZml7ureGZFM0REEjMzQ0RUVXWIiHdmVUVlVkRFVYaIiHiHd3eYiFdVVVVVeEVEVXaYuqqamXlWdYiZmXdmZVZ2mKqaqruaiJiZiHiJd1ZEVIeYmamqmpmpqqqqq3g2MkN1mJmZqaqqqruqyplnRkNUdoh4d3d3d4eId5eqilc0M1R3iKmqmniHiIipmJmJZ1VEVVV1mJqJiHh2iImIZ2ZWRFRVdpi6q7q7q5qIiIiZeDUyNENlh4iIiIiIeFZld2dFZIeIiKm7u8yribuaeGdGEzJkZneIiIiZmamZiWdmVjQyQ0Rld5iqqpqZiJmId2c1Q2V2mMrdzKuaiHeIiIiYaHaHiImZqpqZmXhmh5i6qpmZiZiZmaqrqnlmM1Rmh4mIiGd2Z3eHeHdXNEVldpeJiJmJmHh3d3d3d1Y0U3apqqqqmpmJiIiommhFiXd3d3eHmaqqmnhnh5iamIlnZnd3h5iaqYlnRVWXmpmaeGdVdajL3e68eUZUh6mqd3dmVnWoqru7mnhWZYeIeHZWRUREhqm6qolXRFRmdmZ3VkU0M2SYqqqJZ0VUZnZ3eHeHeHeXqru7mnhWVWaGiJipmolndoiZmXhWVERUdYhEZWZ2Z2aHmIlnRUM0M1RFVXaIqZp4h5iJd0ZDVGV2V0N1d5iJZ5a7q4lnRTNUVTQ='
@@ -43,22 +43,25 @@ export function viewmodel(id,m,showcase=false,level=2,mask=0){
  d.iron=rigs[id].iron/1000
  }
  if(!showcase){
-  const small=d.small,hands=collect(m,'hands'+(small?1:0)+'_'+level,true)
-  const bones=hands.userData.parts
-  d.left=bones.sleeveL;d.right=bones.sleeveR
+  const hands=gloves(m,d,d.small,level)
   d.offset=melee?0:rigs[id].hand/1000
-  d.digits=Array.from({length:4},(_,j)=>bones['digit'+j])
-  d.gripDigits=Array.from({length:4},(_,j)=>bones['grip'+j])
-  d.right.add(...d.gripDigits)
-  d.left.add(...d.digits);d.thumb=bones.thumbL;if(d.thumb)d.left.add(d.thumb)
-  d.sleeves=[sleeve(d.right,[55,-122,57],[231,-286,256]),
-   sleeve(d.left,small?[-52,-136,37]:[-100,-87,48],small?[-255,-303,248]:[-378,-261,442])]
   d.left.position.z=d.offset;gun.add(hands)
   d.ball=collect(m,'tideBall'+level,true);d.ball.visible=false
   gun.add(d.ball)
  }
  fitModel(gun,m,mask)
  return gun
+}
+function gloves(m,d,small,level){
+ const hands=collect(m,'hands'+(small?1:0)+'_'+level,true),bones=hands.userData.parts
+ d.left=bones.sleeveL;d.right=bones.sleeveR
+ d.digits=Array.from({length:4},(_,j)=>bones['digit'+j])
+ d.gripDigits=Array.from({length:4},(_,j)=>bones['grip'+j])
+ d.right.add(...d.gripDigits)
+ d.left.add(...d.digits);d.thumb=bones.thumbL;if(d.thumb)d.left.add(d.thumb)
+ d.sleeves=[sleeve(d.right,[55,-122,57],[231,-286,256]),
+  sleeve(d.left,small?[-52,-136,37]:[-100,-87,48],small?[-255,-303,248]:[-378,-261,442])]
+ return hands
 }
 const sat=x=>Math.max(0,Math.min(1,x))
 function ramp(x,a,b){
@@ -221,6 +224,39 @@ function fingers(d,open){
   else pivot(o,-.058,-.063,-.045+j*.025,.09*f*(j-1),.18*f*(1.5-j),-.89*f)
  }
  if(d.thumb)pivot(d.thumb,-.08,-.065,.043,.24*open,.47*open,-.32*open)
+}
+
+// Rung contact belongs to the world camera. Use one independent pair of
+// field gloves so raising or holstering a weapon cannot move a planted hand.
+export function climbingHands(m){
+ const root=new T.Group(),d={small:true},hands=gloves(m,d,true,1)
+ root.add(hands)
+ root.pose=r=>{
+  const {ladder,blend}=r.p.climb,{s,h}=ladder
+  root.position.set(r.eyeX,r.eye,r.eyeZ)
+  root.rotation.y=s>0?0:Math.PI
+  const x=(ladder.x-r.eyeX)*s,z=(ladder.z-r.eyeZ)*s+.32
+  // A hand rests on every other rung. Drive the entire arc from height
+  // so descending, reversing and pausing cannot lose the current grip.
+  const step=r.p.y/.3+6.2
+  for(let i=0;i<2;i++){
+   const arm=i?d.left:d.right,side=i?-1:1
+   const row=2*Math.floor((step-i)/2)+i
+   const reach=ramp(step-row,1.05,1.95)
+   const height=(row+2*reach)*.3
+   const rail=ramp(height,h-i*.3,h+(2-i)*.3)
+   const swing=4*reach*(1-reach)*(1-ramp(height,h+.63,h+1.03))
+   const open=Math.max(swing,1-blend)
+   if(i)fingers(d,.78*open)
+   else for(const [j,o] of d.gripDigits.entries())pivot(o,.047,-.064-j*.023,-.021,0,-.82*open,-.04*j*open)
+   arm.rotation.set((1-rail)*(1.24-.22*open),side*(.12*open-1.87*rail),(1-rail)*side*Math.PI/2,'XYZ')
+   pt.set(i?-.005:.008,i?-.11:-.096,i?-.012:-.008).applyQuaternion(arm.quaternion)
+   arm.position.set(x+side*mix(.175,.43,rail),Math.min(height,h+.97)-r.eye,z+.018+.101*swing)
+    .lerp(palm.set(side*.29,-.59,-.24),1-blend).sub(pt)
+   d.sleeves[i](swing,swing*(1-2*reach),hands,1)
+  }
+ }
+ return root
 }
 function swapPiece(obj,arc,t,anchor,id){
  let [x,y,z,a,b,c]=path(arc,t)

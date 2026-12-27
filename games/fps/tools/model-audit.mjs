@@ -1,0 +1,45 @@
+// Read the shipped mesh archives and runtime layout. Counts include hidden
+// parts and spare magazines, not just triangles submitted in a particular view.
+import {readFileSync,statSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {unpack} from '../dist/collection.js'
+import {kits,makePort} from '../dist/world.js'
+import {galleryItems} from '../dist/loadout.js'
+import {sockets,variantsFor} from '../dist/attachments.js'
+import {halls} from '../dist/layout.js'
+import {roofs} from '../dist/roofs.js'
+
+const file=name=>new URL('../dist/art/'+name+'.bin',import.meta.url)
+const bytes=name=>statSync(file(name)).size
+const sources=JSON.parse(readFileSync(new URL('props/originals.json',import.meta.url)))
+const meshes={}
+for(const pack of ['kit','recon','arms','addons','atlas','flight',...galleryItems.map(i=>'portrait'+i)]){
+ const data=gunzipSync(readFileSync(file(pack)))
+ Object.assign(meshes,unpack(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength)))
+}
+const triangles=key=>meshes[key].reduce((sum,{g})=>sum+g.index.count/3,0)
+const guns=galleryItems.map(id=>({
+ id,name:kits[id].name,source:sources[id]?'Blender':'原创',
+ field:triangles('gear'+id+'_1'),portrait:triangles('gear'+id+'_2'),bytes:bytes('portrait'+id)
+}))
+const parts={}
+for(const id of galleryItems)for(const {bit} of sockets[id]){
+ const options=parts[bit]??=new Set()
+ for(const {key} of variantsFor(id,bit))if(key!=='iron'&&key!=='factory')options.add(key)
+}
+const boxes=makePort()
+const count=type=>boxes.filter(b=>b.type===type).length
+const report={
+ guns,parts:Object.fromEntries(Object.entries(parts).map(([bit,keys])=>[bit,[...keys].sort()])),
+ totals:{
+  originals:guns.filter(g=>sources[g.id]).length,
+  attachments:Object.values(parts).reduce((sum,set)=>sum+set.size,0),
+  addonPairs:Object.keys(meshes).filter(name=>/^addon_.*_1$/.test(name)&&meshes[name.slice(0,-1)+'2']).length,
+  fieldBytes:['kit','units','gear','surfaces'].reduce((sum,key)=>sum+bytes('field-'+key),0),
+  portraitBytes:guns.reduce((sum,g)=>sum+g.bytes,0)
+ },
+ triangles:Object.fromEntries(Object.keys(meshes).filter(k=>!k.startsWith('gear')&&!k.startsWith('addon_')).map(k=>[k,triangles(k)])),
+ map:{halls:halls.length,roofLadders:roofs.filter(r=>r.ladder).length,wrecks:boxes.filter(b=>b.type==='car'&&b.c).length,
+  ...Object.fromEntries(['tank','depot','customs','car','crate','panel','container','wagon'].map(type=>[type,count(type)]))}
+}
+console.log(JSON.stringify(report,null,2))

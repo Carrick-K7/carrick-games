@@ -1,23 +1,23 @@
-import {outcome} from './outcome.js?v=2.18.0'
-import {readMods,customize} from './attachments.js?v=2.18.0'
-import {ratingNames,weaponRatings} from './ratings.js?v=2.18.0'
-import {workbench,bindBench} from './workbench.js?v=2.18.0'
-import {modeTiles,serviceRecord} from './deck.js?v=2.18.0'
-import {transfers} from './profile.js?v=2.18.0'
-import {formats,sideName} from './matches.js?v=2.18.0'
-import {tricks} from './tricks.js?v=2.18.0'
-import {Redeploy} from './redeploy.js?v=2.18.0'
-import {Confirmation,confirmationDuration} from './confirmation.js?v=2.18.0'
-import {coast,breakthrough} from './harbour.js?v=2.18.0'
-import {icon,embers,silhouette} from './ui.js?v=2.18.0';
-import {Pace,FrameLoop} from './pace.js?v=2.18.0'
-import {Tape,action as drive} from './tape.js?v=2.18.0'
-import {prepare,compactStart,refineField} from './preparation.js?v=2.18.0'
-import {media} from './resources.js?v=2.18.0'
-import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.18.0'
-import {kits,kitSlot,zones,clamp,makePort,mobility} from './world.js?v=2.18.0';
-import {Interface,chart} from './hud.js?v=2.18.0';
-import {AudioEngine} from './sound.js?v=2.18.0';
+import {outcome} from './outcome.js?v=2.19.0'
+import {readMods,customize} from './attachments.js?v=2.19.0'
+import {ratingNames,weaponRatings} from './ratings.js?v=2.19.0'
+import {workbench,bindBench} from './workbench.js?v=2.19.0'
+import {modeTiles,serviceRecord} from './deck.js?v=2.19.0'
+import {transfers} from './profile.js?v=2.19.0'
+import {formats,sideName} from './matches.js?v=2.19.0'
+import {tricks} from './tricks.js?v=2.19.0'
+import {Redeploy} from './redeploy.js?v=2.19.0'
+import {Confirmation,confirmationDuration} from './confirmation.js?v=2.19.0'
+import {coast,breakthrough} from './harbour.js?v=2.19.0'
+import {icon,embers,silhouette} from './ui.js?v=2.19.0';
+import {Pace,FrameLoop} from './pace.js?v=2.19.0'
+import {Tape,action as drive} from './tape.js?v=2.19.0'
+import {prepare,compactStart,refineField} from './preparation.js?v=2.19.0'
+import {media} from './resources.js?v=2.19.0'
+import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.19.0'
+import {kits,kitSlot,zones,clamp,makePort,mobility} from './world.js?v=2.19.0';
+import {Interface,chart} from './hud.js?v=2.19.0';
+import {AudioEngine} from './sound.js?v=2.19.0';
 
 const $=id=>document.getElementById(id),touch=matchMedia('(pointer:coarse)').matches;
 function restore(key,defaults){
@@ -129,7 +129,7 @@ const loadStage=document.querySelector('#loading span')
 // parallel with the art, reusing native module and per-file caches on play.
 async function battlefield(report){
  const [render,simulation,art]=await Promise.all([
-  import('./render.js?v=2.18.0'),import('./sim.js?v=2.18.0'),prepare(compact?'field':'play',[],report),
+  import('./render.js?v=2.19.0'),import('./sim.js?v=2.19.0'),prepare(compact?'field':'play',[],report),
   // Avoid a serial round trip through the renderer, then three.module, then core.
   import('./vendor/three.module.js'),import('./vendor/three.core.js')
  ])
@@ -140,7 +140,7 @@ function previewAssets(which,ids){
  // Only the battlefield needs WebGLRenderer and its shader library.
  return Promise.all([
   prepare(which,ids,undefined,{deferPortrait:true,compactPreview:compact||which==='catalog'}),
-  import('./showcase.js?v=2.18.0'),import('./vendor/three.core.js')
+  import('./showcase.js?v=2.19.0'),import('./vendor/three.core.js')
  ])
 }
 let coldPreview=true
@@ -317,8 +317,8 @@ function show(id){
  let title='',content='',badge=''
  if(id==='help'){
   title='操作指南';
-  const keys=[['移动','W A S D'],['转动视角','鼠标 / 方向键'],['开火','左键'],['切换瞄准','右键'],['冲刺','Shift'],['跳跃','空格'],['蹲下 / 起身','点按 C'],['滑铲','冲刺时按 C'],['左右侧头','按住 Q / E'],['卧倒 / 起身','点按 Ctrl'],['切换单发 / 连发','B'],['换弹','R'],['拾取武器 / 同款补弹','X'],['主武器 / 副武器 / 刀','1 / 2 / 3'],['循环切换','滚轮'],['检视 / 连续检视','点按 / 按住 F'],['收回检视','R'],['挥击 / 检视刀具','左键 / 右键'],['开关激光','L'],['手雷','点按 G 快投，按住拉环，松手投出，拔销后 5 秒引爆'],['进入 / 离开装甲车','V'],['反装甲 RPG · 突破模式','5'],['战术地图','M'],['倒地后换装','空格或 B，按 1 – 3 换装'],['立即复活 / 继续观战','Enter'],['性能详情','F8'],['对局战绩','按住 Tab'],['暂停','Esc / P']];
-  content=touch?'<p>左侧摇杆移动，推到最上方冲刺。点按投掷键快投，按住拉环，松手投出。拔销后 5 秒引爆。点按蹲键切换蹲下和起身，冲刺时按蹲键滑铲。突破模式点按 RPG 取出或收起反装甲武器。点按卧倒后推摇杆匍匐，点起身恢复站姿，按住左探或右探侧头。滑动右侧转动视角。横屏点按底部装备栏，窄屏点按切换。点按检视看一次，按住连续检视，开火立即打断。自动武器可点按左上角的射击模式切换单发和连发。装配激光器后，点按左上角的激光键开关。建议横屏游玩。</p>':'<div class="controls">'+keys.map(([s,key])=>row(s,'<kbd>'+key+'</kbd>')).join('')+'</div>';
+  const keys=[['移动','W A S D'],['转动视角','鼠标 / 方向键'],['开火','左键'],['切换瞄准','右键'],['冲刺','Shift'],['跳跃 / 离梯','空格'],['攀梯 / 下梯','W / S'],['蹲下 / 起身','点按 C'],['滑铲','冲刺时按 C'],['左右侧头','按住 Q / E'],['卧倒 / 起身','点按 Ctrl'],['切换单发 / 连发','B'],['换弹','R'],['拾取武器 / 同款补弹','X'],['主武器 / 副武器 / 刀','1 / 2 / 3'],['循环切换','滚轮'],['检视 / 连续检视','点按 / 按住 F'],['收回检视','R'],['挥击 / 检视刀具','左键 / 右键'],['开关激光','L'],['手雷','点按 G 快投，按住拉环，松手投出，拔销后 5 秒引爆'],['进入 / 离开装甲车','V'],['反装甲 RPG · 突破模式','5'],['战术地图','M'],['倒地后换装','空格或 B，按 1 – 3 换装'],['立即复活 / 继续观战','Enter'],['性能详情','F8'],['对局战绩','按住 Tab'],['暂停','Esc / P']];
+  content=touch?'<p>左侧摇杆移动，推到最上方冲刺。贴近直梯上推攀爬，下拉下梯，点跳跃离梯。点按投掷键快投，按住拉环，松手投出。拔销后 5 秒引爆。点按蹲键切换蹲下和起身，冲刺时按蹲键滑铲。突破模式点按 RPG 取出或收起反装甲武器。点按卧倒后推摇杆匍匐，点起身恢复站姿，按住左探或右探侧头。滑动右侧转动视角。横屏点按底部装备栏，窄屏点按切换。点按检视看一次，按住连续检视，开火立即打断。自动武器可点按左上角的射击模式切换单发和连发。装配激光器后，点按左上角的激光键开关。建议横屏游玩。</p>':'<div class="controls">'+keys.map(([s,key])=>row(s,'<kbd>'+key+'</kbd>')).join('')+'</div>';
   content+='<p class="tip">装甲车停在初始部署点旁。上车后前后移动，左右转向，视角独立控制。友军有青色臂带和头顶标记。副武器可选一把狙击枪、射手步枪或手枪。脱离交火后自动回血，爆破模式显示生命值，其他模式看画面边缘的变化。</p>'
  }else if(id==='options'){
   title='游戏设置';content=slider('主音量','volume',0,100)+slider('配乐音量','music',0,100)+slider('命中与击杀提示','feedback',0,100)+slider('视角灵敏度','sens',5,100)+slider('战场亮度','brightness',0,100)+slider('视野范围','fov',54,88)+option('画面质量','quality',['流畅','自动','高清'])+option('爆炸震动','shake',['关','开'])+option('帧率显示','fps',['关','开'])+
@@ -582,7 +582,7 @@ document.addEventListener('mousemove',e=>{
  edgeTurn=!locked&&e.clientX<10?-1:!locked&&e.clientX>innerWidth-10?1:0;
  if(locked||e.target===canvas&&Math.abs(e.movementX)<210&&Math.abs(e.movementY)<210)look(e.movementX,e.movementY)
 });
-function aim(){if(mode==='fight'&&!watching&&!round.pauseLeft&&round.p.hp>0&&!round.reload&&!round.throwTime){if(round.gun.melee)return issue('inspect');round.aim=!round.aim;keys.ShiftLeft=keys.ShiftRight=keys.run=false}}
+function aim(){if(mode==='fight'&&!watching&&!round.pauseLeft&&round.p.hp>0&&!round.p.climb&&!round.reload&&!round.throwTime){if(round.gun.melee)return issue('inspect');round.aim=!round.aim;keys.ShiftLeft=keys.ShiftRight=keys.run=false}}
 field.addEventListener('mousedown',e=>{
  if(mode!=='fight'||watching||touch)return;
  if(waiting()){if(locked&&e.button===0){e.preventDefault();redeploy.press()}return}
