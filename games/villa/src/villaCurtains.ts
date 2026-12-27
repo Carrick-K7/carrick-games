@@ -53,15 +53,25 @@ export function advanceVillaCurtains(c:VillaCurtains,dt:number) {
 
 // Concentrate the existing rows at the pinched header and the weighted bottom
 // return. The centre of the drop hangs freely between them.
-const stations = [0,.014,.043,.11,.24,.41,.60,.76,.89,.944,.950,.957,1];
+const stations = [0,.013,.031,.038,.058,.123,.26,.48,.67,.836,.887,.895,.901,.954,.966,1];
 
 /** The warp stays attached to each pleat as it gathers. Borrow the repeatable
  * plain linen from the room but keep the lamp shade's lighting circuit separate. */
 export function hangVillaCurtains(parent:THREE.Object3D, weave:THREE.Texture|null=null) {
   const linen = new THREE.MeshStandardMaterial({map:weave,vertexColors:true,side:THREE.DoubleSide,roughness:.94});
   const bronze = new THREE.MeshStandardMaterial({color:0x846043,metalness:.64,roughness:.37});
+  // Folded rail profile with a narrow downstand and a recessed runner slot.
+  // Extrude along the whole window so the rail still owns a single draw.
+  const head = new THREE.Shape([
+    [-.039,-.033],[-.026,-.033],[-.026,-.023],[-.014,-.023],[-.014,-.015],
+    [.014,-.015],[.014,-.023],[.028,-.023],[.028,-.033],[.039,-.033],
+    [.039,.021],[.035,.026],[-.035,.026],[-.039,.021],
+  ].map(([x,y])=>new THREE.Vector2(x,y)));
   const panels = bays.map(([room,x0,x1,y,z])=>{
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(x1-x0+.07,.038,.062),bronze);
+    const span=x1-x0+.07;
+    const track=new THREE.ExtrudeGeometry(head,{depth:span,bevelEnabled:false,steps:1});
+    track.translate(0,0,-span/2).rotateY(Math.PI/2);
+    const rail = new THREE.Mesh(track,bronze);
     rail.position.set((x0+x1)/2,y+3.09,z);
     rail.name='linen/rail/'+room;
     parent.add(rail);
@@ -74,6 +84,8 @@ export function hangVillaCurtains(parent:THREE.Object3D, weave:THREE.Texture|nul
     const indices:number[]=[];
     const flax = new THREE.Color(room==='guest'?0xdde6db:room==='living'?0xfff7ed:0xfffbf6);
     const bolt = width*1.26, inward=-Math.sign(z);
+    const selvedge = new THREE.Color(room==='guest'?0x617b70:room==='living'?0x6e8178:0xb19478);
+    const yarn = new THREE.Color(0xc39157);
     let n=0;
     for (const side of [1,-1]) for(let r=0;r<=rows;r++) for(let col=0;col<=cols;col++,n++){
       const fall=stations[r], p=col/8, u=col/cols, hand=x0+side*1.8;
@@ -81,7 +93,7 @@ export function hangVillaCurtains(parent:THREE.Object3D, weave:THREE.Texture|nul
       // overlap at the centre. Gentle bias lets the cloth relax below each hook.
       const ease=Math.sin(Math.PI*u);
       const along=u+ease*(.136*Math.sin(1.61*p+hand)+fall*.087*Math.sin(.94*p-hand))/pleats;
-      const phase=2*Math.PI*p+fall*ease*(.74*Math.sin(1.12*p+hand)+.34*Math.cos(.47*p-hand));
+      const phase=2*Math.PI*p+fall*ease*(1.12*Math.sin(1.12*p+hand)+.47*Math.cos(.47*p-hand));
       const fold=Math.cos(phase), weight=.88+.12*Math.cos(1.64*p+hand);
       const sleeve=Math.min(1, (cols-col)/5);
       relief[n]=inward*fold*weight*(.30+.70*sleeve);
@@ -90,10 +102,13 @@ export function hangVillaCurtains(parent:THREE.Object3D, weave:THREE.Texture|nul
       uv.setXY(n,along*bolt,3.04*fall);
       // The deep return is darker than the crest facing the room. Two closely
       // spaced rows bind the hem with a warm thread above the reinforced tape.
-      const shade=(.88+.20*fold+.046*Math.sin(2*phase)+.026*Math.sin(p*1.57+hand))
+      const shade=(.82+.244*fold+.072*Math.sin(2*phase)+.044*Math.sin(p*1.57+hand))
         *(r===0 ? .52 : r===1 ? .71 : r===2 ? .92 : r===rows ? .69 : r===rows-1 ? .86 : 1);
-      const binding=r===rows-2 || col===cols-1;
-      colors.setXYZ(n,flax.r*shade,flax.g*shade*(binding ? .84 : 1),flax.b*shade*(binding ? .61 : 1));
+      // The heading runs with the cloth, as do the brass-coloured pick
+      // and the deeper green return. No band is projected onto a moving fold.
+      const dyed = r===2 || r===rows-4 || col===cols-3 ? yarn :
+        r<2 || r>=rows-2 || col>cols-3 ? selvedge : flax;
+      colors.setXYZ(n,dyed.r*shade,dyed.g*shade,dyed.b*shade);
       if (r && col) {
         const a=n-cols-2,b=n-cols-1,c=n-1;
         if (side===1) indices.push(a,c,b,b,c,n);
@@ -113,12 +128,12 @@ export function hangVillaCurtains(parent:THREE.Object3D, weave:THREE.Texture|nul
       if(last>=0)drift+=(Math.sign(v-last)-drift)*Math.min(1,Math.abs(v-last)*10);
       last=v;
       n=0;
-      const gather=Math.min(.20,width*.16);
+      const gather=Math.min(.222,width*.185);
       for(const side of [1,-1]) for(let r=0;r<=rows;r++) {
         const fall=stations[r];
         const lag=Math.sin(v*Math.PI)*fall*fall*.045*drift;
         const span=gather+(width-gather+.009)*v-lag;
-        const depth=(.015+.029*Math.min(1,fall/.12)+.010*fall)*(1-.30*v);
+        const depth=(.015+.036*Math.min(1,fall/.12)+.016*fall)*(1-.28*v);
         for(let col=0;col<=cols;col++,n++){
           const u=uv.getX(n)/bolt;
           const edge=(side===1 ? 0 : 2*width)+side*u*span;

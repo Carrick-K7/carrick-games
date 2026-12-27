@@ -6,6 +6,7 @@ import { observeVillaColdShell } from './villaColdShellWitness';
 import { VILLA_TEA_BAR } from '../src/villaLivingLayout';
 import { VILLA_CAR, VILLA_RACING } from '../src/villaActivities';
 import { villaRelaxSeat } from '../src/villaSeating';
+import { VILLA_PET_IDS } from '../src/villaPets';
 
 const moduleUrl = () => process.env.VILLA_MODULE_URL || gameModuleUrl('villa');
 
@@ -218,10 +219,12 @@ export function registerExtendedInteractions() {
           const snapshot = await page.evaluate(() => {
             const f = (window as any).villaInput, pets = JSON.parse(f.g.canvas.dataset.villaPets);
             return { blue: pets.find((p: any) => p.id === 'parrot-blue'),
-              others: pets.filter((p: any) => p.id !== 'parrot-blue').map((p: any) => p.feedCount), sequence: f.g.state.pets.feedSequence };
+              others: pets.filter((p: any) => p.id !== 'parrot-blue').map((p: any) => [p.id, p.feedCount]), sequence: f.g.state.pets.feedSequence };
           });
           expect(snapshot.blue).toMatchObject({ id: 'parrot-blue', kind: 'parrot', feedCount: 1 });
-          expect(snapshot.blue.cooldown).toBeGreaterThan(0); expect(snapshot.others).toEqual([0, 0, 0, 0, 0]); expect(snapshot.sequence).toBe(1);
+          expect(snapshot.blue.cooldown).toBeGreaterThan(0);
+          expect(snapshot.others).toEqual(VILLA_PET_IDS.filter(id => id !== 'parrot-blue').map(id => [id, 0]));
+          expect(snapshot.sequence).toBe(1);
           await tapPaintedUse(page);
           expect(await page.evaluate(() => {
             const f = (window as any).villaInput;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { IndexedFittingBuilder, vessel, type XYZ } from './villaFittingGeometry.js';
+import { IndexedFittingBuilder, formedTube, vessel, type XYZ } from './villaFittingGeometry.js';
 import { board, casting, loft, rectRing, rectXY, sheet } from './villaFurnitureForms.js';
 
 // One food pigment batch for the fixed contents. Moving food uses the existing
@@ -18,6 +18,67 @@ function pigment(g: THREE.BufferGeometry, hex: number, mottling = 0) {
   }
   g.setAttribute('color', new THREE.BufferAttribute(rgb, 3)); return g;
 }
+/** Satin appliance skin. Both leaves sample from the meeting edge out,
+ * keeping the contact shade directly under their own pull as they swing. */
+export function brushedDoorMap() {
+  const w = 128, h = 256, pixels = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const u = (x + .5) / w, v = (y + .5) / h, d = Math.abs(v - .5);
+    const groove = Math.sin(41 * y + Math.cos(y * 17)) * 3.7 + 1.6 * Math.sin(x * .22 + y * 3);
+    const rail = Math.exp(-(((u - .135) / .075) ** 2)) * (1 - THREE.MathUtils.smoothstep(d, .367, .399));
+    const edge = 14 * (u ** 12 + (1 - u) ** 15) + 18 * (2 * d) ** 16;
+    const polish = 182 + 15 * v + 22 * Math.sin(3 * u + .65 * v) + groove - 72 * rail - edge;
+    pixels.set([polish, polish + 1, polish - 4, 255], (x + w * y) * 4);
+  }
+  const map = new THREE.DataTexture(pixels, w, h);
+  map.name = 'pantry/cross-brushed-stainless';
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.minFilter = THREE.LinearMipmapLinearFilter; map.magFilter = THREE.LinearFilter;
+  map.generateMipmaps = true; map.needsUpdate = true;
+  return map;
+}
+
+export function coldDoor(skin: THREE.BufferGeometry, width: number, height: number, side: number) {
+  const p = skin.getAttribute('position'), uv = skin.getAttribute('uv');
+  for (let i = 0; i < p.count; i++) uv.setXY(i, .5 + side * p.getX(i) / width, .5 + p.getY(i) / height);
+  return skin;
+}
+
+/** Baked enamel temperature marks on the door, not a second interaction.
+ * Both the metal edge and the ink travel with the leaf, clear of the gasket. */
+export function coldHardware(door: PantryBuilder, steel: THREE.Material, liner: THREE.Material, pull: number, side: number) {
+  const handle = formedTube([[0, -.700, .024, .010], [0, -.699, .036, .012], [0, -.690, .047, .012],
+    [0, -.674, .054, .013], [0, .674, .054, .013], [0, .690, .047, .012], [0, .699, .036, .011],
+    [0, .700, .024, .010]], 12, 0, [1, 0, 0]);
+  const normals = handle.getAttribute('normal'), uv = new THREE.BufferAttribute(new Float32Array(normals.count * 2), 2);
+  handle.setAttribute('uv', uv);
+  for (let i = 0; i < normals.count; i++) uv.setXY(i, .51 + .34 * normals.getX(i), .5);
+  door.geometry(pigment(handle, 0x735543), steel, [pull, 0, 0]);
+  for (const sign of [-1, 1]) {
+    const foot = vessel([[.019, 0], [.019, .004], [.016, .007], [.010, .009]], 12);
+    const ferrule = vessel([[.012, 0], [.014, .002], [.014, .013], [.012, .015]], 12);
+    door.geometry(pigment(foot, 0xe3b97b), steel, [pull, sign * .699, .0245], [Math.PI / 2, 0, 0]);
+    door.geometry(pigment(ferrule, 0xffd090), steel, [pull, sign * .639, .054]);
+  }
+  const tx = pull + side * .099, ty = .575;
+  door.geometry(pigment(casting(rectXY(.106, .049, .007), .003), 0x202f30), steel, [tx, ty, .0255]);
+  const line = (x: number, y: number, w: number, h: number) =>
+    door.geometry(pigment(new THREE.PlaneGeometry(w, h), 0xf3dfba), liner, [tx + x, ty + y, .0273]);
+  const numeral = (x: number, segments: number[]) => {
+    for (const i of segments) {
+      if (i < 3) line(x, (1 - i) * .011, .011, .0024);
+      else line(x + (i % 2 ? .006 : -.006), i < 5 ? .0055 : -.0055, .0024, .0092);
+    }
+  };
+  if (side < 0) {
+    line(-.027, 0, .013, .0024);
+    numeral(-.014, [3, 5]);
+    numeral(.006, [0, 1, 2, 3, 4, 5, 6]);
+  } else numeral(-.009, [1, 3, 4, 5]);
+  const dot = side < 0 ? .022 : .007;
+  door.geometry(pigment(new THREE.RingGeometry(.002, .004, 10), 0xf3dfba), liner, [tx + dot, ty + .009, .0273]);
+}
+
 /** One vertical column of the side-by-side cabinet: its centre line and the
  * clear width between the carcass side and the central divider. */
 export interface ColdColumn { x: number; width: number; }
@@ -34,17 +95,32 @@ export function coldLiner(b: PantryBuilder, liner: THREE.Material, seal: THREE.M
 export function glassLedge(b: PantryBuilder, col: ColdColumn, y: number, glass: THREE.Material, liner: THREE.Material) {
   // A thin green edge remains legible even when the shelf face transmits.
   b.geometry(board(col.width - .03, .431, .012, .010, .002), glass, [col.x, y, -.0575]);
-  b.geometry(board(col.width - .027, .013, .020, .004, .002), liner, [col.x, y - .004, .157]);
+  b.geometry(pigment(board(col.width - .027, .013, .020, .004, .002), 0xa3b7b0), liner, [col.x, y - .004, .157]);
   for (const x of [col.x - col.width / 2 + .012, col.x + col.width / 2 - .012]) b.box(x, y - .012, -.054, .021, .023, .435, liner, 0);
 }
-function groceryBottle(b: PantryBuilder, m: THREE.Material, x: number, y: number, z: number, r: number, color: number, height = 1) {
+function groceryBottle(b: PantryBuilder, m: THREE.Material, x: number, y: number, z: number, r: number, color: number, height = 1, onDoor = false) {
   const form = vessel([[0, .002], [r * .74, .002], [r * .78, 0], [r * .90, 0], [r, .007], [r, .127],
     [r * .92, .145], [r * .51, .165], [r * .43, .174], [r * .43, .192], [0, .192]], 16).scale(1, height, 1);
-  b.geometry(pigment(form, color, .04), m, [x, y, z]);
+  const rgb = pigment(form, color, .04).getAttribute('color'), p = form.getAttribute('position');
+  for (let i = 0; i < p.count; i++) {
+    const py = p.getY(i) / height, shoulder = THREE.MathUtils.smoothstep(py, .01, .15);
+    const glaze = (.39 + .63 * shoulder) * (.85 + .24 * p.getX(i) / r);
+    const sheen = .15 * Math.max(0, Math.cos(3 * Math.atan2(p.getZ(i), p.getX(i)) - .5)) ** 12;
+    rgb.setXYZ(i, rgb.getX(i) * glaze + sheen, rgb.getY(i) * glaze + sheen, rgb.getZ(i) * glaze + .89 * sheen);
+  }
+  b.geometry(form, m, [x, y, z]);
   b.geometry(pigment(vessel([[r * .48, 0], [r * .5, .002], [r * .5, .012], [r * .45, .014], [0, .014]], 16), 0x7f796a), m, [x, y + .188 * height, z]);
   // A cream paper band with a narrow ink rule — no floating logo plane.
-  for (const [h, thickness, tint] of [[.056, .047, 0xeee2bf], [.061, .004, color], [.091, .002, 0x8e784f]])
-    b.geometry(pigment(vessel([[r + .0006, 0], [r + .0006, thickness * height]], 16), tint), m, [x, y + h * height, z]);
+  for (const [h, thickness, tint] of [[.049, .061, 0xecdebb], [.056, .004, color], [.100, .003, 0x8e784f]])
+    b.geometry(pigment(vessel([[r + (h === .049 ? .0006 : .001), 0],
+      [r + (h === .049 ? .0006 : .001), thickness * height]], 16), tint), m, [x, y + h * height, z]);
+  // Facing the open door. Lay the emblem along a cylinder without a
+  // transparent plane and keep it above the paper all the way to the edge.
+  const seal = sheet([-1, -.5, 0, .5, 1], [-1, -.69, 0, .69, 1], (u, v) => {
+    const a = -u * .38 * Math.sqrt(1.002 - v * v) + (onDoor ? Math.PI : 0);
+    return [(r + .0016) * Math.sin(a), (.080 + .014 * v) * height, (r + .0016) * Math.cos(a)];
+  }, true);
+  b.geometry(pigment(seal, color, .08), m, [x, y, z]);
 }
 function preserves(b: PantryBuilder, m: THREE.Material, x: number, y: number, z: number, r: number, tint: number) {
   b.geometry(pigment(vessel([[0, 0], [r * .86, 0], [r, .006], [r, .060], [r * .90, .069], [r * .87, .077], [0, .077]], 14), tint, .085), m, [x, y, z]);
@@ -102,7 +178,7 @@ export function doorProvisions(b: PantryBuilder, liner: THREE.Material, mid: num
   const k = leafWidth / .75;
   floors.forEach((y, i) => {
     if (chill) {
-      if (i % 3 === 0) groceryBottle(b, liner, mid - .105 * k, y, -.092, .030, 0x928757, .78);
+      if (i % 3 === 0) groceryBottle(b, liner, mid - .105 * k, y, -.092, .030, 0x928757, .78, true);
       else if (i % 3 === 1) preserves(b, liner, mid + .085 * k, y, -.094, .030, 0xa26645);
       else preserves(b, liner, mid - .080 * k, y, -.095, .029, 0xb09958);
     } else {

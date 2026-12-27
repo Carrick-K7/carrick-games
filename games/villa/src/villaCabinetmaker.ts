@@ -16,8 +16,22 @@ export function along(g: THREE.BufferGeometry, axis: 'x'|'y'|'z', offset=0) {
   }
   out.userData.villaFinishCharted=true;return out;
 }
-function plank(k:FurnitureKit,x:number,y:number,z:number,w:number,h:number,d:number,wood:THREE.Material,axis:'x'|'y'|'z',off=0){
-  k.put(along(new THREE.BoxGeometry(w,h,d),axis,off),wood,x,y,z);
+/** Drop only a buried end or a plate's mating face. The rail and stile
+ * still have independent grain and the joint keeps its full outside profile. */
+function jointStock(w: number, h: number, d: number, joint?: 'ends' | 'back') {
+  const g = new THREE.BoxGeometry(w,h,d);
+  if (joint) {
+    const n=g.getAttribute('normal'), index=g.index!, keep:number[]=[];
+    for(let i=0;i<index.count;i++) {
+      const j=index.getX(i);
+      if (joint==='ends' ? n.getX(j)===0 : n.getZ(j)>=0) keep.push(j);
+    }
+    g.clearGroups();g.setIndex(keep);
+  }
+  return g;
+}
+function plank(k:FurnitureKit,x:number,y:number,z:number,w:number,h:number,d:number,wood:THREE.Material,axis:'x'|'y'|'z',off=0,ends=false){
+  k.put(along(jointStock(w,h,d,ends?'ends':undefined),axis,off),wood,x,y,z);
 }
 /** Rectangular mortised legs, tapered on the two inner sides; foot and knee need
  * independent widths in X and Z. Only real shoulders get a change of section. */
@@ -100,12 +114,12 @@ export function panelDoor(k:FurnitureKit,x:number,bottom:number,z:number,w:numbe
   const rail=Math.min(.055,w*.095), t=.033,cy=bottom+h/2;
   for(const s of [-1,1]){
     plank(k,x+s*(w-rail)/2,cy,z,rail,h,t,frame,'y',s*.3);
-    plank(k,x,cy+s*(h-rail)/2,z,w-rail*2,rail,t,frame,'x',s*.17);
+    plank(k,x,cy+s*(h-rail)/2,z,w-rail*2,rail,t,frame,'x',s*.17,true);
   }
   plank(k,x,cy,z-.009,w-rail*2+.005,h-rail*2+.005,.021,field,'y',.31);
   for(const yy of [bottom+h*.18,bottom+h*.82]){
     const hx=x+hand*(w/2+.0015);
-    k.box(hx-hand*.015,yy,z+.018,.029,.044,.0035,k.m.brass,0);
+    k.put(jointStock(.029,.044,.0035,'back'),k.m.brass,hx-hand*.015,yy,z+.018);
     k.box(hx+hand*.007,yy,z+.018,.014,.044,.0035,k.m.brass,0);
     // Two outer knuckles and the centre knuckle turn around a common pin.
     for(const [from,to] of [[-.023,-.010],[-.009,.009],[.010,.023]]) {

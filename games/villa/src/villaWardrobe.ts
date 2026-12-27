@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PantryBuilder, coldLiner, doorProvisions, glassLedge, stockColdShelves, wrappedParcel, type ColdColumn } from './villaPantryCold.js';
+import { PantryBuilder, brushedDoorMap, coldDoor, coldHardware, coldLiner, doorProvisions, glassLedge, stockColdShelves, wrappedParcel, type ColdColumn } from './villaPantryCold.js';
 import { villaMaterial } from './villaModel.js';
 import { millSection } from './villaArchitecturalStock.js';
 import { FittingSkin, foldedLinen, formedTube, surround, vessel, panel, type XYZ } from './villaFittingGeometry.js';
@@ -378,10 +378,11 @@ export function createVillaWardrobe(parent: THREE.Object3D) {
  *  full-height doors that swing on their own outer hinges. */
 export function createVillaFridge(parent: THREE.Object3D) {
   const b = new PantryBuilder(parent, 'Kitchen/fridge-freezer'), f = VILLA_FRIDGE_FREEZER;
-  const steel = villaMaterial('#bcbcb2', .43, .61), shell = villaMaterial('#a1a49b', .54, .32);
+  const steel = villaMaterial('#fbfaf8', .35, .55), shell = villaMaterial('#a1a49b', .54, .32);
   const inner = villaMaterial('#ecebe0', .59), glassShelf = villaMaterial('#bcd2ca', .23, .06);
   glassShelf.transparent = true; glassShelf.opacity = .27; glassShelf.depthWrite = false;
   const food = villaMaterial('#ffffff', .66), seal = villaMaterial('#494b44', .82);
+  steel.map = brushedDoorMap(); steel.vertexColors = true;
   food.vertexColors = inner.vertexColors = true; food.name = 'pantry/cold-provisions';
   const glow = villaMaterial('#eef4f6', 0.6); glow.emissive.set('#dff0f6'); glow.emissiveIntensity = 0;
   // Two columns and two doors: the freezer on the left, the chilled cabinet on
@@ -424,19 +425,14 @@ export function createVillaFridge(parent: THREE.Object3D) {
       const door = new PantryBuilder(b.root, `Kitchen/fridge-door-${isChill ? 'chill' : 'freeze'}`);
       const group = door.root, mid = -side * leafWidth / 2;
       group.position.set(f.x + side * hingeX, f.y + f.height / 2, f.z + f.depth / 2 + .012);
-      door.geometry(panel(leafWidth, leafHeight, .024, .049, .005), steel, [mid, 0, 0]);
+      door.geometry(coldDoor(panel(leafWidth, leafHeight, .024, .049, .005), leafWidth, leafHeight, side), steel, [mid, 0, 0]);
       // The compression gasket and the formed inner panel travel with the leaf.
       door.geometry(surround(leafWidth - .030, leafHeight - .030, .028,
         [[.021, -.024], [.019, -.032], [.014, -.032], [.010, -.029], [.007, -.033], [.003, -.033], [0, -.028], [0, -.022]], 4), seal, [mid, 0, 0]);
       door.geometry(panel(leafWidth - .062, leafHeight - .062, .033, .012, .003), inner, [mid, 0, -.029]);
       // A full-height pull next to the meeting seam, mirrored on both leaves.
       const pull = -side * (leafWidth / 2 - .052);
-      door.geometry(formedTube([[0, -.700, .024, .010], [0, -.699, .036, .012], [0, -.690, .047, .012],
-        [0, -.674, .054, .013], [0, .674, .054, .013], [0, .690, .047, .012], [0, .699, .036, .011],
-        [0, .700, .024, .010]], 12, 0, [1, 0, 0]), steel, [mid + pull, 0, 0]);
-      for (const y of [-.026, .026]) door.box(mid + pull, y, .028, .022, .022, .016, steel, .003);
-      // A small brushed plate on the outer third of each door.
-      door.box(mid + side * (leafWidth / 2 - .085), -.28, .014, .105, .026, .003, seal, .002);
+      coldHardware(door, steel, inner, mid + pull, side);
       // Three bins per door; the contents ride on their own floors.
       const floors = [-.62, -.02, .58];
       for (const y of floors) {

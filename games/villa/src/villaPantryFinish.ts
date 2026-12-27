@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { FurnitureKit } from './villaFurnitureForms.js';
+import { turn, type FurnitureKit } from './villaFurnitureForms.js';
 
 // One replacement for the kitchen-only backsplash batch. Glaze, stone and brushed
 // alloy have separate roughness/metal values in the same UV cells; the house's
@@ -53,12 +53,27 @@ export function registerPantryFinish(k: FurnitureKit, material: THREE.Material, 
       rgb.set([r + tint, g + tint, b + tint * .88, 255], at); rm.set([255, Math.max(0, Math.min(255, rough + wear)), metal, 255], at);
     }
   });
-  material.color.setHex(0xffffff); material.name = 'pantry/honed-fired-and-brushed'; material.roughness = material.metalness = 1;
+  material.vertexColors = true; material.color.setHex(0xffffff); material.name = 'pantry/honed-fired-and-brushed'; material.roughness = material.metalness = 1;
   material.map = surfaceMap(rgb, true); material.roughnessMap = material.metalnessMap = surfaceMap(rm, false);
   material.needsUpdate = true; instance.set(k, { surface: material, glass });
 }
 export const pantryGlass = (k: FurnitureKit) => instance.get(k)?.glass ?? k.m.white;
 const fallback: Record<PantrySwatch, keyof FurnitureKit['m']> = { chalk: 'white', tile: 'cream', lacquer: 'sage', nickel: 'steel', celadon: 'sage', oatmeal: 'cream', iron: 'black', brass: 'brass', biscuit: 'stone', ochre: 'terra', linen: 'linen', indigo: 'blue', pear: 'leafLight', russet: 'coral', tenmoku: 'dark', oil: 'leaf' };
+/** Assign slip, rim and pool colours at the lathe's profile rings. The ring
+ * number lives in the original UVs, before we pack the brush texture atlas.
+ * Values are linear multipliers, so a reflective edge can exceed one. */
+type Ring = [number, number, (number | [number, number, number])?];
+export function wheelFinish(profile: Ring[], segments: number) {
+  const g = turn(profile.map(([r, y]) => [r, y]), segments);
+  const uv = g.getAttribute('uv'), tint = new Float32Array(uv.count * 3);
+  for (let i = 0; i < uv.count; i++) {
+    const shade = profile[Math.round(uv.getY(i) * (profile.length - 1))][2] ?? 1;
+    if (typeof shade === 'number') tint.fill(shade, i * 3, i * 3 + 3);
+    else tint.set(shade, i * 3);
+  }
+  return g.setAttribute('color', new THREE.BufferAttribute(tint, 3));
+}
+
 /** Chart each part before its local transform. Don't run an entire tile from a
  * cylindrical seam to a pole: real deck/field faces have planar cut directions. */
 export function pantryPart(k: FurnitureKit, g: THREE.BufferGeometry, name: PantrySwatch,
