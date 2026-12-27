@@ -556,6 +556,11 @@
         "titleZh": "私人飞行 · 湾流 G700、柳莺与云雀",
         "keyboard": [
           {
+            "keys": ["N"],
+            "action": "Open the G700 flight book. Choose a route and departure time, check the cabin, walk to a seat or window and request a meal. Move to leave a window.",
+            "actionZh": "打开航程册。选航线、调出发时间、检查客舱。登机后可引导步行、看舷窗和点餐。移动可离开舷窗。"
+          },
+          {
             "keys": [
               "E"
             ],
@@ -619,8 +624,8 @@
           },
           {
             "audience": "touch",
-            "text": "Use the arrows and centre button to operate ground services at the first branch or the G700 cabin and flight deck controls on board. Tap Taxi during automatic taxi to toggle 4× speed.",
-            "textZh": "在第一个岔口、G700 客舱和驾驶舱，点左右箭头选择设备，点中间的按钮执行。自动滑行时点滑行按钮切换四倍速。"
+            "text": "Open the flight book under Vehicles. On board, tap Flights to choose a cabin area, window or meal. Use the arrows and centre button to operate ground services at the first branch or the G700 cabin and flight deck controls on board. Tap Taxi during automatic taxi to toggle 4× speed.",
+            "textZh": "在车辆页打开私人航空。登机后点航程册选择舱区、舷窗和餐饮。在第一个岔口、G700 客舱和驾驶舱，点左右箭头选择设备，点中间的按钮执行。自动滑行时点滑行按钮切换四倍速。"
           },
           {
             "audience": "all",

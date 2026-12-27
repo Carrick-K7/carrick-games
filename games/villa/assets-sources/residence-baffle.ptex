@@ -1,0 +1,105 @@
+{
+  "type": "graph",
+  "name": "VillaBedroomQuilt",
+  "label": "Carrick Villa / Master and guest / Cotton sateen",
+  "node_position": {
+    "x": 0,
+    "y": 0
+  },
+  "parameters": {},
+  "connections": [
+    {
+      "from": "baffles",
+      "from_port": 0,
+      "to": "hem",
+      "to_port": 0
+    },
+    {
+      "from": "hem",
+      "from_port": 0,
+      "to": "Material",
+      "to_port": 0
+    }
+  ],
+  "nodes": [
+    {
+      "type": "pattern",
+      "name": "baffles",
+      "node_position": {
+        "x": -570,
+        "y": 0
+      },
+      "parameters": {
+        "x_scale": 7,
+        "y_scale": 6,
+        "x_wave": 0,
+        "y_wave": 0,
+        "mix": 0
+      }
+    },
+    {
+      "type": "shader",
+      "name": "hem",
+      "node_position": {
+        "x": -240,
+        "y": 0
+      },
+      "parameters": {
+        "depth": 0.8
+      },
+      "shader_model": {
+        "name": "Cotton sateen / soft pin tucks and turned edge",
+        "global": "",
+        "code": "",
+        "inputs": [
+          {
+            "name": "loft",
+            "type": "f",
+            "label": "Loft",
+            "default": "0.0",
+            "function": true
+          }
+        ],
+        "parameters": [
+          {
+            "name": "depth",
+            "type": "float",
+            "label": "Tension",
+            "min": 0,
+            "max": 1,
+            "default": 0.74,
+            "step": 0.01
+          }
+        ],
+        "instance": "float villa_$name(vec2 uv) {\n    vec2 repeatCount = vec2(7.,6.);\n    vec2 cell = uv*repeatCount;\n    vec2 slip = vec2(.042*sin(1.74*cell.y+cell.x)+.029*cos(3.4*cell.x+1.5*cell.y),\n                     .045*cos(2.83*cell.x+cell.y)+.021*sin(1.44*cell.x-2.4*cell.y));\n    vec2 bent = cell+slip;\n    vec2 d = abs(fract(bent+.5)-.5);\n    vec2 seam = exp(-d*d*225.);\n    float pinch = exp(-dot(d,d)*49.);\n    float puff = sqrt(max(0., $loft(bent/repeatCount)));\n    float lustre = .047*sin(6.283185* bent.x)+.064*sin(6.283185*bent.y)+.037*sin(2.44*cell.x-1.55*cell.y);\n    float edge = min(abs(uv.y-.22),min(abs(uv.y-.655),abs(uv.y-.86)));\n    float gather = exp(-edge*60.)*(.21+.035*cos(4.*cell.x+cell.y));\n    return clamp(.685+$depth*(.29*puff+(puff+.28)*lustre-.104*max(seam.x,seam.y)-.166*pinch-gather),0.,1.);\n}",
+        "outputs": [
+          {
+            "type": "f",
+            "f": "villa_$name($uv)",
+            "shortdesc": "Quilt reflectance"
+          }
+        ]
+      }
+    },
+    {
+      "type": "material",
+      "name": "Material",
+      "node_position": {
+        "x": 100,
+        "y": 0
+      },
+      "parameters": {
+        "albedo_color": {
+          "type": "Color",
+          "a": 1,
+          "r": 1,
+          "g": 1,
+          "b": 1
+        },
+        "metallic": 0,
+        "roughness": 0.83,
+        "size": 9
+      }
+    }
+  ]
+}

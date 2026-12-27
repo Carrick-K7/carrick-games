@@ -13,7 +13,7 @@ import { finishCoachPaint, motorContact } from './villaMotorFinish.js';
 
 import { utilityBench } from './villaCockpitArchitecture.js';
 import { cupConsole, doorMirror, trimDoor } from './villaVehicleTrim.js';
-import { trimSteeringWheel } from './villaCabinWheel.js';
+import { steeringLeather, trimSteeringWheel } from './villaCabinWheel.js';
 import { trimmedSeat, finishCabinStock } from './villaCockpitUpholstery.js';
 import { sectionLoft, type P2, type P3 } from './villaVehicleSections.js';
 import { bindVillaRoadVehicleRig, type VillaRoadModel, type VillaRoadVehicleDoorNode } from './villaVehicleRig.js';
@@ -178,7 +178,8 @@ export function createVillaPickupModel(parent: THREE.Object3D): VillaRoadModel<{
   const shaft = (d:number):P3 => [.52, 1.197-d*Math.sin(.31), .757+d*Math.cos(.31)];
   cabin.beam(shaft(.435),shaft(.022),.035,dark);
   const wheel = new VillaModelBuilder(mount, 'pickup-steering-wheel');
-  trimSteeringWheel(wheel,'utility',.183,rubber,dark,metal);
+  const grip = steeringLeather(0x49372c);
+  trimSteeringWheel(wheel,'utility',.183,grip,dark,metal);
   const marker = new THREE.Object3D(); marker.name = 'pickup-wheel-top-marker'; marker.position.set(0, .183, 0); wheel.root.add(marker); wheel.finish();
   const doors: VillaRoadVehicleDoorNode[] = [];
   for (const side of [1, -1]) {
@@ -200,7 +201,7 @@ export function createVillaPickupModel(parent: THREE.Object3D): VillaRoadModel<{
   fitRoadRearDoors(parts, body, cabin, glazing, hull, canopy, stocks);
   for (const builder of [body, cabin, glazing, bed]) builder.finish();
   finishCabinStock(root, 'utility', fabric, insert);
-  finishCoachPaint(root, paint, [-1.725, 1.725], .41);
+  finishCoachPaint(root, paint, [-1.725, 1.725], .41, grip);
   batchRoadPanels(parts, body.root, cabin.root, glazing.root, bed.root);
   registerVillaFinish(root, { paint, skin: fabric, insert, tyres });
   return bindVillaRoadVehicleRig<{ pickup?: VillaPickupState; pickupDoorOpen?: boolean }, VillaPickupState>({

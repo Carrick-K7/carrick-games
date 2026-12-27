@@ -1,0 +1,105 @@
+{
+  "type": "graph",
+  "name": "VillaDuvet",
+  "label": "Carrick Villa / G700 / Ivory baffle",
+  "node_position": {
+    "x": 0,
+    "y": 0
+  },
+  "parameters": {},
+  "connections": [
+    {
+      "from": "baffles",
+      "from_port": 0,
+      "to": "sateen",
+      "to_port": 0
+    },
+    {
+      "from": "sateen",
+      "from_port": 0,
+      "to": "Material",
+      "to_port": 0
+    }
+  ],
+  "nodes": [
+    {
+      "type": "pattern",
+      "name": "baffles",
+      "node_position": {
+        "x": -570,
+        "y": 0
+      },
+      "parameters": {
+        "x_scale": 5,
+        "y_scale": 6,
+        "x_wave": 0,
+        "y_wave": 0,
+        "mix": 0
+      }
+    },
+    {
+      "type": "shader",
+      "name": "sateen",
+      "node_position": {
+        "x": -240,
+        "y": 0
+      },
+      "parameters": {
+        "depth": 0.74
+      },
+      "shader_model": {
+        "name": "Sateen / tuck and crown",
+        "global": "",
+        "code": "",
+        "inputs": [
+          {
+            "name": "loft",
+            "type": "f",
+            "label": "Loft",
+            "default": "0.0",
+            "function": true
+          }
+        ],
+        "parameters": [
+          {
+            "name": "depth",
+            "type": "float",
+            "label": "Tension",
+            "min": 0,
+            "max": 1,
+            "default": 0.74,
+            "step": 0.01
+          }
+        ],
+        "instance": "float villa_$name(vec2 uv) {\n    vec2 st = uv * vec2(5.0,6.0);\n    vec2 offset = vec2(0.052*sin(11.0*uv.y+st.x),0.056*cos(13.0*uv.x+st.y));\n    vec2 d = 6.2831853*(st+offset);\n    float loft = sqrt(max(0.0, $loft(uv+offset/vec2(5.0,6.0))));\n    float tuck = pow(max(0.0,cos(d.x))*max(0.0,cos(d.y)),2.0);\n    float gather = sin(22.0*uv.x+3.0*sin(7.0*uv.y)) + 0.56*cos(24.0*uv.y-9.0*uv.x);\n    float shadow = -0.22*exp(-abs(uv.y-0.115)*42.0);\n    float nap = 0.044*gather + 0.078*sin(d.x)*loft - 0.052*sin(d.y)*loft;\n    return clamp(0.62+$depth*(0.43*loft-0.28*tuck+nap+shadow),0.0,1.0);\n}",
+        "outputs": [
+          {
+            "type": "f",
+            "f": "villa_$name($uv)",
+            "shortdesc": "Quilt reflectance"
+          }
+        ]
+      }
+    },
+    {
+      "type": "material",
+      "name": "Material",
+      "node_position": {
+        "x": 100,
+        "y": 0
+      },
+      "parameters": {
+        "albedo_color": {
+          "type": "Color",
+          "a": 1,
+          "r": 1,
+          "g": 1,
+          "b": 1
+        },
+        "metallic": 0,
+        "roughness": 0.83,
+        "size": 9
+      }
+    }
+  ]
+}

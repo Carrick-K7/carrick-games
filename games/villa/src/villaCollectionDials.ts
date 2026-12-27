@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import { coachLine } from './villaCoachwork.js';
+import { turn } from './villaFurnitureForms.js';
 import type { VillaModelBuilder } from './villaModel.js';
 import { sectionLoft, type P2, type P3 } from './villaVehicleSections.js';
 
@@ -14,9 +14,16 @@ export function buildVillaDials(inside: VillaModelBuilder, shell: THREE.Material
     [.087, .861], [-.087, .861], [-.216, .847], [-.247, .834]];
   inside.geometry(sectionLoft([.578, .665].map(z => seat.map(([x, y]): P3 => [.41 + x, y, z]))), shell);
   for (const { x, y, face } of VILLA_DIALS) {
-    inside.cylinder(x, y, face + .024, .052, .052, .048, shell, [Math.PI / 2, 0, 0], 26);
-    coachLine(inside, t => [x + .047 * Math.cos(2 * Math.PI * t), y + .047 * Math.sin(2 * Math.PI * t), face - .001],
-      metal, .003, 28);
+    // Depth is relative to the existing face, towards the driver at -Z.
+    // Sampled double bezel and stationary pivot, see assets-sources/prepare_villa_dials.py.
+    const spin = (profile: P2[], stock: THREE.Material, sides: number) =>
+      inside.geometry(turn(profile, sides), stock, [x, y, face], [Math.PI / 2, 0, 0]);
+    spin([[0,0],[.0439,0],[.04545,-.00565]], shell, 28);
+    spin([[.04545,-.00565],[.0469,-.00825]], metal, 28);
+    spin([[.0469,-.00825],[.04915,-.00685]], shell, 28);
+    spin([[.04915,-.00685],[.05128,-.00734],[.05175,-.00485]], metal, 28);
+    spin([[.05175,-.00485],[.048,.048],[0,.048]], shell, 28);
+    spin([[0,-.0085],[.00462,-.00536],[.00555,.0005]], metal, 12);
     inside.beam([x, y, face - .004], [x + .021, y + .029, face - .004], .002, light);
   }
 }

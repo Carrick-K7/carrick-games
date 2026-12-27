@@ -1,21 +1,16 @@
 import { villaRegression } from './villaBrowserCases';
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type TestInfo } from '@playwright/test';
 import { waitForPointerLock } from '../../../tests/support/gameplay';
 import { installVillaSwitchTarget, leaveVillaByKeyboard, VILLA_SWITCH_ID, VILLA_COLD_BOOT_MS } from './villaBrowserHost';
 
 const CANVAS = '#gameCanvas';
-async function startVilla(page: Page, releaseCursor = true) {
-  await page.goto('/villa/');
+async function captureVilla(page: Page) {
   const canvas = page.locator(CANVAS);
   await expect(canvas).toHaveAttribute('data-villa-renderer', 'webgl', { timeout: VILLA_COLD_BOOT_MS });
   await expect(canvas).toHaveAttribute('data-game-running', 'true');
-  // Entering plays immediately; the first canvas click grants mouse capture.
+  // Both interactions require a new trusted gesture on the live canvas.
   await canvas.click();
   await waitForPointerLock(page, 'gameCanvas', 30_000);
-  if (releaseCursor) {
-    await page.keyboard.press('Escape');
-    await waitForPointerLock(page, null);
-  }
   return canvas;
 }
 async function assertWindow(page: Page) {
@@ -52,9 +47,10 @@ function captureErrors(page: Page) {
 
 test.describe('Villa’s direct help and browser-owned game window', () => {
   test.use({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
-  test.setTimeout(180_000);
+  const phaseBudget = 180_000;
+  test.setTimeout(2 * phaseBudget);
 
-  villaRegression('help restores captured play only on trusted close and leaves fullscreen to the browser', async ({ page }, testInfo) => {
+  async function checkHelp(page: Page, testInfo: TestInfo) {
     await page.addInitScript(() => {
       (window as any).__nativeCalls = 0;
       Element.prototype.requestFullscreen = async () => {
@@ -62,7 +58,8 @@ test.describe('Villa’s direct help and browser-owned game window', () => {
         throw new DOMException('The app must not request fullscreen', 'NotAllowedError');
       };
     });
-    const errors = captureErrors(page), canvas = await startVilla(page, false);
+    await page.goto('/villa/');
+    const canvas = await captureVilla(page);
     await assertWindow(page);
     const prepared = await canvas.getAttribute('data-game-prepare-count');
     await test.step('Close clears held movement and continues without a separate Resume', async () => {
@@ -152,18 +149,20 @@ test.describe('Villa’s direct help and browser-owned game window', () => {
       expect(await page.evaluate(() => (window as any).__nativeCalls)).toBe(0);
     });
     await expect(canvas).toHaveAttribute('data-game-prepare-count', prepared!);
-    expect(errors).toEqual([]);
-  });
+    return prepared!;
+  }
 
-  villaRegression('window resizing, portal focus and navigation and clear old game state', async ({ page }) => {
+  async function checkNavigation(page: Page, prepared: string) {
     await installVillaSwitchTarget(page);
-    const errors = captureErrors(page);
     try {
-      const canvas = await startVilla(page);
-      const prepared = await canvas.getAttribute('data-game-prepare-count');
+      await waitForPointerLock(page, null);
+      const canvas = await captureVilla(page);
+      await page.keyboard.press('Escape');
+      await waitForPointerLock(page, null);
+      await expect(canvas).toHaveAttribute('data-game-prepare-count', prepared);
       for (const size of [{ width: 1440, height: 800 }, { width: 844, height: 390 }]) {
         await page.setViewportSize(size); await assertWindow(page); await assertRenderedCamera(page);
-        await expect(canvas).toHaveAttribute('data-game-prepare-count', prepared!);
+        await expect(canvas).toHaveAttribute('data-game-prepare-count', prepared);
       }
       await leaveVillaByKeyboard(page);
       await expect(page.locator('#' + VILLA_SWITCH_ID)).toBeFocused();
@@ -172,6 +171,20 @@ test.describe('Villa’s direct help and browser-owned game window', () => {
     } finally {
       await page.unrouteAll({ behavior: 'wait' });
     }
-    expect(errors).toEqual([]);
+  }
+
+  villaRegression('trusted help, browser-owned fullscreen, window resizing and portal navigation', async ({ page }, testInfo) => {
+    // One cold visit. Keep the original deadline for each phase, and check the
+    // same prepare count across the help, capture and resize transitions.
+    const errors = captureErrors(page);
+    const prepared = await test.step('help restores captured play only on trusted close and leaves fullscreen to the browser', async () => {
+      const count = await checkHelp(page, testInfo);
+      expect(errors).toEqual([]);
+      return count;
+    }, { timeout: phaseBudget });
+    await test.step('window resizing, portal focus and navigation and clear old game state', async () => {
+      await checkNavigation(page, prepared);
+      expect(errors).toEqual([]);
+    }, { timeout: phaseBudget });
   });
 });

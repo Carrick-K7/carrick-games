@@ -14,7 +14,7 @@ import { finishCoachPaint, motorContact } from './villaMotorFinish.js';
 import { cupConsole, doorMirror, trimDoor } from './villaVehicleTrim.js';
 import { pearlBridge } from './villaCockpitArchitecture.js';
 import { trimmedSeat, finishCabinStock } from './villaCockpitUpholstery.js';
-import { trimSteeringWheel } from './villaCabinWheel.js';
+import { steeringLeather, trimSteeringWheel } from './villaCabinWheel.js';
 import { roundedLoop, sectionLoft, type P3 } from './villaVehicleSections.js';
 import { bindVillaRoadVehicleRig, type VillaRoadModel } from './villaVehicleRig.js';
 import { VILLA_ROAD_SIGHT } from './villaRoadSight.js';
@@ -123,7 +123,8 @@ export function createVillaVehicle(parent: THREE.Object3D): VillaRoadModel<Villa
   // Fixed column enters the underside of the bridge; the entire rim, web and horn pad turn on this axis.
   steering.beam([0, 0, .30], [0, 0, .023], .033, dark);
   const wheel = new VillaModelBuilder(steering.root, 'vehicle-steering-wheel');
-  trimSteeringWheel(wheel,'fastback',.174,rubber,dark,silver,upholstery);
+  const grip = steeringLeather(0x383737);
+  trimSteeringWheel(wheel,'fastback',.174,grip,dark,silver,upholstery);
   const wheelMarker = new THREE.Object3D(); wheelMarker.name = 'vehicle-wheel-top-marker'; wheelMarker.position.set(0, .174, 0); wheel.root.add(wheelMarker);
   wheel.root.userData = { localAxis: 'z', steeringRatio: 4.5, rightInputClockwiseFromSeat: true };
   const doorPivot = new THREE.Group(); doorPivot.name = 'vehicle-driver-door'; doorPivot.position.set(.96, 0, .9);
@@ -148,7 +149,7 @@ export function createVillaVehicle(parent: THREE.Object3D): VillaRoadModel<Villa
   fitRoadRearDoors(parts, body, cabin, glazing, hull, canopy, stocks);
   for (const builder of [body, cabin, glazing, steering, wheel]) builder.finish();
   finishCabinStock(car, 'pearl', wood, insert);
-  finishCoachPaint(car,paint,axles,.355);
+  finishCoachPaint(car,paint,axles,.355,grip);
   batchRoadPanels(parts, body.root, cabin.root, glazing.root);
   registerVillaFinish(car, { paint, skin: upholstery, insert, tyres, spokes: dark });
   const updateContact = motorContact(car, tyres, .875, 1.46, 2.34);

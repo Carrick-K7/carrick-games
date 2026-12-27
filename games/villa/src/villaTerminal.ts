@@ -34,6 +34,7 @@ export interface VillaTerminalActions extends VillaCarNavigationActions {
   restoreBays?(): void;
   arrange?():void;
   garage?():void;
+  aviation?():void;
   holiday?():void;
   time(value: VillaTimeOfDay): void;
   clockMode(mode: VillaClockMode): void;
@@ -231,6 +232,11 @@ div[data-villa-terminal] .vt-car-routes [aria-current=true]{background:var(--vt-
     const club=document.createElement('div');club.className='vt-row';club.style.marginBottom='12px';vehiclesPage.append(club);
     text('span','Finishes, doors and timed laps','选配、开合与赛道计时',club);
     button('Collection · Y','收藏车库 · Y',club,actions.garage).dataset.villaGarage='';
+  }
+  if(actions.aviation){
+    const row=document.createElement('div');row.className='vt-row';row.style.marginBottom='12px';vehiclesPage.append(row);
+    text('span','G700 · Routes and cabin','湾流 G700 · 观景与客舱',row);
+    button('Flight book · N','私人航空 · N',row,actions.aviation).dataset.villaAviation='';
   }
   const carNavigation = createVillaCarNavigationPanel(vehiclesPage, tabButtons.get('vehicles')!, actions, () => !root.hidden && tab === 'vehicles' && !!current);
   const vehicleList = document.createElement('div'); vehicleList.className = 'vt-weather'; vehiclesPage.append(vehicleList);
