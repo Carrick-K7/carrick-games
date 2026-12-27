@@ -738,7 +738,7 @@ export class Game {
     }
     if (this.reef) this.reef.root.visible = submerged
     const street = this.camera.street
-    move(this.dynamic, w, d.cam, street)
+    move(this.dynamic, w, d.cam, street, this.moving)
     const f = this.camera.following
     const person = f?.type === 'person' ? (f as Person) : null
     if (f && !person?.hidden)
