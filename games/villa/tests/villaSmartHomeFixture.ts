@@ -48,9 +48,14 @@ async function mount(page: Page) {
 async function tick(page: Page, count = 1, render = false) {
   await page.evaluate(({ count, render }) => { const f = (window as any).__villaSmart; f.tick(count); if (render) f.render(); }, { count, render });
 }
-async function cleanup(page: Page) {
+async function captureSmartView(page: Page, name: string) {
   // Software GL can take longer than the default 15s to compose one full frame.
-  const screenshot = test.info().outputPath('villa-smart-final-view.png'); await page.screenshot({ path: screenshot, timeout: 60_000 }); await test.info().attach('villa-smart-final-view', { path: screenshot, contentType: 'image/png' });
+  const screenshot = test.info().outputPath(name+'.png');
+  await page.screenshot({ path: screenshot, timeout: 60_000 });
+  await test.info().attach(name, { path: screenshot, contentType: 'image/png' });
+}
+async function cleanup(page: Page) {
+  await captureSmartView(page, 'villa-smart-final-view');
   const log = diagnostics.get(page) ?? { runtime: [], console: [] }, logPath = test.info().outputPath('villa-browser-console.json');
   writeFileSync(logPath, JSON.stringify(log, null, 2)); await test.info().attach('villa-browser-console', { path: logPath, contentType: 'application/json' });
   const result = await page.evaluate(() => {
@@ -61,4 +66,4 @@ async function cleanup(page: Page) {
   expect(result).toEqual({ clean: true, scores: 0 }); await expect(terminal(page)).toHaveCount(0); expect(log.runtime).toEqual([]);
 }
 
-export { canvas, terminal, mount, tick, cleanup };
+export { canvas, terminal, mount, tick, captureSmartView, cleanup };

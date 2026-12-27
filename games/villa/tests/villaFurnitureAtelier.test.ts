@@ -143,6 +143,15 @@ describe('atelier furniture: completed, placed surfaces rather than semantic mar
     expect(chamber).toBeLessThan(-.16); expect(spring - chamber).toBeGreaterThan(.70);
     expect(cast([-10, 1.333, .66], [0, 1, 0], .33)?.point.y).toBeGreaterThan(1.40);
   });
+  it('recesses the black centres inside the metal sleeves of the three oven controls', () => {
+    for (const [x,y,z,r] of [[-8.503,.789,-7.790,.036],[-7.717,.789,-7.790,.036],[-6.691,1.907,-8.298,.033]]) {
+      const face = (dx:number,dy:number) => front(x+dx,y+dy,z+.09,.13,opaque())!;
+      expect(face(.012,0)-z).toBeCloseTo(.0275,4);
+      expect(face(r*.76,0)-z).toBeCloseTo(.029,4);
+      expect(face(0,.35*r)).toBeGreaterThan(face(.012,0));
+      expect(face(0,r+.008)-z).toBeCloseTo(.00075,4);
+    }
+  });
   it('keeps a drawn sink under the live outlet and a deep opaque oven liner behind the glazing', () => {
     const o = VILLA_FAUCET.outlet;
     expect(down(o.x, 1.12, o.z, .38)).toBeCloseTo(VILLA_FAUCET.impactY, 2);
