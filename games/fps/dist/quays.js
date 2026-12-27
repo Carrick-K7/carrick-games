@@ -1,21 +1,33 @@
-import {plinth,radiusOf} from './tanks.js?v=2.21.0'
+import {waterfront,berth} from './harbor-water.js?v=2.22.0'
+import {plinth,radiusOf} from './tanks.js?v=2.22.0'
 // Docks extended along the railway. Static details share the port's material bins.
-import {tracks,coast} from './harbour.js?v=2.21.0'
-import {PI,lighter} from './geo.js?v=2.21.0'
+import {tracks,coast} from './harbour.js?v=2.22.0'
+import {PI,lighter} from './geo.js?v=2.22.0'
 const dark=0x263036,rail=0x655d50,gold=0xeeb047,red=0x9a4933,concrete=0xb5b2a7,
  pale=0xeff2dc,blue=0x356672,rust=0x803e29,steel=0x4b595a
 function wagon(g,b){
- const shade=lighter([0x934830,0x28565e,0x5d614d][b.c],1.63)
+ const shade=lighter([0x825b47,0x48656a,0x6a6d5c][b.c],1.68)
  g.at(b.x,0,b.z)
  g.box(0,2.32,0,3.57,3.19,11.36,shade,'plate',0,0,0,2,2)
- g.box(0,4.04,0,3.67,.25,11.5,steel)
+ g.box(0,3.999,0,3.644,.202,11.394,steel)
  g.box(0,.48,0,2.84,.88,11.03,dark)
  for(const s of [-1,1]){
   for(let i=-5.22;i<5.45;i+=1.07)g.box(1.791*s,2.36,i,.11,3.16,.083,shade)
   for(const y of [.84,3.82])g.box(s*1.8,y,0,.145,.14,11.32,dark)
   g.box(s*1.83,2.24,0,.12,2.85,3.68,shade,'shutter')
   g.box(s*1.87,3.72,0,.19,.14,5.63,dark)
-  g.add('plane',s*1.86,2.9,-3.37,2.35,.62,1,pale,'railmark',0,s*PI/2)
+  // A brace, latch and recessed sliding door distinguish railcars from
+  // the stacked containers nearby. The car number faces both platforms.
+  g.box(s*1.808,2.98,3.416*s,.087,.634,2.22,dark)
+  g.box(s*1.807,2.055,-3.39*s,.044,.19,2.284,gold)
+  g.box(s*1.879,1.36,0,.078,.099,3.737,dark)
+  g.box(s*1.893,1.83,1.368*s,.073,.681,.089,steel)
+  for(const k of [-1,1]){
+   const z=k*3.87
+   g.box(1.44*s,.475,z,.61,.683,2.6,0x343936)
+   g.box(1.746*s,.566,z,.086,.28,2.111,steel)
+   for(const j of [-1,1])g.cyl(1.792*s,.48,z+j*.79,.453,.092,.453,0x4d5353,'flat',0,0,PI/2)
+  }
   g.add('plane',0,2.39,s*5.694,3.52,3.02,1,shade,'bayEnd',0,s===1?0:PI)
   g.box(0,1.12,s*5.74,3.51,.14,.17,gold)
   g.box(0,.63,s*5.78,.51,.43,.4,dark)
@@ -59,7 +71,6 @@ function refinery(g,b){
  g.reset()
 }
 export function quays(g,bg,r,mats,word){
- word(mats,'railmark','S O U T H    /    1928','#202f32','#eae4cb',54)
  word(mats,'station','A    /    SOUTH   YARD','#16525c','#f9f2d6',51)
  word(mats,'shutterLock','LOCKED','#792e22','#fff3d7',85)
  word(mats,'oilmark','E   /   PETROL','#8c3724','#f6e9ce',61)
@@ -121,9 +132,16 @@ export function quays(g,bg,r,mats,word){
   }
   for(let x=-102;x<=105;x+=12)bg.box(x,2.34,side*(coast.z+2),11.94,4.7,3,lighter((x%5)?steel:blue,1.52),'plate',0,0,0,4,1)
   // Coastal chimneys, distant housing and water towers along the outer industrial belt.
-  for(let j=0;j<8;j++){
-   const x=side*(124+7*(j%4)),z=-178+j*49
-   bg.box(x,6,z,22,12,31,0x819295,'hangar',0,0,0,2,1)
+  for(let j=0;j<waterfront.lots;j++){
+   const bay=berth(j),x=side*bay.x,z=bay.z
+   // Continuous retaining wall descends through the waterline.
+   bg.box(side*178,-.776,z,54,2.357,49.01,0x7e8380,'cement',0,0,0,6,1)
+   bg.box(side*waterfront.edge,0,z,.586,.921,49,0xb8b5a8)
+   for(const k of [-18,-6,6,18])bg.box(side*150.6,-.331,z+k,.481,1.598,.569,dark)
+   const ht=bay.h
+   bg.box(x,ht*.5+.36,z,22,ht,31,0x819295,'hangar',0,0,0,2,1)
+   bg.box(x,ht+.441,z,22.51,.45,31.6,steel)
+   bg.box(x-side*11,ht-1.659,z,.295,1.41,29.71,0x455863)
    if(j%2)for(const k of [0,1]){
     const H=34+k*6
     bg.cyl(x,H/2,z+8*k,4.5,H,4.5,0xa18a77,'cement')
@@ -139,12 +157,14 @@ export function quays(g,bg,r,mats,word){
 function serviceBuilding(g,b,mats,word){
  const {x,z,w,d,h,c,sign}=b
  const name='yardSign'+sign.slice(0,2)
- const tone=[0x386470,0x884735,0x4e5b59][c]
+ const tone=[0x47666b,0x765849,0x515e5c][c]
+ const awning=z<-90?0x7c6757:z>90?0x45717b:0x636d6c
  word(mats,name,sign,'#1d3235','#fdf1cc',58)
  g.at(x,0,z)
  g.box(0,h*.5,0,w,h,d,lighter(concrete,1.61),'cement',0,0,0,w/4,h/4)
  g.box(0,h-1.21,0,w+.04,2.36,d+.04,lighter(tone,1.98),'plate',0,0,0,w/3,1.4)
  g.box(0,h+.05,0,w+.49,.24,d+.62,dark)
+ g.box(0,h-.16,0,w+.309,.29,d+.47,awning)
  g.box(0,.29,0,w+.11,.58,d+.11,steel,'cement')
  for(const side of [-1,1]){
   const front=side*d/2
@@ -155,7 +175,9 @@ function serviceBuilding(g,b,mats,word){
    const sx=(w*.25+1.62)*dir
    const span=w/2-4.4
    g.box(sx,h-1.44,front+.07*side,span,1.29,.06,dark)
-   g.box(sx,h-1.44,front+.113*side,span-.14,1.13,.056,0x48717c,'plate')
+   g.box(sx,h-1.44,front+.113*side,span-.14,1.13,.056,side===dir?0x435e67:0x526264,'enamel')
+   g.box(sx,h-2.131,front+.17*side,span+.14,.098,.338,steel)
+   if(z<-90)for(const y of [-.225,.225])g.box(sx,h-1.44+y,front+.202*side,span,.125,.16,awning)
    for(let k=-2;k<=2;k++)g.box(sx+span*k*.19,h-1.44,front+.155*side,.058,1.21,.062,steel)
    // A closed service shutter cannot be an exit. Keep the gate hardware
    // visually distinct from the arrows on the two working roof ladders.

@@ -90,7 +90,7 @@ export function buildTruck(l){
   }
   // Form the rubber cross-section, sidewall bead, recessed hubs, then staggered tread.
   for(let z of [373,593,739]){
-   if(l>0)g.joint('wheel_'+(s<0?'L':'R')+'_'+[373,593,739].indexOf(z))
+   g.joint('wheel_'+(s<0?'L':'R')+'_'+[373,593,739].indexOf(z))
    const yc=279.2,n=hi?48:mid?24:14;
    g.setPivot(...P(76*s,yc,z),0,0,-s*PI/2);
    const tracks=(p,n)=>abs(n[0])>.68?side(p):[(34+((p[0]*s/.0111)-76)*.94)/1086,1-(280+(p[1]-.579)*59)/362]
@@ -113,6 +113,58 @@ export function buildTruck(l){
     }
    }
   }
+ }
+ return g
+}
+// Keep the actual six-wheel undercarriage on the ground when the Atlas is
+// destroyed. The crew compartment buckles above the wheel arches.
+export function stranded(){
+ const g=buildTruck(0)
+ g.name='stranded'
+ const lower=y=>y<1.05?y:1.05+(y-1.05)*.318
+ for(const part of g.parts.values()){
+  const wheel=part.j.startsWith('wheel_')
+  if(wheel)part.m='rubber'
+  const a=part.v
+  for(let i=0;i<a.length;i+=11){
+   const y=a[i+1],z=a[i+2]
+   if(!wheel&&y>1.05){
+    a[i+1]=lower(y)
+    // Inverse transpose of the compressed upper hull.
+    a[i+4]/=.318
+    const d=Math.hypot(a[i+3],a[i+4],a[i+5])||1
+    for(let k=3;k<6;k++)a[i+k]/=d
+   }
+   const soot=wheel?.043:.26+.132*cos(7*z+3*y)
+   a[i+8]*=soot*1.3;a[i+9]*=soot*.83;a[i+10]*=soot*.69
+  }
+  // The piece radius remains conservative under a vertical compression.
+  if(!wheel)for(let i=1;i<part.pieces.length;i+=8)part.pieces[i]=lower(part.pieces[i])
+ }
+ g.joint('body')
+ for(const s of [-1,1])for(const z of [373,593,739]){
+  g.setPivot(.847*s,.579195,(z-543.5)*.00915,0,0,-s*PI/2)
+  g.use('painted',0x42392f)
+  g.loft([[.233,0,0,.335,.335],[.266,0,0,.31,.31],[.276,0,0,.256,.256],[.261,0,0,.221,.221]],14)
+  g.use('rubber',0x12110f)
+  g.loft([[.258,0,0,.208,.208],[.278,0,0,.17,.17]],10)
+  g.use('painted',0x4a4238)
+  g.loft([[.275,0,0,.101,.101],[.295,0,0,.083,.083]],8)
+  for(let i=0;i<6;i++){
+   const a=TAU*i/6,x=.215*cos(a),v=.215*sin(a)
+   g.pin([x,.257,v],[x,.285,v],.025,5)
+  }
+  g.restore()
+ }
+ g.use('metal',0x3b3228,null,.67)
+ g.panel(0,0,1.86,[[1.253,-1.63],[1.534,-1.085],[1.43,-.482],[1.583,.541],[1.46,1.463],[1.511,2.08],[1.262,2.399]],.041)
+ g.use('rubber',0x0c0a08)
+ g.box(0,1.491,-.338,.831,.063,.835)
+ g.use('painted',0x362c22)
+ g.box(.022,1.539,-.765,1.363,.056,.753,0,[.158,0,0])
+ for(const s of [-1,1]){
+  g.box(s*.954,1.212,.29,.056,.063,3.955,0,[-.062*s,0,0])
+  for(let i=0;i<3;i++)g.box(s*1.021,1.099,.642*i-.275,.096,.235,.593,0,[s*.073,.043,.11*s])
  }
  return g
 }

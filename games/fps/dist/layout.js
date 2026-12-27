@@ -1,8 +1,8 @@
-import {buildYards} from './yards.js?v=2.21.0'
-import {buildRoofs,roofAt,roofFloor} from './roofs.js?v=2.21.0'
-import {elevation,raise,dispatchFloor} from './elevation.js?v=2.21.0'
-import {expand} from './harbour.js?v=2.21.0'
-import {makeGalleries,buildGalleries,galleryAt,indoorFloor,frontage,doorHead} from './gallery.js?v=2.21.0'
+import {buildYards} from './yards.js?v=2.22.0'
+import {buildRoofs,roofAt,roofFloor} from './roofs.js?v=2.22.0'
+import {elevation,raise,dispatchFloor} from './elevation.js?v=2.22.0'
+import {expand} from './harbour.js?v=2.22.0'
+import {makeGalleries,buildGalleries,galleryAt,indoorFloor,frontage,doorHead} from './gallery.js?v=2.22.0'
 // Shared harbor architecture: collision, navigation, reverb and art read the same footprint.
 export const halls=[
  {id:0,x:-20,z:44,w:16,d:22,h:8.2,gap:6,coat:0xa54229,code:'01',sign:'FERRY  /  REPAIR'},
@@ -83,10 +83,10 @@ export function buildDistrict(boxes,put){
  put('crate',3.5,42,1.65,1.65,1.48,1)
  // The suspended load is a live solid. Its footprint is free until it falls.
  wall('freight',5.35,-6.65,2.92,5.82,2.62,3.68,1)
- put('crate',7,-11,1.65,1.65,1.48,1)
- put('crate',12,-4,1.65,1.65,2.96,2)
- put('crate',-9.35,-59.65,1.65,1.65,1.48,1)
- put('crate',-3,-62,1.65,1.65,1.48,1)
+ put('crate',7,-11,1.65,1.65,1.48,1).area=1
+ put('crate',12,-4,1.65,1.65,2.96,2).area=1
+ put('crate',-9.35,-59.65,1.65,1.65,1.48,1).area=2
+ put('crate',-3,-62,1.65,1.65,1.48,1).area=2
  expand(boxes,put)
  raise(boxes,put)
  buildYards(boxes,put)

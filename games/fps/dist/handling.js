@@ -1,8 +1,8 @@
-import {plinth,radiusOf} from './tanks.js?v=2.21.0'
+import {plinth,radiusOf} from './tanks.js?v=2.22.0'
 // Animation, inventory and sound share one clock in live play, recordings and the armory.
-import {kits,around,clamp,surfaceOf,trace} from './world.js?v=2.21.0'
-import {deckAt} from './layout.js?v=2.21.0'
-import {coast} from './harbour.js?v=2.21.0'
+import {kits,around,clamp,impactSurface,trace} from './world.js?v=2.22.0'
+import {deckAt} from './layout.js?v=2.22.0'
+import {coast} from './harbour.js?v=2.22.0'
 // Five seconds from pin pull, including the hold and the forward swing.
 export const cast={duration:1.05,pin:.30,release:.5,fuse:5}
 export const seatAt=.707
@@ -106,10 +106,10 @@ export function advanceProp(r,g,dt){
  if(g.rest)return
  const n=Math.max(1,Math.ceil(Math.hypot(g.vx,g.vy,g.vz)*dt/.04)),h=dt/n
  let strongest=0,material='stone'
- function bounce(nx,ny,nz,type){
+ function bounce(nx,ny,nz,type,damped=false){
   const dot=g.vx*nx+g.vy*ny+g.vz*nz
   if(dot>=0)return
-  const impact=-dot,drag=impact<1?.995:ny>.8?.72:.85,b=impact<1?0:type==='metal'?.43:.35
+  const impact=-dot,drag=impact<1?.995:ny>.8?.72:.85,b=impact<1?0:type==='metal'&&!damped?.43:.35
   const j=(drag+b)*impact
   g.vx=g.vx*drag+j*nx;g.vy=g.vy*drag+j*ny;g.vz=g.vz*drag+j*nz
   g.spin*=impact<1?.986:.68
@@ -126,7 +126,7 @@ export function advanceProp(r,g,dt){
    if(b.type==='deck'&&!b.underside){
     if(g.y>=b.top-(b.incline?Math.abs(b.incline)*.5+b.incline*(b.transverse?g.x-b.x:g.z-b.z):0)-.122)continue
    }
-   let top=b.top,material=surfaceOf(b.type)
+   let top=b.top,material=impactSurface(b,g.y)
    if(b.type==='tank'){
     top=b.y+plinth
     if(g.y>=top){
@@ -147,7 +147,9 @@ export function advanceProp(r,g,dt){
    if(q>=rad*rad||q<1e-12)continue
    const d=Math.sqrt(q),k=(rad-d+.0001)/d
    g.x+=x*k;g.y+=y*k;g.z+=z*k
-   bounce(x/d,y/d,z/d,material)
+   // Loaded cabinets have a steel face but keep the existing box rebound.
+   // Changing the envelope would invalidate recorded throws through a hall.
+   bounce(x/d,y/d,z/d,material,b.type==='crate')
   }
   const plane=deckAt(g.x,g.z,g.y)
   if(g.y<plane+rad&&g.y>plane-.12){

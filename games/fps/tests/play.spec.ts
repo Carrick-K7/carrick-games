@@ -170,6 +170,59 @@ test('a delayed lobby on a nominal 10 Mbps link enters with the four field packs
   }
 });
 
+test('a delayed field portrait replaces the selected gun in place during play', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 720, height: 405 });
+  await page.addInitScript(() => {
+    localStorage.setItem('breakwater-settings-v1', JSON.stringify({ kit: 14, quality: 2, format: 0, mute: true }));
+    Object.defineProperty(navigator, 'connection', { value: { downlink: 4, saveData: false } });
+  });
+  const pending: Route[] = [], portraits: string[] = [], errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('request', req => {
+    const file = new URL(req.url()).pathname.split('/art/')[1];
+    if (/^portrait\d+\.bin$/.test(file)) portraits.push(file);
+  });
+  await page.route(/\/art\/portrait14\.bin\?v=/, route => { pending.push(route); });
+  type Frame = { step: number; level: number; id: number; count: number; geometry: number[] };
+  const frames = () => page.evaluate(() => (window as typeof window & { fieldFrames: Frame[] }).fieldFrames);
+  try {
+    await page.goto('/fps/');
+    await page.evaluate(async () => {
+      const src = document.querySelector<HTMLScriptElement>('script[src*="app.js"]')!.src;
+      const { Display } = await import(src.replace('app.js?', 'render.js?'));
+      const paint = Display.prototype.draw;
+      const fieldFrames: Frame[] = [];
+      Object.assign(window, { fieldFrames });
+      Display.prototype.draw = function (round: { time: number }, dt: number) {
+        paint.call(this, round, dt);
+        if (fieldFrames.length === 2 || round.time < .15) return;
+        const { id, level, iron, baseLength, L } = this.held.userData;
+        const count = [...this.guns.values()].filter(gun => gun.visible).length;
+        const pose = { id, level, count, step: round.time, geometry: [iron, baseLength, L] };
+        if (fieldFrames[0]?.level === level) fieldFrames[0] = pose;
+        // A display refresh can occur twice in one 60 Hz simulation step.
+        else if (!fieldFrames.length || round.time > fieldFrames[0].step) fieldFrames.push(pose);
+      };
+    });
+    await page.locator('[data-do=play]').click();
+    await expect(page.locator('#loading')).toBeHidden({ timeout: 60000 });
+    await expect.poll(frames, { timeout: 15000 }).toHaveLength(1);
+    expect((await frames())[0]).toMatchObject({ id: 14, level: 1, count: 1 });
+    expect(pending).toHaveLength(1);
+    await pending.shift()!.continue();
+    await expect.poll(frames, { timeout: 30000 }).toHaveLength(2);
+    await page.keyboard.press('Escape');
+    const [low, high] = await frames();
+    expect(high).toMatchObject({ id: 14, level: 2, count: 1, geometry: low.geometry });
+    expect(high.step).toBeGreaterThan(low.step);
+    expect(portraits).toEqual(['portrait14.bin']);
+    expect(errors).toEqual([]);
+  } finally {
+    await Promise.all(pending.map(route => route.abort()));
+  }
+});
+
 for (const scope of [false, true]) test(`fallen camera, loadout and frozen ${scope ? 'scope' : 'rifle'} before report`, async ({ page }) => {
   test.setTimeout(100000);
   const errors: string[] = [];
@@ -193,6 +246,8 @@ for (const scope of [false, true]) test(`fallen camera, loadout and frozen ${sco
       if (framed) {
         const layers = ['view', 'hud'].map(id => document.querySelector<HTMLCanvasElement>('#' + id)!);
         const last = layers.map(c => c.toDataURL());
+        const strip = document.querySelector<HTMLCanvasElement>('#matchBar')!;
+        const hadScore = !strip.hidden && strip.width > 0;
         this.end(this.team);
         setTimeout(() => {
           // Observe the canvases and the overlay together. A sequence of
@@ -204,6 +259,7 @@ for (const scope of [false, true]) test(`fallen camera, loadout and frozen ${sco
             frozenFrame: {
               victory: visible(banner) && banner.textContent!.includes('胜利'),
               reportHidden: report.hidden && !visible(report),
+              scoreRetired: hadScore && strip.hidden && !visible(strip),
               visible: layers.map(visible),
               unchanged: layers.map((c, i) => c.toDataURL() === last[i]),
             },
@@ -256,7 +312,7 @@ for (const scope of [false, true]) test(`fallen camera, loadout and frozen ${sco
   await page.keyboard.press('Enter');
   await expect(panel).toBeHidden();
   await expect.poll(() => page.evaluate(() => (window as typeof window & { frozenFrame?: unknown }).frozenFrame)).toEqual({
-    victory: true, reportHidden: true, visible: [true, true], unchanged: [true, true],
+    victory: true, reportHidden: true, scoreRetired: true, visible: [true, true], unchanged: [true, true],
   });
   await expect(page.locator('#overlay[data-outcome=victory]')).toBeVisible({ timeout: 7000 });
   await expect(page.locator('#verdict')).toBeHidden();

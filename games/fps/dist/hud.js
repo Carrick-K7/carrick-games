@@ -1,21 +1,21 @@
-import {roofs,roofAt} from './roofs.js?v=2.21.0'
-import {armorHP} from './armor.js?v=2.21.0'
-import {cast,fuseLeft} from './handling.js?v=2.21.0'
-import {support,sightName} from './attachments.js?v=2.21.0'
-import {badges} from './ui.js?v=2.21.0'
+import {roofs,roofAt} from './roofs.js?v=2.22.0'
+import {armorHP} from './armor.js?v=2.22.0'
+import {cast,fuseLeft} from './handling.js?v=2.22.0'
+import {support,sightName} from './attachments.js?v=2.22.0'
+import {badges} from './ui.js?v=2.22.0'
 const icons=new Map()
 function itemGlyph(c,id,x,y,scale,tint){
  if(typeof Path2D==='undefined'||!badges[id])return
  if(!icons.has(id))icons.set(id,new Path2D(badges[id]))
  c.save();c.translate(x,y);c.scale(scale,scale);c.fillStyle=tint;c.fill(icons.get(id),'evenodd');c.restore()
 }
-import {formats,stations,sideName} from './matches.js?v=2.21.0'
-import {spans,spanAt,overhang,dispatch,dispatchFloor} from './elevation.js?v=2.21.0'
-import {coast,sectorName,tracks} from './harbour.js?v=2.21.0'
-import {Confirmation,DamageIndicator} from './confirmation.js?v=2.21.0'
-import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.21.0'
-import {roomAt,deckAt} from './layout.js?v=2.21.0'
-import {clamp,zones,dist,clear,kits} from './world.js?v=2.21.0';
+import {formats,stations,sideName} from './matches.js?v=2.22.0'
+import {spans,spanAt,overhang,dispatch,dispatchFloor} from './elevation.js?v=2.22.0'
+import {coast,sectorName,tracks} from './harbour.js?v=2.22.0'
+import {cueLayer,Confirmation,DamageIndicator} from './confirmation.js?v=2.22.0'
+import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.22.0'
+import {roomAt,deckAt} from './layout.js?v=2.22.0'
+import {clamp,zones,dist,clear,kits} from './world.js?v=2.22.0';
 const PI=Math.PI,blue='#5ad8ff',green='#6af0ad',red='#ff694d',white='#f5fafc',gray='#b6c4ce',dark='#07141cba',gold='#ffc33b';
 const font='Arial,"Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 const time=t=>String(Math.max(0,t/60|0)).padStart(2,'0')+':'+String(Math.max(0,t%60|0)).padStart(2,'0');
@@ -384,7 +384,7 @@ function glass(c,x,y,w,h,r){
 }
 // The simulation owns healing. The pulse follows missing health, so it
 // clears on recovery, pauses with the match and never changes camera motion.
-function woundEdges(c,w,h,r){
+function woundEdges(c,w,h,r,layers){
  const p=r.p,loss=clamp(1-p.hp/100)
  if(!loss||p.ride)return
  const age=Math.max(0,r.time-p.lastDamage),flash=clamp(1-age/.48)**2
@@ -393,12 +393,15 @@ function woundEdges(c,w,h,r){
  const alpha=wound+(1-wound)*flash*.64
  if(alpha<.002)return
  c.save();c.globalAlpha*=alpha
- c.translate(w/2,h/2);c.scale(w/2,h/2)
+ c.drawImage(layers.wound??=cueLayer(384,384,woundMask),0,0,w,h);c.restore()
+}
+function woundMask(c){
+ c.translate(192,192);c.scale(192,192)
  const edge=c.createRadialGradient(0,0,.55,0,0,1.42)
  edge.addColorStop(0,'#790e0c00');edge.addColorStop(.29,'#a41b1115')
  edge.addColorStop(.52,'#ce241778');edge.addColorStop(.76,'#961008d4')
  edge.addColorStop(1,'#51060a')
- fill(c,-1,-1,2,2,edge);c.restore()
+ fill(c,-1,-1,2,2,edge)
 }
 // Optical centres of the armory paths. Short weapons keep their proportions
 // and the names move closer together, without stretching the gun or blade.
@@ -408,6 +411,18 @@ const feedShapes={
  10:[118,43,.29],11:[120,43,.27],13:[118,43,.31],14:[118,42,.30],
  15:[117,43,.31],16:[118,43,.32],17:[116,45,.30],18:[118,41,.32],
  19:[118,43,.34],20:[118,42,.33],frag:[117,46,.35],rpg:[118,42,.33]
+}
+// Each row stretches one of two gradients. Baking these as strips also
+// keeps the first translucent fade off the browser's gradient shader path.
+const feedBackground=[]
+function feedBand(own){
+ return feedBackground[+own]??=cueLayer(256,1,c=>{
+  const bg=c.createLinearGradient(0,0,256,0)
+  bg.addColorStop(0,'#07121c00')
+  bg.addColorStop(.17,own?'#081620ce':'#08162090')
+  bg.addColorStop(1,own?'#0d1b25de':'#07131db0')
+  fill(c,0,0,256,1,bg)
+ })
 }
 function killRow(c,k,r,w,i){
  const age=r.time-k.t,own=k.a===r.p&&k.v!==r.p
@@ -423,11 +438,7 @@ function killRow(c,k,r,w,i){
  const end=-12,start=end-Math.ceil(c.measureText(k.v.name).width)
  const gx=start-12-half-(k.head?20:0),ax=gx-half-12
  const left=ax-Math.ceil(c.measureText(k.a.name).width)-24
- const bg=c.createLinearGradient(left,0,0,0)
- bg.addColorStop(0,'#07121c00')
- bg.addColorStop(.17,own?'#081620ce':'#08162090')
- bg.addColorStop(1,own?'#0d1b25de':'#07131db0')
- fill(c,left,-14,-left,28,bg)
+ c.drawImage(feedBand(own),left,-14,-left,28)
  if(own)fill(c,-2,-14,2,28,gold)
  label(c,k.a.name,ax,.5,15,tint(k.a),'right')
  label(c,k.v.name,end,.5,15,tint(k.v),'right')
@@ -442,8 +453,81 @@ function killRow(c,k,r,w,i){
  }
  c.restore()
 }
+// Timers and scores can change on the last simulation tick, after the
+// last rendered weapon pose. Keep them off the frozen sight / reticle.
+function matchStatus(c,r,x,w,touch){
+ const p=r.p,q=r.zone,alive=p.hp>0,hud=(...args)=>label(c,...args)
+ const attackColor=r.team?red:blue,defColor=r.team?blue:red;
+ const width=Math.min(454,w*(touch?.56:.72))
+ // Keep the timer and both team totals legible against bright cloud and smoke.
+ const extent=width*.5,cap=width*.275
+ const grad=c.createLinearGradient(x-extent,0,x+extent,0)
+ grad.addColorStop(0,'#0616233d');grad.addColorStop(.12,'#071723d9')
+ grad.addColorStop(.5,'#071723ec');grad.addColorStop(.88,'#071723d9');grad.addColorStop(1,'#0616233d')
+ c.fillStyle=grad;c.beginPath();c.moveTo(x-extent,14);c.lineTo(x+extent,14)
+ c.lineTo(x+extent-14,76);c.lineTo(x-extent+14,76);c.closePath();c.fill()
+ fill(c,x-extent+14,14,extent-cap-14,3,r.format?blue:attackColor)
+ fill(c,x+cap,14,extent-cap-14,3,r.format?red:'#e0e9ebbd')
+ for(const sign of [-1,1])line(c,x+sign*cap,26,x+sign*cap,64,'#bfd9ea4d')
+ if(r.format){
+  const signal=r.format===2,slot=.365*width
+  const bar=width*.17
+  for(const [i,color] of [[0,blue],[1,red]]){
+   const score=r.scores[i?1-r.team:r.team],start=x+(i?1:-1)*slot-bar/2
+   fill(c,start,73,bar,3,'#acc2d238')
+   const length=bar*clamp(score/r.rules.cap)
+   fill(c,i?start+bar-length:start,73,length,3,color)
+  }
+  hud(r.scores[r.team],x-slot,35,27,blue,'center','Barlow')
+  hud(r.scores[1-r.team],x+slot,35,27,red,'center','Barlow')
+  hud(signal?'我方  '+r.living[r.team]+' 人':r.format===3?'我方  +'+r.held[r.team]:'我方',x-slot,59,13,white)
+  hud(signal?'对方  '+r.living[1-r.team]+' 人':r.format===3?'对方  +'+r.held[1-r.team]:'对方',x+slot,59,13,white)
+  if(r.pauseLeft)hud((r.set===6?'换边  ':'下一回合  ')+Math.ceil(r.pauseLeft)+' s',x,35,17,gold)
+  else hud(time(r.left),x,34,25,r.sent||r.left<16?gold:white,'center','Barlow')
+  if(r.format===3)statusBar(c,r,x,alive)
+  else hud(signal?'第 '+r.set+' 回合  ·  '+sideName(r):'团队竞技  ·  60 分',x,60,14)
+  if(signal){
+   if(r.pauseLeft){
+    const [result,reason]=r.lastSet.split('  ·  '),ink=result==='回合胜利'?'#ffebbc':'#ede6df'
+    const glow=c.createLinearGradient(x-200,0,x+200,0)
+    ;['#04101800','#05131bc4','#041018eb','#05131bc4','#04101800'].forEach((color,i)=>glow.addColorStop(i/4,color))
+    fill(c,x-200,85,400,74,glow)
+    for(const sign of [-1,1])fill(c,x+sign*98-28,112,56,1,ink)
+    hud(result,x,112,24,ink)
+    hud(reason,x,140,14,white)
+   }else demolitionStatus(c,r,x)
+  }
+ }else{
+  const dir=r.team?'防守':'进攻',left=r.tickets,slot=.36*width;
+  hud(left,x-slot,35,26,attackColor,'center','Barlow');
+  hud('增援',x-slot,59,13,white);
+  hud(time(r.left),x+slot,35,24,white,'center','Barlow');hud('剩余时间',x+slot,59,13,white);
+  const gap=Math.min(36,width*.45/(zones.length-1))
+  for(const [i,zone] of zones.entries())tag(c,x+(i-(zones.length-1)/2)*gap,36,zone.id,i<r.phase?attackColor:defColor,i===r.phase?Math.min(22,gap*.68):Math.min(16,gap*.61),i<=r.phase);
+  hud(dir+'  ·  '+q.label,x,64,15);
+  fill(c,x-99,79,198,6,'#06121bc9');fill(c,x-98,80,196,4,defColor);fill(c,x-98,80,196*r.progress,4,attackColor);
+  for(const step of [1/3,2/3])fill(c,x-99+196*step,79,2,6,r.secured>=step?white:'#091e29')
+  if(dist(p,q)<q.r&&alive){
+   const ad=r.inside[0]-r.inside[1];
+   hud((ad>0?'正在占领':ad<0?'正在防守':'双方争夺')+'   '+Math.round(r.progress*100)+'%',x,107,16,ad>0?attackColor:ad<0?defColor:white)
+  }
+ }
+}
+function drawStrip(state,r,w,scale,ratio){
+ const {strip,bar,touch}=state
+ // The widest bar is 454 units. The inter-round banner ends at y = 159.
+ const unit=scale*ratio,width=Math.ceil(228*unit)*2,height=Math.ceil(162*unit)
+ if(strip.width!==width||strip.height!==height||state.barRatio!==ratio){
+  strip.width=width;strip.height=height;state.barRatio=ratio
+  strip.style.width=width/ratio+'px';strip.style.height=height/ratio+'px'
+ }
+ bar.setTransform(unit,0,0,unit,0,0)
+ bar.clearRect(0,0,width/unit,height/unit)
+ matchStatus(bar,r,width/(2*unit),w,touch)
+}
 export class Interface{
- constructor(canvas,touch){
+ constructor(canvas,touch,strip,replay){
+  this.strip=strip;this.bar=strip?.getContext('2d',{willReadFrequently:true});this.replay=replay
   this.canvas=canvas;this.c=canvas.getContext('2d');this.touch=touch;this.reset()
  }
  reset(){
@@ -482,7 +566,17 @@ export class Interface{
   const hud=(...args)=>label(c,...args);
   let fog=c.createRadialGradient(x,y,Math.min(w,h)*.27,x,y,Math.hypot(x,y));
   fog.addColorStop(0,'#03132100');fog.addColorStop(.75,'#03121e0b');fog.addColorStop(1,'#01091361');c.fillStyle=fog;c.fillRect(0,0,w,h);
-  if(!alive&&r.downBody&&!r.ready)return
+  const fallen=!alive&&r.downBody&&!r.ready
+  if(this.strip){
+   const covered=!!fallen||this.map||this.scores
+   if(this.strip.hidden!==covered)this.strip.hidden=covered
+   if(!covered)drawStrip(this,r,w,scale,ratio)
+  }
+  if(this.replay&&r.replaying){
+   const text=!alive&&!fallen?(r.format===2?'等待下回合':'重新部署  '+Math.max(0,p.dead).toFixed(1)+' s'):'本局回放'
+   if(text!==this.replay.textContent)this.replay.textContent=text
+  }
+  if(fallen)return
   const operating=r.format===2&&p===r.operator
   if(alive&&!operating&&!p.ride&&!p.climb&&r.scopeMix<.992)view.drawGlass?.(c,w,h)
   if(alive&&!operating&&!p.climb)drawSight(c,x,y,w,h,r)
@@ -561,7 +655,7 @@ export class Interface{
     fill(c,x-86,h-148,172,32,'#091720b9');hud(str,x,h-132,15)
    }
    this.damage.draw(c,x,y,t,p.yaw)
-   woundEdges(c,w,h,r)
+   woundEdges(c,w,h,r,this)
   }
   if(alive)this.confirmation.draw(c,x,y,t)
   if(alive&&!operating){
@@ -588,62 +682,8 @@ export class Interface{
     c.restore()
    }
   }
-  // Sector status and local bearings
-  const attackColor=r.team?red:blue,defColor=r.team?blue:red;
-  const width=Math.min(454,w*(this.touch?.56:.72))
-  // Keep the timer and both team totals legible against bright cloud and smoke.
-  const extent=width*.5,cap=width*.275
-  const grad=c.createLinearGradient(x-extent,0,x+extent,0)
-  grad.addColorStop(0,'#0616233d');grad.addColorStop(.12,'#071723d9')
-  grad.addColorStop(.5,'#071723ec');grad.addColorStop(.88,'#071723d9');grad.addColorStop(1,'#0616233d')
-  c.fillStyle=grad;c.beginPath();c.moveTo(x-extent,14);c.lineTo(x+extent,14)
-  c.lineTo(x+extent-14,76);c.lineTo(x-extent+14,76);c.closePath();c.fill()
-  fill(c,x-extent+14,14,extent-cap-14,3,r.format?blue:attackColor)
-  fill(c,x+cap,14,extent-cap-14,3,r.format?red:'#e0e9ebbd')
-  for(const sign of [-1,1])line(c,x+sign*cap,26,x+sign*cap,64,'#bfd9ea4d')
-  if(r.format){
-   const signal=r.format===2,slot=.365*width
-   const bar=width*.17
-   for(const [i,color] of [[0,blue],[1,red]]){
-    const score=r.scores[i?1-r.team:r.team],start=x+(i?1:-1)*slot-bar/2
-    fill(c,start,73,bar,3,'#acc2d238')
-    const length=bar*clamp(score/r.rules.cap)
-    fill(c,i?start+bar-length:start,73,length,3,color)
-   }
-   hud(r.scores[r.team],x-slot,35,27,blue,'center','Barlow')
-   hud(r.scores[1-r.team],x+slot,35,27,red,'center','Barlow')
-   hud(signal?'我方  '+r.living[r.team]+' 人':r.format===3?'我方  +'+r.held[r.team]:'我方',x-slot,59,13,white)
-   hud(signal?'对方  '+r.living[1-r.team]+' 人':r.format===3?'对方  +'+r.held[1-r.team]:'对方',x+slot,59,13,white)
-   if(r.pauseLeft)hud((r.set===6?'换边  ':'下一回合  ')+Math.ceil(r.pauseLeft)+' s',x,35,17,gold)
-   else hud(time(r.left),x,34,25,r.sent||r.left<16?gold:white,'center','Barlow')
-   if(r.format===3)statusBar(c,r,x,alive)
-   else hud(signal?'第 '+r.set+' 回合  ·  '+sideName(r):'团队竞技  ·  60 分',x,60,14)
-   if(signal){
-    if(r.pauseLeft){
-     const [result,reason]=r.lastSet.split('  ·  '),ink=result==='回合胜利'?'#ffebbc':'#ede6df'
-     const glow=c.createLinearGradient(x-200,0,x+200,0)
-     ;['#04101800','#05131bc4','#041018eb','#05131bc4','#04101800'].forEach((color,i)=>glow.addColorStop(i/4,color))
-     fill(c,x-200,85,400,74,glow)
-     for(const sign of [-1,1])fill(c,x+sign*98-28,112,56,1,ink)
-     hud(result,x,112,24,ink)
-     hud(reason,x,140,14,white)
-    }else demolitionStatus(c,r,x)
-   }
-  }else{
-  const dir=r.team?'防守':'进攻',left=r.tickets,slot=.36*width;
-  hud(left,x-slot,35,26,attackColor,'center','Barlow');
-  hud('增援',x-slot,59,13,white);
-  hud(time(r.left),x+slot,35,24,white,'center','Barlow');hud('剩余时间',x+slot,59,13,white);
-  const gap=Math.min(36,width*.45/(zones.length-1))
-  for(const [i,zone] of zones.entries())tag(c,x+(i-(zones.length-1)/2)*gap,36,zone.id,i<r.phase?attackColor:defColor,i===r.phase?Math.min(22,gap*.68):Math.min(16,gap*.61),i<=r.phase);
-  hud(dir+'  ·  '+q.label,x,64,15);
-  fill(c,x-99,79,198,6,'#06121bc9');fill(c,x-98,80,196,4,defColor);fill(c,x-98,80,196*r.progress,4,attackColor);
-  for(const step of [1/3,2/3])fill(c,x-99+196*step,79,2,6,r.secured>=step?white:'#091e29')
-  if(dist(p,q)<q.r&&alive){
-   const ad=r.inside[0]-r.inside[1];
-   hud((ad>0?'正在占领':ad<0?'正在防守':'双方争夺')+'   '+Math.round(r.progress*100)+'%',x,107,16,ad>0?attackColor:ad<0?defColor:white)
-  }
-  }
+  if(!this.strip)matchStatus(c,r,x,w,this.touch)
+  // Local bearings
   if(alive&&w>800&&!this.touch&&!operating){
    let deg=(p.yaw*180/PI%360+360)%360;
    for(let i=Math.floor(deg/5)-9;i<deg/5+10;i++){
@@ -758,7 +798,6 @@ export class Interface{
     fill(c,x-142,121,284,35,dark)
     hud('观战  '+ally.name+'   ·   '+Math.ceil(ally.hp)+' HP'+(!this.touch&&!r.replaying?'    Q / E  切换':''),x,138,14,green)
    }
-   if(r.replaying)hud(r.format===2?'等待下回合':'重新部署    '+Math.max(0,p.dead).toFixed(1)+' s',x,y+145,19)
   }
   if(this.map){
    let height=Math.min(h*.84,w*1.51),width=height*.59
