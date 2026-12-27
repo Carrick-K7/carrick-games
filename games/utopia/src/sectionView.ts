@@ -98,6 +98,7 @@ export class Section {
         b.full?.dispose()
         b.reduced?.dispose()
         b.skyline?.dispose()
+        b.overview?.dispose()
         b.mesh?.dispose()
       }
     this.depthMat.dispose()
