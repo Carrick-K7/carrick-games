@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { serviceHands } from './villaServiceHands.js';
 import { holdBackTea, LARGE_CUP_RATIO, TEA_TABLE as table, VILLA_TEA_ROOM_HOTSPOTS, type TeaRoomState } from './villaTeaRoom.js';
 import { teaLeaf } from './villaTeaCollection.js';
 import { TEA_CADDY } from './villaTeaCaddy.js';
@@ -21,6 +22,7 @@ export function createGongfuService(parent:THREE.Object3D, b:typeof TEA_BEARINGS
   root.name='gongfu/tea-boat'; root.position.set(table.x,0,table.z); parent.add(root);
   const small=createGongfuWare(root), large=createGongfuLargePot(root);
   const {stove,kettle,cups}=small;
+  const hands=serviceHands(root);
   const spare=new THREE.Vector3(potDish.x,table.trayTop+potDish.height*.413,potDish.z);
   const base=point(b.kettleRest), resting=point(b.bowlRest), jar=point(b.chaheRest);
   const stand=base.clone(); stand.y+=W.stoveHeight;
@@ -191,6 +193,7 @@ export function createGongfuService(parent:THREE.Object3D, b:typeof TEA_BEARINGS
       steam.position.y+=warm&&t>1.53?W.cupHeight:dims.potMouth;
       steam.scale.setScalar(.64); steam.rotation.y=t*.75;
     }
+    hands(t,brew,pour,reserve,!!s.largePot,drink,kettle,pot,scoop,cups[cup]??cups[0]);
     contact.vessels.set(1,1-rise,1-close,1);
     contact.guests.w=1;
     contact.scoop.value=1-take;
