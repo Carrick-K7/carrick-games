@@ -674,6 +674,12 @@
    "grade": "模拟",
    "item": "出口节点、来车方向、安放取舍与牌位。未作逐处实景核对。",
    "url": "qa/roads-exits.json.gz"
+  },
+  "desktopDec": {
+   "date": "2026-12-27",
+   "grade": "已核",
+   "item": "新加坡沥青同机位与 RTX 5070 实机帧率对照",
+   "url": "qa/materials/README.md"
   }
  },
  "items": {
@@ -1300,6 +1306,12 @@
    "从根目录构建后运行 node tests/with-browser-lock.mjs node games/reality/qa/startup.mjs，再执行 npm run test:e2e -- reality",
    "startup",
    "recovery"
+  ],
+  "124": [
+   "通过",
+   "RTX 5070、Chrome 159，1080p 标准画质，三轮对照。市中心行驶、双层车后视镜、南大、地下站场中位均为 144.9 FPS，最慢 1% 三轮中值依次为 136.3、69.5、135.1、127.1 FPS。限此桌面配置。保留完整逐帧记录与原版长帧。",
+   "node qa/materials/profile-audit.mjs",
+   "desktopDec"
   ],
   "125": [
    "通过",

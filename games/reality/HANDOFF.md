@@ -1,42 +1,41 @@
-# Carrick Reality 临时进度交接 · 2026 年 12 月 27 日（新加坡）
+# Carrick Reality 进度交接 · 2026 年 12 月 27 日（新加坡）
 
-**按 Carrick 要求暂停开发，等待引进新建模工具。保留所有工作树、旧版回放和未提交文件。本轮未推送、未发版。** 以下为当前进度，后面的 2.8.0 记录仅供追溯。
+**2.9.0 集成进度**　[台账](dist/validation/milestones.json) 共 188 项，76 项通过，112 项未通过（6 已修待验、4 已复现、6 资料不足、96 待核）。保留本交接，待全部通过后按 Carrick 的要求处理。仅取消独立玩家盲测、外部关图试驾和私人同日实车计时要求，保留游戏内复跑和公开资料核验。
 
-| 项目 | 当前状态 |
+- 工作树为 `.worktrees/reality-swarm`，分支 `codex/reality-swarm`。根目录加载 `source .ci/reality.env`，本树端口 5320。下文的 `.ci` 均是这棵工作树的本机证据，不随发布包上传。
+- 本轮开始时线上为 2.8.0（`a523a93cb1773142295c7fe56d8bae521223609f`）。接手时查 [current.json](https://games.carrick7.com/reality/current.json)、[目标收据](https://games.carrick7.com/release-state/reality.json) 和 `npm run release:status -- reality` 确认实际版本。文档中的本地复测不作为上线证据。
+- 三个并行树 `reality-vehicles-merge`、`reality-hubs`、`reality-roads` 的车辆、站场和出口工作已分别集成至 `be3875d5`、`9fb623b3`、`0c196cd1` 并在此树继续修正。原工作树和未提交内容保留，接手时先对比差异，勿重复集成。
+
+## 已解除的阻塞
+
+| 范围 | 结果和复核入口 |
 | --- | --- |
-| 接手位置 | `/root/projects/carrick-games/.worktrees/reality-swarm`，分支 `codex/reality-swarm`，端口 5320。已提交至 `77e7c1ebea8fda85c2792ede9ec25e97fc535417`。最新回放、验收页、测试、性能工具与本交接仍在工作区，仅检出该 SHA 会丢失这部分进度。 |
-| 线上 | [当前版本](https://games.carrick7.com/reality/current.json) 与[发布状态](https://games.carrick7.com/release-state/reality.json) 均为 **2.8.0**，`a523a93cb1773142295c7fe56d8bae521223609f`。2.9.0 是本地开发版，完整单测未通过。 |
-| 里程碑 | [逐项验收表](dist/validation/milestones.json) 共 188 项，74 通过、3 已修待验、5 已复现、6 资料不足、100 待核。剩余 114 项。M014 通过范围为新 25 站序列，旧版夜间问题另列。M181 的分区数据需按当前代码重新绑定。验收表未全通过，保留本交接。 |
+| M014　179 路 | 旧 24 站第 19 站附近 7,654 米夜间互等已解除。还处理了分叉路口、汇流刹车和环岛占位。两种站序各 12 圈，588 次停靠，108,835,672 对邻车检查均通过。[日期和命令](qa/ntu-biology.md) · [当前台账](qa/acceptance.json) |
+| M030　站场 | 129 次停靠中 106 次修正路径、21 次确认站台偏移、2 次空车，待查为零。[分项复核](qa/hubs-offsets.md) · [804 个方向和 369 班车](qa/service-days.md)。另修复淡滨尼地铁 D 口公共换乘区装饰窗侵入步道，58 次停靠、116 趟车和 6,745 个步行样点复测通过。 |
+| M181　走查 | 按最新选道和站场逻辑重跑六次。三款小车各 649,785 个行驶方向、8,118.385 公里，55 个规划区与 332 个分区已对账。[分区口径](qa/area-survey.md)。另核对汤申路引道高程改变的四个转向，禁转及可达关系相同。 |
+| M045–046　标牌 | 216 组出口、432 块牌面，已做几何和遮挡抽查，PIE 8A 等已调整。牌面中心分区与实际驾驶位可读性分别计算。逐牌实景核实仍为零。 |
+| M069　车辆 | [12 款车、63 条参考来源](qa/vehicles-sources.md)。32/36 个尺寸可对照，最大偏差 1.806%。A22、B9TL、双门 A95、K230UB 的车高和部分近照待核。 |
 
-## 恢复时先看这三处
+增站前两版保留于 `milestones.html?snapshot=2.7.0` 与 `?snapshot=2.5.0`。当前 179 与 199 两线留存 1,060 张昼夜回放。运营日按公告从 12 月 27 日起区分，个别旧公开表仍未更新。离线短测覆盖两城五次进入、停车读档与 179 起步。90 分钟历史长测对应 2.7.0。M187 的 12 条在线与离线行程仍待逐条复验。
 
-1. **旧站序夜间阻塞。** 根目录 `npm run test:unit -- reality` 在 `check-179.mjs` 失败。旧 24 站白天搭乘通过，夜间搭乘在第 19 站、累计 7,654.003 米静止超过 120 秒，后续项目未执行。日志在工作树根 `.ci/d27-unit.log`。在游戏目录用 `node check-179.mjs` 复现，不带 `--biology`。优先查 sg-flow、sg-approach、sg-traffic 的等待关系。别用新版通过记录覆盖该失败，也不要放宽超时或碰撞断言。
-2. **分区快照未完成。** [走查说明](qa/area-survey.md) 的六次小车走查已输出到 `.ci/area-d27`，三款车各 649,783 个行驶方向，零失败。其后合入高速选道更新，`sg-rights.js` 摘要已不同。当前 `check-coverage.mjs` 和说明是待复验草稿，`dist/validation/areas.json` 仍是旧版。待道路和站场合入后再重跑这六次，核对差异及道路连通性，勿直接拿旧结果过验。
-3. **保留并核对三个并行工作树。** 下表中的未提交改动都只在各自目录。不要清理、覆盖或重复挑取已集成的提交。工具引进后，先选一个模型与现有资产并排验证，再决定是否批量替换。
+## 路面试点与下一阶段
 
-| 目录（相对主仓库） | 已带入集成分支 | 尚未合入 |
-| --- | --- | --- |
-| `.worktrees/reality-vehicles-merge` | M096 左侧通行、M098 汇流，集成提交 `568a81d2`、`e8b85756` | M069 的 12 个文件含轮舱、宽度、车门、车内和参考档案。63 份实拍出处，32/36 项可比尺寸最大误差 1.806%。A22、B9TL、双门 A95、K230UB 的高度待核。轮舱修正后需重跑浏览器、复核并归档画面。已有结果在该树 `.ci/reality/vehicles-views-9hJ1uu` 与 `.ci/reality/fit/final`。更早的 `reality-vehicles` 也有原稿。 |
-| `.worktrees/reality-hubs` | 兀兰 B1 和桥面衔接，集成提交 `a6aefa85`、`801e87fc` | M030 在该树将 129 次偏移分出 106 次路径修正、21 次站台偏移、2 次空车。汤申路、桥缝、旧档高度和回放尚未提交。查看该树 `.ci/reality/m030-browser.log` 的 11 项结果，补 qa/hubs-offsets.md 再集成。 |
-| `.worktrees/reality-roads` | 选道与绕行至 `1c5c7df3`，集成提交 `77e7c1eb`。3,000 次错误选道中 2,992 次可合法绕回，另 8 次保留边界与尽头限制。 | 216 组新出口标牌、sg-world、sg-road、sg-exits 和证据仍在该树。108 帧抽查发现 TPE 1、AYE 2C、CTE 2 有树冠遮挡。全 216 处驾驶位复查未做。 |
+P1 用 Material Maker 1.8 离线制作一张 256 × 512 沥青颜色贴图。[生产方法及对照](qa/materials/README.md)。原版和试样的 9 组同机位画面、216 帧行驶片段在 `.ci/p1-before`、`.ci/p1-samples`，并排短片 `.ci/p1-comparison.mp4`。驾驶位六个光照与后端组合见 `.ci/p1-cab-new`。M054、M067、M124 和 M184 独立判断，三处材质对照无法覆盖全部街区标线、照明与辨识度。
+
+1. [M124 桌面性能](qa/materials/README.md)通过。五个场景三轮中位均为 144.9 FPS，最慢 1% 三轮中值最低 69.5 FPS。原版有长帧，继续跟踪交通刷新、纹理更新和系统负载。扩大试点前核对整套玩法回归。
+2. P2 对应 M057、M059–061、M068。先复核南大 27111 站附近教学楼和裕廊西 659 停车楼的沿街面。现有关联 11,582 栋组屋、9,189 个入口和 11,450 个营业点，仍有 111 个位置缺安全步行落点。保留首层、原始建筑索引、动线、车道净空。
+3. P3 对应 M069。用 build123d 和 Blender 离线制作 A22 单个前轮。核实轮舱、转轴及倒角，再比对直行、转向、靠站、开门。P4 对应 M063 和 M066，复用站棚、护栏、排水沟时逐处核对路缘与坡度。两阶段都不增加网页依赖。
 
 ## 新建模工具接入参考
 
 - **位置和单位**　[sg-net.js](dist/sg-net.js) 的 `xy` 使用米，X 向东，Z 向南，Y 向上。X = (经度 − 103.82) × 111290，Z = (1.35 − 纬度) × 110575。车辆零航向朝北，正向量为 (sin h, −cos h)，角度为弧度。原始二进制里的部分坐标和高度按分米存储，先检查加载函数。确认轴向、尺度、模型原点和地面高度后再导入。
 - **建筑**　从 [sg-world.js](dist/sg-world.js) 的分块绘制、[geo.js](dist/geo.js) 的几何接口和 [sg-streets.js](dist/sg-streets.js) 的街面开始。保护建筑分户见 [sg-frontage.js](dist/sg-frontage.js)，地址关联见 [sg-property.js](dist/sg-property.js)，步行落点见 [sg-arrival.js](dist/sg-arrival.js)。保留原轮廓、建筑索引、门点、门牌、地面净空与碰撞关系。先试 New Bridge Road 181 或 Ang Mo Kio Avenue 6 的 729 座。图像仅作视觉参考，颜色、店招外观和部分附属设施仍属模拟。
-- **车辆**　先读车辆未合入树的 [sg-fleet.js](dist/sg-fleet.js) 同名文件及 sg-coaches、sg-saloon、sg-doors、sg-running。小车见 [sg-cars.js](dist/sg-cars.js) 和 [sg-coachwork.js](dist/sg-coachwork.js)。保留随动轮盘、转向轴、门铰链、驾驶位眼点、镜头、雨刷、转向灯和碰撞包络。可先用 A22 比对打满方向时的前轮、开门后的站台间距与驾驶视野。
+- **车辆**　先读集成树的 [sg-fleet.js](dist/sg-fleet.js) 及 sg-coaches、sg-saloon、sg-doors、sg-running。小车见 [sg-cars.js](dist/sg-cars.js) 和 [sg-coachwork.js](dist/sg-coachwork.js)。保留随动轮盘、转向轴、门铰链、驾驶位眼点、镜头、雨刷、转向灯和碰撞包络。可先用 A22 比对打满方向时的前轮、开门后的站台间距与驾驶视野。
 - **验证资源**　[资料与许可](DATA.md)、[门牌及入口核对](qa/address-review.md)、[车型出处](qa/vehicles-sources.md)。按原始来源保留授权和署名。先用 `render-sg.mjs` 在同一机位比较昼夜和雨天，再测真实驾驶、步行、地库切层、开门和车身扫掠。验收时保留旧基准，新增运行依赖须单独确认。
 
-## 本轮已经验证的结果
+## 恢复开发与交付
 
-- [南大增站](qa/ntu-biology.md) 依据 SMRT 公告，12 月 27 日后 179、179A、179B 为 25、13、12 站。复查时 LTA 的 XML 仍是 24、12、11 站。224 次存档迁移与重读通过。新 179 跑完 12 圈，54,541,222 对邻车检查未见冲突。179、199 新回放共 1,060 张昼夜画面，位于 `dist/validation/frames-27111/`。旧档可用 `?snapshot=2.7.0` 和 `?snapshot=2.5.0`。两项浏览器复测通过，见 `.ci/d27-page.log`。
-- M057–061、M121 已完成部分。关联 11,582 栋组屋、9,189 个入口和 11,450 个营业点。修正选墙后 2,677 段连廊能走通。111 个地点仍无安全步行落点。地图店面、地下高速与导航 3 项浏览器测试通过。跨楼栋转角、现场招牌、按车位编号直达等尚未验完。
-- M124 已完成一次 RTX 5070、Chrome 159、1920 × 1080 的开发版采样。每场预热 5 秒、记录 24 秒。市区停放、市区行驶、双层车驾驶室、校园、地下站场中位均为 144.9 FPS，最慢 1% 依次约 123.7、140.6、50.5、136.3、76.9 FPS。地下最长单帧 55.6 毫秒。脚本见 [desktop-frames.cjs](qa/desktop-frames.cjs)，原始逐帧数据在本机 `.ci/d27-gpu.log`。此数据用于新模型前后对比，尚未计入正式验收。
-- 公交逐班实配、分区实景、代表行程等按 [MILESTONES.md](MILESTONES.md) 和 [验收台账](qa/acceptance.json) 继续。未取得的实车资料不要用模拟值补齐。已移除独立玩家盲测及私人同日实车计时要求。
-
-## 再次开工
-
-先核对 `git status -sb`、`git worktree list`、`git ls-remote --symref origin HEAD refs/heads/main`、`git fetch origin main` 和本款差异。保留未提交内容。根锁只有本地构建所需的 2.9.0 版本行，不随游戏提交。加载 `source .ci/reality.env`。先按阻塞项复测，再运行根目录的 `npm run typecheck -- reality`、`npm run test:unit -- reality` 和 `npm run verify -- reality`。在游戏目录执行 `node verify-milestones.mjs --check --all` 查看全量状态，未全通过时退出码为 2。发布仍按根 AGENTS.md 的 V3 流程。
+先核对机器、路径、`git status -sb`、`git worktree list`、origin、`git ls-remote --symref origin HEAD refs/heads/main`、`git fetch origin main` 与目标差异。保留他人的工作树。按[本款指南](AGENTS.md)复跑，产品台账用 `node verify-milestones.mjs --check` 查看一致性，`--all` 仍应报告未通过项。正式交付在根目录使用 `npm run ship -- reality`，由 V3 同步、重算锁、完整验证、推送并跟踪。若已推送，仅查询状态。避免重发线上版本。
 
 ---
 
