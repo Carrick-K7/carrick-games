@@ -152,9 +152,11 @@ export function shelter(k){
    wall(u,1.774,-.857,1.456,1.092,0,WHITE,services)
    wall(u,1.774,-.972,1.456,1.092,PI,WHITE,services)
   }
-  pole(5.64,.96,1.06,.066,1.64,metal,10,1)
-  box(5.64,2.18,1.06,.102,.948,1.248,deep)
-  for(const side of [-1,1])wall(5.64+side*.055,2.18,1.06,1.21,.91,-side*PI/2,WHITE,services)
+  // A wider post extending into this double-sided case would hide both footers.
+  const signY=2.18,signHeight=.948,base=.14,top=signY-signHeight/2
+  pole(5.64,(base+top)/2,1.06,.066,top-base,metal,10,1)
+  box(5.64,signY,1.06,.102,signHeight,1.248,deep)
+  for(const side of [-1,1])wall(5.64+side*.055,signY,1.06,1.21,.91,-side*PI/2,WHITE,services)
   const length=k.grade?6:10
   for(let i=-length;i<=length;i+=2)plane(i,.087,2.92,1.13,.145,amber)
   for(const i of [-length-.5,length+.5])plane(i,.09,4.28,.15,2.94,amber)
