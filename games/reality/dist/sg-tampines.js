@@ -24,8 +24,13 @@ const otherPaths=[
  [corner,[82,377.16],[88,389.3],[145.7,389.3]],
  [corner,[57.92,377.16],[57.6,310.5],midpoint]
 ].map(grid)
+// Exit D meets the public transfer area at the corner of the bus hall.
+// Continue the same covered aisle through both footprints so neither
+// the ground-floor wall nor a shop window projects into the walkway.
+const exitD=concourse(grid([[79.53,8],[79.53,52]]),5.5,3.64)
 const openings=[
- [80615,concourse(grid([[79.53,8],[79.53,52]]),5.5,3.64)],
+ [80615,exitD],
+ [103948,exitD],
  [85800,concourse(grid([[-45.8,60.4],F,[-57.2,70.5]]),5.4,3.64)],
  [103950,concourse(grid([[-15.7,90.5],G,[-14.9,100.24],[-9.9,115.8]]),5.4,3.64)]
 ]
