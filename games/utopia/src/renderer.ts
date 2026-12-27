@@ -1,3 +1,4 @@
+import { mapleTexture } from './maple.ts'
 import { flightAt } from './flights.ts'
 import * as T from 'three'
 import * as shader from './shaders.ts'
@@ -54,6 +55,7 @@ export class Display {
     topSky: uniform(vec(0x88dcfb)),
     grain: uniform(noise()),
     signs: uniform(signs()),
+    maple: uniform(mapleTexture()),
     coast: uniform(coastTexture()),
     traffic: uniform(vessels(0)),
     jets: uniform([new T.Vector4(), new T.Vector4()]),
