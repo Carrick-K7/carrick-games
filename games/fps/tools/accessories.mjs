@@ -1,6 +1,7 @@
 // Original external cosmetic meshes for the Carrick hand rig. All geometry
 // is in the artist's arbitrary local space. No cutaways or internal parts.
 import {execFileSync} from 'node:child_process'
+import {readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {Sculpt,TAU,cos,sin} from './mesh.mjs'
 const metal=0x3a4249,dark=0x1c252e,black=0x12191f,lip=0x778188,pale=0xabb8be,
@@ -10,9 +11,10 @@ export function accessories(){
  // Only the offline bake uses build123d. Ship the existing two mesh levels.
  const script=fileURLToPath(new URL('./vmx.py',import.meta.url))
  const profiles=JSON.parse(execFileSync(process.env.BUILD123D_PYTHON||'python3',[script],{encoding:'utf8'}))
- return keys.flatMap(key=>[build(key,1,profiles[0]),build(key,2,profiles[1])])
+ const prism=JSON.parse(readFileSync(process.env.FPS_PRISM||'../../.ci/prism.json','utf8'))
+ return keys.flatMap(key=>[0,1].map(i=>build(key,i+1,profiles[i],prism[i])))
 }
-function build(key,l,profiles){
+function build(key,l,profiles,prism){
  const g=new Sculpt('addon_'+key+'_'+l,l),fine=l===2,N=fine?28:14
  const sides=[-1,1],use=(c,m='blued')=>g.use(m,c,([x,y,z])=>[(z+.17*x)*.006,(y+x*.37)*.007])
  const box=(c,x,y,z,w,h,d,r=1,a=0,m)=>use(c,m).box(x,y,z,w,h,d,r,[a,0,0])
@@ -163,13 +165,26 @@ function build(key,l,profiles){
   const short=key==='prism',big=key==='variable',H=short?48:big?52:49
   const A=short?-82:big?-215:-181,B=short?67:big?142:117
   const r=short?24:big?35:29
-  plate(short?95:178)
+  if(short){
+   // Closed external reliefs only. Keep the lens, aiming axis, housing
+   // and animation registration in the same units as the other optics.
+   const palette={dark,metal,mid,black}
+   for(const [tone,pts,faces,normals] of prism)use(palette[tone]).poly(pts,faces,normals)
+   for(const s of sides){
+    for(const z of [-26,22])bolt(s*20,4,z,3.7)
+    if(fine)stripe(s*16,18,12,6,lip)
+   }
+  }else plate(178)
   wire(dark,[A,A+4,A+(short?24:52),A+(short?45:90),B-76,B-54,B-5,B].map(z=>[0,H,z]),
    [r-2,r,r,17,17,25,25,23])
   for(const s of sides){
-   box(mid,0,22,s*(short?27:59),32,35,23,3)
-   disk(metal,0,H,s*(short?27:59),22,23)
-   for(const j of sides)bolt(j*17,17,s*(short?27:59))
+   if(short){
+    disk(metal,0,H,s*27,22,22)
+   }else{
+    box(mid,0,22,s*59,32,35,23,3)
+    disk(metal,0,H,s*59,22,23)
+    for(const j of sides)bolt(j*17,17,s*59)
+   }
   }
   for(const [z,size] of [[A+6,r+1],[A+19,r+1],[B-8,26],[B-34,27],[-4,22]]){
    disk(metal,0,H,z,size,9)

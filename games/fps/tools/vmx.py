@@ -4,7 +4,8 @@ The mesh inherits the game's arbitrary Y-up art space and palette. Only
 visible skins are modelled. The pane, animation and reticle stay in game.
 
 For an offline build set BUILD123D_PYTHON to the Python executable in the
-build123d 0.15.0 environment (with NumPy), then run from games/fps:
+build123d 0.15.0 environment (with NumPy), generate FPS_PRISM as described
+in tools/props/README.md, then run from games/fps:
 
     sh tools/rebuild.sh addons
     node tools/compact.mjs --models
