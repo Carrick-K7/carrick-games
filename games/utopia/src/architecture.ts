@@ -1,6 +1,7 @@
 import { districtModel } from './districtModels.ts'
 import { themes, isSite } from './quarters.ts'
 import { valleyName, inValley } from './valley.ts'
+import { balcony, balustrade } from './balcony.ts'
 import { villaFront } from './houseFront.ts'
 import { villaEaves } from './eaves.ts'
 import { terraces, courtyard, fence } from './terraces.ts'
@@ -141,25 +142,26 @@ function low(k: Kit, l: Lot, r: R) {
     k.box(0, 0.21, 2.75, 1.6, 0.14, 2.53, 0xece1c9)
     villaFront(k, l, w, d, tile)
     villaEaves(k, l, w, d, tile)
-    for (let a of [-1, 1]) {
-      k.add('round', a * 2.61, 0.52, 3.86, 2.92, 0.82, 0.68, 0x51914a, 4)
-    }
+    // A low return beside the path keeps the play area visible from the street.
+    k.add('round', 2.61, 0.52, 3.86, 2.92, 0.82, 0.68, 0x51914a, 4)
+    k.add('round', -3.611, 0.52, 3.86, 0.918, 0.82, 0.68, 0x51914a, 4)
+    k.add('round', -2.151, 0.328, 3.86, 2.002, 0.322, 0.527, 0x6da553, 4)
+    k.box(-1.244, 0.421, 3.818, 0.181, 0.479, 0.178, cream)
+    k.box(-1.244, 0.669, 3.818, 0.213, 0.04, 0.212, tile)
     tree(k, 2.64, 3.07, 2.7, r, 0.19, r() < 0.41)
     for (const side of [-1, 1]) {
       k.box(0, 2.31, -0.45 + (side * d) / 2, w + 0.14, 0.091, 0.14, cream)
       k.box((side * w) / 2, 2.31, -0.45, 0.14, 0.091, d + 0.14, cream)
     }
-    if (l.id % 3 === 0) {
+    const deck = balcony(l)
+    if (!deck && l.id % 3 === 0) {
       for (let i = 0; i < 5; i++) k.box(1.31 + i * 0.32, 2.7, d * 0.5 - 0.22, 0.069, 0.7, 0.107, tile)
       k.box(1.94, 2.41, d * 0.5 - 0.22, 1.67, 0.12, 0.46, clay)
     }
     if (finish) {
       const town = valleyName(l)
-      if (town === '白石溪' || town === '风铃海岸') {
-        k.box(0, 2.32, d / 2 + 0.18, 5.82, 0.14, 1.39, cream)
-        k.box(0, 2.79, d / 2 + 0.84, 5.87, 0.88, 0.083, finish.accent, [1, 7, 1, l.seed])
-        k.box(0, 3.25, d / 2 + 0.84, 6, 0.085, 0.11, paper)
-      } else if (town === '晴川里') {
+      if (deck) balustrade(k, deck, finish.accent)
+      else if (town === '晴川里') {
         for (let j = -2; j <= 2; j++) k.add('b', j * 0.94, 4.73, 1.31, 0.858, 0.09, 1.84, ink, 0, 0, 0.45)
       } else {
         for (const a of [-1, 1]) k.box(a * 2.04, 3.31, d / 2 - 0.38, 0.53, 1.23, 0.18, finish.accent)

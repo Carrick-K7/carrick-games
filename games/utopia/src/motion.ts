@@ -13,6 +13,8 @@ import { liftCars } from './stationModels.ts'
 import { bridgeCars } from './bridgeModels.ts'
 import { trainPoint } from './northLine.ts'
 import { building } from './architecture.ts'
+import { gardens } from './gardens.ts'
+import type { Lot } from './city.ts'
 import { household } from './living.ts'
 import { dwelling } from './units.ts'
 import { amuse } from './park.ts'
@@ -368,7 +370,7 @@ function surroundings(k: Kit, t: number) {
   )
   traffic(k, t)
 }
-export function move(k: Kit, w: Simulation, cam: PerspectiveCamera, street: Street | null) {
+export function move(k: Kit, w: Simulation, cam: PerspectiveCamera, street: Street | null, moving?: Lot | null) {
   const eye = cam.position
   frustum.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
   k.reset()
@@ -405,6 +407,7 @@ export function move(k: Kit, w: Simulation, cam: PerspectiveCamera, street: Stre
   }
   const near = (a: { x: number; z: number }, d: number) =>
     (eye.x - a.x) ** 2 + (eye.z - a.z) ** 2 + eye.y * eye.y < d * d
+  gardens(k, w, eye, visible, moving)
   incidentArt(k, w)
   const coupe = w.coupe
   if (coupe?.active) {

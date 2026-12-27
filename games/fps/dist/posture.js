@@ -1,7 +1,8 @@
-import {coast} from './harbour.js?v=2.19.1'
+import {tankEntry} from './tanks.js?v=2.20.0'
+import {coast} from './harbour.js?v=2.20.0'
 // All posture and collision decisions are made on the 60 Hz simulation clock.
 // Camera and listener use the result even on frames that draw multiple ticks.
-import {clamp} from './world.js?v=2.19.1'
+import {clamp} from './world.js?v=2.20.0'
 
 const duration=.74
 const approach=(a,b,h)=>a+(b-a)*(1-Math.exp(-h))
@@ -108,7 +109,8 @@ function clearance(round,dx,dz,distance,y){
   if(enter>=limit)continue
   const x1=((dx>=0?b.maxX+r:b.minX-r)-p.x)*ix
   const z1=((dz>=0?b.maxZ+r:b.minZ-r)-p.z)*iz
-  if(enter<=Math.min(x1,z1))limit=enter
+  const exit=Math.min(x1,z1)
+  if(enter<=exit)limit=b.type==='tank'?Math.min(limit,tankEntry(b,p.x,y,p.z,dx,0,dz,enter,exit,r)):enter
  }
  return Math.max(0,limit)
 }

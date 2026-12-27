@@ -1,5 +1,4 @@
 import {Vector3 as V} from '../dist/vendor/three.module.js'
-import {buildProp} from './equipment.mjs'
 import {Sculpt,PI,TAU,cos,sin,clip,max,min,abs,vec,sp} from './mesh.mjs'
 const soot=0x282621,web=0x494738,pale=0x867e67,ink=0x1e211e,trim=0x5a5649
 const size=.001957
@@ -551,8 +550,7 @@ export function buildTrooper(l){
   }
   boots(g,s)
  }
- // The upper limbs carry a rigid game prop. Shoulder rotation is independent from the spine.
- g.joint('arms')
+ // Each LOD follows the two wrist targets. Equipment is attached at draw time.
  for(const s of [-1,1]){
   const shoulder=[s*101,191,0],elbow=s===1?[147,316,-90]:[-127,324,-88],hand=s===1?[55,249,-164]:[25,240,-279]
   function sleeve(a,b,r0,r1,fore){
@@ -575,52 +573,15 @@ export function buildTrooper(l){
    g.restore()
   }
   if(mid)tailored(g,s,shoulder,elbow,hand)
-  else{sleeve(shoulder,elbow,46,39,false);sleeve(elbow,hand,39,24,true)}
+  else{
+   g.joint('upper'+s);sleeve(shoulder,elbow,46,39,false)
+   g.joint('elbow'+s);sleeve(elbow,hand,39,24,true)
+  }
   if(mid)gloves(g,s,hand)
   else{
    g.use('rubber',0x312f28,plain)
    g.pod(hand[0],932-hand[1],hand[2],21,25,31,6,4,.83)
   }
- }
- g.joint('arms')
- if(hi){
-  finish(g)
-  const prop=buildProp(0,1)
-  for(const [key,p] of prop.parts){
-   if(['brass','rail'].includes(p.j))continue
-   p.j='arms'
-   function place(v,k){
-    const x=v[k],y=v[k+1],z=v[k+2];
-    v[k]=.094+.82*(cos(.086)*x+sin(.086)*z);
-    v[k+1]=1.41+.82*y;v[k+2]=-.298+.82*(cos(.086)*z-sin(.086)*x)
-   }
-   for(let i=0;i<p.v.length;i+=11)place(p.v,i)
-   for(let i=0;i<p.pieces.length;i+=8)place(p.pieces,i)
-   g.parts.set('prop_'+key,p)
-  }
-  return g
- }
- // A small projected silhouette of the shouldered prop. Align the stock,
- // fore-end and magazine with the same two hand grips as the close view.
- solid(0x332f2c)
- if(mid){
-  g.panel(0,43,26,[[687,-201],[717,-201],[731,-178],[731,-133],[720,-104],[690,-106]],0)
-  solid(0x7a4528)
-  g.panel(0,51,27,[[669,-24],[726,-24],[719,-47],[715,-106],[691,-106],[690,-66]],0)
-  g.panel(0,37,26,[[693,-294],[713,-294],[718,-280],[720,-207],[693,-207]],0)
-  solid(0x242a2d)
-  box(41,211,-198,25,22,37)
-  pipe([[36,212,-278],[24,212,-421]],7,6)
-  pipe([[27,212,-401],[24,212,-425]],11,6)
-  box(26,198,-388,8,22,9)
-  box(38,196,-228,12,10,24)
-  pipe([[34,204,-282],[31,210,-309]],3.5,4)
-  g.panel(0,41,20,[[692,-220],[670,-223],[645,-237],[624,-255],[604,-225],[626,-202],[656,-187],[692,-184]],0)
- }else{
-  box(43,213,-182,30,34,305)
-  solid(0x735035);box(37,212,-275,30,37,105)
-  solid(ink);pipe([[37,211,-328],[24,211,-420]],9)
-  box(43,249,-213,24,61,37,0,[-.17,0,0])
  }
  return finish(g)
 }
@@ -641,9 +602,11 @@ export function horizon(){
   g.joint('thigh'+s);wearer(g,'thigh',s);section([[430,x,0,49,55],[535,x,0,55,59],[666,x,-6,40,42]],5)
   g.joint('shin'+s);wearer(g,'shin',s);section([[626,x,0,40,41],[742,x,1,43,42],[846,x,0,30,32]],5)
   g.joint('foot'+s);wearer(g,'boot',s);section([[813,x,0,26,32],[885,x,-22,32,58],[930,x,-30,37,74]],5)
-  g.joint('arms');g.use('cloth',0xd6d3ca,null,.005)
-  g.tube([[s*108,755,0],[s*124,624,-91],[35,688,s>0?-161:-277]],[48,41,27],6)
+  g.use('cloth',0xd6d3ca,null,.005)
+  const shoulder=[s*101,741,0],elbow=s>0?[147,616,-90]:[-127,608,-88]
+  const hand=s>0?[55,683,-164]:[25,692,-279]
+  g.joint('upper'+s);g.pin(shoulder,elbow,44,6)
+  g.joint('elbow'+s);g.pin(elbow,hand,35,6)
  }
- g.use('rubber',0x65442d);g.box(47,720,-189,39,48,300);g.use('rubber',0x282824);g.box(47,719,-383,21,22,119)
  return finish(g)
 }

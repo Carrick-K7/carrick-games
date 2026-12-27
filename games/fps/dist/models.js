@@ -1,12 +1,12 @@
-import {rigs} from './rigs.js?v=2.19.1'
-import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.19.1'
-import {fitModel,setLegs} from './mounts.js?v=2.19.1'
-import {support} from './attachments.js?v=2.19.1'
-import {inspectDuration} from './inspection.js?v=2.19.1'
-import {skin,poseSkin} from './blade-art.js?v=2.19.1'
-import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.19.1'
+import {rigs} from './rigs.js?v=2.20.0'
+import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.20.0'
+import {fitModel,setLegs} from './mounts.js?v=2.20.0'
+import {support} from './attachments.js?v=2.20.0'
+import {inspectDuration} from './inspection.js?v=2.20.0'
+import {skin,poseSkin} from './blade-art.js?v=2.20.0'
+import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.20.0'
 import * as T from './vendor/three.core.js';
-import {collect} from './collection.js?v=2.19.1';
+import {collect} from './collection.js?v=2.20.0';
 // Material Maker roughness, packed by tools/finish/bake.mjs. Share one
 // finish per palette without changing other blued parts, sights or arms.
 const oxideTile='ETJEZVZml7ureGZFM0REEjMzQ0RUVXWIiHdmVUVlVkRFVYaIiHiHd3eYiFdVVVVVeEVEVXaYuqqamXlWdYiZmXdmZVZ2mKqaqruaiJiZiHiJd1ZEVIeYmamqmpmpqqqqq3g2MkN1mJmZqaqqqruqyplnRkNUdoh4d3d3d4eId5eqilc0M1R3iKmqmniHiIipmJmJZ1VEVVV1mJqJiHh2iImIZ2ZWRFRVdpi6q7q7q5qIiIiZeDUyNENlh4iIiIiIeFZld2dFZIeIiKm7u8yribuaeGdGEzJkZneIiIiZmamZiWdmVjQyQ0Rld5iqqpqZiJmId2c1Q2V2mMrdzKuaiHeIiIiYaHaHiImZqpqZmXhmh5i6qpmZiZiZmaqrqnlmM1Rmh4mIiGd2Z3eHeHdXNEVldpeJiJmJmHh3d3d3d1Y0U3apqqqqmpmJiIiommhFiXd3d3eHmaqqmnhnh5iamIlnZnd3h5iaqYlnRVWXmpmaeGdVdajL3e68eUZUh6mqd3dmVnWoqru7mnhWZYeIeHZWRUREhqm6qolXRFRmdmZ3VkU0M2SYqqqJZ0VUZnZ3eHeHeHeXqru7mnhWVWaGiJipmolndoiZmXhWVERUdYhEZWZ2Z2aHmIlnRUM0M1RFVXaIqZp4h5iJd0ZDVGV2V0N1d5iJZ5a7q4lnRTNUVTQ='
@@ -58,6 +58,7 @@ function gloves(m,d,small,level){
  d.digits=Array.from({length:4},(_,j)=>bones['digit'+j])
  d.gripDigits=Array.from({length:4},(_,j)=>bones['grip'+j])
  d.right.add(...d.gripDigits)
+ d.press=bones.thumbR;if(d.press)d.right.add(d.press)
  d.left.add(...d.digits);d.thumb=bones.thumbL;if(d.thumb)d.left.add(d.thumb)
  d.sleeves=[sleeve(d.right,[55,-122,57],[231,-286,256]),
   sleeve(d.left,small?[-52,-136,37]:[-100,-87,48],small?[-255,-303,248]:[-378,-261,442])]
@@ -223,13 +224,30 @@ function fingers(d,open){
   if(d.small)pivot(o,-.059,-.078-j*.021,-.038,0,f*.93,.05*f*j)
   else pivot(o,-.058,-.063,-.045+j*.025,.09*f*(j-1),.18*f*(1.5-j),-.89*f)
  }
- if(d.thumb)pivot(d.thumb,-.08,-.065,.043,.24*open,.47*open,-.32*open)
+ if(d.thumb&&!d.small)pivot(d.thumb,-.08,-.065,.043,.24*open,.47*open,-.32*open)
+}
+
+// Use the existing field gloves, including their independent cloth buffers.
+// Reset transformations from authored wrist points rather than accumulating
+// offsets over successive presses or restarts.
+export function propHands(m,small=false,quality=false){
+ const d={small}
+ const high=quality&&m.assets['hands'+(small?1:0)+'_2']
+ d.root=gloves(m,d,small,high?2:1)
+ d.flex=(parent,amount)=>{
+  for(let i=0;i<2;i++)d.sleeves[i](amount,amount*(i?-1:1),parent,1)
+ }
+ d.release=amount=>{
+  fingers(d,amount)
+  for(const [j,o] of d.gripDigits.entries())pivot(o,.047,-.064-j*.023,-.021,0,-.82*amount,-.04*j*amount)
+ }
+ return d
 }
 
 // Rung contact belongs to the world camera. Use one independent pair of
 // field gloves so raising or holstering a weapon cannot move a planted hand.
 export function climbingHands(m){
- const root=new T.Group(),d={small:true},hands=gloves(m,d,true,1)
+ const root=new T.Group(),d=propHands(m,true),hands=d.root
  root.add(hands)
  root.pose=r=>{
   const {ladder,blend}=r.p.climb,{s,h}=ladder
@@ -426,24 +444,29 @@ export function animateProp(gun,r,body){
  else fingers(d,0)
  if(d.diode)d.diode.visible=!!r.laserOn
  if(d.legs)setLegs(d,support(r))
- if(d.grip&&!r.throwTime){
-  d.left.position.z=mix(d.grip,d.left.position.z,weight)
-  d.left.position.y-=(d.upright?.041:.015)*(1-weight)
-  d.left.rotation.x+=(d.upright?.22:.108)*(1-weight)
+ // Blend the calibrated wrist positions back in as the grenade leaves
+ // the hand. A hard override here makes the bolt rifle snap on the last frame.
+ const phase=cast.duration-r.throwTime
+ const stow=r.throwTime?ramp(phase,0,.109)*(1-ramp(phase,.791,cast.duration)):0
+ const free=r.throwTime?stow:weight
+ if(d.grip){
+  d.left.position.z=mix(d.grip,d.left.position.z,free)
+  d.left.position.y-=(d.upright?.041:.015)*(1-free)
+  d.left.rotation.x+=(d.upright?.22:.108)*(1-free)
  }
- if(!r.throwTime&&!d.grip&&d.id!==5)d.left.position.y+=(rigs[d.id].raise||0)*.001*(1-weight)
+ if(!d.grip&&d.id!==5)d.left.position.y+=(rigs[d.id].raise||0)*.001*(1-free)
  // Seat the hands against each imported fore-end and wrist. Keep the
  // support hand in place during a top load while the other hand lifts.
- if(!r.throwTime&&(d.id===0||d.id===5)){
-  const hold=1-(d.id===5&&!r.throwTime?0:weight)
+ if(d.id===0||d.id===5){
+  const hold=1-(d.id===5?stow:free)
   if(!d.grip)d.left.position.y+=(d.id===5?.052:.024)*hold
   if(d.id===5){
    const t=r.actionTime||0
-   const atRest=(1-ramp(t,.12,.31)*(1-ramp(t,.88,1.1)))*(1-weight)
+   const atRest=(1-ramp(t,.12,.31)*(1-ramp(t,.88,1.1)))*(1-free)
    d.right.position.y+=.049*atRest;d.right.position.z+=.058*atRest
    d.right.rotation.x-=.123*atRest
   }else{
-   const atRest=r.reloadEmpty?1-ramp(f,.725,.792)*(1-ramp(f,.835,.95)):1
+   const atRest=r.throwTime?1-stow:r.reloadEmpty?1-ramp(f,.725,.792)*(1-ramp(f,.835,.95)):1
    d.right.position.y+=.031*atRest;d.right.position.z+=.017*atRest
    d.right.rotation.x-=.22*atRest
   }

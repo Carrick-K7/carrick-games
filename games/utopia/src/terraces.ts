@@ -1,3 +1,4 @@
+import { balcony, balustrade } from './balcony.ts'
 import { poolFront, rowFront } from './houseFront.ts'
 import { poolEaves, rowEaves } from './eaves.ts'
 import { themes } from './quarters.ts'
@@ -63,22 +64,18 @@ export function terraces(k: Kit, l: Lot, r: () => number) {
     k.box(entry, 0.282, front + 0.25, 1.27, 0.157, 0.65, 0xd6c7b6)
     rowFront(k, l, j, x, w, front, h, storeys, door, tile)
     rowEaves(k, x, w, z, h, flat, tile)
-    k.box(x + w * 0.23 * (j % 2 ? -1 : 1), 0.45, 3.58, w * 0.48, 0.56, 0.51, 0x507a48, 4)
-    if (style !== 0) {
-      // Leave the same minimum clearance under low gables and over the new porch.
-      const landing = Math.max(1.84, h / storeys)
-      k.box(x, landing + 0.02, front + 0.19, w - 0.28, 0.106, 0.62, cream)
-      k.box(x, landing + 0.41, front + 0.47, w - 0.28, 0.071, 0.068, ink)
-      for (let a = 0; a < 5; a++)
-        k.box(x + ((a - 2) * (w - 0.36)) / 4, landing + 0.22, front + 0.47, 0.042, 0.35, 0.047, ink)
-    }
+    const hedge = x + w * 0.23 * (j % 2 ? -1 : 1)
+    k.box(hedge, style ? 0.45 : 0.332, 3.58, w * 0.48, style ? 0.56 : 0.324, 0.51, 0x507a48, 4)
+    const deck = balcony(l, j)
+    if (deck) balustrade(k, deck, door)
   }
   for (const s of [-1, 1]) {
     k.box(4.08 * s, 0.39, 0.04, 0.26, 0.43, 7.9, 0x577f46, 4)
     k.box(4.08 * s, 0.55, 3.9, 0.27, 0.79, 0.28, cream)
   }
-  // On a two-unit terrace, keep the trunk off the right-hand doorstep.
-  if (r() > 0.35) tree(k, n === 2 ? 3.8 : 3.17, n === 2 ? 3.12 : 2.89, 2.33, r, 0.2, style === 1, undefined, true)
+  // Keep the crown clear of the projecting right-hand balcony.
+  const outer = n === 2 || l.id % 2 === 1
+  if (r() > 0.35) tree(k, outer ? 3.8 : 3.17, outer ? 3.12 : 2.89, 2.33, r, 0.2, style === 1, undefined, true)
   k.box(0, 0.414, -4.07, 8.3, 0.54, 0.24, 0x759652, 4)
 }
 
@@ -107,8 +104,12 @@ export function courtyard(k: Kit, l: Lot, r: () => number) {
   k.box(1.35, 0.24, 3.05, 3.74, 0.16, 1.75, cream)
   k.box(1.35, 0.33, 3.05, 3.43, 0.066, 1.53, 0x4daeb4)
   k.box(1.35, 0.368, 2.56, 3.26, 0.015, 0.038, 0x91d2e4)
-  k.box(dx, 2.92, 2.13, 4.69, 0.074, 0.09, iron)
-  for (let j = 0; j <= 5; j++) k.box(dx - 2.3 + j * 0.92, 2.71, 2.13, 0.05, 0.43, 0.052, iron)
+  const deck = balcony(l)
+  if (deck) balustrade(k, deck, wood)
+  if (deck && dx < 0) {
+    // A short return carries the pergola post back to the side wall.
+    k.box((deck.left - 3.596) / 2, 2.5375, 1.265, deck.left + 3.596, 0.045, 0.52, cream)
+  }
   k.box(dx - 2, 3.57, 1.23, 0.47, 2.05, 0.43, wood)
   k.near = true
   for (let i = 0; i < 8; i++) k.box(dx - 2.14 + i * 0.57, 4.59, 1.61, 0.119, 0.12, 1.05, wood)

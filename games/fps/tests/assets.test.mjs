@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
-import {unpack,characterPose} from '../dist/collection.js?v=2.19.1'
+import {unpack,characterPose} from '../dist/collection.js?v=2.20.0'
 
 const firearms=[0,1,2,3,5,6,7,8,9,13,14,15,16,17,18,19,20]
 const db={}
@@ -38,7 +38,7 @@ for(const series of [['patrol','recon0','recon1','recon2'],['atlas0','atlas1','a
 }
 assert.ok(tris('tideBall2')>1000)
 assert.equal(new Set(db.atlas2.map(a=>a.part)).size,7)
-for(const name of ['head','chest','arms','pelvis','thigh1','thigh-1','shin1','shin-1','foot1','foot-1'])assert.ok(db.recon2.some(a=>a.part===name))
+for(const name of ['head','chest','hand1','hand-1','elbow1','elbow-1','pelvis','thigh1','thigh-1','shin1','shin-1','foot1','foot-1'])assert.ok(db.recon2.some(a=>a.part===name))
 for(const rec of db.recon2.filter(a=>a.part==='head')){
  rec.g.computeBoundingBox();assert.ok(rec.g.boundingBox.min.y>1.4)
 }
@@ -54,10 +54,10 @@ for(let i=0;i<=100;i++){
 console.log('Validated',Object.keys(db).length,'mesh sets and 101 running poses.')
 
 import * as T from '../dist/vendor/three.module.js'
-import {blades,knifeTime} from '../dist/loadout.js?v=2.19.1'
-import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.19.1'
-import {kits} from '../dist/world.js?v=2.19.1'
-import {cast} from '../dist/handling.js?v=2.19.1'
+import {blades,knifeTime} from '../dist/loadout.js?v=2.20.0'
+import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.20.0'
+import {kits} from '../dist/world.js?v=2.20.0'
+import {cast} from '../dist/handling.js?v=2.20.0'
 const palette={assets:db}
 for(const key of ['edge','blued',...Object.values(db).flat().map(r=>r.material)]){
  if(!palette[key]){palette[key]=new T.MeshStandardMaterial();palette[key].name=key}

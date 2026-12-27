@@ -1,16 +1,20 @@
 import assert from 'node:assert/strict'
 import {createCanvas,Path2D} from '@napi-rs/canvas'
-import {Group} from '../dist/vendor/three.module.js'
-import {demolitionArt} from '../dist/demolition-art.js?v=2.19.1'
-import {characterPose,bind} from '../dist/motion.js?v=2.19.1'
-import {Round} from '../dist/sim.js?v=2.19.1'
-import {checkMatch,stations} from '../dist/matches.js?v=2.19.1'
-import {Interface} from '../dist/hud.js?v=2.19.1'
-import {deckAt} from '../dist/layout.js?v=2.19.1'
+import {loadArt} from '../tools/framebench.cjs'
+import {carryFor} from '../dist/carry.js?v=2.20.0'
+import {Group,MeshStandardMaterial,Vector3} from '../dist/vendor/three.module.js'
+import {demolitionArt} from '../dist/demolition-art.js?v=2.20.0'
+import {characterPose,bind} from '../dist/motion.js?v=2.20.0'
+import {Round} from '../dist/sim.js?v=2.20.0'
+import {checkMatch,stations} from '../dist/matches.js?v=2.20.0'
+import {Interface} from '../dist/hud.js?v=2.20.0'
+import {deckAt} from '../dist/layout.js?v=2.20.0'
 
 Object.assign(globalThis,{innerWidth:1330,innerHeight:820,devicePixelRatio:1,Path2D})
 const s=new Group(),vm=new Group(),lens={aspect:1.6}
-const animate=demolitionArt({s,vm,materials:{},lens})
+const materials={assets:(await loadArt()).meshes}
+for(const part of [...materials.assets.hands1_1,...materials.assets.hands1_2])materials[part.material]=new MeshStandardMaterial({name:part.material})
+const animate=demolitionArt({s,vm,materials,lens})
 const [world]=s.children,[held]=vm.children
 const hud=new Interface(createCanvas(1,1),false),labels=[]
 const view={project:()=>[0,0,false]}
@@ -32,7 +36,28 @@ const progress=seconds=>{
  assert.match(read(r),/正在安装/)
  return held.position.y
 }
-const start=progress(.1),middle=progress(1.9),end=progress(1.85)
+const start=progress(.1)
+const guard=held.getObjectByName('Key guard'),key=held.getObjectByName('Actuator')
+const thumb=held.getObjectByName('thumbR')
+assert.equal(Math.abs(guard.rotation.x),0)
+assert(held.getObjectByName('sleeveL')&&!world.getObjectByName('sleeveL'))
+const middle=progress(1.9)
+assert(guard.rotation.x< -2.8)
+// Check the tip against each of the eight presses in the case's local space.
+for(const aspect of [.54,1.78]){
+ lens.aspect=aspect
+ for(let i=0;i<8;i++){
+  r.channel=4*(.16+.68*(i+.5)/8)
+  assert(animate(r))
+  held.updateMatrixWorld()
+  const tip=new Vector3(-.036,-.051,-.031).applyMatrix4(thumb.matrixWorld)
+  held.worldToLocal(tip)
+  assert(tip.distanceTo(key.position.clone().add(new Vector3(0,0,.014)))<.00001)
+  assert(Math.abs(key.position.z-.053)<1e-6)
+ }
+}
+r.channel=2
+const end=progress(1.85)
 assert(middle>start+.15&&middle>end+.15)
 checkMatch(r,.16)
 assert(!animate(r)&&world.visible&&!held.visible)
@@ -50,7 +75,7 @@ assert(!animate(r)&&world.visible)
 for(const yaw of [0,.68,Math.PI]){
  defender.yaw=yaw;defender.duck=1
  animate(r)
- const actor={...defender,operating:true,lod:3,progress:r.channel/7}
+ const actor={...defender,hold:carryFor(defender.voice),operating:true,lod:3,progress:r.channel/7}
  const joints=characterPose(actor,r.time,yaw,-.48,0,0)
  for(const key of ['hand1','hand-1']){
   const at=bind[key].clone().applyMatrix4(joints[key])

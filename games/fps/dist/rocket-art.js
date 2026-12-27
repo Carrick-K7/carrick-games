@@ -1,5 +1,6 @@
-import {Pack,V,PI} from './geo.js?v=2.19.1'
-import {clamp} from './world.js?v=2.19.1'
+import {propHands} from './models.js?v=2.20.0'
+import {Pack,V,PI} from './geo.js?v=2.20.0'
+import {clamp} from './world.js?v=2.20.0'
 
 // Instanced scene props share their buffers. In local space forward is -Z.
 function tube(pack,z,r,length,color,material='gear',shape='round'){
@@ -26,6 +27,11 @@ function buildMount(m,round){
  tube(b,.325,.224,.012,0x222725)
  b.box(0,-.096,-.358,.041,.155,.047,0x352c20,'plate',-.13)
  b.box(0,-.089,-.182,.041,.136,.055,steel,'gear',.17)
+ for(const z of [-.358,-.182]){
+  for(let j=0;j<5;j++)b.box(0,-.064-j*.018,z,.045,.005,.052,0x20241e,'gear',z<-.3?-.13:.17)
+  b.cyl(0,-.051,z,.012,.045,.012,0x95927c,'shiny',0,0,PI/2)
+ }
+ for(let j=0;j<6;j++)b.box(-.042,.008,-.33+j*.009,.007,.021,.004,0x1e2222,'gear')
  b.box(-.043,.033,-.31,.016,.096,.09,0x212622,'shiny')
  for(const z of [-.47,-.223]){
   for(const side of [-1,1])b.box(-.057+side*.014,.077,z,.004,.054,.008,0x191d19,'shiny')
@@ -40,25 +46,19 @@ function buildMount(m,round){
 const axis=V(0,0,-1),dir=V()
 export function rocketArt(view){
  const {materials:m,vm,s}=view,round=buildRound(m),mount=buildMount(m,round)
- const gloves=new Pack()
- gloves.beam([-.173,-.31,.11],[-.04,-.104,-.35],.105,.114,0x414a3c,'plate','cyl')
- gloves.ball(-.029,-.083,-.368,.081,.091,.112,0x373735,'gear')
- for(let i=0;i<4;i++)gloves.ball(.009,-.076-.016*i,-.379,.07,.023,.047,0x2b2c28,'plate')
- const held=mount.clone();held.add(gloves.build(m));held.visible=false;vm.add(held)
- const projectiles=[],soldiers=[]
+ mount.name='Shouldered launcher'
+ const held=mount.clone(),payload=held.children.at(-1)
+ // Borrow a separate pair only while the player actually needs this prop.
+ let hands
+ held.name='Launcher'
+ held.visible=false;vm.add(held)
+ const projectiles=[]
  function acquire(pool,i,source){
   if(!pool[i]){pool[i]=source.clone();s.add(pool[i])}
   const o=pool[i];o.visible=true;return o
  }
- return (r,carrier)=>{
+ function animate(r,carrier){
   for(const o of projectiles)o.visible=false
-  for(const o of soldiers)o.visible=false
-  let index=0
-  for(const a of r.units)if(a.tracking&&a.hp>0){
-   const b=acquire(soldiers,index++,mount)
-   b.position.set(a.x+.21*Math.cos(a.yaw),a.y+1.43-.41*a.duck,a.z+.21*Math.sin(a.yaw))
-   b.rotation.set(a.pitch,-a.yaw,0,'YXZ')
-  }
   for(const [i,a] of r.rockets.entries()){
    const b=acquire(projectiles,i,round)
    b.position.set(a.x,a.y,a.z)
@@ -67,14 +67,26 @@ export function rocketArt(view){
    if(!glow.parent)b.add(glow)
    glow.position.z=.072;glow.scale.set(.6,.48,1)
   }
-  const show=r.launcher&&r.p.hp>0&&!r.p.climb
+  const show=r.launcher&&r.p.hp>0&&!r.p.climb&&!r.p.ride
   held.visible=show
   if(!show)return
   const hip=1-r.ads,wait=Math.max(0,r.rpgReady-r.time)
   const drop=Math.max(clamp(r.swap/.4),Math.sin(PI*clamp(wait/2.35)))
   held.position.set(.057+.126*hip,-.091-.063*hip-.35*drop,-.21+.04*r.recoil)
   held.rotation.set(.086*hip-.46*drop+.1*r.recoil,.156*hip,-.068*hip-.21*drop,'YXZ')
-  held.children.at(-2).visible=r.rounds>0&&wait<1.24
+  payload.visible=r.rounds>0&&wait<1.24
   carrier.transform(held,r)
+  if(!hands){
+   hands=propHands(m,false,!view.soft&&view.cfg.quality!==0)
+   hands.right.position.set(0,-.015,-.182)
+   hands.right.rotation.x=.17
+   hands.left.position.set(.008,-.062,-.358)
+   hands.left.rotation.x=-.13
+   hands.release(.03)
+   held.add(hands.root)
+  }
+  hands.flex(held,drop*.6+r.recoil*.45)
  }
+ animate.mount=mount
+ return animate
 }
