@@ -2,6 +2,7 @@ import { villaRegression } from './villaBrowserCases';
 import { test, expect, type Page, type TestInfo } from '@playwright/test';
 import { waitForPointerLock } from '../../../tests/support/gameplay';
 import { installVillaSwitchTarget, leaveVillaByKeyboard, VILLA_SWITCH_ID, VILLA_COLD_BOOT_MS } from './villaBrowserHost';
+import { checkViewportShapes, viewportTitle } from './villaViewportChecks';
 
 const CANVAS = '#gameCanvas';
 async function captureVilla(page: Page) {
@@ -48,7 +49,7 @@ function captureErrors(page: Page) {
 test.describe('Villa’s direct help and browser-owned game window', () => {
   test.use({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
   const phaseBudget = 180_000;
-  test.setTimeout(2 * phaseBudget);
+  test.setTimeout(3 * phaseBudget);
 
   async function checkHelp(page: Page, testInfo: TestInfo) {
     await page.addInitScript(() => {
@@ -173,7 +174,8 @@ test.describe('Villa’s direct help and browser-owned game window', () => {
     }
   }
 
-  villaRegression('trusted help, browser-owned fullscreen, window resizing and portal navigation', async ({ page }, testInfo) => {
+  const navigationTitle = 'trusted help, browser-owned fullscreen, window resizing and portal navigation';
+  villaRegression(`${navigationTitle} · ${viewportTitle}`, async ({ page }, testInfo) => {
     // One cold visit. Keep the original deadline for each phase, and check the
     // same prepare count across the help, capture and resize transitions.
     const errors = captureErrors(page);
@@ -181,6 +183,13 @@ test.describe('Villa’s direct help and browser-owned game window', () => {
       const count = await checkHelp(page, testInfo);
       expect(errors).toEqual([]);
       return count;
+    }, { timeout: phaseBudget });
+    await test.step(viewportTitle, async () => {
+      await waitForPointerLock(page, null);
+      await checkViewportShapes(page, testInfo);
+      await expect(page.locator(CANVAS)).toHaveAttribute('data-game-prepare-count', prepared);
+      expect(await page.evaluate(() => (window as any).__nativeCalls)).toBe(0);
+      expect(errors).toEqual([]);
     }, { timeout: phaseBudget });
     await test.step('window resizing, portal focus and navigation and clear old game state', async () => {
       await checkNavigation(page, prepared);

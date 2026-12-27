@@ -1,71 +1,22 @@
-import { villaCore, villaOutdoor } from './villaBrowserCases';
-import { expect, test, type Page } from '@playwright/test';
+import { villaCore, villaOutdoor, villaRegression } from './villaBrowserCases';
+import { expect, test } from '@playwright/test';
 import { VILLA_COLD_BOOT_MS } from './villaBrowserHost';
 import { observeVillaColdShell } from './villaColdShellWitness';
+import { checkViewportShapes, metrics, viewportTitle } from './villaViewportChecks';
 
-// Moved intact in scope from the generic game-window suite: camera, player
-// position/look and renderer budgets are Villa-owned rather than Shell fixtures.
-const sizes = [
-  { width: 1280, height: 720 }, { width: 1920, height: 1080 }, { width: 2560, height: 1080 },
-  { width: 390, height: 844 }, { width: 844, height: 390 }, { width: 320, height: 568 },
-];
-async function metrics(page: Page) {
-  return page.evaluate(() => {
-    const canvas = document.querySelector<HTMLCanvasElement>('#gameCanvas')!;
-    const c = canvas.getBoundingClientRect();
-    return { canvas: { x: c.x, y: c.y, width: c.width, height: c.height },
-      pixels: canvas.width * canvas.height, info: (window as any).__GAME_VIEWPORT_DEBUG__?.info(),
-      overflow: document.documentElement.scrollHeight > document.documentElement.clientHeight || document.documentElement.scrollWidth > document.documentElement.clientWidth };
+// Core and outdoor feedback omit the navigation regression. Keep their
+// standalone visit. The full suite measures these sizes in villa-window.
+if (villaRegression !== villaCore) {
+  villaCore(viewportTitle, async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/villa/');
+    await checkViewportShapes(page, testInfo);
+    expect(errors).toEqual([]);
   });
 }
-
-villaCore('Villa: real viewport aspect, all screen shapes, and resize without reinitializing', async ({ page }, testInfo) => {
-  test.setTimeout(180_000);
-  const errors: string[] = [];
-  page.on('pageerror', error => errors.push(error.message));
-  // Keep geometry independent of CDP pointer-lock recenter deltas. The existing
-  // villa-window spec continues to cover real pointer capture/release.
-  await page.addInitScript(() => Object.defineProperty(HTMLCanvasElement.prototype, 'requestPointerLock', { configurable: true, value: () => undefined }));
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto('/villa/');
-  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-viewport-mode', 'responsive', { timeout: VILLA_COLD_BOOT_MS });
-  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', 'villa');
-  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#overflowMenu')).toBeVisible();
-  await page.locator('#menuCloseBtn').click();
-  await expect(page.locator('#overflowMenu')).toBeHidden();
-  const state = () => page.evaluate(() => {
-    const c = document.querySelector<HTMLCanvasElement>('#gameCanvas')!;
-    return { position: c.dataset.villaPosition, look: c.dataset.villaLook };
-  });
-  const initial = await state();
-  const prepared = await page.locator('#gameCanvas').getAttribute('data-game-prepare-count');
-  for (const size of sizes) {
-    await page.setViewportSize(size);
-    try {
-      await page.waitForFunction(({width,height}) => {
-        const c=document.querySelector<HTMLCanvasElement>('#gameCanvas')!.getBoundingClientRect();
-        const info=(window as any).__GAME_VIEWPORT_DEBUG__.info();
-        return Math.abs(c.width-width)<1 && Math.abs(c.height-height)<1 && Math.abs(c.x)<1 && Math.abs(c.y)<1
-          && Math.abs(info.cameraAspect-width/height)<.002;
-      },size,{timeout:5_000});
-    } catch(error) {
-      await testInfo.attach('viewport-observation',{contentType:'application/json',body:JSON.stringify({expected:size,observed:await metrics(page)})});
-      throw error;
-    }
-    const m = await metrics(page);
-    expect(m.overflow).toBe(false);
-    expect(m.pixels).toBeLessThanOrEqual(8_294_400);
-    expect(m.info.width / m.info.height).toBeCloseTo(size.width / size.height, 3);
-    expect(await state()).toEqual(initial);
-    await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-prepare-count', prepared!);
-    await expect(page.locator('.app-header')).toBeHidden();
-    await expect(page.locator('#keyboardPanel')).toBeHidden();
-    await page.screenshot({ path: testInfo.outputPath(`villa-${size.width}x${size.height}.png`) });
-  }
-  expect(errors).toEqual([]);
-});
 
 test.describe('Villa bounded high-density renderer', () => {
   test.use({ viewport: { width: 3840, height: 2160 }, deviceScaleFactor: 2 });
