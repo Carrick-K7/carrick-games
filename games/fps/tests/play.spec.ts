@@ -1,4 +1,4 @@
-import { expect, test, type Route } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 
 test('lobby retains its small cover if the full image fails to decode', async ({ page }) => {
   const errors: string[] = [];
@@ -119,8 +119,11 @@ for (const [index, title] of [[0, '突破'], [3, '占领']] as const) {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: '战斗暂停' })).toBeVisible();
     await expect(page.locator('#scoreName')).toHaveAttribute('aria-pressed', 'false');
-    if (index === 0) expect(attempts).toBe(2);
-    else {
+    if (index === 0) {
+      expect(attempts).toBe(2);
+      // A cold spawn with the default AK never fetches another gun's close-up.
+      expect(assets.filter(file => /^portrait/.test(file) && file !== 'portrait0.bin')).toEqual([]);
+    } else {
       expect(assets).toEqual(expect.arrayContaining(['lobby.webp', 'field-kit.bin', 'field-units.bin', 'field-gear.bin', 'field-surfaces.bin', 'field-bank.mp3']));
       expect(assets.filter(file => /^(kit\.|carrick-fps|portrait|harbor|addons|recon|ak47-|pier|mist\.)/.test(file))).toEqual([]);
       expect(assets.filter(file => file === 'field-bank.mp3')).toHaveLength(1);
@@ -192,7 +195,19 @@ for (const scope of [false, true]) test(`fallen camera, loadout and frozen ${sco
         const last = layers.map(c => c.toDataURL());
         this.end(this.team);
         setTimeout(() => {
-          if (layers.every((c, i) => c.toDataURL() === last[i])) document.body.dataset.frozen = 'yes';
+          // Observe the canvases and the overlay together. A sequence of
+          // driver round trips can span the entire three-second verdict.
+          const banner = document.querySelector<HTMLElement>('#verdict')!;
+          const report = document.querySelector<HTMLElement>('#overlay')!;
+          const visible = (el: HTMLElement) => el.checkVisibility({ visibilityProperty: true }) && el.getClientRects().length > 0;
+          Object.assign(window, {
+            frozenFrame: {
+              victory: visible(banner) && banner.textContent!.includes('胜利'),
+              reportHidden: report.hidden && !visible(report),
+              visible: layers.map(visible),
+              unchanged: layers.map((c, i) => c.toDataURL() === last[i]),
+            },
+          });
         }, 350);
         return;
       }
@@ -240,11 +255,9 @@ for (const scope of [false, true]) test(`fallen camera, loadout and frozen ${sco
   await expect(panel.locator('.deployName')).toContainText('爪子刀');
   await page.keyboard.press('Enter');
   await expect(panel).toBeHidden();
-  await expect(page.locator('#verdict')).toContainText('胜利');
-  await expect(page.locator('body')).toHaveAttribute('data-frozen', 'yes');
-  await expect(page.locator('#hud')).toBeVisible();
-  await expect(page.locator('#view')).toBeVisible();
-  await expect(page.locator('#overlay')).toBeHidden();
+  await expect.poll(() => page.evaluate(() => (window as typeof window & { frozenFrame?: unknown }).frozenFrame)).toEqual({
+    victory: true, reportHidden: true, visible: [true, true], unchanged: [true, true],
+  });
   await expect(page.locator('#overlay[data-outcome=victory]')).toBeVisible({ timeout: 7000 });
   await expect(page.locator('#verdict')).toBeHidden();
   expect(errors).toEqual([]);
@@ -355,8 +368,10 @@ test('QBZ-191 preview keeps the saved primary until selected and retains all six
   await expect(page.locator('.benchHead output')).toContainText('弧形弹匣 · 30 发');
   await pick.click();
   await expect(stage).toBeVisible();
-  await expect(page.locator('.sightRail button')).toHaveText(['机瞄', 'EXPS3 1×', 'SLx 3×', 'VMX 无框 1×']);
+  await page.locator('[data-mod="1"]').click();
+  await expect(page.locator('.sightRail button')).toHaveText(['机瞄', 'EXPS3 1×', 'SLx 3×', 'VMX 无框 1×', 'Micro T-2 1×']);
   await page.locator('[data-sight="129"]').click();
+  await page.locator('[data-apply]').click();
   await page.locator('[data-fit=fill]').click();
   await expect(page.locator('[data-pose=load]')).toHaveAttribute('title', '弧形弹匣 · 42 发');
   await page.reload();
@@ -365,29 +380,165 @@ test('QBZ-191 preview keeps the saved primary until selected and retains all six
   await expect(page.locator('[data-sight="129"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.sockets [aria-pressed=true]')).toHaveCount(5);
   await expect(page.locator('.pick[aria-pressed=true]')).toHaveCount(3);
+  await page.locator('[data-upgrade]').click();
   await page.locator('[data-fit=clear]').click();
   await expect(page.locator('[data-pose=load]')).toHaveAttribute('title', '弧形弹匣 · 30 发');
 });
 
+test('armory stays interactive during a delayed portrait and keeps custom builds across reloads', async ({ page }) => {
+  const errors: string[] = [];
+  const portraits = new Set<string>();
+  const pending: Route[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('request', request => {
+    const name = new URL(request.url()).pathname.split('/').pop()!;
+    if (/^portrait\d+\.bin$/.test(name)) portraits.add(name);
+  });
+  const url = /\/art\/portrait14\.bin\?v=/;
+  await page.route(url, route => { pending.push(route); });
+  try {
+    await page.goto('/fps/#armory/m4a1', { waitUntil: 'domcontentloaded' });
+    const stage = page.locator('.rack[data-model="14"] #kitStage');
+    const feed = page.locator('[data-mod="16"]');
+    const choose = page.locator('[data-part="extended"]');
+    const caption = page.locator('[data-pose=load]');
+    await expect(stage).toHaveAttribute('data-detail', 'field');
+    await expect.poll(() => pending.length).toBe(1);
+    await expect(page.locator('.pick[data-do=kit0]')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('[data-upgrade]').click();
+    await page.locator('[data-fit="rush"]').click();
+    await feed.click();
+    await choose.click();
+    await expect(caption).toHaveAttribute('title', /30 发/);
+    await expect(page.locator('.compareFit dd').first()).toContainText('30 发 → 45 发');
+    await page.locator('[data-apply]').click();
+    await expect(caption).toHaveAttribute('title', /45 发/);
+    const rect = (await stage.boundingBox())!;
+    await page.mouse.move(rect.x + rect.width * .44, rect.y + rect.height * .5);
+    await page.mouse.down();
+    await page.mouse.move(rect.x + rect.width * .59, rect.y + rect.height * .44, { steps: 3 });
+    await page.mouse.up();
+    await page.locator('[data-pose=aim]').click();
+    const redDot = () => stage.evaluate((c: HTMLCanvasElement) => {
+      const [r, g, b] = c.getContext('2d')!.getImageData(c.width / 2, c.height / 2, 1, 1).data;
+      return r > 210 && r - g > 55 && r - b > 55;
+    });
+    await expect.poll(redDot).toBe(true);
+    await pending.shift()!.continue();
+    await page.unroute(url);
+    await expect(stage).toHaveAttribute('data-detail', 'studio');
+    await expect.poll(redDot).toBe(true);
+    await expect(choose).toHaveAttribute('aria-pressed', 'true');
+    expect([...portraits]).toEqual(['portrait14.bin']);
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('breakwater-settings-v1')!).mods['14']);
+    const mask = await saved();
+    expect(mask).toBeGreaterThan(255);
+    await page.reload();
+    await expect(stage).toHaveAttribute('data-detail', 'studio');
+    await feed.click();
+    await expect(choose).toHaveAttribute('aria-pressed', 'true');
+    await expect(caption).toHaveAttribute('title', /45 发/);
+    expect(await saved()).toBe(mask);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await page.locator('#nav [data-do=inspect]').click();
+    await expect(page.locator('#orbit')).toBeVisible();
+    await page.locator('#choices button').filter({ hasText: 'QBU-88' }).click();
+    await expect.poll(() => [...portraits]).toEqual(['portrait14.bin', 'portrait19.bin']);
+    await expect(page.locator('#objectCode')).toHaveText('QBU-88');
+    expect(errors).toEqual([]);
+  } finally {
+    await Promise.all(pending.map(route => route.abort().catch(() => {})));
+  }
+});
+
+test('workshop projects sockets, previews without saving and restores the equipped optic', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.setViewportSize({ width: 1440, height: 850 });
+  await page.goto('/fps/#armory/m4a1');
+  const stage = page.locator('#kitStage');
+  const optics = page.locator('[data-mod="1"]');
+  const vmx = page.locator('[data-sight="129"]');
+  const scope = page.locator('[data-sight="65"]');
+  const back = page.locator('[data-back]');
+  const apply = page.locator('[data-apply]');
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('breakwater-settings-v1')!).mods[14]);
+  await expect(stage).toHaveAttribute('data-detail', 'studio');
+  await page.locator('[data-upgrade]').click();
+  await page.locator('[data-fit=rush]').click();
+  const initial = await saved();
+  await expect(page.locator('.weaponPicker')).toBeHidden();
+  await expect(page.locator('.leaders path[d]')).toHaveCount(6);
+  const pin = page.locator('[data-pin="1"] path');
+  const anchor = await pin.getAttribute('d');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect.poll(() => pin.getAttribute('d')).not.toEqual(anchor);
+  await optics.click();
+  await expect(page.locator('.sightRail canvas')).toHaveCount(4);
+  await expect(vmx).toHaveAttribute('aria-pressed', 'true');
+  await scope.hover();
+  await expect(page.locator('.compareFit strong')).toContainText('ACOG');
+  await expect(page.locator('.compareFit .loss')).toContainText('−14%');
+  await expect(scope).toHaveAttribute('data-trial', '');
+  await expect(scope).toHaveAttribute('aria-pressed', 'false');
+  expect(await saved()).toBe(initial);
+  await page.keyboard.press('KeyV');
+  await expect(page.locator('[data-pose=aim]')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(optics).toContainText('VMX');
+  await expect(page.locator('[data-pose=aim]')).toHaveAttribute('aria-pressed', 'false');
+  expect(await saved()).toBe(initial);
+  await optics.click();
+  await vmx.focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(scope).toBeFocused();
+  await expect(apply).toBeEnabled();
+  await apply.click();
+  await expect(optics).toContainText('ACOG');
+  expect(await saved()).not.toEqual(initial);
+  await back.click();
+  await expect(page.locator('.pick[data-do=kit0]')).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await expect(optics).toContainText('ACOG');
+  await page.locator('[data-mod="8"]').click();
+  await page.locator('[data-rail="8"] [data-part=empty]').click();
+  await expect(apply).toHaveText('确认拆下');
+  await apply.click();
+  await expect(page.locator('[data-mod="8"]')).toHaveAttribute('aria-pressed', 'false');
+  expect(errors).toEqual([]);
+});
+
 test('VMX remains independent per gun, fits narrow screens and draws a centred red dot', async ({ page }) => {
+  test.setTimeout(90_000);
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/fps/');
   await page.locator('#kitBadge').click();
-  const vmx = page.getByRole('button', { name: 'VMX 无框 1×' });
+  const vmx = page.locator('[data-sight="129"]');
+  const sights = page.locator('[data-mod="1"]');
+  const apply = page.locator('[data-apply]');
   const pick = (id: number) => page.locator('.pick[data-do=kit' + id + ']');
-  for (const id of [0, 1, 2, 3, 5, 6, 7, 8, 9, 13]) {
+  for (const id of [0, 1, 2, 3, 5, 6, 7, 8, 9, 13, 14, 15, 16, 17, 18, 19, 20]) {
     if (id) await pick(id).click();
     await expect(vmx).toHaveAttribute('aria-pressed', 'false');
+    await sights.click();
+    await expect(page.getByRole('button', { name: 'VMX 无框 1×' })).toBeVisible();
     await vmx.click();
-    await expect(vmx).toHaveAttribute('aria-pressed', 'true');
+    await expect(vmx).toHaveAttribute('aria-pressed', 'false');
     expect(await page.locator('.sightRail button').evaluateAll(buttons =>
       buttons.every(button => button.scrollWidth <= button.clientWidth + 1))).toBe(true);
+    await apply.click();
+    await expect(vmx).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('[data-back]').click();
   }
   await page.setViewportSize({ width: 1280, height: 800 });
   await pick(2).click();
+  await page.locator('[data-upgrade]').click();
   await page.locator('[data-fit=fill]').click();
   await expect(vmx).toHaveAttribute('aria-pressed', 'true');
-  await vmx.click();
+  await sights.click();
+  await page.locator('[data-sight="128"]').click();
+  await apply.click();
   await expect(page.locator('[data-sight="128"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-mod="2"]')).toHaveAttribute('aria-pressed', 'true');
   await page.reload();
@@ -433,6 +584,7 @@ test('briefing draws the complete map before spawning and after switching teams'
 });
 
 test('a slow connection gets one short welcome cue, then silence without a full track download', async ({ page }) => {
+  test.setTimeout(50_000);
   const errors: string[] = [], audio: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('request', req => {
@@ -448,6 +600,7 @@ test('a slow connection gets one short welcome cue, then silence without a full 
         this.connect(meter);
         const data = new Float32Array(meter.fftSize);
         Object.assign(window, {
+          cueElapsed: () => meter.context.currentTime - (args[0] || 0),
           cuePlaying() {
             meter.getFloatTimeDomainData(data);
             return data.some(x => Math.abs(x) > .0002);
@@ -465,7 +618,12 @@ test('a slow connection gets one short welcome cue, then silence without a full 
   await page.locator('#formats button').nth(2).click();
   await expect(music).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(signal).toBe(true);
-  await expect(music).toHaveAttribute('aria-pressed', 'false', { timeout: 15000 });
+  // Headless audio may advance slower than wall time on a busy host.
+  // The source must still play exactly ten seconds on its audio clock.
+  const elapsed = () => page.evaluate(() => (window as typeof window & { cueElapsed: () => number }).cueElapsed());
+  await expect.poll(elapsed, { timeout: 30000 }).toBeGreaterThanOrEqual(10);
+  await expect(music).toHaveAttribute('aria-pressed', 'false');
+  expect(await elapsed()).toBeLessThan(15);
   await expect.poll(signal).toBe(false);
   await page.locator('#formats button').first().click();
   await expect(music).toHaveAttribute('aria-pressed', 'false');
@@ -664,10 +822,15 @@ test('compact textures can be upgraded after the first upload without invalidati
   const result = await page.evaluate(async () => {
     const version = document.querySelector<HTMLMetaElement>('meta[name="version"]')!.content;
     const module = (name: string) => import(new URL(name, document.baseURI).href);
-    const [T, { prepare, refineField }, { texImage }] = await Promise.all([
+    const [T, { prepare, refineField }, { texImage }, { Raster }] = await Promise.all([
       module('vendor/three.module.js'), module('preparation.js?v=' + version), module('geo.js?v=' + version),
+      module('raster.js?v=' + version),
     ]);
     const art = await prepare('field');
+    const field = new Raster(document.createElement('canvas'), art);
+    const preview = field.sky;
+    const cap = () => new Set(field.sky.subarray(0, 2048)).size;
+    const lowCap = cap();
     const canvas = document.createElement('canvas');
     const gl = canvas.getContext('webgl2');
     const renderer = gl && new T.WebGLRenderer({ canvas, context: gl });
@@ -686,8 +849,11 @@ test('compact textures can be upgraded after the first upload without invalidati
     texture.dispose();
     const count = renderer?.info.memory.textures ?? 0;
     renderer?.dispose();
-    return { before, after, count, errors };
+    return { before, after, count, errors, lowCap, highCap: cap(), replaced: preview !== field.sky };
   });
+  expect(result.lowCap).toBe(1);
+  expect(result.highCap).toBe(1);
+  expect(result.replaced).toBe(true);
   expect(result.before).toBe(512);
   expect(result.after).toBeGreaterThan(result.before);
   expect(result.errors.every(error => error === 0)).toBe(true);
@@ -713,4 +879,108 @@ test('a late lobby module cannot expose a non-responsive play button', async ({ 
   await expect(page.locator('#startup')).toBeHidden();
   await expect(play).toBeVisible();
   await expect(page.locator('#formats button')).toHaveCount(4);
+});
+
+async function enterFromPreview(page: Page, requests: string[], start: () => Promise<void>) {
+  // Count requests across the same document, including any duplicate core import.
+  const engine = () => requests.filter(file => file.startsWith('three.'));
+  expect(engine()).toEqual(['three.core.js']);
+  await start();
+  await expect(page.locator('#field')).toBeVisible();
+  await expect(page.locator('#loading')).toBeHidden({ timeout: 60000 });
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: '战斗暂停' })).toBeVisible();
+  expect(engine()).toEqual(['three.core.js', 'three.module.js']);
+}
+
+test('a slow armory shows the selected gun while the core loads and defers WebGL until battle', async ({ page }) => {
+  test.setTimeout(100000);
+  const errors: string[] = [], requests: string[] = [], blocked: Route[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('request', r => requests.push(new URL(r.url()).pathname.split('/').pop()!));
+  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  const engine = /\/vendor\/three\.(module|core)\.js$/;
+  await page.route(engine, route => { blocked.push(route); });
+  try {
+    await page.goto('/fps/#armory/m4a1', { waitUntil: 'domcontentloaded' });
+    const stage = page.locator('#kitStage');
+    const pending = page.locator('.stage .modelPending');
+    await expect(pending.locator('img')).toHaveAttribute('src', /preview14\.webp/);
+    await expect.poll(() => blocked.map(r => new URL(r.request().url()).pathname.split('/').pop())).toEqual(['three.core.js']);
+    await page.locator('.pick[data-do=kit19]').click();
+    await page.locator('[data-upgrade]').click();
+    await page.locator('[data-fit=steady]').click();
+    await expect(pending.locator('img')).toHaveAttribute('src', /preview19\.webp/);
+    await expect(pending.locator('img')).toBeVisible();
+    await expect(page.locator('[data-pose=aim]')).toBeDisabled();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('breakwater-settings-v1')!).mods['19']);
+    const choice = await saved();
+    expect(choice).toBeGreaterThan(0);
+    expect(requests.filter(f => f.endsWith('.bin')).sort()).toEqual([
+      'field-gear.bin', 'field-kit.bin', 'field-surfaces.bin',
+    ]);
+    expect(requests).not.toContain('field-bank.mp3');
+    await Promise.all(blocked.splice(0).map(r => r.continue()));
+    await page.unroute(engine);
+    await expect(pending).toHaveCount(0);
+    await expect(stage).toHaveAttribute('data-detail', 'studio');
+    await expect(page.locator('[data-pose=aim]')).toBeEnabled();
+    expect(requests).not.toContain('portrait14.bin');
+    expect(await saved()).toBe(choice);
+    await page.locator('[data-back]').click();
+    await enterFromPreview(page, requests, () => page.locator('.dispatch [data-do=play]').click());
+    expect(errors).toEqual([]);
+  } finally {
+    await Promise.all(blocked.map(r => r.abort()));
+  }
+});
+
+test('the live catalog keeps the selected subject, motion and pause across a late upgrade', async ({ page }) => {
+  test.setTimeout(100000);
+  const errors: string[] = [], requests: string[] = [], blocked: Route[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('request', r => requests.push(new URL(r.url()).pathname.split('/').pop()!));
+  await page.route(/\/art\/recon\.bin\?v=/, route => { blocked.push(route); });
+  try {
+    await page.goto('/fps/#models', { waitUntil: 'domcontentloaded' });
+    const canvas = page.locator('#orbit');
+    await expect(canvas).toBeVisible();
+    await expect.poll(() => blocked.length).toBe(1);
+    expect(requests).not.toContain('atlas.bin');
+    expect(requests).not.toContain('flight.bin');
+    for (const index of [1, 2, 0]) {
+      const item = page.locator('[data-pick="' + index + '"]');
+      await item.click();
+      await expect(item).toHaveAttribute('aria-pressed', 'true');
+    }
+    const run = page.locator('[data-motion="2"]');
+    await run.click();
+    await page.locator('[data-toggle]').click();
+    await page.locator('[data-step="2"]').click();
+    const model = page.locator('[data-pick="0"]');
+    await expect(model).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-toggle]')).toHaveText('播放');
+    // Wait for a paused draw, then prove the higher detail actually replaced it.
+    const stamp = () => canvas.evaluate((el: HTMLCanvasElement) => {
+      const pixels = el.getContext('2d')!.getImageData(0, 0, el.width, el.height).data;
+      let ink = 0;
+      for (let i = 0; i < pixels.length; i += 296) ink += pixels[i];
+      return ink;
+    });
+    await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+    const before = await stamp();
+    expect(before).toBeGreaterThan(0);
+    await blocked.shift()!.continue();
+    await expect.poll(stamp).not.toBe(before);
+    await expect(model).toHaveAttribute('aria-pressed', 'true');
+    await expect(run).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-toggle]')).toHaveText('播放');
+    expect(requests.filter(f => f === 'recon.bin')).toHaveLength(1);
+    await enterFromPreview(page, requests, () => canvas.press('Enter'));
+    expect(errors).toEqual([]);
+  } finally {
+    await Promise.all(blocked.map(r => r.abort()));
+  }
 });

@@ -51,8 +51,8 @@ def export(o,level):
     if reduced:
         mod=o.modifiers.new('field','DECIMATE')
         n=len(o.data.polygons)
-        keep=.14 if n>2000 else .18
-        if 'Sight' in name:keep=.38
+        keep=.064 if n>2000 else .092
+        if 'Sight' in name:keep=.23
         if name in ('FrontSight_Post','RearSight_Notch'):keep=1
         mod.ratio=min(1,max(24/max(1,n),keep))
         mod.use_collapse_triangulate=True

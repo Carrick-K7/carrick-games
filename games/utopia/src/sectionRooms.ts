@@ -1,5 +1,6 @@
 import { Kit, cream, gold, ink, iron, paper } from './kit.ts'
-import { built, type Lot, type Kind } from './city.ts'
+import { civicInside } from './civicInside.ts'
+import { built, civic, type Lot, type Kind } from './city.ts'
 import { unit, dwelling } from './units.ts'
 import { room, roomFront } from './interiors.ts'
 import { household } from './living.ts'
@@ -18,6 +19,10 @@ const stock: Partial<Record<Kind, string[]>> = {
   flats: ['起居层', '卧室与书房'],
   library: ['借阅大厅'],
   clinic: ['接诊室'],
+  hospital: ['急诊接待厅'],
+  fire: ['消防值班室'],
+  police: ['警务接待厅'],
+  school: ['社区教室'],
   shop: ['营业厅'],
   tower: ['接待大堂', '办公层', '会议室'],
   twin: ['花园大堂', '办公层', '空中会客厅'],
@@ -44,6 +49,7 @@ export function layout(l: Lot, j: number): Layout {
   r()
   r()
   r()
+  if (civic(l.kind)) return { width: 7.8, depth: 4.36, cx: 0, cz: 0, height: 2.38 }
   if (room(l)) return { width: 6.23 + r() * 0.79, depth: 4.36, cx: 0, cz: 0, height: 2.52 }
   const [width, depth] =
     l.kind === 'hotel'
@@ -368,6 +374,8 @@ export function furnish(
       for (let i = -2; i <= 2; i++) k.cyl(x + u.mirror * 0.316, 0.493, z + i * 0.443, 0.043, 0.509, iron)
       k.box(x + u.mirror * 0.316, 0.76, z, 0.078, 0.062, 1.886, wood)
     }
+  } else if (civic(l.kind)) {
+    civicInside(k, l.kind, !face(2))
   } else if (room(l)) {
     roomFront(k, l, W, H, jade, { rear: face(2), left: face(3), right: face(1) })
     if (l.kind === 'shop' && design(l) === 0) {

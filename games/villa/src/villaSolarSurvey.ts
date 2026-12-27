@@ -5,6 +5,7 @@ import { createVillaInteriorDaylight, VILLA_INTERIOR_DAYLIGHT_GLSL, VILLA_INTERI
 import { VILLA_SUN_BYTES_LENGTH, VILLA_SUN_PATH } from './villaSunSurveyData.js';
 import { allowVillaWallLighting } from './villaWallVisibility.js';
 import { villaLocalLampCount, villaLocalLampLoop } from './villaLocalLampLoop.js';
+import { VILLA_HOUSE_BOUNCE_GLSL, type VillaHouseBounce } from './villaHouseLightOptics.js';
 import { createVillaPathField, receivesVillaPathLight, VILLA_PATH_FIELD_GLSL } from './villaPathIrradiance.js';
 
 /** The software bridge does not render a live shadow pass. Its outdoor sun uses a baked
@@ -58,6 +59,7 @@ export function addSurveyedSun(
   onReady?: () => void,
   softwareSurvey = false,
   pathLampLevel?: THREE.IUniform<number>,
+  houseBounce?: VillaHouseBounce,
 ) {
   const f = VILLA_SUN_FIELD;
   let sunMap = createNeutralSunMap();
@@ -86,7 +88,8 @@ export function addSurveyedSun(
   // so camera-following directional shadows never exhibit a hard seam at the edge.
   const stockShadow = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;';
   const liveExpr = stockShadow.slice('directLight.color *= '.length, -1);
-  const lights = 'vec3 roomLight = villaRoomLight(vEstateSun);vec2 floorLight=villaFixedFloor(vEstateSun,roomLight.b);roomLight.r=min(roomLight.r,mix(1.,floorLight.g,villaRoomClimate.x));\n' + villaLocalLampLoop(THREE.ShaderChunk.lights_fragment_begin, softwareSurvey).replace(stockShadow, `{
+  const cove = houseBounce ? 'vec3 houseReturn = villaHouseBounce(vEstateSun, roomLight);\n' : '';
+  const lights = 'vec3 roomLight = villaRoomLight(vEstateSun);vec2 floorLight=villaFixedFloor(vEstateSun,roomLight.b);roomLight.r=min(roomLight.r,mix(1.,floorLight.g,villaRoomClimate.x));\n' + cove + villaLocalLampLoop(THREE.ShaderChunk.lights_fragment_begin, softwareSurvey).replace(stockShadow, `{
     vec3 win=vDirectionalShadowCoord[ i ].xyz/vDirectionalShadowCoord[ i ].w;
     vec3 edge=min(win,vec3(1.)-win);
     float liveBlend=smoothstep(0.0,0.05,min(edge.x,edge.y))*step(0.0,edge.z);
@@ -104,6 +107,7 @@ export function addSurveyedSun(
     mat.onBeforeCompile = (shader, renderer) => {
       prev(shader, renderer);
       if(pathReceiver) { shader.uniforms.villaPathLevel = pathLampLevel!; shader.uniforms.villaPathField = pathMap; }
+      if (houseBounce) Object.assign(shader.uniforms, houseBounce);
       shader.uniforms.villaLocalLightCount = villaLocalLampCount(shader.uniforms.pointLights);
       shader.uniforms.villaSunDepth = sunUniform;
       shader.uniforms.villaFloorContact = contactUniform;
@@ -119,14 +123,14 @@ export function addSurveyedSun(
         #ifdef USE_SHADOWMAP
           vEstateRoomFacing=villaRoomFacing(vEstateSun,transformNormalByInverseViewMatrix(transformedNormal,viewMatrix));
         #endif`);
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + fn + VILLA_FLOOR_CONTACT_GLSL + VILLA_INTERIOR_DAYLIGHT_GLSL + (pathReceiver ? VILLA_PATH_FIELD_GLSL : '')).replace('#include <lights_fragment_begin>', lights).replace('#include <lights_fragment_end>', `#if defined(RE_IndirectDiffuse)
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + fn + VILLA_FLOOR_CONTACT_GLSL + VILLA_INTERIOR_DAYLIGHT_GLSL + (houseBounce ? VILLA_HOUSE_BOUNCE_GLSL : '') + (pathReceiver ? VILLA_PATH_FIELD_GLSL : '')).replace('#include <lights_fragment_begin>', lights).replace('#include <lights_fragment_end>', `#if defined(RE_IndirectDiffuse)
       if(roomLight.b>.5){float roomNY=dot(geometryNormal,viewMatrix[1].xyz);
         #ifdef USE_SHADOWMAP
         vec3 roomTransfer=villaRoomIrradiance(roomLight,roomNY,vEstateRoomFacing);
         #else
         vec3 roomTransfer=villaRoomIrradiance(roomLight,roomNY);
         #endif
-        irradiance=(irradiance*roomTransfer+PI*villaRoomReturn(roomLight,roomNY))*floorLight.r;iblIrradiance*=roomTransfer*floorLight.r;}
+        irradiance=(irradiance*roomTransfer+PI*villaRoomReturn(roomLight,roomNY)${houseBounce?'+PI*houseReturn':''})*floorLight.r;iblIrradiance*=roomTransfer*floorLight.r;}
       ${pathReceiver?'else irradiance+=villaPathIrradiance(vEstateSun,dot(geometryNormal,viewMatrix[1].xyz));':''}
       #endif
       #if defined(RE_IndirectSpecular) && defined(STANDARD)
@@ -136,7 +140,7 @@ export function addSurveyedSun(
       #include <lights_fragment_end>`);
     };
     allowVillaWallLighting(mat, original);
-    mat.customProgramCacheKey = () => key + '|estate-sun-and-room-field-v4|local-lamp-loop-v1' + (softwareSurvey?'|unshadowed-visible-v1':'') + (pathReceiver?'|path-irradiance-v1':'');
+    mat.customProgramCacheKey = () => key + '|estate-sun-and-room-field-v4|local-lamp-loop-v1' + (softwareSurvey?'|unshadowed-visible-v1':'') + (pathReceiver?'|path-irradiance-v1':'') + (houseBounce?'|house-bounce-v1':'');
     mat.needsUpdate = true;
   };
   root.traverse(object => {

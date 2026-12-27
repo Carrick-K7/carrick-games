@@ -7,6 +7,7 @@ import {
   cape,
   eastWest,
   trace,
+  flyover,
   near,
   nearest,
   sampleAt,
@@ -15,6 +16,16 @@ import {
 } from './curves.ts'
 import { pi, sin, cos, dist, mod, type Point } from './math.ts'
 import { arm, isSlip, through, len as expressLen } from './express.ts'
+import { gate, inDistrict, type RoadLink } from './planning.ts'
+import {
+  emptyMobility,
+  hasDeck,
+  isRapid,
+  samePoint,
+  streetSections,
+  type Mobility,
+  type Timing,
+} from './mobility.ts'
 // Sparse, long promontories and a rocky skerry. The channels between
 // neighbourhoods remain open, including the full ferry and shipping fairways.
 export const hills = [
@@ -126,8 +137,33 @@ export const east = [
 ]
 export const xs = [-120, -90, -60, -30, 0, 69, 99, 129],
   zs = [-76, -46, -16, 14, 44, 74, -106, -136, -166, -196]
-export type Node = Junction & { next: number[]; drives: number[]; footbridge?: string }
-export type Edge = Path & { a: Node; b: Node; bridge: boolean; walkOnly: boolean; rapid?: string }
+const owner = Symbol('road network')
+export type Node = Junction & {
+  next: number[]
+  drives: number[]
+  footbridge?: string
+  timing?: Timing
+  custom?: boolean
+  [owner]?: RoadNetwork
+}
+export type Edge = Path & {
+  a: Node
+  b: Node
+  bridge: boolean
+  walkOnly: boolean
+  rapid?: string
+  raised?: boolean
+  custom?: boolean
+}
+export type RoadNetwork = {
+  nodes: Node[]
+  edges: Edge[]
+  byKey: Map<number, Edge>
+  timings: Map<number, Timing>
+  hub: (p: Point) => Node
+  highway: (x: number, z: number) => number
+  onBridge: (p: Point) => boolean
+}
 // Keep the walking network along the outer pavements. Only these two
 // uninterrupted links have a fenced carriageway and a higher speed limit.
 function rapidLink(a: Node, b: Node) {
@@ -145,17 +181,19 @@ export const nodes: Node[] = [],
   edges: Edge[] = []
 for (let z of zs)
   for (let x of xs)
-    if (!(
-      (z === 74 && (x <= 0 || x === 129)) ||
-      (z === -196 && x > 0) ||
-      (z === -136 && x < 0 && x > -120) ||
-      ((z === -166 || z === -106) && x === -60)
-    ))
+    if (
+      !(
+        (z === 74 && (x <= 0 || x === 129)) ||
+        (z === -196 && x > 0) ||
+        (z === -136 && x < 0 && x > -120) ||
+        ((z === -166 || z === -106) && x === -60)
+      )
+    )
       nodes.push({ x, z, ...layout(x, z), id: nodes.length, next: [], drives: [] })
 for (const z of [-46, -16, 14])
   nodes.push({ x: 183, z, ...layout(183, z), id: nodes.length, next: [], drives: [] })
 const byKey = new Map<number, Edge>()
-export const between = (a: Node, b: Node) => byKey.get(a.id * 1024 + b.id)!
+export const between = (a: Node, b: Node) => ((a[owner] ?? b[owner])?.byKey ?? byKey).get(a.id * 1024 + b.id)!
 export const len = (a: Node, b: Node) => between(a, b)?.span ?? expressLen(a, b)
 export function sample(a: Node, b: Node, d: number, side = 0) {
   const e = between(a, b)
@@ -224,15 +262,130 @@ export function segmentDist(p: Point, a: Node, b: Node) {
   return nearest(p, e).gap
 }
 const bridges = edges.filter((e) => e.bridge)
-export const onBridge = (p: Point) => bridges.some((e) => near(p, e, 4.4) && nearest(p, e).gap < 4.4)
-export function highway(x: number, z: number) {
+export const onBridge = (p: Point, crossings = bridges) =>
+  crossings.some((e) => near(p, e, 4.4) && nearest(p, e).gap < 4.4)
+export function highway(x: number, z: number, crossings = bridges) {
   const p = { x, z }
-  for (const e of bridges) {
+  for (const e of crossings) {
     if (!near(p, e, 5.4)) continue
     const q = nearest(p, e)
     if (q.gap < 5.4) return q.y
   }
   return 0
+}
+const baseNetwork: RoadNetwork = { nodes, edges, byKey, timings: new Map(), hub, highway, onBridge }
+export const networkAt = (a: Node, b: Node = a) => a[owner] ?? b[owner] ?? baseNetwork
+function junction(x: number, z: number, id: number): Node {
+  return { x, z, id, center: { x, z }, yaw: 0, rotary: false, next: [], drives: [], custom: true }
+}
+const approach = nodes.find((n) => n.x === 279 && n.z === -484)!
+const entry = junction(gate.x, gate.z, nodes.length)
+export const tideBridge: Edge = {
+  a: approach,
+  b: entry,
+  ...trace(approach, entry, true),
+  bridge: true,
+  walkOnly: false,
+  custom: true,
+}
+// The only existing junction whose adjacency changes is the west bridgehead.
+// Keep every other node and garage edge by identity for the airport and bus lines.
+export function createRoadNetwork(
+  roads: readonly RoadLink[] = [],
+  mobility: Mobility = emptyMobility(),
+): RoadNetwork {
+  const timings = new Map<number, Timing>()
+  for (const point of mobility.signals) {
+    const n = nodes.find((n) => samePoint(n.center, point))
+    if (n) timings.set(n.id, point.mode)
+  }
+  // Lights belong to this city. Geometry and distance tables may still be shared.
+  if (!roads.length) return { ...baseNetwork, timings }
+  const surface = streetSections(roads, mobility)
+  const crossings = [...bridges, tideBridge]
+  const graph: RoadNetwork = {
+    nodes: nodes.slice(),
+    edges: [],
+    timings,
+    byKey: new Map(),
+    hub: (p) => {
+      if (!inDistrict(p)) return graph.nodes[hub(p).id]
+      // On a long block the closest junction may be on another street. Approach
+      // from the nearer end of the actual frontage, never across a back garden.
+      let best = Infinity,
+        gate = graph.nodes[entry.id]
+      for (const e of graph.edges) {
+        if (!e.custom || e.bridge || e.raised) continue
+        const gap = Math.hypot(
+          Math.max(e.minX - p.x, 0, p.x - e.maxX),
+          Math.max(e.minZ - p.z, 0, p.z - e.maxZ),
+        )
+        if (gap < best) {
+          best = gap
+          gate = dist(e.a.center, p) < dist(e.b.center, p) ? e.a : e.b
+        }
+      }
+      return gate
+    },
+    highway: (x, z) => highway(x, z, crossings),
+    onBridge: (p) => onBridge(p, crossings),
+  }
+  const west = { ...approach, next: approach.next.slice(), drives: approach.drives.slice(), [owner]: graph }
+  graph.nodes[west.id] = west
+  const register = (e: Edge) => {
+    graph.edges.push(e)
+    graph.byKey.set(e.a.id * 1024 + e.b.id, e)
+    graph.byKey.set(e.b.id * 1024 + e.a.id, e)
+  }
+  for (const e of edges)
+    register(e.a === approach ? { ...e, a: west } : e.b === approach ? { ...e, b: west } : e)
+  const points = new Map<string, Node>()
+  const addDeck = (n: Node) => {
+    n.footbridge = '潮汐 ' + (n.id + 1) + ' 号天桥'
+  }
+  const at = ({ x, z }: Point) => {
+    const key = x + ',' + z
+    let n = points.get(key)
+    if (!n) {
+      n = junction(x, z, graph.nodes.length)
+      n[owner] = graph
+      if (hasDeck(mobility, n.center)) addDeck(n)
+      const light = mobility.signals.find((s) => samePoint(s, n!.center))
+      if (light) {
+        n.timing = light.mode
+        timings.set(n.id, light.mode)
+      }
+      graph.nodes.push(n)
+      points.set(key, n)
+    }
+    return n
+  }
+  const link = (a: Node, b: Node, kind: 'street' | 'bridge' | 'raised' = 'street') => {
+    const bridge = kind === 'bridge'
+    const raised = kind === 'raised'
+    if (!raised) {
+      a.next.push(b.id)
+      b.next.push(a.id)
+    }
+    a.drives.push(b.id)
+    b.drives.push(a.id)
+    const path = bridge ? tideBridge : raised ? flyover(a, b) : trace(a, b, false)
+    const edge: Edge = { ...path, a, b, bridge, walkOnly: false, custom: true }
+    if (raised) edge.raised = true
+    if (kind === 'street' && isRapid(mobility, edge)) {
+      edge.rapid = '潮汐快速路'
+      addDeck(a)
+      addDeck(b)
+    }
+    register(edge)
+  }
+  link(west, at(entry), 'bridge')
+  // Give the same topology the same save IDs, even if drawn in reverse order.
+  const order = (a: Point, b: Point) => a.x - b.x || a.z - b.z
+  for (const p of surface.flatMap((l) => [l.a, l.b]).sort(order)) at(p)
+  for (const l of surface) link(at(l.a), at(l.b))
+  for (const l of mobility.raised) link(at(l.a), at(l.b), 'raised')
+  return graph
 }
 // Keep one common classification for the street furniture and the traffic rules.
 // The river bridges, four expressway arms and five arterial crossings retain lights.
@@ -252,27 +405,42 @@ for (const e of edges)
     controlled.add(e.a.id)
     controlled.add(e.b.id)
   }
-export const signalized = (n: Node) => controlled.has(n.id)
+export function signalized(n: Node): boolean
+export function signalized(n: Node, network?: RoadNetwork): boolean
+export function signalized(n: Node, network?: RoadNetwork) {
+  return controlled.has(n.id) || !!n.timing || !!network?.timings?.has(n.id)
+}
 // A T-junction gives the continuous road priority. On a four-way crossing,
 // the waterside avenues and the two central boulevards take precedence.
 const mainEW = nodes.map((n) => {
   if (n.drives.length === 3) return n.drives.filter((i) => eastWest(n, nodes[i])).length === 2
   return n.z === -136 || n.z === -46 || n.z === 14 || ![-60, -30, 99].includes(n.x)
 })
-export function yieldsToMain(n: Node, from: Node) {
-  return !n.rotary && n.drives.length > 2 && !signalized(n) && eastWest(n, from) !== mainEW[n.id]
+export function yieldsToMain(n: Node, from: Node, network?: RoadNetwork) {
+  if (n.rotary || n.drives.length <= 2 || signalized(n, network)) return false
+  const horizontal = n.custom
+    ? n.drives.length === 4 || n.drives.filter((id) => eastWest(n, networkAt(n).nodes[id])).length === 2
+    : mainEW[n.id]
+  return eastWest(n, from) !== horizontal
 }
 export const phase = (n: Node, t: number) => mod(t + n.id * 2.1, 26)
 // Where all four crossings are elevated, reassign the pedestrian interval
 // to the two vehicle phases. Keep an all-red clearance on both transitions.
-export function greenEnd(n: Node, horizontal: boolean) {
+export function greenEnd(n: Node, horizontal: boolean, network?: RoadNetwork) {
+  const mode = network?.timings.get(n.id) ?? n.timing
+  if (mode && horizontal) {
+    const balanced = n.footbridge ? 12 : 8
+    const bias = n.footbridge ? 4 : 3
+    return balanced + (mode === 'east' ? bias : mode === 'north' ? -bias : 0)
+  }
   if (!n.footbridge) return horizontal ? 8 : 17
   return horizontal ? (n.z === -46 && n.x >= 0 ? 14 : 10) : 25
 }
-export function green(n: Node, t: number, horizontal: boolean) {
-  if (!signalized(n)) return true
+export function green(n: Node, t: number, horizontal: boolean, network?: RoadNetwork) {
+  if (!signalized(n, network)) return true
   const f = phase(n, t)
-  return horizontal ? f < greenEnd(n, true) : f >= greenEnd(n, true) + 1 && f < greenEnd(n, false)
+  const split = greenEnd(n, true, network)
+  return horizontal ? f < split : f >= split + 1 && f < greenEnd(n, false, network)
 }
 // Rounded elevated loop. Arc length is the common parameter of rails and carriage bogies.
 const rx = 19,

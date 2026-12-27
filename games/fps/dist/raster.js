@@ -1,26 +1,65 @@
 const dither=[.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5]
-import {onFullSize} from './preparation.js?v=2.15.0'
-import {coast} from './harbour.js?v=2.15.0'
+import {onFullSize} from './preparation.js?v=2.17.0'
+import {coast} from './harbour.js?v=2.17.0'
 const gx=coast.groundX,gz=coast.groundZ,ux=512/gx,uz=1024/gz
 // Portable perspective rasterizer. Consumes the same indexed meshes as the accelerated path.
-import {lightFrame} from './daylight.js?v=2.15.0'
-import * as T from './vendor/three.module.js';
+import {lightFrame} from './daylight.js?v=2.17.0'
+import * as T from './vendor/three.core.js';
 const textures=new WeakMap();
-function pixels(img,w=512,h=w){
- const maps=textures.get(img)||{};if(maps[w])return maps[w];
+const skyEdge=[51,83,114]
+function skyPixels(img){return pixels(img,2048,768,true)}
+function pixels(img,w=512,h=w,sky=false){
+ const maps=textures.get(img)||{},key=sky?'sky':w;if(maps[key])return maps[key];
  const cv=document.createElement('canvas');cv.width=w;cv.height=h;
  const c=cv.getContext('2d',{willReadFrequently:true});c.drawImage(img,0,0,w,h);
- const p=new Uint32Array(c.getImageData(0,0,w,h).data.buffer);maps[w]=p;textures.set(img,maps);return p
+ // At high elevation the camera sees beyond the panorama. Blend to the
+ // upper sky colour once per texture, matching the extension at row zero.
+ if(sky){
+  const cap=c.createLinearGradient(0,3,0,165)
+  for(const t of [0,.2,.4,.6,.8,1])cap.addColorStop(t,'rgba('+skyEdge+','+(1-t*t*(3-2*t))+')')
+  c.fillStyle=cap;c.fillRect(0,0,w,165)
+ }
+ const p=new Uint32Array(c.getImageData(0,0,w,h).data.buffer);maps[key]=p;textures.set(img,maps);return p
 }
 const rgb=(r,g,b)=>0xff000000|Math.min(255,Math.max(0,r))|Math.min(255,Math.max(0,g))<<8|Math.min(255,Math.max(0,b))<<16;
+// The top row ends near 63°. Use the panorama's angular scale to extend
+// the remaining latitudes to the zenith without another texture download.
+const horizonRow=717,skyScale=652,capHeight=Math.round(skyScale*Math.PI/2-horizonRow)
+const dome=Uint32Array.from({length:capHeight+1},(_,y)=>{
+ const amount=.5-.5*Math.cos(Math.PI*y/capHeight)
+ return rgb(Math.round(skyEdge[0]-16*amount),Math.round(skyEdge[1]-17*amount),Math.round(skyEdge[2]-15*amount))
+})
+function skyColour(tex,u,v){
+ return v<0?dome[Math.min(capHeight,-v)|0]:tex[(Math.min(767,v)<<11)+u]
+}
 // Bilinear sRGB samples in packed 8-bit pairs for the studio and high detail modes.
 function sampleRGB(p,u,v,maskU,maskV,shift){
- const x=Math.floor(u),y=Math.floor(v),a=x&maskU,b=(x+1)&maskU,c=(y&maskV)<<shift,d=((y+1)&maskV)<<shift
- const A=p[a+c],B=p[b+c],C=p[a+d],D=p[b+d],f=(u-x)*32|0,g=(v-y)*32|0
+ // Split each signed coordinate once at the existing 1/32 texel grid.
+ // Arithmetic shifts preserve floor and wrapping at negative UVs.
+ const x=Math.floor(u*32)|0,y=Math.floor(v*32)|0,f=x&31,g=y&31
+ const a=(x>>5)&maskU,b=(a+1)&maskU,c=(y>>5)&maskV,d=((c+1)&maskV)<<shift
+ const A=p[a+(c<<shift)],B=p[b+(c<<shift)],C=p[a+d],D=p[b+d]
  const r=32-f,t=32-g
  const j=((A&0xff00ff)*r+(B&0xff00ff)*f)>>>5&0xff00ff,k=((C&0xff00ff)*r+(D&0xff00ff)*f)>>>5&0xff00ff
  const green=(((A&0xff00)*r+(B&0xff00)*f)*t+((C&0xff00)*r+(D&0xff00)*f)*g)>>>10&0xff00
  return (j*t+k*g)>>>5&0xff00ff|green|A&0xff000000
+}
+// Same linear green channel as WebGL. Sample at the packed mesh's UVs
+// once per detail level, then interpolate with the existing vertex light.
+const satinCache=new WeakMap()
+function satinResponse(geo,mat){
+ let values=satinCache.get(geo)
+ if(!values){
+  const uv=geo.attributes.uv,pixels=new Uint32Array(mat.roughnessMap.image.data.buffer)
+  values=new Float32Array(uv.count)
+  for(let i=0;i<uv.count;i++){
+   const sample=sampleRGB(pixels,uv.getX(i)*32-.5,uv.getY(i)*32-.5,31,31,5)
+   const roughness=((sample>>8)&255)*mat.roughness/255
+   values[i]=Math.min(1.95,.1225/(roughness*roughness))
+  }
+  satinCache.set(geo,values)
+ }
+ return values
 }
 const tmp=new T.Matrix4(),MV=new T.Matrix4();
 const ax=new Float32Array(8192),ay=new Float32Array(8192),az=new Float32Array(8192),au=new Float32Array(8192),av=new Float32Array(8192);
@@ -30,9 +69,9 @@ export class Raster{
  constructor(canvas,art){
   this.ctx=canvas.getContext('2d',{alpha:!art});this.canvas=canvas;this.shadowMap={};
   if(!art)return;
-  this.sky=pixels(art.sky,2048,768);this.road=pixels(art.ground);this.detail=pixels(art.plate);
+  this.sky=skyPixels(art.sky);this.road=pixels(art.ground);this.detail=pixels(art.plate);
   this.frame=0;this.roadMip=pixels(art.ground,128,128)
-  onFullSize(art.sky,img=>{this.sky=pixels(img,2048,768)})
+  onFullSize(art.sky,img=>{this.sky=skyPixels(img)})
   onFullSize(art.ground,img=>{this.road=pixels(img);this.roadMip=pixels(img,128,128)})
   onFullSize(art.plate,img=>{this.detail=pixels(img)})
  }
@@ -69,7 +108,7 @@ export class Raster{
   const sr=Math.sin(roll),cr0=Math.cos(roll),tilt=Math.abs(roll)>.009
   const field=this.field,data=field?.data,ox=field?.x||0,oz=field?.z||0;
   // Horizontal rays intersect the dock plane. The sky is sampled from a mirrored panorama.
-  const u=this.skyU,cs=this.cosines;
+  const u=this.skyU,cs=this.cosines,edge=horizonRow-w*.365*Math.abs(roll);
   for(let x=0;x<w;x++){
    const a=(x-w*.5)/f;let s=(.5+(yaw+Math.atan(a))/Math.PI)*2048|0;s&=4095;
    u[x]=s>=2048?4095-s:s;cs[x]=1/Math.sqrt(1+a*a)
@@ -78,11 +117,17 @@ export class Raster{
    const dy=(h*.5-y)/f,vy0=sp+cp*dy,forward=cp-sp*dy;
    let ofs=y*w;
    if(vy0>=-.006+(tilt?Math.abs(sr)*w/f*.51:0)){
-    const a=717-Math.atan2(vy0,forward)*652;
-    for(let x=0;x<w;x++,ofs++){
+    const latitude=Math.atan2(vy0,forward)*skyScale;
+    // At ordinary aim angles every pixel on the row is in the photograph.
+    if(latitude<=edge){
+     for(let x=0;x<w;x++,ofs++){
+      if(buf[ofs])continue
+      const row=Math.min(767,horizonRow-latitude*cs[x]+roll*(w*.5-x)*.73)
+      buf[ofs]=sun[(row<<11)+u[x]];zbuf[ofs]=0
+     }
+    }else for(let x=0;x<w;x++,ofs++){
      if(buf[ofs])continue
-     const iy=Math.min(767,Math.max(0,717+(a-717)*cs[x]+roll*(w*.5-x)*.73))|0;
-     buf[ofs]=sun[(iy<<11)+u[x]];zbuf[ofs]=0
+     buf[ofs]=skyColour(sun,u[x],horizonRow-latitude*cs[x]+roll*(w*.5-x)*.73);zbuf[ofs]=0
     }
    }else{
     let vy=vy0,d=-pos.y/vy,k=d*forward
@@ -97,8 +142,7 @@ export class Raster{
       const u0=(x-w*.5)/f,ac=cr0*u0-sr*dy,up=cr0*dy+sr*u0
       vy=sp+cp*up
       if(vy>=-.006){
-       const iy=Math.min(767,Math.max(0,717-Math.atan2(vy,cp-sp*up)*652*cs[x]))|0
-       buf[ofs]=sun[(iy<<11)+u[x]];zbuf[ofs]=0;continue
+       buf[ofs]=skyColour(sun,u[x],horizonRow-Math.atan2(vy,cp-sp*up)*skyScale*cs[x]);zbuf[ofs]=0;continue
       }
       d=-pos.y/vy;depth=1/d;k=d*(cp-sp*up)
       px=pos.x+k*sy+d*cy*ac;pz=pos.z-k*cy+d*sy*ac
@@ -175,10 +219,11 @@ export class Raster{
   const metal=mat.metalness||0,rough=mat.roughness||.74,glass=mat.name==='glass'||mat.name==='airGlass',glint=mat.name==='lume'?1:mat.name==='unit'?mat.emissiveIntensity:0;
   const red=mat.color.r,green=mat.color.g,blue=mat.color.b;
   const coating=mat.name==='coating'
-  const mirror=(coating||mat.name==='visor')&&mat.userData.sky?pixels(mat.userData.sky,2048,768):null
+  const mirror=(coating||mat.name==='visor')&&mat.userData.sky?skyPixels(mat.userData.sky):null
   const steel=mat.name==='blued'||mat.name==='edge'||mat.userData.finish==='steel',oil=mat.name==='walnut'||mat.userData.finish==='wood'
   const bright=baked&&mat.name.endsWith('_Bright')
   const finish=steel||oil||mat.name==='shellac'||coating
+  const satin=mat.userData.satin?satinResponse(geo,mat):null
   const blade=mat.userData.knife
   const polish=blade?(rough<.3?.54:.31):steel?(baked?.286:.173):oil?(baked?.065:.037):.026
   const key=this.layer?this.viewSun:null,sx=key?key.x:-.397,sy=key?key.y:.534,sz=key?key.z:-.754;
@@ -240,7 +285,7 @@ export class Raster{
       const lowBand=Math.max(0,1-Math.abs(slope+.173)*9)
       const fresnel=(1-eye)*(1-eye)
       const strip=blade?Math.max(0,1-Math.abs(slope-.21)*12):0
-      const glimmer=polish*(topBand*topBand*.88+.28*lowBand*lowBand+.64*fresnel+strip*strip)
+      const glimmer=(satin?polish*satin[k]:polish)*(topBand*topBand*.88+.28*lowBand*lowBand+.64*fresnel+strip*strip)
       // The bright steel atlas stores a high specular albedo. On the CPU,
       // modulate it with an environment band instead of clipping it to white.
       const contrast=blade?.65+.44*sky:bright?.384+.212*Math.max(0,horizon):baked?(steel?.94+.16*Math.max(0,horizon):1.09):steel?.822+.224*Math.max(0,horizon):.964

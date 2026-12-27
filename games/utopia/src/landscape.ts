@@ -9,13 +9,14 @@ import { highlands } from './heights.ts'
 import { hills, headland } from './map.ts'
 import { airport } from './airport.ts'
 import { viaduct } from './viaduct.ts'
-import { avenues, island } from './avenues.ts'
+import { avenues, island, signalMast } from './avenues.ts'
+import { districtTerrain, inBridgeReserve } from './districtArt.ts'
 import { bearing, eastWest, project, nearest, near } from './curves.ts'
 import { phase, signalized, greenEnd, yieldsToMain } from './map.ts'
 import { overpasses } from './bridgeModels.ts'
 import * as T from 'three'
 import { Kit, cream, iron, ink, paper, glass, gold, sign, land, custom, labels } from './kit.ts'
-import { edges, nodes, east, west, rail, between, length, stations, green, segmentDist } from './map.ts'
+import { edges, nodes, east, west, rail, between, length, stations, green, segmentDist, type RoadNetwork } from './map.ts'
 import { sin, cos, rand, pick, TAU, pi } from './math.ts'
 import { tree, shrub, palm, woodland } from './botany.ts'
 export { tree, shrub } from './botany.ts'
@@ -88,31 +89,26 @@ function roads(k: Kit, r: () => number) {
       if (yieldsToMain(n, b)) {
         for (let j = -2; j <= 2; j++) k.box(4.92, 0.117, -1.43 + j * 0.49, 0.135, 0.02, 0.296, cream)
       }
-      if (signalized(n)) {
-        k.box(4.94, 0.117, -1.43, 0.13, 0.02, 2.62, paper)
-        k.cyl(3.29, 0.95, -3.31, 0.058, 1.86, ink)
-        k.box(3.29, 1.85, -3.31, 0.14, 0.47, 0.195, 0x263442)
-        k.near = true
-        k.cyl(3.29, 0.31, -3.31, 0.119, 0.275, iron)
-        for (let j = -1; j < 2; j++) {
-          k.add('c', 3.37, 1.85 + j * 0.142, -3.31, 0.116, 0.03, 0.116, 0x15212a, 0, 0, 0, pi / 2)
-          k.box(3.39, 1.917 + j * 0.142, -3.31, 0.11, 0.017, 0.157, ink)
-        }
-        k.near = false
-      }
+      if (signalized(n)) signalMast(k)
     }
   }
   k.at()
 }
-export function signals(k: Kit, t: number, visible: (n: (typeof nodes)[number]) => boolean = () => true) {
-  for (const n of nodes)
-    if (signalized(n) && visible(n))
-      for (const id of n.next) {
-        const b = nodes[id]
+export function signals(
+  k: Kit,
+  t: number,
+  visible: (n: (typeof nodes)[number]) => boolean = () => true,
+  network?: RoadNetwork,
+) {
+  const junctions = network?.nodes ?? nodes
+  for (const n of junctions)
+    if (signalized(n, network) && visible(n))
+      for (const id of n.custom ? n.drives : n.next) {
+        const b = junctions[id]
         k.at(n.center.x, 0, n.center.z, bearing(n, b))
-        const go = green(n, t, eastWest(n, b))
+        const go = green(n, t, eastWest(n, b), network)
         const stage = phase(n, t)
-        const amber = go && stage > greenEnd(n, eastWest(n, b)) - 1.15
+        const amber = go && stage > greenEnd(n, eastWest(n, b), network) - 1.15
         k.add(
           'c',
           3.39,
@@ -296,10 +292,11 @@ function shore(k: Kit, r: () => number) {
 }
 import { linkZ } from './places.ts'
 import { worksGround } from './works.ts'
-export function landscape(k: Kit) {
+export function landscape(k: Kit, dynamicShore = false) {
   const r = rand(44)
   relief(k)
   northBank(k)
+  if (!dynamicShore) districtTerrain(k)
   shore(k, r)
   parkingLots(k)
   roads(k, r)
@@ -409,6 +406,9 @@ function coastLife(k: Kit, r: () => number) {
 
 function northBank(k: Kit) {
   const r = rand(88271)
+  // Keep consuming the existing seed sequence for the few plants removed
+  // beneath the bridge. The rest of the old city's forest stays in place.
+  const cleared = new Kit(k.material)
   for (const poly of banks) {
     k.at().add(land(poly), 0, -0.68, 0, 1, 1.36, 1, 0xadca84, 8)
     for (let j = 0; j < poly.length; j++) {
@@ -426,8 +426,9 @@ function northBank(k: Kit) {
         )
           continue
         const s = 1.2 + r() * 1.5
-        k.add('tuft', i - d / 2, -0.55, -0.68, s, 1.28 + r() * 0.65, 1.79, 0xb3aa97, 0, r() * pi)
-        if (r() < 0.36) shrub(k, i - d / 2, 0.42, 1.1, r)
+        const coast = inBridgeReserve(p) ? cleared : k
+        coast.add('tuft', i - d / 2, -0.55, -0.68, s, 1.28 + r() * 0.65, 1.79, 0xb3aa97, 0, r() * pi)
+        if (r() < 0.36) shrub(coast, i - d / 2, 0.42, 1.1, r)
       }
     }
     k.at()
@@ -445,10 +446,11 @@ function northBank(k: Kit) {
       const grove = sin(x * 0.052 + z * 0.031) + 0.65 * cos(z * 0.16) + sin(x * 0.112 - z * 0.059)
       if (grove < -0.48) continue
       const town = valleyName({ x, z })
-      if (town === '风铃海岸' && z > -292 && r() < 0.54) palm(k, x, z, 3.1 + r() * 2.21, r)
+      const groveKit = inBridgeReserve({ x, z }) ? cleared : k
+      if (town === '风铃海岸' && z > -292 && r() < 0.54) palm(groveKit, x, z, 3.1 + r() * 2.21, r)
       else if (r() < 0.79)
         tree(
-          k,
+          groveKit,
           x,
           z,
           (town === '杉谷西麓' ? 4.9 : 3.1) + 1.2 * grove + r() * 3.46,
@@ -457,7 +459,7 @@ function northBank(k: Kit) {
           town === '白石溪' ? r() < 0.16 : r() < 0.039,
           town === '枫林台地' ? (r() < 0.61 ? themes[town].accent : 0xe2a445) : undefined,
         )
-      else shrub(k, x, z, 1.1 + r() * 1.9, r)
+      else shrub(groveKit, x, z, 1.1 + r() * 1.9, r)
     }
   }
   k.at()

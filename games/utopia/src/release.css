@@ -1013,3 +1013,35 @@
     display: none;
   }
 }
+
+#driveMap {
+  position: absolute;
+  left: var(--pad);
+  bottom: calc(var(--pad) + 84px);
+  width: clamp(115px, 16vw, 180px);
+  box-shadow: 0 4px 18px #0a17203b;
+  border: 2px solid #f4fffc94;
+  border-radius: 17px;
+  opacity: .94;
+  pointer-events: none;
+}
+#waterControls.roadPad {
+  bottom: calc(var(--pad) + 112px);
+  display: flex;
+  width: min(92vw,680px);
+  gap: 9px;
+}
+#waterControls.roadPad button:nth-child(2) { margin-right: auto }
+#waterControls.roadPad button { min-width: 46px; min-height: 46px; touch-action: none }
+@media (max-width: 760px), (any-pointer: coarse) {
+  #driveMap { bottom: auto; top: calc(var(--pad) + 76px); width: 116px }
+  #streetbar.coupeBar .directions small { display:none }
+  #streetbar.coupeBar .directions b { font-size:12px; white-space:normal }
+  #streetbar.coupeBar .directions { max-width:56vw }
+  #streetbar.coupeBar { gap:4px 6px }
+  #streetbar.coupeBar .speed b { font-size:18px }
+}
+@media (max-height: 450px) {
+  #driveMap { width:94px; top:78px }
+  #waterControls.roadPad { bottom: calc(var(--pad) + 60px) }
+}

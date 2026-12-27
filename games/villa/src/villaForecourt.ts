@@ -1,3 +1,4 @@
+import { ENTRY_COURSES, ENTRY_LEVEL } from './villaEntryLevels.js';
 import * as THREE from 'three';
 import { VILLA_FRONT_LINK, villaRoadToe } from './villaDrivingCourse.js';
 import { stoneTint } from './villaWeatheredFinish.js';
@@ -46,11 +47,11 @@ export function createEntryPaving(b:VillaModelBuilder,stone:THREE.Material,grout
   function pave(l:number,r:number,n:number,s:number,id:number){
     if(r-l<=joint+.006||s-n<=joint+.006)return;
     for(const p of clip(rect(l+joint/2,r-joint/2,n+joint/2,s-joint/2))){
-      const g=stoneBlock(p,.030,.014,.004), v=g.getAttribute('position');
+      const g=stoneBlock(p,ENTRY_LEVEL,.014,.004), v=g.getAttribute('position');
       b.geometry(stoneTint(g,id,j=>v.getY(j)>.029?.99:.83),limestone);
     }
   }
-  for(const [x0,x1,z0,z1] of [[-1.96,1.96,9.135,15.05],[1.96,14.5,9.90,12.10]]){
+  for(const [x0,x1,z0,z1] of ENTRY_COURSES){
     for(const p of clip(rect(x0,x1,z0,z1)))b.geometry(stoneBlock(p,.015,-.035,.001),grout);
     // A single soldier edge contains the running bond at the lawn. Cut both
     // faces against the changing gravel toe; no ornamental kerb in the drive.

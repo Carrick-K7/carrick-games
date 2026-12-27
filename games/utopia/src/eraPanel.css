@@ -1,0 +1,195 @@
+.eraPage {
+  font-size: 14px;
+  line-height: 1.55;
+  color: #173e45;
+  font-variant-numeric: tabular-nums;
+}
+.eraPage button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 600;
+  min-height: 36px;
+  font-size: 14px;
+  color: #146457;
+  background: #e4f2ee;
+  border-radius: 10px;
+  padding: 6px 11px;
+}
+.eraPage button:hover {
+  background: #c4e4dc;
+}
+.eraPage button.chosen {
+  background: #116b5e;
+  color: white;
+}
+.eraPage button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.eraTop,
+.eraButtons,
+.eraTop > div,
+.eraFamily {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.eraTop {
+  justify-content: space-between;
+}
+.eraTop strong {
+  font-size: 21px;
+}
+.eraNotice {
+  padding: 9px 12px;
+  background: #fff4d7;
+  border-radius: 9px;
+  color: #644525;
+  margin: 10px 0;
+}
+.eraGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.eraGrid article {
+  background: #fffefa;
+  border: 1px solid #d4e2dc;
+  padding: 14px;
+  border-radius: 15px;
+  min-width: 0;
+}
+.eraGrid h3 {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+.eraGrid small {
+  font-size: 12px;
+  font-weight: 500;
+}
+.eraGrid h4 {
+  margin: 10px 0 0;
+}
+.eraGrid p {
+  margin: 8px 0;
+  color: #547070;
+  font-size: 13px;
+}
+.eraGrid .eraButtons + .eraButtons {
+  margin-top: 9px;
+}
+.eraMap svg,
+.eraPlot svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.eraMap {
+  overflow: hidden;
+  border-radius: 11px;
+}
+.eraPlot {
+  margin: 10px 0;
+}
+.eraPlot figcaption,
+.eraCounts {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  font-size: 12px;
+  color: #536f71;
+}
+.eraCounts {
+  margin-top: 15px;
+  text-align: center;
+  padding: 9px;
+  background: #e9f4ef;
+  border-radius: 10px;
+}
+.eraCounts b {
+  display: block;
+  color: #154954;
+  font-size: 19px;
+}
+.eraNumber {
+  font-size: 34px;
+  font-weight: 700;
+  color: #087561;
+}
+.eraEmpty {
+  padding: 16px 6px;
+  text-align: center;
+  color: #57726d;
+  background: #f2f5ef;
+  margin: 10px 0;
+  border-radius: 10px;
+}
+.eraSectors {
+  display: grid;
+  gap: 6px;
+}
+.eraSectors button {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  font-size: 12px;
+  border-left: 4px solid #02786c;
+  padding: 7px 4px;
+  min-width: 0;
+}
+.eraSectors button:nth-child(2) {
+  border-color: #c46625;
+}
+.eraSectors button:nth-child(3) {
+  border-color: #7954a0;
+}
+.eraLineage {
+  grid-column: 1/-1;
+}
+.eraFamily button {
+  flex: 1 0 94px;
+  flex-direction: column;
+  gap: 1px;
+}
+@media (max-width: 1020px) {
+  .eraGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .eraLand {
+    grid-row: span 2;
+  }
+}
+@media (max-width: 760px) {
+  .eraGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .eraGrid article {
+    padding: 11px;
+  }
+  .eraMap {
+    max-width: 390px;
+    margin: auto;
+  }
+  .eraTop strong {
+    font-size: 18px;
+  }
+  .eraButtons button {
+    padding: 6px 9px;
+  }
+  .eraSectors button {
+    grid-template-columns: 1fr auto 1fr;
+  }
+}
+@media (min-width: 520px) and (max-width: 1250px) {
+  .cuBoard .bPanel .bRoutes {grid-template-columns: repeat(4, minmax(0,1fr))}
+}
+@media (max-width:519px){
+  .cuBoard .bPanel .bRoutes {grid-template-columns: repeat(2, minmax(0,1fr))}
+}

@@ -3,6 +3,7 @@ import * as T from '../dist/vendor/three.module.js'
 import {writeFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {gzipSync} from 'node:zlib'
+import {packMeshes} from './packing.mjs'
 export const {PI,cos,sin,abs,sqrt,min,max,pow,atan2,hypot}=Math, TAU=2*PI
 export const clip=(x,a=0,b=1)=>min(b,max(a,x)),mix=(a,b,t)=>a+t*(b-a),sp=(v,k)=>Math.sign(v)*abs(v)**k;
 export const rgb=(c)=>Array.isArray(c)?c:[(c>>16&255)/255,(c>>8&255)/255,(c&255)/255]
@@ -212,15 +213,24 @@ export function archive(models,output,ao=true){
   let offset=0;
   for(const p of parts){
    const native=/^(AK|MN)_/.test(p.m)
+   // Field receivers and accessories share a global patina projection.
+   // Generate it at unpack time. Native UV islands and portraits stay intact.
+   const field=model.l===1&&/^(gear|addon_)/.test(model.name)
+   const projected=field&&!native
    const n=p.v.length/11,indices=Uint32Array.from(p.idx),pieces=Float32Array.from(p.pieces),verts=Buffer.alloc(n*16)
    for(let i=0;i<n;i++){
     const j=i*11,k=i*16
+    const light=(shade?native?.78+.22*shade[i+offset]:shade[i+offset]:1)*127
+    const green=Math.round(p.v[j+9]*light)
+    // The field grid is 1/4096, with normals on a 1/32 grid. Round hue
+    // relative to green to avoid tinting neutral steel, keep full atlas UVs.
     for(let a=0;a<3;a++){
-     verts.writeInt16LE(clip(Math.round(p.v[j+a]*8192),-32767,32767),k+a*2)
-     verts.writeInt8(clip(Math.round(p.v[j+3+a]*127),-127,127),k+6+a)
-     verts.writeUInt8(clip(Math.round((shade?native?.78+.22*shade[i+offset]:shade[i+offset]:1)*p.v[j+8+a]*127),0,255),k+9+a)
+     const position=p.v[j+a]*8192,normal=p.v[j+3+a]*127,value=Math.round(p.v[j+8+a]*light)
+     verts.writeInt16LE(clip(field?2*Math.round(position/2):Math.round(position),-32767,32767),k+a*2)
+     verts.writeInt8(clip(field?4*Math.round(normal/4):Math.round(normal),-127,127),k+6+a)
+     verts.writeUInt8(clip(field?2*(Math.round(green/2)+Math.round((value-green)/2)):value,0,255),k+9+a)
     }
-    for(let a=0;a<2;a++)verts.writeInt16LE(clip(Math.round(p.v[j+6+a]*(native?16384:4096)),-32767,32767),k+12+a*2)
+    if(!projected)for(let a=0;a<2;a++)verts.writeInt16LE(clip(Math.round(p.v[j+6+a]*(native?16384:4096)),-32767,32767),k+12+a*2)
    }
    offset+=n
    descriptor.push([model.name,p.j,p.m,n,indices.length,pieces.length]);
@@ -229,6 +239,8 @@ export function archive(models,output,ao=true){
   sum+=nt;console.log(model.name,count,'verts',nt,'triangles')
  }
  let string=JSON.stringify(descriptor);while(string.length%4)string+=' ';
- const result=gzipSync(Buffer.concat([Buffer.from(new Uint32Array([string.length]).buffer),Buffer.from(string),...data]),{level:8})
+ const raw=Buffer.concat([Buffer.from(new Uint32Array([string.length]).buffer),Buffer.from(string),...data])
+ const packed=/\/(?:portrait\d+|arms|addons)\.bin$/.test(output)
+ const result=packed?packMeshes([raw]):gzipSync(raw,{level:8})
  writeFileSync(output,result);console.log(output,sum,'triangles',Math.round(result.length/1024),'KiB')
 }

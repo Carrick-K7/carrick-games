@@ -30,6 +30,7 @@ let busTrips = 0,
   meetings = 0,
   recoveryHours = null
 let baseline
+let peakAttendance = 0
 let peakDebt = 0,
   peakCargo = 0,
   peakGuests = 0,
@@ -41,6 +42,7 @@ for (let day = 1; day <= 30; day++) {
   const stress = day >= 8 && day <= 17
   const prior = { arrived: s.arrived, rides: s.rides, trips: w.drivers.trips, sold: w.breakfast.sold }
   m.guests = kind === 2 && stress ? Math.round(w.people.length * 0.65) : 0
+  if (stress) peakAttendance = Math.max(peakAttendance, w.people.length)
   peakGuests = Math.max(peakGuests, m.guests)
   if (kind === 1) s.random = !stress
   for (let minute = 0; minute < 1440; minute++) {
@@ -57,7 +59,17 @@ for (let day = 1; day <= 30; day++) {
         busTrips++
       }
     assert(!s.support && s.inflow.every((n) => n === 0) && s.outsideEnergy === 0)
-    assert.equal(w.people.length, initialPopulation)
+    // Every newcomer has an append-only ID and a recorded family. Natural
+    // births add real demand without losing any of the original residents.
+    if (minute === 0 || minute === 1439) {
+      assert.equal(w.people.length, initialPopulation + w.life.events.filter((e) => e.kind === 'birth').length)
+      assert.equal(new Set(w.people.map((p) => p.id)).size, w.people.length)
+      for (const p of w.people.slice(initialPopulation)) {
+        assert.equal(w.life.get(p.id).parents.length, 2)
+        assert(w.life.get(p.id).parents.every((id) => w.profiles[id].home === p.home))
+      }
+    }
+    assert.equal(w.people.length, w.profiles.length)
     seen.add(w.weather)
     range[0] = Math.min(range[0], w.people.length)
     range[1] = Math.max(range[1], w.people.length)
@@ -153,7 +165,10 @@ assert.equal(seen.size, 5)
 assert.equal(served.size, 4)
 assert(busTrips > 0 && meetings > 0 && recoveryHours !== null)
 assert(s.transitHours.every((history) => history.length === 7))
-if (kind === 2) assert.equal(peakGuests, 348)
+if (kind === 2) {
+  assert(peakGuests >= 348)
+  assert.equal(peakGuests, Math.round(peakAttendance * 0.65))
+}
 assert(
   service.every((v, i) => v >= [0.99, 1, 0.99, 0.99, 1][i] - 1e-9),
   'on-time service',

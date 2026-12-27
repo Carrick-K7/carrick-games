@@ -1,10 +1,12 @@
 import metadata from '../package.json' with { type: 'json' }
 import { socialCard } from './social.ts'
+import { lifeCard, schoolName, schoolOf, student } from './lifePanel.ts'
 import { play } from './pets.ts'
 import { cycleArea } from './cycleArt.ts'
 import { inside } from './map.ts'
 import { bridges } from './bridges.ts'
 import { onLink, worksOutline } from './places.ts'
+import { reports } from './civic.ts'
 import { Board } from './board.ts'
 import { navigate } from './navigation.ts'
 import { operator, vehicleTask } from './distribution.ts'
@@ -13,12 +15,16 @@ import { duty } from './supply.ts'
 import { marine } from './leisure.ts'
 import { stops } from './northLine.ts'
 import { sectionHTML, switcher, tickSection } from './sectionPanel.ts'
+import { planTools, refreshPlanning, tickPlanning } from './planningPanel.ts'
+import { trafficTools, refreshTraffic, tickTraffic, trafficAction, walkNewBridge } from './trafficPanel.ts'
 import { hasSection, roomsOf } from './sectionRooms.ts'
 import { sites, isSite, siteKeys } from './quarters.ts'
 import { street } from './interiors.ts'
 import { size } from './city.ts'
 import { tile, imageOf } from './thumbs.ts'
 import { address, diary, remoteWork } from './routines.ts'
+import { driveMap } from './driveMap.ts'
+import { finishes } from './coupe.ts'
 import { garages, slotCount } from './parking.ts'
 import type { Activity } from './rides.ts'
 import { portCalls } from './water.ts'
@@ -37,10 +43,10 @@ import { postcard } from './postcard.ts'
 import { icon, logo } from './icons.ts'
 import { Game, type Tool } from './game.ts'
 import { isLot, viewpoints } from './camera.ts'
-import { plans, population, district, type Kind, type Lot } from './city.ts'
+import { civicKinds, plans, population, district, type Kind, type Lot } from './city.ts'
 import { clock, pi } from './math.ts'
 import { type Person } from './simulation.ts'
-import { read, parse, weatherNames, download } from './save.ts'
+import { read, parse, weatherNames, download, encode } from './save.ts'
 const by = (s: string) => document.getElementById(s)!
 const areaName = (p: { x: number; z: number }) =>
   cycleArea(p)
@@ -63,8 +69,23 @@ const tabs = (arr: string[], selected: number, cmd: string) =>
   '<div class="tabs">' +
   arr.map((n, i) => btn(cmd + '-' + i, n, '', selected === i ? 'active' : '')).join('') +
   '</div>'
+const lifeMode = (stable: boolean) =>
+  `<h4 class="bet">生活模式<small>随城市保存</small></h4>
+   <button type="button" data-do="lifeMode" role="switch" aria-label="稳定生活" aria-checked="${stable}" aria-describedby="modeHint">
+     <span>持续演进</span><i></i><span>稳定生活</span>
+   </button>
+   <p id="modeHint">${stable
+     ? '居民照常生活，年龄、家庭和收支不再自动变化。工地暂停施工，仍可手动建造。'
+     : '每天午夜推进一季，居民成长，城市结算收支。切到稳定生活，日常作息仍会继续。'}</p>`
 const n = (value: number) => value.toLocaleString('zh-CN')
-const toolNames: Record<Tool, string> = { browse: '浏览', build: '建造', move: '移动', remove: '拆除' }
+const toolNames: Record<Exclude<Tool, 'traffic'>, string> = {
+  browse: '浏览',
+  build: '建造',
+  plan: '筑路',
+  move: '移动',
+  remove: '拆除',
+}
+const roadEditor = (tool: Tool) => tool === 'plan' || tool === 'traffic'
 const act = (s: string) => document.querySelector<HTMLButtonElement>('[data-do="' + s + '"]')!
 function miniature(kind: Kind) {
   const colors: Record<Kind, string> = {
@@ -76,6 +97,10 @@ function miniature(kind: Kind) {
     marina: '#4186a5',
     depot: '#698393',
     clinic: '#db6458',
+    hospital: '#0e9580',
+    police: '#3564b5',
+    fire: '#d8543f',
+    school: '#dd9c32',
     spire: '#367a90',
     twin: '#3b8f8d',
     tower: '#5881ab',
@@ -190,6 +215,7 @@ export class Interface {
   board: Board
   catalog: Catalog
   fixedName = ''
+  private lastAlert = 0
   panel = ''
   censusPage = 0
   censusFilter = ''
@@ -204,7 +230,7 @@ export class Interface {
           p.job +
           p.hobby +
           this.address(p) +
-          (p.work ? address(p.work) : '') +
+          (student(p) ? schoolName(p) : p.work ? address(p.work) : '') +
           (p.gate ? '北河线' + stops[p.gate.station].name : '') +
           p.dest +
           p.action
@@ -224,7 +250,7 @@ export class Interface {
           '</strong>　' +
           p.job +
           '<small>' +
-          this.address(p) +
+          this.address(p) + (schoolOf(p) ? ' · 就读于' + schoolName(p) : '') +
           '</small></span><i id="live' +
           p.id +
           '">' +
@@ -264,12 +290,16 @@ export class Interface {
    <div id="brand" class="glass"><button data-do="files" title="城市与存档">${logo}<span><b>Carrick Utopia</b><small>晴屿湾</small></span>${icon('down', 14)}</button>${sep}<button id="population" data-do="data" title="城市简报">${icon('people')}<span id="pop"></span></button></div>
    <div id="weather" class="glass"><button id="sky" data-do="time" title="时间与天气"><span class="row" id="condition"></span><span id="clock"></span>${icon('down', 14)}</button>${sep}${ib('pause', '暂停 / 继续 · 空格')}<button id="speed" title="切换速度" data-do="speed">1×</button></div>
    <div id="utilities" class="glass">${ib('sound', '声音与音乐', 'mute')}${ib('photo', '保存无界面照片 · P', 'camera')}${ib('gear', '偏好设置与操作')}</div>
-   <div id="vertical" class="glass"><button data-do="north" title="正北朝上" class="icon"><svg id="needle" width="30" height="30" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="none" stroke="#afc5c5"/><path d="M11 17L16 4l5 13-5-2z" fill="#e66b4b"/><path d="M11 17l5-2 5 2-5 11z" fill="#54938b"/></svg></button>${ib('home', '回到全景 · Home')}${sep}${ib('plus', '拉近')}${ib('minus', '拉远')}${sep}${ib('hide', '隐藏界面 · H')}</div>
+   <div id="vertical" class="glass"><button data-do="north" title="正北朝上" class="icon"><svg id="needle" width="30" height="30" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="none" stroke="#afc5c5"/><path d="M11 17L16 4l5 13-5-2z" fill="#e66b4b"/><path d="M11 17l5-2 5 2-5 11z" fill="#54938b"/></svg></button>${ib('home', '回到全景 · Home')}${sep}${ib('plus', '拉近')}${ib('minus', '拉远')}${sep}
+   <button type="button" data-do="traffic" title="交通管理 · J" aria-keyshortcuts="J">${icon('traffic')}交通</button>${ib('hide', '隐藏界面 · H')}</div>
+   <canvas id="driveMap" width="360" height="338" aria-label="车头朝上 · 蓝色 P 为最近停车场入口" hidden></canvas>
    <div id="guide"></div><div id="streetbar" class="glass"></div>
    <nav id="dock" class="glass">${(Object.entries(toolNames) as [Tool, string][]).map(([v, s]) => btn(v, s, v)).join('')}${btn('grow', '规划', 'grow')}${sep}${btn('explore', '漫游', 'walk')}${btn('tour', '巡游', 'tour')}${btn('catalog', '建筑', 'catalog')}${btn('board', '看板', 'chart')}</nav>
    <div id="cityBoard" hidden></div><div id="waterControls" hidden></div>
    <dialog id="atlas" aria-labelledby="atlasTitle"></dialog><div id="fixedTitle" class="glass" hidden></div>
    <div id="shelf" class="window"></div><div id="toolbar" class="glass"></div>
+   <section id="planEditor" class="glass editPanel" aria-label="潮汐新城筑路" hidden></section>
+   <section id="trafficEditor" class="glass editPanel" aria-label="交通管理" hidden></section>
    <div id="details" class="window"></div><div id="panel" class="window"></div>
    <section id="cutPanel" aria-label="室内剖视" hidden></section>
    <div id="follow"></div><div id="mark" hidden></div><div id="notice"></div>
@@ -282,7 +312,23 @@ export class Interface {
         this.panel = ''
         navigate(g, key, (k) => this.action(k))
       },
+      false,
+      () => {
+        const saved = g.save()
+        this.refresh()
+        return saved
+      },
     )
+    this.board.expandCity = build => g.expandCity(build)
+    this.board.visitDistrict = stage => {
+      this.panel = ''
+      g.mode('browse')
+      g.visitDistrict(stage)
+    }
+    this.board.commitCivic = (lots) => {
+      g.mode('browse')
+      g.commit(lots)
+    }
     this.catalog = new Catalog(by('atlas') as HTMLDialogElement, (record) => {
       this.panel = ''
       if (record.lot) {
@@ -349,16 +395,23 @@ export class Interface {
    <div class="row">${['清晨', '正午', '黄昏', '夜景'].map((s, i) => btn('hour-' + [399, 750, 1064, 1215][i], s, '', 'ghost')).join('')}</div>
    <h4>天气　${btn('autoWeather', w.supply.state.random ? '随机天气 · 已开启' : '开启随机天气', 'cloud', w.supply.state.random ? 'active' : 'ghost')}</h4><p id="wxHint"></p>${tabs(weatherNames, w.weather, 'weather')}
    <h4>城市速度</h4>${tabs(['暂停', '1×', '2×', '4×'], [0, 1, 2, 4].indexOf(w.speed), 'rate')}
-   <p>锁定时刻后，市民和交通仍会继续活动。</p>`
+   <p>锁定时刻后，市民和交通仍会继续活动。</p>` +
+        lifeMode(w.stable)
     } else if (this.panel === 'explore') {
       const coffee = w.lots.some(isCoffee)
       const books = w.lots.some((l) => l.kind === 'library')
       html =
         header('漫游晴屿湾') +
-        '<div class="row">' +
+        '<div class="lineMenu"><b>湾岸自驾</b><span>' + Math.floor(w.coupe.distance) + ' m · 泊车 ' + w.coupe.parks + ' 次</span><div class="row">' +
+        btn('coupe', w.coupe.owned ? '回到我的车' : '自由驾驶 · N', 'car', 'cta') +
+        btn('paint', '换色 · '+['赤橙','薄荷','明黄','海蓝','莓紫'][finishes.indexOf(w.coupe.color)], '', 'ghost') +
+        '</div><small>选择停车场调车 · P 自动出入库</small><div class="row">' +
+        garages.map((g,i) => btn('coupe-'+i,g.name,'','ghost')).join('')+'</div></div>' +
+        '<div class="row lifeEntry">' +
         btn('board-7', '南湾乐园与近海', 'pin', 'cta') +
         btn('board-5', '澄光机器人', 'layers', 'ghost') +
         btn('board-10', '生活手记与小狗', 'heart', 'ghost') +
+        btn('life', '家庭人生', 'family', 'ghost') +
         '</div>' +
         '<div class="row gap">' +
         btn('goto-site0', '自动化工厂', '', 'ghost') +
@@ -415,6 +468,10 @@ export class Interface {
           .join('') +
         '</div>' +
         '<div class="row gap">' +
+        btn('board-13','公共服务 · 集章 '+w.coupe.stamps.length+'/4','','ghost') +
+        civicKinds.map((k, i) => w.lots.some((l) => l.kind === k && room(l))
+          ? btn('inside-' + k, ['医院', '消防站', '警局', '学校'][i], '', 'ghost') : '').join('') +
+        '</div><div class="row gap">' +
         btn('journey', w.trip.owner ? '继续跟随旅客' : '空港之旅', 'train', 'ghost') +
         btn('hall', '候机大厅', '', 'ghost') +
         '</div>' +
@@ -476,6 +533,11 @@ export class Interface {
         btn('overpass-0', '步行过中环', 'walk', 'ghost') +
         btn('overpass-1', '青岚南接线', 'walk', 'ghost') +
         btn('overpass-2', '北桥快速路', 'walk', 'ghost') +
+        '</div><div class="row gap">' +
+        btn('planTraffic', '交通管理', 'traffic', 'ghost') +
+        (w.mobility.bridges.length || w.mobility.rapid.length
+          ? btn('trafficWalk', '走上新区天桥', 'walk', 'cta')
+          : '') +
         '</div><p>快速路禁止横穿。靠近直梯，面朝想去的方向按 E 过街。</p>' +
         '<h4>北湾新区</h4><div class="row">' +
         btn('view-6', '青岚立交', 'layers', 'ghost') +
@@ -490,9 +552,13 @@ export class Interface {
       html =
         header('街区规划') +
         '<div class="bet"><b>自然生长</b>' +
-        btn('growth', w.growth ? '已开启' : '已暂停', '', w.growth ? 'active' : 'ghost') +
+        (w.stable
+          ? '<button data-do="growth" disabled>已暂停</button>'
+          : btn('growth', w.growth ? '已开启' : '已暂停', '', w.growth ? 'active' : 'ghost')) +
         '</div>' +
-        '<p>选好用途，点击一块空地。工地会逐步建成，等居民或商户迁入后，发展条件好的楼房会加盖新楼层。</p>' +
+        (w.stable
+          ? '<p>稳定生活期间可以划地。请在偏好设置中切回持续演进，再按原设置施工。</p>'
+          : '<p>选好用途，点击一块空地。工地会逐步建成，等居民或商户迁入后，发展条件好的楼房会加盖新楼层。</p>') +
         '<div class="zones">' +
         (Object.keys(zoning) as Zone[])
           .map(
@@ -523,6 +589,7 @@ export class Interface {
     } else if (this.panel === 'gear') {
       html =
         header('偏好设置') +
+        lifeMode(w.stable) +
         '<h4>画质</h4>' +
         tabs(['流畅', '均衡', '精致'], d.level, 'level') +
         '<h4>镜头与声音</h4><div class="row">' +
@@ -549,6 +616,14 @@ export class Interface {
           ['旋转与俯仰', '按住右键拖动'],
           ['缩放', '滚轮'],
           ['旋转建筑', 'R'],
+          ['筑路 / 取消起点', 'L / Esc'],
+          ['交通管理 / 切换工具', 'J / 1–5'],
+          ['自由驾驶 / 泊车 / 切换视角', 'N / P / V'],
+          ['转向 / 倒车 / 急停 / 下车','AD / S / Shift / F'],
+          ['家庭人生', 'K'],
+          ['城市经济', 'Y'],
+          ['公共服务', 'U'],
+          ['城市演化', 'O'],
           ['建筑总览', 'G'],
           ['撤销 / 重做', 'Ctrl + Z / Y'],
           ['隐藏 / 显示界面', 'H'],
@@ -588,7 +663,7 @@ export class Interface {
     } else if (this.panel === 'census') {
       html =
         header('居民名册') +
-        '<input id="tenantSearch" type="search" placeholder="姓名、职业、住址、工作地或北河线" aria-label="查找居民" autocomplete="off"><div id="censusList"></div>'
+        '<input id="tenantSearch" type="search" placeholder="姓名、职业、住址、学校或工作地" aria-label="查找居民" autocomplete="off"><div id="censusList"></div>'
     } else if (this.panel === 'data') {
       html =
         header('城市运行') +
@@ -601,7 +676,9 @@ export class Interface {
         ]
           .map(([i, j]) => '<div>' + i + '<b>' + j + '</b></div>')
           .join('')}</div>
-    <div class="row">${btn('catalog', '建筑总览', 'catalog', 'ghost')}${btn('census', '居民名册', 'people', 'ghost')}</div>
+    <div class="row lifeEntry">${btn('catalog', '建筑总览', 'catalog', 'ghost')}${btn('census', '居民名册', 'people', 'ghost')}${btn('life', '家庭人生', 'family', 'ghost')}</div>
+    <div class="row gap">${btn('board-14', '城市演化 · 扩建与世代 · O', 'grow', 'ghost')}</div>
+    <div class="row gap">${btn('economy', '城市经济 · Y', 'chart', 'ghost')}${btn('board-13', '公共服务 · U', 'heart', 'ghost')}</div>
     <h4 class="bet">中环通勤 <b id="cbdJobs"></b></h4>
     <div class="jobs"><div>北郊通勤<b id="workers"></b></div><div>乘车中<b id="ontrain"></b></div><div>已到岗<b id="working"></b></div></div>
     <div class="row gap">${btn('commute', '跟随通勤者', 'people', 'ghost')}${btn('train-3', '跟随北河线', 'train', 'ghost')}</div>
@@ -707,12 +784,12 @@ export class Interface {
 
       let ps: (string | number)[][] = res
         ? [
-            ['年龄与职业', a.age + ' 岁 · ' + a.job],
+            ['年龄与身份', '<span id="residentRole"></span>'],
             ['爱好', a.hobby],
             ['住所', '<button class="placeLink" data-do="visitHome" id="lives" title="定位住宅"></button>'],
             [
-              '工作地',
-              '<button class="placeLink" data-do="visitWork" id="works" title="定位工作地"></button>',
+              '<span id="residentPlace"></span>',
+              '<button class="placeLink" data-do="visitWork" id="works"></button>',
             ],
           ]
         : []
@@ -730,7 +807,9 @@ export class Interface {
         (o.type === 'car' ? '<div id="vehicleDetails"></div>' : res ? '<div id="rideLinks"></div>' : '') +
         (res ? '<h4>最近行踪</h4><div id="diary"></div><p id="forth"></p>' : '') +
         (o.type === 'car'
-          ? (o as Car).delivery
+          ? (o as Car).response
+            ? '<div class="row gap">' + btn('board-13', '查看出勤与现场', 'heart', 'ghost') + '</div>'
+            : (o as Car).delivery
             ? '<div class="row gap">' + btn('board-8', '排班与鲜食批次', '', 'ghost') + '</div>'
             : (o as Car).ev
               ? '<div class="row gap">' +
@@ -803,10 +882,17 @@ export class Interface {
     g.canvas.dataset.view = mode
     g.canvas.classList.toggle('onfoot', !!person)
     by('ui').classList.toggle('first', !!person)
+    by('driveMap').hidden = !w.coupe.active
     const sbar = by('streetbar')
+    sbar.classList.toggle('coupeBar',w.coupe.active)
     if (person) {
       const car = person.car
-      sbar.innerHTML = person.hall
+      sbar.innerHTML = w.coupe.active
+        ? '<div class="speed"><b id="km"></b> km/h</div><div class="directions"><b id="turns"></b><small id="driveHelp"></small></div>' +
+          btn('parkCar', '泊车 · P', '', 'cta') +
+          btn('perspective', w.coupe.cockpit ? '跟车 · V' : '车内 · V', '', 'ghost') +
+          btn('stepOut', '下车 · F') + ib('exitView', '返回全景 · Esc', 'close')
+        : person.hall
         ? '<div class="directions"><b>湾区空港 · A3 候机厅</b><small>WASD 行走 · 拖动环顾</small></div>' +
           btn('exitView', '返回全景 · Esc')
         : car
@@ -890,7 +976,7 @@ export class Interface {
             ? '点击空地连续建造'
             : '选择建筑后点击空地'
     bar.innerHTML =
-      g.tool !== 'browse'
+      g.tool !== 'browse' && !roadEditor(g.tool)
         ? ib('undo', '撤销 · Ctrl+Z') +
           ib('redo', '重做 · Ctrl+Y') +
           sep +
@@ -907,14 +993,31 @@ export class Interface {
             : '') +
           ib('browse', '结束编辑 · Esc', 'close')
         : ''
+    by('ui').classList.toggle('planMode', roadEditor(g.tool))
+    refreshPlanning(g)
+    refreshTraffic(g)
     if (g.tool !== 'browse') {
       act('undo').disabled = !g.prev.length
       act('redo').disabled = !g.next.length
     }
     const ride = d.activity?.mode
     const pad = by('waterControls')
-    pad.hidden = !ride || !marine(ride)
-    if (!pad.hidden) {
+    const foot = !!person && !person.car && !person.guide && !!window.matchMedia?.('(any-pointer: coarse)').matches
+    pad.hidden = !foot && (!ride || !marine(ride))
+    pad.classList.toggle('roadPad',foot)
+    if (foot) {
+      pad.innerHTML = ['KeyA','KeyD','KeyS','KeyW',...(w.coupe.active?['ShiftLeft']:[])]
+        .map((key,i)=>'<button data-key="'+key+'">'+['左','右','退','进','刹'][i]+'</button>').join('')
+      for (const button of pad.querySelectorAll<HTMLButtonElement>('[data-key]')) {
+        const key = button.dataset.key!
+        button.onpointerdown = (event) => {
+          event.preventDefault()
+          button.setPointerCapture(event.pointerId)
+          d.keys.add(key)
+        }
+        button.onlostpointercapture = button.onpointercancel = button.onpointerup = () => d.keys.delete(key)
+      }
+    } else if (!pad.hidden) {
       pad.innerHTML =
         ['A', 'W', 'S', 'D']
           .map((s, i) => '<button data-paddle="' + s + '">' + ['←', '↑', '↓', '→'][i] + '</button>')
@@ -996,7 +1099,15 @@ export class Interface {
     if (t - this.lastTick < 200 && !force) return
     this.lastTick = t
     this.catalog.tick(w.lots, w.revision)
+    if (g.tool === 'plan') tickPlanning(g)
+    if (g.tool === 'traffic') tickTraffic(g)
     this.board.tick(t)
+    if (w.services.state.next <= this.lastAlert) this.lastAlert = 0
+    const alert = w.services.state.calls.find((a) => !a.exercise && a.no > this.lastAlert)
+    if (alert && !this.board.open) {
+      this.lastAlert = alert.no
+      this.note(reports[alert.kind] + ' · 按 U 查看出勤与现场', 4800)
+    }
     const put = (id: string, v: string) => {
       const el = by(id)
       if (el && el.textContent !== v) el.textContent = v
@@ -1057,13 +1168,13 @@ export class Interface {
       )
       if (o.growth && by('projectInfo')) {
         const h = o.growth,
-          score = potential(o, w.lots, w.cars)
+          score = potential(o, w.lots, w.cars, w.network.edges)
         const label = h.zone === 'home' ? '入住' : '入驻'
         const text =
           '<div class="bet"><b>' +
           status(o) +
           '</b><span>' +
-          (w.growth ? '等级 ' + h.level + ' / 3' : '已暂停') +
+          (w.growing ? '等级 ' + h.level + ' / 3' : '已暂停') +
           '</span></div><div class="meter"><i style="width:' +
           Math.round(100 * (built(o) ? h.fill : h.progress)) +
           '%"></i></div><div class="sub">' +
@@ -1100,7 +1211,18 @@ export class Interface {
     }
     if (c.street) {
       const v = c.street
-      if (v.car) {
+      if (w.coupe.active) {
+        const car = w.coupe
+        driveMap(by('driveMap') as HTMLCanvasElement,w)
+        put('km', String(Math.round(Math.abs(car.speed)*3.6)))
+        const m = car.assist
+        const status = m ? (m.phase==='exit'||m.phase==='back'?'自动出库':'自动入库') :
+          car.bay>=0 ? '已停好 · P 出库' : car.speed<0 ? '倒车' : '自由驾驶'
+        put('turns', car.message || status + ' · ' + car.road)
+        put('driveHelp', m ? 'P 取消辅助' : 'W 加速 · S 减速倒车 · AD 转向 · Shift 急停')
+        act('parkCar').textContent = (m||car.queued?'取消':car.bay>=0?'出库':'泊车')+' · P'
+        act('stepOut').hidden = car.bay<0
+      } else if (v.car) {
         put('km', String(Math.round(v.car.speed * 7.2)))
         put('turns', v.roadName)
         put('driveHelp', (v.car.speed < 0.2 ? v.car.action + ' · ' : '') + 'W 加速 · S 刹车 · Q 巡航')
@@ -1138,6 +1260,7 @@ export class Interface {
         const drive = by('streetbar').querySelector<HTMLButtonElement>('[data-do=drive]')
         if (drive) {
           drive.hidden = !!v.guide
+          if (w.coupe.owned && dist(w.coupe,v)<10) drive.textContent='回到我的车 · F'
         }
         act('enter').hidden = !v.nearby && !v.stationDoor && !v.bridgeDoor && !onPlatform
         if (onPlatform) act('enter').textContent = '扶梯出站 · E'
@@ -1246,15 +1369,25 @@ export class Interface {
         const own = w.drivers.owners.get(a.id)
         const ride = a.cab ?? (a === w.trip.owner ? w.trip.car : undefined)
         const links =
+          lifeCard(w, a) +
           socialCard(w, a) +
           (ride ? btn('goto-c' + ride.id, '定位 · ' + ride.name, 'car', 'ghost') : '') +
           (own && own !== ride ? btn('goto-c' + own.id, '家庭车 · ' + own.name, 'car', 'ghost') : '')
         const box = by('rideLinks')
         if (box && box.dataset.html !== links) box.innerHTML = box.dataset.html = links
         put('lives', this.address(a))
+        put('residentRole', a.age + ' 岁 · ' + a.job)
+        put('residentPlace', student(a) ? '学习地点' : '工作地')
+        const link = by('works') as HTMLButtonElement
+        if (link) {
+          link.disabled = student(a) && !schoolOf(a)
+          link.title = student(a) ? '定位学校' : '定位工作地'
+        }
         put(
           'works',
-          a.farm !== undefined
+          student(a)
+            ? schoolName(a)
+            : a.farm !== undefined
             ? '禾风岛 · 海风农场'
             : remoteWork(a)
               ? '居家办公'
@@ -1346,7 +1479,9 @@ export class Interface {
     else if (g.camera.activity || g.camera.tour || g.camera.airwatch || g.camera.following) {
       g.camera.stop()
       g.selected = null
-    } else if (g.moving) g.mode('move')
+    } else if (g.tool === 'plan' && g.plan.start) g.setPlanTool(g.plan.tool)
+    else if (g.tool === 'traffic' && g.traffic.start) g.setTrafficTool(g.traffic.tool)
+    else if (g.moving) g.mode('move')
     else if (g.zone) {
       g.zone = null
       g.mode('browse')
@@ -1375,9 +1510,9 @@ export class Interface {
       else c.street?.facePet(x === 'ball' ? { ...play, back: 2.48 } : play)
       return
     }
-    if (a === 'journal') {
-      this.board.resident = i
-      this.action('board-10')
+    if (a === 'journal' || a === 'life' || a === 'economy') {
+      this.board.resident = Number.isInteger(i) ? i : o && !isLot(o) && o.type === 'person' ? o.id : undefined
+      this.action(a === 'economy' ? 'board-12' : a === 'life' ? 'board-11' : 'board-10')
       return
     }
     if (a === 'board') {
@@ -1492,7 +1627,8 @@ export class Interface {
     }
     if (a in toolNames) {
       this.panel = ''
-      g.mode(a as Tool)
+      if (a === 'plan') g.beginPlan()
+      else g.mode(a as Tool)
       return
     }
     if (['gear', 'time', 'files', 'data', 'grow', 'explore'].includes(a)) {
@@ -1503,11 +1639,46 @@ export class Interface {
       return
     }
     switch (a) {
+      case 'traffic':
+      case 'planTraffic':
+        this.panel = ''
+        g.beginTraffic()
+        return
+      case 'trafficPlan':
+        g.beginPlan()
+        return
+      case 'trafficWalk':
+        this.panel = ''
+        walkNewBridge(g)
+        break
+      case 'trafficTool':
+      case 'trafficTiming':
+      case 'trafficFocus':
+      case 'trafficExample':
+        trafficAction(g, a, x)
+        return
+      case 'planTool': {
+        const tool = planTools.find((k) => k === x)
+        if (g.tool === 'plan' && tool && !act(cmd).disabled) g.setPlanTool(tool)
+        return
+      }
+      case 'planExample':
+        if (g.tool === 'plan') g.planExample()
+        return
+      case 'planCancel':
+      case 'trafficCancel':
+        this.escape()
+        return
+      case 'planDone':
+      case 'trafficDone':
+        g.mode('browse')
+        return
       case 'visitHome':
       case 'visitWork': {
         if (!o || isLot(o) || o.type !== 'person') break
         const resident = o as Person
-        const place = a === 'visitHome' || remoteWork(resident) ? resident.home : resident.work
+        const place = a === 'visitHome' ? resident.home
+          : student(resident) ? schoolOf(resident) : remoteWork(resident) ? resident.home : resident.work
         if (!place) break
         if (resident.farm === undefined) {
           g.follow(place)
@@ -1562,7 +1733,7 @@ export class Interface {
         if (g.tool !== 'browse' || c.street) g.mode('browse')
         c.keys.clear()
         this.refresh()
-        this.catalog.show(w.lots, w.revision, o && isLot(o) ? o : undefined)
+        this.catalog.show(w.lots, w.revision, o && isLot(o) ? o : undefined, w.roads, w.mobility, w.era?.stage ?? 0)
         return
       }
       case 'unpin':
@@ -1585,7 +1756,16 @@ export class Interface {
         g.follow(lots[this.streetHint])
         return
       }
+      case 'lifeMode': {
+        const focused = document.activeElement === act(a)
+        w.stable = !w.stable
+        if (!g.save()) this.note('模式已切换，无法保存到本机，请导出城市存档', 4500)
+        this.refresh()
+        if (focused) act(a)?.focus({ preventScroll: true })
+        return
+      }
       case 'growth':
+        if (w.stable) return
         w.growth = !w.growth
         g.save()
         break
@@ -1598,7 +1778,8 @@ export class Interface {
         g.turn = 0
         this.refresh()
         if (w.lots.length > 45 || isSite(x)) g.findPad()
-        if (!w.growth) this.note('自然生长已暂停，可在规划中开启')
+        if (w.stable) this.note('稳定生活期间暂停施工，可在偏好设置切回持续演进')
+        else if (!w.growth) this.note('自然生长已暂停，可在规划中开启')
         return
       }
       case 'district': {
@@ -1697,12 +1878,41 @@ export class Interface {
         c.explore(w).walk(point)
         break
       }
+      case 'paint':
+        w.coupe.color = finishes[(finishes.indexOf(w.coupe.color)+1)%finishes.length]
+        break
+      case 'coupe': {
+        const car = w.coupe
+        if (x !== undefined ? !car.garage(w,i) : !car.owned && !garages.some((_,j)=>car.garage(w,j))) {
+          this.note('车位已满，请换一处停车场')
+          break
+        }
+        this.panel=''
+        g.mode('browse')
+        c.explore(w).pilot()
+        w.speed=1
+        this.note(car.bay>=0?'P 自动出库 · F 下车步行':'WASD 驾驶 · V 切换视角')
+        break
+      }
+      case 'perspective':
+        if (c.street && w.coupe.active) {
+          w.coupe.cockpit = !w.coupe.cockpit
+          c.street.pitch = w.coupe.cockpit ? .07 : .34
+        }
+        break
+      case 'parkCar':
+        if (w.coupe.active) this.note(w.coupe.park(w))
+        break
       case 'ride':
       case 'drive': {
         if (c.street?.guide) {
           if (c.street.guide.gate && !c.street.guide.route.length)
             c.street.rideStation(c.street.guide.gate, true, true)
           break
+        }
+        if (a==='drive' && c.street && w.coupe.owned && dist(w.coupe,c.street)<10) {
+          this.action('coupe')
+          return
         }
         const point = c.street || c.now
         const pool = w.cars.filter(
@@ -1720,6 +1930,11 @@ export class Interface {
             : list.reduce((a, b) => (dist(a, origin) < dist(b, origin) ? a : b))
         this.panel = ''
         g.mode('browse')
+        if (vehicle.response) {
+          this.note('应急车辆由救援人员驾驶，可跟车查看')
+          g.follow(vehicle)
+          return
+        }
         if (vehicle.delivery) {
           this.note('冷链班车执行自动排班，可跟看配送')
           g.follow(vehicle)
@@ -1754,7 +1969,10 @@ export class Interface {
         w.cruise = !w.cruise
         break
       case 'stepOut':
-        if (c.street?.car) c.street.walk({ ...c.street })
+        if (w.coupe.active) {
+          c.keys.clear()
+          if (!c.street?.dismount()) this.note('请先在停车场泊车')
+        } else if (c.street?.car) c.street.walk({ ...c.street })
         break
       case 'liftExit':
       case 'enter':
@@ -1887,6 +2105,7 @@ export class Interface {
       }
       case 'exitView':
         if (c.street) {
+          if (w.coupe.active && w.coupe.bay<0) this.note('15 秒后自动移车入库 · 按 N 继续驾驶')
           c.stop()
           Object.assign(c.goal, { pitch: 0.776, d: 67, y: 3 })
         } else if (c.seat) c.reset()
@@ -1896,7 +2115,16 @@ export class Interface {
       case 'stopFollow':
         c.stop()
         break
+      case 'planFocus':
       case 'home':
+        if (g.tool === 'traffic') {
+          g.traffic.focus(g, g.traffic.tool === 'heat' || g.traffic.tool === 'signal' ? 'city' : 'district')
+          return
+        }
+        if (g.tool === 'plan') {
+          g.beginPlan()
+          return
+        }
         this.fixedName = ''
         c.reset()
         g.selected = null
@@ -2020,16 +2248,24 @@ export class Interface {
         break
       case 'trace': {
         this.panel = ''
-        const arr = x === 'car' ? w.cars : x === 'person' ? w.people : w.trains
+        // A resident riding in a car or already inside may still have a speed.
+        // Random follow should offer the street portrait when a walker is available.
+        const arr = x === 'car' ? w.cars : x === 'person' ? w.people.filter(p=>!p.hidden && !p.cab) : w.trains
         const list = arr
           .filter((v) => v.speed > 0.25 || v.type === 'train')
           .sort((a, b) => Math.hypot(a.x - c.now.x, a.z - c.now.z) - Math.hypot(b.x - c.now.x, b.z - c.now.z))
-        g.follow(list[0] || arr[0])
+        const target = list[0] ?? arr[0] ?? w.people[0]
+        if (target) g.follow(target)
+        else this.note('暂无可跟随的居民')
         return
       }
       case 'train':
       case 'person':
         this.panel = ''
+        if (a === 'person' && w.life.exits.has(i)) {
+          this.action('life-' + i)
+          return
+        }
         if (a === 'person' && !w.profiles[i]?.home) {
           this.note('这位居民正在等待新住所')
           break
@@ -2088,7 +2324,7 @@ export class Interface {
         break
       case 'export':
         download(
-          new Blob([JSON.stringify(g.state())], { type: 'application/json' }),
+          new Blob([encode(g.state())], { type: 'application/json' }),
           'Carrick-Utopia-晴屿湾-V' + metadata.version + '.json',
         )
         break
@@ -2147,11 +2383,12 @@ export class Interface {
         by('fixedTitle').hidden = true
       }
       el.setPointerCapture(e.pointerId)
-      if (g.section) {
+      if (g.section || roadEditor(g.tool)) {
         fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
         if (fingers.size > 1) {
           pinch = gap()
           moved = true
+          g.lastX = -1
           return
         }
       }
@@ -2169,15 +2406,22 @@ export class Interface {
     el.onpointermove = (e) => {
       const x = e.clientX,
         y = e.clientY
+      if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x, y })
+      if (fingers.size > 1) {
+        const current = gap()
+        if (current > 2 && pinch > 2) {
+          const zoom = -Math.log(current / pinch)
+          if (g.section) g.section.magnify(zoom / 0.00165)
+          else if (roadEditor(g.tool)) {
+            const [a, b] = [...fingers.values()]
+            c.zoom(zoom / 0.00134, (a.x + b.x) / 2, (a.y + b.y) / 2)
+          }
+        }
+        pinch = current
+        return
+      }
       if (g.section) {
         const v = g.section
-        if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x, y })
-        if (fingers.size > 1) {
-          const current = gap()
-          if (current > 2 && pinch > 2) v.magnify(-Math.log(current / pinch) / 0.00165)
-          pinch = current
-          return
-        }
         if (down) {
           if (Math.hypot(x - dx, y - dy) > 4) moved = true
           if (moved && !right) v.pan((x - lastX) / innerWidth, (y - lastY) / innerHeight)
@@ -2205,6 +2449,10 @@ export class Interface {
     }
     el.onpointerup = (e) => {
       fingers.delete(e.pointerId)
+      if (roadEditor(g.tool) && fingers.size) {
+        down = false
+        return
+      }
       if (g.section && down) {
         if (fingers.size) {
           moved = true
@@ -2222,9 +2470,10 @@ export class Interface {
       }
       if (!down) return
       down = false
+      if (roadEditor(g.tool) && (e.button === 1 || Math.hypot(e.clientX - dx, e.clientY - dy) > 4)) return
       if (!moved) {
         if (right) {
-          if (g.kind || g.moving) this.escape()
+          if (g.kind || g.moving || roadEditor(g.tool)) this.escape()
         } else if (!this.hidden && !c.street) g.click(e.clientX, e.clientY)
       }
     }
@@ -2251,7 +2500,19 @@ export class Interface {
       { passive: false },
     )
     addEventListener('keydown', (e) => {
+      const field = e.target as HTMLElement | null
+      if (field?.dataset?.do === 'lifeMode' && e.code === 'Space') return
+      const editing = field && (field.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(field.tagName))
+      if ((e.code === 'KeyY' || e.code === 'KeyU' || e.code === 'KeyO') && (editing || e.isComposing)) return
       if (this.board.open) {
+        if ((e.code === 'KeyK' || e.code === 'KeyY' || e.code === 'KeyU' || e.code === 'KeyO') && !e.ctrlKey && !e.metaKey && !e.altKey &&
+            !e.repeat && !e.isComposing && !editing) {
+          e.preventDefault()
+          const tab = e.code === 'KeyO' ? 14 : e.code === 'KeyU' ? 13 : e.code === 'KeyY' ? 12 : 11
+          if (this.board.tab === tab) this.board.close()
+          else this.board.show(tab)
+          return
+        }
         if (
           e.code === 'Escape' ||
           (e.code === 'KeyM' && (e.target as Element)?.tagName !== 'INPUT' && !e.repeat)
@@ -2275,6 +2536,10 @@ export class Interface {
         return
       }
       if (e.code === 'Escape') {
+        if (roadEditor(g.tool)) {
+          down = false
+          if (e.repeat) return
+        }
         this.escape()
         return
       }
@@ -2341,6 +2606,13 @@ export class Interface {
       }
       if (c.street && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const v = c.street
+        if (g.world.coupe.active && ['KeyP','KeyV','KeyF','KeyE','ArrowDown'].includes(e.code)) {
+          e.preventDefault()
+          if (e.repeat) return
+          if (e.code === 'ArrowDown') c.keys.add(e.code)
+          else this.action(e.code === 'KeyP' ? 'parkCar' : e.code==='KeyV'?'perspective':'stepOut')
+          return
+        }
         if (!['KeyH', 'KeyP', 'Space', 'Home'].includes(e.code)) {
           if (e.repeat) return
           if (v.hall && ['KeyE', 'KeyF'].includes(e.code)) return
@@ -2396,6 +2668,15 @@ export class Interface {
         return
       }
       if (e.altKey || e.repeat) return
+      if (roadEditor(g.tool) && e.code.startsWith('Digit')) {
+        const tool = (g.tool === 'plan' ? planTools : trafficTools)[Number(e.code.slice(5)) - 1]
+        if (tool) {
+          e.preventDefault()
+          down = false
+          this.action(g.tool + 'Tool-' + tool)
+        }
+        return
+      }
       const map: Record<string, string> = {
         KeyH: 'hide',
         KeyP: 'photo',
@@ -2404,7 +2685,14 @@ export class Interface {
         Home: 'home',
         KeyT: 'tour',
         KeyM: 'board',
+        KeyK: 'life',
+        KeyY: 'economy',
+        KeyU: 'board-13',
+        KeyO: 'board-14',
+        KeyN: 'coupe',
         KeyB: 'build',
+        KeyL: 'plan',
+        KeyJ: 'traffic',
         KeyG: 'catalog',
       }
       if (map[e.code]) {

@@ -1,13 +1,18 @@
 // Original external cosmetic meshes for the Carrick hand rig. All geometry
 // is in the artist's arbitrary local space. No cutaways or internal parts.
+import {execFileSync} from 'node:child_process'
+import {fileURLToPath} from 'node:url'
 import {Sculpt,TAU,cos,sin} from './mesh.mjs'
 const metal=0x3a4249,dark=0x1c252e,black=0x12191f,lip=0x778188,pale=0xabb8be,
  brass=0xcd9b5e,clay=0x9b805d,honey=0xf2ba48,green=0x626744,mid=0x51595c
-const keys=['micro','holo','reflex','enclosed','compact','prism','precision','variable','can','pbs','shortCan','brake','comp','flash','grip','pod','wrap','beam','miniBeam','extended','curve','drum','belt','loops','pouch','pull','pad','chargerCase','strip','enbloc','cartridge','link','case','vmx']
+const keys=['micro','holo','reflex','enclosed','compact','prism','precision','variable','can','pbs','shortCan','brake','comp','flash','grip','pod','wrap','beam','miniBeam','extended','curve','drum','belt','loops','pouch','pull','pad','chargerCase','strip','enbloc','cartridge','link','case','vmx','vertical','tape','greenBeam','ranger','cheek']
 export function accessories(){
- return keys.flatMap(key=>[build(key,1),build(key,2)])
+ // Only the offline bake uses build123d. Ship the existing two mesh levels.
+ const script=fileURLToPath(new URL('./vmx.py',import.meta.url))
+ const profiles=JSON.parse(execFileSync(process.env.BUILD123D_PYTHON||'python3',[script],{encoding:'utf8'}))
+ return keys.flatMap(key=>[build(key,1,profiles[0]),build(key,2,profiles[1])])
 }
-function build(key,l){
+function build(key,l,profiles){
  const g=new Sculpt('addon_'+key+'_'+l,l),fine=l===2,N=fine?28:14
  const sides=[-1,1],use=(c,m='blued')=>g.use(m,c,([x,y,z])=>[(z+.17*x)*.006,(y+x*.37)*.007])
  const box=(c,x,y,z,w,h,d,r=1,a=0,m)=>use(c,m).box(x,y,z,w,h,d,r,[a,0,0])
@@ -61,12 +66,16 @@ function build(key,l){
   // broad enough for their chamfers to read even on the field model.
   const frame=(c,xy,z,width,r)=>use(c).panel(2,z,width,xy,fine?r:0)
   const oxide=0x504336,ash=0x302d2a,steel=0x968265
-  frame(ash,[[-20,-2],[-27,3],[-27,10],[27,10],[27,3],[20,-2]],-1,59,1.3)
-  frame(0x262725,[[-24,4],[-29,8],[-27,15],[27,15],[29,8],[24,4]],5,51,1.1)
+  const palette={oxide,ash,black,slate:0x262725}
+  for(const [name,points,triangles] of profiles){
+   use(palette[name]).poly(points,triangles)
+   if(name==='oxide')use(oxide).poly(points.map(([x,y,z])=>[-x,y,z]),triangles.map(([a,b,c])=>[a,c,b]))
+  }
   for(const s of sides){
    const face=xy=>xy.map(([x,y])=>[x*s,y])
-   frame(oxide,face([[16,10],[21,10],[40.5,29.5],[40.5,56],[39,59],[37,58],[37,31]]),-16,8,.7)
-   panel(oxide,[[8,-26],[17,-26],[17,-4],[13,21],[8,25]],9,s*24,fine?1:0)
+   panel(oxide,[[8,-26],[15,-26],[17,-22],[17,-4],[13,21],[8,25]],9,s*24.5,fine?1:0)
+   disk(black,s*29,11,-18,4,2,0,fine?16:8)
+   disk(ash,s*30,11,-18,3,1,0,fine?14:6)
    if(fine){
     // Recess the glass into a black gasket. Leave one bright cut on
     // the inside of each jaw, away from the sight line.
@@ -74,23 +83,18 @@ function build(key,l){
     frame(steel,face([[22,13],[39,30],[39,57],[39.6,56],[39.6,29.6],[23,13]]),-11.85,.5,.1)
     panel(black,[[8,-8],[14,-8],[12,13],[8,18]],1,s*28.9,.4)
     for(let i=0;i<5;i++)box(ash,s*29.4,10.6,-5+i*3,1.1,4,1,0,.25)
-    disk(black,s*29,11,-18,4,2,0,16)
-    disk(ash,s*30,11,-18,3,1,0,14)
     disk(black,s*30.6,11,-18,1.7,.4,0,6)
    }
   }
-  frame(black,[[-23,11],[-20,17.6],[20,17.6],[23,11]],-1,44,.85)
-  frame(ash,[[-27,4],[-27,13],[27,13],[27,4],[24,2],[-24,2]],30,3,.7)
-  if(fine){
-   frame(black,[[-25,4],[-25,11],[25,11],[25,4]],31.4,1,.3)
-   box(steel,0,13,31,50,.55,1,0)
-   box(ash,0,17.6,13,38,1,4,.4)
-   for(let i=-4;i<=4;i++)box(i===0?steel:mid,i*2.5,9,32,.52,i===0?3:1,.5,0)
-   for(const s of sides){
-    for(let i=0;i<4;i++)box(black,s*24,15.1,6+i*3,5,1,1,.2)
-    for(let i=0;i<3;i++)box(ash,s*(17+i*2.2),7.4,32,.9,5,.8,0)
-   }
+  frame(black,[[-21,12],[-19,18.2],[19,18.2],[21,12]],-1,43,.85)
+  box(ash,0,18.3,13,37,1,4,fine?.4:0)
+  // Keep the broad highlights readable even on the compact model.
+  box(steel,0,14.2,31.6,35,.55,.8,0)
+  for(const s of sides){
+   for(let i=0;i<3;i++)box(black,s*(17+i*2.5),8.3,32,.92,5,.7,0)
+   if(fine)for(let i=0;i<4;i++)box(black,s*24,15.1,6+i*3,5,1,1,0)
   }
+  if(fine)for(let i=-4;i<=4;i++)box(i===0?steel:mid,i*2.5,8.2,32.9,.64,i===0?3:1.4,.5,0)
   // A pair of open feet keeps the tall SMG mounts from looking solid.
   g.joint('riser')
   for(const s of sides){
@@ -226,6 +230,21 @@ function build(key,l){
    wire(lip,[P(0,21),P(-65,17)],2,8)
    if(fine)for(let j=0;j<11;j++)disk(dark,...P(-9-j*3.7,20),4,2,1,8)
   }
+ }else if(key==='vertical'){
+  // A flared foregrip, ribs follow the taper instead of a flat painted band.
+  box(metal,0,-6,0,33,17,55,3)
+  wire(dark,[-10,-20,-31,-75,-84,-89].map(y=>[0,y,0]),[20,19,15,15,19,17],fine?22:9,'rubber')
+  for(const h of (fine?[28,34,40,46,52,58,64,70,76]:[28,54,76]))disk(metal,0,-h,0,16.6,2.4,1,fine?24:9,'rubber')
+  if(fine){
+   disk(lip,0,-89,0,11,1.4,1)
+   for(const s of sides)for(const z of [-16,16])bolt(s*17,-6,z)
+  }
+ }else if(key==='tape'){
+  for(let i=0;i<(fine?9:4);i++){
+   const y=34-i*(fine?9:22)
+   box(i%3?green:0x75765c,0,y,-y*.31,61,fine?12:26,55,5,-.2,'cloth')
+   if(fine)for(const s of sides)box(0x474733,30*s,y-5,-y*.31,1.9,1.8,44,1,-.2,'cloth')
+  }
  }else if(key==='wrap'){
   for(const s of sides){
    box(black,27*s,0,0,7,88,54,3,-.31,'rubber')
@@ -233,6 +252,17 @@ function build(key,l){
    bolt(s*31,-34,10)
   }
   for(const y of [-30,0,30])box(black,0,y,-25-y*.34,55,14,14,5,-.31,'rubber')
+ }else if(key==='greenBeam'){
+  box(dark,11,0,0,21,21,49,2)
+  box(0x555e59,0,0,0,35,33,64,6)
+  box(metal,0,12,2,39,10,59,3)
+  for(const s of sides){
+   disk(black,8*s,0,-32,8,12,2,fine?20:9)
+   disk(s>0?0x07d6b4:0x0c4f4d,8*s,0,-38.5,4,2,2,12,'edge')
+   if(fine){bolt(-19,0,19*s,3);disk(black,8*s,18,8,6,5,1)}
+  }
+  box(0x919483,-18,0,1,1,12,17,0)
+  g.joint('lit');disk(0x59ffd3,0,1,33,3.8,2,2,10,'edge')
  }else if(key==='beam'||key==='miniBeam'){
   const small=key==='miniBeam',c=small?metal:clay,L=small?54:94,R=small?13:19
   box(dark,small?0:16,small?14:0,0,small?24:17,small?14:23,L*.77,3)
@@ -246,7 +276,7 @@ function build(key,l){
   box(honey,-R-2,3,0,1,7,21,0)
   if(fine)for(let i=0;i<3;i++)box(pale,-R-2,-3-i*2,0,1,1,20-i*3,0)
   if(!small){cap(0,20,9,10,1);disk(dark,0,18,-18,8,3,1)}
-  g.joint('lit');disk(0x25e895,0,0,L*.5,3.1,2,2,12,'edge')
+  g.joint('lit');disk(small?0xff503e:0x73ff54,0,0,L*.5,3.1,2,2,12,'edge')
  }else if(key==='extended'||key==='curve'){
   const bend=key==='curve'
   box(dark,0,-25,0,43,64,62,4,0,'rubber')
@@ -326,6 +356,25 @@ function build(key,l){
  }else if(key==='pull'){
   box(metal,0,0,0,44,22,59,3)
   wire(dark,[[0,0,-20],[0,-19,-24],[0,-31,-15],[0,-32,15],[0,-19,24],[0,0,20]],6,10,'rubber')
+ }else if(key==='ranger'){
+  box(black,0,0,0,44,14,78,3,0,'rubber')
+  box(mid,0,-5,0,47,5,80,2)
+  for(const s of sides){
+   wire(0x525349,[[13*s,-5,-30],[12*s,-28,-16],[10*s,-30,16],[11*s,-5,30]],5,8,'rubber')
+   if(fine)bolt(s*23,-3,16,2)
+  }
+  box(0x666b59,0,-30,0,26,6,33,2,0,'rubber')
+ }else if(key==='cheek'){
+  box(0x333b39,0,0,0,53,26,114,9,0,'rubber')
+  box(0x4a514a,0,8,0,49,17,112,8,0,'rubber')
+  for(const s of sides){
+   box(metal,s*24,-13,0,8,34,102,3)
+   for(const z of [-34,34]){
+    if(fine)bolt(s*28,-23,z,3)
+    box(0x717662,24*s,-4,z,9,11,9,1)
+   }
+   if(fine)for(let j=-10;j<=10;j++)box(0x777969,s*25,6,j*4.4,1,1.2,2.4,.35)
+  }
  }else if(key==='pad'){
   box(black,0,0,0,62,122,29,9,0,'rubber')
   box(mid,0,0,-10,63,117,5,2)

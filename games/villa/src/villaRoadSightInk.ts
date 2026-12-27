@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { villaPowerScale } from './villaCollectionInstruments.js';
 import type { P2, P3 } from './villaVehicleSections.js';
 import type { villaRoadGear } from './villaRoadSight.js';
 
@@ -29,9 +30,12 @@ export function villaRoadGearInk(face:(x:number,y:number)=>P3,size:number) {
 
 /** Bond the lettering, black mask and selected segments to the real driver-facing planes in ONE call, including
  * the separate trip window on the truck. No canvas textures, billboarding, extra pass or depth override. The
- * ink buffers never move. Only the small index list changes, and only on a whole km/h, range or trip change. */
+ * ink never moves. The power scale updates only its own colours. The index selector changes
+ * only on a whole km/h, range or trip change. */
 export function villaRoadInkSheet(parent:THREE.Object3D, parts:Record<string,THREE.BufferGeometry>) {
   const g=new THREE.BufferGeometry(),pos:number[]=[],rgb:number[]=[];
+  const power=villaPowerScale(parent.name);
+  if(power)parts={...parts,power};
   const sources=Object.entries(parts).map(([key,part])=>{
     const offset=pos.length/3;pos.push(...part.getAttribute('position').array);rgb.push(...part.getAttribute('color').array);
     // Retain just the selector and its mutable draw range, not a second copy of the lettering in a hidden mesh.
@@ -39,6 +43,7 @@ export function villaRoadInkSheet(parent:THREE.Object3D, parts:Record<string,THR
     part.deleteAttribute('position');part.deleteAttribute('normal');part.deleteAttribute('color');part.dispose();return selector;
   });
   g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));g.computeVertexNormals();
+  if(power)(g.getAttribute('color') as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage);
   const ix=new THREE.BufferAttribute(new Uint16Array(pos.length/3),1).setUsage(THREE.DynamicDrawUsage);g.setIndex(ix);
   const material=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false});
   const mesh=new THREE.Mesh(g,material);mesh.name='bonded-driver-readouts';parent.add(mesh);
@@ -47,8 +52,8 @@ export function villaRoadInkSheet(parent:THREE.Object3D, parts:Record<string,THR
     for(let i=s.range.start;i<limit;i++)ix.array[n++]=s.offset+(s.indices?s.indices.getX(i):i);
     ranges[s.key].start=start;ranges[s.key].count=n-start;return n;
   };
-  const paper=sources.find(s=>s.key==='paper');
-  const fixed=paper?write(paper,0):0,changing=sources.filter(s=>s.key!=='paper');
+  const stable=(s:typeof sources[number])=>s.key==='paper'||s.key==='power';
+  const fixed=sources.filter(stable).reduce((n,s)=>write(s,n),0),changing=sources.filter(s=>!stable(s));
   const sync=()=>{let n=fixed;for(const s of changing)n=write(s,n);
     g.setDrawRange(0,n);ix.clearUpdateRanges();ix.addUpdateRange(fixed,n-fixed);ix.needsUpdate=true;};
   sync();return sync;

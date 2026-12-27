@@ -42,9 +42,36 @@ export function diary(p: Person, lots: Lot[]) {
     })
 }
 export const remoteWork = (p: Person) =>
-  p.work === p.home ||
-  (p.id % 4 === 0 && ['程序员', '建筑师', '摄影师', '编辑', '插画师', '音乐人'].includes(p.job))
-export function routine(p: Person, m: number, rain: boolean) {
+  p.age >= 18 && (p.work === p.home ||
+  (p.id % 4 === 0 && ['程序员', '建筑师', '摄影师', '编辑', '插画师', '音乐人'].includes(p.job)))
+export const studentRole = (age: number) =>
+  age < 3 ? '婴幼儿' : age < 6 ? '学龄前儿童' : age < 12 ? '小学生' : '中学生'
+function childhood(p: Person, m: number, day: number) {
+  const weekend = (day - 1) % 7 >= 5
+  const school = p.age >= 6 && !weekend && p.school !== p.skip ? p.school : undefined
+  const start = 480 + (p.id * 7) % 16
+  const finish = (p.age < 12 ? 900 : 960) + (p.id * 13) % 20
+  const away = !!school && m >= start && m < finish
+  const after = !!school && m >= finish
+  const stage: Stage = away ? 'shift' : after ? 'late' : 'home'
+  const reading = school?.kind === 'library'
+  const art = school?.kind === 'shell'
+  const at = away ? (reading ? '在馆自习' : art ? '观察展品 · 练习写生' : '上课中')
+    : m < 420 || m >= 1260 ? '在家休息'
+    : p.age < 6 ? '在家玩耍' : weekend ? '周末休息' : '在家学习'
+  return {
+    time: away ? start : after ? finish : 0,
+    stage,
+    place: away ? school : p.home,
+    previous: after ? school : p.home,
+    purpose: away ? (reading ? '去图书馆学习' : art ? '去艺术馆研学' : '步行上学') : '回家',
+    at,
+    next: away ? clock(finish) + ' · 放学回家'
+      : school && !after ? clock(start) + ' · ' + titleOf(school) + numberOf(school) : at,
+  }
+}
+export function routine(p: Person, m: number, rain: boolean, day = 1) {
+  if (p.age < 18) return childhood(p, m, day)
   const id = p.id
   const cafe = p.work && isCoffee(p.work)
   // Budget for the two levels at each end, plus one missed northbound connection.

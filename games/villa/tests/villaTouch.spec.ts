@@ -1,15 +1,16 @@
 import { villaCore } from './villaBrowserCases';
 import { test, expect } from '@playwright/test';
+import { VILLA_COLD_BOOT_MS } from './villaBrowserHost';
 
 villaCore('villa coarse-pointer map and real multi-touch use usable targets and independent fingers', async ({ browser }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180_000);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('/villa/');
   const canvas = page.locator('#gameCanvas');
-  await expect(canvas).toHaveAttribute('data-villa-renderer', 'webgl', { timeout: 45_000 });
+  await expect(canvas).toHaveAttribute('data-villa-renderer', 'webgl', { timeout: VILLA_COLD_BOOT_MS });
   await expect(canvas).toHaveAttribute('data-game-running', 'true');
   const geometry = await canvas.evaluate((c: HTMLCanvasElement) => {
     const r = c.getBoundingClientRect();

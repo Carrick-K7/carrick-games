@@ -32,6 +32,7 @@ import { createVillaPoolFinishMaps } from './villaWeatheredPool.js';
 import type {VillaFlightState} from './villaFlight.js';
 import {createVillaPrivatePlane} from './villaPrivatePlane.js';
 import {createVillaExecutiveJetModel} from './villaExecutiveJetModel.js';
+import {createGrandNight} from './villaGrandNight.js';
 import {createVillaGrandJetModel} from './villaGrandJetModel.js';
 import {VILLA_GRAND_JET_GEAR} from './villaGrandJetModelDatums.js';
 import {GRAND_JET_CONTACT, createVillaJetGroundContact} from './villaJetGroundContact.js';
@@ -45,6 +46,7 @@ import {createVillaGlassWalkway} from './villaGlassWalkway.js';
 import { addVillaRegionalGround, addVillaRollingDowns } from './villaRollingDowns.js';
 import { addVillaAirportApproach } from './villaAirportApproach.js';
 import { villaAirportRoadbedNear } from './villaAirportApproachLayout.js';
+import { buildGolfGrove } from './villaGolfGrove.js';
 import { createVillaSouth } from './villaSouthGround.js';
 import { addVillaValleyAirfield,createVillaApronService } from './villaValleyAirfield.js';
 import { VillaStaticView } from './villaStaticView.js';
@@ -82,11 +84,35 @@ import {
   type VillaCollider, type VillaMaterial, type VillaPosition,
 } from './villaWorld.js';
 
-export interface VillaView extends VillaPosition { yaw: number; pitch: number; roll?: number; eyeHeight?: number; fov?: number }
+import { type VillaCurtains, hangVillaCurtains } from './villaCurtains.js';
+import { createVillaDecorScene } from './villaDecorScene.js';
+import type { VillaDecor } from './villaDecor.js';
+import { type CarriedTea, buildCarriedTea } from './villaPocketTea.js';
+import { createVillaWeather } from './villaWeather.js';
+import { bindVillaHearthReflection } from './villaHearth.js';
+
+import { isVillaRoadVehicle, VILLA_ROAD_VEHICLES, type VillaRoadVehicle } from './villaFleet.js';
+import type { VillaRoadPanels } from './villaRoadPanels.js';
+import type { VillaCollection } from './villaCollection.js';
+import type { VillaSuspension } from './villaSuspension.js';
+import type { CircuitTrial, CircuitVehicle } from './villaCircuit.js';
+import type { VillaHoliday } from './villaHoliday.js';
+import { createBuggyModel } from './villaBuggyModel.js';
+import { createLeisureModel } from './villaLeisureModel.js';
+import { createGolfModel } from './villaGolfModel.js';
+import { createCircuitModel } from './villaCircuitModel.js';
+import { createVillaCollectionModel } from './villaCollectionModel.js';
+
+export interface VillaView extends VillaPosition { yaw: number; pitch: number; roll?: number; eyeHeight?: number; fov?: number; shiftX?:number; shiftY?:number }
 export type VillaSceneState = VillaFurnishingState & VillaActivityState & {
   elevator: VillaElevatorState; driving: VillaDrivingState; scooter: VillaScooterState; race: VillaRaceState;
   /** Optional only for old scene snapshots; each model supplies its own spawn. */
   pickup?: VillaPickupState; suv?: VillaSuvState;roadster?:VillaDrivingState;cabriolet?:VillaDrivingState;
+  holiday?:VillaHoliday;
+  decor?:VillaDecor;
+  roadPanels?:VillaRoadPanels; ride?:VillaSuspension; collection?:VillaCollection; trial?:CircuitTrial;
+  garageFocus?:CircuitVehicle|null; garageOffset?:number;
+  curtains?: VillaCurtains; carriedTea?: CarriedTea;
   home?: VillaHomeState; outdoor?: VillaOutdoorState; feeders?: VillaPetFeeders;
   flight?:VillaFlightState; jet?:VillaFlightState; jetVisit?:Pick<VillaJetVisit,'phase'|'door'>;
   grandJet?:VillaFlightState; grandJetVisit?:Pick<VillaGrandJetVisit,'phase'|'door'> & Partial<Pick<VillaGrandJetVisit,'suite'>>; badminton?:ReturnType<typeof createVillaBadminton>;
@@ -103,7 +129,9 @@ export function villaSceneInputKey(state: VillaSceneState): string {
   // obey the same bounded animation cadence as wardrobes and vehicles.
   const doors = `${!!state.bathDoors?.west},${!!state.bathDoors?.east}`;
   const grills = (state.grillLids ?? [false, false, false]).map(Number).join(',');
-  return `${state.grandJetVisit?.suite?.revision??0}/${state.jetVisit?.phase??'outside'}/${state.jet?.autopilot??false}/${state.jet?.phase??'parked'}/${state.grandJetVisit?.phase??'outside'}/${state.grandJet?.autopilot??false}/${state.grandJet?.phase??'parked'}/${state.flight?.autopilot??false}/${state.flight?.phase??'parked'}/${state.badminton?.phase??'idle'}/${state.teaRoom?.leaf??''}/${state.teaRoom?.phase??'idle'}/${state.evening}/${state.gaming}/${state.fireplace}/${state.carDoorOpen}/${!!state.pickupDoorOpen}/${!!state.suvDoorOpen}/${!!state.roadsterDoorOpen}/${!!state.cabrioletDoorOpen}/${state.seated}/${state.screenSource}/${state.displayLights}/${state.elevator.phase}/${state.elevator.target}/${state.snookerActive}/${!!state.faucetOn}/${state.pets?.feedSequence ?? 0}/${state.feeders?.ledgerRevision??0}/${state.teaUntil ?? 0}/${state.home?.revision ?? 0}/${state.tea?.phase ?? 'idle'}/${wardrobes}/${state.snooker.aimAssist !== false}/${state.aquariumOn !== false}/${camping}/${doors}/${grills}`;
+  const id=state.garageFocus;
+  const garage=id&&id!=='scooter'?[id,...Object.values(state.collection?.[id]??{}),...Object.values(state.roadPanels?.[id]??{}).map(Number)].join(','):id||'';
+  return `${state.holiday?.serial??0}/${garage}/${state.trial?.phase??''}/${state.grandJetVisit?.suite?.revision??0}/${state.jetVisit?.phase??'outside'}/${state.jet?.autopilot??false}/${state.jet?.phase??'parked'}/${state.grandJetVisit?.phase??'outside'}/${state.grandJet?.autopilot??false}/${state.grandJet?.phase??'parked'}/${state.flight?.autopilot??false}/${state.flight?.phase??'parked'}/${state.badminton?.phase??'idle'}/${state.teaRoom?.leaf??''}/${state.teaRoom?.phase??'idle'}/${state.evening}/${state.gaming}/${state.fireplace}/${state.carDoorOpen}/${!!state.pickupDoorOpen}/${!!state.suvDoorOpen}/${!!state.roadsterDoorOpen}/${!!state.cabrioletDoorOpen}/${state.seated}/${state.screenSource}/${state.displayLights}/${state.elevator.phase}/${state.elevator.target}/${state.snookerActive}/${!!state.faucetOn}/${state.pets?.feedSequence ?? 0}/${state.feeders?.ledgerRevision??0}/${state.teaUntil ?? 0}/${state.home?.revision ?? 0}/${state.tea?.phase ?? 'idle'}/${wardrobes}/${state.snooker.aimAssist !== false}/${state.aquariumOn !== false}/${camping}/${doors}/${grills}/${state.decor?.revision??0}/${state.carriedTea?.source??""}/${state.carriedTea?.cupsLeft??0}/${state.curtains ? Object.values(state.curtains.closed).join() : ""}`;
 }
 
 export const VILLA_SECURITY_FEED_SIZE = { width: 384, height: 216, intervalMs: 500 } as const;
@@ -234,6 +262,11 @@ export class VillaScene {
   readonly petObstacles: VillaCollider[];
   readonly lowSpec: boolean;
   private readonly scene = new THREE.Scene();
+  private readonly grandNight=createGrandNight(this.scene);
+  private readonly collection?:ReturnType<typeof createVillaDecorScene>;
+  private readonly linen?: ReturnType<typeof hangVillaCurtains>;
+  private readonly handTea?: ReturnType<typeof buildCarriedTea>;
+  private readonly weather?: ReturnType<typeof createVillaWeather>;
   private readonly camera = new THREE.PerspectiveCamera(64, 1.6, 0.065, 1020);
   private readonly sun = new THREE.DirectionalLight(0xffddad, 2.4);
   private readonly hemi = new THREE.HemisphereLight(0xe1e6e5, 0x8f775e, 2);
@@ -247,6 +280,12 @@ export class VillaScene {
   private readonly fallbackOutdoor = createVillaOutdoor();
   private primaryView: VillaView = { ...VILLA_SPAWN, yaw: 0, pitch: 0, eyeHeight: EYE_HEIGHT };
   private readonly furnishings: ReturnType<typeof furnishVilla>;
+  private readonly exhibition:ReturnType<typeof createVillaCollectionModel>;
+  private readonly golfModel:ReturnType<typeof createGolfModel>;
+  private readonly buggyModel:ReturnType<typeof createBuggyModel>;
+  private readonly leisureModel:ReturnType<typeof createLeisureModel>;
+  private readonly gardenUpdate:ReturnType<typeof createVillaGarden>['update'];
+  private readonly circuitModel:ReturnType<typeof createCircuitModel>;
   private readonly vehicle: ReturnType<typeof createVillaVehicle>;
   private readonly pickup: ReturnType<typeof createVillaPickupModel>;
   private readonly suv: ReturnType<typeof createVillaSuvModel>;
@@ -453,7 +492,7 @@ export class VillaScene {
     this.badmintonHall=createVillaBadmintonModel(this.scene);this.colliders.push(...VILLA_BADMINTON_COLLIDERS);
     // The covered glass walk from the north door to the hall's porch.
     const glassWalkway=createVillaGlassWalkway(this.scene);this.colliders.push(...glassWalkway.colliders);
-    createVillaSouth(this.scene,foliage);
+    buildGolfGrove(createVillaSouth(this.scene,foliage),foliage);
     this.furnishings = furnishVilla(this.scene, this.homeModel.addPractical);
     const library = createVillaLandingLibrary(this.scene);
     this.colliders.push(...library.colliders);
@@ -463,12 +502,17 @@ export class VillaScene {
     this.pickup = createVillaPickupModel(this.scene);
     this.suv = createVillaSuvModel(this.scene);
     this.sports={roadster:createSport(this.scene,'roadster'),cabriolet:createSport(this.scene,'cabriolet')};
+    const panels=VILLA_ROAD_VEHICLES.flatMap(id=>this.roadModel(id).panelColliders);
+    this.circuitModel=createCircuitModel(this.scene);
+    this.golfModel=createGolfModel(this.scene);this.buggyModel=createBuggyModel(this.scene);
+    this.leisureModel=createLeisureModel(this.scene);
     const sportColliders=SPORTS.flatMap(id=>this.sports[id].colliders);
     this.scooter = createVillaScooterModel(this.scene);
     this.gaming = createVillaGaming(this.scene);
     this.elevator = createVillaElevatorModel(this.scene);
     this.snooker = createVillaSnookerModel(this.scene);
     const garden = createVillaGarden(this.scene), estate = createVillaEstateModel(this.scene,foliage);
+    this.gardenUpdate=garden.update;
     this.updatePond=estate.updatePond;
     this.stream = createVillaStreamModel(this.scene);
     addVillaBrookReaches(this.scene, this.stream.water);
@@ -482,10 +526,10 @@ export class VillaScene {
     this.outdoorModel.update(this.fallbackOutdoor, this.primaryView, this.primaryView.yaw);
     this.pets = createVillaPetModel(this.scene,{withRestPlaces:true});
     this.feederModel=createVillaPetFeederModel(this.scene);
-    this.colliders.push(...this.pets.restColliders, ...this.feederModel.colliders, ...this.homeModel.pathColliders, ...this.furnishings.colliders, ...this.vehicle.colliders, ...this.pickup.colliders, ...this.suv.colliders, ...sportColliders, ...this.scooter.colliders, ...this.gaming.colliders, ...this.elevatorCollisions.colliders, ...this.course.colliders, ...garden.colliders, ...estate.colliders, ...this.stream.colliders, ...this.outdoorModel.colliders);
+    this.colliders.push(...this.pets.restColliders, ...this.feederModel.colliders, ...this.homeModel.pathColliders, ...this.furnishings.colliders, ...this.vehicle.colliders, ...this.pickup.colliders, ...this.suv.colliders, ...sportColliders, ...panels, ...this.scooter.colliders, ...this.gaming.colliders, ...this.elevatorCollisions.colliders, ...this.course.colliders, ...garden.colliders, ...estate.colliders, ...this.stream.colliders, ...this.outdoorModel.colliders);
     const floorEquipment = ['villaGaming','garage-maintenance-equipment','garage-charging-pedestal']
       .map(name=>this.scene.getObjectByName(name)).filter((o):o is THREE.Object3D=>o!==undefined);
-    this.furnishings.bindVacuumWorld({fixed:floorEquipment, live:[...this.vehicle.colliders,...this.pickup.colliders,...this.suv.colliders,...sportColliders,...this.scooter.colliders,...this.outdoorModel.colliders]});
+    this.furnishings.bindVacuumWorld({fixed:floorEquipment, live:[...this.vehicle.colliders,...this.pickup.colliders,...this.suv.colliders,...sportColliders,...panels,...this.scooter.colliders,...this.outdoorModel.colliders]});
     this.petObstacles = [...this.colliders,this.furnishings.vacuumObstacle];
     // Borrow the live boxes: each vehicle ignores only its own body, not animals or the vacuum.
     this.drivingObstacles = [...this.petObstacles.filter(c => !isVillaVehicleCollider(c)), ...this.pets.drivingColliders];
@@ -498,15 +542,21 @@ export class VillaScene {
     // Rig setup is now complete: re-index only immutable, nondeforming source arrays.
     // Bounding/range preparation must see the final uploaded attributes and triangle stream.
     indexVillaRigidSurfaces(this.scene);
+    this.exhibition=createVillaCollectionModel(this.scene);
     this.staticView = new VillaStaticView(this.scene, this.lowSpec, this.sun);
     // Fragment-only sunlight sampling is installed after conservative static range classification.
     // It never moves a vertex or changes the bounds used for primary and security views.
     bindManagedLawnPhoto(grass); // Estate + fence shoulder only, not the distant plane's cloned material.
     bindRoomSurfaces(this.scene,this.roomSwatches.maps,this.roomSwatches.normalMaps);
     installVillaOrchardLight(this.scene);
-    this.surveyedSun=addSurveyedSun(this.scene, resolveAsset, indoorReady, this.lowSpec, this.homeModel.pathLampLevel);
+    this.surveyedSun=addSurveyedSun(this.scene, resolveAsset, indoorReady, this.lowSpec, this.homeModel.pathLampLevel,this.homeModel.houseBounce);
     this.roomMirrors=installVillaRoomMirrors(this.scene,indoorReady, resolveAsset);
+    this.weather=createVillaWeather(this.scene,this.lowSpec);
+    bindVillaHearthReflection(this.scene);
     this.staticView.sealEstateFinishes();
+    this.collection=createVillaDecorScene(this.scene,this.surveyedSun.wireReceiver);
+    this.linen=hangVillaCurtains(this.scene);
+    this.handTea=buildCarriedTea(this.scene);
     // Room names belong to the optional floor plan/HUD, never pasted onto the house.
   }
 
@@ -613,6 +663,10 @@ export class VillaScene {
   }
   /** Advance collisions even between cached frames or while terminal tabs skip
    * main rendering. A security camera is NEVER the carried-chair visitor. */
+  private roadModel(id:VillaRoadVehicle) {
+    return id==='car'?this.vehicle:id==='pickup'?this.pickup:id==='suv'?this.suv:this.sports?.[id];
+  }
+  roadPanelProgress(id:VillaRoadVehicle){ return this.roadModel(id)?.panelProgress; }
   updateActivities(time: number, state: VillaSceneState, position?: VillaPosition, yaw?: number) {
     if (position && [position.x, position.y, position.z].every(Number.isFinite)) {
       this.primaryView = { ...this.primaryView, x: position.x, y: position.y, z: position.z };
@@ -623,10 +677,29 @@ export class VillaScene {
     // tentative-advance/overlap/rollback, including all six cached input frames.
     const home = this.homeState(state);
     if (this.furnishings.update(time, { ...state, roomLights: home.roomLights, nightFactor: home.darkness }, this.primaryView)) this.renderer.shadowMap.needsUpdate = true;
-    if (this.vehicle.update(time, state)) this.renderer.shadowMap.needsUpdate = true;
-    if (this.pickup.update(time, state)) this.renderer.shadowMap.needsUpdate = true;
-    for(const id of SPORTS) if(this.sports?.[id].update(time,state))this.renderer.shadowMap.needsUpdate=true;
-    if (this.suv.update(time, state)) this.renderer.shadowMap.needsUpdate = true;
+    const motorTime=time+(state.garageOffset??0);
+    for(const id of VILLA_ROAD_VEHICLES){
+      const body=this.roadModel(id),ride=state.ride?.[id];
+      if(!body)continue;
+      if(ride&&body.sprungBody){
+        body.sprungBody.position.y=ride.heave.angle;
+        body.sprungBody.rotation.set(ride.pitch.angle,0,ride.roll.angle,'YXZ');
+      }
+      if(body.update(motorTime,state))this.renderer.shadowMap.needsUpdate=true;
+    }
+    const active=isVillaRoadVehicle(state.seated)?state.seated:null;
+    if(state.collection&&this.exhibition?.update(motorTime,{collection:state.collection,poses:state,active,
+      focus:isVillaRoadVehicle(state.garageFocus)?state.garageFocus:null,
+      garageLevel:(home.lightLevels?.garage??0)*(home.lighting?.ceilingLevels.garage??1),
+      throttle:active?state.ride?.[active]?.throttle??0:0}))this.renderer.shadowMap.needsUpdate=true;
+    this.circuitModel?.(state.trial,this.primaryView);
+    const holiday=state.holiday;
+    if(holiday){
+      if(this.gardenUpdate?.(holiday.book.garden))this.renderer.shadowMap.needsUpdate=true;
+      this.leisureModel?.(holiday.leisure);
+      this.golfModel?.(holiday.golf);
+      this.buggyModel?.(holiday.buggy,this.primaryView);
+    }
     if (this.scooter.update(time, state)) this.renderer.shadowMap.needsUpdate = true;
     this.elevatorCollisions.update(state.elevator);
     if (this.elevator.update(state.elevator)) this.renderer.shadowMap.needsUpdate = true;
@@ -716,15 +789,19 @@ export class VillaScene {
     const home = this.homeState(state);
     if (followSun) this.updateSunShadowWindow(eye);
     this.updateAtmosphere(home);
-    // In flight the
-    // sight distance opens smoothly above the field; CCTV retains its own ground-level air.
-    if(followSun && isVillaPilotSeat(state.seated) && (state.seated==='jet'?state.jet:state.seated==='grand-jet'?state.grandJet:state.flight) && this.scene.fog instanceof THREE.Fog){
+    if(state.grandJet)this.grandNight?.(state.grandJet,followSun&&(state.seated==='grand-jet'||state.seated==='grand-jet-cabin'),
+      home.darkness,home.rain,time,home.lightLevels?.garden);
+    // In flight the sight distance opens smoothly above the field; CCTV retains its own ground-level air.
+    if(followSun && (isVillaPilotSeat(state.seated)||state.seated==='grand-jet-cabin') && (state.seated==='jet'?state.jet:state.seated==='grand-jet'||state.seated==='grand-jet-cabin'?state.grandJet:state.flight) && this.scene.fog instanceof THREE.Fog){
       const t=THREE.MathUtils.smoothstep(eye.y,6,58), fog=this.scene.fog;
       fog.near+=t*(480*(1-.77*home.rain));fog.far+=t*(2000*(1-.74*home.rain-.12*home.darkness));
     }
     this.retreat?.update(time,home,eye);
     if(state.badminton)this.badmintonHall?.update(state.badminton,this.primaryView,this.primaryView.yaw);
+    if(this.collection?.(state.decor,eye))this.renderer.shadowMap.needsUpdate=true;
+    this.linen?.(state.curtains);
     this.homeModel.update(time, home, eye);
+    this.weather?.update(time, home);
     // Read the simulation clock only on an actual world or security pass. No independent RAF, input-key revision or texture uploads.
     this.poolFlow.update(time,home.rain);this.stream.update(time,home.rain);this.updatePond(time,home.rain);
     this.gaming.update(time, state);
@@ -822,7 +899,8 @@ export class VillaScene {
     if (this.backdropKey !== key || backdrop.width !== w || backdrop.height !== h) {
       if (this.renderer.domElement.width !== w || this.renderer.domElement.height !== h) this.renderer.setSize(w, h, false);
       this.primaryView = { ...view };
-      this.camera.aspect = width / height; this.camera.fov = view.fov ?? 64; this.camera.far=isVillaPilotSeat(state.seated)?3300:1020; this.camera.updateProjectionMatrix();
+      if(this.camera.view?.enabled)this.camera.clearViewOffset();
+      this.camera.aspect = width / height; this.camera.fov = view.fov ?? 64; this.camera.far=isVillaPilotSeat(state.seated)||state.seated==='grand-jet-cabin'?3300:1020; this.camera.updateProjectionMatrix();
       this.camera.position.set(view.x, view.y + (view.eyeHeight ?? EYE_HEIGHT), view.z);
       this.camera.rotation.set(view.pitch, view.yaw, view.roll ?? 0, 'YXZ');
       this.prepareVisuals(time, state, this.camera.position);
@@ -896,11 +974,15 @@ export class VillaScene {
     // invalidation, cold start, forced snapshot or unsupported bridge seeds synchronously.
     const defer = this.readback && canQueue && (validPrevious || !!this.homeCutKey);
     const camera = defer ? this.queuedCamera.copy(this.camera,false) : this.camera;
-    camera.aspect = width / height; camera.fov = view.fov ?? 64; camera.far=isVillaPilotSeat(state.seated)?3300:1020; camera.updateProjectionMatrix();
+    camera.aspect = width / height; camera.fov = view.fov ?? 64; camera.far=isVillaPilotSeat(state.seated)||state.seated==='grand-jet-cabin'?3300:1020; camera.updateProjectionMatrix();
+    if(view.shiftX||view.shiftY)camera.setViewOffset(width,height,width*(view.shiftX??0),height*(view.shiftY??0),width,height);
+    else if(camera.view?.enabled)camera.clearViewOffset();
     camera.position.set(view.x, view.y + (view.eyeHeight ?? EYE_HEIGHT), view.z);
     camera.rotation.set(view.pitch, view.yaw, view.roll ?? 0, 'YXZ');
     this.prepareVisuals(time, state, camera.position);
-    this.drawWorld(camera);
+    this.handTea?.(state.decor?.edit||state.garageFocus?undefined:state.carriedTea,camera,time);
+    try { this.drawWorld(camera); }
+    finally { this.handTea?.(undefined,camera,time); }
     if (defer) {
       if (this.readback!.submit(w,h)) {
         this.queuedTime=time; this.queuedWidth=w; this.queuedHeight=h; this.showWaitingWorld(ctx,width,height); return true;

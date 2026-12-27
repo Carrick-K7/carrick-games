@@ -139,6 +139,7 @@ export function createVillaTeaBar(parent: THREE.Object3D): VillaTeaBar {
     const current = typeof state === 'boolean' ? empty : state;
     const brewing = typeof state === 'boolean' ? state : state.phase === 'brewing';
     const pose = villaTeaCupPose(current);
+    cup.visible = !current.carried;
     cup.position.set(VILLA_TEA_BAR.x - 0.25, 1.013 + pose.lift, VILLA_TEA_BAR.z + 0.205 + pose.forward);
     cup.rotation.x = pose.tilt;
     surface.update(pose.fill, pose.tilt);

@@ -7,7 +7,8 @@ import { shops } from './shops.ts'
 import { isCoffee, design } from './designs.ts'
 import { highrise, residence } from './highrise.ts'
 import { library, roomFront, site } from './interiors.ts'
-import { built } from './city.ts'
+import { built, civic } from './city.ts'
+import { civicBuilding } from './civicArt.ts'
 import { Kit, cream, iron, ink, paper, glass, gold, sign } from './kit.ts'
 import { rand, pick, pi, cos, sin, TAU } from './math.ts'
 import { size, type Lot } from './city.ts'
@@ -383,6 +384,11 @@ export function building(k: Kit, l: Lot) {
   k.at(l.x, 0, l.z, lotAngle(l))
   if (!built(l)) {
     site(k, l)
+    k.at()
+    return
+  }
+  if (civic(l.kind)) {
+    civicBuilding(k, l, l.kind)
     k.at()
     return
   }

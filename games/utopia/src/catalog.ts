@@ -1,3 +1,4 @@
+import { eastWall, northWall } from './planning.ts'
 import { stops, lineX } from './northLine.ts'
 import { built, capacity, district, plans, population, size, type Lot } from './city.ts'
 import { status } from './growth.ts'
@@ -8,7 +9,9 @@ import { banks } from './valley.ts'
 import { worksOutline, beachOutline, farmOutline, mountainFoot } from './places.ts'
 import { cycleOutline } from './cycleArt.ts'
 import { zoneYaw } from './curves.ts'
-import { airIsland, east, west, nodes, edges, rail, length } from './map.ts'
+import { airIsland, east, west, nodes, edges, rail, length, tideBridge } from './map.ts'
+import type { RoadLink } from './planning.ts'
+import type { Mobility } from './mobility.ts'
 import { icon } from './icons.ts'
 import { imageOf, tile } from './thumbs.ts'
 
@@ -177,12 +180,32 @@ const train = Array.from({ length: 160 }, (_, j) => {
   const p = rail((j * length) / 160)
   return p.x.toFixed(1) + ',' + p.z.toFixed(1)
 }).join(' ')
-export function miniMap(items: RecordItem[], visible: RecordItem[]) {
+const approach = tideBridge.line.map((p) => p.x.toFixed(1) + ',' + p.z.toFixed(1)).join('L')
+const routePath = ({ a, b }: RoadLink) => 'M' + a.x + ' ' + a.z + 'L' + b.x + ' ' + b.z
+function trafficMap(m?: Mobility) {
+  if (!m) return ''
+  const bridges = new Set([...m.bridges, ...m.rapid.flatMap((e) => [e.a, e.b])].map((p) => p.x + ' ' + p.z))
+  const flyovers = m.raised.map(routePath).join('')
+  return [
+    m.rapid.length ? `<path data-rapid stroke="#0b8982" stroke-width="5" fill="none" d="${m.rapid.map(routePath).join('')}"><title>快速路</title></path>` : '',
+    flyovers ? `<g data-raised fill="none"><title>高架</title><path stroke="white" stroke-width="8" d="${flyovers}"/><path stroke="#755cad" stroke-width="5" d="${flyovers}"/></g>` : '',
+    ...[...bridges].map((p) => `<circle transform="translate(${p})" r="6" fill="#fff" stroke="#10756e" stroke-width="2.8"><title>天桥</title></circle>`),
+    ...m.signals.map((s) => `<circle cx="${s.x}" cy="${s.z}" r="3.5" stroke="#86572e" fill="#ffb452"><title>自定配时</title></circle>`),
+  ].join('')
+}
+export function miniMap(items: RecordItem[], visible: RecordItem[], links: readonly RoadLink[] = [], mobility?: Mobility, stage = 0) {
+  const east = eastWall(stage), north = northWall(stage), width = east + 388
   const keys = new Set(visible.map((b) => b.key))
-  return `<svg viewBox="-384 -660 928 920" class="harbor-map" role="group" aria-label="晴屿湾建筑分布图，点击彩色标记选中对应建筑">
+  const streets = links.map(routePath).join('')
+  return `<svg viewBox="-384 -660 ${width} 920" class="harbor-map" role="group" aria-label="晴屿湾建筑分布图，点击彩色标记选中对应建筑">
  <defs><pattern id="swell" width="24" height="20" patternUnits="userSpaceOnUse"><path d="M0 11 q6 -3 12 0t12 0" fill="none" stroke="#fff" stroke-opacity=".32"/></pattern></defs>
- <rect x="-384" y="-660" width="928" height="920" fill="#b9e0e3"/><rect x="-384" y="-660" width="928" height="920" fill="url(#swell)"/>
- <g fill="#f2eddb" stroke="#fffbee" stroke-width="2.4">${patches}<rect x="-163" y="-53" width="23" height="50"/></g>
+ <rect x="-384" y="-660" width="${width}" height="920" fill="#b9e0e3"/><rect x="-384" y="-660" width="${width}" height="920" fill="url(#swell)"/>
+ <g fill="#f2eddb" stroke="#fffbee" stroke-width="2.4">${patches}<rect x="-163" y="-53" width="23" height="50"/>
+ <rect x="340" y="${north}" width="${east - 340}" height="${-404 - north}" rx="5" fill="#deebcd"/></g>
+ ${streets ? '<path data-streets d="M' + approach + streets + '" stroke="#fff" stroke-width="6" fill="none"/>' : ''}
+ ${stage >= 1 ? '<text x="580" y="-593" font-size="15" text-anchor="middle" fill="#26535f" pointer-events="none">东岬港</text>' : ''}
+ ${stage >= 2 ? '<text x="440" y="-631" font-size="15" text-anchor="middle" fill="#26535f" pointer-events="none">星湾里</text>' : ''}
+ <text x="440" y="-593" pointer-events="none" font-size="15" text-anchor="middle" fill="#26535f" font-weight="600">潮汐新城</text>
  <path d="M277 -318L342 -328H511 M350 -262V-382H511V-262Z M373 -120V108M411 -120V108M457 -120V108M495 -120V108M342 -91V79M294 -68V36" fill="none" stroke="#ced9d9" stroke-width="7"/>
  <path d="${walks}" stroke="#a1c49b" stroke-width="4" stroke-dasharray="3 1" fill="none"/>
  <path d="M396 -262V-231M349 -231H446" fill="none" stroke="#ced9d9" stroke-width="7"/>
@@ -192,6 +215,7 @@ export function miniMap(items: RecordItem[], visible: RecordItem[]) {
  <path d="M-60 -165V-106M-90 -136H-25 M-60 -164Q-59 -136 -29 -136Q-60 -136 -60 -108Q-60 -136 -91 -136Q-60 -136 -60 -164" stroke-width="3" stroke="#adbdc3" fill="none"/>
  <polygon points="${train}" fill="none" stroke="#fff" stroke-width="4"/><polygon points="${train}" fill="none" stroke="#738b94" stroke-width="2" stroke-dasharray="4 3"/>
  <polyline points="${riverPath}" fill="none" stroke="#fff" stroke-width="6"/><polyline points="${riverPath}" fill="none" stroke="#007969" stroke-width="3"/>
+ ${trafficMap(mobility)}
  <g>${items
    .map((i) => {
      const sz = i.lot ? size(i.lot) - 1 : 10
@@ -236,6 +260,9 @@ export class Catalog {
   query = new Query()
   active = ''
   records: RecordItem[] = []
+  roads: readonly RoadLink[] = []
+  mobility?: Mobility
+  landStage = 0
   shown: RecordItem[] = []
   scrollTop = 0
   revision = -1
@@ -294,7 +321,10 @@ export class Catalog {
   get open() {
     return this.root.hasAttribute('open')
   }
-  show(lots: Lot[], revision: number, from?: Lot) {
+  show(lots: Lot[], revision: number, from?: Lot, roads: readonly RoadLink[] = [], mobility?: Mobility, stage = 0) {
+    this.roads = roads
+    this.landStage = stage
+    this.mobility = mobility
     this.returnFocus = document.activeElement as HTMLElement | null
     this.records = inventory(lots)
     if (!this.records.some((item) => item.area === this.query.area)) this.query.area = ''
@@ -390,7 +420,7 @@ export class Catalog {
       const j = Number(b.dataset.group)
       b.setAttribute('aria-pressed', String(j === this.query.group))
     }
-    this.element('atlasMap').innerHTML = miniMap(this.records, this.shown)
+    this.element('atlasMap').innerHTML = miniMap(this.records, this.shown, this.roads, this.mobility, this.landStage)
     grid.innerHTML = this.shown.length
       ? this.shown.map(card).join('')
       : '<section class="no-results">' +

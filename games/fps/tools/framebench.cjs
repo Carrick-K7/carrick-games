@@ -12,7 +12,7 @@ async function loadArt(){
  for(const file of fs.readdirSync(asset(''))){
   // Benchmark the original full set. Field packs include compact geometry
   // and a texture archive, neither of which uses the original mesh layout.
-  if(file.startsWith('field-'))continue
+  if(file.startsWith('field-')||file.startsWith('preview'))continue
   if(file.endsWith('.webp')||file.endsWith('-base.jpg'))art[path.parse(file).name]=await loadImage(asset(file))
   if(file.endsWith('.bin')){
    const bytes=gunzipSync(fs.readFileSync(asset(file)))

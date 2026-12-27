@@ -1,3 +1,4 @@
+import { mapleShader } from './maple.ts'
 // Colours are authored in display space. These shaders form a single display-referred pipeline.
 export const common = `
 uniform float day, dusk, time, wet, hour, rain, vista;
@@ -69,6 +70,7 @@ varying vec3 P,N,C,Q,F;
 varying vec2 U;
 flat varying vec4 V;
 uniform sampler2D signs;
+${mapleShader}
 uniform vec4 jets[2];
 uniform vec4 subject;
 // The daylight shadow map is cached. Project a soft silhouette on the apron
@@ -90,6 +92,8 @@ float jetShade(vec4 f){
 uniform float terrace,capture;
 void main(){
  if(capture>.5 && P.y<-.873)discard;
+ // Keep the traffic legend consistent across seasons, shadows and night lighting.
+ if(V.x==30.){gl_FragColor=vec4(C,1.);return;}
  if(V.x==27.){
    float n=noise(P.xz*.04+vec2(time*.012,-time*.036));
    float f=smoothstep(.23,.49,P.y+.33+n*.39+.07*sin(P.x*7.1));
@@ -224,6 +228,8 @@ void main(){
      a=mix(a,clamp(a,vec3(.21,.125,.112),vec3(1.,.858,.81)),.792);
    }
    soft=.35;
+ }else if(sty==53.){
+   a*=counterMaple(Q,n.y,V.y);
  }else if(sty==23.){
    float bark=noise(vec2((Q.x+.62*Q.z)*.118,Q.y*.015));
    a*=.816+.279*bark+.109*noise(P.zy*.15);
@@ -335,7 +341,8 @@ void main(){
  c=mix(c,c*vec3(.76,.83,.92),rain*.45);
  // Traffic leaves the playable world before its next dispatch. Ordered transparency
  // works with opaque instances and removes the distant silhouette progressively.
- float edgeFade=sty==18.?0.:P.x>343.?smoothstep(412.,624.,abs(P.z)):max(smoothstep(290.,495.,P.z),smoothstep(448.,690.,-P.x));
+ // Outbound aircraft pass above the new north shore before fading at sea.
+ float edgeFade=sty==18.?0.:P.x>343.?max(smoothstep(412.,624.,P.z),smoothstep(610.,755.,-P.z)):max(smoothstep(290.,495.,P.z),smoothstep(448.,690.,-P.x));
  if(edgeFade>.001&&hash(floor(gl_FragCoord.xy))<edgeFade)discard;
  gl_FragColor=vec4(mix(mist(c,P),haze,.63*edgeFade),1.);
 }`

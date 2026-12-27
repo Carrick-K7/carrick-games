@@ -1,6 +1,8 @@
 // Real controller, DOM and camera. Audio output and the GPU driver are stubbed.
 import { parseHTML } from 'linkedom'
 import * as T from 'three'
+import { Blueprint } from '../src/blueprint.ts'
+import { TrafficEditor } from '../src/trafficEditor.ts'
 import assert from 'node:assert/strict'
 const { window, document } = parseHTML(
   '<html><body><canvas id="game"></canvas><main id="ui"></main></body></html>',
@@ -37,6 +39,9 @@ Object.assign(g, {
   camera: new CameraRig(cam),
   world: new Simulation(sample()),
   scene: kit(),
+  streets: kit(),
+  plan: new Blueprint(),
+  traffic: new TrafficEditor(),
   evolving: kit(),
   dynamic: kit(),
   preview: kit(),
@@ -67,6 +72,7 @@ Object.assign(g, {
   report: '',
   display: {
     resize() {},
+    setShore(stage) { assert([0, 1, 2].includes(stage)) },
     dirty: true,
     triangles: 0,
     level: 2,
@@ -228,6 +234,31 @@ for (const kind of ['shop', 'library']) {
   assert.equal(cam.fov, 39)
 }
 console.log('PASS walk, enter, exit, window seat, camera')
+btn('gear')
+const savedMode = () => JSON.parse(mem.get('carrick.tiny.01.auto')).stable
+const setItem = localStorage.setItem
+localStorage.setItem = () => { throw Error('quota') }
+btn('lifeMode')
+assert(g.world.stable && !g.autoOk)
+assert.match(document.getElementById('notice').textContent, /无法保存到本机/)
+localStorage.setItem = setItem
+btn('lifeMode')
+assert.equal(savedMode(), false)
+btn('lifeMode')
+assert.equal(savedMode(), true)
+btn('grow')
+assert(document.querySelector('[data-do="growth"]').hasAttribute('disabled'))
+ui.action('growth')
+assert(g.world.growth && !g.world.growing)
+ui.board.show(14)
+assert(document.querySelector('[data-nav="era-open"]').hasAttribute('disabled'))
+ui.board.action('era-open')
+ui.board.close()
+assert(!g.world.era.active)
+btn('time')
+btn('lifeMode')
+assert(g.world.growing && !savedMode())
+console.log('PASS mode switch, failed storage warning, growth preference and locked yearbook')
 btn('grow')
 btn('growth')
 assert.equal(g.world.growth, false)
@@ -289,7 +320,18 @@ btn('gear')
 btn('view-7')
 btn('home')
 btn('data')
+// Crossing a doorway or boarding a cab can leave an indoor person with
+// a nonzero speed. The nearest moving actor need not be camera-visible.
+const indoorTarget = g.world.people.find(p=>p.hidden)
+assert.ok(indoorTarget)
+const indoorSpeed = indoorTarget.speed
+indoorTarget.speed = 1.5
+Object.assign(c.now,{x:indoorTarget.x,z:indoorTarget.z})
 btn('trace-person')
+indoorTarget.speed = indoorSpeed
+assert.notEqual(c.following, indoorTarget)
+assert.equal(c.following.type, 'person')
+assert(!c.following.hidden)
 assert.ok(document.getElementById('lives').textContent.includes(' · '))
 const resident = c.following
 g.world.weather = 0

@@ -1,3 +1,7 @@
+import { parkingPaint } from './driveMap.ts'
+import { cockpitArt, coupeArt } from './coupeArt.ts'
+import { incidentArt } from './incidentArt.ts'
+import { emergencyVehicle } from './emergencyArt.ts'
 import { cafeMotion, cafeHands } from './cafeArt.ts'
 import { petScene } from './petView.ts'
 import { courier } from './courier.ts'
@@ -387,23 +391,34 @@ export function move(k: Kit, w: Simulation, cam: PerspectiveCamera, street: Stre
   }
   if (enclosed) {
     const j = street?.unit ?? w.rooms.watching?.visit?.unit ?? 0
+    const floor = street?.upstairs ? 1 : w.rooms.watching?.visit?.floor ?? 0
     if (dwelling(enclosed)) {
       household(k, w, enclosed, j)
-      const pet = !street?.upstairs && w.pets.at(enclosed, j)
+      const pet = !floor && w.pets.at(enclosed, j)
       if (pet) petScene(k, pet)
     } else building(k, enclosed)
     for (const p of w.rooms.blocks.get(enclosed.id) ?? [])
-      if (p.visit?.unit === j && !p.visit.waiting && visible(p, 1.84))
+      if (p.visit?.unit === j && (p.visit.floor ?? 0) === floor && !p.visit.waiting && visible(p, 1.84))
         pedestrian(k, p, 4, false, w.t, cafeHands(cafe, p.id))
     k.flush()
     return
   }
   const near = (a: { x: number; z: number }, d: number) =>
     (eye.x - a.x) ** 2 + (eye.z - a.z) ** 2 + eye.y * eye.y < d * d
-  for (const c of w.cars) if (c !== w.driver && visible(c, 3.2)) car(k, c, near(c, 50), !near(c, 132))
+  incidentArt(k, w)
+  const coupe = w.coupe
+  if (coupe?.active) {
+    parkingPaint(k,w)
+    if (coupe.cockpit) cockpitArt(k,coupe)
+  }
+  if (coupe?.owned && !(coupe.active && coupe.cockpit) && visible(coupe,2)) coupeArt(k,coupe,near(coupe,62))
+  for (const c of w.cars) if (c !== w.driver && visible(c, 3.2)) {
+    if (c.response) emergencyVehicle(k,c,c.response,w.t,near(c,50),!!w.services.current(c))
+    else car(k, c, near(c, 50), !near(c, 132))
+  }
   if (near(w.breakfast.truck, 80) && visible(w.breakfast.truck, 32)) courier(k, w.breakfast)
   for (const p of w.people)
-    if ((!p.hidden || (p.visit && near(p, 28))) && visible(p, 1.84))
+    if ((!p.hidden || (p.visit && !p.visit.waiting && near(p, 28))) && visible(p, 1.84))
       pedestrian(
         k,
         p,
@@ -423,18 +438,18 @@ export function move(k: Kit, w: Simulation, cam: PerspectiveCamera, street: Stre
   if (visible({ x: 398, y: 3, z: -209 }, 69)) cycleMotion(k, w.supply, eye)
   if (visible({ x: 162, y: 10, z: 145 }, 108)) parkMotion(k, w.t, eye)
   liftCars(k, w.t, eye.x, eye.z)
-  bridgeCars(k, w.t, eye)
+  bridgeCars(k, w.t, eye, w.network)
   for (const tr of w.trains) if (visible(tr, 13)) express(k, tr, near(tr, 76))
   for (const l of w.lots) if (l.kind === 'wheel' && visible({ ...l, y: 8 }, 13)) spin(k, l, w.t)
   const current = street?.building ?? w.rooms.watching?.visit?.l
   if (current && dwelling(current)) {
     const j = street?.unit ?? w.rooms.watching?.visit?.unit ?? 0
     household(k, w, current, j)
-    const pet = !street?.upstairs && w.pets.at(current, j)
+    const pet = !street?.upstairs && !w.rooms.watching?.visit?.floor && w.pets.at(current, j)
     if (pet) petScene(k, pet)
   }
   if (street?.car) cabin(k, street)
-  signals(k, w.t, (n) => visible({ ...n.center, y: 1 }, 6.6))
+  signals(k, w.t, (n) => visible({ ...n.center, y: 1 }, 6.6), w.network)
   surroundings(k, w.t)
   if (visible({ x: 102, y: 4, z: 102 }, 41)) amuse(k, w.rides, w.t)
   if (w.rides.mode === 'climb') {

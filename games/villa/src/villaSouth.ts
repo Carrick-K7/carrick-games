@@ -117,7 +117,7 @@ export const VILLA_GOLF = [0, 1].flatMap((side) => {
 });
 
 export function southLocation(x: number, z: number) {
-  if (x > 200 && z > 500) return { id: 'golf', name: 'Golf course · 18 holes', zh: '高尔夫球场 · 18 洞' };
+  if (x > 100 && z > 500) return { id: 'golf', name: 'Golf course · 18 holes', zh: '高尔夫球场 · 18 洞' };
   if (x < -1670) return VILLA_CIRCUITS[0];
   if (x < -280 && z > 480) return VILLA_CIRCUITS[1];
   return { id: 'south-drive', name: 'South drive', zh: '南苑林荫道' };

@@ -1,0 +1,138 @@
+{
+  "label": "Graph",
+  "name": "SeaBreezeMaple",
+  "node_position": {
+    "x": 0,
+    "y": 0
+  },
+  "parameters": {},
+  "type": "graph",
+  "nodes": [
+    {
+      "name": "Fibre",
+      "type": "perlin",
+      "node_position": {
+        "x": -640,
+        "y": -180
+      },
+      "parameters": {
+        "scale_x": 6,
+        "scale_y": 74,
+        "iterations": 2,
+        "persistence": 0.4
+      },
+      "seed_int": 1753
+    },
+    {
+      "name": "Growth",
+      "type": "perlin",
+      "node_position": {
+        "x": -640,
+        "y": 110
+      },
+      "parameters": {
+        "scale_x": 4,
+        "scale_y": 9,
+        "iterations": 2,
+        "persistence": 0.28
+      },
+      "seed_int": 3427
+    },
+    {
+      "name": "Cut",
+      "type": "shader",
+      "parameters": {},
+      "node_position": {
+        "x": -284,
+        "y": -132
+      },
+      "seed_int": 0,
+      "shader_model": {
+        "name": "Maple ribbons",
+        "shortdesc": "Seamless lengthwise grain",
+        "longdesc": "Fine fibres, broad growth arcs and a few small eyes",
+        "inputs": [
+          {
+            "name": "fine",
+            "label": "Fibres",
+            "default": "0.5",
+            "type": "f"
+          },
+          {
+            "name": "curl",
+            "label": "Growth",
+            "default": "0.5",
+            "type": "f"
+          }
+        ],
+        "parameters": [],
+        "global": "",
+        "instance": [
+          "float $(name)_eye(vec2 p, vec2 center, vec2 ratio){",
+          "  vec2 q=(fract(p-center+vec2(0.5))-vec2(0.5))*ratio;",
+          "  return exp(-dot(q,q));",
+          "}",
+          "float $(name)_board(vec2 p,float fibre,float growth){",
+          "  float u=6.2831853*p.x;",
+          "  float k=$(name)_eye(p,vec2(0.63,0.76),vec2(12.0,13.5))+$(name)_eye(p,vec2(0.145,0.36),vec2(16.0,19.0));",
+          "  float v=p.y+0.015*sin(u*2.0+0.75*sin(p.y*6.2831853))+0.022*sin(u+p.y*6.2831853)+0.014*(growth-0.5)+0.087*k;",
+          "  float grain=6.2831853*(v*17.0+0.36*sin(43.9823*v+u)+0.4*growth);",
+          "  float vein=pow(clamp(0.5+0.5*cos(grain),0.0,1.0),4.0);",
+          "  float glint=sin(2.0*grain+0.24*sin(u))*0.027;",
+          "  return clamp(0.57+0.22*(growth-0.5)+0.35*(fibre-0.5)+glint-0.23*vein-0.29*k+0.055*sin(25.13274*v+u),0.02,0.98);",
+          "}"
+        ],
+        "code": "",
+        "outputs": [
+          {
+            "f": "$(name)_board($uv,$fine($uv),$curl($uv))",
+            "shortdesc": "Maple",
+            "longdesc": "Single-channel colour multiplier"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Material",
+      "type": "material",
+      "node_position": {
+        "x": 54,
+        "y": -210
+      },
+      "parameters": {
+        "albedo_color": {
+          "type": "Color",
+          "r": 1,
+          "g": 1,
+          "b": 1,
+          "a": 1
+        },
+        "size": 8,
+        "metallic": 0,
+        "roughness": 0.5,
+        "normal_scale": 1
+      },
+      "seed_int": 0
+    }
+  ],
+  "connections": [
+    {
+      "from": "Fibre",
+      "from_port": 0,
+      "to": "Cut",
+      "to_port": 0
+    },
+    {
+      "from": "Growth",
+      "from_port": 0,
+      "to": "Cut",
+      "to_port": 1
+    },
+    {
+      "from": "Cut",
+      "from_port": 0,
+      "to": "Material",
+      "to_port": 0
+    }
+  ]
+}

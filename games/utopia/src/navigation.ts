@@ -52,7 +52,10 @@ export function navigate(g: Game, key: string, action: (key: string) => void) {
     const l = w.lots.find((l) => l.id === id)
     if (l) g.follow(l)
   } else if (key[0] === 'g') action('garage-' + id)
-  else if (key[0] === 'p') g.follow(w.profiles[id])
+  else if (key[0] === 'p') {
+    if (w.life.exits.has(id)) action('life-' + id)
+    else if (w.profiles[id]?.home) g.follow(w.profiles[id])
+  }
   else if (key[0] === 'c') g.follow(w.cars[id])
   else if (key[0] === 't') g.follow(w.trains[id])
   else if (key[0] === 'r') {

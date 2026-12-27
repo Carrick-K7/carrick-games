@@ -1,15 +1,17 @@
 import type { Car, Person, Simulation } from './simulation.ts'
-import { type Node, nodes, hub } from './map.ts'
+import { type Node, nodes } from './map.ts'
 import { clock, dist, cos, sin } from './math.ts'
 import { unitName } from './units.ts'
 import { address, remoteWork } from './routines.ts'
 import { district } from './city.ts'
 import { spaces, garages, stay } from './parking.ts'
 import type { RoboCab } from './distribution.ts'
+import { streetEdit } from './roadRouting.ts'
 
 type Order = NonNullable<RoboCab['order']>
 type Dispatch = (c: Car) => Node
 type Run = {
+  viaRamp?: boolean
   owner?: Person
   previous: number
   lastTime: number
@@ -28,17 +30,16 @@ const bus = (c: Car) => c.kind === 2 || c.kind === 11 || c.kind === 13
 const truck = (c: Car) => c.kind === 3 || c.kind === 10
 const service = (c: Car) => bus(c) || truck(c) || c.kind === 1
 const eastResident = (p: Person) =>
-  p.home && p.home.x > 117 && p.home.x < 121 && p.home.z > -68 && p.home.z < -63
+  p.age >= 18 && p.home && p.home.x > 117 && p.home.x < 121 && p.home.z > -68 && p.home.z < -63
 const shift = (m: number) => Math.floor(((m + 1080) % 1440) / 480)
-const privateRide = (c: Car) => !c.ev && !service(c)
+const privateRide = (c: Car) => !c.ev && !c.response && !service(c)
 const wet = (w: Simulation) => w.weather === 2 || w.weather === 3
-const stopName = (id: number) => {
-  const n = nodes[id],
-    g = garages.find((g) => g.from === n)
+const stopName = (n: Node) => {
+  const g = garages.find((g) => g.from === n)
   if (g) return g.name + '停车场'
   if (n.x === 183 && n.z === -16) return '湾区空港站'
   if (n.x === 99 && n.z === 44) return '白沙路站'
-  return district(n.center) + ' · ' + String(id + 1).padStart(3, '0') + ' 号路口'
+  return district(n.center) + ' · ' + String(n.id + 1).padStart(3, '0') + ' 号路口'
 }
 const lines = [
   [
@@ -82,9 +83,9 @@ const shiftNames = '书禾 念秋 曾安 宁昀 海韵 鸣帆 于川 辰新 依�
 const numeric = (v: unknown, lo: number, hi: number): v is number =>
   typeof v === 'number' && v >= lo && v <= hi && Number.isFinite(v)
 const index = (v: unknown, n: number): v is number => numeric(v, 0, n - 1) && Number.isInteger(v)
-const isNode = (v: unknown): v is number => index(v, nodes.length)
 type RideData = { i: number; a: boolean; b: number; d: number; g: number; t: number; x: number; z: number }
 type TrafficRow = {
+  viaRamp?: boolean
   f: number
   t: number
   n: number
@@ -115,6 +116,27 @@ export class Drivers {
   owners = new Map<number, Car>()
   trips = 0
   changes = 0
+  // Visitors to the new interchange start from the live traffic stream. They
+  // obey ordinary queues and yield their trip to bookings or player control.
+  tourInterchange(w: Simulation) {
+    const free = w.cars.filter(
+      (c) => privateRide(c) && !w.reserved(c) && !c.shuttle && !c.parking && !c.wait &&
+        c.turn < 0 && c !== w.driver && !c.from.custom && !c.to.custom && c.to.z < -224,
+    )
+    const trips: Car[] = []
+    for (const e of [w.network.edges.find((e) => e.raised), w.network.edges.find((e) => e.custom && e.rapid)]) {
+      if (!e || !free.length) continue
+      const goal = e.raised ? e.a : e.b
+      const cost = (c: Car) => dist(c.to, goal) + dist(c, c.to)
+      const c = free.sort((a,b) => cost(a) - cost(b)).shift()!
+      this.book[c.id].viaRamp = !!e.raised
+      c.goal = goal
+      c.dest = e.raised ? '潮汐高架 · 入口' : '潮汐快速路'
+      c.next = w.route(c)
+      trips.push(c)
+    }
+    return trips
+  }
   init(w: Simulation, replan: Dispatch) {
     this.book = w.cars.map((c) => {
       const rec: Run = {
@@ -135,7 +157,7 @@ export class Drivers {
             0,
           )
           c.goal = nodes[line[rec.stop]]
-          c.dest = stopName(c.goal.id)
+          c.dest = stopName(c.goal)
           c.next = replan(c)
         }
       }
@@ -149,6 +171,7 @@ export class Drivers {
     this.owners.clear()
     const available = w.people.filter(
       (p) =>
+        p.age >= 18 &&
         p.home &&
         p.work &&
         !p.gate &&
@@ -199,6 +222,7 @@ export class Drivers {
     const r = this.book[c.id]
     if (c.ev) return '无人驾驶'
     if (c.delivery) return '温室配送'
+    if (c.response) return { health: '医疗急救', fire: '消防救援', police: '治安巡逻' }[c.response]
     if (bus(c)) return c.shuttle ? '空港快线 A1' : badges[lineId(c)]
     if (truck(c)) return '园区货运'
     if (c.kind === 1) return '巡游出租'
@@ -239,13 +263,16 @@ export class Drivers {
                 : '') +
       (c.delivery
         ? row('配送进度', w.breakfast.status + ' · ' + w.breakfast.cargo + ' 份')
-        : row(r.calls ? '上一站' : '本程起点', clock(r.lastTime) + '　' + stopName(r.previous))) +
+        : row(
+            r.calls ? '上一站' : '本程起点',
+            clock(r.lastTime) + '　' + stopName(w.network.nodes[r.previous]),
+          )) +
       (o?.p.goal ? row('行程终点', address(o.p.goal)) : '') +
       (service(c) && !c.delivery
         ? row(
             '当班',
             ['早班', '午班', '夜班'][r.watch] + ' · ' + (r.watch === shift(w.minutes) ? '在岗' : '下站交班'),
-          ) + (r.handover !== undefined ? row('交班地点', stopName(r.handover)) : '')
+          ) + (r.handover !== undefined ? row('交班地点', stopName(w.network.nodes[r.handover])) : '')
         : '') +
       (guests(c, r)
         ? row('入城登记', r.arrival !== undefined ? clock(r.arrival) + ' · 空港' : '空港换乘中') +
@@ -269,6 +296,7 @@ export class Drivers {
     for (const p of w.people) {
       const family = this.owners.get(p.id)
       if (
+        p.age < 18 ||
         p.walkInstead ||
         p === w.trip.owner ||
         p === w.breakfast.guest ||
@@ -302,7 +330,7 @@ export class Drivers {
         if (!drop) continue
         r.order = { p, pickup: pick, drop, time: w.t, aboard: false }
         local.goal = pick
-        local.dest = stopName(pick.id)
+        local.dest = stopName(pick)
         p.cab = local
         p.speed = 0
         p.action = '等候' + this.role(local)
@@ -334,6 +362,7 @@ export class Drivers {
         cabs.splice(cabs.indexOf(c), 1)
       }
       this.book[c.id].order = { p, ...stop, aboard: false, time: w.t }
+      this.book[c.id].viaRamp = false
       c.goal = pick
       c.next = replan(c)
       c.dest = '接送 · ' + p.name
@@ -364,19 +393,21 @@ export class Drivers {
     const r = this.book[c.id]
     if (!r.stops) return
     c.goal = nodes[r.stops[r.stop]]
-    c.dest = stopName(c.goal.id)
+    c.dest = stopName(c.goal)
   }
-  cancel(w: Simulation) {
+  cancel(w: Simulation, moving?: ReadonlySet<Person>) {
     for (const c of w.cars) {
       const r = this.book[c.id],
         o = r?.order
-      if (!o) continue
+      if (!o || (moving && !moving.has(o.p))) continue
       r.order = undefined
       c.onboard = undefined
       this.resumeLine(c)
       const p = o.p
       p.cab = undefined
-      if (o.aboard) w.startDay(p)
+      if (moving) {
+        if (!r.stops) c.dest = stopName(c.goal)
+      } else if (o.aboard) w.startDay(p)
       else p.action = p.purpose || '步行'
     }
   }
@@ -386,6 +417,15 @@ export class Drivers {
     r.previous = c.to.id
     r.lastTime = w.minutes
     r.calls++
+    if (r.viaRamp) {
+      r.viaRamp = false
+      const deck = w.network.edges.find((e) => e.raised && e.a === c.to)
+      if (deck && c !== w.driver && !w.reserved(c) && !r.order && privateRide(c)) {
+        c.goal = deck.b
+        c.dest = '潮汐高架 · 出口'
+        return true
+      }
+    }
     const duty = shift(w.minutes)
     if (service(c) && c !== w.driver && !r.order?.aboard && duty !== r.watch) {
       r.watch = duty
@@ -397,7 +437,7 @@ export class Drivers {
     if (r.stops && c !== w.driver && !r.order) {
       r.stop = (r.stop + 1) % r.stops.length
       c.goal = nodes[r.stops[r.stop]]
-      c.dest = stopName(c.goal.id)
+      c.dest = stopName(c.goal)
       c.wait = 2.4
       return true
     }
@@ -416,11 +456,11 @@ export class Drivers {
           guests(c, r) && r.calls % 4 === 3
             ? terminal
             : r.owner && r.calls % 4 === 2
-              ? hub(w.minutes >= 430 && w.minutes < 960 ? r.owner.work! : r.owner.home!)
+              ? w.network.hub(w.minutes >= 430 && w.minutes < 960 ? r.owner.work! : r.owner.home!)
               : undefined
         if (goal && goal !== c.to && goal.drives.length && !goal.rotary && !goal.fillet) {
           c.goal = goal
-          c.dest = goal === terminal ? '空港 · 送别' : stopName(goal.id)
+          c.dest = goal === terminal ? '空港 · 送别' : stopName(goal)
           return true
         }
       }
@@ -434,7 +474,7 @@ export class Drivers {
       p.action = c.kind === 1 ? '乘坐出租车' : r.stops ? '乘坐' + this.role(c) : '驾驶家庭用车'
       if (r.stops && r.stops[r.stop] === c.to.id) r.stop = (r.stop + 1) % r.stops.length
       c.goal = o.drop
-      c.dest = r.stops ? stopName(c.goal.id) : address(p.goal!)
+      c.dest = r.stops ? stopName(c.goal) : address(p.goal!)
       c.wait = 1.6
       return true
     }
@@ -482,6 +522,7 @@ export class Drivers {
         id: r.watch,
       }
       if (r.owner) row.home = r.owner.id
+      if (r.viaRamp) row.viaRamp = true
       if (r.arrival !== undefined) row.entr = r.arrival
       if (r.departure !== undefined) row.off = r.departure
       if (q)
@@ -502,10 +543,33 @@ export class Drivers {
     })
   }
 
-  restore(w: Simulation, raw: unknown) {
+  restore(w: Simulation, raw: unknown, previous?: Simulation) {
+    const { nodes, hub } = w.network
+    const isNode = (v: unknown): v is number => index(v, nodes.length)
     if (!Array.isArray(raw) || raw.length !== w.cars.length) return false
     // Do not partially restore an invalid graph or a duplicated parking space.
-    const rows: TrafficRow[] = raw
+    let rows: TrafficRow[] = raw
+    if (previous) {
+      const edit = streetEdit(w, previous)
+      rows = rows.map((r, i) => {
+        const c = previous.cars[i]
+        if (!r || c.delivery) return r
+        const leg = edit.leg(c)
+        return {
+          ...r,
+          f: leg.from.id,
+          t: leg.to.id,
+          n: leg.next.id,
+          g: leg.goal.id,
+          r: leg.run,
+          v: leg.speed,
+          y: leg.turn,
+          h: edit.id(r.h),
+          p: edit.id(r.p),
+          a: r.a && { ...r.a, b: edit.id(r.a.b), d: edit.id(r.a.d) },
+        }
+      })
+    }
     const park = new Set<number>(),
       intersections = new Set<number>(),
       riders = new Set<number>()
@@ -570,7 +634,7 @@ export class Drivers {
       const id = rows[c.id].home,
         r = this.book[c.id]
       const p = index(id, w.profiles.length) ? w.profiles[id] : undefined
-      r.owner = p?.home && p.farm === undefined && !this.owners.has(p.id) ? p : undefined
+      r.owner = p?.home && p.age >= 18 && p.farm === undefined && !this.owners.has(p.id) ? p : undefined
       if (r.owner) this.owners.set(r.owner.id, c)
       if (numeric(rows[c.id].entr, 0, 1440)) r.arrival = rows[c.id].entr
       if (numeric(rows[c.id].off, 0, 1440)) r.departure = rows[c.id].off
@@ -594,8 +658,11 @@ export class Drivers {
       c.wait = a.w
       c.speed = a.v
       c.slope = 0
-      c.dest = stopName(a.g)
+      c.dest = stopName(c.goal)
       c.action = c.wait ? '到站停靠' : '行驶中'
+      r.viaRamp = a.viaRamp === true && privateRide(c) && !a.a && !q &&
+        w.network.edges.some((e) => e.raised && e.a === c.goal)
+      if (r.viaRamp) c.dest = '潮汐高架 · 入口'
       r.watch = a.id
       r.relief = a.u
       r.handover = isNode(a.h) ? a.h : undefined
@@ -641,6 +708,7 @@ export class Drivers {
       if (
         !goal ||
         !p?.home ||
+        p.age < 18 ||
         p.cab ||
         p.farm !== undefined ||
         p === w.trip.owner ||
@@ -679,7 +747,7 @@ export class Drivers {
       if (!c.ev && order.aboard) c.onboard = p
       if (c.ev) c.ev.order = order
       else r.order = order
-      c.dest = r.stops ? stopName(c.goal.id) : order.aboard ? address(goal) : '接送 · ' + p.name
+      c.dest = r.stops ? stopName(c.goal) : order.aboard ? address(goal) : '接送 · ' + p.name
       p.action = order.aboard ? (privateRide(c) ? '驾驶家庭用车' : '乘坐 ' + c.name) : '等候 ' + c.name
     }
     return true

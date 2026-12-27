@@ -1,5 +1,5 @@
 import { airportShift } from './places.ts'
-import { clamp, cos, sin, dist, pi, type Point } from './math.ts'
+import { clamp, cos, sin, dist, pi, smooth, type Point } from './math.ts'
 
 // The old block addresses stay stable across saves. Streets, plots and entrances
 // in the northern peninsula share the same change of coordinate frame.
@@ -124,6 +124,17 @@ export function trace(a: Junction, b: Junction, bridge: boolean): Path {
       to = path.span - margin(b)
     const height = bayside ? 3.9 : a.x === 129 ? 1.38 : 2.32
     for (const p of path.line) p.y = height * sin(pi * clamp((p.d - from) / (to - from))) ** 2
+  }
+  return path
+}
+// Keep both turns level. The first permitted crossing is 30 m from either
+// end, so even a short overpass is at full clearance above the street below.
+export function flyover(a: Junction, b: Junction): Path {
+  const path = trace(a, b, false)
+  for (const p of path.line) {
+    const rise = smooth((p.d - margin(a)) / (30 - margin(a)))
+    const fall = smooth((path.span - p.d - margin(b)) / (30 - margin(b)))
+    p.y = 6.75 * Math.min(rise, fall)
   }
   return path
 }

@@ -157,7 +157,8 @@ export async function startCapture({release, recipe}) {
     if(owner.roomMirrors) await owner.roomMirrors.ready; // ignored during capture; only the independently baked study needs them
     const panes=measureGlass(scene,recipe.sites,owner.camera), furnitureRoot=scene.getObjectByName(furniture);
     assert(furnitureRoot && capturePolicy.furniture.every(n=>furnitureRoot.children.some(o=>o.name===n)), 'Incomplete fitted furniture roots');
-    for(const name of ['villa-rolling-downs','villa-regional-ground','villa-alpine-retreat','villa-badminton-pavilion','villa-valley-airfield','villa-airport-approach','villa-south-gate']) {
+    const southernLand=release.standalone?'south-park':'villa-south-gate';
+    for(const name of ['villa-rolling-downs','villa-regional-ground','villa-alpine-retreat','villa-badminton-pavilion','villa-valley-airfield','villa-airport-approach',southernLand]) {
       const landscape=scene.children.find(o=>o.name===name);let faces=0;
       landscape?.traverseVisible(o=>{if(o.isMesh)faces+=o.geometry.index?.count??o.geometry.attributes.position.count;});
       assert(faces>0,'Missing permanent landscape in the room survey: '+name);
@@ -180,7 +181,10 @@ export async function startCapture({release, recipe}) {
     // Only the permanent range, conifer stock and built court enter the room plates.
     for(const o of scene.getObjectByName('villa-alpine-retreat').children)if(o.name!=='villa-alpine-static')exclude.push(o);
     const practice=scene.getObjectByName('villa-badminton-practice');assert(practice,'Missing mobile practice stock');exclude.push(practice);
-    for(const o of scene.getObjectByName('villa-south-gate').children)if(o.name!=='gate/masonry-and-fittings')exclude.push(o);
+    if(release.standalone){
+      assert(!scene.getObjectByName('villa-south-gate')&&scene.getObjectByName('villa/collection'),'Unexpected standalone furnishing set');
+      keepRoots.add(southernLand);
+    } else for(const o of scene.getObjectByName('villa-south-gate').children)if(o.name!=='gate/masonry-and-fittings')exclude.push(o);
     for(const o of scene.children) if(!keptDirect(o)&&!keepRoots.has(o.name)&&!petFurniture.roots.has(o)) exclude.push(o);
     for(const o of furnitureRoot.children) if(!capturePolicy.furniture.includes(o.name)) exclude.push(o);
     // Keep actual road mesh and hardware, but no driving state or transient under it.

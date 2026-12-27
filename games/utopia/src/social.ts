@@ -102,6 +102,7 @@ export class Social {
 
   private out(w: Simulation, p: Person) {
     return (
+      p.age < 18 ||
       p.farm !== undefined ||
       p === w.trip.owner ||
       !!p.cab ||
@@ -122,16 +123,22 @@ export class Social {
       if (!homes.has(u)) homes.set(u, [])
       homes.get(u)!.push(p.id)
     }
+    // A child keeps both parents in the journal even after leaving home.
+    // Housemates from older cities remain visible at their original door.
     for (const group of homes.values())
-      for (const id of group)
-        this.family.set(
-          id,
-          group.filter((i) => i !== id),
-        )
+      for (const id of group) {
+        const related = new Set([...w.life.kin(id), ...group])
+        related.delete(id)
+        this.family.set(id, [...related].filter((i) => !!w.profiles[i]))
+      }
+    for (const p of w.profiles)
+      if (!p.home && w.life.protected(p.id)) this.family.set(p.id, w.life.kin(p.id))
     for (const [a, b] of this.buddies) {
       if (
         !w.profiles[a]?.home ||
         !w.profiles[b]?.home ||
+        w.profiles[a].age < 18 ||
+        w.profiles[b].age < 18 ||
         this.family.get(a)?.includes(b) ||
         this.buddies.get(b) !== a
       )
@@ -139,13 +146,14 @@ export class Social {
     }
     // Pair nearby residents once. Later moves preserve their friendships.
     for (const a of residents) {
-      if (this.buddies.has(a.id)) continue
+      if (a.age < 18 || this.buddies.has(a.id)) continue
       let best: Person | undefined,
         cost = Infinity
       const kin = this.family.get(a.id)!
       for (const b of residents) {
         if (
           a === b ||
+          b.age < 18 ||
           this.buddies.has(b.id) ||
           kin.includes(b.id) ||
           (a.farm === undefined) !== (b.farm === undefined)
@@ -280,17 +288,21 @@ export class Social {
         !this.places.includes(e.l) ||
         !e.a.home ||
         (e.b && !e.b.home) ||
-        member(e).some((p) => p.farm !== undefined || !p.work || isCoffee(p.work))
+        member(e).some(
+          (p) =>
+            p.age < 18 ||
+            p.farm !== undefined ||
+            !p.work ||
+            isCoffee(p.work) ||
+            (!e.met && w.life.protected(p.id) && dist(e.l, p.home!) > 86),
+        )
       )
         continue
       this.book(e)
     }
     // Keep deliberately free evenings and all saved reservations intact on reload.
     if (restoreCalendar) return
-    // Rain checks get priority the next day, before new invitations.
-    for (const e of postponed) this.add(w, e.a, e.b)
     const d = (this.day - 1) % 7
-    const locals = w.people.filter((p) => !this.out(w, p) && !this.calendar.has(p.id))
     const link = (a: Person, id?: number) => {
       if (id === undefined || a.id >= id) return
       const b = w.profiles[id]
@@ -298,6 +310,11 @@ export class Social {
       if (b.hobby === '弹吉他' || (this.day + a.id) % 2) this.add(w, b, a)
       else this.add(w, a, b)
     }
+    // Both partners must be free and able to reach the same open venue.
+    // Only tick() records a meeting, once both actually arrive there.
+    for (const p of w.people) link(p, w.life.get(p.id).partner)
+    for (const e of postponed) this.add(w, e.a, e.b)
+    const locals = w.people.filter((p) => !this.out(w, p) && !this.calendar.has(p.id))
     // Monday to Friday keep all rail commutes. Saturday and Sunday introduce day trips.
     for (const p of locals) {
       if (d === 6 || d === 2) link(p, this.family.get(p.id)?.[0])
@@ -395,7 +412,7 @@ export class Social {
   }
   plan(w: Simulation, p: Person) {
     const m = w.minutes,
-      base = routine(p, m, w.weather === 3)
+      base = routine(p, m, w.weather === 3, this.day)
     const e = this.calendar.get(p.id)
     if (this.out(w, p) || (e && (e.a === w.trip.owner || (e.b && e.b === w.trip.owner)))) return base
     const off = (this.day - 1) % 7 > 4 && weekendOff(p)
@@ -459,7 +476,7 @@ export class Social {
     this.free = data.free !== false
     this.buddies.clear()
     this.memories.clear()
-    const person = (id: number) => validId(id) && !!w.profiles[id]?.home
+    const person = (id: number) => validId(id) && !!w.profiles[id]?.home && w.profiles[id].age >= 18
     const list = (x: unknown) => (Array.isArray(x) ? x.slice(0, w.profiles.length) : [])
     for (const v of list(data.pairs)) {
       if (!Array.isArray(v)) continue
@@ -482,7 +499,7 @@ export class Social {
             x[1] >= 0 &&
             x[1] < 1440 &&
             validId(x[2]) &&
-            (x[3] === -1 || validId(x[3])) &&
+            (x[3] === -1 || (validId(x[3]) && w.profiles[x[3]]?.age >= 18)) &&
             x[4] >= 0 &&
             x[4] < titles.length &&
             x[5] >= 1 &&
@@ -597,7 +614,13 @@ export function socialPage(w: Simulation, id?: number) {
   const e = activePlan(w, p)
   const q = e && actor(e, p),
     f = w.profiles[s.buddies.get(p.id) ?? -1]
-  const relatives = (s.family.get(p.id) ?? []).map((i) => w.profiles[i])
+  const record = w.life.get(p.id)
+  const relatives = new Set(s.family.get(p.id) ?? [])
+  if (record.partner !== undefined) relatives.add(record.partner)
+  const relationship = (i: number) =>
+    record.partner === i ? (record.married ? '配偶' : '恋人')
+    : record.parents.includes(i) ? '父母'
+    : w.life.children(p.id).includes(i) ? '子女' : '同住'
   const pet = p.home && w.pets.at(p.home, p.id)
   const nearby = pet ?? w.pets.dogs.get(269) ?? w.pets.dogs.values().next().value
   const notes = (s.memories.get(p.id) ?? []).filter((n) => n[0] > day - 7)
@@ -688,7 +711,11 @@ export function socialPage(w: Simulation, id?: number) {
       esc(p.action) +
       '</div><p>' +
       esc(
-        p.farm !== undefined
+        p.age < 6
+          ? '和家人住在一起，白天在家玩耍。'
+          : p.age < 18
+            ? p.school ? '上学日步行去学习，周末在家休息。' : '在家学习，等待附近的图书馆或校园开放。'
+          : p.farm !== undefined
           ? '农忙和休息随天气变化。'
           : p === w.trip.owner
             ? '去往远方，回城后继续见朋友。'
@@ -730,9 +757,9 @@ export function socialPage(w: Simulation, id?: number) {
     schedule +
     '</article>' +
     '<article><h3>身边的人</h3><div class="scPeople">' +
-    (f ? related('好友', f) : '') +
-    relatives.map((r) => related('家人', r)).join('') +
-    (!f && !relatives.length ? '<p>刚刚安顿下来。</p>' : '') +
+    (f && !relatives.has(f.id) ? related('好友', f) : '') +
+    [...relatives].map((i) => related(relationship(i), w.profiles[i])).join('') +
+    (!f && !relatives.size ? '<p>刚刚安顿下来。</p>' : '') +
     '</div></article>' +
     '<article class="scBook"><h3>最近七天 <small>保留最近八条手记</small></h3><div class="scWeek">' +
     week +

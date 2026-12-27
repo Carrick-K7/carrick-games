@@ -42,6 +42,50 @@ function wovenSections(put: PutSurface, columns: number[], groups: [number[], TH
   cut.dispose();
 }
 
+/** A three-ply bath sheet. The two turns are swept about their own centres;
+ * return plies stay separated, with the untucked end facing the visitor.
+ * The contrasting pair of dobby bands runs through the actual last ply. */
+export function bathLinen(put: PutSurface, body: THREE.Material, braid: THREE.Material,
+  w: number, d: number, h: number, x: number, y: number, z: number, yaw = 0) {
+  const fold = (side: number, angle: number): Point => [
+    side * .417 * d + .18 * h * Math.sin(angle),
+    h * ((side === 1 ? .32 : .68) - .18 * Math.cos(angle) * side), side * angle,
+  ];
+  const path: Point[] = [[-.413 * d, .14 * h, 0]];
+  for (const side of [1, -1]) for (let i = 0; i <= 4; i++) {
+    path.push(fold(side, (side === 1 ? 0 : Math.PI) + i * Math.PI / 4));
+  }
+  for (const t of [.116, .194, .241, .274, .393, .423]) path.push([t * d, (t > .41 ? .844 : .86) * h, 0]);
+  const run = [0];
+  for (let i = 1; i < path.length; i++) run.push(run[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
+  const hems: [number[], THREE.Material][] = [
+    [Array.from({ length: 12 }, (_, i) => i), body], [[11,12], braid], [[12,13], body], [[13,14], braid], [[14,15,16], body],
+  ];
+  wovenSections((g, m) => put(g, m, x, y, z, 0, yaw), [-1, -.955, -.68, 0, .68, .955, 1], hems, (u, j, under) => {
+    const [along, rise, a] = path[j], edge = Math.abs(u) ** 12;
+    const offset = (under ? -1 : 1) * h * (.14 - .044 * edge);
+    const sweep = (j <= 5 ? -.005 : j <= 10 ? .004 : .008) * u + .003 * (1 - u * u);
+    return [u * w / 2, rise + offset * Math.cos(a), along - offset * Math.sin(a) + sweep];
+  }, (u, j) => [u * w / 2, run[j]]);
+}
+
+/** A ribbed cotton mat along the dry side of the tub. The bound edge is
+ * compressed to 4 mm and the pile opens up between the two woven ends. */
+export function bathMat(put: PutSurface, body: THREE.Material, braid: THREE.Material, x: number, z: number) {
+  const columns = [-.38, -.375, -.357, ...Array.from({length: 39}, (_, i) => (i - 19) * .018), .357, .375, .38];
+  const ends: [number[],THREE.Material][] = [
+    [[-.8,-.794,-.762,-.725],body], [[-.725,-.712],braid], [[-.712,-.685],body], [[-.685,-.631],braid],
+    [[-.631,-.614,.614,.631],body], [[.631,.685],braid], [[.685,.712],body], [[.712,.725],braid], [[.725,.762,.794,.8],body],
+  ];
+  wovenSections(put, columns, ends, (u, v, under) => {
+    const tip = THREE.MathUtils.smoothstep(Math.abs(v), .762, .8) * THREE.MathUtils.smoothstep(Math.abs(u), .342, .38);
+    const rib = Math.abs(u) < .35 ? .0018 * Math.cos(u * Math.PI / .018) : 0;
+    const edge = Math.max(THREE.MathUtils.smoothstep(Math.abs(u), .357, .38), THREE.MathUtils.smoothstep(Math.abs(v), .762, .8));
+    const pile = Math.abs(v) <= .615 ? .014 + rib : .010;
+    return [u * (1 - .022 * tip), under ? .0002 : THREE.MathUtils.lerp(pile, .004, edge), v * (1 - .009 * tip)];
+  }, (u,v) => [u,v], x,0,z);
+}
+
 /** Hem, back fall, wrapped crown and front fall are a continuous cut of cloth.
  * r is the actual support radius, not an imaginary hump on a flat towel. */
 function hangingTowel(put:PutSurface, body:THREE.Material, border:THREE.Material,
@@ -102,6 +146,9 @@ function bathWater() {
 export function bathFittings(k: FurnitureKit, water: THREE.Material, screen: THREE.Material, glass: THREE.Material) {
   const { at, put, box, m, hit } = k;
   at(11.4, 3.6, -4.4, 0, () => {
+    // A recessed open foot closes the 18 mm installation gap at the floor.
+    // Leave the centre and the waste bore clear for the drain.
+    put(loft([bathStation(1.27,2.66,0),bathStation(1.30,2.69,.004),bathStation(1.32,2.72,.018)],false,false),m.stone,0,0,0);
     put(tubShell(), m.white, 0, 0, 0);
     put(bathWater(), water, 0, 0, 0);
     // A removable cross-strainer at the real discharge bore, not a coin painted on a ceramic cap.
@@ -132,7 +179,7 @@ export function bathFittings(k: FurnitureKit, water: THREE.Material, screen: THR
     hit(0, 0, 0, 2.45, .8, 4.4);
   });
   at(15.85, 3.6, -7.85, 0, () => {
-    put(loft([rectRing(1.88, 1.88, .033, .003), rectRing(1.90, 1.90, .040, .099), rectRing(1.886, 1.886, .038, .128),
+    put(loft([rectRing(1.88, 1.88, .033, 0), rectRing(1.90, 1.90, .040, .099), rectRing(1.886, 1.886, .038, .128),
       rectRing(1.809, 1.809, .05, .129), rectRing(1.77, 1.77, .060, .109), rectRing(.692, .124, .031, .068, .188, -.538), rectRing(.647, .078, .02, .058, .188, -.538)]), m.stone, 0, 0, 0);
     put(board(.625, .068, .014, .016), m.dark, .188, .068, -.538);
     for (let i = 0; i < 12; i++) rail(k, [-.092 + i * .051, .078, -.572], [-.092 + i * .051, .078, -.506], .003, m.steel, 5);
@@ -171,13 +218,14 @@ export function bathFittings(k: FurnitureKit, water: THREE.Material, screen: THR
   at(13.7, 3.6, .42, Math.PI, () => {
     // No invisible cabinet lid under the waste. Drawer runners stop either
     // side of the trap, and both stone and ceramic have the same plumbing bore.
+    box(0,.046,-.040,1.81,.092,.715,m.walnut,.004);
     for(const x of [-.914,.914]) box(x,.456,-.024,.050,.809,.79,m.oak,0);
     box(0,.117,0,1.849,.050,.79,m.walnut,0);box(0,.449,-.40,1.83,.749,.025,m.walnut,0);
     for(const x of [-.46,.46])for(const y of [.338,.657]){
       put(board(.893,.295,.035,.018,.006).rotateX(Math.PI/2),m.oak,x,y,.366);
       pull(k,x,y+.045,.384,.179,.028,m.steel);
     }
-    put(casting(rectXY(2,.94,.05),.075,[circleXY(0,-.031,.036,18)]),m.white,0,.9025,0,-Math.PI/2);
+    put(casting(rectXY(2,.94,.05),.075,[circleXY(0,-.031,.036,18)]),m.stone,0,.9025,0,-Math.PI/2);
     put(sectionVessel([[.029,0],[.129,0,.110],[.184,.016,.150],[.252,.059,.199],[.303,.134,.244],
       [.320,.166,.251],[.317,.178,.249],[.301,.179,.239],[.290,.154,.228],[.238,.095,.186],
       [.157,.046,.125],[.076,.030,.064],[.028,.022],[.028,0]],20),m.white,0,.94,.031);
@@ -189,8 +237,8 @@ export function bathFittings(k: FurnitureKit, water: THREE.Material, screen: THR
     const mirror = rectXY(1.48, 1.38, .242);
     put(casting(mirror, .046, [rectXY(1.429, 1.329, .223)]), m.brass, 0, 1.96, -.372);
     put(casting(rectXY(1.440, 1.340, .227), .015), createVillaRoomMirror('bath'), 0, 1.96, -.367);
-    put(foldedTowel(.40,.292,.061),m.linen,-.65,.94,.064,0,.13);
-    put(foldedTowel(.35,.274,.063),m.sage,-.66,1.001,.048,0,.06);
+    bathLinen(put,m.linen,m.sage,.40,.292,.061,-.65,.94,.064,.13);
+    bathLinen(put,m.sage,m.linen,.35,.274,.063,-.66,1.001,.048,.06);
     hit(0, 0, 0, 2, .97, .94);
   });
   at(12.48,3.6,-8.87,0,()=> {
@@ -200,7 +248,8 @@ export function bathFittings(k: FurnitureKit, water: THREE.Material, screen: THR
   at(9.4, 3.6, -8.08, 0, () => {
     frontLoader(k, 1.09, .991, .946, glass, false, m.blue);
     put(board(1.22, 1.08, .090, .035, .023), m.oak, 0, 1.01, 0);
-    for (let i = 0; i < 3; i++) put(foldedTowel(.64 - i * .027, .49, .080), i % 2 ? m.sage : m.linen, .1 + i * .009, 1.055 + i * .080, 0, 0, i * .02);
+    for (let i = 0; i < 3; i++) bathLinen(put, i % 2 ? m.sage : m.linen, i % 2 ? m.linen : m.sage,
+      .64 - i * .027, .49, .080, .1 + i * .009, 1.055 + i * .080, 0, i * .02);
     hit(0, 0, 0, 1.22, 1.06, 1.1);
   });
 }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import shell from './espressoShell.json' with { type: 'json' }
 import { Kit, custom, labels, sign, cream, paper, iron, gold } from './kit.ts'
 import { clamp, cos, lerp, pi, sin, smooth } from './math.ts'
 
@@ -116,11 +117,19 @@ function refrigerator(k:Kit) {
   for(let i=0;i<4;i++) k.box(cabinet+.234+i*.032,1.546,-1.63,.015,.095,.018,black)
   for(const s of sides) k.box(cabinet+s*.32,.278,-1.633,.107,.036,.012,black)
 }
-function espresso(k:Kit) {
+// Authored offline in tools/espresso_shell.py. One shared mesh across the
+// street view and the cutaway, with the same mounting points as the old case.
+const enamelCase = custom(
+  new T.BufferGeometry()
+    .setAttribute('position', new T.Float32BufferAttribute(shell.position, 3))
+    .setAttribute('normal', new T.Int16BufferAttribute(shell.normal, 3, true))
+    .setIndex(shell.index),
+)
+function espresso(k:Kit, lot?: number) {
   // The machine opens toward the guest and the operator can reach through its back.
   k.add('round',.205,top+.028,-.932,.755,.056,.509,black)
   for(const s of sides) k.add('round',.205+s*.342,top+.267,-.925,.059,.483,.453,jade)
-  k.add('round',.205,top+.446,-.929,.777,.176,.488,china)
+  k.add(lot === 19 ? enamelCase : 'round',.205,top+.446,-.929,.777,.176,.488,china)
   k.add('round',.205,top+.538,-.929,.782,.022,.49,copper)
   for(let i=0;i<15;i++) k.box(-.076+i*.04,top+.057,-.977,.019,.004,.344,iron)
   for(const x of [cx,.372]) {
@@ -136,22 +145,29 @@ function espresso(k:Kit) {
   }
   for(let i=0;i<3;i++) {
     const x=.001+.209*i
-    k.add(cup,x,top+.662,-.967,.847,.845,.847,i===1?mint:china,0,pi)
-    k.add(pull,x+.084,top+.601,-.967,.762,.746,.746,i===1?mint:china)
+    const glaze = i === 1 ? mint : china
+    if (lot === 19) {
+      // Rest the inverted rim on the copper lid. Tilt the handle to follow the taper.
+      k.add(cup,x,top+.549+.136*.845,-.967,.847,.845,.847,glaze,0,0,0,pi)
+      k.add(pull,x+.084,top+.604,-.967,.762,.746,.746,glaze,0,0,0,.28)
+    } else {
+      k.add(cup,x,top+.662,-.967,.847,.845,.847,glaze,0,pi)
+      k.add(pull,x+.084,top+.601,-.967,.762,.746,.746,glaze)
+    }
   }
   k.box(.812,.929,-.885,.063,.206,.071,black)
   k.add('b',.812,1.045,-.877,.313,.217,.034,jade,0,0,-.236)
   k.add('b',.812,1.043,-.857,.25,.158,.008,black,0,0,-.236)
   for(let i=0;i<3;i++) k.box(.746+.064*i,1.061,-.853,.037,.043,.012,mint,9)
 }
-export function cafeArt(k:Kit,rear=true,section=false) {
+export function cafeArt(k:Kit,rear=true,section=false,lot?: number) {
   // All coordinates are room-local, preserved across the 3D and cutaway renderers.
   if(rear) wall(k)
   refrigerator(k)
   k.box(-.824,.252,-1.45,4.19,.072,.474,walnut)
   k.add('round',-.916,.476,-.88,3.78,.526,.531,jade)
   k.add('round',-.916,.743,-.88,3.901,.051,.613,walnut)
-  k.add('round',-.916,.794,-.88,3.943,.052,.637,0xffe0b4)
+  k.add('round',-.916,.794,-.88,3.943,.052,.637,0xffe0b4,lot === 19 ? [53, .42] : 0)
   for(let i=0;i<39;i++) {
     const x=-2.732+i*.095
     k.add('round',x,.487,-.606,.047,.379,.031,i%3?0x327e70:0x418775)
@@ -166,7 +182,7 @@ export function cafeArt(k:Kit,rear=true,section=false) {
     k.cyl(x,1.011,-.702,.187,.012,coffee)
     for(let i=0;i<5;i++) k.add('b',x+(i-2)*.026,1.079,-.722,.013,.235,.025,i%2?copper:iron,0,0,0,(2-i)*.112)
   }
-  espresso(k)
+  espresso(k,lot)
   if(!section) for(const x of [-2.35,-.528,.81]) {
     k.cyl(x,2.283,-.84,.014,.5,black)
     k.add('cone',x,2.04,-.84,.368,.177,.368,jade)

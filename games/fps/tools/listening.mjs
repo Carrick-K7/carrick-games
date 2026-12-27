@@ -2,7 +2,7 @@
 import {OfflineAudioContext} from 'node-web-audio-api'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
-import {AudioEngine,layers} from '../dist/sound.js'
+import {AudioEngine,layers,shotTail} from '../dist/sound.js'
 import {galleryItems,kits} from '../dist/world.js'
 import {cues} from '../dist/cues.js'
 const R=48000,context=new OfflineAudioContext(2,1,R)
@@ -27,7 +27,7 @@ function inspect(x){
 const modes=['fire','room','far'],bus=[],count=[]
 assert.equal(new Set(galleryItems.map(i=>layers[i])).size,9)
 for(const id of galleryItems){
- const entries=cues.entries['fire'+id],tails=cues.entries['trail'+id]
+ const entries=cues.entries['fire'+layers[id]],tails=cues.entries[shotTail(id)]
  assert.ok(entries.length>=4&&tails.length===2)
  const sig=[]
  for(const [pos,d]of entries){
@@ -61,7 +61,7 @@ for(const id of galleryItems){
  console.log(kits[id].name,entries.length,'peak/early/late',fmt(out.peak),fmt(out.front),fmt(out.tail),'rms outdoor/indoor/far',...values.map(v=>fmt(v.rms)))
  count.push(entries.length)
 }
-console.log('Validated',count.reduce((a,b)=>a+b),'dry variations and 27 renders')
+console.log('Validated',count.reduce((a,b)=>a+b),'dry checks and',count.length*modes.length,'renders')
 if(process.argv[2])fs.writeFileSync(process.argv[2],Buffer.concat(bus))
 // Exercise the playback used by player stride events on all three materials.
 const ctx=new OfflineAudioContext(2,6*R,R)

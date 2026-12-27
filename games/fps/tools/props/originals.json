@@ -1,0 +1,67 @@
+{
+  "0": {
+    "name": "AK47",
+    "export": "ak47_baked.glb",
+    "sourceHash": "a94c5afbe29ad93b7e90923460cc80457155a9bdb799fe04dcb7ac1774716b0b"
+  },
+  "1": {
+    "name": "PPSh-41",
+    "project": "ppsh-41",
+    "sourceHash": "83bdf1f0473f8512ff87a413cf96a617ed0ebd67d04acaf0de2d8abefb898bf3"
+  },
+  "3": {
+    "name": "毛瑟 C96",
+    "project": "mauser-c96",
+    "sourceHash": "01490b13255a7d3f11522fe14a024c060fa8f894fe2786f092283ddc41beb44c"
+  },
+  "5": {
+    "name": "莫辛纳甘",
+    "export": "mosin_baked.glb",
+    "sourceHash": "c0b4f98674899d86ccd407c1ed029abde12c7ea56e06847d91a7ddd92b29cfb5"
+  },
+  "6": {
+    "name": "M1 加兰德",
+    "project": "m1-garand",
+    "sourceHash": "63eae77920d34e14c6ea0f9cb27fda467b9098bec9cd32718ca2bdac0fabfbd1"
+  },
+  "13": {
+    "name": "QBZ-191",
+    "project": "qbz-191",
+    "sourceHash": "c62a347405985f84dd2e4672cd843d68d45f6c729933a8630217bbeb2357c8db"
+  },
+  "14": {
+    "name": "M4A1",
+    "project": "m4",
+    "sourceHash": "32fd9af2ebb944507648de6d73bed504976e3b9a7a5bc8a0cf637cac646a5926"
+  },
+  "15": {
+    "name": "AUG A1",
+    "project": "aug",
+    "sourceHash": "489e7b8a3a523f01daf2cacfb82971a8c7caca0b206a70536053059186f35116"
+  },
+  "16": {
+    "name": "MP5K",
+    "project": "mp5k",
+    "sourceHash": "5b7ba016cd29c6bf002d2b8b358751514f2c3533de45c705df03fd02205608c7"
+  },
+  "17": {
+    "name": "P90",
+    "project": "p90",
+    "sourceHash": "acd7d6c9e869ca15b92724f5a8a4994584088e195b32b417bf6dedace8f8ae3a"
+  },
+  "18": {
+    "name": "QBU-191",
+    "project": "qbu-191",
+    "sourceHash": "dbdd9f0a325a015e6cd86be872402b4fec68ab64099a9a11bad3ae982eb12bbd"
+  },
+  "19": {
+    "name": "QBU-88",
+    "project": "qbu88",
+    "sourceHash": "24b01bc48ff9bc5cb4de8e6a00eb7f2264df340b70eb42c8a57fd8556e265540"
+  },
+  "20": {
+    "name": "QJY-201",
+    "project": "qjy-201",
+    "sourceHash": "100d739f325b41fbc129511302efd0c63ff75e96f2a0da0fa31293cc230ce093"
+  }
+}

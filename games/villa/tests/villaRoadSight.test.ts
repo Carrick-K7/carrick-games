@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {createVillaRoadPanels} from '../src/villaRoadPanels.js';
 import { describe, expect, it, beforeAll, afterAll } from 'vitest';
 
 import { VILLA_ROAD_SIGHT, villaRoadGear, villaRoadView } from '../src/villaRoadSight.js';
@@ -148,5 +149,28 @@ describe.each(['car','pickup','suv'] as const)('%s physical driver visibility',i
       const orientation=f.root.quaternion.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch,Math.PI+yaw,0,'YXZ')));
       expect(c.quaternion.angleTo(orientation)).toBeLessThan(1e-6);expect(q.fov).toBe(64);
     }
+  });
+
+  it('matches the unpartitioned raycast before and after lifting the bonnet',()=>{
+    home();
+    const compare=()=>{
+      const eye=cam().position, nearest:number[]=[];
+      for(let i=-4;i<=4;i++)for(const down of [.03,.13,.24,.40]){
+        const d=v(i*.134,-down,1).normalize().transformDirection(f.root.matrixWorld);
+        const actual=f.cast(eye,d),expected=new THREE.Raycaster(eye,d,.001,6).intersectObjects(f.roadMeshes,false);
+        expect(actual.length).toBe(expected.length);
+        for(let j=0;j<expected.length;j++){
+          expect(actual[j].object.id).toBe(expected[j].object.id);
+          expect(actual[j].distance).toBeCloseTo(expected[j].distance,9);
+        }
+        nearest.push(...actual.map(h=>h.distance));
+      }
+      return nearest;
+    };
+    const shut=compare(),panels=createVillaRoadPanels();
+    panels[id].front=true;f.update(panels,3);
+    expect(compare()).not.toEqual(shut);
+    panels[id].front=false;f.update(panels,5);
+    expect(compare()).toEqual(shut);
   });
 });

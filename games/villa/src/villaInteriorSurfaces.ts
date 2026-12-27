@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { VILLA_INTERIOR_SWATCHES, VILLA_INTERIOR_SWATCH_NORMALS, VILLA_INTERIOR_NORMAL_SWATCH_META } from './villaInteriorSwatchData.js';
 import { bindMillMaterial } from './villaMillFinish.js';
+import { bindTerraceCloth, terraceCanvas } from './villaFurnitureFinish.js';
+import { bindFurnitureContact } from './villaFurnitureContacts.js';
+import { bindScreenReflection } from './villaScreenReflection.js';
 import { bindVillaLinenShade } from './villaLinenShades.js';
 import { loadVillaCanvasSwatches, type SwatchDecodeOutcome, type VillaCanvasSwatchSpec } from './villaSwatchLoader.js';
 
@@ -95,14 +98,24 @@ export function interiorSwatches(onReady: () => void, resolveAsset: (path: strin
  * exact pre-normal one, so a software rasterizer never samples them. */
 export function bindRoomSurfaces(scene: THREE.Scene, maps: Record<RoomSwatch, THREE.Texture>, normals?: Record<RoomSwatch, THREE.Texture> | null) {
   const seen = new Set<THREE.Material>();
+  let canvas: THREE.DataTexture | undefined;
   scene.traverse(o => {
     if (!(o instanceof THREE.Mesh)) return;
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
       if (!(m instanceof THREE.MeshStandardMaterial) || seen.has(m)) continue;
       seen.add(m);
       if (bindVillaLinenShade(m)) continue;
+      bindFurnitureContact(scene,m);
+      bindScreenReflection(m);
+      if (m.userData.villaTerraceCloth) {
+        bindTerraceCloth(m, canvas ??= terraceCanvas());
+        continue;
+      }
       const k = m.userData.villaInteriorFinish as RoomSwatch, stock = m.userData.villaMillStock;
-      if (stock) { bindMillMaterial(m, maps[stock === 'limestone' ? 'limestone' : 'oak'], stock); continue; }
+      if (stock) {
+        bindMillMaterial(m, maps[stock === 'limestone' ? 'limestone' : 'oak'], stock, normals?.oak);
+        continue;
+      }
       // Fine matt skim overhead. Wall trowel marks look like water stains
       // when tiled across the whole field of a grazing ceiling.
       if (m.name === 'inside/chalk-soffit') continue;

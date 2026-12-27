@@ -157,16 +157,25 @@ export function coachHull(stations: readonly CoachStation[], axles: readonly num
   const plainCuts = Array.from({ length: 25 }, (_, i) => i / 12 - 1);
   const acrossAt = (z: number) => form.hoodBase === undefined || z < form.hoodBase ? plainCuts
     : Array.from({ length: 25 }, (_, i) => lateral(i - 12, split(z)));
-  const deckPanel = (b: VillaModelBuilder, paint: THREE.Material, start: number, end: number, seal?: THREE.Material) => {
+  const deckPanel = (b: VillaModelBuilder, paint: THREE.Material, start: number, end: number, seal?: THREE.Material, lid?: VillaModelBuilder) => {
     const z = zs(start, end);
     if (!seal) {
+      if (lid) {
+        // The lid and both rear shoulders meet on the exact same chords as
+        // the upper edge of the pressed tail panel.
+        for (const [a, last] of [[-12, -10], [-10, 10], [10, 12]]) {
+          coachPanel(a === -10 ? lid : b, (u, v) => deck(coachMix(a, last, u) / 12, along(z, v)),
+            paint, [0, 1, 0], [0, -.035, 0], last - a, z.length - 1);
+        }
+        return;
+      }
       coachPanel(b, (u, v) => deck(u * 2 - 1, along(z, v)), paint, [0, 1, 0], [0, -.035, 0], 24, z.length - 1); return;
     }
     const panel = (a: number, e: number, u: number, v: number, lift = 0) => {
       const at = along(z, v), seam = split(at), k = a + u * (e - a), i = Math.min(e - 1, Math.floor(k));
       return deck(coachMix(lateral(i, seam), lateral(i + 1, seam), k - i), at, lift);
     };
-    for (const [a, e] of [[-12, -6], [-5, 5], [6, 12]]) coachPanel(b, (u, v) => panel(a, e, u, v), paint,
+    for (const [a, e] of [[-12, -6], [-5, 5], [6, 12]]) coachPanel(a === -5 && lid ? lid : b, (u, v) => panel(a, e, u, v), paint,
       [0, 1, 0], [0, -.018, 0], e - a, z.length - 1);
     for (const a of [-6, 5]) b.geometry(coachSheet(1, z.length - 1,
       (u, v) => panel(a, a + 1, u, v, -.009), [0, 1, 0]), seal);
@@ -201,7 +210,7 @@ export function coachHull(stations: readonly CoachStation[], axles: readonly num
         along([reach * .74, -.010, utility ? -.225 : -.197], v)), [0, -1, 0]), liner);
     }
   };
-  return { section, side, deck, fascia, sides, deckPanel, endPanel, arches, lower, acrossAt };
+  return { section, side, deck, fascia, sides, deckPanel, endPanel, arches, lower, acrossAt, split, startZ, endZ };
 }
 
 /** A shallow formed housing or intake on the REAL curved fascia. Softly
@@ -218,8 +227,7 @@ export function coachFasciaPatch(builder: VillaModelBuilder, hull: ReturnType<ty
 type OpticalFace = (u: number, v: number, lift?: number) => CoachPoint;
 /** Dark radiator fins behind the grille bars. Only their leading folds catch
  * light; the backing stays recessed. No invented upper grille on the electric sedan. */
-export function coachCoolingFins(b: VillaModelBuilder, face: OpticalFace, vertical: boolean, count: number) {
-  const metal=new THREE.MeshStandardMaterial({color:0x505653,roughness:.57,metalness:.39});metal.name='grille/blackened-fins';
+export function coachCoolingFins(b: VillaModelBuilder, face: OpticalFace, vertical: boolean, count: number, metal: THREE.Material) {
   for(let i=0;i<count;i++) {
     const t=(i+.6)/(count+.2);
     b.geometry(coachSheet(vertical?1:14,vertical?5:1,(u,v)=>vertical
@@ -378,15 +386,15 @@ export function coachCanopy(hull: ReturnType<typeof coachHull>, shape: CoachCano
     const top = topAt(z), s = hull.section(z);
     return [sign * coachMix(s.width, top[0], v), coachMix(s.belt, top[1], v), z];
   };
-  const pane = (builder: VillaModelBuilder, material: THREE.Material, sign: number, start: number, end: number) => {
+  const pane = (builder: VillaModelBuilder, material: THREE.Material, sign: number, start: number, end: number, columns = 40, rows = 6) => {
     // End triangles of a triangular quarter-light would collapse at v=0/1;
     // stop 0.5mm inside the frame, which overlaps the sealed end of the pane.
-    builder.geometry(coachSheet(40, 12, (u, v) => window(sign, coachMix(start + .0005, end - .0005, u), v), [sign, 0, 0]), material);
+    builder.geometry(coachSheet(columns, rows, (u, v) => window(sign, coachMix(start + .0005, end - .0005, u), v), [sign, 0, 0]), material);
   };
-  const frame = (builder: VillaModelBuilder, paint: THREE.Material, seal: THREE.Material) => {
+  const frame = (builder: VillaModelBuilder, paint: THREE.Material, seal: THREE.Material, seals = builder, rear = seals) => {
     for (const front of [true, false]) {
       for (const u of [0, 1]) coachLine(builder, t => wind(front, u, t), paint, front ? .028 : .04);
-      coachLine(builder, t => wind(front, t, 0), seal, .012);
+      coachLine(front ? seals : rear, t => wind(front, t, 0), seal, .012);
       coachLine(builder, t => wind(front, t, 1), paint, .011);
     }
     for (const u of [0, 1]) coachLine(builder, t => roof(u, t), paint, .018);
@@ -396,7 +404,8 @@ export function coachCanopy(hull: ReturnType<typeof coachHull>, shape: CoachCano
 
 /** Original machined alloy wheels, model-specific spoke count/finish. Rounded
  * tyre shoulders remain at the original axle datums; no terrain/pose changes. */
-export function coachWheels(builder: VillaModelBuilder, options: { axles: readonly number[]; x: number; y: number; radius: number; width: number; spokes: number; design: 'aero' | 'utility' | 'split' }, rubber: THREE.Material, dark: THREE.Material, metal: THREE.Material, accent: THREE.Material) {
+export function coachWheels(body: VillaModelBuilder, options: { axles: readonly number[]; x: number; y: number; radius: number; width: number; spokes: number; design: 'aero' | 'utility' | 'split' }, rubber: THREE.Material, dark: THREE.Material, metal: THREE.Material, accent: THREE.Material) {
+  const builder = new VillaModelBuilder(body.root, 'wheel-assembly');
   const { axles, x, y, radius, width, spokes } = options, rim = radius * .70;
   const touring = options.design === 'split', utility = options.design === 'utility';
   const stock = motorTyreStock(y,radius,width,options.design,(rubber as THREE.MeshStandardMaterial).color), tyres: MotorTyre[] = [];
@@ -425,11 +434,12 @@ export function coachWheels(builder: VillaModelBuilder, options: { axles: readon
         return [side*(x+dish),y+Math.cos(a)*r,z+Math.sin(a)*r];
       },accent === metal ? alloy : accent,[side,0,0],[-side*.012,0,0],2,5);
     }
-    builder.cylinder(side*(x+face-.019), y,z,.053,.061,.028,metal,[0,0,Math.PI/2],24);
+    builder.cylinder(side*(x+face-.019), y,z,.053,.061,.028,alloy,[0,0,Math.PI/2],24);
     for (let i=0;i<spokes;i++) {
       const a=(i+.5)*Math.PI*2/spokes;
       builder.cylinder(side*(x+face-.003),y+.040*Math.cos(a),z+.040*Math.sin(a),.0055,.007,.007,dark,[0,0,Math.PI/2],6);
     }
   }
+  builder.finish();
   return tyres;
 }

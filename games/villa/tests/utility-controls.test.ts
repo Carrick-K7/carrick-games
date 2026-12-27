@@ -331,6 +331,82 @@ describe('Villa direct utility routes and native fallback', () => {
     expect(elements(root).find(node => node.tagName === 'style')?.textContent).toContain('min-width:44px;min-height:44px');
   });
 
+  it.each([false, true])('edits a room through Home, reloads manual choices and recalls the separate late-return setup (zh=%s)', zh => {
+    const saved = new Map<string, string>();
+    Object.assign(window.localStorage, {
+      getItem: (key: string) => saved.get(key) ?? null,
+      setItem: (key: string, value: string) => saved.set(key, value),
+    });
+    const visit = () => {
+      const f = fixture();
+      vi.spyOn(f.host, 'isZhLang').mockReturnValue(zh);
+      f.action('villa-house').run();
+      const control = (key: string, value = '') => target(f.game.terminal.element, key, value);
+      const edit = (key: string, value: string) => {
+        const input = control(key);
+        Object.assign(input, { value });
+        for (const handler of input.listeners.get(key === 'villaLightZone' ? 'change' : 'input') ?? []) handler({ target: input });
+      };
+      return { ...f, control, edit };
+    };
+    const first = visit();
+    expect(first.control('villaTerminalPage', 'home').hidden).toBe(false);
+    expect(first.control('villaLightPractical').textContent).toBe(zh ? '落地灯' : 'Floor lamp');
+    first.edit('villaLightBrightness', '42');
+    first.edit('villaLightKelvin', '2400');
+    expect(first.control('villaLightBrightness').getAttribute('aria-valuetext')).toBe('42%');
+    first.control('villaLightCeiling').click();
+    first.control('villaLightPractical').click();
+    first.edit('villaLightZone', 'master');
+    first.control('villaLightIndirect').click();
+    first.control('villaLightPower').click();
+    expect(first.control('villaRoomLight', 'master').getAttribute('aria-pressed')).toBe('false');
+    for (const key of ['villaLightSensor', 'villaFireplace', 'villaAquariumLight', 'villaDisplayLights']) first.control(key).click();
+    first.control('villaLateReturn', 'save').click();
+    expect(first.control('villaLightFeedback').textContent).toContain(zh ? '已保存' : 'saved');
+    first.edit('villaLightZone', 'living');
+    first.edit('villaLightBrightness', '83');
+    first.control('villaRoomLight', 'master').click();
+    first.control('villaCurtain', 'guest').click();
+    for (const key of ['villaLightSensor', 'villaFireplace', 'villaAquariumLight', 'villaDisplayLights']) first.control(key).click();
+    first.control('villaTerminalClose').click();
+
+    const next = visit();
+    const { home } = next.game.state;
+    expect(next.game.state).toMatchObject({ fireplace: true, aquariumOn: true, displayLights: true });
+    expect(home.lightLevels.living).toBe(.83);
+    expect(home.lightLevels.master).toBe(1);
+    expect(home.lighting.temperatures.living).toBe(2400);
+    expect(next.control('villaCurtain', 'guest').getAttribute('aria-pressed')).toBe('true');
+    expect(next.control('villaLightCeiling').getAttribute('aria-pressed')).toBe('false');
+    expect(home.lighting.ceilingLevels.living).toBe(0);
+    next.control('villaLateReturn', 'recall').click();
+    expect(next.control('villaLightFeedback').textContent).toContain(zh ? '已调用' : 'applied');
+    expect(next.game.state).toMatchObject({ fireplace: false, aquariumOn: false, displayLights: false });
+    expect(home.roomLights.master).toBe(false);
+    expect(home.lighting.zones.master.indirect).toBe(false);
+    expect(home.lighting.zones.living).toMatchObject({ brightness: 42, kelvin: 2400, ceiling: false, practical: false, indirect: true });
+    expect(home.lighting.zones.kitchen.brightness).toBe(100);
+    expect(home.lighting.entrySensor).toBe(false);
+    expect(home.lightLevels.living).toBe(.83); // Recall will ease on the next simulation tick.
+    expect(next.game.state.curtains.closed).toEqual({ guest: true, living: false, master: false });
+    expect(next.canvas.requestPointerLock).not.toHaveBeenCalled();
+  });
+
+  it('only offers returning parked vehicles when a vehicle other than the occupied one is displaced', () => {
+    const { game, action } = fixture();
+    const show = () => {
+      action('villa-house').run();
+      target(game.terminal.element, 'villaTerminalTab', 'vehicles').click();
+      return target(game.terminal.element, 'villaRestoreBays').parentElement!;
+    };
+    expect(show().hidden).toBe(true);
+    game.state.scooter.x += 2;
+    expect(show().hidden).toBe(false);
+    game.state.seated = 'scooter';
+    expect(show().hidden).toBe(true);
+  });
+
   it('retains Home and immersive touch access only in Terminal Settings for hosts without setActions', () => {
     const { game, canvas } = fixture(true);
     expect(game.utilityButtons().map(button => button.id)).toEqual(['map','menu']);
@@ -459,7 +535,7 @@ describe('Villa device-specific expanded help metadata', () => {
     // Walk/look, the Tab mouse release and interact: three essentials plus one.
     expect(controls.keyboard).toHaveLength(4); expect(controls.touch).toHaveLength(2);
     expect(controls.keyboard?.[2]?.keys).toEqual(['Tab']);
-    expect(controls.sections?.map(section => section.id)).toEqual(['movement', 'utilities', 'interactions', 'driving', 'elevator', 'snooker', 'private-flight','badminton','books-and-brook','tea-collection']);
+    expect(controls.sections?.map(section => section.id)).toEqual(['movement', 'utilities', 'interactions', 'holidays', 'driving', 'elevator', 'snooker', 'private-flight','badminton','books-and-brook','tea-collection']);
     const sections = controls.sections!;
     for (const section of sections) { expect(section.title).toBeTruthy(); expect(section.titleZh).toBeTruthy(); expect(section.touch?.length).toBeGreaterThan(0); }
     const notes = [...controls.notes ?? [], ...sections.flatMap(section => section.notes ?? [])];
@@ -467,6 +543,9 @@ describe('Villa device-specific expanded help metadata', () => {
     const touchText = [...controls.touch ?? [], ...sections.flatMap(section => section.touch ?? [])].flatMap(row => [row.action, row.actionZh])
       .concat(notes.filter(note => note.audience !== 'keyboard').flatMap(note => [note.text, note.textZh])).join(' ');
     expect(touchText).not.toMatch(/\b[EQPG]\b|WASD|F11/);
+    const outings = sections.find(s=>s.id==='holidays')!;
+    expect(outings.keyboard?.some(r=>r.keys.includes('U')&&r.actionZh.includes('记分卡'))).toBe(true);
+    expect(outings.touch?.some(r=>r.actionZh.includes('庄园假日'))).toBe(true);
     const drive = sections.find(s=>s.id==='driving')!;
     expect(drive.keyboard?.find(r=>r.keys.includes('G'))?.actionZh).toContain('车载导航');
     expect(drive.keyboard?.find(r=>r.keys.includes('V'))?.actionZh).toContain('泊车');

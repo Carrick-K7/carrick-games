@@ -9,6 +9,7 @@ import { consoleShell, gamepad, gamingSeat, headsetAndMic, mediaDock, monitorArm
 import { bentRail, keySections, ovalLoop, roundedLoop, sectionLoft, turnedSection, type P3 } from './villaVehicleSections.js';
 import { finishingVeneer } from './villaRecreationSurfaces.js';
 import { deskPad, inkKey, studioScreen, studioWiring } from './villaStudioDevices.js';
+import { panelImage, registerPanelImages } from './villaScreenReflection.js';
 import { coachPanel } from './villaCoachwork.js';
 import { figureBow, figureCrown, figureFeatures, figureLegAndBoot, figureSleeve, galleryLiner, galleryShelf } from './villaGamingCollection.js';
 import { createVillaWeaponRack } from './villaWeaponRack.js';
@@ -343,7 +344,8 @@ export function createVillaGaming(parent: THREE.Object3D): {
       screenEnclosure(b,w,h,black,steel);
       b.geometry(new THREE.PlaneGeometry(w, h), mat, [0, 0, .068]);
     });
-    mark(name, [x, y, z]); return mat;
+    mark(name, [x, y, z]);
+    return { mat, panel:panelImage(map,mat.color,x,y,z,w,h,yaw,.068) };
   };
 
   // Walnut desk: wall side -Z, user +Z. The northern doorway is untouched.
@@ -402,8 +404,8 @@ export function createVillaGaming(parent: THREE.Object3D): {
   const pcCanvas = canvas(512,288), levels = canvas(320,180);
   studioScreen(pcCanvas.ctx,false,512,288);studioScreen(levels.ctx,true,320,180);
   pcCanvas.map.needsUpdate=true;levels.map.needsUpdate=true;
-  const pcMonitorMat = screen('pcMonitor', 7.05, 1.17, 3.62, .77, .433, pcCanvas.map);
-  const sideMonitorMat = screen('secondaryMonitor', 6.25, 1.17, 3.69, .52, .33, levels.map, .18);
+  const {mat:pcMonitorMat,panel:main} = screen('pcMonitor', 7.05, 1.17, 3.62, .77, .433, pcCanvas.map);
+  const {mat:sideMonitorMat,panel:side} = screen('secondaryMonitor', 6.25, 1.17, 3.69, .52, .33, levels.map, .18);
   monitorArm(b,6.25,3.69,black,steel); monitorArm(b,7.05,3.62,black,steel);
   // Headset on a simple desk stand, microphone on an articulated arm.
   headsetAndMic(b,black,rubber,steel,grey);
@@ -531,7 +533,8 @@ export function createVillaGaming(parent: THREE.Object3D): {
 
   // Freestanding screen and its media shelf back onto opaque plaster, not the picture window.
   const tvCanvas = canvas(960, 540);
-  screen('racingLargeScreen', VILLA_RACING.screen.x, VILLA_RACING.screen.y, VILLA_RACING.screen.z, 3.8, 2.1, tvCanvas.map, Math.PI);
+  const {panel:television} = screen('racingLargeScreen', VILLA_RACING.screen.x, VILLA_RACING.screen.y, VILLA_RACING.screen.z, 3.8, 2.1, tvCanvas.map, Math.PI);
+  registerPanelImages({main,side,television},[deskWood,grip,alloy,keyMat,steel,white,black,rubber,grey,walnut]);
   for (const x of [sx-.75, sx+.75]) {
     b.box(x, .81, 8.66, .055, 1.51, .06, black);
     b.box(x, .055, 8.58, .42, .07, .57, black);

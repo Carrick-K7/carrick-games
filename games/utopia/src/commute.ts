@@ -1,5 +1,5 @@
 import { type Lot, district } from './city.ts'
-import { nodes, hub } from './map.ts'
+import { nodes, type RoadNetwork, type Node } from './map.ts'
 import { skyway, type Gate, type Landing } from './stationAccess.ts'
 export { skyway, type Gate } from './stationAccess.ts'
 import { departureGates, stops } from './northLine.ts'
@@ -9,7 +9,7 @@ import { isSite } from './quarters.ts'
 import type { Person, Train } from './simulation.ts'
 
 export const office = (l: Lot) => ['tower', 'spire', 'twin'].includes(l.kind) && district(l) === '晴屿中环'
-export const commuter = (p: Person) => !!(p.home && p.home.z < -224 && p.work && office(p.work))
+export const commuter = (p: Person) => !!(p.age >= 18 && p.home && p.home.z < -224 && p.work && office(p.work))
 export type Transfer = { from: Gate; to: Gate; phase: 'access' | 'wait' | 'ride' | 'exit'; train?: Train }
 export type WalkPoint = Point & Partial<Landing> & { cross?: number; started?: boolean }
 const downtown = { station: 4, id: 20 }
@@ -60,19 +60,22 @@ export function assignWork(
   jobs: Lot[],
   paths: number[][],
   eligible: (p: Person) => boolean,
+  { nodes }: RoadNetwork,
+  hubs: Map<Lot, Node>,
 ) {
   const changes = new Set<Person>()
-  const pool = people.filter((p) => p.home)
+  const pool = people.filter((p) => p.home && p.age >= 18)
   const kept = new Set(
     jobs
       .filter((l) => ['shop', 'clinic', 'library'].includes(l.kind))
       .map((l) => pool.find((p) => p.work === l)),
   )
   const ranked = pool.filter((p) => eligible(p) && !kept.has(p) && !p.breakShop && p.job !== '咖啡师')
-  const origins = new Map(pool.map((p) => [p, hub(p.home!).id]))
-  const cost = (p: Person, id: number) => paths[origins.get(p)!][id] + dist(p.home!, nodes[id].center) * 0.35
+  const cost = (p: Person, id: number) =>
+    paths[hubs.get(p.home!)!.id][id] + dist(p.home!, nodes[id].center) * 0.35
+  const available = new Set(ranked)
   const booked = new Map<Lot, number>()
-  for (const p of pool) if (p.work && !ranked.includes(p)) booked.set(p.work, (booked.get(p.work) ?? 0) + 1)
+  for (const p of pool) if (p.work && !available.has(p)) booked.set(p.work, (booked.get(p.work) ?? 0) + 1)
   const set = (p: Person, l: Lot) => {
     if (p.work !== l) changes.add(p)
     p.work = l
@@ -86,7 +89,7 @@ export function assignWork(
     const quota = (
       { campus: 22, market: 9, lab: 24, marina: 8, depot: 5, lake: 3 } as Record<string, number>
     )[l.kind]
-    const end = hub(l).id
+    const end = hubs.get(l)!.id
     const candidates = ranked.filter((p) => !changes.has(p) && dist(p.home!, l) < 125 && cost(p, end) < 155)
     const scores = new Map(
       candidates.map((p) => [

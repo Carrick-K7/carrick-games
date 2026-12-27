@@ -1,5 +1,11 @@
 import type { Page } from '@playwright/test';
 
+/** Cold software-WebGL boot builds the complete Villa scene before the first
+ * frame: ~22 s locally at 1.31 (28 s at 4K / DPR 2), and slower CI workers
+ * measured about 1.5x that. Keep one finite budget for app-shell readiness;
+ * every assertion still requires the real ready canvas and usable WebGL frame. */
+export const VILLA_COLD_BOOT_MS = 90_000;
+
 /** A same-origin document for Villa's private controller/scene fixtures.
  * No shell, unrelated game, or failed-load overlay participates in native input. */
 export async function openVillaFixturePage(page: Page) {
@@ -20,12 +26,16 @@ export async function installVillaSwitchTarget(page: Page) {
   });
 }
 
-/** A keyboard press can resolve while the old WebGL document is still unloading.
+/** A press or tap can resolve while the old WebGL document is still unloading.
  * Wait for the exact portal document before the caller checks focus and teardown. */
-export async function leaveVillaByKeyboard(page: Page) {
+export async function leaveVillaForPortal(page: Page, activate: () => Promise<void>) {
   const portal = new URL('/', page.url()).href;
   await Promise.all([
     page.waitForURL(portal, { waitUntil: 'domcontentloaded', timeout: 30_000 }),
-    page.keyboard.press('Control+k'),
+    activate(),
   ]);
+}
+
+export function leaveVillaByKeyboard(page: Page) {
+  return leaveVillaForPortal(page, () => page.keyboard.press('Control+k'));
 }

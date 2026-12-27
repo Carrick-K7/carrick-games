@@ -1,5 +1,6 @@
 import type { VillaMapDrawOptions } from './villaMapUi.js';
 import { DATA_FONT, UI_FONT } from './villaTypography.js';
+import { GOLF_FIELDS, golfPoint, golfStripe, type GolfOval } from './villaGolfCourse.js';
 import { SOUTH_DRIVE, VILLA_CIRCUITS, VILLA_GOLF, type SurveyPoint } from './villaSouth.js';
 
 /** At the junction show both circuits. After entering the grounds fit
@@ -54,20 +55,31 @@ export function drawSouthMap(ctx: CanvasRenderingContext2D, opts: VillaMapDrawOp
     const first = c.route[0];
     ctx.fillRect(mx(first) - 3, mz(first) - 3, 6, 6);
   }
-  for (const hole of VILLA_GOLF) {
-    const a = hole.tee,
-      b = hole.green;
-    line([a, b], dark ? '#62925e' : '#89a877', Math.max(1, 32 * k));
-    if (golf) {
-      ctx.fillStyle = '#48724c';
-      ctx.beginPath();
-      ctx.arc(mx(b), mz(b), Math.max(2, 16 * k), 0, 2 * Math.PI);
-      ctx.fill();
-      ctx.font = '500 ' + Math.max(10, 11 * s) + 'px ' + DATA_FONT;
-      ctx.textAlign = 'center';
-      ctx.fillStyle = ink;
-      ctx.fillText(String(hole.number), mx(a), mz(a));
+  const oval=(o:GolfOval,colour:string)=>{
+    ctx.fillStyle=colour;ctx.beginPath();
+    ctx.ellipse(mx(o),mz(o),Math.max(1,o.rx*k),Math.max(1,o.rz*k),0,0,2*Math.PI);
+    ctx.fill();
+  };
+  for(const f of GOLF_FIELDS){
+    const a=f.tee,b=f.green;
+    if(!golf){
+      line([a,b],dark?'#62925e':'#89a877',Math.max(1,32*k));
+      continue;
     }
+    const edge:SurveyPoint[]=[];
+    for(const side of [-1,1])for(let i=0;i<=24;i++){
+      const t=.07+.92*(side===1?i:24-i)/24,cut=golfStripe(t);
+      edge.push(golfPoint(f.hole,cut.x+side*cut.width,t*f.hole.metres));
+    }
+    ctx.beginPath();
+    for(const [i,q] of edge.entries())if(!i)ctx.moveTo(mx(q),mz(q));else ctx.lineTo(mx(q),mz(q));
+    ctx.closePath();ctx.fillStyle=dark?'#62925e':'#89a877';ctx.fill();
+    if(f.water)oval(f.water,dark?'#68b6cf':'#3d899e');
+    for(const sand of f.sand)oval(sand,dark?'#d9bb84':'#f0d49a');
+    oval(b,'#48724c');
+    ctx.font='500 '+Math.max(10,11*s)+'px '+DATA_FONT;
+    ctx.textAlign='center';ctx.fillStyle=ink;
+    ctx.fillText(String(f.hole.number),mx(a),mz(a));
   }
   ctx.save();
   ctx.translate(mx(p), mz(p));

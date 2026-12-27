@@ -1,7 +1,7 @@
 // Local coordinates use metres / 2. A single set of full-detail, furnished
 // rooms is needed at the camera. Tenancy and reservations live in the simulation.
 import { type Kit, cream, iron, ink, paper, gold, sign } from './kit.ts'
-import { unit, homeSeat } from './units.ts'
+import { unit, unitCount, homeSeat } from './units.ts'
 import { rand } from './math.ts'
 import type { Lot } from './city.ts'
 import type { Simulation } from './simulation.ts'
@@ -70,7 +70,8 @@ export function household(
     R = u.w / 2,
     f = u.front,
     mid = f - u.depth / 2,
-    family = w.people.filter((p) => p.home === l && unit(l, p.id).j === u.j),
+    family = w.people.filter((p) => p.home === l && p.id % unitCount(l) === u.j),
+    kids = family.some((p) => p.age < 18),
     fav = family[0]?.hobby || '',
     music = /音乐|唱|琴/.test(fav) || l.seed % 3 === 1
   const c = [0x568785, 0xcb755a, 0x537799, 0x80a56e][(l.seed + index) % 4]
@@ -163,6 +164,19 @@ export function household(
     bed(k, X(R - 0.618), 0.231, f - 4.47, 0.934, c)
     k.box(X(-R + 0.293), 0.87, f - 4.51, 0.354, 1.26, 1.26, oak)
     for (const a of [-0.29, 0.29]) k.box(X(-R + 0.48), 0.87, f - 4.51 + a, 0.042, 1.19, 0.555, 0xe7c092)
+    if (kids) {
+      // A wooden train and painted blocks stay on top of the wardrobe,
+      // clear of the narrow aisle in both mirrored terrace layouts.
+      const x = X(-R + 0.293)
+      k.add('round', x, 1.582, f - 4.33, 0.183, 0.103, 0.363, teal)
+      k.box(x, 1.684, f - 4.429, 0.155, 0.143, 0.123, 0xd96e4c)
+      k.cyl(x, 1.676, f - 4.239, 0.058, 0.115, gold)
+      for (const side of [-1, 1])
+        for (const i of [-1, 1])
+          k.ball(X(-R + 0.293 + side * 0.093), 1.549, f - 4.33 + 0.115 * i, 0.043, 0.096, 0.096, ink)
+      for (let i = 0; i < 3; i++)
+        k.box(x, 1.564 + 0.124 * i, f - 4.783, 0.136, 0.124, 0.137, [blue, gold, 0xd96e4c][i], 0, i * 0.25)
+    }
     for (let i = 0; i < 11; i++) {
       const y = 0.27 + i * 0.157
       k.box(X(-R + 0.399), y, f - 1.369 - i * 0.168, 0.559, 0.123, 0.18, oak)

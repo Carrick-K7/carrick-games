@@ -2,15 +2,15 @@ import * as THREE from 'three';
 import { NatureMesh, type P3 } from './villaNatureGeometry.js';
 import { growWoodlandTree } from './villaWoodland.js';
 import { WOODLAND_KINDS } from './villaWoodlandAtlas.js';
-import { AirportStock } from './villaAirportStock.js';
+import { golfFinishes } from './villaGolfFinish.js';
+import { createGolfGround } from './villaGolfGround.js';
 import { SOUTH_ROADS, offset, southRoadMargin } from './villaSouthRoads.js';
 import { southSigns } from './villaSouthSigns.js';
-import { SOUTH, southHeight, VILLA_GOLF } from './villaSouth.js';
+import { GOLF_TREES } from './villaGolfCourse.js';
+import { SOUTH, southHeight } from './villaSouth.js';
 import { villaTerrainGroundHeight } from './villaEstateLayout.js';
 
-const up: P3 = [0, 1, 0];
-const green = 0x779755,
-  edge = 0xebe4d2;
+const edge = 0xebe4d2;
 const yAt = (x: number, z: number) =>
   z < 224 ? villaTerrainGroundHeight(x, z) * Math.min(1, (224 - z) / 44) : southHeight(x, z);
 
@@ -21,9 +21,10 @@ export function createVillaSouth(parent: THREE.Object3D, foliage: THREE.Material
   root.name = 'south-park';
   parent.add(root);
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.91 });
+  const finishes = golfFinishes();
   const ink = new THREE.Color();
-  function batch(m: NatureMesh, name: string) {
-    const mesh = new THREE.Mesh(m.geometry(true), paint);
+  function batch(m: NatureMesh, name: string, material = paint) {
+    const mesh = new THREE.Mesh(m.geometry(true), material);
     mesh.name = name;
     root.add(mesh);
   }
@@ -32,6 +33,7 @@ export function createVillaSouth(parent: THREE.Object3D, foliage: THREE.Material
   // Short approach and a broad, continuous playing surface.
   function meadow(x0: number, z0: number, x1: number, z1: number, step: number) {
     const turf = new NatureMesh();
+    const course = x1 > 100 && x0 < 1510 && z1 > 570 && z0 < 1720;
     const w = Math.ceil((x1 - x0) / step),
       h = Math.ceil((z1 - z0) / step);
     for (let j = 0; j <= h; j++)
@@ -43,14 +45,15 @@ export function createVillaSouth(parent: THREE.Object3D, foliage: THREE.Material
           x,
           z,
           yAt(x, z) - (x < -1660 ? 0.48 : z > 290 && z < 570 ? 0.16 : 0.043),
-          (i + 3 * j) % 7 < 3 ? 0x778652 : 0x707f4d,
+          x > 68 && z > 530 && z < 1750 ? ((i + 3 * j) % 7 < 3 ? 0x557d43 : 0x517843) :
+            (i + 3 * j) % 7 < 3 ? 0x778652 : 0x707f4d,
         );
         if (i && j) {
           turf.tri(k - w - 2, k - 1, k);
           turf.tri(k - w - 2, k, k - w - 1);
         }
       }
-    batch(turf, 'south / meadows');
+    batch(turf, 'south / meadows', course ? finishes.rough : paint);
   }
   meadow(-14, 163, 44, 224, 3);
   meadow(-1400, 224, 58, SOUTH.north, 17);
@@ -116,47 +119,7 @@ export function createVillaSouth(parent: THREE.Object3D, foliage: THREE.Material
     }
   }
   southSigns(root, paint);
-  const b = new AirportStock(root, 'south / golf', paint);
-  const oval = (x: number, z: number, w: number, d: number, y: number, c: number) =>
-    b.fan(
-      [x, y, z],
-      Array.from(
-        { length: 40 },
-        (_, i): P3 => [x + w * Math.cos((i * Math.PI) / 20), y, z + d * Math.sin((i * Math.PI) / 20)],
-      ),
-      c,
-      up,
-    );
-  for (const [i, hole] of VILLA_GOLF.entries()) {
-    const { tee, green: g, metres: l } = hole;
-    b.at(tee.x, southHeight(tee.x, tee.z), tee.z, Math.atan2(g.x - tee.x, g.z - tee.z), () => {
-      const axis = (t: number) => 9 * Math.sin(t * Math.PI * 2);
-      for (let j = 0; j < 8; j++)
-        b.sheet(
-          1,
-          36,
-          (u, v) => {
-            const t = 0.07 + 0.92 * v,
-              w = 13 + 7 * Math.sin(v * Math.PI) ** 0.5 + 2 * Math.cos(10 * t);
-            return [axis(t) + ((j + u) / 4 - 1) * w, 0.012, t * l];
-          },
-          j % 2 ? 0x799b53 : 0x70934e,
-          up,
-        );
-      for (const side of [-1, 1]) {
-        oval(17 * side, l - 18 + side * 8, 7, 11, 0.022, 0xd6bd84);
-        b.box(side * 3, 0.135, 0, 0.5, 0.25, 0.45, 0xf8eed6);
-      }
-      oval(0, 0, 7, 6, 0.02, green);
-      oval(0, l, 16, 17, 0.031, 0x8bab59);
-      oval(0, l, 13, 14, 0.037, 0x95b861);
-      oval(0, l, 0.12, 0.12, 0.043, 0x253929);
-      b.rod([0, 0, l], [0, 2.6, l], 0.037, 0xf6f0dd);
-      b.sheet(4, 1, (u, v) => [u * 1.12, 2.59 - v * (0.72 - 0.63 * u), l + 0.12 * Math.sin(u * 5)], 0xbb3628, up);
-      if (i % 3 === 1) oval(-27, 0.54 * l, 11, 44, 0.021, 0x508682);
-    });
-  }
-  b.finish();
+  createGolfGround(root, paint, finishes);
   // Mix five real branching habits and vary the instance colour, height
   // and azimuth. Batches cover a short length of perimeter each.
   const trees = WOODLAND_KINDS.map((kind, i) => {
@@ -211,7 +174,8 @@ export function createVillaSouth(parent: THREE.Object3D, foliage: THREE.Material
           if (dense) points.push(offset(p, sign * (31 + 7 * Math.cos(i * 0.23))));
         }
       }
-      grove(points);
+      // Preserve a clear buggy entrance at the end of the avenue.
+      grove(road.name==='south / avenue'?points.filter(p=>p.x<738||p.x>819||p.z<535):points);
     }
   }
   const { west, east, south, north } = SOUTH;
@@ -226,6 +190,6 @@ export function createVillaSouth(parent: THREE.Object3D, foliage: THREE.Material
   belt(36, 228, 54, 228);
   belt(54, 228, 54, north);
   belt(54, north, east, north);
-  for (let x = 180; x <= 1400; x += 610) belt(x, 620, x, 1600, 14);
+  for (const row of GOLF_TREES) grove(row);
   return root;
 }

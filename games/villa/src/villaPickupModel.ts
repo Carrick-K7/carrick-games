@@ -1,6 +1,12 @@
 import * as THREE from 'three';
+import { registerVillaFinish } from './villaCollectionBindings.js';
+import { batchRoadPanels } from './villaRoadPanelsBatch.js';
+import { fitRoadRearDoors, fitRoadSash } from './villaRoadPanelsDoors.js';
+import { fitPickupRoof } from './villaRoadPanelsRoofs.js';
+import { fitRoadBonnet, fitRoadGate } from './villaRoadPanelsLids.js';
+import { VillaRoadParts } from './villaRoadPanelsRig.js';
+import { villaRoadDoorHinge } from './villaRoadPanels.js';
 import { VillaModelBuilder, villaMaterial } from './villaModel.js';
-import type { VillaCollider } from './villaWorld.js';
 import { createVillaPickup, registerVillaPickupColliders, VILLA_PICKUP, VILLA_PICKUP_LIMITS, type VillaPickupState } from './villaPickup.js';
 import { coachCanopy, coachCoolingFins, coachGlass, coachHull, coachHeadlamp, coachLine, coachMix, coachPanel, coachSheet, coachTailLens, coachWheels } from './villaCoachwork.js';
 import { finishCoachPaint, motorContact } from './villaMotorFinish.js';
@@ -10,17 +16,14 @@ import { cupConsole, doorMirror, trimDoor } from './villaVehicleTrim.js';
 import { trimSteeringWheel } from './villaCabinWheel.js';
 import { trimmedSeat, finishCabinStock } from './villaCockpitUpholstery.js';
 import { sectionLoft, type P2, type P3 } from './villaVehicleSections.js';
-import { bindVillaRoadVehicleRig, type VillaRoadVehicleDoorNode } from './villaVehicleRig.js';
+import { bindVillaRoadVehicleRig, type VillaRoadModel, type VillaRoadVehicleDoorNode } from './villaVehicleRig.js';
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 /** Original short-cab utility pickup. A softly folded cab and a genuinely
  * separate open cargo box sit on one ladder chassis; fixed details are batched. */
-export function createVillaPickupModel(parent: THREE.Object3D): {
-  colliders: VillaCollider[];
-  update(time: number, state: { pickup?: VillaPickupState; pickupDoorOpen?: boolean }): boolean;
-  readonly doorProgress: number;
-} {
+export function createVillaPickupModel(parent: THREE.Object3D): VillaRoadModel<{ pickup?: VillaPickupState; pickupDoorOpen?: boolean }> {
   const root = new THREE.Group(); root.name = 'villa-pickup'; root.userData = { kind: 'vehicle', style: 'utility-pickup', forward: '+Z', driverSide: '+X', hollowCabin: true, openCargoBed: true }; parent.add(root);
+  const parts = new VillaRoadParts('pickup');
   const paint = new THREE.MeshPhysicalMaterial({ color: 0x233747, metalness: .39, roughness: .23, clearcoat: 1, clearcoatRoughness: .11 });
   const dark = villaMaterial(0x27302e, .65), rubber = villaMaterial(0x1d2221, .92), metal = villaMaterial(0xc2cac4, .38, .28);
   const fabric = villaMaterial(0x874e36, .64), insert = villaMaterial(0xb88964, .68), stitch = villaMaterial(0xd6c9b0, .84);
@@ -30,6 +33,8 @@ export function createVillaPickupModel(parent: THREE.Object3D): {
   const screen = new THREE.MeshBasicMaterial({ color: 0x172c30 }), graphic = new THREE.MeshBasicMaterial({ color: 0xb5cabc });
   paint.name = 'sage-utility-clearcoat'; glass.name = 'pickup-cabin-glazing';
   const body = new VillaModelBuilder(root, 'pickup-body'), cabin = new VillaModelBuilder(root, 'pickup-cabin'), glazing = new VillaModelBuilder(root, 'pickup-glazing');
+  const stocks = { paint, dark, metal, glass, skin: fabric, insert };
+  const joint = villaRoadDoorHinge(parts.id, false).edge;
   const bed = new VillaModelBuilder(root, 'pickup-cargo-bed');
   const hull = coachHull([
     [-.73, 1.01, 1.265], [-.45, 1.026, 1.27], [.60, 1.032, 1.275], [1.21, 1.038, 1.265],
@@ -39,13 +44,13 @@ export function createVillaPickupModel(parent: THREE.Object3D): {
   const canopy = coachCanopy(hull, { frontBase: 1.21, rearBase: -.73, front: [.65, .913, 1.9], rear: [-.58, .926, 1.9], crown: .047 });
   for (const x of [-.69, .69]) body.box(x, .375, -.06, .13, .16, 5.07, dark, .024);
   for (const side of [-1, 1]) {
-    hull.sides(body, paint, side, -.73, -.56); hull.sides(body, paint, side, 1.21, 2.78);
+    hull.sides(body, paint, side, 1.21, 2.78);
     bedHull.sides(bed, paint, side, -2.8, -.77);
     body.box(side * .998, .397, .22, .21, .07, 1.93, dark, .021);
     body.box(side * 1.003, .439, .22, .14, .009, 1.67, metal, .003);
-    for (let i = 0; i < 8; i++) body.box(side * 1.002, .446, -.43 + i * .18, .10, .004, .013, rubber, .002);
+    for (let i = 0; i < 8; i++) body.box(side * 1.002, .446, -.43 + i * .18, .10, .004, .013, dark, .002);
   }
-  hull.deckPanel(body, paint, 1.21, 2.78, dark);
+  fitRoadBonnet(parts, body, hull, stocks);
   const [grille, leftLamp, rightLamp] = hull.endPanel(body, paint, 2.78, [
     { rect: [-.61, .61, .276, .83], shape: 'grille', depth: .057, stock: dark },
     { rect: [-.625, -.987, .54, .938], shape: 'wing', depth: .036, stock: dark },
@@ -93,21 +98,10 @@ export function createVillaPickupModel(parent: THREE.Object3D): {
       const profile:P2[]=[[0,0],[w,0],[w,.030*h],[w*.88,h*.15],[w*.78,h*.71],[w*.63,h*.92],[w*.44,h],[0,h]];
       return profile.map(([inset,up]):P3=>[side*(.993-inset),.773+up,-1.725+dz]);
     })),dark);
-    for (const z of [-2.5, -.94]) bed.geometry(new THREE.TorusGeometry(.034, .006, 6, 18), metal, [side * .965, 1.135, z], [0, Math.PI / 2, 0]);
+    for (const z of [-2.5, -.94]) body.geometry(new THREE.TorusGeometry(.034, .006, 6, 18), metal, [side * .965, 1.135, z], [0, Math.PI / 2, 0]);
   }
-  const [, latch, leftTail, rightTail] = bedHull.endPanel(bed, paint, -2.8, [
-    { rect: [-.763, .763, .20, .735], shape: 'gate', depth: .068, stock: paint },
-    { rect: [-.22, .22, .752, .949], shape: 'press', depth: .083, stock: dark },
-    { rect: [-.778, -.997, .523, .930], shape: 'press', depth: .023, stock: dark },
-    { rect: [.778, .997, .523, .930], shape: 'press', depth: .023, stock: dark },
-  ]);
-  for (const lamp of [leftTail, rightTail]) coachTailLens(bed, lamp, tail, headlight, true);
-  // The pull bridges a hand-deep draw in the steel. Both ends return to the
-  // moulding; a finger fits underneath without passing through the gate.
-  coachPanel(bed, (u, v) => latch(.066 + .868 * u, .54 + .27 * v,
-    .012 + .050 * Math.min(1, 5 * u, 5 * (1 - u)) + .004 * Math.sin(v * Math.PI)), metal,
-  [0, 0, -1], [0, 0, .016], 12, 3);
-  for (const side of [-1, 1]) coachLine(bed, t => bedHull.fascia(-2.8, side * .772, coachMix(.167, .994, t), .001), dark, .0035, 12);
+  const lamps = fitRoadGate(parts, bed, bedHull, stocks);
+  for (const lamp of lamps) coachTailLens(body, lamp, tail, headlight, true);
   coachPanel(bed, (u, v) => {
     const y = coachMix(.758, 1.235, v);
     return [(2 * u - 1) * (insideX(-.79, y) + .004), y, -.79];
@@ -122,11 +116,11 @@ export function createVillaPickupModel(parent: THREE.Object3D): {
   bed.geometry(sectionLoft([[-.983,.489,.079],[-.932,.517,.036],[-.853,.521,.007],[-.669,.521,0],[-.60,.570,0],
     [-.52,.574,0],[.52,.574,0],[.60,.570,0],[.669,.521,0],[.853,.521,.007],[.932,.517,.036],[.983,.489,.079]]
     .map(([x, y, turn]) => stepRail(x, y, turn))), dark);
-  for (const side of [-1, 1]) coachPanel(bed, (u, v) => [side * (.69 + .160 * u), .522 + .004 * Math.sin(v * Math.PI),
+  for (const side of [-1, 1]) coachPanel(body, (u, v) => [side * (.69 + .160 * u), .522 + .004 * Math.sin(v * Math.PI),
     coachMix(-2.827 + .006 * u, -2.752, v)], metal, [0, 1, 0], [0, -.008, 0], 4, 3);
   // A softly wrapped utility face rather than a cab-width rectangular block.
   // The lamp housings, slats and textured lower bumper share its curved skin.
-  coachCoolingFins(body, grille, false, 11);
+  coachCoolingFins(body, grille, false, 11, dark);
   // Full-height satin surround, dark centre medallion and a body-colour
   // lower return distinguish the Platinum grille from the work truck.
   for(const v of [.035,.966])coachLine(body,t=>grille(t,v,.04),metal,.019,16);
@@ -152,19 +146,17 @@ export function createVillaPickupModel(parent: THREE.Object3D): {
   coachPanel(body, bumper, dark, [0, 0, 1], [0, 0, -.074], 24, 6);
   coachPanel(body, (u, v) => bumper(.5 + (u - .5) * (.62 + .07 * v), .10 + .245 * v, .0025),
     metal, [0, 0, 1], [0, 0, -.005], 14, 3);
-  coachPanel(body, canopy.roof, paint, [0, 1, 0], [0, -.044, 0], 28, 26);
+  fitPickupRoof(parts, body, canopy, stocks);
   canopy.frame(body, paint, dark);
-  cabin.geometry(coachSheet(24, 24, (u, v) => { const p = canopy.roof(u, v); p[1] -= .048; return p; }, [0, -1, 0]), insert);
   // Stowed cloth sunshades sit against the liner, behind its forward edge. A dropped visor at the old
   // windshield header masked a band of sky when the taller seat occupant slid back to see both gauges.
   for (const side of [-1, 1]) {
     cabin.box(side * .49, 1.871, .515, .40, .026, .17, fabric, .012);
     cabin.beam([side*.605,1.879,.587],[side*.641,1.886,.587],.005,insert,8);
   }
-  for (const front of [true, false]) canopy.windPane(glazing, glass, front, 24);
+  for (const front of [true, false]) canopy.windPane(glazing, glass, front, 8);
   for (const side of [-1, 1]) {
-    canopy.pane(glazing, glass, side, -.73, -.56);
-    coachLine(body, t => canopy.window(side, -.56, t), paint, .035, 16);
+    coachLine(body, t => canopy.window(side, joint, t), paint, .035, 16);
     coachLine(body, t => canopy.roof(side > 0 ? .98 : .02, t), dark, .008);
   }
   // Closed front/rear bulkheads and low footwells; tall buckets beneath a genuinely hollow cab.
@@ -193,26 +185,32 @@ export function createVillaPickupModel(parent: THREE.Object3D): {
     const pivot = new THREE.Group(); pivot.name = side === 1 ? 'pickup-driver-door' : 'pickup-passenger-door'; pivot.position.set(side * 1.02, 0, 1.21); pivot.userData = { animated: true, side, hinge: [side * 1.02, 0, 1.21] }; root.add(pivot);
     const door = new VillaModelBuilder(pivot, `pickup-door-${side}`);
     door.at(-side * 1.02, 0, -1.21, 0, () => {
-      hull.sides(door, paint, side, -.56, 1.21); canopy.pane(door, glass, side, -.56, 1.21);
-      coachLine(door, t => canopy.window(side, coachMix(-.56, 1.21, t), 0), dark, .011);
-      for (const z of [-.56, 1.21]) coachLine(door, t => hull.side(side, z, .003 + .994 * t), dark, .003, 12);
-      trimDoor(door,hull,side,'utility',-.54,1.19,.655,1.245,fabric,insert,dark,metal,insert);
-      door.box(side * 1.036, 1.177, -.36, .017, .029, .184, dark, .008);
+      hull.sides(door, paint, side, joint, 1.21); canopy.pane(door, glass, side, joint, 1.21);
+      fitRoadSash(door, canopy, side, joint, 1.21, dark);
+      coachLine(door, t => canopy.window(side, coachMix(joint, 1.21, t), 0), dark, .011);
+      for (const z of [joint, 1.21]) coachLine(door, t => hull.side(side, z, .003 + .994 * t), dark, .003, 12);
+      trimDoor(door,hull,side,'utility',joint + .016,1.19,.655,1.245,fabric,insert,dark,metal,insert);
+      door.box(side * 1.036, 1.177, .067, .017, .029, .184, dark, .008);
       doorMirror(door,side,[.981,1.35,.95],[1.13,1.442,1.016],.124,.137,.174,'utility',paint,dark,metal);
     });
     door.finish();
-    doors.push({ root: pivot, bounds: new THREE.Box3(new THREE.Vector3(side === 1 ? -.16 : -.18, .43, -1.79), new THREE.Vector3(side === 1 ? .18 : .16, 1.94, .04)), driver: side === 1 });
+    parts.door(pivot, glass, canopy, side);
+    doors.push({ root: pivot, bounds: new THREE.Box3(new THREE.Vector3(side === 1 ? -.16 : -.18, .43, joint - 1.22), new THREE.Vector3(side === 1 ? .18 : .16, 1.94, .04)), driver: side === 1 });
   }
+  fitRoadRearDoors(parts, body, cabin, glazing, hull, canopy, stocks);
   for (const builder of [body, cabin, glazing, bed]) builder.finish();
   finishCabinStock(root, 'utility', fabric, insert);
   finishCoachPaint(root, paint, [-1.725, 1.725], .41);
+  batchRoadPanels(parts, body.root, cabin.root, glazing.root, bed.root);
+  registerVillaFinish(root, { paint, skin: fabric, insert, tyres });
   return bindVillaRoadVehicleRig<{ pickup?: VillaPickupState; pickupDoorOpen?: boolean }, VillaPickupState>({
     root,
+    parts,
     wheelRotor: wheel.root,
     localBody: new THREE.Box3(new THREE.Vector3(-VILLA_PICKUP_LIMITS.halfWidth, 0, -VILLA_PICKUP_LIMITS.halfLength), new THREE.Vector3(VILLA_PICKUP_LIMITS.halfWidth, VILLA_PICKUP_LIMITS.height, VILLA_PICKUP_LIMITS.halfLength)),
     initialBody: VILLA_PICKUP.body,
     doors,
-    openAngle: -1.13,
+    openAngle: -villaRoadDoorHinge(parts.id, false).angle,
     maxSteer: .53,
     brakeLight: tail,
     fallbackPose: createVillaPickup(),

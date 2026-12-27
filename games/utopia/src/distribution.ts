@@ -1,5 +1,5 @@
 import type { Car, Person, Simulation } from './simulation.ts'
-import { type Node, nodes, hub } from './map.ts'
+import type { Node } from './map.ts'
 import { dist, clamp, cos, sin } from './math.ts'
 import { spaces, type Garage } from './parking.ts'
 import { address } from './routines.ts'
@@ -76,16 +76,18 @@ export class Distribution {
       }
     }
   }
-  cancel(w: Simulation) {
+  cancel(w: Simulation, moving?: ReadonlySet<Person>) {
     for (const c of this.cabs) {
       const o = c.ev!.order
-      if (!o) continue
+      if (!o || (moving && !moving.has(o.p))) continue
       this.release(w, c)
-      if (o.aboard) w.startDay(o.p)
+      if (moving) c.dest = '空车候单'
+      else if (o.aboard) w.startDay(o.p)
     }
   }
   eligible(w: Simulation, p: Person) {
     if (
+      p.age < 18 ||
       !p.home ||
       p.visit ||
       p.gate ||
@@ -103,6 +105,7 @@ export class Distribution {
     )
       return
     if (p.home.x > 117 && p.home.x < 121 && p.home.z > -68 && p.home.z < -63) return
+    const { nodes, hub } = w.network
     const drop = hub(p.goal)
     // Both ends must use world coordinates, including on the rotated north grid.
     if (dist(p, drop.center) < 30 || drop.rotary || drop.fillet || !drop.drives.length) return
@@ -168,6 +171,7 @@ export class Distribution {
     }
   }
   arrive(w: Simulation, c: Car) {
+    const { nodes } = w.network
     const ev = c.ev!,
       o = ev.order
     if (o) {

@@ -14,12 +14,14 @@ import { banks } from './valley.ts'
 import { worksOutline, onLink, farmOutline, beachOutline, trailGround, ridgeY } from './places.ts'
 import { cycleArea, cycleWalk } from './cycleArt.ts'
 import { play } from './pets.ts'
-import { lotAngle, near, nearest } from './curves.ts'
+import { localPoint, offset, lotAngle, near, nearest, sampleAt } from './curves.ts'
 import { wood } from './botany.ts'
 import { type Point, clamp, dist, cos, sin, pi, lerp } from './math.ts'
-import { inside, east, west, edges, nodes, highway, len, sample, onBridge, between } from './map.ts'
+import { inside, east, west, edges, nodes, highway, len, tideBridge, onBridge, between } from './map.ts'
 import { protectedRoad, nearestBridge, crossOnFoot, insideShaft, type bridges } from './bridges.ts'
-import { type Lot, size } from './city.ts'
+import { type Lot, size, blocksBridge } from './city.ts'
+import { quayInset } from './districtArt.ts'
+import { gate, inDistrict } from './planning.ts'
 import { through, inJunction, arm, isSlip, lead } from './express.ts'
 import { type Simulation, type Car, choices, onExpress } from './simulation.ts'
 import { local, street, room, depth, walkable } from './interiors.ts'
@@ -30,7 +32,55 @@ export type StreetMode = 'walk' | 'drive' | 'inside'
 const isGreen = (l: Lot) => l.kind === 'park' || l.kind === 'garden'
 const corners = nodes.filter((n) => n.fillet),
   rotaries = nodes.filter((n) => n.rotary)
-function ground(p: Point) {
+const crossings = new WeakMap<Lot[], boolean>()
+function openBridge(w: Simulation) {
+  let open = crossings.get(w.lots)
+  if (open === undefined) {
+    open = !w.lots.some(blocksBridge)
+    crossings.set(w.lots, open)
+  }
+  return open
+}
+
+// The bridge is open to pedestrians even before the first road is drawn.
+// An uninterrupted clearance strip stops players stepping through the
+// rail at the two ramps where the land below is also walkable.
+function districtSurface(p: Point, w: Simulation) {
+  if (near(p, tideBridge, 5.24) && openBridge(w)) {
+    const { d, gap, y } = nearest(p, tideBridge)
+    if (d > 3 && d < tideBridge.span - 5.24) {
+      if (gap < 4.31) return y + (gap < 3.04 ? 0.102 : 0.232)
+      if (d > 5.24 && gap < 4.76) return null
+    }
+  }
+  if (!inDistrict(p)) return
+  const inset = quayInset(p, w.era?.stage ?? 0)
+  if (inset < 0.55) return null
+  if (inset < 3.22) return 0.102
+  let pavement = false
+  if (Math.abs(p.x - gate.x) <= 5.24 && Math.abs(p.z - gate.z) <= 5.24 && openBridge(w)) {
+    if (p.x < gate.x + 3.04 && Math.abs(p.z - gate.z) < 3.04) return 0.102
+    pavement = true
+  }
+  // Only the short approach aprons touch the ground. The middle of
+  // each elevated shortcut leaves the original street below unchanged.
+  for (const { a, b } of w.mobility?.raised ?? []) {
+    const vertical = a.x === b.x
+    const along = vertical ? Math.min(p.z - a.z, b.z - p.z) : Math.min(p.x - a.x, b.x - p.x)
+    const across = Math.abs(vertical ? p.x - a.x : p.z - a.z)
+    if (along > 3 && along <= 5.24 && across < 3.04) return 0.102
+  }
+  for (const { a, b } of w.roads ?? []) {
+    const x = Math.max(a.x - p.x, p.x - b.x), z = Math.max(a.z - p.z, p.z - b.z)
+    if (x < 3.04 && z < 3.04) return 0.102
+    if (x <= 5.24 && z <= 5.24) pavement = true
+  }
+  return pavement ? 0.232 : 0.026
+}
+function ground(p: Point, w: Simulation) {
+  return districtSurface(p, w) ?? cityGround(p)
+}
+function cityGround(p: Point) {
   if (onLink(p) || cycleArea(p) || inside(p, worksOutline)) return 0.183
   const h = trailGround(p)
   if (h >= 0) return h + 0.048
@@ -49,7 +99,8 @@ function ground(p: Point) {
   return highway(p.x, p.z) + (n < 3.03 ? 0.102 : 0.232)
 }
 export function canWalk(p: Point, w: Simulation, obstacles: BlockGrid) {
-  if (protectedRoad(p) || insideShaft(p)) return false
+  const surface = districtSurface(p, w)
+  if (surface === null || protectedRoad(p, w.network) || insideShaft(p, w.network)) return false
   if (cycleArea(p) && !cycleWalk(p)) return false
   let wharf = false
   for (const l of w.lots) {
@@ -61,6 +112,7 @@ export function canWalk(p: Point, w: Simulation, obstacles: BlockGrid) {
     }
   }
   const bridge =
+    surface !== undefined ||
     (p.x > 9.18 && p.x < 13.19 && p.z > -20.91 && p.z < 0.76) ||
     wharf ||
     onLink(p) ||
@@ -121,8 +173,13 @@ export function canWalk(p: Point, w: Simulation, obstacles: BlockGrid) {
     const side = size(l) * 0.48
     if (Math.abs(q.x) < side && Math.abs(q.z) < side) return false
   }
-  const y = ground(p)
+  const y = surface ?? cityGround(p)
   if (obstacles.hit(p, y)) return false
+  const car = w.coupe
+  if (car?.owned && Math.abs(car.y - y) < 1.3 && dist(car, p) < 1.5) {
+    const q = localPoint(p, car, car.a)
+    if (Math.abs(q.x) < 1.06 && Math.abs(q.z) < .7) return false
+  }
   for (const c of w.cars) {
     if (Math.abs(c.x - p.x) > 3 || Math.abs(c.z - p.z) > 3 || Math.abs(c.y - y) > 1.3) continue
     const dx = p.x - c.x,
@@ -138,6 +195,12 @@ export function canWalk(p: Point, w: Simulation, obstacles: BlockGrid) {
 // Store only solid objects at pedestrian height, once per map. Nearby poles,
 // rails, station halls and tree trunks use their oriented footprint.
 export class BlockGrid {
+  // Movable street furniture is rebuilt separately from the static island.
+  overlay?: BlockGrid
+  private minX = Infinity
+  private minZ = Infinity
+  private maxX = -Infinity
+  private maxZ = -Infinity
   cells = new Map<number, number[][]>()
   constructor(k?: Kit) {
     if (!k) return
@@ -163,6 +226,10 @@ export class BlockGrid {
         if (Math.abs(y - 0.35) < 0.005 && w > 1) continue
         const s = [x, z, y, h / 2, w / 2 + 0.15, d / 2 + 0.15, m[j] / w, m[j + 2] / w]
         const r = Math.hypot(w, d) / 2 + 0.38
+        this.minX = Math.min(this.minX, x - r)
+        this.minZ = Math.min(this.minZ, z - r)
+        this.maxX = Math.max(this.maxX, x + r)
+        this.maxZ = Math.max(this.maxZ, z + r)
         for (let u = Math.floor((x - r) / 4); u <= Math.floor((x + r) / 4); u++)
           for (let v = Math.floor((z - r) / 4); v <= Math.floor((z + r) / 4); v++) {
             const key = u + 500 * v
@@ -178,6 +245,18 @@ export class BlockGrid {
   // Test the complete step against each oriented footprint. The separating
   // axes are the two local box axes and the normal of the walking segment.
   intersects(a: Point, b: Point, y: number, extra: number) {
+    // Most residents walk far from the editable roads. Skip the second
+    // grid entirely unless a step overlaps its bounding rectangle.
+    const layer = this.overlay
+    if (
+      layer &&
+      Math.max(a.x, b.x) >= layer.minX &&
+      Math.min(a.x, b.x) <= layer.maxX &&
+      Math.max(a.z, b.z) >= layer.minZ &&
+      Math.min(a.z, b.z) <= layer.maxZ &&
+      layer.intersects(a, b, y, extra)
+    )
+      return true
     const dx = (b.x - a.x) / 2,
       dz = (b.z - a.z) / 2
     const right = Math.floor(Math.max(a.x, b.x) / 4)
@@ -332,6 +411,23 @@ export class Street {
       this.z = origin.z
       this.yaw = lotAngle(zone)
       best = 0
+    } else if (inDistrict(origin) || (near(origin, tideBridge, 5) && openBridge(this.w))) {
+      // A click on a planter, lamp or pier still lands beside it. This
+      // also works on a completely empty island with no traffic graph.
+      for (const radius of [0, 0.54, 1.26, 2.71, 4.85]) {
+        const count = radius ? 12 : 1
+        for (let i = 0; i < count; i++) {
+          const a = (2 * pi * i) / count
+          const p = { x: origin.x + radius * cos(a), z: origin.z + radius * sin(a) }
+          if (districtSurface(p, this.w) == null || !canWalk(p, this.w, this.blocks)) continue
+          this.x = p.x
+          this.z = p.z
+          this.yaw = near(p, tideBridge, 5) ? sampleAt(tideBridge, nearest(p, tideBridge).d).a - pi / 2 : 0
+          best = 0
+          break
+        }
+        if (!best) break
+      }
     } else if (
       cycleArea(origin) ||
       inside(origin, worksOutline) ||
@@ -355,11 +451,13 @@ export class Street {
       best = 0
     }
     if (best > 0)
-      for (const e of edges) {
-        if (through(e.a, e.b)) continue
-        for (const i of [0.25, 0.36, 0.55, 0.73])
+      for (const e of this.w.network?.edges ?? edges) {
+        if (e.raised || through(e.a, e.b)) continue
+        const fractions = [0.25, 0.36, 0.55, 0.73]
+        if (e.custom) fractions.unshift(clamp(nearest(origin, e).d, 5.75, e.span - 5.75) / e.span)
+        for (const i of fractions)
           for (const j of [-1, 1]) {
-            const { x, z, a: angle } = sample(e.a, e.b, e.span * i, j * 3.88)
+            const { x, z, a: angle } = sampleAt(e, e.span * i, j * 3.88)
             const d = dist(origin, { x, z })
             if (d >= best || !canWalk({ x, z }, this.w, this.blocks)) continue
             best = d
@@ -369,7 +467,7 @@ export class Street {
           }
       }
     this.pitch = 0.018
-    this.y = ground(this) + 0.891
+    this.y = ground(this, this.w) + 0.891
     this.w.walker = this
     this.scan()
   }
@@ -419,7 +517,7 @@ export class Street {
       this.mode = 'walk'
       this.w.walker = this
       this.building = null
-      this.y = ground(this) + 0.89
+      this.y = ground(this, this.w) + 0.89
       this.yaw = lotAngle(l) + pi
       this.pitch = 0.014
       this.scan()
@@ -464,7 +562,7 @@ export class Street {
     this.pitch = this.sitting ? 0.126 : 0.023
   }
   scan() {
-    this.bridgeDoor = nearestBridge(this)
+    this.bridgeDoor = nearestBridge(this, this.w.network)
     this.stationDoor = undefined
     for (const gate of gates) {
       const s = stops[gate.station]
@@ -491,6 +589,32 @@ export class Street {
         }
       }
   }
+  pilot() {
+    const c = this.w.coupe
+    this.w.mount(null)
+    this.w.walker = this.w.rooms.player = null
+    this.mode = 'drive'
+    c.active = true
+    this.glance = 0
+    this.pitch = c.cockpit ? .07 : .34
+    this.step(0, new Set())
+  }
+  dismount() {
+    const c = this.w.coupe
+    if (c.bay < 0) return false
+    this.close()
+    this.walk(c)
+    // Try both doors. If the neighbouring stall is too close, use the
+    // pedestrian side of the aisle instead of spawning inside a parked car.
+    for (const u of [0,-1.37,-2.14]) for (const v of [-.86,.86,0]) {
+      const p = offset(c,c.a,u,v)
+      if (!canWalk(p,this.w,this.blocks)) continue
+      Object.assign(this,p,{y:ground(p,this.w)+.89,yaw:c.a+pi/2})
+      this.scan()
+      return true
+    }
+    return true
+  }
   drive(c: Car) {
     if (this.w.reserved(c)) return
     this.sitting = false
@@ -506,17 +630,39 @@ export class Street {
   }
   look(dx: number, dy: number) {
     if (this.guide?.route.length) this.glance = clamp(this.glance - dx * 0.0048, -2, 2)
-    else if (this.car) this.glance = clamp(this.glance - dx * 0.0048, -1.25, 1.25)
+    else if (this.car || this.w.coupe?.active) this.glance = clamp(this.glance - dx * 0.0048, -1.25, 1.25)
     else this.yaw -= dx * 0.0048
     this.pitch = clamp(this.pitch + dy * 0.0043, -0.98, 1.05)
   }
   before(keys: Set<string>) {
+    const c = this.w.coupe
+    if (c?.active) {
+      const held = (k: string, alt: string) => Number(keys.has(k) || keys.has(alt))
+      c.gas = held('KeyW','ArrowUp') - held('KeyS','ArrowDown')
+      c.wheel = held('KeyA','ArrowLeft') - held('KeyD','ArrowRight')
+      c.handbrake = !!held('ShiftLeft','ShiftRight')
+      return
+    }
     this.w.throttle = keys.has('KeyS') ? -1 : keys.has('KeyW') ? 1 : 0
     if (this.w.throttle) this.w.cruise = false
   }
   step(dt: number, keys: Set<string>) {
     if (this.guide) {
       this.guideStep(dt)
+      return
+    }
+    if (this.w.coupe?.active) {
+      const c = this.w.coupe
+      this.glance *= Math.exp(-dt * 2)
+      this.yaw = c.a - pi / 2 + this.glance
+      let reach = c.cockpit ? -.16 : 3.72
+      if (!c.cockpit) {
+        while (reach > 1.2 && this.blocks.intersects(c,offset(c,this.yaw+pi/2,-reach,0),c.y+.95,.14))
+          reach -= .32
+      }
+      this.x = c.x + sin(this.yaw)*reach
+      this.z = c.z + cos(this.yaw)*reach
+      this.y = c.y + (c.cockpit ? .74 : .75+reach*.42) - reach * sin(c.slope)
       return
     }
     if (this.car) {
@@ -569,11 +715,15 @@ export class Street {
     this.steps += amount * 7.8
     if (this.hall) return
     if (!this.building) {
-      this.y = lerp(this.y, ground(this) + 0.89 + 0.016 * sin(this.steps), 1 - Math.exp(-dt * 27))
+      this.y = lerp(this.y, ground(this, this.w) + 0.89 + 0.016 * sin(this.steps), 1 - Math.exp(-dt * 27))
       this.scan()
     }
   }
   close() {
+    if (this.w.coupe?.active) {
+      this.w.coupe.cancel(this.w)
+      this.w.coupe.active = false
+    }
     this.w.rooms.player = null
     this.w.walker = null
     this.w.mount(null)

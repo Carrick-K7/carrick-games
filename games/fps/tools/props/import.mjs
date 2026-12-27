@@ -8,6 +8,7 @@ import {Sculpt} from '../mesh.mjs'
 let cache
 function extract(){
  if(cache)return cache
+ if(process.env.FPS_GLB_DATA)return cache=JSON.parse(readFileSync(process.env.FPS_GLB_DATA))
  const dir=mkdtempSync(join(tmpdir(),'carrick-'))
  try{
   const out=join(dir,'meshes.json')
@@ -55,11 +56,9 @@ function adapt(id,name,joint,v,i){
  if(name==='FrontSight_Post')x*=1.19
  return [x,y,z,-v[i+4],v[i+5],-v[i+3],v[i+6],v[i+7],1,1,1]
 }
-export function imported(id,level,optics){
- const g=new Sculpt('gear'+id+'_'+level,level)
- for(const [name,m,V,I] of extract()[id+'_'+level]){
-  const j=group(id,name),key=j+'|'+m
-  if(!I.length)continue
+export function append(g,j,m,I,adaptPoint){
+  const key=j+'|'+m
+  if(!I.length)return
   if(!g.parts.has(key))g.parts.set(key,{j,m,v:[],idx:[],pieces:[]})
   const dst=g.parts.get(key)
   // Each compact block is culled independently. Reserve scratch vertices
@@ -69,7 +68,7 @@ export function imported(id,level,optics){
    const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity]
    while(k<I.length&&lookup.size<3584){
     const tri=[I[k++],I[k++],I[k++]]
-    const pts=tri.map(i=>adapt(id,name,j,V,i*8))
+    const pts=tri.map(i=>adaptPoint(i))
     // Remove redundant faces which collapse at the game's quantization.
     const q=pts.map(p=>p.slice(0,3).map(x=>Math.round(x*8.192)))
     const a=q[1].map((v,i)=>v-q[0][i]),b=q[2].map((v,i)=>v-q[0][i])
@@ -88,6 +87,12 @@ export function imported(id,level,optics){
     dst.pieces.push(...center,Math.hypot(...lo.map((v,i)=>v-hi[i]))*.502+.25,start,lookup.size,first,dst.idx.length-first)
    }
   }
+}
+export function imported(id,level,optics){
+ const g=new Sculpt('gear'+id+'_'+level,level)
+ for(const [name,m,V,I] of extract()[id+'_'+level]){
+  const j=group(id,name)
+  append(g,j,m,I,i=>adapt(id,name,j,V,i*8))
  }
  // The supplied Mosin is iron-sighted. Keep the removable game scope.
  if(id===5)for(const [k,p] of optics().parts)if(p.j==='factoryLens')g.parts.set(k,p)
@@ -102,6 +107,26 @@ export function imported(id,level,optics){
   g.joint('factoryLens')
   rail(-19,42,-91,8,25,152)
   for(const z of [-149,-20])rail(-15,44,z,17,12,27)
+ }
+ // Build a clamped rail with machined cross grooves visible in inspection.
+ // The textured receiver, furniture and sights retain the supplied UVs.
+ if(level===2){
+  const y=id===0?57.2:67.2,z=id===0?-76:-329
+  g.joint('rail')
+  for(let i=-5;i<=5;i++)rail(0,y,z+i*10,30,3,6)
+  for(const side of [-1,1])for(const gap of [-43,43]){
+   const x=side*14
+   rail(x,y-8,z+gap,4,12,20)
+   g.use('blued',0x93989b).tube([[x,y-9,z+gap],[x*1.25,y-9,z+gap]],3.8,14)
+   g.use('blued',0x23272a).tube([[x*1.25,y-9,z+gap],[x*1.28,y-9,z+gap]],2.2,6)
+  }
+  if(id===5){
+   g.joint('factoryLens')
+   for(const a of [-129,-91,-40]){
+    g.use('blued',0x6b7478).tube([[-22,43,a],[-25,43,a]],5,18)
+    g.use('blued',0x272a28).tube([[-25,43,a],[-25.5,43,a]],2.6,6)
+   }
+  }
  }
  return g
 }

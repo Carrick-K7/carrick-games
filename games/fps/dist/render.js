@@ -1,33 +1,57 @@
-import {demolitionArt} from './demolition-art.js?v=2.15.0'
-import {rocketArt} from './rocket-art.js?v=2.15.0'
-import {deathView} from './fallen.js?v=2.15.0'
-import {fitModel,paintGlass} from './mounts.js?v=2.15.0'
-import {kits} from './world.js?v=2.15.0'
-import {createResolutionController} from './resolution-controller.js?v=2.15.0'
-import {createRenderDiagnostics} from './render-diagnostics.js?v=2.15.0'
-import {overhang} from './elevation.js?v=2.15.0'
-import {cast,castPose} from './handling.js?v=2.15.0'
-import {Daylight} from './daylight.js?v=2.15.0'
-import {Ruins} from './ruins.js?v=2.15.0'
-import {finish} from './finish.js?v=2.15.0'
-import {roomAt} from './layout.js?v=2.15.0'
-import {Contacts} from './contact.js?v=2.15.0'
-import {createLights} from './relight.js?v=2.15.0'
-import {Raster} from './raster.js?v=2.15.0';
+import {demolitionArt} from './demolition-art.js?v=2.17.0'
+import {rocketArt} from './rocket-art.js?v=2.17.0'
+import {deathView} from './fallen.js?v=2.17.0'
+import {fitModel,paintGlass} from './mounts.js?v=2.17.0'
+import {kits} from './world.js?v=2.17.0'
+import {createResolutionController} from './resolution-controller.js?v=2.17.0'
+import {createRenderDiagnostics} from './render-diagnostics.js?v=2.17.0'
+import {overhang} from './elevation.js?v=2.17.0'
+import {cast,castPose} from './handling.js?v=2.17.0'
+import {Daylight} from './daylight.js?v=2.17.0'
+import {Ruins} from './ruins.js?v=2.17.0'
+import {finish} from './finish.js?v=2.17.0'
+import {roomAt} from './layout.js?v=2.17.0'
+import {Contacts} from './contact.js?v=2.17.0'
+import {createLights} from './relight.js?v=2.17.0'
+import {Raster} from './raster.js?v=2.17.0';
 import * as T from './vendor/three.module.js';
-import {clamp,rand,dist} from './world.js?v=2.15.0';
-import {V,PI,paint,glow,flame} from './geo.js?v=2.15.0';
-import {infantry,dress,environment,collect,finishProp} from './collection.js?v=2.15.0';
-import {Carriage,viewmodel,poseHands,rover,helicopter} from './models.js?v=2.15.0';
-import {terrain} from './port.js?v=2.15.0';
+import {clamp,rand,dist} from './world.js?v=2.17.0';
+import {V,PI,paint,glow,flame} from './geo.js?v=2.17.0';
+import {infantry,dress,collect,finishProp} from './collection.js?v=2.17.0';
+import {Carriage,viewmodel,poseHands,rover,helicopter} from './models.js?v=2.17.0';
+import {terrain} from './port.js?v=2.17.0';
 
-import {prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.15.0'
+import {prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.17.0'
 export const loadImages=(which='catalog',ids=[],progress)=>prepare(which,ids,progress)
+// A shared prefiltered sky provides directionally consistent reflections on coated and bare surfaces.
+function environment(renderer,art){
+ const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=512;
+ const ctx=canvas.getContext('2d');
+ const ramp=ctx.createLinearGradient(0,0,0,512);
+ ramp.addColorStop(0,'#4a6b8b');ramp.addColorStop(.5,'#babfba');ramp.addColorStop(.54,'#4f5254');ramp.addColorStop(1,'#222326')
+ ctx.fillStyle=ramp;ctx.fillRect(0,0,1024,512)
+ ctx.save();ctx.translate(0,72);ctx.drawImage(art.sky,0,0,512,192);ctx.translate(1024,0);ctx.scale(-1,1);ctx.drawImage(art.sky,0,0,512,192);ctx.restore()
+ const src=new T.CanvasTexture(canvas);src.colorSpace=T.SRGBColorSpace;
+ const baker=new T.PMREMGenerator(renderer),env=baker.fromEquirectangular(src);baker.dispose();src.dispose();return env
+}
 function lights(s){
  s.add(new T.HemisphereLight(0xd9eaff,0xa9a098,1.69));
  const key=new T.DirectionalLight(0xffd9aa,2.68);key.position.set(-43,58,-82);s.add(key);
  const fill=new T.DirectionalLight(0xb6dafd,.51);fill.position.set(30,22,32);s.add(fill);
  return key
+}
+// Link against the actual camera, lights and shadow settings. compile() kicks
+// off parallel linking without reading the results back or uploading a texture.
+function* warmCombat(view,blade){
+ const {gl,cam,s,vm,lens,contacts}=view
+ yield gl.compile(view.flare,lens,vm)
+ yield gl.compile(contacts.stamps,cam,s)
+ yield gl.compile(contacts.batch.metal[0],cam,s)
+ yield gl.compile(view.frags[0],cam,s)
+ // Both blades use the same finishes. The selected rig already contains
+ // the hidden grenade and gloves, and needs no additional download.
+ yield gl.compile(view.equip(blade),lens,vm)
+ for(const mesh of view.army.reserveFallen())yield gl.compile(mesh,cam,s)
 }
 export class Display{
  constructor(canvas,context,art,r,cfg){
@@ -62,7 +86,8 @@ export class Display{
   this.hawks=[helicopter(this.materials,this.soft?0:2),helicopter(this.materials,this.soft?0:2)];for(const a of this.hawks)this.s.add(a.heli);
   this.contacts=new Contacts(this.s);this.ruins=new Ruins(this.s,this.soft);this.lastChip=-1;this.impactT=-10;this.push=0
   this.mods=r.mods;this.guns=new Map();this.held=null;this.triedDetail=new Set();this.finishes=new Set()
-  for(const id of r.items)this.equip(id)
+  // Every field model is available already. Build a view rig and request its
+  // optional close-up only when that weapon is drawn.
   this.flashTex=glow();this.smokeTex=glow('smoke');
   this.spark=(color,alpha,mode=0)=>new T.Sprite(new T.SpriteMaterial({map:mode?this.smokeTex:this.flashTex,color,transparent:true,opacity:alpha,depthWrite:false,blending:mode?T.NormalBlending:T.AdditiveBlending}));
   this.rocketry=rocketArt(this)
@@ -95,13 +120,29 @@ export class Display{
   this.resolution=createResolutionController()
   this.shake=0;this.dynamic=1;this.stamp=0;this.n=0;this.scale=0;
  }
+ prepareShaders(blade){
+  if(this.frame===2&&!this.soft&&globalThis.requestIdleCallback&&this.gl.extensions.has('KHR_parallel_shader_compile')){
+   this.combatShaders=warmCombat(this,blade)
+  }
+  if(!this.combatShaders||this.linkQueued||this.frame%6!==3)return
+  this.linkQueued=true
+  requestIdleCallback(deadline=>{
+   this.linkQueued=false
+   if(document.hidden||this.gl.getContext().isContextLost())return
+   // On high refresh displays most idle slices round down to 0 ms. Bound
+   // deferrals so a busy frame loop can't starve the first shot indefinitely.
+   if(!deadline.didTimeout&&deadline.timeRemaining()<1&&this.frame-(this.lastLinkFrame||0)<18)return
+   this.lastLinkFrame=this.frame
+   if(this.combatShaders.next().done)this.combatShaders=null
+  },{timeout:100})
+ }
  equip(id){
-  if(!this.saveData&&!this.soft&&propAtlas(id)&&!this.finishes.has(id)){
+  const sharp=this.cfg.quality!==0&&(!this.soft||this.cfg.quality===2)
+  if(sharp&&!this.saveData&&!this.soft&&propAtlas(id)&&!this.finishes.has(id)){
    this.finishes.add(id)
    propDetail(id).then(art=>finishProp(this.materials,art,propAtlas(id)))
   }
-  const sharp=!this.soft||this.cfg.quality===2
-  let level=sharp&&this.materials.assets['gear'+id+'_2']?2:1
+  const level=sharp&&this.materials.assets['gear'+id+'_2']?2:1
   if(!this.saveData&&sharp&&!kits[id].melee&&level===1&&!this.triedDetail.has(id)){
    this.triedDetail.add(id)
    detailFor(id).then(a=>{if(!a)setTimeout(()=>this.triedDetail.delete(id),9000)})
@@ -126,9 +167,17 @@ export class Display{
    let gun=this.loot.find(o=>!o.visible&&o.name===key)
    if(!gun){
     gun=new T.Group();gun.name=key
-    const mesh=collect(this.materials,key)
+    // Use the same collapsed factory parts as the rack. A raw mesh merge
+    // would also draw hidden spares, staging props and an extra sight.
+    const mesh=viewmodel(q.id,this.materials,true,1)
     mesh.rotation.z=PI/2
-    const box=new T.Box3().setFromObject(mesh)
+    mesh.updateMatrixWorld(true)
+    const box=new T.Box3(),scratch=new T.Box3()
+    mesh.traverseVisible(o=>{
+     if(!o.isMesh)return
+     if(!o.geometry.boundingBox)o.geometry.computeBoundingBox()
+     box.union(scratch.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld))
+    })
     mesh.position.copy(box.getCenter(V()).negate());mesh.position.y=-box.min.y
     gun.add(mesh);this.s.add(gun);this.loot.push(gun)
    }
@@ -208,6 +257,7 @@ export class Display{
  }
  draw(r,dt){
   this.mods=r.mods;this.resize();this.daylight.update();this.frame++;
+  this.prepareShaders(r.blade)
   const cam=this.cam,p=r.p,t=r.time,scope=r.visualGun.scope;
   if(!this.soft){
    const sx=Math.round(p.x/24)*24,sz=Math.round(p.z/24)*24

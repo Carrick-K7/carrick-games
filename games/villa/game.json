@@ -218,6 +218,26 @@
         ],
         "notes": [
           {
+            "audience": "touch",
+            "text": "Choose Arrange the house under Home controls. Pick a surface and a piece. Drag it, turn it with the two angle buttons or put it away. Save keeps every change and Cancel restores your original arrangement.",
+            "textZh": "在家居页选布置房间。选择位置和藏品后直接拖动，桌面摆件可用角度按钮旋转。点完成保存全部改动，取消恢复原样。"
+          },
+          {
+            "audience": "keyboard",
+            "text": "Press J or choose Arrange the house under Home controls. Pick a surface, choose a piece, then drag it. Arrow keys move by 1 cm and Q or E turns a tabletop piece. Save keeps all changes. Cancel or Escape puts everything back.",
+            "textZh": "按 J 或在家居页选布置房间。选择位置和藏品后可直接拖动，方向键每次微调一厘米。Q 和 E 旋转桌面摆件。点完成保存全部改动，取消或 Esc 恢复原样。"
+          },
+          {
+            "audience": "touch",
+            "text": "Use the prompts by the curtains, tea or an awake dog or cat. Take a cup, sip as you walk, call the pets in the front garden or sit down and read.",
+            "textZh": "靠近窗帘、茶具或醒着的猫狗时，点按相应动作。可端茶边走边喝，在前院呼唤猫狗或入座读书。"
+          },
+          {
+            "audience": "keyboard",
+            "text": "Use F by the curtains, a fresh cup or an awake dog or cat. F also lets you sip as you walk. Call your pets with X at the front lawn or sofa. Settle into a seat and read with B.",
+            "textZh": "靠近窗帘、刚泡好的茶或醒着的猫狗时可按 F，端茶后也可按 F 边走边喝。在前院或沙发用 X 唤来猫狗，入座后按 B 读书。"
+          },
+          {
             "audience": "all",
             "text": "Home control pages control room/all lights, fireplace, aquarium lighting, gradual time/weather changes, one selected live camera, look sensitivity and snooker guides. Opening the map or home controls leaves immersive mode.",
             "textZh": "住宅控制各页可调房间/全部灯光、壁炉、鱼缸灯、渐变昼夜天气、单路实时监控、视角灵敏度和台球辅助线。打开导览图或住宅控制会退出沉浸模式。"
@@ -269,6 +289,52 @@
             "audience": "all",
             "text": "Tea starts empty: brew gradually, wait for a full cup, then drink it. Busy actions do not restart the cycle. Each pet has its own food and cooldown. Camping chairs can be placed on clear ground.",
             "textZh": "茶杯初始为空：逐渐冲泡，满杯等待，再饮用至空；忙碌时重复操作不重置。每只小动物的食物和冷却独立。露营椅需放在空地。"
+          }
+        ]
+      },
+      {
+        "id": "holidays",
+        "title": "A day on the estate",
+        "titleZh": "庄园假日",
+        "keyboard": [
+          {
+            "keys": ["U"],
+            "action": "Choose an outing, check the basket, change season or view the scorecard.",
+            "actionZh": "挑选庄园活动、查看随身篮、切换四季或打开记分卡"
+          },
+          {
+            "keys": ["E", "Q"],
+            "action": "Swing, pick or cast with E. Q aligns a shot, zooms in on a plant or retrieves the line.",
+            "actionZh": "E 挥杆、采摘或抛竿。Q 辅助瞄准、看近景或收竿"
+          },
+          {
+            "keys": ["Z", "X", "V"],
+            "action": "Cycle clubs, seasons or food. V calls the golf cart. Steer with WASD and brake with Space.",
+            "actionZh": "Z 和 X 选杆、换季或选食材。V 乘球车，WASD 接管，空格刹车"
+          },
+          {
+            "keys": ["R"],
+            "action": "Leave the activity and continue on foot.",
+            "actionZh": "结束当前活动，回到岸边、球场或庭院继续散步"
+          }
+        ],
+        "touch": [
+          {
+            "icon": "tap",
+            "action": "Open Home controls, then Home and Estate outings. Use the stick to aim and adjust power, paddle or drive.",
+            "actionZh": "从住宅控制的家居页打开庄园假日。用摇杆调整瞄准与力度、划水或驾驶"
+          }
+        ],
+        "notes": [
+          {
+            "audience": "keyboard",
+            "text": "Use left and right to aim, up and down to adjust power. Each completed hole is saved on this device. At a roof grill E lifts the lid and F starts cooking.",
+            "textZh": "方向键左右瞄准，上下调整力度。打完每一洞会在本机保存。天台烤炉旁按 E 开盖，按 F 开始烧烤。"
+          },
+          {
+            "audience": "touch",
+            "text": "Bring produce and fish to the rooftop grill. Turn the food, pack a meal, then take it to the meadow.",
+            "textZh": "带着刚采的蔬果和鱼获上天台。烤好一面后翻面，装盘后就可以去草甸野餐。"
           }
         ]
       },
@@ -325,6 +391,11 @@
             "keys": ["G"],
             "action": "Choose a route in any of the five cars. Press again during a trip to take over.",
             "actionZh": "五辆汽车均可打开车载导航，自动驾驶中再按一次可接管"
+          },
+          {
+            "keys": ["Y"],
+            "action": "Open the collection. Preview paint, wheels and cabin trim, operate the panels or stage a timed lap.",
+            "actionZh": "收藏车库可试装车漆、轮毂与内饰，控制开合或前往赛道起线。"
           }
         ],
         "touch": [
@@ -347,6 +418,11 @@
             "icon": "tap",
             "action": "Tap Navigate and choose a destination. Tap Take over, steer or brake to resume manual driving.",
             "actionZh": "点导航选目的地。想自己开时，点接管、推驾驶杆或踩刹车。"
+          },
+          {
+            "icon": "tap",
+            "action": "Open Vehicles in home controls, then Collection. Drag to look around. Save each car before switching.",
+            "actionZh": "从住宅控制的车辆页打开收藏车库，拖动看车。换车前请先保存选配。"
           }
         ],
         "notes": [
@@ -354,6 +430,11 @@
             "audience": "all",
             "text": "The ZXMOTO 820RR is beside the pet lawn outside the front door. After stopping, release S and press it again to walk the bike back. Rally practice has no reverse. Come to a stop before getting out.",
             "textZh": "张雪 820RR 停在主宅门外的宠物草坪旁。刹停后松开 S 再按，可用脚向后推车。拉力模拟器没有倒挡。停稳后才能下车。"
+          },
+          {
+            "text": "Stop in the driver’s seat and open Collection, then Laps, or drive to either track. Cross the line forwards. A valid lap passes both sector lines on the road and saves your best ghost for this vehicle.",
+            "textZh": "驾驶时停稳，在收藏车库选赛道，也可直接驶入。正向越过起线开始计时，沿赛道依次通过两条分段线。最佳圈按车型保存，可显示幽灵车。",
+            "audience": "all"
           },
           {
             "text": "Car navigation offers an estate loop, the private apron and your own garage bay. The car slows for bends, waits for a clear lane and stops on arrival. Use Home controls → Vehicles to change destination. One-key parking remains separate and also works from outside the car.",
@@ -475,6 +556,11 @@
         "titleZh": "私人飞行 · 湾流 G700、柳莺与云雀",
         "keyboard": [
           {
+            "keys": ["N"],
+            "action": "Open the G700 flight book. Choose a route and departure time, check the cabin, walk to a seat or window and request a meal. Move to leave a window.",
+            "actionZh": "打开航程册。选航线、调出发时间、检查客舱。登机后可引导步行、看舷窗和点餐。移动可离开舷窗。"
+          },
+          {
             "keys": [
               "E"
             ],
@@ -538,8 +624,8 @@
           },
           {
             "audience": "touch",
-            "text": "Use the arrows and centre button to operate ground services at the first branch or the G700 cabin and flight deck controls on board. Tap Taxi during automatic taxi to toggle 4× speed.",
-            "textZh": "在第一个岔口、G700 客舱和驾驶舱，点左右箭头选择设备，点中间的按钮执行。自动滑行时点滑行按钮切换四倍速。"
+            "text": "Open the flight book under Vehicles. On board, tap Flights to choose a cabin area, window or meal. Use the arrows and centre button to operate ground services at the first branch or the G700 cabin and flight deck controls on board. Tap Taxi during automatic taxi to toggle 4× speed.",
+            "textZh": "在车辆页打开私人航空。登机后点航程册选择舱区、舷窗和餐饮。在第一个岔口、G700 客舱和驾驶舱，点左右箭头选择设备，点中间的按钮执行。自动滑行时点滑行按钮切换四倍速。"
           },
           {
             "audience": "all",

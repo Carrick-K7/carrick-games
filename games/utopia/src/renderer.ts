@@ -1,3 +1,4 @@
+import { mapleTexture } from './maple.ts'
 import { flightAt } from './flights.ts'
 import * as T from 'three'
 import * as shader from './shaders.ts'
@@ -20,6 +21,14 @@ function noise() {
   return t
 }
 export class Display {
+  private shoreStage = 0
+  setShore(stage: number) {
+    if (stage === this.shoreStage) return
+    const previous = this.u.coast.value
+    this.u.coast.value = coastTexture(stage)
+    this.shoreStage = stage
+    previous.dispose()
+  }
   r: T.WebGLRenderer
   reef?: Kit
   scene = new T.Scene()
@@ -46,6 +55,7 @@ export class Display {
     topSky: uniform(vec(0x88dcfb)),
     grain: uniform(noise()),
     signs: uniform(signs()),
+    maple: uniform(mapleTexture()),
     coast: uniform(coastTexture()),
     traffic: uniform(vessels(0)),
     jets: uniform([new T.Vector4(), new T.Vector4()]),

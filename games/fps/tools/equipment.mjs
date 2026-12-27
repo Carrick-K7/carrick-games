@@ -1,5 +1,5 @@
 import {imported} from './props/import.mjs'
-import {qbz191} from './qbz191.mjs'
+import {studio,supplied} from './props/studio.mjs'
 import {portrait} from './portrait.mjs'
 import {Sculpt,PI,TAU,cos,sin,abs,sp,min,max,mix} from './mesh.mjs'
 // Carrick FPS kit: all dimensions are in local sculpt units.
@@ -12,94 +12,147 @@ function finish(g){
  }
  g.radius=.052;return g
 }
-export function buildProp(id,l=2){return finish(id===13?qbz191(l):id===0||id===5?imported(id,l,()=>portrait(id,l)):portrait(id,l))}
+export function buildProp(id,l=2){
+ const original=()=>portrait(id,l)
+ return finish(supplied(id)?studio(id,l,original):id===0||id===5?imported(id,l,original):original())
+}
 export function hands(stance,l=2){
  const hi=l===2,small=stance===1,g=new Sculpt('hands'+stance+'_'+l,l)
- const hide=(m=1.35)=>g.use('soft',[m*1.08,m*1.06,m],null,.0055)
- const web=(m=1)=>g.use('cloth',[m,m*.99,m*.94],null,.0027)
- const seam=()=>g.use('rubber',0x857561);
- const pad=()=>g.use('metal',[.93,.97,.92],null,.0049);
- const pod=(x,y,z,a,b,c,e=.78)=>g.pod(x,y,z,a,b,c,hi?18:9,hi?10:5,e)
- const cord=(a,b,r=1.4)=>g.pin(a,b,r,hi?6:4);
- const seams=(p,r=1.4)=>g.tube(p,r,hi?8:4)
+ const plain=()=>[0,0]
+ const fabric=(m=.82)=>g.use('weave',[m,m*.98,m*.925],null,.0022)
+ const solid=(color=0x2d2d28)=>g.use('rubber',color,plain)
+ const seam=(points,r=.82)=>{solid(0x857761);g.tube(points,r,5)}
+ const pad=(x,y,z,a,b,c)=>g.pod(x,y,z,a,b,c,hi?12:7,hi?6:4,.7)
+ const digit=(p,r)=>g.tube(p,r,hi?12:7)
+ // The deformable sleeve has a single continuous chart. Work in the same
+ // wrist basis as the rigid glove, so it can bend without shifting the cuff.
  function sleeve(w,e){
-  const D=e.map((x,k)=>x-w[k]),len=Math.hypot(...D),pitch=Math.atan2(D[2],D[1]),roll=Math.atan2(-D[0],Math.hypot(D[1],D[2]));
+  const D=e.map((x,k)=>x-w[k]),len=Math.hypot(...D)
+  const pitch=Math.atan2(D[2],D[1]),roll=Math.atan2(-D[0],Math.hypot(D[1],D[2]))
   g.setPivot(...w,pitch,0,roll)
-  hide(.99)
-  g.loft([[-37,0,0,41,31],[-18,0,0,44,38],[7,0,0,49,43],[42,0,0,52,49],[54,0,0,45,44]],hi?30:13,.84)
-  web(.91);
-  const n=hi?45:17
-  g.loft(Array.from({length:n+1},(_,i)=>{
-   const t=i/n,y=37+t*(len-23),r=(57+39*t**.54)*(1+.042*sin(y*.19)+.061*sin(y*.108));
-   return [y,1.4*cos(t*12),0,r,r*.92,.91]
-  }),hi?32:12,1,(a,k,row)=>{
-   let f=k/n,q=sin(2*a+row[0]*.172)+sin(3*a-row[0]*.077),d=sin(a*6+row[0]*.05);
-   return [1+.046*q+.023*d,5.2*sin(a*3+f*8)+2*sin(a*2+f*27),1+.093*q+.069*d]
-  });
-  web(1.18);g.loft([[27,0,0,47,47],[30,0,0,61,58],[35,0,0,63,59],[49,0,0,66,64],[53,0,0,59,55]],hi?30:14,.86)
-  hide(1.49);g.loft([[-2,0,0,44,40],[0,0,0,53,45],[4,0,0,54,48],[24,0,0,55,49],[26,0,0,51,43]],hi?30:14,.86)
+  const basis=g.matrix.elements
+  const toWorld=(x,y,z)=>w.map((v,i)=>v+x*basis[i]+y*basis[i+4]+z*basis[i+8])
+  const K=hi?36:16,N=hi?28:12
+  const surface=(a,t,offset=0)=>{
+   const h=35+t*(len-18)
+   const q=sin(2*a+h*.172)+sin(3*a-h*.077),d=sin(a*6+h*.05)
+   const r=(50+35*t**.54)*(1+.032*sin(h*.19)+.045*sin(h*.108))*(1+.038*q+.018*d)+offset
+   const y=h+4.3*sin(a*3+t*8)+1.8*sin(a*2+t*27)
+   const p=toWorld(1.4*cos(t*12)+r*sp(cos(a),.92),y,r*.92*sp(sin(a),.92))
+   p.uv=[a/TAU,y*.00225]
+   return [p,.99+.065*q+.045*d]
+  }
+  g.restore()
+  g.use('cloth',[.989,.98,.925],p=>p.uv)
+  const pts=[],tri=[],lights=[]
+  for(let k=0;k<=K;k++)for(let j=0;j<=N;j++){
+   const [p,light]=surface(PI/2+TAU*j/N,k/K)
+   const a=pts.length,b=a+N+1
+   pts.push(p);lights.push(light)
+   if(k<K&&j<N)tri.push([a,b,a+1],[a+1,b,b+1])
+  }
+  g.poly(pts,tri,null,lights)
   if(hi){
-   for(const r of [4,22]){seam();seams(Array.from({length:42},(_,k)=>[55*sp(cos(TAU*k/41),.86),r,49*sp(sin(TAU*k/41),.86)]),.7)}
-   web(1.22);g.box(-46,13,20,18,19,43,3.3,[0,.51,0])
-   pad();g.box(-53,14,24,13,12,29,3,[0,.51,0])
+   g.use('cloth',[.88,.852,.79],plain)
+   for(const a of [-2.19,-2.12])g.tube(Array.from({length:K},(_,i)=>surface(a,i/K,.8)[0]),1.2,4)
+  }
+  g.setPivot(...w,pitch,0,roll)
+  // Leather gusset, fabric overlap and a fastened wrist tab.
+  solid(0x292923)
+  g.loft([[-33,0,0,38,29],[-10,0,0,42,35],[34,0,0,46,43]],hi?19:10,.85)
+  fabric(1.12)
+  g.loft([[24,0,0,46,41],[30,0,0,56,54],[45,0,0,60,57],[50,0,0,53,49]],hi?24:12,.86)
+  fabric(.72)
+  g.loft([[-4,0,0,42,38],[1,0,0,48,43],[23,0,0,49,43],[26,0,0,46,40]],hi?24:10,.86)
+  solid(0x30302b)
+  g.box(0,12,-42,39,21,7,hi?3:0)
+  solid(0x756f5f)
+  for(let j=-1;j<=1;j++)g.box(5.6*j,12,-46,2.95,10,1.2,0,[0,0,.64])
+  if(hi){
+   for(const h of [2,22])seam(Array.from({length:29},(_,i)=>[49*sp(cos(TAU*i/28),.86),h,43.3*sp(sin(TAU*i/28),.86)]),.65)
+   solid(0x594f3d)
+   g.box(21,12,-39,8,18,5,2,[0,-.3,0])
+   solid(0x262720)
+   g.box(22,12,-41,3.6,14,3,1,[0,-.3,0])
   }
   g.restore()
  }
  g.joint('sleeveR')
  sleeve([55,-122,57],[231,-286,256])
- hide(1.47);pod(40,-100,7,32,65,56)
+ fabric()
+ g.loft([[-153,43,16,15,29],[-143,43,12,23,40],[-127,43,8,27,45],[-96,43,8,27,49],[-70,42,6,24,44],[-55,38,0,18,32],[-50,34,0,11,25]],hi?19:10,.81)
  for(let i=0;i<4;i++){
   g.joint('grip'+i)
-  const h=-64-i*23;
-  hide(1.54);g.tube([[47,h,-21],[29,h-3,-46+i*4],[3,h-2,-52+i*5],[-24,h,-36+i*5],[-32,h+1,-16+i*6]],[15,15,13,12,8],hi?12:7)
+  const h=-64-i*23
+  fabric(.9)
+  digit([[47,h,-21],[30,h-3,-45+i*4],[16,h-2,-50+i*5],[3,h-2,-52+i*5],[-19,h,-38+i*5],[-29,h+1,-16+i*6],[-27,h+1,-12+i*6]],[13.2,12.4,11.4,12,11.2,10.6,6])
+  if(hi){
+   solid();pad(62,h,-20,9,9,17)
+   seam([[54,h+9,-31],[63,h+9,-19],[64,h+9,-6]])
+  }
  }
  g.joint('sleeveR')
- hide(1.7);g.tube([[26,-81,38],[0,-55,14],[-29,-58,1],[-36,-51,-33]],[26,19,15,9],hi?14:7)
+ fabric(.94)
+ digit([[41,-89,34],[27,-73,40],[7,-59,32],[-12,-53,16],[-28,-57,-3],[-36,-51,-31]],[23,22,19,16,14,9])
+ if(hi){
+  solid();g.tube([[53,-106,49],[38,-83,59],[16,-67,51],[4,-55,39]],[8,8,7,4],9)
+  seam([[45,-110,55],[31,-88,63],[15,-70,57],[0,-60,47],[-18,-54,31]])
+  seam([[52,-106,51],[41,-79,61],[29,-70,62],[17,-61,53],[0,-48,41]])
+ }
  g.joint('sleeveL')
  if(small){
   sleeve([-52,-136,37],[-255,-303,248])
-  hide(1.65);pod(-59,-107,-12,27,57,59)
+  fabric()
+  g.loft([[-155,-54,-5,16,32],[-142,-56,-9,21,42],[-108,-59,-12,24,49],[-86,-58,-10,25,44],[-71,-58,-8,21,34],[-64,-53,-10,14,25]],hi?19:10,.77)
+  fabric(.92)
+  digit([[-57,-102,20],[-55,-78,24],[-54,-61,10],[-47,-51,-14],[-43,-52,-36],[-40,-54,-44]],[23,22,17,15,13,8])
+  if(hi){
+   solid();pad(-67,-74,27,9,16,13)
+   seam([[-70,-107,28],[-69,-90,37],[-66,-77,42],[-68,-61,20],[-59,-43,-14]])
+   seam([[-49,-107,42],[-47,-92,44],[-48,-76,46],[-48,-61,35],[-42,-39,-9]])
+  }
   for(let j=0;j<4;j++){
    g.joint('digit'+j)
-   const y=-78-j*21;
-   hide();g.tube([[-59,y,-38],[-42,y,-58],[3,y,-60],[38,y,-50],[48,y,-22]],[15,14,12,11,8],hi?12:7)
-   pad();pod(-72,y,-36,13,10,24)
+   const h=-78-j*21
+   fabric(.94)
+   digit([[-59,h,-38],[-42,h,-58],[3,h,-60],[38,h,-50],[48,h,-22]],[13,12,11,10,8])
+   solid();pad(-75,h,-34,10,9,19)
   }
  }else{
   sleeve([-100,-87,48],[-378,-261,442])
-  hide(1.55);pod(-56,-61,6,45,41,71)
-  hide(1.17);pod(-37,-71,-6,53,29,56)
-  // Staggered fingers wrap underneath the housing, with flex zones and dorsal protection.
+  fabric()
+  g.loft([[-91,-48,4,22,40],[-84,-50,0,37,56],[-74,-54,-2,43,59],[-54,-49,0,43,58],[-34,-46,3,35,50],[-21,-38,-2,22,38],[-16,-34,-2,18,28]],hi?20:11,.74)
   for(let j=0;j<4;j++){
    g.joint('digit'+j)
-   const z=-45+j*25,t=j*.33;
-   hide(1.7);g.tube([[-60,-65,z],[-21,-74,z],[-3,-68,z-1],[28,-61,z-2],[46,-45,z-3],[46,-13-9*t,z-7],[39,-6-9*t,z-9]],[14,14,13,13,13,11,7],hi?14:8)
-   hide(1.28);pod(-54,-67,z,25,22,13)
+   const z=-45+j*25,t=j*.33
+   fabric(.95)
+   digit([[-60,-65,z],[-21,-69,z],[-3,-59,z-1],[15,-52,z-2],[29,-38,z-3],[33,-21-4*t,z-5],[31,-9-6*t,z-7],[26,-5-6*t,z-9]],[13,12.3,12,12,11,11,10,6])
+   solid();pad(-51,-83,z,17,8,10.6)
    if(hi){
-    pad();pod(-41,-86,z,18,5,10,.67);
-    seam();cord([-56,-84,z+11],[-26,-85,z+11],.66)
+    solid(0x393a33);pad(-20,-78,z,11,4.8,9)
+    seam([[-67,-84,z+10],[-43,-87,z+11],[-21,-84,z+10]])
    }
   }
-  g.joint('thumbL');hide(1.8);
-  g.tube([[-80,-65,43],[-82,-50,19],[-77,-23,-3],[-68,-8,-34],[-60,5,-57],[-51,9,-84],[-47,5,-93]],[31,30,26,21,19,16,8],hi?24:9)
-  pad();pod(-84,-16,-25,10,15,23,.65)
-  g.joint('sleeveL');hide(1.9);g.setPivot(-75,-3,-44,.4,-.36,0);g.box(0,0,0,11,25,32,5)
+  g.joint('thumbL');fabric(.91)
+  digit([[-80,-65,43],[-77,-48,22],[-67,-24,-1],[-53,-9,-30],[-42,-2,-50],[-32,3,-72],[-26,3,-84],[-22,0,-90]],[28,27,24,20,17,15,12,7])
+  solid();pad(-76,-18,-20,8,13,19)
   if(hi){
-   pad();for(let j=0;j<4;j++)g.box(-6,1,-11+7*j,3,22,4,1)
-   seam();cord([-7,12,-12],[-7,12,13],.7)
+   solid(0x393a32)
+   g.tube([[-81,-43,43],[-75,-24,25],[-66,-8,10],[-56,4,-16]],[8,10,8,5],9)
+   for(let i=0;i<3;i++)g.box(-50+3*i,10+2*i,-30-i*7,17,5,4,1.25,[.23,-.4,0])
+   seam([[-102,-51,34],[-94,-29,19],[-84,-11,-6],[-68,1,-30],[-55,8,-54],[-38,15,-78]])
+   seam([[-82,-42,48],[-76,-22,30],[-67,-7,18],[-53,9,-13],[-42,16,-35],[-32,17,-64]])
   }
-  g.restore();
+  g.joint('sleeveL')
+  fabric(.57)
+  g.tube([[-74,-61,43],[-56,-52,48],[-40,-47,44],[-21,-53,35]],[19,18,16,8],hi?12:7)
   if(hi){
-   web(.86);g.setPivot(-92,-55,21,-.38,-.34,.2);g.box(0,0,0,13,47,64,5);
-   hide(1.32);g.box(-6,0,0,7,40,57,3.2);
-   for(let k=0;k<4;k++){pad();g.box(-10,-2,-20+k*13,9,28,10,4,[.14,0,0])}
-   seam();for(const s of pair)for(let j=0;j<8;j++)cord([-10,18*s,-25+6*j],[-10,18*s,-22+6*j],.6)
-   g.restore();seam();seams([[-109,-37,19],[-99,-25,7],[-93,-9,-20],[-81,10,-47],[-72,13,-63],[-60,14,-86]],.86)
+   seam([[-83,-45,54],[-68,-39,61],[-48,-34,53],[-33,-37,48],[-22,-47,42]])
+   seam([[-81,-52,60],[-67,-51,66],[-48,-49,64],[-31,-52,54],[-21,-60,42]])
   }
  }
  return finish(g)
 }
-
 
 // A fictional enamelled game prop. One silhouette for both camera layers.
 export function tossedProp(l){

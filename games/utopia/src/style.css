@@ -1,3 +1,9 @@
+@import './planningPanel.css';
+@import './trafficPanel.css';
+@import './lifePanel.css';
+@import './economyPanel.css';
+@import './eraPanel.css';
+
 * {
   box-sizing: border-box;
 }
@@ -349,6 +355,38 @@ header .icon {
 .tabs .active {
   background: #fff;
   box-shadow: 0 1px 6px #14312810;
+}
+#panel [data-do='lifeMode'] {
+  width: 100%;
+  min-height: 44px;
+  background: #e9eeeb;
+  gap: 15px;
+  color: var(--muted);
+}
+#panel [data-do='lifeMode']:hover {
+  background: var(--wash);
+}
+[data-do='lifeMode'] i {
+  width: 42px;
+  padding: 3px;
+  background: var(--accent);
+  border-radius: 16px;
+}
+[data-do='lifeMode'] i::before {
+  content: '';
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: white;
+}
+[data-do='lifeMode'][aria-checked='true'] i::before {
+  transform: translateX(20px);
+}
+[data-do='lifeMode'][aria-checked='false'] span:first-child,
+[data-do='lifeMode'][aria-checked='true'] span:last-child {
+  color: var(--accent);
+  font-weight: 700;
 }
 .list {
   display: grid;
@@ -864,9 +902,37 @@ input[type='range'] {
 #game.onfoot {
   cursor: crosshair;
 }
-@media (max-width: 1120px) {
+@media (max-width: 1170px) {
   #guide small {
     display: none;
+  }
+}
+@media (max-width: 600px) {
+  #brand span {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  #weather {
+    right: 102px;
+  }
+  #weather .icon {
+    width: 34px;
+  }
+  #sky > svg {
+    display: none;
+  }
+}
+@media (max-width: 780px) and (max-height: 420px), (max-height: 340px) {
+  #vertical {
+    top: calc(var(--pad) + 56px);
+    bottom: auto;
+    flex-direction: row;
+    padding: 3px;
+  }
+  #vertical .sep {
+    width: 1px;
+    height: 23px;
   }
 }
 @media (max-width: 750px) {

@@ -110,8 +110,8 @@ export function verifyReceipt(receipt,result) {
     ['entrySha256','descriptorSha256','catalogSha256','renderHelperSha256','bakerSha256'].every(k=>hex64(receipt.authoring[k])),'Missing/inconsistent original (non-runtime) authoring receipt');
 }
 
-async function main() {
-  const opt=mirrorOptions(process.argv.slice(2),process.env), first=await attest(opt), helper=await readFile(helperFile);
+export async function bakeRooms(opt,inspect=attest) {
+  const first=await inspect(opt), helper=await readFile(helperFile);
   const {chromium}=await import('@playwright/test');
   const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   try {
@@ -160,7 +160,7 @@ async function main() {
         assert(!errors.length,errors.join('\n')); console.log(JSON.stringify({room,layers:c.stats,encodedBytes:Buffer.from(c.encoded,'base64').length}));
       }
       const result=roomSources(captures), receipt={format:recipe.format,authoring,sourceSha256:result.sourceSha256,generatedSha256:sha(result.source),totalBytes:result.totalBytes,rooms:result.rooms};
-      const last=await attest(opt);assert(JSON.stringify(last.auth)===JSON.stringify(first.auth),'Pinned preview changed while capturing; nothing written');
+      const last=await inspect(opt);assert(JSON.stringify(last.auth)===JSON.stringify(first.auth),'Pinned preview changed while capturing; nothing written');
       if(opt.mode==='--write'){
         verifyReceipt(receipt,result);
         await mkdir(mirrorDir,{recursive:true});
@@ -175,4 +175,4 @@ async function main() {
     } finally {await page.evaluate(()=>window.cap.game.destroy());}
   } finally {await browser.close();}
 }
-if(import.meta.main)await main();
+if(import.meta.main)await bakeRooms(mirrorOptions(process.argv.slice(2),process.env));

@@ -1,3 +1,4 @@
+import { golfSolid } from './villaGolfCourse.js';
 import { SOUTH_DRIVE, VILLA_CIRCUITS, type SurveyPoint } from './villaSouth.js';
 
 export type RoadEdge = SurveyPoint & { nx: number; nz: number };
@@ -75,9 +76,11 @@ export const SOUTH_ROADS = [
   ...VILLA_CIRCUITS.flatMap((c) => [road(c.route, c.width, c.id, c.entry), road(c.approach, 10, c.id + ' / entrance')]),
 ];
 
-/** Separating axes of a finite guardrail and the actual vehicle footprint. */
+/** Shared contact test for walking and driving. Check the southern
+ * course lakes and trees, then the finite guardrails on the circuits. */
 export function southRailContact(p: SurveyPoint, yaw: number, halfWidth: number, halfLength: number) {
   if (p.z < 224) return false;
+  if (golfSolid(p,yaw,halfWidth,halfLength)) return true;
   const list = rails.get(key(cell(p.x), cell(p.z)));
   if (!list) return false;
   const c = Math.cos(yaw),

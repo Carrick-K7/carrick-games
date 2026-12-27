@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { VillaRoadPanels } from '../src/villaRoadPanels.js';
 import { createVillaActivities } from '../src/villaActivities.js';
 import { VILLA_ROAD_SPECS, type VillaRoadVehicle } from '../src/villaFleet.js';
 import { createVillaVehicle } from '../src/villaVehicle.js';
@@ -27,8 +28,10 @@ export function roadFixture(id:VillaRoadVehicle) {
   const sedan=id==='car'?createVillaVehicle(scene):null,truck=id==='pickup'?createVillaPickupModel(scene):null,suv=id==='suv'?createVillaSuvModel(scene):null;
   const root=scene.children[0],wheel=root.getObjectByName(`${id==='car'?'vehicle':id}-steering-wheel`)!;
   type Node={box:THREE.Box3;children?:Node[];buckets?:THREE.Mesh[]};
-  const trees:{mesh:THREE.Mesh;inverse:THREE.Matrix4;node:Node}[]=[];
-  function update(){sedan?.update(1,{...createVillaActivities(),driving:state});truck?.update(1,{pickup:state});suv?.update(1,{suv:state});scene.updateMatrixWorld(true);
+  const trees:{mesh:THREE.Mesh;inverse:THREE.Matrix4;node:Node;positions:THREE.BufferAttribute;version:number}[]=[];
+  function update(roadPanels?:VillaRoadPanels,time=1){
+    sedan?.update(time,{...createVillaActivities(),driving:state,roadPanels});
+    truck?.update(time,{pickup:state,roadPanels});suv?.update(time,{suv:state,roadPanels});scene.updateMatrixWorld(true);
     for(const row of trees)row.inverse.copy(row.mesh.matrixWorld).invert();}
   update();
   const direct:THREE.Mesh[]=[],roadMeshes:THREE.Mesh[]=[];root.traverseVisible(n=>{if(n instanceof THREE.Mesh)roadMeshes.push(n);});
@@ -40,11 +43,17 @@ export function roadFixture(id:VillaRoadVehicle) {
   };
   // Large authored material batches span the whole car. Spatially index their ORIGINAL triangles just for the test;
   // Three.Mesh.raycast still owns vertex intersection, material sidedness and drawRange. Each bucket shares its
-  // source position buffer AND live matrixWorld. Dynamic/index-limited geometry goes to Three unsliced.
+  // source position buffer AND live matrixWorld. Door batches share their position buffers with a large
+  // fixed shell. Reuse the index only while those vertices are unchanged. Any actuator update, replacement
+  // buffer or restricted draw range immediately falls back to the original unsliced mesh.
   const source=new Map<THREE.Object3D,THREE.Mesh>();
   for(const m of roadMeshes) {
     const g=m.geometry,p=g.getAttribute('position');
-    if(!g.userData.villaRigidBatch||g.index||p.count<2000||g.morphAttributes.position||g.drawRange.count!==Infinity){direct.push(m);source.set(m,m);continue;}
+    source.set(m,m);
+    if(!(g.userData.villaRigidBatch||g.userData.animated)||!(p instanceof THREE.BufferAttribute)||
+      Array.isArray(m.material)||g.index||p.count<2000||g.morphAttributes.position||g.drawRange.start||g.drawRange.count!==Infinity){
+      direct.push(m);continue;
+    }
     const cells=new Map<string,{ix:number[];box:THREE.Box3}>();const point=new THREE.Vector3();
     for(let i=0;i<p.count;i+=3){
       const cell=[0,1,2].map(axis=>Math.floor((p.getComponent(i,axis)+p.getComponent(i+1,axis)+p.getComponent(i+2,axis))/.66)).join(':');
@@ -56,13 +65,19 @@ export function roadFixture(id:VillaRoadVehicle) {
       const part=new THREE.BufferGeometry();part.setAttribute('position',p);part.setIndex(bin.ix);part.boundingBox=bin.box;part.boundingSphere=bin.box.getBoundingSphere(new THREE.Sphere());
       const bucket=new THREE.Mesh(part,m.material);bucket.matrixWorld=m.matrixWorld;buckets.push(bucket);source.set(bucket,m);
     }
-    trees.push({mesh:m,inverse:m.matrixWorld.clone().invert(),node:tree(buckets)});
+    trees.push({mesh:m,inverse:m.matrixWorld.clone().invert(),node:tree(buckets),positions:p,version:p.version});
   }
   const ray=new THREE.Raycaster(),localRay=new THREE.Ray(),hits:THREE.Intersection[]=[],candidates:THREE.Mesh[]=[];
   function gather(node:Node){if(!localRay.intersectsBox(node.box))return;if(node.children){for(const child of node.children)gather(child);}else candidates.push(...node.buckets!);}
   const cast=(from:THREE.Vector3,unit:THREE.Vector3,far=6,near=.001)=>{
     ray.set(from,unit);ray.near=near;ray.far=far;hits.length=0;candidates.length=0;candidates.push(...direct);
-    for(const row of trees){localRay.copy(ray.ray).applyMatrix4(row.inverse);gather(row.node);}ray.intersectObjects(candidates,false,hits);
+    for(const row of trees){
+      const g=row.mesh.geometry;
+      if(row.positions.version!==row.version||row.positions!==g.getAttribute('position')||g.index||
+        g.drawRange.start||g.drawRange.count!==Infinity){candidates.push(row.mesh);continue;}
+      localRay.copy(ray.ray).applyMatrix4(row.inverse);gather(row.node);
+    }
+    ray.intersectObjects(candidates,false,hits);
     for(const h of hits)h.object=source.get(h.object)!;return hits;
   };
   function sight(camera:THREE.PerspectiveCamera, local:THREE.Vector3, tolerance=.003){
