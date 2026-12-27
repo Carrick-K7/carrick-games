@@ -1,6 +1,6 @@
 // Docks extended along the railway. Static details share the port's material bins.
-import {tracks,coast} from './harbour.js?v=2.18.0'
-import {PI,lighter} from './geo.js?v=2.18.0'
+import {tracks,coast} from './harbour.js?v=2.19.0'
+import {PI,lighter} from './geo.js?v=2.19.0'
 const dark=0x263036,rail=0x655d50,gold=0xeeb047,red=0x9a4933,concrete=0xb5b2a7,
  pale=0xeff2dc,blue=0x356672,rust=0x803e29,steel=0x4b595a
 function wagon(g,b){
@@ -34,11 +34,22 @@ function refinery(g,b){
  g.add('round',0,h+.44,0,diam*.72,.78,diam*.72,0x838e83)
  g.cyl(0,h+1.1,0,1.4,1.7,1.4,steel)
  for(const s of [-1,1]){
-  g.box(.42*s,h*.5,w*.5,.09,h+1.9,.096,dark)
+  g.box(.42*s,h*.5+.75,w*.5,.09,h+.35,.096,dark)
   g.add('plane',0,h*.56,s*(w*.5-.19),4,1.43,1,pale,'oilmark',0,s===1?0:PI)
   g.box(0,1.66,w*.5*s,w,.17,.075,rust)
  }
- for(let y=1.9;y<h+.9;y+=.48)g.box(0,y,w*.5,.86,.061,.074,dark)
+ // Tank tops are closed. A lockable anti-climb cover conceals the low
+ // rungs, leaving the yellow through ladders exclusive to accessible roofs.
+ for(let y=3.9;y<h+.9;y+=.48)g.box(0,y,w*.5,.86,.061,.074,dark)
+ const front=w*.5+.068
+ g.box(0,2.19,front,1.03,3.28,.11,steel,'plate')
+ for(const k of [-1,1]){
+  g.box(.49*k,2.19,front+.055,.054,3.28,.06,dark)
+  g.box(0,2.19+k*1.57,front+.06,1,.11,.04,red)
+ }
+ g.box(0,1.46,front+.09,1.06,.088,.078,dark)
+ g.box(.35,1.39,front+.146,.12,.18,.065,steel)
+ g.add('plane',0,2.44,front+.061,.9,.33,1,0xffffff,'tankLock')
  for(let i=0;i<18;i++){
   const a=i*PI/9
   g.box((diam*.5-.33)*Math.sin(a),h+.56,(diam*.5-.33)*Math.cos(a),.076,1.22,.076,gold)
@@ -49,6 +60,7 @@ function refinery(g,b){
 export function quays(g,bg,r,mats,word){
  word(mats,'railmark','S O U T H    /    1928','#202f32','#eae4cb',54)
  word(mats,'station','A    /    SOUTH   YARD','#16525c','#f9f2d6',51)
+ word(mats,'tankLock','LOCKED','#792e22','#fff3d7',85)
  word(mats,'oilmark','E   /   PETROL','#8c3724','#f6e9ce',61)
  for(const b of r.boxes){
   if(b.type==='customs')serviceBuilding(g,b,mats,word)

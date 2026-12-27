@@ -1,21 +1,21 @@
-import {roofs,roofAt} from './roofs.js?v=2.18.0'
-import {armorHP} from './armor.js?v=2.18.0'
-import {cast,fuseLeft} from './handling.js?v=2.18.0'
-import {support,sightName} from './attachments.js?v=2.18.0'
-import {badges} from './ui.js?v=2.18.0'
+import {roofs,roofAt} from './roofs.js?v=2.19.0'
+import {armorHP} from './armor.js?v=2.19.0'
+import {cast,fuseLeft} from './handling.js?v=2.19.0'
+import {support,sightName} from './attachments.js?v=2.19.0'
+import {badges} from './ui.js?v=2.19.0'
 const icons=new Map()
 function itemGlyph(c,id,x,y,scale,tint){
  if(typeof Path2D==='undefined'||!badges[id])return
  if(!icons.has(id))icons.set(id,new Path2D(badges[id]))
  c.save();c.translate(x,y);c.scale(scale,scale);c.fillStyle=tint;c.fill(icons.get(id),'evenodd');c.restore()
 }
-import {formats,stations,sideName} from './matches.js?v=2.18.0'
-import {spans,spanAt,overhang,dispatch,dispatchFloor} from './elevation.js?v=2.18.0'
-import {coast,sectorName,tracks} from './harbour.js?v=2.18.0'
-import {Confirmation,DamageIndicator} from './confirmation.js?v=2.18.0'
-import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.18.0'
-import {roomAt,deckAt} from './layout.js?v=2.18.0'
-import {clamp,zones,dist,clear,kits} from './world.js?v=2.18.0';
+import {formats,stations,sideName} from './matches.js?v=2.19.0'
+import {spans,spanAt,overhang,dispatch,dispatchFloor} from './elevation.js?v=2.19.0'
+import {coast,sectorName,tracks} from './harbour.js?v=2.19.0'
+import {Confirmation,DamageIndicator} from './confirmation.js?v=2.19.0'
+import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.19.0'
+import {roomAt,deckAt} from './layout.js?v=2.19.0'
+import {clamp,zones,dist,clear,kits} from './world.js?v=2.19.0';
 const PI=Math.PI,blue='#5ad8ff',green='#6af0ad',red='#ff694d',white='#f5fafc',gray='#b6c4ce',dark='#07141cba',gold='#ffc33b';
 const font='Arial,"Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 const time=t=>String(Math.max(0,t/60|0)).padStart(2,'0')+':'+String(Math.max(0,t%60|0)).padStart(2,'0');
@@ -107,6 +107,10 @@ function interiorMap(c,r,ox,oz,scale,full){
   if(!full&&dist(r.p,roof)>85)continue
   const active=r.p&&roofAt(r.p.x,r.p.z)===roof
   fill(c,ox+(roof.x-roof.w/2)*scale,oz+(roof.z-roof.d/2)*scale,roof.w*scale,roof.d*scale,active?'#bedeee95':'#b5d6f52b')
+  const l=roof.ladder,lx=ox+l.x*scale,lz=oz+(l.z+l.s*.84)*scale
+  fill(c,lx-5,lz-6,10,12,'#10202bee')
+  for(const k of [-3,3])line(c,lx+k,lz-5,lx+k,lz+5,gold,1.5)
+  for(const k of [-3,0,3])line(c,lx-3,lz+k,lx+3,lz+k,gold,1.1)
   for(const f of roof.flights){
    const a=f.point(0),b=f.point(12)
    const x=ox+a.x*scale,z=oz+a.z*scale,end=oz+b.z*scale
@@ -480,8 +484,8 @@ export class Interface{
   fog.addColorStop(0,'#03132100');fog.addColorStop(.75,'#03121e0b');fog.addColorStop(1,'#01091361');c.fillStyle=fog;c.fillRect(0,0,w,h);
   if(!alive&&r.downBody&&!r.ready)return
   const operating=r.format===2&&p===r.operator
-  if(alive&&!operating&&!p.ride&&r.scopeMix<.992)view.drawGlass?.(c,w,h)
-  if(alive&&!operating)drawSight(c,x,y,w,h,r)
+  if(alive&&!operating&&!p.ride&&!p.climb&&r.scopeMix<.992)view.drawGlass?.(c,w,h)
+  if(alive&&!operating&&!p.climb)drawSight(c,x,y,w,h,r)
   if(alive){
    // Nearest visible marker wins when silhouettes overlap in a scope.
    const marked=[]
@@ -535,8 +539,16 @@ export class Interface{
     circle(c,x,y,13,green,1.3);
     hud(Math.abs(r.vehicle.v*3.6).toFixed()+' km/h',x-123,y+68,17,green)
    }
-   const drop=r.nearbyDrop()
-   if(drop){
+   const drop=r.nearbyDrop(),ladder=r.ladder
+   if(ladder&&(!drop||p.climb)){
+    const top=p.y===ladder.h
+    const hint=p.climb?(this.touch?'上推 / 下拉　跳跃离梯':'W / S  上下　空格离梯'):
+     top?(this.touch?'下拉　下梯':'S　下梯'):(this.touch?'上推　攀爬':'W　攀爬')
+    const half=p.climb?105:66,base=this.touch?h*.67:h-132
+    fill(c,x-half,base-16,2*half,32,'#07131dce')
+    fill(c,x-half,base-16,3,32,gold)
+    hud(hint,x,base,15)
+   }else if(drop){
     const same=r.items.includes(drop.id),base=this.touch?h*.67:h-132
     const prompt=(this.touch?'':'X   ')+(same?'备弹 +'+(drop.mag+drop.spare):'拾取')+'    '+kits[drop.id].name
     const [cx,cy]=feedShapes[drop.id]
@@ -646,7 +658,7 @@ export class Interface{
   if(alive&&!this.touch){
    const room=roomAt(p.x,p.z),roof=roofAt(p.x,p.z)
    const floor=galleries[room],storey=floor?(flightAt(floor,p.x,p.z)?' · 楼梯':p.y>=upperLevel-.25?' · 2F':' · 1F'):''
-   const local=roof?(p.y>=roof.h-.1?roof.name:roof.name.slice(0,2)+' · 外梯'):room>=0?['西侧维修库','转运大厅','港务中心','北堤泵房'][room]+storey:
+   const local=p.climb?(p.climb.ladder.s>0?'西库':'东库')+' · 直梯':roof?(p.y>=roof.h-.1?roof.name:roof.name.slice(0,2)+' · 外梯'):room>=0?['西侧维修库','转运大厅','港务中心','北堤泵房'][room]+storey:
     dispatchFloor(p.x,p.z)!==undefined?'闸口调度台':overhang(p.x,p.z,p.y)<Infinity?'桥下通道':deckAt(p.x,p.z,p.y)>.1?(spanAt(p.x,p.z)?.name||'引桥'):dist(p,q)<q.r?q.label:sectorName(p)
    const head=base-mini-32
    fill(c,side,head,mini,32,'#071a26e3')
@@ -667,7 +679,7 @@ export class Interface{
     const len=Math.ceil(c.measureText(status).width)+24,py=this.touch?extra+16:-118
     fill(c,-len,py-12,len,24,'#03111ca3');hud(status,-len/2,py,14,white)
    }
-   if(!this.touch&&!p.ride&&!operating){
+   if(!this.touch&&!p.ride&&!operating&&!p.climb){
     const count=r.slotOrder.length,step=228/(count+(r.format?0:1))
     for(let i=0;i<count;i++){
      const active=!r.launcher&&r.number===i+1,left=-228+i*step
@@ -685,7 +697,7 @@ export class Interface{
    }
    const plate=c.createLinearGradient(-228,0,0,0)
    plate.addColorStop(0,'#07182496');plate.addColorStop(1,'#071623dd')
-   if(operating)fill(c,-228,0,228,extra,plate)
+   if(operating||p.climb)fill(c,-228,0,228,extra,plate)
    else{
     fill(c,-228,-76,228,76+extra,plate)
     hud(r.gun.name,-213,-59,18,white,'left','Barlow,'+font)
