@@ -2,10 +2,10 @@ import { villaCore, villaRegression } from './villaBrowserCases';
 import { test, expect, type Page } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import { installVillaSwitchTarget, leaveVillaByKeyboard, VILLA_SWITCH_ID, VILLA_COLD_BOOT_MS } from './villaBrowserHost';
+import { enterFromHighDensity, highDensityTitle } from './villaViewportChecks';
 import { checkWindow, phaseBudget, resizeBeforeExit, watchFullscreen, windowTitle } from './villaWindowChecks';
 
 async function checkWalking(page: Page) {
-  await page.goto('/villa/');
   const canvas = page.locator('#gameCanvas');
   // Cold software-WebGL setup can outlast the generic 5s locator timeout.
   await expect(canvas).toHaveAttribute('data-villa-renderer', 'webgl', { timeout: VILLA_COLD_BOOT_MS });
@@ -79,8 +79,8 @@ test.describe('Warm Villa', () => {
   // verification carries the same prepared world through help and resizing.
   const full = villaRegression === villaCore;
   const title = 'real shell renders the home, supports walking and map, and cleans up on switch';
-  villaCore(full ? title + ' · ' + windowTitle : title, async ({ page }, testInfo) => {
-    test.setTimeout((full ? 4 : 1) * phaseBudget);
+  villaCore(full ? [highDensityTitle, title, windowTitle].join(' · ') : title, async ({ page }, testInfo) => {
+    test.setTimeout((full ? 5 : 1) * phaseBudget);
     const errors: string[] = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', e => { if (e.type() === 'error') errors.push(e.text()); });
@@ -89,8 +89,11 @@ test.describe('Warm Villa', () => {
     await page.clock.setFixedTime(await page.evaluate(()=>new Date(2026,5,18,18,17).getTime()));
     await installVillaSwitchTarget(page);
     try {
-      const prepared = await test.step('enter, walk, check map and time and look around',
-        () => checkWalking(page), { timeout: phaseBudget });
+      if (full) await test.step(highDensityTitle, () => enterFromHighDensity(page, testInfo), { timeout: phaseBudget });
+      const prepared = await test.step('enter, walk, check map and time and look around', async () => {
+        if (!full) await page.goto('/villa/');
+        return checkWalking(page);
+      }, { timeout: phaseBudget });
       expect(errors).toEqual([]);
       if (full) await checkWindow(page, testInfo, prepared);
       await test.step('window resizing, portal focus and navigation and clear old game state', async () => {
