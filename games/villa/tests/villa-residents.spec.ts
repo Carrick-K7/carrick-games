@@ -1,9 +1,10 @@
-import { villaCore, villaRegression } from './villaBrowserCases';
+import { villaCore } from './villaBrowserCases';
 import { expect, test, type Page } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { gameModuleUrl } from '../../../tests/support/releases';
 import { openVillaFixturePage } from './villaBrowserHost';
+import { ABSENT_ATTRIBUTES, RESIDENTS_KEY } from './villaSavedResidents';
 import { checkSoftwareFrames, shareSoftwareScene, softwareTitle } from './villaSoftwareFrames';
 
 /** Villa 1.25.1 suspended the two optional residents (呼呼 Huhu, 啾啾 Jiujiu) that 1.25.0 shipped
@@ -21,12 +22,7 @@ import { checkSoftwareFrames, shareSoftwareScene, softwareTitle } from './villaS
 
 const VILLA_VERSION = (createRequire(import.meta.url)('../package.json') as { version: string }).version;
 const moduleUrl = () => process.env.VILLA_MODULE_URL || gameModuleUrl('villa');
-const CHUNK = '**/villaResidentData-*.js';
-const RESIDENTS_KEY = 'carrick:villa:residents:v1', CLOCK_KEY = 'carrick:villa:house-clock:v1';
-/** What 1.25.0 persisted: a saved "on" must not come back and must never be rewritten. */
-const ON = '{"v":1,"enabled":true,"controlled":"huhu"}';
-/** The published resident attributes of 1.25.0: none of them may exist any more. */
-const ABSENT_ATTRIBUTES = ['data-villa-residents', 'data-villa-resident-control', 'data-villa-resident-meshes', 'data-villa-resident-state'];
+const CLOCK_KEY = 'carrick:villa:house-clock:v1';
 /** The tea room at noon from its door side: the pose the 1.25.0 evidence frames used. */
 const TEA_VIEW = { p: { x: -17.2, y: 0, z: -12.2 }, yaw: Math.atan2(-17.2 + 19.4, -12.2 + 14.9), pitch: -.1 };
 interface Log { runtime: string[]; console: string[] }
@@ -36,7 +32,6 @@ const canvas = (page: Page) => page.locator('#villa-residents-test');
 // The canvas publishes the same state under the same names, so every terminal control is scoped to the terminal.
 const toggle = (page: Page) => page.locator('div[data-villa-terminal] [data-villa-residents]');
 const playAs = (page: Page, id: string) => page.locator('div[data-villa-terminal] [data-villa-resident-control="' + id + '"]');
-const toast = (page: Page) => page.evaluate(() => (window as any).__villaResidents.g.toast as string);
 const stored = (page: Page) => page.evaluate(key => localStorage.getItem(key), RESIDENTS_KEY);
 const objects = (page: Page) => page.evaluate(() => (window as any).__villaResidents.objects() as number);
 const drawn = (page: Page) => page.evaluate(() => (window as any).__villaResidents.drawn() as string[]);
@@ -237,32 +232,6 @@ async function checkDefaultVisit(page: Page, log: Log, chunk: string[]) {
     expect(log.runtime).toEqual([]);
   }
 }
-
-villaRegression('even a saved 1.25.0 opt-in cannot fetch a broken resident chunk or rewrite the preference', async ({ page }) => {
-  test.setTimeout(180_000);
-  const chunk: string[] = [];
-  page.on('request', request => { if (/villaResidentData/.test(request.url())) chunk.push(request.url()); });
-  await page.route(CHUNK, route => route.abort('failed'));
-  await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: RESIDENTS_KEY, value: ON });
-  const log = await mount(page, 720);
-  try {
-    await tick(page, 20, true);
-    expect(await objects(page)).toBe(0);
-    expect(await residentsState(page)).toBeUndefined();
-    for (const key of ABSENT_ATTRIBUTES) await expect(canvas(page)).not.toHaveAttribute(key);
-    await openSettings(page);
-    await expect(toggle(page)).toHaveCount(0);
-    await closeTerminal(page);
-    expect(await toast(page)).not.toBe('Residents could not be loaded and stay switched off.');
-    const start = await canvas(page).getAttribute('data-villa-position');
-    await page.keyboard.down('w'); await tick(page, 40); await page.keyboard.up('w');
-    expect(await canvas(page).getAttribute('data-villa-position')).not.toBe(start);
-    await tick(page, 1, true);
-    expect(await objects(page)).toBe(0);
-    expect(chunk).toEqual([]);
-    expect(await stored(page)).toBe(ON);
-  } finally { await cleanup(page, log); }
-});
 
 async function checkTeaRoom(page: Page) {
   const log = await mount(page, 720);

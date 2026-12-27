@@ -1,3 +1,4 @@
+import { roadSurfaceScan } from './villaRoadSurfaceScan';
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { furnishVilla } from '../src/villaFurnishings';
@@ -177,27 +178,30 @@ describe('Support geometry and camera',()=>{
     furnishVilla(world);world.updateMatrixWorld(true);
     const objects:THREE.Mesh[]=[];
     world.traverseVisible(m=>{if(m instanceof THREE.Mesh)objects.push(m);});
-    const ray=new THREE.Raycaster();
-    for(const s of DECOR_SUPPORTS){
-      const wall=s.mount==='wall',up=wall?new THREE.Vector3(0,0,Math.cos(s.yaw)):new THREE.Vector3(0,1,0);
-      const pose=decorView(s,1280,800),eye=new THREE.Vector3(pose.x,pose.y+pose.eyeHeight!,pose.z);
-      for(const u of [-.49,0,.49])for(const v of [-.49,0,.49]){
-        const p=decorWorldPoint(s,s.width*u,s.span*v),a=new THREE.Vector3(p.x,p.y,p.z),description=s.id+' '+u+' '+v;
-        ray.far=s.clearance+.045;ray.set(a.clone().addScaledVector(up,s.clearance),up.clone().negate());
-        const hit=ray.intersectObjects(objects,false)[0];
-        if(wall){
-          const behind=VILLA_WALL_COLLIDERS.some(b=>a.x>=b.minX&&a.x<=b.maxX&&a.y>=b.minY&&a.y<=b.maxY&&
-            Math.abs(a.z-(up.z>0?b.maxZ:b.minZ))<.02);
-          expect(behind,description).toBe(true);
-          if(hit)expect(hit.distance,description).toBeGreaterThan(s.clearance-.002);
-        }else{
-          expect(hit,description).toBeDefined();
-          expect(Math.abs(hit.distance-s.clearance),description).toBeLessThan(.001);
+    // Furniture is batched by material across many rooms. Use the same
+    // triangle bounds as the road sight tests on these static world matrices.
+    const scan=roadSurfaceScan(objects);
+    try {
+      for(const s of DECOR_SUPPORTS){
+        const wall=s.mount==='wall',up=wall?new THREE.Vector3(0,0,Math.cos(s.yaw)):new THREE.Vector3(0,1,0);
+        const pose=decorView(s,1280,800),eye=new THREE.Vector3(pose.x,pose.y+pose.eyeHeight!,pose.z);
+        for(const u of [-.49,0,.49])for(const v of [-.49,0,.49]){
+          const p=decorWorldPoint(s,s.width*u,s.span*v),a=new THREE.Vector3(p.x,p.y,p.z),description=s.id+' '+u+' '+v;
+          const hit=scan.cast(a.clone().addScaledVector(up,s.clearance),up.clone().negate(),s.clearance+.045,0)[0];
+          if(wall){
+            const behind=VILLA_WALL_COLLIDERS.some(b=>a.x>=b.minX&&a.x<=b.maxX&&a.y>=b.minY&&a.y<=b.maxY&&
+              Math.abs(a.z-(up.z>0?b.maxZ:b.minZ))<.02);
+            expect(behind,description).toBe(true);
+            if(hit)expect(hit.distance,description).toBeGreaterThan(s.clearance-.002);
+          }else{
+            expect(hit,description).toBeDefined();
+            expect(Math.abs(hit.distance-s.clearance),description).toBeLessThan(.001);
+          }
+          const q=a.clone().addScaledVector(up,.014).sub(eye);
+          const far=q.length()-.015;
+          expect(scan.cast(eye,q.normalize(),far,0).length,description).toBe(0);
         }
-        const q=a.clone().addScaledVector(up,.014).sub(eye);
-        ray.far=q.length()-.015;ray.set(eye,q.normalize());
-        expect(ray.intersectObjects(objects,false).length,description).toBe(0);
       }
-    }
+    } finally { scan.dispose(); }
   },30000);
 });

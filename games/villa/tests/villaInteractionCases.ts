@@ -71,8 +71,31 @@ export async function dispose(page: Page) {
   await expect(page.locator('[data-villa-use]')).toHaveCount(0);
 }
 
-export function registerVillaInteractionTests() {
-  villaCore('real phone shell uses a native, single-fire interaction control', async ({ page }) => {
+// Poll the live DOM without waiting for another expensive software-WebGL
+// animation frame. The browser must hit the visible, enabled native button
+// on each tap. These are real touchscreen events, never DOM click() calls.
+async function tapUse(page: Page, phase: 'ready' | 'fed') {
+  const handle = await page.waitForFunction(phase => {
+    const canvas = document.getElementById('gameCanvas')!;
+    const button = document.querySelector<HTMLButtonElement>('button[data-villa-use]');
+    if (!button || button.matches(':disabled') || canvas.dataset.villaTarget !== 'pet-dog') return false;
+    const dog = JSON.parse(canvas.dataset.villaPets!).find((p: any) => p.id === 'dog');
+    if (dog?.feedCount !== (phase === 'fed' ? 1 : 0)) return false;
+    const rect = button.getBoundingClientRect();
+    if (!(rect.width > 0 && rect.height > 0) || getComputedStyle(button).visibility !== 'visible') return false;
+    const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
+    if (!button.contains(document.elementFromPoint(x, y))) return false;
+    return { x, y };
+  }, phase, { polling: 50, timeout: 30_000 });
+  const point = await handle.jsonValue();
+  await handle.dispose();
+  if (!point) throw Error('Villa use button is not reachable');
+  await page.touchscreen.tap(point.x, point.y);
+}
+
+export function registerVillaInteractionTests(extra?: { title: string; check: (page: Page) => Promise<void> }) {
+  const title = 'real phone shell uses a native, single-fire interaction control';
+  villaCore(extra ? title + ' · ' + extra.title : title, async ({ page }) => {
     test.setTimeout(180_000); const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
     await awakeVisit(page);
     // The software renderer can spend more time dispatching a touch than
@@ -89,8 +112,12 @@ export function registerVillaInteractionTests() {
       // cannot extend the frame deadline.
       await waitForReady(VILLA_COLD_BOOT_MS); mark('usable frame delivered within deadline');
       frame = performance.now();
-      await expect(page.locator('#gameCanvas')).toHaveAttribute('data-villa-renderer', 'webgl', { timeout: 90_000 });
-      await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
+      // Re-read the live shell separately from the first-frame witness.
+      const current = await page.evaluate(() => {
+        const data = document.getElementById('gameCanvas')!.dataset;
+        return { renderer: data.villaRenderer, running: data.gameRunning };
+      });
+      expect(current).toEqual({ renderer: 'webgl', running: 'true' });
       mark('running observed');
     });
     // An unregistered family can pass FontFaceSet.check via system fallback.
@@ -106,14 +133,15 @@ export function registerVillaInteractionTests() {
     expect(loaded, JSON.stringify(type)).toEqual(expect.arrayContaining(['Villa Display', 'Villa Song', 'Villa Sans', 'Villa Hei', 'Villa Mono']));
     expect(type.body).toMatch(/Villa Sans.*Villa Hei/);
     expect(type.title).toMatch(/Villa Display.*Villa Song/);
-    await page.waitForFunction(() => document.getElementById('gameCanvas')?.dataset.villaTarget === 'pet-dog');
     const ready = performance.now();
-    const button = page.locator('button[data-villa-use]'); await expect(button).toBeVisible(); await button.tap();
-    await page.waitForFunction(() => JSON.parse(document.getElementById('gameCanvas')!.dataset.villaPets!).find((p: any) => p.id === 'dog').feedCount === 1);
-    await button.tap();
-    await page.waitForFunction(() => /吃饱|full/.test(document.getElementById('gameCanvas')!.dataset.villaUseFeedback!));
-    expect(await page.locator('#gameCanvas').evaluate(c => JSON.parse(c.dataset.villaPets!).find((p: any) => p.id === 'dog').feedCount)).toBe(1);
+    await tapUse(page, 'ready');
+    await tapUse(page, 'fed');
+    await page.waitForFunction(() => /吃饱|full/.test(document.getElementById('gameCanvas')!.dataset.villaUseFeedback!),
+      undefined, { polling: 50, timeout: 30_000 });
+    expect(await page.evaluate(() => JSON.parse(document.getElementById('gameCanvas')!.dataset.villaPets!).find((p: any) => p.id === 'dog').feedCount)).toBe(1);
     const fed = performance.now();
+    if (extra) await test.step(extra.title, () => extra.check(page));
+    const leaving = performance.now();
     await installVillaSwitchTarget(page);
     await page.locator('#helpBtn').tap();
     await leaveVillaForPortal(page, () => page.locator('#siteBrand').tap());
@@ -122,7 +150,7 @@ export function registerVillaInteractionTests() {
     await expect(page.locator('[data-villa-use]')).toHaveCount(0); expect(errors).toEqual([]);
     console.log('Villa phone timings (ms)', page.context().browser()?.browserType().name(), {
       firstFrame:Math.round(frame-start), controls:Math.round(ready-frame),
-      twoTaps:Math.round(fed-ready), returnToPortal:Math.round(performance.now()-fed),
+      twoTaps:Math.round(fed-ready), multiTouch:Math.round(leaving-fed), returnToPortal:Math.round(performance.now()-leaving),
     });
   });
 }
