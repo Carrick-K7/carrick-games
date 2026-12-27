@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import { Kit, fineFoliage, shapes } from '../src/kit.ts'
+import { landscape } from '../src/landscape.ts'
+import { sample } from '../src/city.ts'
+import { building } from '../src/architecture.ts'
+
+const k = new Kit(null, false, true)
+landscape(k, true)
+for (const lot of sample()) building(k, lot)
+k.flush()
+
+// Compare every pass with a full, uncached evaluation. The mirror uses
+// the actual viewer's position but suppresses nearby detail.
+function verify(eye, dist) {
+  k.detail(eye, dist)
+  let before = 0, after = 0
+  for (const b of k.buckets.values()) {
+    const m = b.mesh
+    if (!m || !b.mat.length) continue
+    const s = m.boundingSphere
+    const d = eye.distanceTo(s.center) - s.radius
+    const near = dist > 0 && d < dist * (fineFoliage.has(b.kind) ? .42 : .61)
+    const count = b.levels ? b.levels[d > 480 ? 0 : d > 225 ? 1 : d > 109 ? 2 : 3] : b.mat.length / 16
+    assert.equal(m.visible, (!b.near || near) && count > 0)
+    if (!m.visible) continue
+    assert.equal(m.count, count)
+    const base = b.skyline && (d > 178 || !dist) ? b.skyline
+      : b.reduced && d > Math.max(49, dist * .49) ? b.reduced : b.full
+    const expected = d > 480 && b.overview ? b.overview : base
+    assert(m.geometry === expected)
+    assert(m.geometry.attributes.fx === b.full.attributes.fx)
+    assert(m.geometry.attributes.tint === b.full.attributes.tint)
+    const cost = g => (g.index?.count ?? g.attributes.position.count) * count / 3
+    before += cost(base)
+    after += cost(m.geometry)
+  }
+  return { before, after }
+}
+const map = new T.Vector3(87, 1148, -82)
+const cost = verify(map, 150)
+assert(cost.after < cost.before * .79)
+assert(shapes.outcrop.index.count / 3 === 24)
+assert(k.mapAltitude < map.y)
+let scans = 0
+const values = k.buckets.values.bind(k.buckets)
+k.buckets.values = () => { scans++; return values() }
+k.detail(map, 0)
+k.detail(map.clone().addScalar(11), 43)
+assert.equal(scans, 0)
+delete k.buckets.values
+for (const height of [1148, 720, 480, 232, 179, 89, 1.25, 122, 520, 913, 1148]) {
+  const eye = new T.Vector3(43.5, height, 29)
+  for (const quality of [150, 0, 150, 87, 0, 43])
+    verify(eye, quality)
+}
+k.reset()
+k.at(87, 1148, -82).add('boulder', 0, 0, 0, 1, 1, 1, 0xb3aa97, 60)
+k.flush()
+verify(map, 150)
+assert(k.mapAltitude > map.y)
+console.log('PASS overview, mirror, descent, all quality levels, rebuild and map triangle budget', cost)
