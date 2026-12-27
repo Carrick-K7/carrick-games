@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {AudioEngine} from '../dist/sound.js?v=2.22.1'
-import {fieldCues} from '../dist/field-cues.js?v=2.22.1'
+import {AudioEngine} from '../dist/sound.js?v=2.22.2'
+import {fieldCues} from '../dist/field-cues.js?v=2.22.2'
 
 const combat=readFileSync(new URL('../dist/art/field-fx.mp3',import.meta.url))
 const full=readFileSync(new URL('../dist/art/field-bank.mp3',import.meta.url))
@@ -60,6 +60,23 @@ try{
  assert.equal(transient.buffer,small)
  for(const name of results)audio.voice(name,1)
  assert.deepEqual(plays,Object.values(fieldCues).flat())
+
+ // WebKit's untrimmed MP3 frames include 1,105 leading source samples.
+ // Verify real source.start offsets and lengths on a live switch, including
+ // the last combat sound and rejection of cues exclusive to the full bank.
+ for(const [seconds,partial,delay] of [[48.31195,true,1105/16000],[60.44399,false,1105/32000],
+                                        [48.23218,true,0],[60.40018,false,0]]){
+  audio.setBank({duration:seconds},partial)
+  plays.length=0
+  for(const k of Object.keys(fieldCues))audio.voice(k,1)
+  const entries=Object.values(fieldCues).flat()
+  assert.deepEqual(plays,entries.slice(0,partial?-results.length:undefined).map(([at,d])=>[at+delay,d]))
+ }
+ const stereo=new AudioEngine({volume:60})
+ stereo.setBank({duration:129.120})
+ assert.equal(stereo.cueDelay,1105/48000)
+ stereo.setBank({duration:129.095})
+ assert.equal(stereo.cueDelay,0)
 
  // A full decode can win the race when the starter is queued or corrupt.
  const late=Promise.withResolvers()

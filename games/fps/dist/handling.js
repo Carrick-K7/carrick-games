@@ -1,8 +1,8 @@
-import {plinth,radiusOf} from './tanks.js?v=2.22.1'
+import {plinth,radiusOf} from './tanks.js?v=2.22.2'
 // Animation, inventory and sound share one clock in live play, recordings and the armory.
-import {kits,around,clamp,impactSurface,trace} from './world.js?v=2.22.1'
-import {deckAt} from './layout.js?v=2.22.1'
-import {coast} from './harbour.js?v=2.22.1'
+import {kits,around,clamp,impactSurface,trace} from './world.js?v=2.22.2'
+import {deckAt} from './layout.js?v=2.22.2'
+import {coast} from './harbour.js?v=2.22.2'
 // Five seconds from pin pull, including the hold and the forward swing.
 export const cast={duration:1.05,pin:.30,release:.5,fuse:5}
 export const seatAt=.707

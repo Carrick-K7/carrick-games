@@ -1,15 +1,15 @@
-import {inspectDuration} from './inspection.js?v=2.22.1'
-import {tricks} from './tricks.js?v=2.22.1'
-import {knifeTime} from './loadout.js?v=2.22.1'
-import {footstepAudibility} from './footsteps.js?v=2.22.1'
-import {loadBank} from './preparation.js?v=2.22.1'
-import {overhang} from './elevation.js?v=2.22.1'
-import {Score,scoreScene} from './score.js?v=2.22.1'
-import {roomAt,deckAt,halls} from './layout.js?v=2.22.1'
-import {rand,dist,clamp,kits,trace,cycleCues} from './world.js?v=2.22.1'
-import {loadPlan} from './handling.js?v=2.22.1'
-import {cues} from './cues.js?v=2.22.1'
-import {fieldCues} from './field-cues.js?v=2.22.1'
+import {inspectDuration} from './inspection.js?v=2.22.2'
+import {tricks} from './tricks.js?v=2.22.2'
+import {knifeTime} from './loadout.js?v=2.22.2'
+import {footstepAudibility} from './footsteps.js?v=2.22.2'
+import {loadBank} from './preparation.js?v=2.22.2'
+import {overhang} from './elevation.js?v=2.22.2'
+import {Score,scoreScene} from './score.js?v=2.22.2'
+import {roomAt,deckAt,halls} from './layout.js?v=2.22.2'
+import {rand,dist,clamp,kits,trace,cycleCues} from './world.js?v=2.22.2'
+import {loadPlan} from './handling.js?v=2.22.2'
+import {cues} from './cues.js?v=2.22.2'
+import {fieldCues} from './field-cues.js?v=2.22.2'
 
 // Original layered effects from the existing stereo/compact banks. Reuse
 // each weapon's body and reflection in the world, keep accents local.
@@ -49,6 +49,7 @@ export class AudioEngine{
  constructor(cfg,compact=false,opening=false){
   this.opening=compact&&opening
   this.compact=compact
+  this.cueDelay=0
   this.cfg=cfg;this.history=new Map();this.active=new Set();this.generation=0
   this.room=-2;this.strideTime=this.chipTime=this.pulseTime=this.passTime=-1;this.walk=0;this.last=-1;this.nextRotor=0;this.fieldTime=-1;this.nearTime=-1
   this.selfTime=-1;this.previousTail=null;this.side=1;this.lastId=-1;this.previousSelf=null
@@ -60,6 +61,18 @@ export class AudioEngine{
   // Don't queue the effects bank ahead of the first frame or a music cue.
   return this.bytes??=loadBank(file,'low').catch(()=>{this.bytes=null;return null})
  }
+ // Some decoders return complete MP3 frames, including the 1,105 samples
+ // of priming. Others trim both ends. Match the padded duration of the
+ // source file, independent of the browser and the output sample rate.
+ setBank(bank,partial=false){
+  this.bank=bank;this.partial=partial
+  const rate=partial?16000:this.compact?32000:48000
+  const frame=(partial?576:1152)/rate,delay=1105/rate
+  const [start,length]=fieldCues[partial?'bladeImpact':'roundDown'][0]
+  const duration=this.compact?start+length:cues.seconds
+  const padded=Math.ceil((duration+delay)/frame)*frame
+  this.cueDelay=Math.abs(bank.duration-padded)<.001?delay:0
+ }
  // A weak link can spend most of the launch transferring the effects bank.
  // Use the shorter, lower-rate copy for combat and fetch result cues after
  // the first draw. Nodes already playing keep their original AudioBuffer.
@@ -67,7 +80,7 @@ export class AudioEngine{
   if(!this.opening)return this.effects()
   if(!this.ctx||this.bank||this.ready||this.cfg.mute||!this.cfg.volume)return
   return this.early??=loadBank('field-fx.mp3','high').then(bytes=>this.ctx.decodeAudioData(bytes)).then(bank=>{
-   if(!this.bank){this.bank=bank;this.partial=true}
+   if(!this.bank)this.setBank(bank,true)
   }).catch(()=>this.effects())
  }
  effects(){
@@ -77,7 +90,7 @@ export class AudioEngine{
    if(!bytes){this.compact=true;await new Promise(done=>setTimeout(done,750));bytes=await this.preload()}
    return bytes?this.ctx.decodeAudioData(bytes):null
   }).then(bank=>{
-   if(bank){this.bank=bank;this.partial=false}
+   if(bank)this.setBank(bank)
    return bank
   }).catch(()=>null).finally(()=>{if(!this.bank||this.partial)this.ready=null})
  }
@@ -87,7 +100,7 @@ export class AudioEngine{
   if(!Factory)return
   try{
    const c=this.ctx=context||new Factory({latencyHint:'interactive'})
-   this.bank=bank
+   if(bank)this.setBank(bank)
    if(this.suspended)this.unlock=c.resume().catch(()=>{})
    this.out=c.createGain()
    const limiter=c.createDynamicsCompressor()
@@ -181,7 +194,7 @@ export class AudioEngine{
   let i=Math.floor(Math.random()*regions.length)
   if(i===this.history.get(key)&&regions.length>1)i=(i+1+Math.floor(Math.random()*(regions.length-1)))%regions.length
   this.history.set(key,i)
-  const [offset,length]=regions[i]
+  const [start,length]=regions[i],offset=start+this.cueDelay
   if(this.partial&&offset+length>this.bank.duration+.005)return
   const src=c.createBufferSource(),g=c.createGain()
   src.buffer=this.bank;src.playbackRate.value=rate;g.gain.value=volume
