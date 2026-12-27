@@ -100,7 +100,7 @@ villaRegression('villa garden: walk to the real kitchen sink and toggle an anima
   } finally { await dispose(page); }
 });
 
-villaRegression('villa garden: authored plants, open aisles and six independently feedable pets, including visiting cats/dogs and both rabbits', async ({ page }) => {
+villaRegression('villa garden: authored plants, open aisles and seven independently feedable pets, including visiting cats/dogs and both rabbits', async ({ page }) => {
   test.setTimeout(120_000); const errors: string[] = []; page.on('pageerror', e => errors.push(e.message)); await mount(page);
   try {
     const result = await page.evaluate(petIds => {
@@ -131,7 +131,7 @@ villaRegression('villa garden: authored plants, open aisles and six independentl
     }, VILLA_PET_IDS);
     expect(new Set(result.species['fruit-tree'])).toEqual(new Set(['cherry', 'orange', 'mango', 'apple', 'pear', 'lemon']));
     expect(result.species['fruit-tree']).toHaveLength(VILLA_GARDEN_TREES.length); expect(result.species['flower-planter']).toHaveLength(6); expect(result.species['vegetable-bed']).toHaveLength(4);
-    expect(result.fed).toHaveLength(6); expect(result.fed).toEqual(VILLA_PET_IDS); expect(result.visibleFood).toEqual(result.fed);
+    expect(result.fed).toHaveLength(7); expect(result.fed).toEqual(VILLA_PET_IDS); expect(result.visibleFood).toEqual(result.fed);
     expect(result.rabbits).toEqual([{ id: 'rabbit', sex: 'male' }, { id: 'rabbit-female', sex: 'female' }]);
     for (const label of result.labels) expect(label.prompt.toLowerCase()).toContain(VILLA_PET_LABELS[label.id as keyof typeof VILLA_PET_LABELS].en.toLowerCase());
     for (const key of ['roamed', 'quiet', 'finite', 'synced', 'reset', 'potsSolid'] as const) expect(result[key], key).toBe(true);

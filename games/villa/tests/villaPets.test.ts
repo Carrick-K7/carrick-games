@@ -46,15 +46,25 @@ function follow(state: VillaPetsState, p: VillaPet, dt = 1 / 30): void {
 }
 
 describe('peaceful villa lawn pets', () => {
-  it('starts six independently identified pets, preserving five IDs and adding a female rabbit', () => {
+  it('directs a deliberate downward look past a closer sibling while respecting a blocked sightline',()=>{
+    const s=createVillaPets(),visitor={x:0,y:0,z:0};
+    Object.assign(s.pets[0],{x:0,z:-1.2});
+    Object.assign(s.pets[6],{x:-.55,z:.17});
+    const look={yaw:0,pitch:Math.atan2(.39-1.65,1.2)};
+    expect(nearestVillaPet(s,visitor)?.id).toBe('dog-teddy');
+    expect(nearestVillaPet(s,visitor,[],look)?.id).toBe('dog');
+    expect(nearestVillaPet(s,visitor,[box(-.4,.4,-.53,-.47,2)],look)?.id).toBe('dog-teddy');
+  });
+
+  it('keeps six stable identities and adds a second dog with its own life', () => {
     const a = createVillaPets(), b = createVillaPets();
-    expect(a.pets.map(p => p.kind)).toEqual(['dog', 'cat', 'parrot', 'rabbit', 'parrot', 'rabbit']);
-    expect(a.pets.map(p => p.id)).toEqual(['dog', 'cat', 'parrot', 'rabbit', 'parrot-blue', 'rabbit-female']);
-    expect(new Set(a.pets.map(p => p.seed)).size).toBe(6);
+    expect(a.pets.map(p => p.kind)).toEqual(['dog', 'cat', 'parrot', 'rabbit', 'parrot', 'rabbit', 'dog']);
+    expect(a.pets.map(p => p.id)).toEqual(['dog', 'cat', 'parrot', 'rabbit', 'parrot-blue', 'rabbit-female', 'dog-teddy']);
+    expect(new Set(a.pets.map(p => p.seed)).size).toBe(7);
     expect(a.pets[3].sex).toBe('male'); expect(a.pets[5].sex).toBe('female');
     expect(villaPetLabel(a.pets[3]).en).toBe('Male rabbit'); expect(villaPetLabel(a.pets[5]).en).toBe('Female rabbit');
     expect(a).toEqual(b); expect(a.pets[0]).not.toBe(b.pets[0]);
-    expect(new Set(a.pets.map(p => `${p.x}/${p.z}`)).size).toBe(6);
+    expect(new Set(a.pets.map(p => `${p.x}/${p.z}`)).size).toBe(7);
     expect(a.pets.every(p => !p.fed && p.feedCount === 0 && p.cooldown === 0)).toBe(true);
     safe(a);
     a.pets[0].fed = true; expect(createVillaPets()).toEqual(b);
@@ -202,7 +212,7 @@ describe('peaceful villa lawn pets', () => {
       });
       if (frame % 8 === 0) safe(state, colliders);
     }
-    expect([...visits].sort()).toEqual(['cat', 'dog']); expect([...returns].sort()).toEqual(['cat', 'dog']);
+    expect([...visits].sort()).toEqual(['cat', 'dog', 'dog-teddy']); expect([...returns].sort()).toEqual(['cat', 'dog', 'dog-teddy']);
     scene.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.dispose(); } });
   }, LONG_SIMULATION_TIMEOUT);
 
@@ -231,7 +241,7 @@ describe('peaceful villa lawn pets', () => {
     expect(a).not.toBe(b); expect(a.visible && b.visible).toBe(true); expect(a.position.equals(b.position)).toBe(false);
     const anchor = b.position.clone(); first.mode = 'idle'; model.update(2, state);
     expect(a.visible).toBe(false); expect(b.visible).toBe(true); expect(b.position.equals(anchor)).toBe(true);
-    expect(model.drivingColliders).toHaveLength(6);
+    expect(model.drivingColliders).toHaveLength(7);
   });
 
   it('requires ground proximity and line of sight, not upstairs or through walls', () => {
@@ -306,7 +316,7 @@ describe('continuous rain shelter in the actual furnished estate', () => {
       for (const other of state.pets) if (other !== p) expect(Math.hypot(p.x - other.x, p.z - other.z)).toBeGreaterThanOrEqual(0.85 - 1e-8);
     });
   };
-  it('shelters all six at distinct dry destinations, folds birds before the doorway, then continuously returns to lawn', () => {
+  it('shelters all seven at distinct dry destinations, folds birds before the doorway, then continuously returns to lawn', () => {
     const state = createVillaPets();
     for (const bird of state.pets.filter(p => p.kind === 'parrot')) { bird.y = 0.65; bird.flightHeight = 0.65; bird.wingFold = 1; }
     const landedAtDoor = new Set<string>(); let reached = false;
@@ -343,7 +353,7 @@ describe('continuous rain shelter in the actual furnished estate', () => {
     expect(cat.feedCount).toBe(1); expect(cat.shelterPhase).toBe('resting'); expect(cat.sheltered).toBe(true);
     expect(Math.hypot(cat.x - VILLA_PET_SHELTERS.cat.x, cat.z - VILLA_PET_SHELTERS.cat.z)).toBeLessThan(0.25);
     const returned = new Set<string>();
-    for (let frame = 0; frame < 2400 && returned.size < 6; frame++) {
+    for (let frame = 0; frame < 2400 && returned.size < 7; frame++) {
       const before = state.pets.map(p => ({ x: p.x, z: p.z }));
       advanceVillaPets(state, 0.25, colliders, undefined, { raining: false }); assertSafe(state, before);
       state.pets.forEach(p => { if (p.shelterPhase === 'none' && p.visit === 'lawn' && !p.sheltered) returned.add(p.id); });
@@ -420,10 +430,10 @@ describe('scene-owned villa pet geometry without WebGL', () => {
         o.geometry.computeBoundingBox(); expect(o.geometry.boundingBox!.isEmpty()).toBe(false);
       }
     });
-    expect(meshes).toBeLessThanOrEqual(46); expect(lights).toBe(0);
+    expect(meshes).toBeLessThanOrEqual(53); expect(lights).toBe(0);
     let visibleMeshes = 0;
     scene.traverseVisible(o => { if (o instanceof THREE.Mesh) visibleMeshes++; });
-    expect(visibleMeshes).toBe(40); // Six independent food batches are hidden until eating.
+    expect(visibleMeshes).toBe(46); // Seven independent food batches are hidden until eating.
     for (const kind of VILLA_PET_KINDS) {
       const root = scene.getObjectByName(`villa-pet-${kind}`)!;
       expect(root.userData).toMatchObject({ petKind: kind, peaceful: true, food: VILLA_PET_FOOD[kind] });
@@ -590,7 +600,7 @@ describe('scene-owned villa pet geometry without WebGL', () => {
     }
   });
 
-  it('updates six plain driving boxes in place, animates parts and keeps all resources traversable', () => {
+  it('updates seven plain driving boxes in place, animates parts and keeps all resources traversable', () => {
     const scene = new THREE.Scene(), model = createVillaPetModel(scene), state = createVillaPets();
     const array = model.drivingColliders, refs = [...array];
     const tail = scene.getObjectByName('dog/tail')!;
@@ -607,7 +617,7 @@ describe('scene-owned villa pet geometry without WebGL', () => {
     });
     const geometries = new Set<THREE.BufferGeometry>(), materials = new Set<THREE.Material>();
     scene.traverse(o => { if (o instanceof THREE.Mesh) { geometries.add(o.geometry); for (const m of Array.isArray(o.material) ? o.material : [o.material]) materials.add(m); } });
-    expect(geometries.size).toBe(46); expect(materials.size).toBe(2);
+    expect(geometries.size).toBe(53); expect(materials.size).toBe(2);
     geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose()); scene.clear();
     expect(scene.children).toHaveLength(0);
   });

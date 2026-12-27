@@ -114,7 +114,10 @@ void main(){
  vec3 a=C, em=vec3(0.),spec=vec3(0.);
  float amb=1.,soft=0.;
  bool curtain=sty==1.||sty==13.;
- if((curtain||sty==2.) && abs(F.y)<.7){
+ // Homes reserve the street-facing ground floor for a real entrance and
+ // separate panes. The upper and rear windows still share the wall mesh.
+ bool homeWall=sty==54., casement=sty==55.;
+ if((curtain||sty==2.||homeWall||casement) && abs(F.y)<.7){
    bool side=abs(F.x)>.7;
    vec2 st=sty==13.?U:vec2(side?Q.z:Q.x,Q.y)+.5;
    vec2 g=st*V.yz;
@@ -125,12 +128,38 @@ void main(){
    vec2 win=curtain?vec2(.925,.83):vec2(.695,.64);
    vec2 pane=1.-smoothstep(win-df,win+df,f);
    float panel=mix(pane.x*pane.y,win.x*win.y,smoothstep(.22,.75,max(df.x,df.y)));
+   if(homeWall&&F.z>.7&&tile.y<.5){
+     panel=0.;
+     if(V.y<3.5&&lit>.0){
+       // The lamp sits on the narrow pier between the door and the sash.
+       vec2 offset=vec2(Q.x*V.y,g.y-(V.y==3.?.57:.61));
+       em+=lit*vec3(.38,.225,.076)*exp(-dot(offset*vec2(24.,37.),offset));
+     }
+   }
+   if(casement)panel=1.;
    vec3 glass=curtain?a:vec3(.225,.355,.443);
    vec3 ref=reflect(-eye,n);
    float stripe=.059*sin(floor(g.x)*2.9+V.w)+.15*st.y + .045*step(.0,ref.x);
    glass=glass*(.8+r*.16)+stripe;
    spec=vec3(.17,.215,.24)*panel*clamp(.5+ref.y*.7+dot(ref,sun)*.44,0.,1.)*day;
    if(curtain)a=mix(a*.69,glass,panel);else a=mix(a,glass,panel);
+   // Within the window, let the curtains recede behind the glass as the
+   // viewer walks past. Fade out the folds before they become subpixel.
+   float drape=0.;
+   if((homeWall||casement)&&panel>.0){
+     vec2 uv=(fract(g)-.5)/(casement?vec2(1.):win)+.5;
+     float detail=1.-smoothstep(.018,.125,df.x);
+     float dx=uv.x+.064*dot(eye,vec3(n.z,0.,-n.x));
+     float edge=min(dx,1.-dx);
+     float arc=uv.y-.29;
+     float draw=.081+.158*r+.16*arc*arc;
+     float fold=cos((edge-.45*draw)*110.);
+     drape=detail*(1.-smoothstep(draw-.008,draw+.008,edge));
+     vec3 linen=vec3(.808,.775,.718)*(.84+.12*fold+.075*uv.y);
+     vec3 roomGlass=mix(vec3(.157,.263,.30),vec3(.38,.56,.62),uv.y);
+     roomGlass+=.032*step(.45,ref.y);
+     a=mix(a,mix(roomGlass,linen,.81*drape),panel*detail*day);
+   }
    // Each office suite shares its light and closing time. At a distance the
    // transoms and the indirect ceiling glow merge into a continuous ribbon.
    if(lit>.001){
@@ -173,7 +202,7 @@ void main(){
        float on=smoothstep(.45,.65,.28*level+.46*room+.26*r-.239*closeTime);
        float wall=(.35+.48*exp(-4.1*abs(uv.y-.58)))*(.48+.52*smoothstep(.11,.37,uv.x+.105*r));
        float mullion=smoothstep(.0,.038+aa.x*.24,abs(uv.x-.53));
-       nightGlow=vec3(1.,.765,.529)*panel*mix(wall*(.5+.5*mullion),.49,farView)*(.061+.94*on);
+       nightGlow=vec3(1.,.765,.529)*panel*mix(wall*(.5+.5*mullion),.49,farView)*(.061+.94*on)*(1.-.43*drape);
      }
      a=mix(a,curtain?paneTint*mix(.67,1.,panel):mix(a,paneTint,panel),ambientNight);
      em+=nightGlow*lit;
@@ -228,13 +257,18 @@ void main(){
      a=mix(a,clamp(a,vec3(.21,.125,.112),vec3(1.,.858,.81)),.792);
    }
    soft=.35;
+ }else if(sty==56.){
+   // Painted timber, with the grain running along the door stiles.
+   a*=counterMaple(vec3(Q.y*.61,0.,Q.x),1.,.206);
  }else if(sty==53.){
    a*=counterMaple(Q,n.y,V.y);
  }else if(sty==23.){
    float bark=noise(vec2((Q.x+.62*Q.z)*.118,Q.y*.015));
    a*=.816+.279*bark+.109*noise(P.zy*.15);
  }else if(sty==5.){
-   float m=texture2D(signs,vec2(U.x,1.-(V.y+1.-U.y)/V.z)).a;
+   // A single letter needs less atlas width than a full street sign.
+   float u=V.w>0.?.5+(U.x-.5)*V.w:U.x;
+   float m=texture2D(signs,vec2(u,1.-(V.y+1.-U.y)/V.z)).a;
    a=mix(a,vec3(1.,.99,.9),m);em=a*lit*(.72+.4*m);
  }else if(sty==21.){
     em+=a*lit*.31;

@@ -69,7 +69,7 @@ async function keyboardSettings(page: Page) {
 // time and meals. Do not write a pet position, feeding count, dish, light or clock state.
 test.describe('Kathmandu household',()=>{
   test.use({timezoneId:'Asia/Kathmandu'});
-  villaRegression('local night opens with six resting pets · Villa1.1 terminal: keyboard range · one-key parking',async({page})=>{
+  villaRegression('local night opens with seven resting pets · Villa1.1 terminal: keyboard range · one-key parking',async({page})=>{
     test.setTimeout(600_000);
     try {
       const cold = await test.step('the feeder dispenses once on a real minute and never on resume or an edit', async () => {
@@ -79,7 +79,7 @@ test.describe('Kathmandu household',()=>{
           return initialParking(page);
         }, { timeout: 120_000 });
         const c=canvas(page), get=async(key:string)=>JSON.parse((await c.getAttribute('data-villa-'+key))!);
-        expect(await get('clock')).toMatchObject({mode:'real',minute:155});expect((await get('pets')).filter((p:any)=>p.routine==='asleep')).toHaveLength(6);
+        expect(await get('clock')).toMatchObject({mode:'real',minute:155});expect((await get('pets')).filter((p:any)=>p.routine==='asleep')).toHaveLength(7);
         expect(await c.getAttribute('data-villa-time')).toBe('night');expect(await get('atmosphere')).toMatchObject({darkness:1});
         await page.keyboard.press('p');await page.locator('[data-villa-terminal-tab="weather"]').click();await expect(page.locator('[data-villa-clock-mode="real"]')).toHaveAttribute('aria-pressed','true');
         const oldPositions=(await get('pets')).map((p:any)=>[p.id,p.x,p.y,p.z]);await page.locator('[data-villa-time="evening"]').click();
@@ -88,8 +88,9 @@ test.describe('Kathmandu household',()=>{
         await page.locator('[data-villa-clock-mode="real"]').click();expect(await get('clock')).toMatchObject({mode:'real',minute:155});
         await page.clock.setFixedTime('2026-06-18T01:44:58Z');await tick(page,1);expect(await get('clock')).toMatchObject({minute:449});
         let food=await get('feeders');expect(food.last).toBeNull();expect(food.stocks.dog).toBe(food.capacity);
-        await page.clock.setFixedTime('2026-06-18T01:45:00Z');await tick(page,1);food=await get('feeders');expect(food.last).toMatchObject({kind:'dog',minute:450,portions:1});expect(food.bowls.dog).toBe(true);expect(food.stocks.dog).toBe(food.capacity-1);
-        await page.locator('[data-villa-terminal-tab="pets"]').click();await tick(page,0,true);await expect(page.locator('[data-villa-last-meal]')).toContainText('07:30');await expect(page.locator('[data-villa-pet-status]')).toHaveCount(6);
+        await page.clock.setFixedTime('2026-06-18T01:45:00Z');await tick(page,1);food=await get('feeders');expect(food.last).toMatchObject({kind:'dog',minute:450,portions:2});
+        for(const id of ['dog','dog-teddy']){expect(food.bowls[id]).toBe(true);expect(food.stocks[id]).toBe(food.capacity-1);}
+        await page.locator('[data-villa-terminal-tab="pets"]').click();await tick(page,0,true);await expect(page.locator('[data-villa-last-meal]')).toContainText('07:30');await expect(page.locator('[data-villa-pet-status]')).toHaveCount(7);
         await page.locator('details.vt-care-fold summary').click();await page.locator('[data-villa-meal-time="1"]').fill('07:31');await page.locator('[data-villa-save-meal="1"]').click();
         await page.clock.setFixedTime('2026-06-18T01:45:59Z');await tick(page,1);await page.clock.setFixedTime('2026-06-18T01:46:00Z');await tick(page,1);
         expect((await get('feeders')).schedule[1].minute).toBe(451);expect((await get('feeders')).stocks.dog).toBe(food.capacity-1);

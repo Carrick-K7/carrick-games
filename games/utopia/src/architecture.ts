@@ -1,6 +1,8 @@
 import { districtModel } from './districtModels.ts'
 import { themes, isSite } from './quarters.ts'
 import { valleyName, inValley } from './valley.ts'
+import { villaFront } from './houseFront.ts'
+import { villaEaves } from './eaves.ts'
 import { terraces, courtyard, fence } from './terraces.ts'
 import { lotAngle } from './curves.ts'
 import { shops } from './shops.ts'
@@ -133,14 +135,13 @@ function low(k: Kit, l: Lot, r: R) {
     const finish = inValley(l) ? themes[valleyName(l)] : null
     const tile =
       finish && l.id % 4 !== 0 ? finish.roof : pick([0xd06242, 0xa9543d, 0x637482, 0xbb643a, 0x42767d], r)
-    k.box(0, 2.04, -0.45, w, 3.82, d, finish && l.id % 4 ? finish.wall : c, [2, 4, 2, l.id])
+    k.box(0, 2.04, -0.45, w, 3.82, d, finish && l.id % 4 ? finish.wall : c, [54, 4, 2, l.id])
     k.add('wedge', 0, 4.67, -0.45, w + 0.63, 1.67, d + 0.63, tile)
     k.box(-1.66, 4.41, -1.33, 0.67, 1.63, 0.66, cream)
     k.box(0, 0.21, 2.75, 1.6, 0.14, 2.53, 0xece1c9)
-    k.box(0, 1.12, d * 0.5 - 0.43, 1.01, 1.86, 0.26, 0x93533e)
-    k.box(0, 2.13, d * 0.5, 2.12, 0.19, 1.42, tile)
+    villaFront(k, l, w, d, tile)
+    villaEaves(k, l, w, d, tile)
     for (let a of [-1, 1]) {
-      k.box(a * 0.87, 1.1, d * 0.5 + 0.52, 0.12, 2.03, 0.12, cream)
       k.add('round', a * 2.61, 0.52, 3.86, 2.92, 0.82, 0.68, 0x51914a, 4)
     }
     tree(k, 2.64, 3.07, 2.7, r, 0.19, r() < 0.41)
@@ -164,7 +165,7 @@ function low(k: Kit, l: Lot, r: R) {
         for (const a of [-1, 1]) k.box(a * 2.04, 3.31, d / 2 - 0.38, 0.53, 1.23, 0.18, finish.accent)
       }
     }
-    k.box(-2.5, 2.68, d * 0.5 - 0.29, 0.5, 0.45, 0.26, paper)
+    k.box(-w / 2 + 0.36, 2.68, -d * 0.5 - 0.58, 0.5, 0.45, 0.26, paper)
     return
   }
   const label = pick([2, 3, 4, 5, 6, 7], r)

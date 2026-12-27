@@ -186,7 +186,7 @@ describe('actual actionable inventory and shared dispatch', () => {
       'landing-shelf-verse', 'landing-shelf-field', 'elevator', 'car', 'pickup', 'suv', 'scooter', 'racing', 'aquarium', 'tea-bar','tea-cabinet','tea-service','badminton', 'snooker', 'media', 'figures', 'replicas', 'tea', 'roof']);
     expect(VILLA_HOTSPOTS.filter(h => !covered.has(h.id)).map(h => h.id)).toEqual([]);
     expect(VILLA_WARDROBES.every(w => covered.has(w.id))).toBe(true);
-    expect(game.state.pets.pets.map((p: any) => p.id).sort()).toEqual(['cat', 'dog', 'parrot', 'parrot-blue', 'rabbit', 'rabbit-female']);
+    expect(game.state.pets.pets.map((p: any) => p.id).sort()).toEqual(['cat', 'dog', 'dog-teddy', 'parrot', 'parrot-blue', 'rabbit', 'rabbit-female']);
   });
   it('keeps the passenger and real drive frozen under panels, lets the same input take over, and never sends an empty cab',()=>{
     const f=fixture(),g=f.game,id='car';const motion=()=>({x:g.state.driving.x,z:g.state.driving.z,yaw:g.state.driving.yaw,
@@ -283,7 +283,7 @@ describe('seats, tea, pets and small home interactions', () => {
     const f = fixture(); f.at('sofa-living'); vi.spyOn(f.game, 'approachClear').mockReturnValue(false);
     f.use('E'); expect(ids(f.cue)).toEqual(['reject']); expect(f.game.state.seated).toBeNull();
   });
-  it.each(['dog', 'cat', 'parrot', 'parrot-blue', 'rabbit', 'rabbit-female'])('%s feeds once with species timbre, then refuses a cooldown attempt', id => {
+  it.each(['dog', 'dog-teddy', 'cat', 'parrot', 'parrot-blue', 'rabbit', 'rabbit-female'])('%s feeds once with species timbre, then refuses a cooldown attempt', id => {
     const f = fixture(), pet = f.game.state.pets.pets.find((p: any) => p.id === id); f.at(`pet-${id}`);
     pet.y = 0; f.game.position = { x: pet.x + .5, y: 0, z: pet.z }; f.game.state.pets.visitor = { ...f.game.position };
     f.use('E'); expect(pet.feedCount).toBe(1); expect(ids(f.cue)).toEqual([`feed-${pet.kind}`]);

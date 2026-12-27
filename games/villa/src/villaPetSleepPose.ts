@@ -32,14 +32,19 @@ function addPose(group:THREE.Group,name:string,change:Change):number[] {
 }
 const zero=[0,0,0] as const;
 export function petSleepingHead(group:THREE.Group,kind:VillaPetKind) {
-  const bird=kind==='parrot',rabbit=kind==='rabbit',cz=bird?.060:kind==='dog'?.054:.047,cy=bird?.022:kind==='dog'?.024:.023;
+  const bird=kind==='parrot',rabbit=kind==='rabbit',cz=bird?.060:kind==='dog'?.054:.047,cy=bird?.024:kind==='dog'?.024:.023;
   return addPose(group,'closed-lids', (x,y,z,i,uv)=>{
     const u=uv.getX(i), v=uv.getY(i);
     // The authored coat atlas gives cornea, iris and lid different finish swatches. Restrict them
     // to the TWO real orbits (the nose uses a wet swatch too). Lower the dome beneath the closed seam.
-    if(v===120/128 && Math.abs(z-cz)<(bird?.015:.024) && Math.abs(y-cy)<(bird?.013:.021) && Math.abs(x)>.035) {
+    if((kind==='dog'||kind==='cat') && v===120/128 && Math.abs(x)>.032 && Math.abs(x)<.079 && z>.038 && y>.001 && y<.050) {
+      const lateral=Math.abs(x)-(kind==='cat'?.052:.055);
+      const seam=(kind==='cat'?.023:.025)+.16*lateral+4*lateral*lateral;
+      return [0,(seam-y)*(u>.65?.997:.91),u>.65?-.009:-.0003];
+    }
+    if((bird||rabbit) && v===120/128 && Math.abs(z-cz)<(bird?.015:.024) && Math.abs(y-cy)<(bird?.013:.021) && Math.abs(x)>.035) {
       const dy=-.0015+cy-.12*(z-cz)-y;
-      return [-Math.sign(x)*(u>.65?.0076:.00035),dy*(u>.65?.996:.92),0];
+      return [-Math.sign(x)*(u>.65?.0076:.00035),dy*(u>.65?.996:.92),bird&&u>.65?-.004:0];
     }
     if(rabbit && y>.096 && z<.025) {
       // Fold the long pinnae back onto the mantle; the root remains in the skull.

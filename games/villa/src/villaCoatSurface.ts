@@ -59,7 +59,7 @@ export function companionMaterial() {
 
 /** All additions go through the existing single rigid/morphed part batch. */
 export class Surface {
-  constructor(readonly b: VillaModelBuilder, readonly material: THREE.Material) {}
+  constructor(readonly b: VillaModelBuilder, readonly material: THREE.Material, readonly species=0, readonly region=0) {}
   put(g: THREE.BufferGeometry, pigment: Pigment, projection?: Field<UV>, offset: P3 = [0, 0, 0], rotation: P3 = [0, 0, 0]) {
     const p = g.getAttribute('position'), color = new Float32Array(p.count * 3), uv = new Float32Array(p.count * 2), rgb = new THREE.Color();
     if (typeof pigment === 'number') rgb.setHex(pigment);
@@ -69,6 +69,15 @@ export class Surface {
       rgb.toArray(color, i * 3); uv.set(projection ? projection(x, y, z, i) : dry, i * 2);
     }
     g.setAttribute('color', new THREE.BufferAttribute(color, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    // Four-unit UV islands have room for the full corneal dome (±1.28).
+    // Keep one extra float pair per vertex and let the rigid batch weld it.
+    if(this.species || this.material.name==='villa-companion/coat') {
+      if(!g.getAttribute('uv1')) {
+        const uv1=new THREE.BufferAttribute(new Float32Array(p.count*2),2);
+        for(let i=0;i<p.count;i++)uv1.setXY(i,4*this.species,4*this.region);
+        g.setAttribute('uv1',uv1);
+      }
+    }
     this.b.geometry(g, this.material, offset, rotation);
   }
   cord(color: Pigment, path: Collar[], sides = 5, uv?: Field<UV>) {
@@ -151,20 +160,23 @@ export function axialFur(rows: Sections): Field<UV> {
  * trace the real hide, so a sideways rabbit eye isn't a sphere glued to a cheek. */
 export function eyelids(c: Surface, side: number, face: (z: number, y: number, lift: number) => P3, z0: number, y0: number,
   halfZ: number, halfY: number, coat: number, iris: number, pupilWidth: number, slope = 0, lowerIris?: number) {
-  const m = new NatureMesh(), colors: number[] = [], glaze: UV[] = [], n = 14;
+  const m = new NatureMesh(), colors: number[] = [], glaze: UV[] = [], cornea:number[] = [], n = 14;
   const rim = (w: number, h: number, depth: number, kind: 'skin' | 'lid' | 'iris' | 'pupil') => Array.from({ length: n }, (_, j) => {
-    const a = -side * turn * j / n, u = Math.cos(a), v = Math.sin(a), almond = kind === 'pupil' ? 1 : .71 + .29 * Math.abs(v);
+    const a = -side * turn * j / n, u = Math.cos(a), v = Math.sin(a), almond = kind === 'pupil' ? 1 : c.species===4 ? .95+.05*Math.abs(v) : .71 + .29 * Math.abs(v);
     // Warmer iris visible below a mammal's upper lid, not a fixed white
     // catchlight. The actual corneal dome still responds to the scene light.
     const lower=lowerIris===undefined ? iris : tint(iris,lowerIris,.88*fade(-v,.08,.85));
     const color = kind === 'skin' ? coat : kind === 'lid' ? tint(0x443d38, 0x9b8974, Math.max(0,-v)*.66) : kind === 'iris' ? tint(lower, 0x464238, .32*Math.max(0,v)) : 0x312e2b;
     colors.push(color); glaze.push(kind === 'pupil' ? wet : kind === 'iris' ? irisGlaze : dry);
     const pupilY=kind==='pupil' && lowerIris!==undefined ? .105 : 0;
+    cornea.push(c.species*4-side*w*u,24+h*v*almond-slope*u*w+pupilY);
     return face(z0 + halfZ * w * u, y0 + halfY * (h * v * almond - slope * u * w + pupilY), depth);
   });
   const rings = [rim(1.18, 1.28, -.0023, 'skin'), rim(1, 1, .0008, 'lid'), rim(.89, .81, .0022, 'iris'), rim(pupilWidth, .54, .0037, 'pupil')];
   colors.push(0x2a2928); glaze.push(wet); m.skin([...rings, [face(z0, y0+(lowerIris===undefined?0:.105*halfY), .0046)]]);
-  c.put(m.geometry(), (_x, _y, _z, i) => colors[i], (_x, _y, _z, i) => glaze[i]);
+  cornea.push(c.species*4,24+(lowerIris===undefined?0:.105));
+  const eye=m.geometry(); eye.setAttribute('uv1',new THREE.Float32BufferAttribute(cornea,2));
+  c.put(eye, (_x, _y, _z, i) => colors[i], (_x, _y, _z, i) => glaze[i]);
 }
 
 /** Short undercut locks, confined to the specified coat tract. Roots and both
