@@ -1,3 +1,7 @@
+import {
+  cooling, lantern, pinnacle, plantRoom, plantedRail, roofRail, roofTurn,
+  setback, skybridge, skylight, sunshade,
+} from './towerDetails.ts'
 import * as T from 'three'
 import { custom, Kit, paper, cream, iron, gold, ink, glass } from './kit.ts'
 import { design } from './designs.ts'
@@ -74,8 +78,11 @@ export function highrise(k: Kit, l: Lot, r: RNG) {
     k.add(circle, 0, h + 0.85, 0, 5.41, 1.7, 4.65, 0x215675, [13, 20, 1, l.id])
     for (const y of [h + 0.14, h + 1.7]) k.add(circle, 0, y, 0, 6.14, 0.16, 5.28, gold, 16)
     k.add(circle, 0, h + 1.9, 0, 4.65, 0.31, 3.89, ink)
-    for (const j of [0, 1, 2])
-      k.add(circle, 0, h + 2.11 + j * 0.27, 0, 3.6 - j * 0.63, 0.16, 3.3 - j * 0.62, pewter)
+    k.add(circle, 0, h + 2.35, 0, 2.034, .582, 1.894, 0x214155)
+    for (const j of [0, 1])
+      k.add(circle, 0, h + 2.11 + j * .27, 0, 3.6 - j * .63, .16, 3.3 - j * .62, pewter)
+    k.add(circle, 0, h + 2.61, 0, 2.34, .08, 2.06, pewter)
+    lantern(k, h)
   } else if (d === 1) {
     // Champagne metal fins over a warm stepped office facade.
     let y = base
@@ -103,10 +110,12 @@ export function highrise(k: Kit, l: Lot, r: RNG) {
       y += b
       k.box(0, y, 0, w + 0.28, 0.205, dep + 0.28, 0xeac993)
       k.box(0, y + 0.176, 0, w + 0.14, 0.15, dep + 0.14, gold, 16)
+      setback(k, y, w, dep)
     }
     k.add('wedge', 0, h + 0.84, 0, 2.73, 1.56, 2.73, copper, 0, pi / 4)
     k.cyl(0, h + 1.99, 0, 0.18, 2.69, gold, 16)
     k.ball(0, h + 3.46, 0, 0.23, 0.23, 0.23, 0xff7253, 10)
+    pinnacle(k, h)
   } else if (d === 2) {
     // Two slender slabs, separated by a genuine open slot.
     for (const s of sides) {
@@ -128,11 +137,13 @@ export function highrise(k: Kit, l: Lot, r: RNG) {
       k.box(x, base + b, z, 2.92, 0.37, 5.89, cream)
       k.box(x, base + b + 0.55, z, 1.86, 0.88, 4, ink)
       k.box(x, base + b + 1, z, 2.02, 0.11, 4.13, ice, 16)
+      plantRoom(k, x, base + b + .558, z, 1.86, 4)
     }
     for (const f of [0.35, 0.76]) {
       const y = base + H * f
       k.box(0, y, 0, 2.23, 1.41, 3.94, glass, [1, 4, 1, l.id])
       for (const a of sides) k.box(0, y + 0.78 * a, 0, 2.22, 0.15, 4.21, paper, 15)
+      skybridge(k, y)
     }
   } else if (d === 3) {
     // Rotating elliptical floor plates around a stationary service core.
@@ -144,11 +155,13 @@ export function highrise(k: Kit, l: Lot, r: RNG) {
         w = 6.95 + 0.58 * sin((j / N) * pi * 2)
       k.add(circle, 0, y + fh * 0.5, 0, w, fh, 4.42, 0x237e85, [13, 21, 1, l.seed + j * 21], theta)
       k.add(circle, 0, y, 0, w + 0.52, 0.2, 5.05, paper, 0, theta)
+      sunshade(k, theta, w, y, fh)
       if (j % 4 === 2) k.add(circle, 0, y + 0.15, 0, w + 0.34, 0.088, 4.84, ice, 16, theta)
     }
-    k.add(circle, 0, h, 0, 7.5, 0.28, 5.18, cream, 0, pi * 0.84 + 0.29)
+    k.add(circle, 0, h, 0, 7.5, 0.28, 5.18, cream, 0, roofTurn)
     k.add(circle, 0, h + 0.25, 0, 5.6, 0.27, 3.5, 0x409879)
     for (const s of sides) garden(k, s * 1.38, h + 0.4, 0, r)
+    roofRail(k, h)
   } else if (d === 4) {
     // Sloping twin facets with a diagonal structural grid.
     const slope = Math.min(6, H * 0.245),
@@ -175,6 +188,7 @@ export function highrise(k: Kit, l: Lot, r: RNG) {
     for (let i = -2; i <= 2; i++) k.rod(-3.16, edge + slope * 0.07 + 0.08, i, 3.16, h + 0.08, i, 0.097, iron)
     k.rod(3.18, h, -3.18, 3.18, h, 3.18, 0.24, ice, 16)
     k.ball(3.18, h + 0.18, 2.97, 0.26, 0.29, 0.26, 0xff6437, 10)
+    skylight(k, h, slope)
   } else {
     // Cantilevered garden terraces with alternating planted edges.
     const floors = Math.max(2, Math.round(H / 5.97))
@@ -192,10 +206,12 @@ export function highrise(k: Kit, l: Lot, r: RNG) {
       k.add('round', 0, y - 0.218, 0, 7.41, 0.109, 6.46, 0xc99862, 15)
       for (let j = -1; j <= 1; j++) garden(k, -s * 2.81, y + 0.16, j * 1.76, r)
       k.box(-s * 3.58, y + 0.39, 0, 0.18, 0.63, 5.13, 0x77ada4)
+      plantedRail(k, -s, y)
     }
     k.add('round', 0, h, 0, 7.59, 0.32, 6.53, cream)
     k.add('round', 0, h + 0.18, 0, 6.92, 0.15, 5.97, 0x78ab61)
     mechanical(k, h + 0.2)
+    cooling(k, h + .2)
     for (const s of sides) garden(k, s * 2.42, h + 0.25, 1.87, r)
   }
 }
