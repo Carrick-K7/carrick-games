@@ -1,8 +1,8 @@
 // Display props. The fixed underside stays part of the gun throughout the pose.
 // These meshes share materials and buffers with the rest of the accessory kit.
 import * as T from './vendor/three.core.js'
-import {collect} from './collection.js?v=2.20.0'
-import {smooth as ramp,seatAt,hasOptic} from './handling.js?v=2.20.0'
+import {collect} from './collection.js?v=2.21.0'
+import {smooth as ramp,seatAt,hasOptic} from './handling.js?v=2.21.0'
 const mix=(a,b,k)=>a+(b-a)*k
 const peak=(t,a,b,c,d)=>ramp(t,a,b)*(1-ramp(t,c,d))
 // Case scale and ejection anchor in each authored pose (scene millimetres).
@@ -216,6 +216,7 @@ export function topLoad(gun,r,f,k,impact,plan){
  hand.rotation.set(-.15*grip,.27*grip,.11*grip,'YXZ')
  // Weight on the bolt hand before and after the supporting hand crosses.
  const handle=d.right,reach=Math.max(0,rise-grip)
+ d.rightFree=Math.max(grip,rise)
  handle.position.x+=.037*reach;handle.position.y+=.109*reach
  handle.position.z+=reach*(.081*open-.037)
  handle.rotation.z+=.49*reach

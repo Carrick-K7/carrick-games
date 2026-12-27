@@ -86,6 +86,19 @@ function tailored(g,s,shoulder,elbow,hand){
    if(j<4&&k<24)faces.push([t,t+5,t+1],[t+1,t+5,t+6])
   }
   g.poly(inset,faces)
+  // A flexible pad follows the sleeve curve, clear of the identity tape.
+  const shield=[],quads=[],value=[]
+  for(let k=16;k<=25;k++)for(let j=0;j<=6;j++){
+   const h=(k-16)/9,w=(j-3)/3,span=.57-.17*abs(2*h-1)**4
+   const bevel=(1-Math.pow(w,4))*sin(Math.PI*h)
+   const p=surf(k,.065+span*w,3.1+bevel*4.3),idx=shield.length
+   p.uv=[j/8,h*.5];shield.push(p);value.push(.79+.21*bevel)
+   if(j<6&&k<25)quads.push([idx,idx+7,idx+1],[idx+1,idx+7,idx+8])
+  }
+  g.use('soft',[.73,.75,.71],p=>p.uv)
+  g.poly(shield,quads,null,value)
+  g.use('soft',[1.23,1.22,1.15],plain)
+  for(const edge of [0,6])g.tube(Array.from({length:10},(_,j)=>shield[edge+j*7]),1.15,5)
  }
  g.joint('elbow'+s)
  const cuff=(t,r,width,shade)=>{
@@ -134,6 +147,11 @@ function harness(g,s){
  if(!hi)return
  g.use('rubber',0x252820,plain)
  g.box(s*56,932-182,-79,21,14,6,1.3,[.52,0,s*-.11])
+ // Folded end and a short keeper above the buckle.
+ g.use('weave',[.93,.95,.92],null,.004)
+ g.box(s*59,932-166,-66,16,18,5,1,[.67,0,-s*.11])
+ g.use('rubber',0x424436,plain)
+ g.box(s*58,932-168,-68,26,6,5,1,[.65,0,-s*.11])
  g.use('rubber',0x847963,plain)
  for(const off of [-4.5,3])g.box(s*56,932-182+off,-82+off*.49,18,2.8,3,0,[.52,0,s*-.11])
  for(const u of [-1,1]){
@@ -371,6 +389,16 @@ function headgear(g){
    (a,k)=>[1,-(8.8*sin(a)+2.4)*(.58-.21*k),1])
  }
  if(hi)for(const s of [-1,1]){
+  // Low profile web loops on the cloth cover. Keep the brow clear.
+  const strip=a=>[s*27,42+a,-61+a*.19]
+  solid(0x38382e)
+  pipe([strip(-6),strip(0),strip(9)],3.9,6)
+  solid(0x73694e)
+  pipe([strip(-5),[s*27,41,-64],strip(6)],2.8,6)
+  solid(0x34352d)
+  g.box(s*54,932-43,-11,6,15,10,1,[.13,0,-s*.14])
+  solid(0x817961)
+  g.pin([s*54,932-43,-11],[s*58,932-43,-11],2.75,8)
   solid(0x756e55)
   const edge=dome.slice(1,-2).map(([y,,z,w,d],i)=>[s*w*.55,y-.3,z+(d+1)*.841])
   pipe([...edge.slice().reverse(),[s*4.2,.78,0],...edge.map(([x,h,z],i)=>[x,h-i*.54,-6-z+1])],.79,5)
@@ -476,6 +504,11 @@ export function buildTrooper(l){
    for(let j=0;j<6;j++)box(-59,221+j*3,-110,17,1.6,1.5)
    pipe([[-52,201,-99],[-52,209,-99]],3.6)
    solid(0x8a8266);box(-59,245,-110,14,3,2)
+   // A bound upper seam with bartacks between the webbing channels.
+   for(const x of [-37,-12,12,37]){
+    solid(0x736a54);box(x,245,-93,13,26,4,1)
+    solid(0x413f33);box(x,246,-95,10,12,2)
+   }
    solid(web)
    pipe([[-53,202,-87],[-31,194,-93],[26,194,-93],[51,203,-87]],1.4,5)
    for(const y of [237,252]){

@@ -2,12 +2,13 @@ import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
 import {loadArt} from '../tools/framebench.cjs'
 import * as T from '../dist/vendor/three.core.js'
-import {Round} from '../dist/sim.js?v=2.20.0'
-import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.20.0'
-import {galleryItems,groupIndex,blades} from '../dist/loadout.js?v=2.20.0'
-import {cast} from '../dist/handling.js?v=2.20.0'
-import {paint} from '../dist/geo.js?v=2.20.0'
-import {dress} from '../dist/collection.js?v=2.20.0'
+import {Round} from '../dist/sim.js?v=2.21.0'
+import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.21.0'
+import {galleryItems,groupIndex,blades} from '../dist/loadout.js?v=2.21.0'
+import {pickAttachment} from '../dist/attachments.js?v=2.21.0'
+import {cast} from '../dist/handling.js?v=2.21.0'
+import {paint} from '../dist/geo.js?v=2.21.0'
+import {dress} from '../dist/collection.js?v=2.21.0'
 
 globalThis.document={createElement:()=>createCanvas(1,1)}
 const r=new Round({format:0,team:0,seed:2017})
@@ -18,8 +19,9 @@ const dt=1/240
 for(const id of [...galleryItems,...blades]){
  r.items[r.slot=groupIndex(id)]=id
  const {mag}=r.gun
- for(const level of [1,2]){
-  const gun=viewmodel(id,m,false,level)
+ const checkGrip=![3,9,...blades].includes(id)
+ for(const level of [1,2])for(const grip of level===1&&checkGrip?[null,'vertical','grip']:[null]){
+  const gun=viewmodel(id,m,false,level,grip?pickAttachment(id,0,4,grip):0)
   const d=gun.userData,wrist=[d.right,d.left]
   const anchors=[new T.Vector3(.055,-.122,.057),d.small?new T.Vector3(-.052,-.136,.037):new T.Vector3(-.1,-.087,.048)]
   const tip=new T.Vector3(),last=wrist.map(()=>new T.Vector3())
@@ -47,7 +49,7 @@ for(const id of [...galleryItems,...blades]){
     if(!r.throwTime)assert(!d.ball.visible)
     poses++
    }
-   assert(worst<.068&&turn<.4,JSON.stringify({id,level,label,moment,worst,turn}))
+   assert(worst<.068&&turn<.4,JSON.stringify({id,level,grip,label,moment,worst,turn}))
   }
   carrier.reset()
   r.supply[r.slot]=mag

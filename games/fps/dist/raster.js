@@ -1,9 +1,9 @@
 const dither=[.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5]
-import {onFullSize} from './preparation.js?v=2.20.0'
-import {coast} from './harbour.js?v=2.20.0'
+import {onFullSize} from './preparation.js?v=2.21.0'
+import {coast} from './harbour.js?v=2.21.0'
 const gx=coast.groundX,gz=coast.groundZ,ux=512/gx,uz=1024/gz
 // Portable perspective rasterizer. Consumes the same indexed meshes as the accelerated path.
-import {lightFrame} from './daylight.js?v=2.20.0'
+import {lightFrame} from './daylight.js?v=2.21.0'
 import * as T from './vendor/three.core.js';
 const textures=new WeakMap();
 const skyEdge=[51,83,114]
@@ -50,12 +50,13 @@ const satinCache=new WeakMap()
 function satinResponse(geo,mat){
  let values=satinCache.get(geo)
  if(!values){
+  const polish=mat.userData.polish
   const uv=geo.attributes.uv,pixels=new Uint32Array(mat.roughnessMap.image.data.buffer)
   values=new Float32Array(uv.count)
   for(let i=0;i<uv.count;i++){
    const sample=sampleRGB(pixels,uv.getX(i)*32-.5,uv.getY(i)*32-.5,31,31,5)
    const roughness=((sample>>8)&255)*mat.roughness/255
-   values[i]=Math.min(1.95,.1225/(roughness*roughness))
+   values[i]=Math.min(1.95,polish*polish/(roughness*roughness))
   }
   satinCache.set(geo,values)
  }
@@ -68,6 +69,7 @@ const poly=new Int32Array(6),camV=new T.Vector3();
 export class Raster{
  constructor(canvas,art){
   this.ctx=canvas.getContext('2d',{alpha:!art});this.canvas=canvas;this.shadowMap={};
+  this.showroom=!art
   if(!art)return;
   this.sky=skyPixels(art.sky);this.road=pixels(art.ground);this.detail=pixels(art.plate);
   this.frame=0;this.roadMip=pixels(art.ground,128,128)
@@ -223,9 +225,9 @@ export class Raster{
   const steel=mat.name==='blued'||mat.name==='edge'||mat.userData.finish==='steel',oil=mat.name==='walnut'||mat.userData.finish==='wood'
   const bright=baked&&mat.name.endsWith('_Bright')
   const finish=steel||oil||mat.name==='shellac'||coating
-  const satin=mat.userData.satin?satinResponse(geo,mat):null
+  const satin=mat.userData.surface?satinResponse(geo,mat):null
   const blade=mat.userData.knife
-  const polish=blade?(rough<.3?.54:.31):steel?(baked?.286:.173):oil?(baked?.065:.037):.026
+  const polish=blade?(mat.name==='edge'?.54:.31):steel?(baked?.286:.173):oil?(baked?.065:.037):.026
   const key=this.layer?this.viewSun:null,sx=key?key.x:-.397,sy=key?key.y:.534,sz=key?key.z:-.754;
   const lx=world[0]*sx+world[1]*sy+world[2]*sz,ly=world[4]*sx+world[5]*sy+world[6]*sz,lz=world[8]*sx+world[9]*sy+world[10]*sz;
   const sideX=Math.sqrt(1+mx*mx),sideY=Math.sqrt(1+my*my)
@@ -292,6 +294,19 @@ export class Raster{
       ar[j]=contrast*ar[j]+glimmer*(oil?1.21:.87)
       ag[j]=contrast*ag[j]+glimmer
       ab0[j]=contrast*ab0[j]+glimmer*(oil?.77:1.08)
+      if(this.showroom&&!coating){
+       // Broad bounced light and a narrow edge light opposite the key.
+       // Protect bright alloy highlights, especially on the silver pistol.
+       const dark=Math.max(0,1-cc[i+1]*3.2)
+       const bounce=Math.max(0,1-Math.abs(slope-.15*drift+.015)*2.35)
+       const edge=Math.min(1,Math.max(0,.61*vx+.67*vy+.26*eye))
+       const reflect=steel?.14:oil?.055:.095
+       const fill=dark*(.029+reflect*(.79+.21*(satin?satin[k]:1))*
+        (bounce*bounce+.83*fresnel+1.68*edge*edge*edge))
+       ar[j]+=fill*(oil?1:.79)
+       ag[j]+=fill*(oil?.86:.96)
+       ab0[j]+=fill*(oil?.71:1.09)
+      }
      }
      if(mirror){
       // Reflection vector of the curved lens against the game's sky panorama.
