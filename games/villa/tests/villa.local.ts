@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { gameModuleUrl } from '../../../tests/support/releases';
 import { openVillaFixturePage } from './villaBrowserHost';
 import { VILLA_AQUARIUM } from '../src/villaLivingLayout';
-import { VILLA_GARAGE_BAYS } from '../src/villaEstateLayout';
+import { VILLA_GARAGE_BAYS, VILLA_GARAGE_PLAN } from '../src/villaEstateLayout';
 
 function villaModule(): string {
   return gameModuleUrl('villa');
@@ -13,7 +13,8 @@ test.describe('Warm Villa', () => {
   villaRegression('furnished controller walks both stairs up and down, enters every room, and interacts', async ({ page }) => {
     test.setTimeout(60_000);
     await openVillaFixturePage(page);
-    const result = await page.evaluate(async ({ moduleUrl, aquariumApproach, garageBay }) => {
+    const passage = VILLA_GARAGE_BAYS.find(bay => bay.id === 'passage')!;
+    const result = await page.evaluate(async ({ moduleUrl, aquariumApproach, passageX, walkway }) => {
       const { VillaGame } = await import(moduleUrl);
       const canvas = document.createElement('canvas');
       canvas.style.width = '1120px'; canvas.style.height = '700px'; document.body.append(canvas);
@@ -82,7 +83,14 @@ test.describe('Warm Villa', () => {
       walk(-1.5, -14.3); walk(7.2, -14.3); walk(7.2, -10); walk(7.2, 0); // gym, snooker
       walk(21.5, 0); walk(21.5, -10.2); walk(21.5, 1.4); // cinema, cleared lounge
       walk(4.2, 1.4); walk(4.2, 4); // gaming room
-      walk(4.2, 1.4); walk(garageBay.x, 1.4); // internally connected garage
+      // Follow the painted pedestrian route behind the parked cars in both
+      // directions. Cutting across the bays at z=1.4 would hit the island lamp.
+      const westX = (walkway.legWestX + walkway.legEastX) / 2;
+      const bandZ = (walkway.bandNorthZ + walkway.bandSouthZ) / 2;
+      walk(4.2, 1.4); walk(westX, 1.4); walk(westX, bandZ);
+      walk(passageX, bandZ); walk(passageX, 1.4);
+      const garageVisit = { room: game.location().id, x: game.position.x, z: game.position.z, standing: game.canFit(1.75) };
+      walk(passageX, bandZ); walk(westX, bandZ); walk(westX, 1.4);
       // Route round the stairwell and the aquarium cabinet (x=0 and x=-3.2 at
       // z=1.4 are now the lower flight and the aligned aquarium respectively).
       walk(0, 1.4); walk(-1.5, 1.4); walk(-1.5, -2.8); walk(-3.2, -2.8); // kitchen
@@ -102,8 +110,11 @@ test.describe('Warm Villa', () => {
       game.destroy();
       const cleaned = game.scene === null && !canvas.hasAttribute('data-villa-renderer');
       canvas.remove();
-      return { floors, westOpened, eastOpened, aquariumTarget, aquariumApproachSafe, fed, fireOff, visited, scores, blurStopped, cleaned, masterHudHasRoomLabel, masterMapLabel, masterRoomHudLabels, roofImage, interiorImage };
-    }, { moduleUrl: villaModule(), aquariumApproach: VILLA_AQUARIUM.approach, garageBay: VILLA_GARAGE_BAYS[2] });
+      return { floors, westOpened, eastOpened, garageVisit, aquariumTarget, aquariumApproachSafe, fed, fireOff, visited, scores, blurStopped, cleaned, masterHudHasRoomLabel, masterMapLabel, masterRoomHudLabels, roofImage, interiorImage };
+    }, { moduleUrl: villaModule(), aquariumApproach: VILLA_AQUARIUM.approach, passageX: passage.x, walkway: VILLA_GARAGE_PLAN.walk });
+    expect(result.garageVisit).toMatchObject({ room: 'garage', standing: true });
+    expect(result.garageVisit.x).toBeCloseTo(passage.x, 2);
+    expect(result.garageVisit.z).toBeCloseTo(1.4, 2);
     expect(result.floors[0]).toBeCloseTo(3.6, 4);
     expect(result.floors[1]).toBeCloseTo(7.2, 4);
     expect(result.floors[2]).toBeCloseTo(3.6, 4);
