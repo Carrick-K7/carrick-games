@@ -13,6 +13,35 @@ function cast(frame: THREE.Object3D, targets: THREE.Object3D[], from: Point, dir
   return new THREE.Raycaster(frame.localToWorld(new THREE.Vector3(...from)),
     new THREE.Vector3(...dir).transformDirection(frame.matrixWorld), .00001, far).intersectObjects(targets,true);
 }
+// The wheel does not move during this scan. Bake its final skinned position
+// once per vertex, retaining every face (including any accidental cover).
+// Float64 preserves Three's ray-intersection coordinates without a second
+// rounding. Live steering, deformation and clearance tests use the car itself.
+function stationarySurfaces(root: THREE.Object3D) {
+  const surfaces = new THREE.Group(), p = new THREE.Vector3();
+  root.traverse(part => {
+    if (!(part instanceof THREE.Mesh)) return;
+    let geometry = part.geometry;
+    if (part instanceof THREE.SkinnedMesh || part.morphTargetInfluences?.length) {
+      const count = geometry.getAttribute('position').count;
+      const position = new THREE.BufferAttribute(new Float64Array(count * 3), 3);
+      for (let i = 0; i < count; i++) {
+        part.getVertexPosition(i, p);
+        position.setXYZ(i, p.x, p.y, p.z);
+      }
+      geometry = geometry.clone();
+      geometry.morphAttributes = {};
+      geometry.setAttribute('position', position);
+      geometry.computeBoundingBox();
+      geometry.computeBoundingSphere();
+    }
+    const mesh = new THREE.Mesh(geometry, part.material);
+    mesh.matrixWorld.copy(part.matrixWorld);
+    mesh.layers.mask = part.layers.mask;
+    surfaces.add(mesh);
+  });
+  return surfaces;
+}
 function dispose(root: THREE.Object3D) {
   const materials = new Set<THREE.Material>();
   root.traverse(n => { if (n instanceof THREE.Mesh) { n.geometry.dispose(); (Array.isArray(n.material) ? n.material : [n.material]).forEach(m => materials.add(m)); } });
@@ -71,7 +100,7 @@ describe.each(specs)('$id built trim, through the final material batches', spec 
     open(false);scene.updateMatrixWorld(true);
   });
   it('has model-specific open windows between the spokes, with no fake disk at the wheel face',()=>{
-    const body=scene.getObjectByName(`${spec.prefix}-body`)!;
+    const body=stationarySurfaces(scene.getObjectByName(`${spec.prefix}-body`)!);
     for(const sign of [-1,1]){
       const filled=Array.from({length:150},(_,i)=>{
         const a=i*Math.PI*2/150, r=spec.radius*.57;
