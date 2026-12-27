@@ -2,7 +2,7 @@ import * as T from 'three'
 import { Kit, ink, cream, glass, iron, gold, paper, custom, labels, sign } from './kit.ts'
 import { sin, cos, pi, TAU, rand } from './math.ts'
 import { parkArt } from './parkArt.ts'
-import { beachOutline } from './places.ts'
+import { shoreline } from './shoreline.ts'
 import { palm, grass, shrub } from './botany.ts'
 import { arena, carousel, pony, Rides } from './rides.ts'
 const red = 0xe45844,
@@ -21,14 +21,6 @@ const star = custom(
     ),
     { depth: 0.24, bevelSegments: 1, bevelSize: 0.052, bevelThickness: 0.052 },
   ).translate(0, 0, -0.12),
-)
-const strand = custom(
-  new T.ExtrudeGeometry(new T.Shape(beachOutline.map(([x, z]) => new T.Vector2(x, -z))), {
-    depth: 0.9,
-    bevelThickness: 0.59,
-    bevelSize: 2.26,
-    bevelSegments: 6,
-  }).rotateX(-pi / 2),
 )
 function canopy(k: Kit, x: number, y: number, z: number, w: number, h: number, paint: number) {
   for (let i = 0; i < 16; i++) k.add(tent, x, y, z, w, h, w, i % 2 ? cream : paint, 0, (i * pi) / 8)
@@ -62,7 +54,7 @@ function shop(k: Kit, x: number, z: number, paint: number, i: number) {
 export function seaside(k: Kit) {
   const r = rand(956)
   southEnd(k)
-  k.at().add(strand, 0, -1.47, 0, 1, 1, 1, 0xf3dbab, 19)
+  shoreline(k)
   for (let i = 0; i < 177; i++) {
     k.box(63 + i * 0.51, 0.052, 88, 0.48, 0.106, 3, i % 3 === 1 ? 0xd6a777 : 0xddb185)
     if (i < 58) k.box(94, 0.053, 88 + i * 0.48, 3, 0.115, 0.45, 0xd7ac7e)
@@ -326,7 +318,7 @@ function southEnd(k: Kit) {
     k.add('disc', 0, 0.13, 0, 8.22, 0.134, 4.76, 0x9fc574, 8)
     for (let j = 0; j < 18; j++) {
       const a = r() * TAU
-      grass(k, cos(a) * 3.55, 0.19, sin(a) * 1.89, 1.4, 0.51 + r() * 0.5, r() * pi)
+      grass(k, cos(a) * 3.55, 0.19, sin(a) * 1.89, 1.4, 0.51 + r() * 0.5, r() * pi, 0x708f46, true)
     }
     k.at()
     for (let i = -1; i <= 1; i++) shrub(k, X + 1.49 * i, Z + sin(i), 1.95 + r(), r, 0.15)

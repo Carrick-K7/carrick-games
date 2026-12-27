@@ -1,3 +1,5 @@
+import { meadow } from './meadow.ts'
+import { palmStem, trunk } from './planting.ts'
 import { shoots } from './boughs.ts'
 import * as T from 'three'
 import { Kit, custom, shapes, horizonCanopies, distantCanopies, fineFoliage, forestGroups } from './kit.ts'
@@ -163,34 +165,18 @@ function crown(
   )
   k.near = saved
 }
-function trunk() {
-  const g = new T.CylinderGeometry(0.303, 0.5, 1, 14, 8)
-  const p = g.getAttribute('position')
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i),
-      y = p.getY(i),
-      z = p.getZ(i)
-    const u = y + 0.5,
-      a = Math.atan2(z, x)
-    const s = 0.941 + 0.336 * Math.exp(-u * 16) + 0.073 * cos(5 * a + u)
-    p.setXYZ(i, x * s + 0.125 * sin(u * 6.28), y, z * s + 0.098 * sin(u * 3.14))
-  }
-  g.computeVertexNormals()
-  return custom(g)
-}
-export const wood = trunk()
+export const wood = custom(trunk())
 distantCanopies.set(wood, custom(new T.CylinderGeometry(0.304, 0.495, 1, 9, 1, true)))
 
-// Individual curved, tapered palm leaflets with visible gaps. The smaller
-// ground cover uses three points per side, with the tips moving in the wind.
-function blades(palm: boolean, distant = false) {
+// Individual curved, tapered palm leaflets with visible gaps.
+function blades(distant = false) {
   const r = rand(6714),
     p: number[] = [],
     index: number[] = []
   function panel(a: number, b: number, c: number, d: number) {
     index.push(a, b, c, c, b, d, a, c, b, c, d, b)
   }
-  if (palm && distant) {
+  if (distant) {
     // At street-block distance the gaps between leaflets are below a pixel.
     // Keep the arch, asymmetric droop and tapered end in eight paired strips.
     for (let i = 0; i <= 8; i++) {
@@ -204,7 +190,7 @@ function blades(palm: boolean, distant = false) {
           panel(v - 3, v - 2, v, v + 1)
         }
     }
-  } else if (palm) {
+  } else {
     const arc = (x: number) => 0.95 * x - 1.07 * x * x
     for (let i = 0; i <= 16; i++) {
       const t = i / 16
@@ -242,61 +228,27 @@ function blades(palm: boolean, distant = false) {
         panel(v, v + 1, v + 2, v + 3)
         panel(v + 2, v + 3, v + 4, v + 5)
       }
-  } else {
-    for (let i = 0; i < 19; i++) {
-      const a = r() * TAU,
-        rad = Math.sqrt(r()) * 0.42,
-        x = cos(a) * rad,
-        z = sin(a) * rad
-      const h = (1 - rad) * (0.6 + r() * 0.65),
-        base = p.length / 3
-      for (let j = 0; j <= 2; j++) {
-        const t = j / 2,
-          w = 0.039 * (1.02 - t)
-        for (const s of [-1, 1])
-          p.push(
-            x + cos(a) * t * t * 0.24 + sin(a) * s * w,
-            h * t,
-            z + sin(a) * t * t * 0.24 - cos(a) * s * w,
-          )
-      }
-      panel(base, base + 1, base + 2, base + 3)
-      panel(base + 2, base + 3, base + 4, base + 5)
-    }
   }
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(p, 3))
   g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array((p.length / 3) * 2), 2))
   g.setIndex(index)
   // Two-sided foliage shares the same gently upward-facing normal.
-  const n = p.map((v, i) => (i % 3 === 1 ? (palm ? 1 : 0.41) : v * (palm ? 0.6 : 2.25)))
+  const n = p.map((v, i) => (i % 3 === 1 ? 1 : v * .6))
   g.setAttribute('normal', new T.Float32BufferAttribute(n, 3))
   return custom(g)
 }
-const fern = blades(false),
-  frond = blades(true)
-distantCanopies.set(frond, blades(true, true))
-for (const shape of [sprays, needles, fern, forks, spurs, cherryWood, mapleWood, blossoms, lobes])
+const frond = blades(), stem = custom(palmStem(false)), tip = custom(palmStem(true))
+distantCanopies.set(frond, blades(true))
+distantCanopies.set(stem, custom(palmStem(false, true)))
+distantCanopies.set(tip, custom(palmStem(true, true)))
+for (const shape of [sprays, needles, forks, spurs, cherryWood, mapleWood, blossoms, lobes])
   fineFoliage.add(shape)
-for (const shape of [cloud, column, wood, frond, cherry, maple]) forestGroups.add(shape)
+for (const shape of [cloud, column, wood, frond, stem, tip, cherry, maple]) forestGroups.add(shape)
 const leaf = [0x577e46, 0x64944a, 0x729654, 0x458060, 0x839c58, 0x568952, 0x739350],
   flowers = [0xf7ac99, 0xee9e8a, 0xea99ad]
 const evergreen = [0x396f50, 0x427f56, 0x43794a, 0x387255, 0x578951]
-export function grass(
-  k: Kit,
-  x: number,
-  y: number,
-  z: number,
-  d: number,
-  h: number,
-  a: number,
-  c = 0x708f46,
-) {
-  const was = k.near
-  k.near = true
-  k.add(fern, x, y, z, d, h, d, c, [4, 1], a)
-  k.near = was
-}
+export const grass = meadow
 export function tree(
   k: Kit,
   x: number,
@@ -318,7 +270,7 @@ export function tree(
     zz = porch ? 3.6 : z - sin(a) * size * 0.051
   const rise = porch ? (narrow ? 1.5 : 1) : 0
   const spread = porch ? d * 0.72 : d
-  k.rod(x, y - 0.02, z, xx, y + 0.57 * size + rise, zz, 0.069 * size, 0x705541, 23, wood)
+  k.rod(x, y - (y > 0 && y < .15 ? .16 : .02), z, xx, y + 0.57 * size + rise, zz, 0.069 * size, 0x705541, 23, wood)
   crown(
     k,
     tint ? maple : pink ? cherry : narrow ? column : cloud,
@@ -336,17 +288,13 @@ export function shrub(k: Kit, x: number, z: number, s: number, r: () => number, 
   const c = pick(leaf, r),
     a = r() * TAU
   crown(k, cloud, x, y + s * 0.23, z, s, s * (0.41 + 0.23 * sin(a) ** 2), s * 0.77, c, a)
-  grass(k, x, y, z, s * 1.15, s * 0.44, a, 0x718e46)
+  grass(k, x, y === .09 ? 0 : y, z, s * 1.15, s * .49, a, 0x718e46, true)
 }
 export function palm(k: Kit, x: number, z: number, h: number, r: () => number) {
   const t = sin(x * 4 + z * 2.33),
     o = 0.36 * t
-  k.rod(x, 0, z, x + 0.28, h * 0.58, z + o * 0.3, 0.215, 0x967451, 0, wood)
-  k.rod(x + 0.28, h * 0.57, z + o * 0.3, x + 0.33, h, z + o, 0.162, 0xb39466, 0, wood)
-  for (let i = 1; i < 10; i++) {
-    const u = i / 10
-    k.cyl(x + 0.28 * u, 0.58 * h * u, z + o * 0.3 * u, 0.229 - 0.087 * u, 0.048, 0x795e47)
-  }
+  k.rod(x, 0, z, x + 0.28, h * 0.58, z + o * 0.3, 0.215, 0x967451, [23, 10], stem)
+  k.rod(x + .28, h * .575, z + o * .3, x + .33, h, z + o, .162, 0xb39466, [23, 8], tip)
   for (let j = 0; j < 9; j++) {
     const a = j * 2.4 + t,
       c = pick(j < 4 ? evergreen : leaf, r),
@@ -375,7 +323,7 @@ export function woodland(
       if (y > -0.88 && r() < 0.48) {
         for (let j = 0; j < 3; j++)
           k.add(
-            'tuft',
+            'boulder',
             X + r() - 0.5,
             y - 0.13,
             Z + r() - 0.5,
@@ -383,7 +331,7 @@ export function woodland(
             0.4 + r() * 0.64,
             0.6 + r(),
             pick(rocks, r),
-            0,
+            60,
             r() * 6,
             0.15,
             0.21,
@@ -399,7 +347,7 @@ export function woodland(
         for (let m = 0; m < 4; m++) {
           const u = m === 0 ? l : l * (0.33 + r() * 0.44)
           k.add(
-            'tuft',
+            'boulder',
             X + (m ? l * (r() - 0.5) : 0),
             y - 0.18,
             Z + (m ? l * (r() - 0.5) : 0),
@@ -407,7 +355,7 @@ export function woodland(
             u * (0.42 + r() * 0.56),
             u * 0.86,
             c,
-            0,
+            60,
             r() * 6,
             0.12,
             0.2,
@@ -420,13 +368,13 @@ export function woodland(
     if (m > 0.93 || r() < 0.18 || y < 0.86) {
       const l = 0.5 + r() * 1.86
       k.add(cloud, X, y + 0.13, Z, 1.24 * l, 0.64 * l, l, pick(leaf, r), 4, r() * 6)
-      grass(k, X, y - 0.12, Z, 1.42 * l, 0.61 * l, r() * 6)
+      grass(k, X, y - 0.12, Z, 1.42 * l, 0.61 * l, r() * 6, 0x708f46, m > .93)
       continue
     }
     const s = (2.1 + 2.7 * r()) * (1 - 0.15 * m),
       cyp = r() < 0.26 + 0.14 * sin(X * 0.42 + Z * 0.18)
     const width = s * (cyp ? 0.45 : 0.65 + r() * 0.31)
-    k.add(wood, X, y + s * 0.18, Z, 0.071 * s, s * 0.81, 0.071 * s, 0x624b39)
+    k.add(wood, X, y + s * 0.18, Z, 0.071 * s, s * 0.81, 0.071 * s, 0x624b39, 23)
     crown(
       k,
       cyp ? column : cloud,

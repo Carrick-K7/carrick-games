@@ -333,7 +333,7 @@ export function reefArt(k: Kit) {
         Z = z + sin(a) * 1.16 * s * (j === 0 ? 0 : 1),
         Y = sandY(X, Z)
       k.at(X, Y, Z, r() * TAU)
-      k.add('tuft', 0, w * 0.06, 0, w * 1.98, w, w * 1.5, sandstones[Math.floor(r() * 5)])
+      k.add('boulder', 0, w * 0.06, 0, w * 1.98, w, w * 1.5, sandstones[Math.floor(r() * 5)], 60)
       k.add(shelf, 0, w * 0.355, 0, w * 1.48, w * 0.39, w * 1.034, 0x759f73, 0, 0, 0.1, 0.075)
       if ((i + j) % 4 === 0) {
         k.at(X, Y + 0.35 * w, Z, a)
@@ -386,7 +386,7 @@ export function reefArt(k: Kit) {
         Z = z + sin(a) * R
       const w = 0.12 + r() * 0.44
       k.at(X, sandY(X, Z), Z, a)
-      k.add('tuft', 0, 0.015, 0, w, 0.55 * w, 0.72 * w, sandstones[j % 5])
+      k.add('boulder', 0, 0.015, 0, w, 0.55 * w, 0.72 * w, sandstones[j % 5], 60)
       k.add(spot, w * 0.64, 0.022, w * 0.304, w * 0.39, w * 0.186, 0.22 * w, 0xbeb393)
     }
     // Five-armed sea stars and scallops with radiating ribs.

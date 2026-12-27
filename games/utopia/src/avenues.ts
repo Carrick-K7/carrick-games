@@ -7,6 +7,7 @@ import { gates, gateLayout } from './stationAccess.ts'
 import { shelter } from './shelter.ts'
 import * as T from 'three'
 import { Kit, custom, type FX, iron, paper, cream, gold, ink } from './kit.ts'
+import { treeBed } from './meadow.ts'
 import { tree, grass, shrub } from './botany.ts'
 import { edges, nodes, east, inside, tideBridge, type Edge, type Node } from './map.ts'
 import { through } from './express.ts'
@@ -246,8 +247,8 @@ function streets(k: Kit, m: Ribbons, r: () => number, links: Edge[]) {
         if (curb.x > 8.41 && curb.x < 13.89 && curb.z > -22.3 && curb.z < 2.35) continue
         if (i === 1 && r() < 0.2) shelter(k, s)
         else {
-          k.box(0, 0.29, 4.72 * s, 1.34, 0.19, 1.01, 0xb6bc99)
-          grass(k, 0, 0.372, 4.71 * s, 0.86, 0.28, d)
+          k.box(0, 0.29, 4.72 * s, 1.34, 0.19, 1.01, 0xb6bc99, 61)
+          treeBed(k, 4.71 * s, d)
           tree(k, 0, 4.71 * s, 2.18 + r() * 1.7, r, 0.34, r() < 0.055)
         }
       }
