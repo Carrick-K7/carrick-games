@@ -195,7 +195,19 @@ for (const scope of [false, true]) test(`fallen camera, loadout and frozen ${sco
         const last = layers.map(c => c.toDataURL());
         this.end(this.team);
         setTimeout(() => {
-          if (layers.every((c, i) => c.toDataURL() === last[i])) document.body.dataset.frozen = 'yes';
+          // Observe the canvases and the overlay together. A sequence of
+          // driver round trips can span the entire three-second verdict.
+          const banner = document.querySelector<HTMLElement>('#verdict')!;
+          const report = document.querySelector<HTMLElement>('#overlay')!;
+          const visible = (el: HTMLElement) => el.checkVisibility({ visibilityProperty: true }) && el.getClientRects().length > 0;
+          Object.assign(window, {
+            frozenFrame: {
+              victory: visible(banner) && banner.textContent!.includes('胜利'),
+              reportHidden: report.hidden && !visible(report),
+              visible: layers.map(visible),
+              unchanged: layers.map((c, i) => c.toDataURL() === last[i]),
+            },
+          });
         }, 350);
         return;
       }
@@ -243,11 +255,9 @@ for (const scope of [false, true]) test(`fallen camera, loadout and frozen ${sco
   await expect(panel.locator('.deployName')).toContainText('爪子刀');
   await page.keyboard.press('Enter');
   await expect(panel).toBeHidden();
-  await expect(page.locator('#verdict')).toContainText('胜利');
-  await expect(page.locator('body')).toHaveAttribute('data-frozen', 'yes');
-  await expect(page.locator('#hud')).toBeVisible();
-  await expect(page.locator('#view')).toBeVisible();
-  await expect(page.locator('#overlay')).toBeHidden();
+  await expect.poll(() => page.evaluate(() => (window as typeof window & { frozenFrame?: unknown }).frozenFrame)).toEqual({
+    victory: true, reportHidden: true, visible: [true, true], unchanged: [true, true],
+  });
   await expect(page.locator('#overlay[data-outcome=victory]')).toBeVisible({ timeout: 7000 });
   await expect(page.locator('#verdict')).toBeHidden();
   expect(errors).toEqual([]);
@@ -574,6 +584,7 @@ test('briefing draws the complete map before spawning and after switching teams'
 });
 
 test('a slow connection gets one short welcome cue, then silence without a full track download', async ({ page }) => {
+  test.setTimeout(50_000);
   const errors: string[] = [], audio: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('request', req => {
@@ -589,6 +600,7 @@ test('a slow connection gets one short welcome cue, then silence without a full 
         this.connect(meter);
         const data = new Float32Array(meter.fftSize);
         Object.assign(window, {
+          cueElapsed: () => meter.context.currentTime - (args[0] || 0),
           cuePlaying() {
             meter.getFloatTimeDomainData(data);
             return data.some(x => Math.abs(x) > .0002);
@@ -606,7 +618,12 @@ test('a slow connection gets one short welcome cue, then silence without a full 
   await page.locator('#formats button').nth(2).click();
   await expect(music).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(signal).toBe(true);
-  await expect(music).toHaveAttribute('aria-pressed', 'false', { timeout: 15000 });
+  // Headless audio may advance slower than wall time on a busy host.
+  // The source must still play exactly ten seconds on its audio clock.
+  const elapsed = () => page.evaluate(() => (window as typeof window & { cueElapsed: () => number }).cueElapsed());
+  await expect.poll(elapsed, { timeout: 30000 }).toBeGreaterThanOrEqual(10);
+  await expect(music).toHaveAttribute('aria-pressed', 'false');
+  expect(await elapsed()).toBeLessThan(15);
   await expect.poll(signal).toBe(false);
   await page.locator('#formats button').first().click();
   await expect(music).toHaveAttribute('aria-pressed', 'false');
