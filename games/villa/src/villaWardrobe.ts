@@ -91,7 +91,10 @@ function wardrobePull() {
         const y = fixing + sign * (lift - radial * Math.cos(bend)), z = depth + radial * Math.sin(bend);
         // Concentric tool marks on the seats, long strokes down the handle.
         uv.push((depth <= 23 ? x : y) / 210, (depth <= 23 ? radius : x + .54 * z) / 44);
-        rgb.push(gain, gain, gain);
+        // The return toward the oak stays darker than the rubbed outside.
+        // Carry the same brushing around both bends without painting a glint.
+        const finish = gain * (depth <= 23 ? 1 : .78 + .32 * radial / radius);
+        rgb.push(finish, finish, finish);
         return skin.point(x / 1000, y / 1000, z / 1000);
       });
       if (previous) skin.join(previous, ring);
@@ -121,7 +124,7 @@ function pullFinish() {
   map.name = 'wardrobe/drawn-brass'; map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.generateMipmaps = true; map.minFilter = THREE.LinearMipmapLinearFilter; map.magFilter = THREE.LinearFilter;
   map.needsUpdate = true;
-  const metal = villaMaterial('#dfbd86', .53, .59);
+  const metal = villaMaterial('#bb884b', .43, .76);
   metal.name = 'wardrobe/satin-pull'; metal.vertexColors = true; metal.roughnessMap = map;
   return metal;
 }
