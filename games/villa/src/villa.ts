@@ -635,7 +635,8 @@ export class VillaGame extends BaseGame {
         button.focus({preventScroll:true}); // focus only: a reader's Escape is never a pointer-capture gesture
       }
     };
-    const opened = id ? this.libraryDialog!.open(id,this.isZhLang(),dismiss) : this.reading.open(host,this.isZhLang(),dismiss);
+    const opened = id ? this.libraryDialog!.open(id,this.isZhLang(),dismiss)
+      : this.reading.open(host,this.isZhLang(),dismiss,this.resolveAsset('assets/reading.webp'),!!this.state.carriedTea.source);
     if (opened) this.audio.cue('panel-open');
     else this.refuse(id ? (this.isZhLang() ? '此浏览器打不开书目，书名也印在书脊上。' : 'The list could not open. You can also read the titles on the spines.') :
       (this.isZhLang() ? '此浏览器无法打开读本。' : 'The book could not open in this browser.'));

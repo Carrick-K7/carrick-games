@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { motorcycleHands } from './villaRiderHands.js';
 import { VillaModelBuilder } from './villaModel.js';
 import { PLAYER_RADIUS, setVillaColliderNarrowPhase, type VillaCollider } from './villaWorld.js';
 import { createVillaScooter, registerVillaScooterColliders, villaMotorcycleLean, villaScooterAnchors,
@@ -25,6 +26,7 @@ export function createVillaScooterModel(parent:THREE.Object3D) {
   const display=motorcycleDisplay(body,m);
   body.finish();
   const lever=motorcycleFork(front,m);
+  const hands=motorcycleHands(lean,front);
   const nose=motorcycleWheel(front,m,true),rear=motorcycleWheel(swing,m,false);
   const updateContact=motorContact(root,[rear.tyre,nose.tyre],0,limits.wheelbase/2,1.035);
   const prop=new VillaModelBuilder(lean,'scooterFoldingStand');
@@ -61,6 +63,7 @@ export function createVillaScooterModel(parent:THREE.Object3D) {
     lean.rotation.z=bank;
     front.quaternion.setFromAxisAngle(axis,-steering/axis.y);
     lever.rotation.y=braking?-.32:0;
+    hands(mounted,braking);
     prop.root.rotation.x=mounted?1.34:0;
     m.tail.emissiveIntensity=braking?1.68:.32;
     m.lens.emissiveIntensity=mounted?1.35:.32;
