@@ -5,7 +5,7 @@ import { FittedCaseBuilder, fittedVeneer, hanger, hangingGarment, shoe, wovenClo
 
 import { reededGlass } from './villaBathDoors.js';
 import { bathLinen, bathMat, mountedTowels } from './villaInteriorBath.js';
-import { fitBasinTray, fitBathBridge, fitShowerHardware } from './villaSuiteBath.js';
+import { fitBasinTray, fitBathBridge, fitShowerHardware, fitVanityMixer } from './villaSuiteBath.js';
 import { createVillaRoomMirror } from './villaInteriorMirror.js';
 import type { PutSurface } from './villaFurnitureForms.js';
 
@@ -137,11 +137,7 @@ export function createVillaSuiteFittings(parent: THREE.Object3D) {
         [.035, .018, .033], [.024, .014, .024], [.024, 0, .024]], 36), cream, [x, .88, .008]);
       b.geometry(vessel([[.022, -.022], [.022, .010], [.034, .014], [.035, .017], [.030, .018], [.017, .016], [.017, -.022]], 22), nickel, [x, .88, .008]);
       b.beam([x - .017, .889, .008], [x + .017, .889, .008], .002, nickel, 6);
-      b.geometry(formedTube([[0, -.04, 0, .030], [0, .006, 0, .034], [0, .014, 0, .034], [0, .019, 0, .026],
-        [0, .102, 0, .025], [0, .110, 0, .021], [0, .298, 0, .018], [0, .328, .007, .018],
-        [0, .348, .028, .018], [0, .358, .064, .018], [0, .358, .130, .017], [0, .352, .16, .017],
-        [0, .334, .18, .018], [0, .307, .185, .019], [0, .294, .185, .019]], 14, .003, [1, 0, 0]), nickel, [x, .88, -.294]);
-      b.geometry(cabinetPull(.105, .02, .006), nickel, [x + .028, 1.008, -.294], [0, 0, .33]);
+      fitVanityMixer(b, finishes, x);
       for (const y of [.306, .626]) {
         b.geometry(panel(2.05, .301, .016, .025, .003), oak, [x, y, .344]);
         b.geometry(surround(1.989, .247, .024, [[0,0],[.003,.007],[.011,.009],[.015,.003],[.018,0]],3),

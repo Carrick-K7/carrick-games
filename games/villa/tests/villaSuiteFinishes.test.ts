@@ -82,6 +82,21 @@ describe('finished wet rooms and bedroom', () => {
     expect(down(shared,13.694,.380,1.01,.826)).toHaveLength(0);
   });
 
+  it('aims the open mixer mouths inside both bowls and leaves a gap behind the side levers', () => {
+    for (const x of [-9.04,-6.96]) {
+      const outlet = -8.39 - .294 + .196;
+      const up = (dx: number) => cast(wet,[x+dx,3.6+1.151,outlet],[0,.038,0]);
+      expect(up(0)).toHaveLength(0);
+      for (const dx of [-.017,.017]) expect(material(up(dx)[0]).metalness).toBeGreaterThan(.5);
+      const bowl = down(wet,x,outlet,1.15,.88);
+      expect(top(bowl)).toBeGreaterThan(.898);
+      expect(top(bowl)).toBeLessThan(1.01);
+      const lever = down(wet,x+.048,-8.654,1.10,.99);
+      expect(top(lever)).toBeCloseTo(1.064,2);
+      expect(down(wet,x+.029,-8.654,1.10,.99)).toHaveLength(0);
+    }
+  });
+
   it('fits all four caddy pads to the curved lip and lets water pass through each routed slot', () => {
     for (const x of [-.614,.614]) for (const z of [.41,.585]) {
       const rim = down(wet,-11.55+x,-6.65+z,.658,.62)[0];
