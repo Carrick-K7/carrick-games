@@ -1,4 +1,4 @@
-import {clamp,kits} from './world.js?v=2.21.0'
+import {clamp,kits} from './world.js?v=2.22.0'
 export const sourceName=id=>kits[id]?.name??(id==='frag'?'手雷':id==='rpg'?'RPG-7':'')
 export const confirmationDuration=.35
 const easeOut=u=>1-(1-clamp(u))**3
@@ -64,10 +64,17 @@ export class Confirmation{
  }
 }
 
-// Local coordinates point straight ahead. Reuse the gradients for every
-// direction and pulse, without a blur pass on the full HUD.
+// Rasterize the static gradients once in a small buffer. The full HUD stays
+// accelerated. Rotating and pulsing the result needs no new gradient programs.
+export function cueLayer(w,h,paint){
+ const buffer=document.createElement('canvas')
+ buffer.width=w;buffer.height=h
+ paint(buffer.getContext('2d',{willReadFrequently:true}))
+ return buffer
+}
 const damageRadius=112
-function damageColours(c){
+function damageCue(c){
+ c.scale(3,3);c.translate(50,20)
  const band=c.createLinearGradient(-48,0,48,0)
  band.addColorStop(0,'#ff221000');band.addColorStop(.22,'#ed211382')
  band.addColorStop(.5,'#ff351eef');band.addColorStop(.78,'#ed211382');band.addColorStop(1,'#ff221000')
@@ -75,7 +82,13 @@ function damageColours(c){
  rim.addColorStop(0,'#ff603200');rim.addColorStop(.5,'#ffead6');rim.addColorStop(1,'#ff603200')
  const glow=c.createRadialGradient(0,0,0,0,0,45)
  glow.addColorStop(0,'#ff4223ab');glow.addColorStop(.4,'#fa23144b');glow.addColorStop(1,'#e0230c00')
- return {band,rim,glow}
+ c.save();c.scale(1,.39);c.fillStyle=glow;c.fillRect(-45,-45,90,90);c.restore()
+ c.beginPath();c.moveTo(-48,11);c.quadraticCurveTo(-26,.8,-7,-1)
+ c.lineTo(0,-6);c.lineTo(7,-1);c.quadraticCurveTo(26,.8,48,11)
+ c.quadraticCurveTo(0,-1,-48,11)
+ c.fillStyle=band;c.fill()
+ c.beginPath();c.moveTo(-32,7.67);c.quadraticCurveTo(0,2.33,32,7.67)
+ c.strokeStyle=rim;c.lineWidth=1.54;c.stroke();
 }
 export class DamageIndicator{
  constructor(){this.directions=[]}
@@ -97,7 +110,7 @@ export class DamageIndicator{
  draw(c,x,y,t,yaw){
   while(this.directions.length&&t-this.directions[0].t>=1)this.directions.shift()
   if(!this.directions.length)return
-  const {band,rim,glow}=this.colours??=damageColours(c)
+  const cue=this.cue??=cueLayer(300,120,damageCue)
   for(const d of this.directions){
    const age=t-d.t
    if(age<0)continue
@@ -105,13 +118,7 @@ export class DamageIndicator{
    c.save();c.translate(x,y);c.rotate(d.angle-yaw);c.translate(0,-damageRadius-7*(1-snap))
    c.globalAlpha*=(.72+.28*easeOut(age/.05))*(1-fade*fade*(3-2*fade))
    c.scale(.85+.15*snap,1.18-.18*snap)
-   c.save();c.scale(1,.39);c.fillStyle=glow;c.fillRect(-45,-45,90,90);c.restore()
-   c.beginPath();c.moveTo(-48,11);c.quadraticCurveTo(-26,.8,-7,-1)
-   c.lineTo(0,-6);c.lineTo(7,-1);c.quadraticCurveTo(26,.8,48,11)
-   c.quadraticCurveTo(0,-1,-48,11)
-   c.fillStyle=band;c.fill()
-   c.beginPath();c.moveTo(-32,7.67);c.quadraticCurveTo(0,2.33,32,7.67)
-   c.strokeStyle=rim;c.lineWidth=1.54;c.stroke();c.restore()
+   c.drawImage(cue,-50,-20,100,40);c.restore()
   }
  }
 }

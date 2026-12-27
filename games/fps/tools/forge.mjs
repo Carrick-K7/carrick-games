@@ -4,8 +4,9 @@ import {buildTrooper,horizon} from './operator.mjs'
 const args=process.argv.slice(2);
 const want=k=>!args.length||args.includes(k);
 if(want('recon'))archive([horizon(),...[0,1,2].map(buildTrooper)],'dist/art/recon.bin')
-import {buildTruck} from './vehicle.mjs'
-if(want('atlas'))archive([0,1,2].map(buildTruck),'dist/art/atlas.bin')
+import {buildTruck,stranded} from './vehicle.mjs'
+import {courier,salvage} from './courier.mjs'
+if(want('atlas'))archive([...[0,1,2].map(buildTruck),...[0,1].map(courier),...[0,1].map(salvage),stranded()],'dist/art/atlas.bin')
 import {accessories} from './accessories.mjs'
 if(want('kit')||want('addons'))archive(accessories(),'dist/art/addons.bin')
 import {buildProp} from './equipment.mjs'

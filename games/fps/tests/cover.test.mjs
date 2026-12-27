@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.21.0'
-import {trace,clear,free,move,surfaceOf} from '../dist/world.js?v=2.21.0'
-import {launch,advanceRockets} from '../dist/armor.js?v=2.21.0'
+import {Round} from '../dist/sim.js?v=2.22.0'
+import {roomAt} from '../dist/layout.js?v=2.22.0'
+import {advanceProp} from '../dist/handling.js?v=2.22.0'
+import {trace,clear,free,move} from '../dist/world.js?v=2.22.0'
+import {launch,advanceRockets} from '../dist/armor.js?v=2.22.0'
 
 for(const format of [0,1,2,3]){
  const events=[]
@@ -19,13 +21,24 @@ for(const format of [0,1,2,3]){
   Object.assign(enemy,{x:b.x,z:b.minZ-1,y:0,hp:100,immune:0})
   const y=Math.min(1,b.h-.2)
   const front={x:p.x,z:b.maxZ+.12,y}
+  // The layout reserves the old crate footprint for steel equipment inside
+  // the four halls. Classify by physical location, independently of the mesh.
+  const wood=b.type==='crate'&&roomAt(b.x,b.z)<0
+  const expected=wood?'timber':'metal'
+  const prop={...front,vx:0,vy:0,vz:-4,spin:12,t:5,age:0,impact:-1,pitch:0,roll:0,radius:.051}
+  advanceProp(r,prop,.025)
+  assert.equal(events.at(-1)?.kind,'bounce')
+  assert.equal(events.at(-1).material,expected)
+  // The finish affects the sound. These loaded cabinets remain less
+  // elastic than the bare steel panels, exactly like the original cover.
+  assert(Math.abs(prop.vz-4*(b.type==='crate'?.35:.43))<1e-6)
   for(let i=0;i<8;i++){
    p.pitch=Math.atan2(y-r.eye,3);p.yaw=0;r.recoil=0
    r.fire()
    const shot=events.at(-1)
    assert.equal(shot.kind,'shot')
    assert.equal(shot.box,b)
-   assert.equal(shot.surface,surfaceOf(b.type))
+   assert.equal(shot.surface,expected)
   }
   r.supply[0]=r.gun.mag
   r.explode(front,p,7.8,180,'frag')

@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import {createCanvas,Path2D} from '@napi-rs/canvas'
-import {Round} from '../dist/sim.js?v=2.21.0'
-import {Interface} from '../dist/hud.js?v=2.21.0'
+import {Round} from '../dist/sim.js?v=2.22.0'
+import {Interface} from '../dist/hud.js?v=2.22.0'
 
 Object.assign(globalThis,{innerWidth:1330,innerHeight:820,devicePixelRatio:1,Path2D})
+let layers=0
+globalThis.document={createElement:()=>{layers++;return createCanvas(1,1)}}
 const hud=new Interface(createCanvas(1,1),false),c=hud.c
 const view={project:()=>[0,0,false]}
 const panel=[],print=c.fillText
@@ -37,6 +39,9 @@ for(const format of [0,1,2,3]){
  assert(panel.some(s=>s.includes('Ctrl 起身')))
 }
 
+assert.equal(layers,1,'Reuse one breathing mask across modes')
+assert.equal(hud.wound.width,384)
+assert.equal(hud.wound.height,384)
 // Observe the HUD against the simulation's five-second recovery delay.
 // The edge pulses before healing, then clears as the actual hit points return.
 const r=new Round({format:0,seed:701}),enemy=r.units.at(-1)

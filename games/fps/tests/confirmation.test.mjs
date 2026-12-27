@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
-import {confirmationDuration} from '../dist/confirmation.js?v=2.21.0'
-import {Interface} from '../dist/hud.js?v=2.21.0'
+import {confirmationDuration} from '../dist/confirmation.js?v=2.22.0'
+import {Interface} from '../dist/hud.js?v=2.22.0'
 
+let layers=0
+globalThis.document={createElement:()=>{layers++;return createCanvas(1,1)}}
 const hud=new Interface(createCanvas(96,96),false),c=hud.c,fx=hud.confirmation
 const p={hp:100},v={}
 function event(time,k,e={}){hud.event(k,{a:p,v,...e},{time,p})}
@@ -112,4 +114,7 @@ hurt(10,.1,10);hurt(10.1,-.1,10)
 assert.equal(hud.damage.directions.length,1)
 assert(incoming(10.2).back>0)
 event(10.3,'death');assert.equal(incoming(10.4).back,0)
+assert.equal(layers,1,'Rotating and fading a hit must reuse the direction cue')
+assert.equal(hud.damage.cue.width,300)
+assert.equal(hud.damage.cue.height,120)
 console.log('Damage cues follow rotation, fade independently and refresh across the angle seam')

@@ -1,12 +1,12 @@
-import {fallState} from './fallen.js?v=2.21.0'
-import {deckAt} from './layout.js?v=2.21.0'
-import {bind,characterPose,hanging} from './motion.js?v=2.21.0'
-import {mannequin} from './skin.js?v=2.21.0'
+import {fallState} from './fallen.js?v=2.22.0'
+import {deckAt} from './layout.js?v=2.22.0'
+import {bind,characterPose,hanging} from './motion.js?v=2.22.0'
+import {mannequin} from './skin.js?v=2.22.0'
 export {characterPose}
 import * as T from './vendor/three.core.js';
-import {texImage,texture} from './geo.js?v=2.21.0';
-import {carryFor} from './carry.js?v=2.21.0'
-import {kits,clamp,trace} from './world.js?v=2.21.0';
+import {texImage,texture} from './geo.js?v=2.22.0';
+import {carryFor} from './carry.js?v=2.22.0'
+import {kits,clamp,trace} from './world.js?v=2.22.0';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Undo tools/compact.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.
@@ -111,10 +111,13 @@ export async function decodeModels(buffer){
  return unpack(buffer)
 }
 export function dress(m,art){
+ // Separate finishes can share one decoded map and one GPU allocation.
+ // Scope this cache to the material set, including its full-size callbacks.
+ const maps=Object.create(null)
  const create=(name,map,roughness=.75,metalness=0,detail=0,color=0xffffff)=>{
   const params={vertexColors:true,roughness,metalness,color};
   if(map){
-   params.map=texImage(art[map]);
+   params.map=maps[map]??=texImage(art[map]);
    if(detail){params.bumpMap=params.map;params.bumpScale=detail}
   }
   const obj=m[name]=new T.MeshStandardMaterial(params);obj.name=name;

@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.js'
-import {Pack,texture,PI} from './geo.js?v=2.21.0'
-import {frontage,doorHead} from './gallery.js?v=2.21.0'
-import {halls} from './layout.js?v=2.21.0'
+import {Pack,texture,PI} from './geo.js?v=2.22.0'
+import {frontage,doorHead} from './gallery.js?v=2.22.0'
+import {halls} from './layout.js?v=2.22.0'
 const ink=0x1b282e,beam=0x475153,safety=0xd08b27,rust=0x8c3920,ivory=0xc6c6b4,glass=0x324657,white=0xffffff
 function plaques(m){
  for(const a of [...halls,{id:4,coat:0x1f3236,code:'B',sign:'EAST  QUAY'}]){
@@ -166,14 +166,24 @@ export function district(world,m){
  for(const a of halls)shed(g,a)
  world.add(g.build(m,true))
 }
-export function screenPanel(g,b){
+export function screenPanel(g,b,variant){
  const w=b.w,h=b.h
- g.box(0,h/2,0,w,h,b.d,0x869392,'hangar')
+ g.box(0,h/2,0,w,h,b.d,variant?0x98998d:0x869392,'hangar')
  for(let s of [-1,1]){
   g.box(0,1.2,s*(b.d*.5+.012),w,.165,.025,0xe7aa49)
   g.box(0,.26,s*(b.d*.5+.012),w,.45,.038,0x374143,'plate')
   g.box(s*(w*.5-.054),h*.5,0,.094,h,.32,0x434a49)
-  g.add('plane',.42*s,1.58,s*(b.d*.5+.035),.42,.199,1,white,'serial',0,s<0?PI:0)
+  const z=s*(b.d*.5+.017)
+  for(const k of [-1,1]){
+   const x=k*(w*.5-.26)
+   g.box(x,h*.5,z,.078,h-.1,.037,0x4b5856)
+   for(const y of [.211,h-.228])g.box(x,y,z+s*.02,.179,.132,.015,0x788383)
+  }
+  if(variant){
+   g.box(0,h-.12,z,w,.084,.04,0x4f5a5c)
+   g.box(.68*s,.82,z,.39,.09,.012,0x716352,'flat',0,0,s*.18)
+   g.box(.762*s,.73,z,.241,.043,.013,0x6f584e,'flat',0,0,s*.27)
+  }
  }
 }
 
