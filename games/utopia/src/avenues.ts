@@ -1,9 +1,12 @@
+import { lamp, litterBin } from './lamppost.ts'
+import { guardPost } from './guardrail.ts'
+import { accessCovers } from './paving.ts'
 import { forestClearance } from './quarters.ts'
 import { garageAt, parkingReserve } from './parking.ts'
 import { gates, gateLayout } from './stationAccess.ts'
 import { shelter } from './shelter.ts'
 import * as T from 'three'
-import { Kit, custom, iron, paper, cream, gold, ink } from './kit.ts'
+import { Kit, custom, type FX, iron, paper, cream, gold, ink } from './kit.ts'
 import { tree, grass, shrub } from './botany.ts'
 import { edges, nodes, east, inside, tideBridge, type Edge, type Node } from './map.ts'
 import { through } from './express.ts'
@@ -28,8 +31,8 @@ export const paving = 0xe2ddcd,
 // Join the cross-sections of a street into ribbons. One bucket per finish keeps
 // the curved curb, white lines and bridge fascias from becoming separate draws.
 class Ribbons {
-  private shapes: [string, number, number][] = []
-  buckets = new Map<string, { color: number; fx: number; vertices: number[]; uv: number[]; tri: number[] }>()
+  private shapes: [string, number, FX][] = []
+  buckets = new Map<string, { color: number; fx: FX; vertices: number[]; uv: number[]; tri: number[] }>()
   strip(
     e: Path,
     l: number,
@@ -37,7 +40,7 @@ class Ribbons {
     y: number,
     h: number,
     color: number,
-    fx = 0,
+    fx: FX = 0,
     from = 3,
     to = e.span - 3,
   ) {
@@ -64,7 +67,7 @@ class Ribbons {
         p.y + h,
         p.z + r * cos(p.a),
       )
-      uv.push(d, 0, d, 1)
+      uv.push(d, l, d, r)
       if (j) tri.push(n - 2, n - 1, n, n - 1, n + 1, n)
     }
   }
@@ -92,11 +95,6 @@ export function signalMast(k: Kit) {
     k.box(3.39, 1.917 + j * 0.142, -3.31, 0.11, 0.017, 0.157, ink)
   }
   k.near = false
-}
-export function lamp(k: Kit, side: number) {
-  k.box(0, 1.55, side * 3.41, 0.093, 3.1, 0.093, ink)
-  k.box(0, 3.07, side * 3.1, 0.13, 0.11, 0.77, ink)
-  k.box(0, 2.97, side * 2.76, 0.29, 0.15, 0.55, 0xffda87, 9)
 }
 function follow(k: Kit, e: Edge, d: number) {
   const p = sampleAt(e, d)
@@ -158,9 +156,13 @@ function deck(k: Kit, m: Ribbons, e: Edge) {
     m.strip(e, edge, edge, s > 0 ? 0.73 : 0.61, s > 0 ? 0.61 : 0.73, cream, 3, from, to)
     m.strip(e, edge - 0.05 * s, edge - 0.05 * s, s > 0 ? 0.61 : 0.73, s > 0 ? 0.73 : 0.61, cream, 3, from, to)
     m.strip(e, edge - 0.05, edge + 0.05, 0.45, 0.45, iron, 0, from, to)
-    for (let j = from; j <= to; j += 1.45) {
+    for (const wall of [-1, 1]) {
+      const z = edge + .05 * wall
+      m.strip(e, z, z, wall > 0 ? .45 : .402, wall > 0 ? .402 : .45, iron, 0, from, to)
+    }
+    for (let j = from, i = 0; j <= to; j += 1.45, i++) {
       follow(k, e, j)
-      k.box(0, 0.43, edge, 0.084, 0.51, 0.084, iron)
+      guardPost(k, edge, i, true)
     }
     for (let i = 8; i < e.span - 6; i += 11) {
       follow(k, e, i)
@@ -188,16 +190,17 @@ function streets(k: Kit, m: Ribbons, r: () => number, links: Edge[]) {
     const start = margin(a),
       end = span - margin(b)
     const tail = e === tideBridge ? 5.24 : b.fillet ? 5.74 : 3
-    m.strip(e, -3.08, 3.08, 0.078, 0.078, road, 7, a.fillet ? 5.74 : 3, span - tail)
+    m.strip(e, -3.08, 3.08, 0.078, 0.078, road, [7, 1], a.fillet ? 5.74 : 3, span - tail)
+    accessCovers(k, e, start, end)
     if (e.rapid) {
       for (const side of [-1, 1]) {
         const z = 3.04 * side
         m.strip(e, z - 0.042, z + 0.042, 0.74, 0.74, cream, 3, 5.27, span - 5.27)
         m.strip(e, z, z, 0.45, 0.74, 0x286766, 0, 5.27, span - 5.27)
         m.strip(e, z, z, 0.74, 0.45, 0x286766, 0, 5.27, span - 5.27)
-        for (let d = 5.4; d < span - 5.3; d += 1.72) {
+        for (let d = 5.4, i = 0; d < span - 5.3; d += 1.72, i++) {
           follow(k, e, d)
-          k.box(0, 0.435, z, 0.096, 0.626, 0.088, iron)
+          guardPost(k, z, i, false)
         }
       }
     }
@@ -207,8 +210,8 @@ function streets(k: Kit, m: Ribbons, r: () => number, links: Edge[]) {
       m.strip(e, -0.051, 0.051, 0.102, 0.102, 0xffedb4, 0, d - 0.69, d + 0.69)
     }
     for (const s of [-1, 1]) {
-      const side = (u: number, v: number, y: number, color: number, from = 3, to = span - 3) =>
-        m.strip(e, s < 0 ? -v : u, s < 0 ? -u : v, y, y, color, 0, from, to)
+      const side = (u: number, v: number, y: number, color: number, from = 3, to = span - 3, fx = 0) =>
+        m.strip(e, s < 0 ? -v : u, s < 0 ? -u : v, y, y, color, fx, from, to)
       const outer = bridge ? 4.53 : 5.24
       const curbFrom = a.fillet ? 5.74 : a.rotary ? 5.6 : e === tideBridge ? 5.24 : 3.025,
         curbTo = span - (b.fillet ? 5.74 : b.rotary ? 5.6 : e === tideBridge ? 5.24 : 3.025)
@@ -223,9 +226,9 @@ function streets(k: Kit, m: Ribbons, r: () => number, links: Edge[]) {
           : [[curbFrom, curbTo]]
       for (const [begin, finish] of kerbs) {
         if (finish <= begin) continue
-        side(3.04, outer, 0.225, paving, begin, finish)
-        side(3.04, 3.2, 0.244, paper, begin, finish)
-        m.strip(e, 3.04 * s, 3.04 * s, s > 0 ? 0.03 : 0.24, s > 0 ? 0.24 : 0.03, paper, 0, begin, finish)
+        side(3.04, outer, 0.225, paving, begin, finish, 58)
+        side(3.04, 3.2, 0.244, paper, begin, finish, 59)
+        m.strip(e, 3.04 * s, 3.04 * s, s > 0 ? 0.03 : 0.24, s > 0 ? 0.24 : 0.03, paper, 59, begin, finish)
         m.strip(e, outer * s, outer * s, s > 0 ? 0.23 : 0, s > 0 ? 0 : 0.23, paving, 0, begin, finish)
       }
       side(2.72, 2.8, 0.102, cream, start - 0.6, end + 0.6)
@@ -254,15 +257,8 @@ function streets(k: Kit, m: Ribbons, r: () => number, links: Edge[]) {
         follow(k, e, start + ((i + (s > 0 ? 0.27 : 0.73)) * (end - start)) / n)
         lamp(k, s)
       }
-      k.near = true
-      for (let d = start; d < end; d += 1.55) {
-        follow(k, e, d)
-        k.box(0, 0.237, s * 4.23, 0.025, 0.012, 2, 0xb5b3a9)
-      }
       follow(k, e, start + 4.91)
-      k.box(0, 0.5, s * 4.92, 0.44, 0.62, 0.42, 0x356359)
-      k.box(0, 0.85, s * 4.92, 0.5, 0.1, 0.48, iron)
-      k.near = false
+      litterBin(k, s)
     }
     if (bridge) deck(k, m, e)
   }
@@ -282,13 +278,13 @@ export function avenues(k: Kit, r: () => number) {
   for (const n of nodes) {
     const f = n.fillet
     if (!f) continue
-    const strip = (u: number, v: number, y: number, color: number, h = y, fx = 0) =>
+    const strip = (u: number, v: number, y: number, color: number, h = y, fx: FX = 0) =>
       m.strip(f, u, v, y, h, color, fx, 2.9, f.span - 2.9)
-    strip(-3.08, 3.08, 0.078, road, 0.078, 7)
+    strip(-3.08, 3.08, 0.078, road, 0.078, [7, 1])
     for (const side of [-1, 1]) {
-      strip(side * 4.14 - 1.1, side * 4.14 + 1.1, 0.225, paving)
-      strip(side * 3.12 - 0.08, side * 3.12 + 0.08, 0.244, paper)
-      strip(side * 3.04, side * 3.04, side > 0 ? 0.03 : 0.24, paper, side > 0 ? 0.24 : 0.03)
+      strip(side * 4.14 - 1.1, side * 4.14 + 1.1, 0.225, paving, 0.225, 58)
+      strip(side * 3.12 - 0.08, side * 3.12 + 0.08, 0.244, paper, 0.244, 59)
+      strip(side * 3.04, side * 3.04, side > 0 ? 0.03 : 0.24, paper, side > 0 ? 0.24 : 0.03, 59)
       strip(side * 2.76 - 0.04, side * 2.76 + 0.04, 0.102, cream)
     }
     for (const d of [4.4, 7.4, 10.4]) m.strip(f, -0.05, 0.05, 0.104, 0.104, 0xffedb4, 0, d - 0.69, d + 0.69)

@@ -113,7 +113,7 @@ export type Person = Actor & {
   purpose?: string
   nextCheck?: number
   farm?: number
-  back?: Point[]
+  back?: WalkPoint[]
   route: WalkPoint[]
   ride?: Transfer
   gate?: Gate
@@ -1415,15 +1415,15 @@ export class Simulation {
     p.route = []
     const u = 3.79 + (p.id % 4) * 0.117
     let here: Point = { x: p.x, z: p.z }
-    const push = (pt: Point, cross?: number) => {
+    const push = (pt: Point, cross?: number, umbrellaSide?: number) => {
       if (
         dist(pt, here) > 0.02 &&
         (cross === undefined || !crossOnDeck(cross, here, pt, p.route, this.network))
       )
-        p.route.push({ x: pt.x, z: pt.z, cross })
+        p.route.push({ x: pt.x, z: pt.z, cross, umbrellaSide })
       here = pt
     }
-    for (const pt of p.back ?? []) push(pt)
+    for (const pt of p.back ?? []) push(pt, undefined, pt.umbrellaSide)
     p.back = []
     const local = () => localPoint(here, n.center, n.yaw)
     const sign = (v: number) => (v < 0 ? -1 : 1)
@@ -1463,7 +1463,7 @@ export class Simulation {
           const side = -sign(localPoint(here, n.center, bearing(n, last)).z) * u
           for (let i = 0; i <= 9; i++) {
             const d = 1.82 + ((n.fillet.span - 3.64) * i) / 9
-            push(sampleAt(n.fillet, d, side, reverse))
+            push(sampleAt(n.fillet, d, side, reverse), undefined, sign(side))
           }
         }
         if (
@@ -1481,8 +1481,8 @@ export class Simulation {
         side = departure(b)
       const finish = len(n, b) - (b.rotary || b.fillet ? 6.83 : u)
       for (let d = (n.rotary || n.fillet ? 6.83 : u) + 1.95; d < finish; d += 1.95)
-        push(sample(n, b, d, side))
-      push(sample(n, b, finish, side))
+        push(sample(n, b, d, side), undefined, sign(side))
+      push(sample(n, b, finish, side), undefined, sign(side))
       n = b
     }
     if (p.ride) {
@@ -1514,12 +1514,14 @@ export class Simulation {
       if (d > 7) {
         const side = departure(b, place)
         const endD = Math.min(len(n, b) - margin(b), d)
-        p.back.push(here)
+        // On the way home the same pavement is on the opposite hand.
+        const hand = sign(side)
+        p.back.push({ ...here, umbrellaSide: -hand })
         for (let i = (n.rotary || n.fillet ? 6.83 : u) + 2; i < endD; i += 2) {
-          push(sample(n, b, i, side))
-          p.back.push(here)
+          push(sample(n, b, i, side), undefined, hand)
+          p.back.push({ ...here, umbrellaSide: -hand })
         }
-        push(sample(n, b, endD, side))
+        push(sample(n, b, endD, side), undefined, hand)
         p.back.reverse()
       }
     }
