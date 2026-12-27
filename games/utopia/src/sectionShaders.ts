@@ -1,3 +1,4 @@
+import { quiltMaterial } from './quilt.ts'
 import { mapleShader } from './maple.ts'
 // All colours match Kit's display-referred palette. Orthographic depth is linear.
 export const roomVert = `
@@ -19,6 +20,7 @@ precision highp float;
 uniform highp sampler2DShadow shade;
 uniform sampler2D signs;
 ${mapleShader}
+${quiltMaterial}
 uniform mat4 lightPV;
 uniform float pixelSize,day,lamps;
 uniform vec2 span;
@@ -80,6 +82,7 @@ void main(){
    c+=vec3(.08)*smoothstep(.69,.8,fract((p.x-.37*p.y)*2.));
    gl_FragColor=vec4(c,1.);return;
  }
+ if(style==57.) c=quiltColor(c,U);
  if(style==53.) c*=counterMaple(Q,n.y,F.y);
  if(style==5.){
    float a=texture2D(signs,vec2(U.x,1.-(F.y+1.-U.y)/F.z)).a;
