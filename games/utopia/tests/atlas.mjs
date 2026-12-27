@@ -65,7 +65,7 @@ function item(id, i) {
           bumper: [14.66, 10.47, 0.08],
         }[id]
         if (region && (dx > region[0] || dz > region[1] || y < region[2])) continue
-        if (!region && b.kind.startsWith('shape') && !(id === 'airport' && x > 306 && x < 326)) continue
+        if (!region && id !== 'station' && b.kind.startsWith('shape') && !(id === 'airport' && x > 306 && x < 326)) continue
         if (id === 'station' && !(dx <= 11.52 && dz < 4.68 && y >= 0.98)) continue
         if (id === 'airport' && !(x >= 279 && x < 326 && Math.abs(z + 16) < 66 && y > 0.11)) continue
         if (id === 'control' && !(dx < 0.1 && dz < 0.1)) continue
@@ -82,7 +82,12 @@ function item(id, i) {
     if (!solid.mat.length) continue
     if (!geo[b.kind]) {
       const flat = g.index ? g.toNonIndexed() : g
-      geo[b.kind] = ['position', 'normal', 'uv'].map((key) => Array.from(flat.attributes[key].array))
+      // CAD solids use normalized Int16 normals and no texture coordinates.
+      // Match the attribute conversion and default UVs of the WebGL renderer.
+      const { position, normal, uv } = flat.attributes
+      const normals = Array.from({ length: normal.count }, (_, i) =>
+        [normal.getX(i), normal.getY(i), normal.getZ(i)]).flat()
+      geo[b.kind] = [Array.from(position.array), normals, uv ? Array.from(uv.array) : Array(2 * position.count).fill(0)]
     }
     packets.push(solid)
   }
@@ -133,7 +138,7 @@ fs.writeFileSync(
     rain: 0,
     focus: 46,
     mirrorPV: pv,
-    traffic: Array(16).fill(0),
+    traffic: Array(20).fill(0),
     inside: false,
     fp: false,
   }),

@@ -1,3 +1,4 @@
+import { shopfront } from './storefront.ts'
 import { cafeArt } from './cafeArt.ts'
 import { clinic } from './living.ts'
 import { dwelling, unit } from './units.ts'
@@ -273,34 +274,25 @@ export function roomFront(
     k.box(0, 0.195, 0, w, 0.047, d * 2, maple)
     k.box(0, h, 0, w, 0.165, 2 * d, cream)
     k.box(0, h / 2, -d, w, h, 0.145, lib ? cream : pine)
+    // A visitor carries an open umbrella to the right until crossing the
+    // threshold. Clear the canopy as well as the narrower walking route.
+    const jamb = l.kind === 'shop' ? 0.89 : 0.66
     for (const s of [-1, 1]) {
+      const center = s * (X + jamb) * 0.5
       k.box(s * (X - 0.068), h / 2, 0, 0.136, h, d * 2, cream)
-      k.box(s * (X + 0.66) * 0.5, 0.304, d, X - 0.66, 0.26, 0.154, walnut)
-      k.box(s * (X + 0.66) * 0.5, h - 0.27, d, X - 0.66, 0.56, 0.13, col)
-      for (const p of [0.68, X * 0.615, X - 0.09]) k.box(s * p, h / 2, d, 0.089, h, 0.113, pine)
-      k.box(s * (X + 0.66) * 0.5, h - 0.661, d, X - 0.66, 0.069, 0.1, pine)
-      k.box(s * 0.65, 1.044, d, 0.062, 1.681, 0.083, maple)
+      k.box(center, 0.304, d, X - jamb, 0.26, 0.154, walnut)
+      k.box(center, h - 0.27, d, X - jamb, 0.56, 0.13, col)
+      for (const p of [jamb + 0.02, X * 0.615, X - 0.09]) k.box(s * p, h / 2, d, 0.089, h, 0.113, pine)
+      k.box(center, h - 0.661, d, X - jamb, 0.069, 0.1, pine)
+      k.box(s * (jamb - 0.01), 1.044, d, 0.062, 1.681, 0.083, maple)
     }
-    k.box(0, h - 0.164, d + 0.105, w + 0.1, 0.51, 0.305, col)
-    const signW = lib ? 5.4 : 3.09
-    k.box(0, h - 0.244, d + 0.303, signW, 0.674, 0.111, pine)
-    sign(
-      k,
-      0,
-      h - 0.244,
-      d + 0.374,
-      signW - 0.056,
-      0.61,
-      lib || !design(l) ? pine : col,
-      lib ? 20 : l.kind === 'clinic' ? 21 : labels.indexOf(shops[design(l)].name),
-    )
-    if (!lib && l.kind !== 'clinic')
-      for (let j = 0; j < 12; j++) {
-        const tint =
-          design(l) % 3 === 0 ? (j % 2 ? col : cream) : design(l) % 3 === 1 ? col : j % 5 === 0 ? cream : col
-        k.add('b', ((j - 5.5) * w) / 12, 1.953, d + 0.41, w / 12 + 0.001, 0.075, 0.853, tint, 0, 0, 0.26)
-        k.box(((j - 5.5) * w) / 12, 1.786, d + 0.794, w / 12, 0.153, 0.071, tint)
-      }
+    if (l.kind === 'shop') shopfront(k, design(l), w, d)
+    else {
+      k.box(0, h - 0.164, d + 0.105, w + 0.1, 0.51, 0.305, col)
+      const signW = lib ? 5.4 : 3.09
+      k.box(0, h - 0.244, d + 0.303, signW, 0.674, 0.111, pine)
+      sign(k, 0, h - 0.244, d + 0.374, signW - 0.056, 0.61, lib || !design(l) ? pine : col, lib ? 20 : 21)
+    }
   }
   k.near = true
   if (!section) for (let t = -d + 0.34; t < d; t += 0.314) k.box(0, 0.219, t, w - 0.14, 0.004, 0.011, walnut)

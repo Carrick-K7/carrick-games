@@ -1,5 +1,5 @@
-import {Pack,V,PI} from './geo.js?v=2.18.0'
-import {clamp} from './world.js?v=2.18.0'
+import {Pack,V,PI} from './geo.js?v=2.19.0'
+import {clamp} from './world.js?v=2.19.0'
 
 // Instanced scene props share their buffers. In local space forward is -Z.
 function tube(pack,z,r,length,color,material='gear',shape='round'){
@@ -67,7 +67,7 @@ export function rocketArt(view){
    if(!glow.parent)b.add(glow)
    glow.position.z=.072;glow.scale.set(.6,.48,1)
   }
-  const show=r.launcher&&r.p.hp>0
+  const show=r.launcher&&r.p.hp>0&&!r.p.climb
   held.visible=show
   if(!show)return
   const hip=1-r.ads,wait=Math.max(0,r.rpgReady-r.time)

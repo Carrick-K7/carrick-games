@@ -1,6 +1,45 @@
-import {roofs,treads,roofPanels} from './roofs.js?v=2.18.0'
+import {roofs,treads,roofPanels} from './roofs.js?v=2.19.0'
 const frame=0x344951,shadow=0x16262d,aluminium=0xa9b9b8,safety=0xf0b546,light=0xffedc7
+// Galvanized wall ladder, with standoffs clear of the shutter and a
+// through exit. Local +Z is the street side on both warehouses.
+function ladderArt(g,{x,z,h,s}){
+ g.at(x,0,z,s>0?0:Math.PI)
+ for(const k of [-1,1]){
+  const a=k*.45
+  g.box(a,h*.5+.09,.32,.075,h-.18,.094,frame,'plate')
+  g.box(a,h*.5+.09,.37,.067,h-.18,.012,safety)
+  for(const y of [.33,1.87,3.37,4.87,5.78]){
+   g.box(a,y,.074,.17,.24,.075,frame)
+   g.box(a,y,.19,.058,.083,.275,aluminium)
+   for(const dy of [-.076,.076])g.cyl(a,y+dy,.12,.04,.04,.04,shadow,'flat',Math.PI/2)
+  }
+  // The last meter is a continuous handhold, clear of the opening.
+  g.cyl(a,h+.5,.32,.071,1.11,.071,safety)
+  g.beam([a,h+1.04,.32],[a,h+1.04,-.49],.07,.07,safety,'flat','cyl')
+  g.cyl(a,h+.52,-.49,.071,1.08,.071,safety)
+  g.box(a,h+.02,-.49,.16,.04,.18,frame)
+  for(const v of [.32,-.49])g.ball(a,h+1.04,v,.078,.079,.078,safety)
+  // A pair of chevrons mark the ascent under the overhead screen.
+  for(const y of [.056,.39])g.beam([k*.29,y+1.07,.087],[0,y+1.3,.087],.064,.018,safety)
+  g.box(k*.803,5.89,1.442,.15,4.76,.18,frame)
+  g.box(k*.77,3.62,1.54,.078,.135,.02,safety)
+ }
+ for(let i=1;i<=20;i++){
+  const y=.3*i
+  g.cyl(0,y,.32,.048,.878,.048,i===1||i===20?safety:aluminium,'flat',0,0,Math.PI/2)
+  g.box(0,y+.021,.32,.8,.009,.028,frame)
+ }
+ g.box(0,3.65,1.529,1.55,.16,.042,safety)
+ g.box(0,4.19,1.545,1.56,.55,.068,frame)
+ g.add('plane',0,4.19,1.582,1.48,.48,1,0xffffff,'ladderExit')
+ g.box(0,4.48,1.59,1.61,.07,.18,shadow)
+ g.box(0,4.443,1.636,1.2,.013,.084,light,'light')
+ g.box(0,h+.009,-.14,1.31,.02,.28,frame)
+ g.box(0,h+.021,-.23,1.31,.014,.059,safety)
+ g.add('plane',0,h+.75,1.387,1.22,.4,1,0xffffff,'ladderExit',0,Math.PI)
+}
 export function roofArt(g,m,word){
+ word(m,'ladderExit','LADDER   /   6 M','#192931','#ffce70',62)
  word(m,'roofEntry','ROOF  ACCESS','#152c33','#ffda88',64)
  for(const r of roofs){
   const west=r.x<0,coat=west?0x97452c:0x25616b
@@ -27,6 +66,7 @@ export function roofArt(g,m,word){
    }
    g.box(x,y+1.81,z,w+.022,.08,d+.022,aluminium)
   })
+  ladderArt(g,r.ladder)
   for(const u of r.plant){
    g.at(u.x,r.h,u.z)
    g.box(0,.12,0,u.w,.24,u.d,frame)

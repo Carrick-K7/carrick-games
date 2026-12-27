@@ -1,6 +1,7 @@
 import { forestClearance } from './quarters.ts'
 import { garageAt, parkingReserve } from './parking.ts'
 import { gates, gateLayout } from './stationAccess.ts'
+import { shelter } from './shelter.ts'
 import * as T from 'three'
 import { Kit, custom, iron, paper, cream, gold, ink } from './kit.ts'
 import { tree, grass, shrub } from './botany.ts'
@@ -240,15 +241,8 @@ function streets(k: Kit, m: Ribbons, r: () => number, links: Edge[]) {
         const curb = offset(p, p.a, 0, 4.71 * s)
         if (forestClearance(curb.x, curb.z)) continue
         if (curb.x > 8.41 && curb.x < 13.89 && curb.z > -22.3 && curb.z < 2.35) continue
-        if (i === 1 && r() < 0.2) {
-          k.box(0, 0.31, s * 4.66, 3.34, 0.18, 1.12, iron)
-          k.box(0, 1.17, s * 5, 3.1, 1.73, 0.13, 0x5f9da0)
-          k.box(0, 2.12, s * 4.65, 3.37, 0.24, 1.29, 0x2c7779)
-          k.box(0, 1.993, s * 4.031, 3.131, 0.059, 0.066, 0xffdfa2, 3)
-          // Keep the lit post in the shelter, behind the through footpath.
-          k.box(-1.37, 1.25, s * 4.81, 0.16, 1.41, 0.16, gold, 3)
-          k.box(0, 0.49, 4.62 * s, 1.94, 0.16, 0.49, 0xb2754c)
-        } else {
+        if (i === 1 && r() < 0.2) shelter(k, s)
+        else {
           k.box(0, 0.29, 4.72 * s, 1.34, 0.19, 1.01, 0xb6bc99)
           grass(k, 0, 0.372, 4.71 * s, 0.86, 0.28, d)
           tree(k, 0, 4.71 * s, 2.18 + r() * 1.7, r, 0.34, r() < 0.055)

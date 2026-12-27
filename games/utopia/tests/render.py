@@ -1,6 +1,6 @@
 # Rasterize the game's meshes with its own shaders in a surfaceless OpenGL context.
 # Includes the reflection camera, moving surface, real shoreline lookup and boat tracks. No HUD.
-import json,moderngl as gl,numpy as np,sys
+import base64,json,moderngl as gl,numpy as np,sys
 from PIL import Image,ImageDraw,ImageFont
 from pathlib import Path
 ctx=gl.create_standalone_context(backend='egl')
@@ -36,6 +36,10 @@ def run(name):
   draw.text((256,i*128+62),label,255,font=font,anchor='mm',stroke_width=1)
  signs=ctx.texture(tex.size,1,tex.transpose(Image.Transpose.FLIP_TOP_BOTTOM).tobytes());signs.swizzle='RRRR';signs.build_mipmaps()
  noise=ctx.texture((256,256),1,np.random.default_rng(3201).integers(256,size=65536,dtype='u1').tobytes());noise.build_mipmaps()
+ board=json.loads((Path(__file__).resolve().parents[1]/'src'/'maple.json').read_text())
+ maple=ctx.texture((board['size'],board['size']),1,base64.b64decode(board['red']))
+ maple.build_mipmaps()
+ maple.use(8)
  elev=np.sin((d['hour']-6)*np.pi/12)
  day=np.clip((elev+.16)/.38,0.,1.)
  day=day*day*(3.-2.*day)
@@ -57,6 +61,7 @@ def run(name):
  I=np.eye(4)
  uniforms={'projectionMatrix':d['proj'],'viewMatrix':d['m'],'cameraPosition':d['eye'],'modelMatrix':I,'mirrorPV':I,'inv':inv,'day':day,'hour':float(d['hour']),'dusk':0.,'rain':0.,'wet':0.,'sun':d['sun'],'time':0.,'haze':[.85,.935,.956] if day else [.223,.33,.51],'topSky':[.35,.7,.91] if day else [.055,.098,.24],'lightPV':d['pv'],'px':1./3072,'terrace':2. if d['inside'] else 0.,'subject':[0,0,0,0],'grain':0,'signs':1,'depthMap':2,'reflection':0,'refl':0.,'level':2.,'dof':1.,'street':float(d['fp']),'focus':float(d['focus']),'vista':float(d['focus']),'pixel':[1./W,1./H],'src':3,'zbuf':4,'blurred':5}
  uniforms.update(nearClip=d.get('nearClip',.16),jets=d.get('jets',[0.]*8),mirrorPV=d['mirrorPV'],coast=6,traffic=d['traffic'],reflection=7,refl=1.,capture=0.,time=d['t'],rain=rain,wet=rain,dusk=dusk,topSky=sky,haze=haze)
+ uniforms['maple']=8
  for pr in [shadow,mat,back,water,post,blur]:
   for key,val in uniforms.items():
    if key not in pr:continue
