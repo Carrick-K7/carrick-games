@@ -241,7 +241,10 @@ export class Display {
     u.vista.value = focus
     const enclosed = !!c.userData.closedRoom
     if (!enclosed || this.dirty)
-      for (const kit of this.staticKits) kit.detail(c.position, [43, 87, 150][this.level])
+      for (const kit of this.staticKits) {
+        kit.detail(c.position, [43, 87, 150][this.level])
+        kit.batchOverview()
+      }
     const relight = this.dirty || Math.abs(minutes - this.lastLight) > (this.level === 2 ? 8 : 18)
     if (relight) {
       this.lastLight = minutes

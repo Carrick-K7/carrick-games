@@ -1,5 +1,27 @@
 import { type Kit, cream, ink, paper, gold, iron } from './kit.ts'
-import type { CivicKind } from './city.ts'
+import { civic, type CivicKind, type Lot } from './city.ts'
+import { isCoffee } from './designs.ts'
+import { clamp } from './math.ts'
+
+// The right end slopes down into the side aisle. Keep the entire barista
+// station level, including both feet when reaching for the espresso machine.
+const lobby = { left: -2.592, end: 0, front: -.987, back: -2.145 }
+export const bar = { left: -2.919, end: .36, front: -1.16, back: -1.81 }
+const edge = 1.032, rise = .067
+export const platform = (l: Lot) => civic(l.kind) ? lobby : isCoffee(l) ? bar : undefined
+export function staffFloor(deck: typeof lobby, x: number, z: number) {
+  return .22 + (z < deck.front && z > deck.back && x > deck.left
+    ? rise * clamp((edge - x) / (edge - deck.end)) : 0)
+}
+
+export function staffPlatform(k: Kit, { left, end, front, back }: typeof lobby, color: number) {
+  const run = edge - end, length = Math.hypot(run, rise), half = .034
+  const z = (front + back) / 2, depth = front - back
+  k.box((left + end) / 2, .22 + rise - half, z, end - left, 2 * half, depth, color)
+  // Offset by half the thickness along the normal so the top edges meet.
+  k.add('b', end + run / 2 - half * rise / length, .22 + rise / 2 - half * run / length,
+    z, length, 2 * half, depth, color, 0, 0, 0, -Math.atan2(rise, run))
+}
 
 export function civicInside(k: Kit, kind: CivicKind, section = false) {
   const c = { hospital: 0x258e91, fire: 0xbc4235, police: 0x36578a, school: 0x357156 }[kind]
@@ -9,9 +31,7 @@ export function civicInside(k: Kit, kind: CivicKind, section = false) {
   k.box(-.9, .82, -.818, 3.4, .07, .376, cream)
   k.box(-0.9, 0.66, -0.65, 3.32, 0.035, 0.02, gold)
   const detailed = kind === 'hospital' || kind === 'school'
-  // The staff pose is raised behind the counter. End the dais before
-  // the public aisle, so it never covers a walkable part of the lobby.
-  k.box(-.78, .253, -1.566, 3.624, .068, 1.158, 0xbe9469)
+  staffPlatform(k, lobby, 0xbe9469)
   if (detailed) {
     k.box(-.9, .294, -.655, 3.313, .087, .035, ink)
     for (const x of [-2.42, -1.46, -.34, .62]) k.box(x, .49, -.648, .027, .305, .031, cream)

@@ -1,3 +1,4 @@
+import { finishShader } from './finishes.ts'
 import { roomShader } from './roomShader.ts'
 import { quiltMaterial } from './quilt.ts'
 import { mapleShader } from './maple.ts'
@@ -21,6 +22,7 @@ precision highp float;
 uniform highp sampler2DShadow shade;
 uniform sampler2D signs;
 ${mapleShader}
+${finishShader}
 ${quiltMaterial}
 ${roomShader}
 uniform mat4 lightPV;
@@ -84,6 +86,7 @@ void main(){
    c+=vec3(.08)*smoothstep(.69,.8,fract((p.x-.37*p.y)*2.));
    gl_FragColor=vec4(c,1.);return;
  }
+ if(style>=63.&&style<=65.)c=finishSurface(c,Q,U,n,key,key,F.xy);
  if(style==57.) c=quiltColor(c,U);
  if(style==53.) c*=counterMaple(Q,n.y,F.y);
  if(style==5.){

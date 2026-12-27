@@ -1,3 +1,4 @@
+import { terrain } from './terrainLOD.ts'
 import { riverRail } from './riverRail.ts'
 import { platformCanopy } from './platformCanopy.ts'
 import { parkingLots, parkingReserve } from './parking.ts'
@@ -16,7 +17,7 @@ import { bearing, eastWest, project, nearest, near } from './curves.ts'
 import { phase, signalized, greenEnd, yieldsToMain } from './map.ts'
 import { overpasses } from './bridgeModels.ts'
 import * as T from 'three'
-import { Kit, cream, iron, ink, paper, glass, gold, land, custom } from './kit.ts'
+import { Kit, cream, iron, ink, paper, glass, gold, land } from './kit.ts'
 import { edges, nodes, east, west, rail, between, length, stations, green, segmentDist, type RoadNetwork } from './map.ts'
 import { sin, cos, rand, pick, TAU, pi } from './math.ts'
 import { tree, shrub, palm, woodland } from './botany.ts'
@@ -65,7 +66,7 @@ function relief(k: Kit) {
       p.setXYZ(i, a * w, height(a, b), b * d)
     }
     g.computeVertexNormals()
-    k.add(custom(g), x, 0, z, 1, 1, 1, 0x89a057, 17)
+    k.add(terrain(g), x, 0, z, 1, 1, 1, 0x89a057, 17)
     woodland(k, x, z, w, d, height)
   }
 }

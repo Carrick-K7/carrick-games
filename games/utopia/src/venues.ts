@@ -1,4 +1,5 @@
 import { civic, type Lot } from './city.ts'
+import { platform, staffFloor } from './civicInside.ts'
 import { childRoutine, upperFloor } from './childhood.ts'
 import { type HomeMotion, changeSeconds, homePose, poseDuration, stairsUp, stairY, steerHome, toAisle, walkHome, walkingSpeed } from './homeMotion.ts'
 import { design, isCoffee } from './designs.ts'
@@ -438,8 +439,8 @@ export class Rooms {
           2.2,
           [0, 0.14],
           [l.kind === 'clinic' ? 2.15 : 1.41, -0.15],
-          [l.kind === 'clinic' ? 2.15 : 1.43, -1.37],
-          [-0.74, -1.38, -pi / 2],
+          [l.kind === 'clinic' ? 2.15 : 1.43, l.kind === 'clinic' ? -1.31 : isCoffee(l) ? -1.39 : -1.37],
+          [-0.74, isCoffee(l) ? -1.535 : -1.38, -pi / 2],
         )
     } else if (!opened(l, m) || slot >= seats(l) + 2) {
       v.waiting = true
@@ -522,13 +523,18 @@ export class Rooms {
         [u.x, e.z - 0.68],
         [e.x, e.z - 0.49, -pi / 2],
       ]
-    } else if (v.employee && l.kind !== 'library')
+    } else if (v.employee && l.kind !== 'library') {
       path = [
-        [l.kind === 'clinic' ? 2.15 : 1.42, -1.36],
+        [l.kind === 'clinic' ? 2.15 : 1.42, isCoffee(l) ? -1.39 : -1.36],
         [l.kind === 'clinic' ? 2.15 : 1.44, -0.12],
         [0, 0.14],
       ]
-    else if (l.kind === 'library')
+      // Called away on entry. Retrace only the corners already reached,
+      // otherwise the diagonal back to the first waypoint cuts the counter.
+      if (v.path.length > 1) path.splice(0, v.path.length - 1)
+      else if (isCoffee(l) && v.x < .22 && v.z > -1.48)
+        path.unshift([.22, -1.48]) // Step back from the portafilters after breakfast service.
+    } else if (l.kind === 'library')
       path = [
         [x, 2.4],
         [0, 2.65],
@@ -632,7 +638,7 @@ export class Rooms {
                 : phase === '招呼来客'
                   ? '整理柜台'
                   : '招呼来客'
-        set(v, stage, order ? 2 : 5, [order ? -1.74 : stage === '招呼来客' ? 0.24 : -0.77, -1.36, -pi / 2])
+        set(v, stage, order ? 2 : 5, [order ? -1.74 : stage === '招呼来客' ? 0.24 : -0.77, isCoffee(l) ? -1.515 : order ? -1.34 : -1.36, -pi / 2])
       }
       return
     }
@@ -799,9 +805,10 @@ export class Rooms {
     p.z = pose.z
     p.a = lotAngle(v.l) + v.a
     p.ox = p.oz = 0
+    const deck = v.employee && platform(v.l)
     p.y = home
       ? v.motion?.tread !== undefined ? stairY(v.motion.tread) : 0.235 + (v.floor ? upperFloor : 0)
-      : v.employee && v.z < -1.13 && v.l.kind !== 'library' ? 0.291 : 0.224
+      : deck ? staffFloor(deck, v.x, v.z) + .004 : .224
     p.action = v.path.length && v.seat >= 0 ? '走向座位' : v.phase
   }
   // Fast forward only the visit that is underway when loading a saved clock.

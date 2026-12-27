@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { bar, staffPlatform } from './civicInside.ts'
 import shell from './espressoShell.json' with { type: 'json' }
 import { Kit, custom, labels, sign, cream, paper, iron, gold } from './kit.ts'
 import { clamp, cos, lerp, pi, sin, smooth } from './math.ts'
@@ -164,7 +165,7 @@ export function cafeArt(k:Kit,rear=true,section=false,lot?: number) {
   // All coordinates are room-local, preserved across the 3D and cutaway renderers.
   if(rear) wall(k)
   refrigerator(k)
-  k.box(-.824,.252,-1.45,4.19,.072,.474,walnut)
+  staffPlatform(k, bar, walnut)
   k.add('round',-.916,.476,-.88,3.78,.526,.531,jade)
   k.add('round',-.916,.743,-.88,3.901,.051,.613,walnut)
   k.add('round',-.916,.794,-.88,3.943,.052,.637,0xffe0b4,lot === 19 ? [53, .42] : 0)

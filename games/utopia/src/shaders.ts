@@ -1,3 +1,4 @@
+import { finishShader } from './finishes.ts'
 import { roomShader } from './roomShader.ts'
 import { wetPostShader, wetStreetShader } from './wetStreet.ts'
 import { tideShader } from './shoreline.ts'
@@ -81,6 +82,7 @@ varying vec2 U;
 flat varying vec4 V;
 uniform sampler2D signs;
 ${mapleShader}
+${finishShader}
 ${quiltMaterial}
 ${pavingShader}
 uniform vec4 jets[2];
@@ -128,6 +130,7 @@ void main(){
  float sty=V.x-(wired?(power?100.:200.):0.), lit=1.-day;
  vec3 a=C, em=vec3(0.),spec=vec3(0.);
  float amb=1.,soft=0.;
+ if(sty>=63.&&sty<=65.)a=finishSurface(a,Q,U,n,eye,sun,V.xy);
  if(sty==57.) a=quiltColor(a,U);
  if(sty==58.||sty==59.){
    bool rim=sty==59.;
@@ -163,6 +166,7 @@ void main(){
    float stripe=.059*sin(floor(g.x)*2.9+V.w)+.15*st.y + .045*step(.0,ref.x);
    glass=glass*(.8+r*.16)+stripe;
    spec=vec3(.17,.215,.24)*panel*clamp(.5+ref.y*.7+dot(ref,sun)*.44,0.,1.)*day;
+   if(sty==2.||homeWall)a=plaster(a,st);
    if(curtain)a=mix(a*.69,glass,panel);else a=mix(a,glass,panel);
    // Within the window, let the curtains recede behind the glass as the
    // viewer walks past. Fade out the folds before they become subpixel.

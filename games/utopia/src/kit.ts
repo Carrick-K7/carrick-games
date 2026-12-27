@@ -1,3 +1,4 @@
+import { MapBatch } from './mapBatch.ts'
 import { boulder } from './outcrop.ts'
 import * as T from 'three'
 import { shops, towerNames } from './shops.ts'
@@ -13,6 +14,9 @@ export const gold = 0xffc56d,
 export const shapes: Record<string, T.BufferGeometry> = {
   b: new T.BoxGeometry(),
   pole: new T.CylinderGeometry(0.5, 0.5, 1, 10),
+  rim: new T.TorusGeometry(0.5, 0.012, 4, 22),
+  bud: new T.IcosahedronGeometry(0.55, 0),
+  post: new T.CylinderGeometry(0.517, 0.517, 1, 7),
   lowring: new T.TorusGeometry(0.5, 0.012, 6, 42),
   c: new T.CylinderGeometry(0.5, 0.5, 1, 18),
   disc: new T.CylinderGeometry(0.5, 0.5, 1, 42),
@@ -50,7 +54,7 @@ for (let i = 0; i < rocks.count; i++) {
     z * 2 + 0.17 * Math.sin(y * 7 + x * 7),
   )
 }
-function bevel() {
+function bevel(curveSegments = 5) {
   const s = new T.Shape()
   const r = 0.105
   s.moveTo(-0.5 + r, -0.5)
@@ -62,11 +66,12 @@ function bevel() {
   s.quadraticCurveTo(-0.5, 0.5, -0.5, 0.5 - r)
   s.lineTo(-0.5, -0.5 + r)
   s.quadraticCurveTo(-0.5, -0.5, -0.5 + r, -0.5)
-  return new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false, curveSegments: 5 })
+  return new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false, curveSegments })
     .translate(0, 0, -0.5)
     .rotateX(-pi / 2)
 }
 shapes.round = bevel()
+shapes.chamfer = bevel(1)
 function cut(g: T.BufferGeometry) {
   const p = g.getAttribute('position'),
     u = g.getAttribute('uv')
@@ -76,7 +81,7 @@ function cut(g: T.BufferGeometry) {
 shapes.disc = cut(shapes.disc)
 let id = 0
 export const distantCanopies = new Map<string, string>([
-  ['round', 'b'],
+  ['round', 'chamfer'],
   ['orb', 'soft'],
   ['disc', 'c'],
   ['ring', 'lowring'],
@@ -84,8 +89,14 @@ export const distantCanopies = new Map<string, string>([
   ['tuft', 'soft'],
   ['boulder', 'cobble'],
 ])
-export const horizonCanopies = new Map<string, string>()
-export const mapCanopies = new Map<string, string>([['boulder', 'outcrop']])
+export const horizonCanopies = new Map<string, string>([['round', 'b']])
+export const mapCanopies = new Map<string, string>([
+  ['boulder', 'outcrop'],
+  ['orb', 'bud'],
+  ['tuft', 'bud'],
+  ['ring', 'rim'],
+  ['c', 'post'],
+])
 const mapDistance = 480
 export const fineFoliage = new Set<string>()
 export const forestGroups = new Set<string>()
@@ -167,8 +178,10 @@ export class Kit {
   // Only occupied buildings need a mapping, never the moving actors.
   control?: (fx: number[], x: number, y: number) => number | undefined
   root = new T.Group()
+  private observer?: T.Vector3
   private lastEye = new T.Vector3(Infinity, Infinity, Infinity)
   private lastDetail = -1
+  private batch?: MapBatch
   private mapAltitude = Infinity
   private readonly views = new Map<number, T.Matrix4>()
   private readonly projection = new T.Matrix4()
@@ -189,7 +202,10 @@ export class Kit {
     if (angle) this.base.multiply(temp.makeRotationZ(angle))
     return this
   }
-  reset() {
+  reset(eye?: T.Vector3) {
+    this.batch?.dispose()
+    this.batch = undefined
+    this.observer = this.dynamic ? eye : undefined
     for (const b of this.buckets.values()) {
       b.controls = undefined
       b.mat.length = b.col.length = b.fx.length = 0
@@ -234,6 +250,16 @@ export class Kit {
   }
   private instance(k: string, c: number, f: FX, x: number, y: number) {
     const m = temp.elements
+    // Moving pieces are resubmitted every frame, without static tiles.
+    // Select their mesh in world space, retaining the exact transform and FX.
+    const eye = this.observer
+    if (eye && k !== 'b' && distantCanopies.has(k)) {
+      const d2 = (m[12] - eye.x) ** 2 + (m[13] - eye.y) ** 2 + (m[14] - eye.z) ** 2
+      if (d2 > 74 ** 2) {
+        const far = d2 > 178 ** 2
+        k = (far ? mapCanopies.get(k) ?? horizonCanopies.get(k) : undefined) ?? distantCanopies.get(k)!
+      }
+    }
     let key = (this.near ? '!' : '') + k
     if (
       this.chunk &&
@@ -300,8 +326,10 @@ export class Kit {
     this.part(k, (x + X) / 2, (y + Y) / 2, (z + Z) / 2, d, l, d, c, f)
   }
   flush() {
+    this.batch?.dispose()
+    this.batch = undefined
     this.lastDetail = -1
-    this.mapAltitude = this.dynamic ? Infinity : 0
+    this.mapAltitude = this.dynamic ? Infinity : mapDistance
     this.views.clear()
     for (const b of this.buckets.values()) {
       const count = b.mat.length / 16
@@ -405,12 +433,20 @@ export class Kit {
       else mesh.layers.disable(layer)
     }
   }
+  // Only the renderer opts in, once the main view, mirror and shadow
+  // agree on the last detail level. Inspection tools still see each tile.
+  batchOverview() {
+    if (!this.chunk || this.lastDetail !== -2) return
+    this.batch ??= new MapBatch(this.root, this.buckets.values())
+    this.batch.show(true)
+  }
   detail(eye: T.Vector3, dist: number) {
     // Above every detail boundary the mirror and main view select the
     // same geometry and instance counts. Frustum clipping remains per pass.
     const overview = eye.y > this.mapAltitude && dist <= 150
     const key = overview ? -2 : dist
     if (this.lastDetail === key && (overview || eye.distanceToSquared(this.lastEye) < .49)) return
+    this.batch?.show(false)
     this.lastDetail = key
     this.lastEye.copy(eye)
     for (const b of this.buckets.values()) {
@@ -432,9 +468,9 @@ export class Kit {
         m.visible = true
       }
       if (b.overview && d > mapDistance) m.geometry = b.overview
-      else if (b.reduced && b.full)
-        m.geometry =
-          b.skyline && (d > 178 || !dist) ? b.skyline : d > Math.max(49, dist * 0.49) ? b.reduced : b.full
+      else if (b.skyline && (d > 178 || !dist)) m.geometry = b.skyline
+      else if (b.reduced && d > Math.max(49, dist * 0.49)) m.geometry = b.reduced
+      else m.geometry = b.full!
     }
   }
 }
