@@ -129,3 +129,24 @@ for(let delta=0;delta<.25;delta+=.01){
  assert.equal(coachGap(car,{...bus,x:bus.x-1}),0)
  assert.equal(coachGap(car,{...bus,v:1}),0)
 }
+
+// A stationary 199 blocks the car on the first entry to the roundabout.
+// Its priority at the next entry would otherwise hold up the car in front
+// of the 179. The 199 itself needs the 179 to clear the opposing bend.
+{
+ const blocked={id:752,x:0,z:0,h:0,w:[3],v:0,elev:.073,d:0,total:32,legs:[
+  {x:0,z:0,start:0,end:15.18,l:15.18,u:0,v:-1,crossing:100,junction:{start:4.88,stop:10.4}},
+  {x:0,z:-15.18,start:15.18,end:32,l:16.82,u:0,v:-1}
+ ]}
+ const near={id:689,x:-10.29,z:-15.18,h:Math.PI/2,w:[3],v:0,elev:.073,d:0,
+  legs:[{u:1,v:0,end:10.29,crossing:100,junction:{start:10.29,stop:10.4}}]}
+ const coach={spec:'bus',x:0,z:-9.9,h:0,v:0,elev:.073}
+ junctionQueues([near,blocked],982)
+ assert.equal(near.giveWay,0)
+ junctionQueues([near,blocked],983,[coach])
+ assert.equal(near.giveWay,Infinity)
+ junctionQueues([blocked,near],984,[{...coach,elev:5.5}])
+ assert.equal(near.giveWay,0)
+ junctionQueues([near,blocked],985,[{...coach,v:3}])
+ assert.equal(near.giveWay,0)
+}

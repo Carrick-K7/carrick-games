@@ -271,7 +271,7 @@ function stoppedBehind(a,b){
  const ahead=x*u-z*v
  return ahead>.1&&ahead<=6.55+2.2&&abs(x*v+z*u)<=1.97&&abs(a.elev-b.elev)<=2.4
 }
-export function junctionQueues(pool,time){
+export function junctionQueues(pool,time,others=[]){
  const crossings=new Map()
  for(const a of pool){
   a.giveWay=Infinity
@@ -340,6 +340,11 @@ export function junctionQueues(pool,time){
     // leading vehicle. Otherwise right of way can cycle between the
     // follower, crossing traffic and the leader at the far stop line.
     if(!committed(q.d)&&q.a.v<.35&&waitingForLeader(q.a))continue
+    // A car stopped behind a coach at the previous entrance cannot
+    // reserve this one against a closer driver already at the line.
+    // Only use actual stationary bodies here, never a bus forecast.
+    if(q.inside&&q.d>d&&hold<=1e-6&&!committed(q.d)&&q.a.v===0&&
+     others.some(b=>b.spec==='bus'&&b.v===0&&coachGap(q.a,b)===0))continue
     // A follower may be committed to an earlier node on a split road.
     // It never owns the exit ahead of the front car in its own lane.
     const dx=q.a.x-a.x,dz=q.a.z-a.z
@@ -534,7 +539,7 @@ export function stepTraffic(c,time,obstacles=[],preview,now,forecasts){
  let initial=spawn
  while(initial||dt>0){
   const h=min(dt,.1);dt-=h
-  junctionQueues(pool,time)
+  junctionQueues(pool,time,others)
   mergeQueues(pool,at)
   for(const a of pool){
    extend(a)
