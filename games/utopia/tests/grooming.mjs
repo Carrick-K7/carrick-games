@@ -137,6 +137,36 @@ for (const age of [3, 8, 13, 30]) {
     previous = cloth.size.x
   }
 }
+// The canopy briefly sweeps below the bill of the school cap. Check the
+// tips and cloth in the cap's local ellipsoid throughout that movement.
+for (const age of [7, 17]) {
+  for (let i = 0; i <= 20; i++) {
+    const q = { ...resident, id: 31, age, ...street(home, door.x, door.z + 1.33 + i * .01) }
+    const parts = figure(q, true)
+    const bill = parts.find(p => p.kind === 'orb' && p.center.x > .1 && p.size.z > 4 * p.size.y)
+    assert(bill)
+    const crown = parts.filter(p => p.shape instanceof T.SphereGeometry && p.center.y > .8 &&
+      p.shape.parameters.thetaLength < Math.PI).sort((a, b) => b.size.z - a.size.z)[0]
+    assert(crown)
+    const edges = parts.filter(p => (p.shape.type === 'BufferGeometry' && p.center.z > .2) ||
+      (p.kind === 'soft' && p.center.y > .75))
+    assert(edges.length > 0)
+    const tri = new T.Triangle(), origin = new T.Vector3(), nearest = new T.Vector3()
+    for (const cap of [crown, bill]) for (const { shape, matrix } of edges) {
+      const { index, attributes: { position } } = shape
+      const local = cap.matrix.clone().invert().multiply(matrix)
+      const read = (v, j) => v.fromBufferAttribute(position, index?.getX(j) ?? j).applyMatrix4(local)
+      for (let j = 0; j < (index?.count ?? position.count); j += 3) {
+        read(tri.a, j)
+        read(tri.b, j + 1)
+        read(tri.c, j + 2)
+        tri.closestPointToPoint(origin, nearest)
+        assert(nearest.length() > .5, 'folding umbrella hits cap at age ' + age)
+      }
+    }
+  }
+}
+
 // A swinging or raised arm must still pass through the centre of the band.
 const person = { ...resident, id: 20 }
 const poses = []

@@ -151,7 +151,7 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
       lerp(0.148 + Math.abs(sw) * 0.121, 0.336, tuck), lerp(0.383, 0.11, tuck), 0.222, pants)
     if (wet) {
       const h = grip(ratio, forward, extend, lower)
-      umbrella(k, h.x, h.y, h.z, cloth, false, fold, lower)
+      umbrella(k, h.x, h.y, h.z, cloth, false, fold, lower, forward)
     }
     return
   }
@@ -365,6 +365,6 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
         0.096,
         shell,
       )
-    if (hold) umbrella(k, hand, handY, armZ, cloth, near, fold, lower)
+    if (hold) umbrella(k, hand, handY, armZ, cloth, near, fold, lower, forward)
   }
 }
