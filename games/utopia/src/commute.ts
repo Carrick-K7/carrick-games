@@ -11,7 +11,12 @@ import type { Person, Train } from './simulation.ts'
 export const office = (l: Lot) => ['tower', 'spire', 'twin'].includes(l.kind) && district(l) === '晴屿中环'
 export const commuter = (p: Person) => !!(p.age >= 18 && p.home && p.home.z < -224 && p.work && office(p.work))
 export type Transfer = { from: Gate; to: Gate; phase: 'access' | 'wait' | 'ride' | 'exit'; train?: Train }
-export type WalkPoint = Point & Partial<Landing> & { cross?: number; started?: boolean }
+export type WalkPoint = Point & Partial<Landing> & {
+  cross?: number
+  started?: boolean
+  // Relative to travel, the hand on the side away from the kerb.
+  umbrellaSide?: number
+}
 const downtown = { station: 4, id: 20 }
 
 export function makeTransfer(g: Gate, inbound: boolean): Transfer {

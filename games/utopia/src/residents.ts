@@ -112,6 +112,7 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     jacket = night ? -1 : look.jacket,
     near = distance2 < 17 * 17,
     wet = rain && p.id % 5 !== 0,
+    handSide = wet && p.route?.[0]?.umbrellaSide === -1 ? -1 : 1,
     gap = wet ? doorGap(p) : Infinity,
     fold = gap < 1.68 ? smooth((1.68 - gap) / 0.5) : 0,
     forward = gap < 1.92 ? smooth((1.92 - gap) / 0.24) : 0,
@@ -151,7 +152,7 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
       lerp(0.148 + Math.abs(sw) * 0.121, 0.336, tuck), lerp(0.383, 0.11, tuck), 0.222, pants)
     if (wet) {
       const h = grip(ratio, forward, extend, lower)
-      umbrella(k, h.x, h.y, h.z, cloth, false, fold, lower, forward)
+      umbrella(k, h.x, h.y, handSide * h.z, cloth, false, fold, lower, forward)
     }
     return
   }
@@ -296,7 +297,7 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     drawFoot(k, foot, ankle, z, -0.16 * lift, shoe >= 0.5, shoes, near)
     if(hands) {cafeArm(k,hands,s,skin,cloth); continue}
     if (!young && !moving && !wet && !p.visit && hobbyHands(k, p, s, bob, time, cloth, skin, near)) continue
-    const hold = wet && s === 1
+    const hold = wet && s === handSide
     let armZ = s * (reading ? 0.19 : lap ? 0.105 : 0.181 - 0.049 * lie), elbowZ = armZ
     let elbowY = lerp(0.494, young ? 0.333 + 0.245 / height : 0.603, reach) + bob
     let elbow = seated ? lerp(-0.017, table ? 0.064 : 0.076, bend)
@@ -322,10 +323,10 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
       const h = grip(ratio, forward, extend, lower)
       hand = h.x
       handY = h.y + bob
-      armZ = h.z
+      armZ = s * h.z
       elbow = lerp(elbow, hand * 0.48, forward)
       elbowY = lerp(elbowY, (handY + 0.601 + bob) / 2 - 0.019, forward)
-      elbowZ = (armZ + 0.149) / 2
+      elbowZ = (armZ + s * 0.149) / 2
     }
     if (reading) {
       hand = 0.245

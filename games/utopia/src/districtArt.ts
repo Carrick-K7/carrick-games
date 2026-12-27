@@ -2,7 +2,10 @@ import { Kit, cream, gold, ink, iron, labels, land, paper, sign } from './kit.ts
 import { tree, shrub } from './botany.ts'
 import { bearing, near, nearest, sampleAt } from './curves.ts'
 import { tideBridge, signalized, yieldsToMain, type Edge, type Node, type RoadNetwork } from './map.ts'
-import { causeway, lamp, paving, road, signalMast } from './avenues.ts'
+import { lamp } from './lamppost.ts'
+import { guardPost } from './guardrail.ts'
+import { accessCovers } from './paving.ts'
+import { causeway, paving, road, signalMast } from './avenues.ts'
 import { overpasses } from './bridgeModels.ts'
 import { raisedRoad } from './raisedArt.ts'
 import { cos, pi, rand, sin, type Point } from './math.ts'
@@ -140,7 +143,8 @@ function street(k: Kit, e: Edge) {
   const length = e.span - 2 * junctionRadius
   const p = sampleAt(e, e.span / 2)
   k.at(p.x, 0, p.z, p.a)
-  k.box(0, 0.028, 0, length, 0.1, 6.08, road, 7)
+  k.box(0, 0.028, 0, length, 0.1, 6.08, road, [7, 2])
+  accessCovers(k, e, junctionRadius, e.span - junctionRadius)
   if (e.rapid) {
     const posts = Math.ceil(length / 1.72)
     for (const s of [-1, 1]) {
@@ -149,8 +153,7 @@ function street(k: Kit, e: Edge) {
       k.box(0, 0.736, s * 3.04, length, 0.062, 0.126, cream, 3)
       for (let j = 0; j <= posts; j++) {
         const x = length * (j / posts - 0.5)
-        k.box(x, 0.438, 3.04 * s, 0.093, 0.621, 0.112, iron)
-        if (j % 3 === 1) k.box(x, 0.61, 2.973 * s, 0.167, 0.122, 0.041, amber, 3)
+        guardPost(k, 3.04 * s, j, false, x)
       }
     }
   } else {
@@ -160,11 +163,8 @@ function street(k: Kit, e: Edge) {
   }
   for (const s of [-1, 1]) {
     k.box(0, 0.096, 2.76 * s, length, 0.012, 0.08, cream)
-    k.box(0, 0.108, 4.14 * s, length, 0.234, 2.2, paving)
-    k.box(0, 0.125, 3.12 * s, length, 0.238, 0.16, paper)
-    k.near = true
-    for (let x = -length / 2; x < length / 2; x += 1.68) k.box(x, 0.234, 4.21 * s, 0.022, 0.012, 1.98, 0xc4beab)
-    k.near = false
+    k.box(0, 0.108, 4.14 * s, length, 0.234, 2.2, paving, [58, length, s])
+    k.box(0, 0.125, 3.12 * s, length, 0.238, 0.16, paper, [59, length, s])
   }
   const lights = Math.ceil(length / 21)
   for (let i = 0; i < lights; i++)
@@ -198,7 +198,7 @@ function junction(k: Kit, n: Node, branches: Node[], network?: RoadNetwork) {
     const a = (i * pi) / 2
     const b = branches.find((v) => cos(bearing(n, v) - a) > 0.99)
     k.at(x, 0, z, a)
-    k.box(4.14, 0.108, 4.14, 2.2, 0.234, 2.2, paving)
+    k.box(4.14, 0.108, 4.14, 2.2, 0.234, 2.2, paving, [58, 2.2, 1])
     if (!b) {
       k.box(4.14, 0.108, 0, 2.2, 0.234, 6.08, paving)
       k.box(3.12, 0.125, 0, 0.16, 0.238, 6.08, paper)
