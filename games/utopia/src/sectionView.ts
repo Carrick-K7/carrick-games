@@ -3,7 +3,6 @@ import * as T from 'three'
 import type { Lot } from './city.ts'
 import { Kit } from './kit.ts'
 import { unit, unitCount, dwelling } from './units.ts'
-import { asleep, cushionTop, stature } from './childhood.ts'
 import { room } from './interiors.ts'
 import { petScene } from './petView.ts'
 import { pedestrian } from './residents.ts'
@@ -254,7 +253,6 @@ export class Section {
     }
     this.people.length = 0
     // Convert the occupied floor to the cutaway's local coordinates.
-    // A sleeper's pick segment follows the mattress rather than pointing up.
     for (const p of w.rooms.blocks.get(l.id) ?? []) {
       const v = p.visit
       if (!v || v.waiting || v.unit !== j || (v.floor ?? 0) !== f) continue
@@ -262,10 +260,13 @@ export class Section {
       if (Math.abs(x) > m.width * 0.5 || Math.abs(z) > m.depth * 0.5 + 0.25) continue
       const local = { ...p, x, y, z, a: v.a, ox: 0, oz: 0 }
       pedestrian(this.peopleKit, local, 1, false, w.t, cafeHands(cafe, p.id))
-      const scale = stature(p.age), bed = asleep(v)
-      const feet = new T.Vector3(x, bed ? 0.68 : y, z + (bed ? 0.49 * scale - (1 - scale) * 0.19 : 0))
-      const height = bed ? 0.68 + 0.23 * scale : v.seated ? cushionTop(v) + 0.49 * scale : y + 0.981 * scale
-      const head = new T.Vector3(x, height, z - (bed ? 0.31 * scale + (1 - scale) * 0.19 : 0))
+      // Use the rendered body's frame so the hit segment turns and reclines
+      // with the resident, including the frames between standing and resting.
+      const pose = this.peopleKit.base
+      const bend = v.motion?.bend ?? (v.seated ? 1 : 0)
+      const feet = new T.Vector3(v.seated ? 0.25 * bend : 0, 0, 0).applyMatrix4(pose)
+      if (v.seated) feet.y = p.age < 18 ? Math.max(y, feet.y) : y
+      const head = new T.Vector3(0, 0.9, 0).applyMatrix4(pose)
       this.people.push({ p, x, y, z, head: head.project(c), feet: feet.project(c) })
     }
     if (this.hot && !this.people.some((a) => a.p === this.hot)) this.hot = null
