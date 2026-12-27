@@ -1,15 +1,16 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three'
 import { cos, sin, TAU } from './math.ts'
 
-// The two resolutions sample the same strata. Keep the ledges and the
-// inclined crown in both. Use separate vertices for the eroded lip.
+// All three resolutions sample the same strata. At map scale only
+// the broad base and inclined crown still cover distinct pixels.
 export function boulder(sides: number) {
   const p: number[] = [], indices: number[] = []
   const rings = [
     [-.54, .28], [-.27, .494], [-.075, .501], [.082, .431],
     [.106, .456], [.319, .403], [.39, .318], [.445, .174],
   ]
-  const profile = sides === 8 ? [rings[0], rings[1], rings[4], rings[5], rings[7]] : rings
+  const profile = sides === 6 ? [rings[1], rings[5]]
+    : sides === 8 ? [rings[0], rings[1], rings[4], rings[5], rings[7]] : rings
   for (const [i, [y, r]] of profile.entries()) {
     for (let j = 0; j < sides; j++) {
       const a = TAU * j / sides

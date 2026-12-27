@@ -2,12 +2,12 @@ import { meadow } from './meadow.ts'
 import { palmStem, trunk } from './planting.ts'
 import { shoots } from './boughs.ts'
 import * as T from 'three'
-import { Kit, custom, shapes, horizonCanopies, distantCanopies, fineFoliage, forestGroups } from './kit.ts'
+import { Kit, custom, shapes, horizonCanopies, mapCanopies, distantCanopies, fineFoliage, forestGroups } from './kit.ts'
 import { sin, cos, rand, pick, pi, TAU } from './math.ts'
 
 // A whorl carries separate sprays. Forks share the exact endpoints of
 // those sprays, so the negative spaces still read as connected branches.
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 function canopy(seed: number, column = false, far = false, habit = 0) {
   const r = rand(seed),
     p: number[] = [],
@@ -78,8 +78,9 @@ function canopy(seed: number, column = false, far = false, habit = 0) {
 }
 // At skyline distance the spacing of adjacent sprays is smaller than a few
 // pixels. Fit a smooth envelope to the *actual* outermost tips in each direction.
-function envelope(name: string) {
-  const g = new T.SphereGeometry(1, 11, 6)
+function envelope(name: string, overview = false) {
+  const g = overview ? new T.SphereGeometry(1, 6, 4) : new T.SphereGeometry(1, 11, 6)
+  const up = new T.Vector3(0, 1, 0)
   const p = g.getAttribute('position'),
     n = g.getAttribute('normal')
   const branches = shapes[name].getAttribute('position')
@@ -88,6 +89,15 @@ function envelope(name: string) {
     tip = new T.Vector3()
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i)
+    if (overview) {
+      // Stagger the three hexagonal rings so the six sides don't line
+      // up in plan. Conifers carry their widest branches near the base.
+      const row = Math.floor(i / 7)
+      const phase = name === column ? .5 : .82
+      v.applyAxisAngle(up, (phase - .5 * (row - 2)) * TAU / 6)
+      if (name === column) v.y -= .35 * (1 - v.y * v.y)
+      v.normalize()
+    }
     let best = -Infinity
     for (let j = 0; j < branches.count; j += 3) {
       q.fromBufferAttribute(branches, j)
@@ -98,12 +108,16 @@ function envelope(name: string) {
         tip.copy(q)
       }
     }
-    q.copy(v).multiplyScalar(tip.dot(v)).lerp(tip, 0.24).multiplyScalar(1.092)
+    // The coarser silhouette loses a little area between sample rays.
+    q.copy(v).multiplyScalar(tip.dot(v)).lerp(tip, 0.24).multiplyScalar(overview ? 1.172 : 1.092)
     p.setXYZ(i, q.x, q.y, q.z)
     v.addScaledVector(tip, -0.273).normalize()
     n.setXYZ(i, v.x, v.y + 0.087, v.z)
   }
-  return custom(g)
+  // Crown shading uses the local position, not the sphere's UV seam.
+  // The coincident pole and seam normals can therefore share vertices.
+  g.attributes.uv.array.fill(0)
+  return custom(mergeVertices(g))
 }
 const [cloud, forks] = canopy(379),
   [column, spurs] = canopy(289, true),
@@ -117,6 +131,7 @@ for (const [name, seed, style] of [
 ] as const) {
   distantCanopies.set(name, canopy(seed, name === column, true, style)[0])
   horizonCanopies.set(name, envelope(name))
+  mapCanopies.set(name, envelope(name, true))
 }
 const sprays = shoots(cloud, 'leaves', 891),
   needles = shoots(column, 'needles', 318),
@@ -167,20 +182,21 @@ function crown(
 }
 export const wood = custom(trunk())
 distantCanopies.set(wood, custom(new T.CylinderGeometry(0.304, 0.495, 1, 9, 1, true)))
+mapCanopies.set(wood, custom(new T.CylinderGeometry(.317, .516, 1, 5, 1, true)))
 
 // Individual curved, tapered palm leaflets with visible gaps.
-function blades(distant = false) {
+function blades(steps = 0) {
   const r = rand(6714),
     p: number[] = [],
     index: number[] = []
   function panel(a: number, b: number, c: number, d: number) {
     index.push(a, b, c, c, b, d, a, c, b, c, d, b)
   }
-  if (distant) {
+  if (steps) {
     // At street-block distance the gaps between leaflets are below a pixel.
-    // Keep the arch, asymmetric droop and tapered end in eight paired strips.
-    for (let i = 0; i <= 8; i++) {
-      const t = i / 8,
+    // Keep the arch, asymmetric droop and tapered end in paired strips.
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps,
         d = 0.012 + 0.156 * sin(t * pi) ** 0.69,
         h = 0.95 * t - 1.07 * t * t
       p.push(t, h - d * 0.526, -d, t, h, 0, t, h - d * 0.632, d)
@@ -239,7 +255,8 @@ function blades(distant = false) {
   return custom(g)
 }
 const frond = blades(), stem = custom(palmStem(false)), tip = custom(palmStem(true))
-distantCanopies.set(frond, blades(true))
+distantCanopies.set(frond, blades(8))
+mapCanopies.set(frond, blades(3))
 distantCanopies.set(stem, custom(palmStem(false, true)))
 distantCanopies.set(tip, custom(palmStem(true, true)))
 for (const shape of [sprays, needles, forks, spurs, cherryWood, mapleWood, blossoms, lobes])
