@@ -8,6 +8,8 @@ import { terraces, courtyard, fence } from './terraces.ts'
 import { lotAngle } from './curves.ts'
 import { shops } from './shops.ts'
 import { isCoffee, design } from './designs.ts'
+import { officeFront } from './office.ts'
+import { departmentStore } from './departmentStore.ts'
 import { highrise, residence } from './highrise.ts'
 import { library, roomFront, site } from './interiors.ts'
 import { built, civic } from './city.ts'
@@ -342,10 +344,7 @@ function shell(k: Kit, r: R) {
 }
 function mall(k: Kit, r: R) {
   base(k, 15)
-  k.add('round', 0, 4.4, 0, 13, 8.38, 12.34, 0xe2b498, [2, 9, 4, 54])
-  for (let y = 2; y < 10; y += 2.18) k.add('round', 0, y, 0, 13.31, 0.41, 12.61, paper)
-  k.add('round', -3.09, 4.55, 4.75, 5.21, 8.89, 3.68, 0x3d8793, [1, 5, 5, 61])
-  sign(k, 2.13, 5.67, 6.48, 5.43, 1.63, clay, 0)
+  departmentStore(k, r)
   roof(k, 0, 8.76, 0, 10.2, 8.98, r)
 }
 function wheel(k: Kit, r: R) {
@@ -412,14 +411,7 @@ export function building(k: Kit, l: Lot) {
       break
     case 'tower':
       base(k, size(l), 0xd8d4c9)
-      storefront(
-        k,
-        6.95,
-        6.4,
-        [0x176270, 0x855639, 0x40495f, 0x117a76, 0x415873, 0x457b53][design(l)],
-        pick([3, 10, 11], r),
-        r,
-      )
+      officeFront(k, l, r)
       highrise(k, l, r)
       break
     case 'flats':

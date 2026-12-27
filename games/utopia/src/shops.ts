@@ -1,3 +1,4 @@
+export const towerNames = ['蓝湾环塔', '金穗大厦', '云门双座', '潮旋中心', '棱光大厦', '森屿办公园'] as const
 export const shops = [
   { name: '海风咖啡', color: 0xac5341, tags: '咖啡馆 露台' },
   { name: '晨汐烘焙', color: 0xbb7030, tags: '面包 蛋糕' },

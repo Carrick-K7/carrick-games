@@ -1,11 +1,12 @@
-import { Kit, cream, gold, ink, iron, paper } from './kit.ts'
+import { Kit, cream, gold, ink, iron, labels, paper, sign } from './kit.ts'
 import { civicInside } from './civicInside.ts'
 import { built, civic, type Lot, type Kind } from './city.ts'
 import { unit, dwelling } from './units.ts'
 import { room, roomFront } from './interiors.ts'
 import { household } from './living.ts'
 import { stair, stairBack } from './homeMotion.ts'
-import { design } from './designs.ts'
+import { salesFloor } from './departmentStore.ts'
+import { design, titleOf } from './designs.ts'
 import { rand, pi, sin, cos } from './math.ts'
 import type { Simulation } from './simulation.ts'
 
@@ -135,23 +136,60 @@ function chair(k: Kit, x: number, z: number, dir: number, c = jade) {
   k.add('round', x, 0.733, z + dir * 0.203, 0.49, 0.476, 0.078, c)
   for (let i of [-1, 1]) for (let j of [-1, 1]) k.cyl(x + i * 0.175, 0.341, z + j * 0.14, 0.041, 0.225, wood)
 }
+function taskChair(k: Kit, x: number, z: number, dir: number, c: number) {
+  k.cyl(x, .361, z, .086, .214, ink)
+  for (let a = 0; a < 2; a++) {
+    k.box(x, .275, z, .506, .042, .059, ink, 0, a*pi/2)
+    for (const s of [-1, 1]) k.cyl(x + s*a*.224, .241, z + s*(1-a)*.224, .068, .046, ink)
+  }
+  k.add('round', x, .491, z, .482, .108, .426, c)
+  k.add('round', x, .778, z + dir*.192, .474, .093, .48, c, 0, 0, pi/2 + dir*.104)
+  k.box(x, .679, z + dir*.238, .117, .392, .061, ink)
+  for (const s of [-1, 1]) {
+    k.box(x + s*.241, .556, z, .04, .181, .055, ink)
+    k.add('round', x + s*.241, .652, z, .067, .033, .241, ink)
+  }
+}
 function monitor(k: Kit, x: number, z: number, dir: number) {
-  k.box(x, 0.904, z, 0.248, 0.248, 0.079, ink)
-  k.box(x, 1.137, z, 0.679, 0.387, 0.067, ink)
-  k.box(x, 1.136, z + dir * 0.038, 0.623, 0.321, 0.013, 0x719caf, 3)
-  for (let i = 0; i < 4; i++)
-    k.box(x - 0.133 + i * 0.065, 1.05 + i * 0.023, z + dir * 0.045, 0.043, 0.04 + 0.05 * i, 0.009, cream)
-  k.box(x, 0.814, z + dir * 0.321, 0.425, 0.032, 0.148, iron)
+  k.add('round', x, .815, z, .286, .03, .164, ink)
+  k.box(x, .959, z, .081, .279, .053, iron)
+  k.box(x, 1.144, z, .679, .387, .067, ink)
+  k.box(x, 1.144, z + dir*.038, .623, .321, .013, dir > 0 ? 0x396c82 : jade, 3)
+  for (let i = 0; i < 5; i++)
+    k.box(x - .221 + i*.064, 1.05 + i*.019, z + dir*.045, .043, .066 + .039*i, .009, i < 4 ? cream : gold)
+  for (let i = 0; i < 3; i++)
+    k.box(x + .156, 1.233 - i*.046, z + dir*.045, .185 - i*.032, .017, .009, paper)
+  k.add('round', x, .813, z + dir*.367, .425, .026, .148, ink)
+  k.ball(x + .312*dir, .817, z + dir*.359, .087, .048, .124, iron)
 }
 function meeting(k: Kit) {
-  desk(k, 0, 0, 4.8, 1.44, 0.58)
-  for (const s of [-1, 1])
+  desk(k, 0, 0, 4.8, 1.44, .58)
+  k.add('round', 0, .849, 0, 4.44, .018, .26, wood)
+  for (const s of [-1, 1]) {
+    k.cyl(s*.884, .897, 0, .247, .082, ink)
+    k.cyl(s*.884, .94, 0, .145, .014, 0x65b3bc, 3)
     for (let i = -2; i <= 2; i++) {
-      chair(k, i * 0.926, s * 1.037, s)
-      k.box(i * 0.926, 0.852, s * 0.432, 0.41, 0.021, 0.301, paper, 0, i * 0.091)
-      k.cyl(i * 0.926 + 0.31, 0.923, s * 0.403, 0.116, 0.155, cream)
+      const x = i*.926, z = s*.434
+      taskChair(k, x, s*1.079, s, jade)
+      k.box(x, .851, z, .407, .021, .301, ink)
+      if ((i + s) % 2 === 0) {
+        k.add('b', x, 1.002, s*.278, .407, .307, .022, iron, 0, 0, -s*.16)
+        k.add('b', x, 1.002, s*.296, .367, .268, .013, 0x366979, 3, 0, -s*.16)
+      } else k.box(x, .867, z, .372, .012, .277, paper)
+      k.cyl(x + .317, .918, z, .116, .155, cream)
+      k.cyl(x + .317, .996, z, .092, .004, wood)
     }
-  plant(k, 0, 0, 0.61, 0.86)
+  }
+}
+function briefing(k: Kit, z: number) {
+  k.box(0, 1.796, z, 3.927, 1.963, .116, ink)
+  k.box(0, 1.796, z+.062, 3.773, 1.811, .016, 0x245462, 3)
+  for (let i = 0; i < 8; i++) {
+    const h = .271 + .117*i + .17*sin(2*i)
+    k.box(-1.464+i*.271, 1.209+h/2, z+.081, .192, h, .026, i < 7 ? 0x83cabc : gold)
+  }
+  for (let i = 0; i < 5; i++)
+    k.box(1.135, 2.27-i*.212, z+.081, 1.051-i*.108, i === 0 ? .132 : .054, .026, i === 0 ? gold : paper)
 }
 function office(k: Kit, research: boolean) {
   for (const i of [-1, 1])
@@ -159,9 +197,13 @@ function office(k: Kit, research: boolean) {
       const x = i * 1.986,
         z = j * 1.47
       desk(k, x, z, 2.67, 0.872, 0.539)
+      k.add('round', x, .963, z - j*.383, 2.597, .347, .071, research ? iron : 0x529791)
       for (const a of [-1, 1]) {
+        k.add('round', x + a*.914, .639, z, .478, .232, .666, wood)
+        k.box(x + a*.914, .639, z + j*.331, .421, .192, .046, oak)
+        k.box(x + a*.914, .651, z + j*.363, .161, .027, .032, ink)
         monitor(k, x + a * 0.658, z - j * 0.177, j)
-        chair(k, x + a * 0.658, z + j * 0.672, j, research ? 0x397587 : jade)
+        taskChair(k, x + a * 0.658, z + j * 0.672, j, research ? 0x397587 : jade)
       }
       plant(k, x, z, 0.47, 0.806)
       k.box(x + 1.165, 0.838, z, 0.176, 0.07, 0.221, clay)
@@ -205,24 +247,7 @@ function example(k: Kit, l: Lot, f: number, m: Layout, back: boolean) {
       }
     for (let i = -4; i < 5; i++) k.box(0, 0.23, i * 0.91, 0.098, 0.011, 0.514, gold)
   } else if (t === 'mall' && f === 0) {
-    for (const s of [-1, 1])
-      for (let i = -1; i <= 1; i++) {
-        let x = s * 2.1,
-          z = i * 2.14
-        k.box(x, 0.618, z, 2.36, 0.8, 0.77, oak)
-        k.box(x, 1.019, z, 2.413, 0.093, 0.817, cream)
-        for (let a = -3; a <= 3; a++)
-          for (let j = 0; j < 2; j++)
-            k.box(
-              x + 0.3 * a,
-              1.228,
-              z + 0.362 * j - 0.182,
-              0.245,
-              0.32,
-              0.281,
-              [clay, jade, gold, paper, iron][(a + 3 + j + i + 2) % 5],
-            )
-      }
+    salesFloor(k)
   } else if (t === 'campus' && f === 0) {
     for (let i = -1; i <= 1; i++)
       for (let s of [-1, 1]) {
@@ -287,7 +312,14 @@ function example(k: Kit, l: Lot, f: number, m: Layout, back: boolean) {
       k.add('round', 0, 1.126, -2.706, 5.09, 0.091, 0.951, cream)
       for (let i = -15; i <= 15; i++) k.box(i * 0.152, 0.701, -2.287, 0.071, 0.73, 0.055, oak)
       plant(k, -1.79, -2.668, 0.677, 1.18)
-      k.box(1.22, 1.327, -2.706, 0.658, 0.357, 0.091, ink)
+      k.box(1.22, 1.245, -2.706, .093, .155, .071, iron)
+      k.box(1.22, 1.452, -2.706, .658, .357, .091, ink)
+      k.box(1.22, 1.452, -2.755, .588, .289, .011, jade, 3)
+      k.cyl(-.711, 1.197, -2.584, .227, .053, ink)
+      k.ball(-.711, 1.222, -2.584, .196, .181, .196, gold)
+      k.cyl(-.711, 1.322, -2.584, .065, .031, wood)
+      k.add('round', .192, 1.194, -2.56, .574, .046, .365, jade)
+      k.box(.192, 1.222, -2.56, .518, .014, .33, paper)
     }
     if (t === 'marina' || t === 'needle')
       for (let s of [-1, 1]) {
@@ -295,7 +327,11 @@ function example(k: Kit, l: Lot, f: number, m: Layout, back: boolean) {
         k.add('c', s * 3.04, 1.6, -0.898, 0.284, 0.776, 0.284, ink, 0, 0.62, 1.387)
       }
   }
-  if (!['campus', 'shell'].includes(t) && back) art(k, 0, 1.93, -m.depth / 2 + 0.159, 2.032, 1.153, l.id % 3)
+  if (back && t === 'tower' && f === 0) {
+    k.box(0, 2.071, -m.depth/2 + .161, 3.793, .72, .166, jade)
+    sign(k, 0, 2.071, -m.depth/2 + .252, 3.487, .612, jade, labels.indexOf(titleOf(l)))
+  } else if (back && (t === 'tower' || t === 'spire') && f === 2) briefing(k, -m.depth/2 + .159)
+  else if (!['campus', 'shell'].includes(t) && back) art(k, 0, 1.93, -m.depth / 2 + 0.159, 2.032, 1.153, l.id % 3)
   for (const s of [-1, 1]) plant(k, s * (m.width / 2 - 0.569), m.depth / 2 - 0.623, 1.231)
 }
 

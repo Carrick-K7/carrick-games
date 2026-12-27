@@ -1,11 +1,11 @@
-import { shops, shopStyle } from './shops.ts'
+import { shops, shopStyle, towerNames } from './shops.ts'
 import { built, plans, type Kind, type Lot } from './city.ts'
 
 // The style follows the property ID rather than its coordinates. Moving an office or
 // growing its next floor should never replace the character of the building.
 export const styles: Partial<Record<Kind, readonly string[]>> = {
   shop: shops.map((s) => s.name),
-  tower: ['蓝湾环塔', '金穗大厦', '云门双座', '潮旋中心', '棱光大厦', '森屿办公园'],
+  tower: towerNames,
   flats: ['晴海联排', '青藤联排', '赤陶联排', '月湾联排'],
   hotel: ['湾景酒店', '白鹭度假酒店', '珊瑚湾旅馆'],
 }
