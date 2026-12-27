@@ -73,7 +73,10 @@ export class Footpaths {
     const b = route[i]
     const via = this.clear(p, b, p.y) ? [] : this.bypass(p, b, p.y)
     if (!via) return
-    for (const step of via) this.checked.add(step)
+    for (const step of via) {
+      step.umbrellaSide = b.umbrellaSide
+      this.checked.add(step)
+    }
     this.checked.add(b)
     route.splice(0, i, ...via)
   }
