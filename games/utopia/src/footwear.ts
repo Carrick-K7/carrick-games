@@ -49,6 +49,7 @@ export const upper = last([
   [0.084, -0.054, 0.055, 0.053],
   [0.092, -0.05, 0.048, 0.048],
 ])
+export const wool = 0xfff1db
 export const sock = last([
   [0, -0.036, 0.1, 0.034],
   [0.009, -0.049, 0.111, 0.045, 0.003],
@@ -62,14 +63,12 @@ export const sock = last([
 export function drawFoot(k: Kit, x: number, y: number, z: number, angle: number,
   shod: boolean, shoes: number, near: boolean) {
   if (!shod) {
-    k.add(sock, x, y, z, 1, 1, 1, 0xfff1db, 0, 0, 0, angle)
-    if (near) k.cyl(x, y + 0.013, z, 0.111, 0.029, 0xfff1db)
+    k.add(sock, x, y, z, 1, 1, 1, wool, 0, 0, 0, angle)
     return
   }
   k.add(outsole, x, y, z, 1, 1, 1, cream, 0, 0, 0, angle)
   k.add(upper, x, y, z, 1, 1, 1, shoes, 0, 0, 0, angle)
   if (!near) return
-  k.cyl(x, y + 0.017, z, 0.11, 0.029, cream)
   // Two short rows of lacing follow the pitch of the foot.
   const c = cos(angle), s = sin(angle)
   for (let i = 0; i < 2; i++) {

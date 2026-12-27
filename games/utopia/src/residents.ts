@@ -9,7 +9,7 @@ import { sin, cos, pi, rand, lerp, smooth } from './math.ts'
 import type { Person } from './simulation.ts'
 import { asleep, cushionTop, headRatio, homeToy, schoolBag, stature } from './childhood.ts'
 import { shoesOn, stair, stairY } from './homeMotion.ts'
-import { drawFoot } from './footwear.ts'
+import { drawFoot, wool } from './footwear.ts'
 import { dwelling } from './units.ts'
 
 const coat = custom(
@@ -370,7 +370,11 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     // Change one foot at the top of its lift while the other stays planted.
     k.rod(0, 0.39 + bob, z, knee, kneeH, z, asleepNow || homeSeat ? 0.099 : 0.114, pants)
     k.ball(knee, kneeH, z, 0.114, 0.102, 0.114, pants)
-    k.rod(knee, kneeH, z, foot, ankle, z, 0.107, pants)
+    // Split the shin at the hem. A vertical cuff over a tilted trouser leg
+    // breaks through the fabric on both the walk and the change of shoes.
+    const hemX = lerp(foot, knee, 0.22), hemY = lerp(ankle, kneeH, 0.22)
+    k.rod(knee, kneeH, z, hemX, hemY, z, 0.107, pants)
+    k.rod(hemX, hemY, z, foot, ankle, z, 0.102, wool)
     drawFoot(k, foot, ankle, z, -0.16 * lift, shoe >= 0.5, shoes, near)
     if(hands) {cafeArm(k,hands,s,skin,cloth); continue}
     if (!young && !moving && !wet && !p.visit && hobbyHands(k, p, s, bob, time, cloth, skin, near)) continue
