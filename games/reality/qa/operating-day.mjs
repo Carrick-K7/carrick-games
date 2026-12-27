@@ -14,7 +14,7 @@ import {coachPlate} from '../dist/sg-coaches.js'
 
 prepareDispatch(db)
 const inputs=['sg-service.js','sg-dispatch.js','sg-calendar.js','sg-detour.js','sg-times.js',
- 'sg-kerb-links.js','sg-depots.js','sg-net.js','sg-grades.js','sg-coach-grade.js','sg-running.js',
+ 'sg-kerb-links.js','sg-depots.js','sg-net.js','sg-clearance.js','sg-jm16.js','sg-grades.js','sg-coach-grade.js','sg-running.js',
  'sg-assignments.js','sg-coaches.js','sg/transit.bin','sg/links.bin','validation/service-ledger.json.gz']
 const files=Object.fromEntries(inputs.map(f=>[f,createHash('sha256').update(readFileSync('dist/'+f)).digest('hex')]))
 const out={inputs:files,step:.16,mode:'Scheduled, without ambient traffic, game seconds. Intermediate times simulated.',days:[]}
@@ -128,6 +128,6 @@ for(const no of examples){
 }
 const outPath='dist/validation/operating-days.json.gz'
 out.stats={lines:examples.length,trips,doors,days:out.days.length}
-if(process.argv.includes('--write'))writeFileSync(outPath,gzipSync(JSON.stringify(out),{level:9}))
+if(process.argv[2]==='--write')writeFileSync(process.argv[3]||outPath,gzipSync(JSON.stringify(out),{level:9}))
 else assert.deepEqual(gzipSync(JSON.stringify(out),{level:9}),readFileSync(outPath))
 console.log(out.stats)

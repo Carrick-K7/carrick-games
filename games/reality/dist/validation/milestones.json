@@ -2250,7 +2250,7 @@
    "url": "https://data.gov.sg/datasets/d_8594ae9ff96d0c708bc2af633048edfb/view"
   },
   "coverage": {
-   "date": "2026-12-20",
+   "date": "2026-12-27",
    "grade": "模拟",
    "item": "直段逐方向走查、估高来源、入口和标志计数。将无分区数据与无样本的项目分列。",
    "url": "dist/validation/areas.json"
@@ -2730,7 +2730,7 @@
    "url": "qa/service-days.md"
   },
   "daysDec": {
-   "date": "2026-12-26",
+   "date": "2026-12-27",
    "grade": "模拟",
    "item": "游戏秒逐班回放，含开门时刻和实际行驶里程。",
    "url": "dist/validation/operating-days.json.gz"

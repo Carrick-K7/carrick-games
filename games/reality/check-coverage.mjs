@@ -11,7 +11,8 @@ for(const [file,sha] of Object.entries(report.files)){
  assert.equal(createHash('sha256').update(read(file)).digest('hex'),sha,file)
 }
 // The materialised survey is bound to its measured data, independent of page releases.
-assert.equal(report.version,'2.9.0')
+assert.equal(report.version,'2.10.0')
+for(const name of ['sg-net.js','sg-service.js','sg-clearance.js','sg-jm16.js'])assert(Object.hasOwn(report.files,name),name)
 assert.equal(zones.length,332);assert.equal(areas.length,55)
 const origins=JSON.parse(gunzipSync(read('validation/lineage.json.gz')))
 assert.equal(origins.roads.length,143584)
