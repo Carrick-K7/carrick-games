@@ -15,6 +15,7 @@ import { asleep, cushionTop, headRatio, homeToy, schoolBag, stature } from './ch
 import { blanket } from './quilt.ts'
 import { shoesOn, stair, stairY } from './homeMotion.ts'
 import { drawFoot, wool } from './footwear.ts'
+import { bar, platform, staffFloor } from './civicInside.ts'
 import { dwelling, unit } from './units.ts'
 import { localPoint, lotAngle } from './curves.ts'
 
@@ -257,6 +258,9 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
   const blend = moving && worn > 0 && worn < 2 ? smooth(Math.min(worn, 2 - worn) / 0.4) : 0
   const stride = blend ? lerp(sw, cos(pi * worn), blend) : sw
   const raise = blend ? lerp(cos(phase), -sin(pi * worn), blend) : cos(phase)
+  const ramp = moving && v?.employee && platform(v.l)
+  // Tuck the elbows while passing between the till and the back bar.
+  const tucked = v && ramp === bar && v.z < -1.16
   for (const s of [-1, 1]) {
     const shoe = worn - (s === 1 ? 1 : 0)
     const changing = !moving && shoe > 0 && shoe < 1 ? sin(pi * smooth(shoe)) : 0
@@ -264,6 +268,7 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
       lift = moving && !motion?.stair ? Math.max(0, raise * s) : changing
     const z = 0.073 * s
     let foot = s * stride * 0.136 + 0.054 * changing, ankle = 0.078 + 0.076 * lift
+    let pitch = -0.16 * lift
     let knee = foot * 0.46 + 0.053 * lift + 0.006, kneeH = 0.239 + lift * 0.028
     if (motion?.stair && motion.tread !== undefined) {
       const step = stairFoot(motion.tread, motion.stair, s, height)
@@ -271,6 +276,17 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
       ankle = step.ankle
       knee = step.knee
       kneeH = step.kneeH
+    } else if (ramp) {
+      // Sample heel and toe separately. Each foot crosses the start and
+      // end of the slope at a different time, also when walking back out.
+      const dx = height * cos(v.a), dz = height * sin(v.a)
+      // The uphill side of the outsole bears weight on a diagonal stride.
+      const x = v.x + dx * foot + z * dz - .043 * Math.abs(dz)
+      const heel = staffFloor(ramp, x - .044 * dx, v.z), toe = staffFloor(ramp, x + .108 * dx, v.z)
+      const offset = (lerp(heel, toe, .044 / .152) + .004 - p.y) / height
+      ankle += offset
+      kneeH += offset * .48
+      pitch += Math.atan2(toe - heel, .152 * height)
     } else if (seated || asleepNow) {
       // Shift weight between the feet during each pivot. During the bend
       // the adult heels stay at floor level while the hips move backwards.
@@ -294,11 +310,11 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     const hemX = lerp(foot, knee, 0.22), hemY = lerp(ankle, kneeH, 0.22)
     k.rod(knee, kneeH, z, hemX, hemY, z, 0.107, pants)
     k.rod(hemX, hemY, z, foot, ankle, z, 0.102, wool)
-    drawFoot(k, foot, ankle, z, -0.16 * lift, shoe >= 0.5, shoes, near)
+    drawFoot(k, foot, ankle, z, pitch, shoe >= 0.5, shoes, near)
     if(hands) {cafeArm(k,hands,s,skin,cloth); continue}
     if (!young && !moving && !wet && !p.visit && hobbyHands(k, p, s, bob, time, cloth, skin, near)) continue
     const hold = wet && s === handSide
-    let armZ = s * (reading ? 0.19 : lap ? 0.105 : 0.181 - 0.049 * lie), elbowZ = armZ
+    let armZ = s * (reading ? 0.19 : lap ? 0.105 : tucked ? .13 : 0.181 - 0.049 * lie), elbowZ = armZ
     let elbowY = lerp(0.494, young ? 0.333 + 0.245 / height : 0.603, reach) + bob
     let elbow = seated ? lerp(-0.017, table ? 0.064 : 0.076, bend)
       : working ? 0.076 : hold ? 0.037 : -0.066 * swing - 0.017
@@ -341,7 +357,7 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
       hand = 0.228 + 0.036 * sin(time * 3 + s)
       handY = 0.58 + 0.066 * sin(time * 4 + s) + bob
     }
-    const shoulder = s * (0.151 - 0.023 * lie)
+    const shoulder = s * (tucked ? .125 : 0.151 - 0.023 * lie)
     k.ball(0, 0.595 + bob, shoulder, 0.119, 0.133, 0.115, cloth)
     k.rod(0, 0.601 + bob, shoulder - s * .002, elbow, elbowY, elbowZ, 0.107, cloth)
     k.ball(elbow, elbowY, elbowZ, 0.107, 0.108, 0.107, cloth)

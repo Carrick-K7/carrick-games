@@ -1,3 +1,4 @@
+import { finishShader } from './finishes.ts'
 import { roomShader } from './roomShader.ts'
 import { quiltMaterial } from './quilt.ts'
 import { mapleShader } from './maple.ts'
@@ -7,7 +8,9 @@ attribute vec3 tint;
 attribute vec4 fx;
 varying vec3 P,N,C,Q;
 varying vec2 U;
-varying vec4 F;
+// The material ID and its parameters belong to the whole instance. Even
+// constant interpolated values can lose a bit and miss an exact style test.
+flat varying vec4 F;
 void main(){
   mat3 A=mat3(instanceMatrix);
   vec3 scales=vec3(dot(A[0],A[0]),dot(A[1],A[1]),dot(A[2],A[2]));
@@ -21,6 +24,7 @@ precision highp float;
 uniform highp sampler2DShadow shade;
 uniform sampler2D signs;
 ${mapleShader}
+${finishShader}
 ${quiltMaterial}
 ${roomShader}
 uniform mat4 lightPV;
@@ -28,7 +32,7 @@ uniform float pixelSize,day,lamps;
 uniform vec2 span;
 varying vec3 P,N,C,Q;
 varying vec2 U;
-varying vec4 F;
+flat varying vec4 F;
 float rand21(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
 float shadeAt(vec3 n){
  vec3 uv=(lightPV*vec4(P+n*.006,1.)).xyz*.5+.5;
@@ -84,6 +88,7 @@ void main(){
    c+=vec3(.08)*smoothstep(.69,.8,fract((p.x-.37*p.y)*2.));
    gl_FragColor=vec4(c,1.);return;
  }
+ if(style>=63.&&style<=65.)c=finishSurface(c,Q,U,n,key,key,F.xy);
  if(style==57.) c=quiltColor(c,U);
  if(style==53.) c*=counterMaple(Q,n.y,F.y);
  if(style==5.){

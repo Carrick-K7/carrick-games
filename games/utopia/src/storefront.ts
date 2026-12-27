@@ -1,6 +1,7 @@
 import * as T from 'three'
 import bezel from './shopBezel.json' with { type: 'json' }
 import { type Kit, custom, cream, distantCanopies, forestGroups, labels, sign } from './kit.ts'
+import { finish } from './finishes.ts'
 import { shops } from './shops.ts'
 import { pi } from './math.ts'
 
@@ -103,7 +104,7 @@ function emblem(k: Kit, style: number, field: number) {
 
 function blade(k: Kit, x: number, wall: number, style: number, field: number) {
   const y = 2.088, z = wall + 1.21
-  k.box(x, 2.384, wall + 0.2, 0.181, 0.314, 0.152, bronze)
+  k.box(x, 2.384, wall + 0.2, 0.181, 0.314, 0.152, bronze, finish.enamel)
   k.rod(x, 2.357, wall + 0.25, x, 2.496, wall + 0.863, 0.037, bronze)
   k.rod(x, 2.496, wall + 0.24, x, 2.496, z + 0.25, 0.056, bronze)
   k.ball(x, 2.496, z + 0.25, 0.091, 0.091, 0.091, brass)
@@ -123,13 +124,13 @@ function blade(k: Kit, x: number, wall: number, style: number, field: number) {
 export function shopfront(k: Kit, style: number, w: number, d: number) {
   const color = shops[style].color, frame = frames[style]
   const edge = w / 2 - 0.05, panel = (edge - 0.91) / 5
-  k.box(0, 2.333, d + 0.098, w, 0.465, 0.226, frame)
-  k.box(0, 2.54, d + 0.212, w + 0.06, 0.062, 0.072, brass)
-  k.box(0, 2.304, d + 0.26, 2.884, 0.517, 0.135, bronze)
-  k.box(0, 2.304, d + 0.335, 2.826, 0.483, 0.036, brass)
+  k.box(0, 2.333, d + 0.098, w, 0.465, 0.226, frame, finish.rail)
+  k.box(0, 2.54, d + 0.212, w + 0.06, 0.062, 0.072, brass, finish.enamel)
+  k.box(0, 2.304, d + 0.26, 2.884, 0.517, 0.135, bronze, finish.enamel)
+  k.box(0, 2.304, d + 0.335, 2.826, 0.483, 0.036, brass, finish.enamel)
   sign(k, 0, 2.304, d + 0.356, 2.779, 0.444, frame, labels.indexOf(shops[style].name))
   for (const s of [-1, 1]) {
-    k.box(s * (edge + 0.91) / 2, 2.045, d + 0.089, edge - 0.91, 0.102, 0.14, bronze)
+    k.box(s * (edge + 0.91) / 2, 2.045, d + 0.089, edge - 0.91, 0.102, 0.14, bronze, finish.enamel)
     for (let j = 0; j < 5; j++) {
       const tint = j % 2 === 0 ? color : linen
       k.add(awning, s * (0.91 + (j + 0.5) * panel), 0, d, panel, 1, 1, tint, 21)
@@ -140,21 +141,21 @@ export function shopfront(k: Kit, style: number, w: number, d: number) {
   for (const s of [-1, 1]) {
     // Wooden jambs, two recessed front panels and a light under each eave.
     const x = s * (edge + 0.89) / 2, span = edge - 0.89
-    k.box(x, 0.341, d + 0.09, span, 0.264, 0.055, frame)
-    k.box(x, 0.487, d + 0.09, span + 0.04, 0.048, 0.13, brass)
+    k.box(x, 0.341, d + 0.09, span, 0.264, 0.055, frame, finish.rail)
+    k.box(x, 0.487, d + 0.09, span + 0.04, 0.048, 0.13, brass, finish.enamel)
     for (const j of [-1, 1]) {
       const u = x + j * span / 4
-      k.box(u, 0.349, d + 0.128, span / 2 - 0.106, 0.159, 0.026, bronze)
-      k.box(u, 0.349, d + 0.145, span / 2 - 0.147, 0.118, 0.022, frame)
+      k.box(u, 0.349, d + 0.128, span / 2 - 0.106, 0.159, 0.026, bronze, finish.enamel)
+      k.box(u, 0.349, d + 0.145, span / 2 - 0.147, 0.118, 0.022, frame, finish.rail)
     }
     for (const u of [0.963, edge - 0.054]) {
-      k.box(s * u, 1.235, d + 0.077, 0.176, 1.655, 0.126, frame)
-      k.box(s * u, 1.251, d + 0.148, 0.103, 1.471, 0.025, bronze)
-      k.box(s * u, 1.251, d + 0.165, 0.069, 1.471, 0.017, brass)
+      k.box(s * u, 1.235, d + 0.077, 0.176, 1.655, 0.126, frame, finish.stile)
+      k.box(s * u, 1.251, d + 0.148, 0.103, 1.471, 0.025, bronze, finish.enamel)
+      k.box(s * u, 1.251, d + 0.165, 0.069, 1.471, 0.017, brass, finish.enamel)
     }
     k.ball(s * 1.208, 2.304, d + 0.36, 0.054, 0.054, 0.032, brass, 3)
     const mount = s * 0.963
-    k.box(mount, 1.58, d + 0.186, 0.132, 0.22, 0.042, bronze)
+    k.box(mount, 1.58, d + 0.186, 0.132, 0.22, 0.042, bronze, finish.enamel)
     k.rod(mount, 1.651, d + 0.2, mount, 1.651, d + 0.356, 0.032, brass)
     k.cyl(mount, 1.551, d + 0.356, 0.134, 0.17, 0xffc473, 16)
     for (const y of [1.455, 1.651]) k.cyl(mount, y, d + 0.356, 0.16, 0.034, bronze)

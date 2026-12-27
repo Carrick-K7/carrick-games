@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { terrain } from './terrainLOD.ts'
 import { Kit, custom, cream, glass, ink, iron, gold, paper } from './kit.ts'
 import {
   cableLine,
@@ -156,7 +157,7 @@ export function highlands(k: Kit) {
   const p = geo.getAttribute('position')
   for (let i = 0; i < p.count; i++) p.setY(i, ridgeY(p.getX(i) - 192, p.getZ(i) - 118))
   geo.computeVertexNormals()
-  k.at().add(custom(geo), -192, 0, -118, 1, 1, 1, 0x8ca458, 17)
+  k.at().add(terrain(geo), -192, 0, -118, 1, 1, 1, 0x8ca458, 17)
   for (let i = 0; i < 1690; i++) {
     const x = -275 + r() * 164,
       z = -193 + r() * 150,

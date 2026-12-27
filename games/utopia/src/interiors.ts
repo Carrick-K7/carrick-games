@@ -133,13 +133,13 @@ function books(k: Kit, x: number, z: number, w: number, h: number, seed: number)
     }
   }
 }
-function display(k: Kit, x: number, y: number, z: number, i: number) {
+function display(k: Kit, x: number, y: number, z: number, i: number, trayDepth = 0.415) {
   if (i === 3) {
     for (let j = 0; j < 4; j++)
       k.box(x, y + 0.042 + j * 0.078, z, 0.5, 0.072, 0.33, [pine, brick, maple, cream][j])
     return
   }
-  k.box(x, y + 0.023, z, 0.81, 0.042, 0.415, i === 7 ? ink : maple)
+  k.box(x, y + 0.023, z, 0.81, 0.042, trayDepth, i === 7 ? ink : maple)
   if (i === 2) {
     k.cyl(x, y + 0.139, z, 0.235, 0.245, cream)
     for (let j = 0; j < 7; j++) {
@@ -183,8 +183,10 @@ function display(k: Kit, x: number, y: number, z: number, i: number) {
   }
 }
 function counter(k: Kit, i: number, short = false) {
-  k.box(-0.916, 0.525, -0.88, 3.78, 0.682, 0.522, i ? shops[i].color : pine)
-  k.box(-0.916, 0.892, -0.88, 3.91, 0.09, 0.623, maple)
+  // Preserve the public edge. Leave room for a full stride and arm swing
+  // between the staff side and the shelves, including the turn at the till.
+  k.box(-0.916, 0.525, -0.79, 3.78, 0.682, 0.342, i ? shops[i].color : pine)
+  k.box(-0.916, 0.892, -0.79, 3.91, 0.09, 0.443, maple)
   if (short) {
     k.box(0, 0.39, -1.981, 5.73, 0.45, 0.341, walnut)
     for (const s of [-1, 1]) {
@@ -202,12 +204,12 @@ function counter(k: Kit, i: number, short = false) {
     sign(k, 0, 1.81, -1.951, 1.88, 0.49, shops[i].color, labels.indexOf(shops[i].name))
     for (const s of [-1, 1])
       for (const h of [1.02, 1.68]) {
-        k.box(1.956 * s, h, -1.78, 1.781, 0.06, 0.48, maple)
+        k.box(1.956 * s, h, -1.825, 1.781, 0.06, 0.406, maple)
         if (i === 7) {
           for (const j of [-1, 0, 1]) {
-            k.box(1.956 * s + j * 0.543, h + 0.31, -1.752, 0.51, 0.51, 0.08, [brick, pine, maple][j + 1])
-            k.add('disc', 1.956 * s + j * 0.543, h + 0.31, -1.697, 0.399, 0.03, 0.399, 0x202030, 0, 0, pi / 2)
-            k.add('c', 1.956 * s + j * 0.543, h + 0.31, -1.672, 0.122, 0.02, 0.122, cream, 0, 0, pi / 2)
+            k.box(1.956 * s + j * 0.543, h + 0.31, -1.83, 0.51, 0.51, 0.08, [brick, pine, maple][j + 1])
+            k.add('disc', 1.956 * s + j * 0.543, h + 0.31, -1.775, 0.399, 0.03, 0.399, 0x202030, 0, 0, pi / 2)
+            k.add('c', 1.956 * s + j * 0.543, h + 0.31, -1.75, 0.122, 0.02, 0.122, cream, 0, 0, pi / 2)
           }
         } else if (i === 3) {
           for (let j = -7; j <= 7; j++) {
@@ -215,16 +217,16 @@ function counter(k: Kit, i: number, short = false) {
             k.box(
               1.956 * s + 0.109 * j,
               h + 0.03 + a * 0.5,
-              -1.78,
+              -1.825,
               0.098,
               a,
               0.269,
               [jade, brick, maple, cream][(j + 8) % 4],
             )
           }
-        } else display(k, 1.956 * s, h + 0.03, -1.784, i)
+        } else display(k, 1.956 * s, h + 0.03, -1.812, i, 0.372)
       }
-    for (const u of [-2.212, 0.365]) display(k, u, 0.94, -0.879, i)
+    for (const u of [-2.212, 0.365]) display(k, u, 0.94, -0.79, i)
     return
   }
   sign(k, 0, 1.77, -1.957, 1.84, 0.46, pine, 23)

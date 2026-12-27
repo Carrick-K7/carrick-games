@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { type Kit, cream, custom, ink, labels } from './kit.ts'
+import { finish } from './finishes.ts'
 import { doorLever } from './doorLever.ts'
 import type { Lot } from './city.ts'
 
@@ -26,14 +27,14 @@ const panel = moulding()
 function sash(k: Kit, x: number, y: number, z: number, w: number, h: number) {
   const d = z + 0.038, top = y + h / 2, bottom = y - h / 2
   for (const s of [-1, 1]) {
-    k.box(x + s * (w / 2 + 0.018), y, d, 0.064, h + 0.064, 0.084, trim)
-    k.box(x, y + s * (h / 2 + 0.008), d, w, 0.048, 0.078, trim)
+    k.box(x + s * (w / 2 + 0.018), y, d, 0.064, h + 0.064, 0.084, trim, finish.stile)
+    k.box(x, y + s * (h / 2 + 0.008), d, w, 0.048, 0.078, trim, finish.rail)
   }
-  k.box(x, y + h * 0.204, d, w, 0.032, 0.046, rail)
-  k.box(x, y, d, 0.03, h, 0.043, rail)
+  k.box(x, y + h * 0.204, d, w, 0.032, 0.046, rail, finish.enamel)
+  k.box(x, y, d, 0.03, h, 0.043, rail, finish.enamel)
   k.box(x, top + 0.049, z + 0.06, w + 0.144, 0.042, 0.136, cream)
   k.box(x, bottom - 0.066, z + 0.046, w + 0.067, 0.058, 0.09, shadow)
-  k.box(x, bottom - 0.045, z + 0.077, w + 0.154, 0.052, 0.168, trim)
+  k.box(x, bottom - 0.045, z + 0.077, w + 0.154, 0.052, 0.168, trim, finish.rail)
 }
 
 // The shader uses the local coordinates of the box, independent of lot
@@ -55,7 +56,7 @@ function pane(k: Kit, x: number, y: number, z: number, w: number, h: number, see
 
 // Downturned shade, fluted base and milky diffuser above a lidded postbox.
 function porchLight(k: Kit, x: number, y: number, z: number) {
-  k.box(x, y + 0.06, z + 0.021, 0.102, 0.193, 0.047, rail)
+  k.box(x, y + 0.06, z + 0.021, 0.102, 0.193, 0.047, rail, finish.enamel)
   k.rod(x, y + 0.131, z + 0.034, x, y + 0.131, z + 0.141, 0.044, copper)
   k.cyl(x, y + 0.109, z + 0.141, 0.085, 0.076, brass)
   k.add('cone', x, y + 0.121, z + 0.141, 0.207, 0.094, 0.207, rail)
@@ -66,11 +67,11 @@ function porchLight(k: Kit, x: number, y: number, z: number) {
 }
 
 function letterbox(k: Kit, x: number, y: number, z: number, w: number, paint: number) {
-  k.box(x, y, z + 0.063, w, 0.257, 0.137, rail)
-  k.box(x, y, z + 0.135, w - 0.022, 0.229, 0.023, paint)
-  k.add('b', x, y + 0.127, z + 0.087, w + 0.037, 0.031, 0.185, brass, 0, 0, 0.15)
+  k.box(x, y, z + 0.063, w, 0.257, 0.137, rail, finish.enamel)
+  k.box(x, y, z + 0.135, w - 0.022, 0.229, 0.023, paint, finish.enamel)
+  k.add('b', x, y + 0.127, z + 0.087, w + 0.037, 0.031, 0.185, brass, finish.enamel, 0, 0.15)
   k.box(x, y + 0.058, z + 0.15, w * 0.78, 0.038, 0.011, reveal)
-  k.box(x, y + 0.074, z + 0.158, w * 0.81, 0.015, 0.025, brass)
+  k.box(x, y + 0.074, z + 0.158, w * 0.81, 0.015, 0.025, brass, finish.enamel)
   k.ball(x, y - 0.042, z + 0.15, 0.033, 0.033, 0.017, brass)
 }
 
@@ -83,24 +84,24 @@ function frontDoor(k: Kit, x: number, z: number, w: number, bottom: number, top:
   k.near = true
   for (const s of [-1, 1]) {
     const post = x + s * (w / 2 + 0.056)
-    k.box(post, y, z + 0.061, 0.088, h + 0.104, 0.125, trim)
-    k.box(post, y + 0.061, z + 0.125, 0.039, h - 0.038, 0.022, cream)
+    k.box(post, y, z + 0.061, 0.088, h + 0.104, 0.125, trim, finish.stile)
+    k.box(post, y + 0.061, z + 0.125, 0.039, h - 0.038, 0.022, cream, finish.stile)
     k.box(post, bottom + 0.041, z + 0.064, 0.114, 0.154, 0.14, shadow)
     const center = x + s * w * 0.209
     k.box(center, bottom + h * 0.281, z + 0.085, w * 0.374, h * 0.376, 0.018, rail)
     k.add(panel, center, bottom + h * 0.283, z + 0.105, w * 0.349, h * 0.337, 0.54, color, 56)
-    k.box(center, bottom + h * 0.103, z + 0.104, w * 0.345, 0.013, 0.016, brass)
+    k.box(center, bottom + h * 0.103, z + 0.104, w * 0.345, 0.013, 0.016, brass, finish.enamel)
   }
-  k.box(x, top + 0.038, z + 0.064, w + 0.215, 0.074, 0.153, trim)
-  k.box(x, bottom + 0.033, z + 0.086, w - 0.032, 0.04, 0.021, brass)
+  k.box(x, top + 0.038, z + 0.064, w + 0.215, 0.074, 0.153, trim, finish.rail)
+  k.box(x, bottom + 0.033, z + 0.086, w - 0.032, 0.04, 0.021, brass, finish.enamel)
   const light = bottom + h * 0.794
-  k.box(x, light, z + 0.087, w * 0.825, h * 0.29, 0.022, brass)
+  k.box(x, light, z + 0.087, w * 0.825, h * 0.29, 0.022, brass, finish.enamel)
   k.box(x, light, z + 0.101, w * 0.762, h * 0.257, 0.014, 0x82a8a4, 21)
-  for (const s of [-1, 1]) k.box(x + s * w * 0.127, light, z + 0.115, 0.022, h * 0.26, 0.022, color)
-  k.box(x, light + h * 0.041, z + 0.115, w * 0.77, 0.023, 0.022, color)
+  for (const s of [-1, 1]) k.box(x + s * w * 0.127, light, z + 0.115, 0.022, h * 0.26, 0.022, color, finish.stile)
+  k.box(x, light + h * 0.041, z + 0.115, w * 0.77, 0.023, 0.022, color, finish.rail)
   if (index !== undefined) {
     const plaque = bottom + h * 0.556
-    k.box(x, plaque, z + 0.094, 0.275, 0.169, 0.033, brass)
+    k.box(x, plaque, z + 0.094, 0.275, 0.169, 0.033, brass, finish.enamel)
     const id = labels.indexOf(String.fromCharCode(65 + index))
     k.add('plane', x, plaque, z + 0.112, 0.25, 0.144, 1, ink, [5, id, labels.length, 0.35])
   }
@@ -111,16 +112,16 @@ function frontDoor(k: Kit, x: number, z: number, w: number, bottom: number, top:
 function hood(k: Kit, x: number, y: number, z: number, width: number, color: number) {
   const near = k.near
   k.near = false
-  k.add('b', x, y, z + 0.322, width, 0.061, 0.721, color, 0, 0, 0.11)
+  k.add('b', x, y, z + 0.322, width, 0.061, 0.721, color, finish.enamel, 0, 0.11)
   k.near = true
-  k.box(x, y - 0.073, z + 0.679, width + 0.026, 0.082, 0.066, rail)
-  k.box(x, y - 0.119, z + 0.679, width + 0.029, 0.019, 0.07, brass)
+  k.box(x, y - 0.073, z + 0.679, width + 0.026, 0.082, 0.066, rail, finish.enamel)
+  k.box(x, y - 0.119, z + 0.679, width + 0.029, 0.019, 0.07, brass, finish.enamel)
   k.add('b', x, y - 0.045, z + 0.323, width - 0.075, 0.037, 0.662, trim, 0, 0, 0.11)
   for (let i = -2; i <= 2; i++)
     k.add('b', x + i * (width - 0.022) / 4, y + 0.033, z + 0.328, 0.021, 0.03, 0.697, rail, 0, 0, 0.11)
   for (const s of [-1, 1]) {
     const u = x + s * (width / 2 - 0.105)
-    k.box(u, y - 0.163, z + 0.12, 0.06, 0.29, 0.058, rail)
+    k.box(u, y - 0.163, z + 0.12, 0.06, 0.29, 0.058, rail, finish.enamel)
     k.rod(u, y - 0.274, z + 0.131, u, y - 0.086, z + 0.494, 0.04, brass)
   }
   k.near = near
@@ -154,13 +155,13 @@ export function villaFront(k: Kit, l: Lot, w: number, d: number, tile: number) {
   k.near = true
   frames(k, 0, 0.13, z, w, 3.82, 4, 2, 1)
   k.box(0, 2.091, z + 0.54, 2.257, 0.074, 1.24, cream)
-  k.box(0, 2.148, z + 1.187, 2.35, 0.08, 0.057, rail)
+  k.box(0, 2.148, z + 1.187, 2.35, 0.08, 0.057, rail, finish.enamel)
   for (const s of [-1, 1]) {
     const x = s * 0.987
-    k.box(x, 1.16, z + 0.97, 0.121, 1.914, 0.121, trim)
+    k.box(x, 1.16, z + 0.97, 0.121, 1.914, 0.121, trim, finish.stile)
     k.box(x, 0.377, z + 0.97, 0.208, 0.39, 0.208, shadow)
-    k.box(x, 0.576, z + 0.97, 0.221, 0.058, 0.221, trim)
-    k.box(x, 2.004, z + 0.97, 0.233, 0.103, 0.233, trim)
+    k.box(x, 0.576, z + 0.97, 0.221, 0.058, 0.221, trim, finish.rail)
+    k.box(x, 2.004, z + 0.97, 0.233, 0.103, 0.233, trim, finish.rail)
     k.rod(x, 1.744, z + 0.97, x, 2.064, z + 0.628, 0.068, paint)
     pane(k, s * w * 0.327, 1.254, z, w * 0.214, 1.19, l.seed + s)
   }
@@ -178,9 +179,9 @@ export function poolFront(k: Kit, upperX: number, wood: number) {
   k.near = true
   frames(k, upperX, 2.495, 1.005, 4.71, 2.11, 3, 1, 0)
   for (let j = 0; j <= 4; j++)
-    k.box(0.82 + (j - 2) * 3.65 / 4, 1.26, 2.121, 0.044, 2.016, 0.073, rail)
-  k.box(0.82, 1.885, 2.121, 3.68, 0.057, 0.079, wood)
-  k.box(0.82, 2.259, 2.127, 3.68, 0.066, 0.087, trim)
+    k.box(0.82 + (j - 2) * 3.65 / 4, 1.26, 2.121, 0.044, 2.016, 0.073, rail, finish.enamel)
+  k.box(0.82, 1.885, 2.121, 3.68, 0.057, 0.079, wood, finish.rail)
+  k.box(0.82, 2.259, 2.127, 3.68, 0.066, 0.087, trim, finish.rail)
   porchLight(k, -2.4, 1.573, 2.111)
   letterbox(k, -2.49, 0.869, 2.111, 0.389, wood)
   k.near = near

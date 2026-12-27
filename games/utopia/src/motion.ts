@@ -241,7 +241,7 @@ function surroundings(k: Kit, t: number) {
 export function move(k: Kit, w: Simulation, cam: PerspectiveCamera, street: Street | null, moving?: Lot | null) {
   const eye = cam.position
   frustum.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
-  k.reset()
+  k.reset(eye)
   if (eye.y < -1 && w.rides.mode === 'dive') {
     w.rides.breakers.draw(k, 'dive', w.t)
     k.flush()

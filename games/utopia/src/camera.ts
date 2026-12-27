@@ -90,8 +90,10 @@ function homeEye(v: Visit) {
     const aisle = Math.max(flight - 0.1, -1.2, x - 2.16)
     side = lerp(lerp(aisle, flight + 0.76, approach), 0, smooth((back - 2.78) / 1.24))
     const sofa = v.seated && v.seat > 0 ? v.motion?.bend ?? 1 : 0
-    // Ease through the opening as the inner sleeper approaches the foot of the bed.
-    const bedside = smooth((x - 0.16) / 0.66) * smooth((back - 3.6) / 0.48)
+    // Keep the eye in the opening during the sideways step at the foot
+    // of the bed. That step briefly takes the sleeper back toward the wall.
+    const bedside = smooth((x - 0.15) / 0.56) * smooth((back - 3.32) / 0.45)
+    side = lerp(side, -0.2, bedside)
     const bedroom = lerp(3.2 * smooth((back - 2.88) / 1.59), 3.25, bedside)
     depth = 0.32 + 1.37 * door + 0.79 * sofa + bedroom
   }
@@ -100,10 +102,18 @@ function homeEye(v: Visit) {
 
 function indoorEye(v: Visit) {
   if (dwelling(v.l)) return homeEye(v)
-  const point = v.l.kind === 'library'
-    ? street(v.l, v.x < 0 ? 1.32 : -1.32, 1.62)
-    : street(v.l, v.x > 0 ? -2.49 : 2.49, 1.68)
-  return { ...point, y: 1.62 }
+  // Stay on the same side through the entrance and queue. Finish sliding
+  // at the aisle end (x = 1.59 or 1.2), before the visitor sits down.
+  if (v.l.kind === 'library') {
+    const right = v.employee ? v.slot : smooth(v.x / 1.59)
+    return { ...street(v.l, lerp(1.32, -1.32, right), 1.62), y: 1.62 }
+  }
+  if (v.employee) {
+    // Follow the service aisle behind the espresso machine and monitor.
+    const service = smooth((-0.12 - v.z) / 1.21)
+    return { ...street(v.l, 2.49, lerp(1.68, -1.32, service)), y: 1.62 + 0.23 * service }
+  }
+  return { ...street(v.l, lerp(2.49, -0.28, smooth((v.x - 0.45) / 0.75)), 1.84), y: 1.62 }
 }
 
 export type Target = Actor | Lot
