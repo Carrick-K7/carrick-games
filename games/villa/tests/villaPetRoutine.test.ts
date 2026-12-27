@@ -73,7 +73,7 @@ function eyeHeight(p:VillaPet) {
   expect(heights.length).toBeGreaterThan(25);return Math.max(...heights)-Math.min(...heights);
 }
 
-describe('six local-clock lives in a furnished villa',()=> {
+describe('seven local-clock lives in a furnished villa',()=> {
   it('has split naps and individual offsets, not a night-mode switch or fixed UTC schedule',()=>{
     const sleeping=(m:number)=>VILLA_PET_IDS.filter(id=>villaPetWantsRest(id,moment(m)));
     expect(sleeping(155)).toEqual(VILLA_PET_IDS); expect(sleeping(735)).toEqual(['dog','cat','rabbit','rabbit-female']);
@@ -114,7 +114,7 @@ describe('six local-clock lives in a furnished villa',()=> {
       for(let i=0;i<VILLA_PET_IDS.length;i++)if(villaPetWantsRest(VILLA_PET_IDS[i],sample))mask|=1<<i;
       if(!moments.has(mask))moments.set(mask,{...sample});
     }
-    expect(moments.has(0) && moments.has(63)).toBe(true);
+    expect(moments.has(0) && moments.has((1<<VILLA_PET_IDS.length)-1)).toBe(true);
     expect(new Set([...moments.keys()].map(mask=>mask&20)).size).toBe(4); // green only, blue only, both, neither
     for(const [mask,c] of moments)for(const rainy of [false,true]) {
       const s=createVillaPets(c,rainy),minute=c.minute;
@@ -141,14 +141,14 @@ describe('six local-clock lives in a furnished villa',()=> {
     expect(villaPetRestHint('rabbit',before,true,true)).toMatch(/^明天.*避雨间柳条通道窝$/);
     expect(villaPetRestHint('cat',dusk,false,false)).toMatch(/Padded window stool$/);
   });
-  it('walks/hops/flies from the lawn to six actual beds; open tunnel ends, folded lids and load-bearing rails are submitted geometry',()=>{
+  it('walks/hops/flies from the lawn to seven actual beds; open tunnel ends, folded lids and load-bearing rails are submitted geometry',()=>{
     const s=createVillaPets(); rig.update(0,s); const openEye=eyeHeight(s.pets[2]);
     until(s,night,false,()=>asleep(s),160); rig.update(s.time,s); scene.updateMatrixWorld(true);
-    expect(s.pets.filter(p=>p.sheltered).map(p=>p.id)).toEqual(['dog','cat']);
+    expect(s.pets.filter(p=>p.sheltered).map(p=>p.id)).toEqual(['dog','cat','dog-teddy']);
     const staticMeshes=scene.children.filter(o=>o.name.startsWith('Villa pet rest furniture/')).map(o=>o.children[0] as THREE.Mesh);
     expect(staticMeshes).toHaveLength(3); const tris=staticMeshes.reduce((n,m)=>n+(m.geometry.index?.count??m.geometry.getAttribute('position').count)/3,0);
     expect(tris).toBeLessThan(9500); expect(staticMeshes.every(m=>m.castShadow && m.receiveShadow && !Array.isArray(m.material) && !m.material.transparent)).toBe(true);
-    expect(new Set(staticMeshes.map(o=>o.material)).size).toBe(1); expect(rig.drivingColliders).toHaveLength(6); expect(rig.restColliders).toHaveLength(10);
+    expect(new Set(staticMeshes.map(o=>o.material)).size).toBe(1); expect(rig.drivingColliders).toHaveLength(7); expect(rig.restColliders).toHaveLength(11);
     for(const p of s.pets) {
       const k=VILLA_PET_REST_SPOTS[p.restSpot!]; expect([p.x,p.y,p.z]).toEqual([k.x,k.y,k.z]); expect(p.restBlend).toBe(1);
       const shape=new THREE.Box3().setFromObject(mesh(`villa-pet-${p.id}`),true);
@@ -218,7 +218,7 @@ describe('six local-clock lives in a furnished villa',()=> {
     expect(s.pets.every(p=>p.routine==='to-rest' && !p.sheltered && p.z>9.4 && p.restProgress===0)).toBe(true);
     until(s,night,false,()=>asleep(s),150);
   },25_000);
-  it('preserves the six original awake rain journeys and real visitor hand feeds with the new furniture and full trays installed',()=>{
+  it('preserves all seven awake rain journeys and real visitor hand feeds with the new furniture and full trays installed',()=>{
     const s=createVillaPets(),f=foodForAll();
     until(s,dusk,true,()=>s.pets.every(p=>p.sheltered && p.shelterPhase==='resting'),360,boxes,f);
     expect(s.pets.every(p=>p.routine==='active' && p.restProgress===0 && p.bowlFeedCount===0)).toBe(true);
@@ -259,7 +259,7 @@ describe('six local-clock lives in a furnished villa',()=> {
       for(let i=0;i<positions.count;i++){head.getVertexPosition(i,v).applyMatrix4(head.matrixWorld);distance=Math.min(distance,Math.hypot(v.x-f.x,v.y-f.y,v.z-f.z));}
       expect(distance,id).toBeLessThan(.027);expect(consumed.has(id)).toBe(false);consumed.add(id);return feeder.take(id,f);
     }};
-    until(s,c,false,()=>consumed.size===6,150,boxes,port);
+    until(s,c,false,()=>consumed.size===VILLA_PET_IDS.length,150,boxes,port);
     expect(Object.values(feeder.snapshot().bowls).every(v=>!v)).toBe(true);expect(feeder.snapshot().stocks).toEqual(held.stocks);
     expect(s.feedSequence).toBe(0);expect(s.pets.every(p=>!p.fed && p.feedCount===0 && p.bowlFeedCount===1)).toBe(true);
   },20_000);

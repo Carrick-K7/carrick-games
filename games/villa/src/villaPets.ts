@@ -10,9 +10,9 @@ export { VILLA_PET_REST_SPOTS, villaPetRestLabel, villaPetRestHint } from './vil
 export type { VillaPetMealOffer, VillaPetFeedingPort, VillaPetRoutine } from './villaPetDailyLife.js';
 
 export type VillaPetKind = 'dog' | 'cat' | 'parrot' | 'rabbit';
-export type VillaPetId = VillaPetKind | 'parrot-blue' | 'rabbit-female';
-export const VILLA_PET_IDS: readonly VillaPetId[] = ['dog', 'cat', 'parrot', 'rabbit', 'parrot-blue', 'rabbit-female'];
-export function villaPetKind(id: VillaPetId): VillaPetKind { return id === 'parrot-blue' ? 'parrot' : id === 'rabbit-female' ? 'rabbit' : id; }
+export type VillaPetId = VillaPetKind | 'parrot-blue' | 'rabbit-female' | 'dog-teddy';
+export const VILLA_PET_IDS: readonly VillaPetId[] = ['dog', 'cat', 'parrot', 'rabbit', 'parrot-blue', 'rabbit-female', 'dog-teddy'];
+export function villaPetKind(id: VillaPetId): VillaPetKind { return id === 'dog-teddy' ? 'dog' : id === 'parrot-blue' ? 'parrot' : id === 'rabbit-female' ? 'rabbit' : id; }
 export type VillaPetMode = 'idle' | 'exploring' | 'approaching' | 'eating' | 'happy' | 'resting' | 'bowl-eating';
 export const VILLA_PET_KINDS: readonly VillaPetKind[] = ['dog', 'cat', 'parrot', 'rabbit'];
 /** Bounds contain the entire pet, including wings/tails, not only its centre. */
@@ -25,7 +25,8 @@ export const VILLA_PET_FOOD: Readonly<Record<VillaPetKind, string>> = {
 };
 /** Localized interaction copy; models contain no rendered text. */
 export const VILLA_PET_LABELS = {
-  dog: { en: 'Puppy', zh: '小狗', foodEn: 'Dog kibble', foodZh: '狗粮' },
+  'dog-teddy': { en: 'Teddy poodle', zh: '泰迪', foodEn: 'Dog kibble', foodZh: '狗粮' },
+  dog: { en: 'Border collie', zh: '边牧', foodEn: 'Dog kibble', foodZh: '狗粮' },
   cat: { en: 'Cat', zh: '小猫', foodEn: 'Cat kibble', foodZh: '猫粮' },
   parrot: { en: 'Parrot', zh: '鹦鹉', foodEn: 'Seeds', foodZh: '种子' },
   rabbit: { en: 'Male rabbit', zh: '公兔', foodEn: 'Hay and greens', foodZh: '干草和青菜' },
@@ -61,7 +62,7 @@ export interface VillaPetsState {
   feedSequence: number;
 }
 const SPEED: Record<VillaPetKind, number> = { dog: 0.66, cat: 0.43, parrot: 0.52, rabbit: 0.58 };
-const STARTS = [[-16, 18], [-15, 15], [-13, 14], [-18, 16], [-16.5, 13.5], [-18.7, 14]] as const;
+const STARTS = [[-16, 18], [-15, 15], [-13, 14], [-18, 16], [-16.5, 13.5], [-18.7, 14], [-13.3, 19.10]] as const;
 /** Front opening is x ±1.45 at z=9. The east living aisle avoids sofa, table and aquarium. */
 export const VILLA_PET_VISIT_ROUTE = [[-13, 14.5], [-3, 14.5], [0, 11.5], [0, 6.5], [-4.6, 6.5], [-4.6, 4.5]] as const;
 /** Only a NEW, as-yet-unseen house samples a settled starting pose. Advancing/resuming an existing
@@ -160,13 +161,24 @@ function reachablePet(pet: VillaPet, p: VillaPosition, colliders: readonly Villa
   }
   return pet.mode !== 'bowl-eating' && (pet.kind !== 'parrot' || pet.y <= .08) && pathClear(p.x,p.z,pet.x,pet.z,colliders,.025);
 }
-export function nearestVillaPet(state: VillaPetsState, p: VillaPosition, colliders: readonly VillaCollider[] = state.colliders): VillaPet | null {
+export function nearestVillaPet(state: VillaPetsState, p: VillaPosition, colliders: readonly VillaCollider[] = state.colliders, look?:{yaw:number;pitch:number}): VillaPet | null {
   let nearest: VillaPet | null = null, distance = Infinity;
+  // A deliberate look down at a pet beats a different one standing at the
+  // player's elbow. Keep the old proximity choice when no head is in focus.
+  const aim=look&&look.pitch<-.16?look:null;
+  let bestDot=.956, focus:VillaPet|null=null;
   for (const pet of state.pets) {
     const d = Math.hypot(p.x - pet.x, p.z - pet.z);
-    if (d < distance && reachablePet(pet, p, colliders)) { nearest = pet; distance = d; }
+    if(!reachablePet(pet,p,colliders))continue;
+    if(aim){
+      const high=pet.y+(pet.id==='dog-teddy'?.27:pet.kind==='rabbit'?.30:.39)-p.y-1.65;
+      const forward=(p.x-pet.x)*Math.sin(aim.yaw)+(p.z-pet.z)*Math.cos(aim.yaw);
+      const dot=(forward*Math.cos(aim.pitch)+high*Math.sin(aim.pitch))/Math.hypot(high,d);
+      if(forward>0 && dot>bestDot){bestDot=dot; focus=pet;}
+    }
+    if(d<distance){nearest=pet;distance=d;}
   }
-  return nearest;
+  return focus??nearest;
 }
 /** Calling softly is an explicit visitor action, not eating; passing by or dispensing food never wakes a sleeper. */
 export function wakeVillaPet(state: VillaPetsState, id: VillaPetId): boolean {
@@ -239,6 +251,7 @@ function visitStep(pet: VillaPet, state: VillaPetsState): boolean {
 }
 /** Spaced rest sites leave the living/garage through-aisles unobstructed by sleeping pets. */
 export const VILLA_PET_SHELTERS: Readonly<Record<VillaPetId, { site: 'living' | 'garage'; x: number; z: number }>> = {
+  'dog-teddy': { site: 'living', x: -3.18, z: 5.56 },
   dog: { site: 'living', x: -4.6, z: 4.5 }, cat: { site: 'living', x: -4.6, z: 7.85 },
   // The garage moved east with the house; the birds rest in its reserved bay.
   parrot: { site: 'garage', x: 41.15, z: -5 }, rabbit: { site: 'garage', x: 43.3, z: -5 },
@@ -299,6 +312,9 @@ function shelterPlan(pet: VillaPet, state: VillaPetsState, target: readonly [num
   } else {
     nodes.push(...(pet.dailyRoute ? DAILY_NODES : SHELTER_NODES));
     if (pet.x < -5.45 && pet.z < 5) nodes.push(...VILLA_COMPANION_ROOM);
+    // The third house companion may already occupy the short route
+    // in front of the two dog mats. Use the clear approach from the hall.
+    if(!pet.dailyRoute && pet.companion)nodes.push([-2.85,7.37],[-4.70,6.15],[-3.98,6.89],[-1.8,6.66]);
   }
   // Only a pet ALREADY in the narrow strip between the patio pots and tomato bed needs this
   // measured exit. At radius .40 the clear Z interval is (16.650,16.825); turn after x < -11.70.
@@ -379,7 +395,7 @@ function shelterStep(pet: VillaPet, state: VillaPetsState, dt: number): boolean 
   }
   const destination = pet.shelterPhase === 'seeking' ? VILLA_PET_SHELTERS[pet.id] : null;
   const target = destination ? [destination.x, destination.z] as const : STARTS[VILLA_PET_IDS.indexOf(pet.id)];
-  if (followPetPath(pet,state,target,false)) {
+  if (followPetPath(pet,state,target,true)) {
     pet.shelterPhase = destination ? 'resting' : 'none'; pet.visit = 'lawn';
     pet.visitTimer = 70 + random(pet) * 50; pet.mode = 'idle'; pet.timer = 1.2;
   }
@@ -414,7 +430,7 @@ function clearsCompanion(ax:number,az:number,bx:number,bz:number,other:VillaPet)
 }
 function move(pet: VillaPet, state: VillaPetsState, dt: number, pace?: number): void {
   const dx = pet.targetX - pet.x, dz = pet.targetZ - pet.z, distance = Math.hypot(dx, dz);
-  const stop = pet.mode === 'approaching' ? 0.7 : pace !== undefined ? .00025 : pet.dailyRoute ? .003 : 0.18;
+  const stop = pet.mode === 'approaching' ? 0.7 : pace !== undefined ? .00025 : pet.dailyRoute || pet.shelterPhase!=='none' ? .003 : 0.18;
   if (distance <= stop) {
     pet.timer = 0; return;
   }
@@ -436,7 +452,7 @@ function move(pet: VillaPet, state: VillaPetsState, dt: number, pace?: number): 
   const step = Math.min(distance - stop, (pace ?? cruise) * dt);
   const side = pet.kind === 'cat' || pet.kind === 'rabbit' ? -1 : 1;
   const visiting = pace !== undefined || pet.visit !== 'lawn' || pet.shelterPhase !== 'none' || pet.routine !== 'active';
-  const singleFile = pace !== undefined || !!pet.dailyRoute || visiting && (!inLawn(pet.x, pet.z) || !inLawn(pet.targetX, pet.targetZ));
+  const singleFile = pace !== undefined || !!pet.dailyRoute || pet.shelterPhase!=='none' || visiting && (!inLawn(pet.x, pet.z) || !inLawn(pet.targetX, pet.targetZ));
   for (const offset of bird || singleFile ? [0] : [0, 0.45, -0.45, 0.95, -0.95, 1.5, -1.5, 2.3, -2.3, Math.PI]) {
     const heading = (bird ? pet.yaw : angle) + offset * side;
     const x = pet.x + Math.sin(heading) * step, z = pet.z + Math.cos(heading) * step;

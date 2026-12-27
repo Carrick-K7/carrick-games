@@ -67,7 +67,11 @@ describe('outdoor coat, plumage and support', () => {
       expect(animal, id).toBeLessThan(4470);
     }
     scene.traverse(o => { if (o instanceof THREE.Mesh) total += faces(o); });
-    expect(draws).toBe(40); expect(visible).toBeLessThanOrEqual(24100); expect(total).toBeLessThanOrEqual(30000);
+    // The new dog uses the same six draws as the collie. Preserve the
+    // six-animal per-resident budget including dishes and sleeping sites.
+    expect(draws).toBe(46);
+    expect(visible*6).toBeLessThanOrEqual(24100*7);
+    expect(total*6).toBeLessThanOrEqual(30000*7);
     const state = createVillaPets(); state.pets[2].wingFold = 1; state.pets[2].y = .5; model.update(3, state);
     expect(map.version).toBe(version); expect(map.image.data).toBe(data);
   });

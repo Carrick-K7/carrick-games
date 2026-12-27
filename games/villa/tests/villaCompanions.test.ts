@@ -92,7 +92,7 @@ describe('Villa homecoming', () => {
     expect(callVillaCompanions(s, VILLA_ENTRANCE)).toEqual([]);
     expect(phase(s)).toEqual(['free', 'free']);
     const [dog, cat] = pair(s), initial = pair(s).map(p => point(p.x, p.z));
-    expect(callVillaCompanions(s, exit, 'arrival')).toEqual(['dog', 'cat']);
+    expect(callVillaCompanions(s, exit, 'arrival')).toEqual(['dog', 'cat', 'dog-teddy']);
     // During the camera blend the interaction visitor is deliberately absent.
     advance(s, .5);
     expect(s.visitor).toBeNull();
@@ -154,21 +154,22 @@ describe('Villa homecoming', () => {
     expect(callVillaCompanions(s, { ...owner, y: 3.6 })).toEqual([]);
     expect(callVillaCompanions(s, point(8, 170), 'arrival')).toEqual([]);
     expect(callVillaCompanions(s, point(NaN, 11))).toEqual([]);
-    expect(callVillaCompanions(s, owner)).toEqual(['dog', 'cat']);
+    expect(callVillaCompanions(s, owner)).toEqual(['dog', 'cat', 'dog-teddy']);
     const closed = [...world, { minX: -1.45, maxX: 1.45, minZ: 8.999, maxZ: 9.001, minY: 0, maxY: 3 }];
     advance(s, 10, owner, { obstacles: closed });
     expect(pair(s).every(p => p.z > 9.4)).toBe(true);
     advance(s, 24, owner);
     expect(pair(s).every(p => spacing(p, owner) < 1.75)).toBe(true);
     expect(phase(s)).toEqual(['following', 'following']);
-    expect(s.pets.slice(2).every(p => !p.companion)).toBe(true);
+    expect(s.pets.filter(p => p.companion).map(p=>p.id)).toEqual(['dog','cat','dog-teddy']);
+    expect(spacing(s.pets[6],owner)).toBeLessThan(1.85);
   });
 
   it.each([false, true])('settles visibly on the rug with the fireplace %s and gets up for real sleep', fireplace => {
     const s = createVillaPets(day);
     advance(s, 25, undefined, { sofa: sofa.seat, fireplace });
     expect(phase(s)).toEqual(['resting', 'resting']);
-    expect(callVillaCompanions(s, sofa.seat)).toEqual(['dog', 'cat']);
+    expect(callVillaCompanions(s, sofa.seat)).toEqual(['dog', 'cat', 'dog-teddy']);
     expect(phase(s)).toEqual(['resting', 'resting']);
     rig.update(s.time, s);
     scene.updateMatrixWorld(true);
@@ -183,11 +184,18 @@ describe('Villa homecoming', () => {
       expect(body.min.y).toBeLessThan(.041);
       expect(body.max.y).toBeLessThan(.39);
     }
+    // The little one deliberately goes last through the single-file aisle.
+    advance(s, 8, undefined, { sofa: sofa.seat, fireplace });
+    const teddy=s.pets.find(p=>p.id==='dog-teddy')!;
+    expect(teddy.companion!.phase).toBe('resting');
+    expect(sofa.exits.every(exit=>spacing(exit,teddy)>.74)).toBe(true);
+    expect(spacing(teddy,fireplace?hearth:sofa.seat)).toBeLessThan(fireplace?1.2:3.6);
     advance(s, .3, undefined, { sofa: sofa.seat, fireplace, clock: night });
     expect(s.pets[0].companion!.curl).toBeGreaterThan(0);
     expect(s.pets[0].companion!.curl).toBeLessThan(1);
     advance(s, 65, undefined, { sofa: sofa.seat, fireplace, clock: night });
     expect(pair(s).map(p => p.routine)).toEqual(['asleep', 'asleep']);
+    expect(teddy.routine).toBe('asleep');
     expect(callVillaCompanions(s, VILLA_ENTRANCE)).toEqual([]);
     expect(phase(s)).toEqual(['free', 'free']);
   });

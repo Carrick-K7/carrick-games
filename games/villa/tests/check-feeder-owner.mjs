@@ -36,11 +36,17 @@ try {
   const native=await viewer.evaluate(async()=>{const {held,pending}=await navigator.locks.query(),match=l=>l.name==='carrick:villa:pet-feeders:writer';return [held.filter(match).length,pending.filter(match).length];});
   assert.deepEqual(native,[1,1]);
   await Promise.all([tick(owner,449),tick(viewer,449)]);await Promise.all([tick(owner,450),tick(viewer,450)]);
-  await viewer.waitForFunction(()=>f.snapshot().bowls.dog);
+  await viewer.waitForFunction(()=>f.snapshot().bowls.dog && f.snapshot().bowls['dog-teddy']);
   const streams=await Promise.all([owner,viewer].map(p=>p.evaluate(()=>f.station('dog').sequence)));
   assert.deepEqual(streams,[1,0]);const meal=await owner.evaluate(()=>f.offer('dog'));
   const claims=await Promise.all([owner,viewer].map(p=>p.evaluate(m=>f.take('dog',m),meal)));
   assert.deepEqual(claims,[true,false]);await viewer.waitForFunction(()=>!f.snapshot().bowls.dog);
+  const teddyMeal=await owner.evaluate(()=>f.offer('dog-teddy'));
+  assert.ok(teddyMeal);
+  assert.equal(await viewer.evaluate(()=>Boolean(f.snapshot().bowls['dog-teddy'])),true);
+  const teddyClaims=await Promise.all([owner,viewer].map(p=>p.evaluate(m=>f.take('dog-teddy',m),teddyMeal)));
+  assert.deepEqual(teddyClaims,[true,false]);
+  await viewer.waitForFunction(()=>!f.snapshot().bowls['dog-teddy']);
   assert.deepEqual(await viewer.evaluate(()=>{f.setEnabled(false);return [f.enabled,f.refill(),f.setMealTime(1,456),f.offer('rabbit',true)];}),[true,false,false,null]);
   assert.equal(await owner.evaluate(()=>f.setMealTime(1,456)),true);await viewer.waitForFunction(()=>f.snapshot().schedule[1].minute===456);
   await tick(viewer,464);await owner.evaluate(()=>f.setForeground(false));await role(viewer,'owner');
@@ -51,6 +57,6 @@ try {
   await role(owner,'owner');await tick(owner,960);
   const recovered=await owner.evaluate(()=>({stock:f.station('parrot').stock,occupied:!!f.offer('parrot'),seq:f.station('parrot').sequence}));
   assert.deepEqual(recovered,{stock:7,occupied:true,seq:0});await owner.evaluate(()=>f.dispose());
-  assert.deepEqual(errors,[]);console.log(JSON.stringify({chromium:browser.version(),heldAndQueued:native,dogStreams:streams,dogClaims:claims,afterNativePageClose:recovered,pageErrors:errors}));
+  assert.deepEqual(errors,[]);console.log(JSON.stringify({chromium:browser.version(),heldAndQueued:native,dogStreams:streams,dogClaims:claims,teddyClaims,afterNativePageClose:recovered,pageErrors:errors}));
   await context.close();
 } finally {await browser.close();}

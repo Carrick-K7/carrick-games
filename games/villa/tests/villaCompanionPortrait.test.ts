@@ -32,7 +32,7 @@ describe('companion close-up in the live moving batches',()=>{
     expect(coat).toBeGreaterThan(19000);
   });
 
-  it.each(['dog','cat'])('%s visibly faces the visitor and physically closes both eyes',id=>{
+  it.each(['dog','dog-teddy','cat'])('%s visibly faces the visitor and physically closes both eyes',id=>{
     const state=createVillaPets(),mesh=head(id),g=mesh.geometry,uv=g.getAttribute('uv1');
     const pet=state.pets.find(p=>p.id===id)!;
     Object.assign(pet.companion!,{attention:0,stroke:0,curl:0});
@@ -47,18 +47,34 @@ describe('companion close-up in the live moving batches',()=>{
         const ray=new THREE.Raycaster(point.clone().addScaledVector(depth,.4).applyMatrix4(mesh.matrixWorld),
           depth.clone().negate().transformDirection(mesh.matrixWorld));
         const front=ray.intersectObject(mesh,false)[0];
-        if(front?.face && zone(uv,front.face.a)===6 && Math.abs(front.distance-.4)<.001)pupils.add(side);
+        if(front?.face && zone(uv,front.face.a)===6 && front.point.distanceTo(point.clone().applyMatrix4(mesh.matrixWorld))<.001)pupils.add(side);
       }
       return pupils.size;
     };
     model.update(3,state);expect(apparentEyes()).toBe(2);
-    const blink=id==='dog'?4.86:5.44;
+    const blink=id==='dog'?4.86:id==='dog-teddy'?2.88:5.44;
     model.update(blink,state);expect(mesh.morphTargetInfluences![0]).toBeGreaterThan(.99);
     expect(apparentEyes()).toBe(0);
     model.update(blink+.22,state);expect(apparentEyes()).toBe(2);
     pet.restBlend=1;model.update(7,state);expect(apparentEyes()).toBe(0);
     pet.restBlend=0;pet.companion!.stroke=1.25;model.update(7,state);
     expect(mesh.morphTargetInfluences![0]).toBeGreaterThan(.6);
+  });
+
+  it('gives the poodle a short muzzle and round crown, and the collie a raised, folded ear silhouette',()=>{
+    const bounds=(id:string)=>new THREE.Box3().setFromBufferAttribute(head(id).geometry.getAttribute('position') as THREE.BufferAttribute);
+    const a=bounds('dog'), b=bounds('dog-teddy');
+    expect(b.max.z).toBeLessThan(a.max.z-.02);
+    expect(b.max.x).toBeGreaterThan(a.max.x+.026);
+    const size=(id:string)=>root.getObjectByName('villa-pet-'+id)!.scale.x;
+    expect(size('dog-teddy')).toBeLessThan(size('dog')*.8);
+    for(const id of ['dog','dog-teddy']){
+      const p=head(id).geometry.getAttribute('position');
+      let top=-1;
+      for(let i=0;i<p.count;i++)if(Math.abs(p.getX(i))>.09)top=Math.max(top,p.getY(i));
+      if(id==='dog')expect(top).toBeGreaterThan(.14);
+      else expect(top).toBeLessThan(.134);
+    }
   });
 
   it.each(VILLA_PET_IDS)('%s reaches the food in a stationary hand dish at both ends of the nod',id=>{

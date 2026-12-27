@@ -99,7 +99,7 @@ describe('physical metered food stations, without DOM, WebGL or screenshot metad
       for(const m of Array.isArray(o.material)?o.material:[o.material]) {materials.add(m);expect(m.map??null).toBeNull();}
       const p=g.getAttribute('position');for(let i=0;i<p.count;i++) if(!Number.isFinite(p.getX(i)+p.getY(i)+p.getZ(i)))throw Error(o.name);
     });scene.traverseVisible(o=>{if(o instanceof THREE.Mesh)visible++;});
-    expect(objects).toBeLessThanOrEqual(13);expect(visible).toBeLessThanOrEqual(6);expect(tri).toBeLessThan(36000);expect(materials.size).toBe(5);
+    expect(objects).toBeLessThanOrEqual(14);expect(visible).toBeLessThanOrEqual(6);expect(tri).toBeLessThan(36000);expect(materials.size).toBe(5);
     expect(inst('loose-hay').castShadow||inst('visible-bin-levels').castShadow||inst('meter-wheels').castShadow||inst('metered-stream').castShadow).toBe(false);
   });
 });

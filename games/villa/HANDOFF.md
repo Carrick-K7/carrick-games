@@ -1,6 +1,6 @@
 # Carrick Villa 交接
 
-- 1.40 [宠物近景](assets-sources/COMPANION-PORTRAITS.md)保留六只宠物和原照料逻辑。猫狗正脸使用 Blender 预制截面。改头部时核对[正面视线与手喂](tests/villaCompanionPortrait.test.ts)、[定时喂食](tests/villaPetFeederJourney.test.ts)、[合批和贴合](tests/villaCoatPlumage.test.ts)及[回家路线](tests/villa-homecoming.local.ts)。
+- 1.40 [宠物近景](assets-sources/COMPANION-PORTRAITS.md)包括边牧、泰迪、猫、两只兔和两只鹦鹉。边牧继承原犬记录，泰迪有独立卧垫和餐盘。猫狗正脸使用 Blender 预制截面。核对[旧六槽数据和按份领取](tests/villaPetFeeders.test.ts)。改头部时核对[正面视线与手喂](tests/villaCompanionPortrait.test.ts)、[定时喂食](tests/villaPetFeederJourney.test.ts)、[合批和贴合](tests/villaCoatPlumage.test.ts)及[回家路线](tests/villa-homecoming.local.ts)。
 
 - 1.39 [潮州工夫茶](assets-sources/GONGFU.md)在主宅一楼茶室，三款乌龙可选圆珠小壶、宽腹大壶或盖碗。核对[窄屏换壶、暂停和续斟](tests/villa-gongfu.local.ts)、[按体积分杯与换壶合盖](tests/villaGongfu.test.ts)、[两壶流口与内腔尺寸](tests/villaGongfuWare.test.ts)、[端杯与重力液面](tests/villaGongfuCarry.test.ts)。保留茶吧、原有十八罐和六大茶类，居民仍关闭。
 

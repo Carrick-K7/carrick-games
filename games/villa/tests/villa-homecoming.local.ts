@@ -26,7 +26,7 @@ async function read(page:Page){
     return {actions:g.shortActions(g.hotspot()?.id).map((a:any)=>a.id),held:s.carriedTea.source,sips:s.carriedTea.cupsLeft,
       cup:s.tea.phase,seat:s.relaxSeatId,curtain:s.curtains.shade.living,lights:{...s.home.lighting.zones.living},
       at:s.seated,book:g.reading.visible,fire:s.fireplace,weather:s.home.rain,
-      pets:s.pets.pets.slice(0,2).map((p:any)=>({mode:p.companion.phase,x:p.x,z:p.z,stroke:p.companion.stroke}))};
+      pets:s.pets.pets.filter((p:any)=>p.companion).map((p:any)=>({id:p.id,mode:p.companion.phase,x:p.x,z:p.z,stroke:p.companion.stroke}))};
   });
 }
 async function tap(page:Page,id:string) {
@@ -64,13 +64,18 @@ villaRegression('Homecoming · dismount, cuddle, return, tea, book, light memory
     const pets=(await read(page)).pets;
     expect(pets[0].x).toBeLessThan(-.84);
     expect(pets[1].x).toBeGreaterThan(.84);
-    for(const p of pets)expect(Math.hypot(p.x,p.z-11.5)).toBeLessThan(2);
+    expect(pets.map((p:any)=>p.id)).toEqual(['dog','cat','dog-teddy']);
+    for(const p of pets.slice(0,2))expect(Math.hypot(p.x,p.z-11.5)).toBeLessThan(2);
+    expect(Math.hypot(pets[2].x,pets[2].z-11.5)).toBeLessThan(3.55);
     await stand(page,-.2,13.8,0,11.5,.58);
     await picture('welcome');
     await stand(page,pets[0].x,pets[0].z+1.01,pets[0].x,pets[0].z,.46);
     expect((await read(page)).actions).toContain('stroke');
     await key('f');
     expect((await read(page)).pets[0].stroke).toBeGreaterThan(0);
+    const teddy=(await read(page)).pets[2];expect(teddy.stroke).toBe(0);
+    expect(await stand(page,teddy.x,teddy.z+.98,teddy.x,teddy.z,.27)).toBe('pet-dog-teddy');
+    await key('f');expect((await read(page)).pets[2].stroke).toBeGreaterThan(0);
     await stand(page,0,11.5);await tick(page,18);
     await stand(page,0,6.5);await tick(page,42);
     await stand(page,-4.6,6.5);await tick(page,46);

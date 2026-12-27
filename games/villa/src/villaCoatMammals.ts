@@ -1,4 +1,4 @@
-import { catFace, dogFace } from './villaCompanionFaces.js';
+import { catFace, dogFace, teddyFace } from './villaCompanionFaces.js';
 import { NatureMesh, turn, type Collar, type P3 } from './villaNatureGeometry.js';
 import type { VillaPetId } from './villaPets.js';
 import { Surface, axialFur, clamp, coatLocks, drapedHide, eyelids, faceOf, fade, fibreUV, form, hide, tint, wetKeratin, type Sections, type Section } from './villaCoatSurface.js';
@@ -42,12 +42,13 @@ function portraitLoft(profile: readonly number[][]) {
   });
   return {rings,rows};
 }
-const breed = (id: VillaPetId) => id === 'dog' ? 'dog' : id === 'cat' ? 'cat' : 'rabbit';
-const colors = (id: VillaPetId) => id === 'dog' ? {base:0xb68457, dark:0x785942, pale:0xdfcdb1} : id === 'cat' ? {base:0xa1988a, dark:0x5d5b58, pale:0xddd2bd}
+const breed = (id: VillaPetId) => id === 'dog'||id==='dog-teddy' ? 'dog' : id === 'cat' ? 'cat' : 'rabbit';
+const colors = (id: VillaPetId) => id==='dog-teddy'?{base:0xc57c45,dark:0x8e4d29,pale:0xf2c187}
+  : id === 'dog' ? {base:0x31363d,dark:0x151b21,pale:0xf4f0e5} : id === 'cat' ? {base:0xa1988a, dark:0x5d5b58, pale:0xddd2bd}
   : id === 'rabbit-female' ? {base:0xc5c3bc, dark:0x918f88, pale:0xe6e0d3} : {base:0xd5c2a6, dark:0xa3947d, pale:0xe9dec9};
 
 function mammalPigment(id: VillaPetId) {
-  const {base,dark,pale} = colors(id), cat = id === 'cat', dog = id === 'dog';
+  const {base,dark,pale} = colors(id), cat = id === 'cat', dog = breed(id) === 'dog';
   return (x: number, y: number, z: number) => {
     const mottling = .48 + .21 * Math.sin(z * 44 + 9 * y + .8 * Math.sin(x * 34)) + .15 * Math.sin(x * 44 + y * 53 - z * 17);
     if (cat) {
@@ -60,6 +61,11 @@ function mammalPigment(id: VillaPetId) {
       const bars = tint(saddle, 0x625b53, (1 - fade(distance, .008, .027)) * fade(y, .19, .25) * .78);
       return tint(bars, pale, fade(z - (y - .235) * .66 + .014 * Math.sin(x * 73), .059, .100) * .92 + (1 - fade(y, .125, .175)) * .77);
     }
+    if(id==='dog'){
+      const ruff=fade(z+.028*Math.sin(34*y)-.42*(y-.23)+.012*Math.sin(x*67),.008,.054);
+      const blaze=fade(z,.067,.092)*fade(y,.23,.32);
+      return tint(tint(base,dark,.24+.65*mottling),pale,Math.max(ruff,blaze));
+    }
     const cape = fade(y, dog ? .225 : .200, dog ? .334 : .324) * (dog ? .40 + mottling * .64 : .20 + mottling * .42);
     const back = tint(base, dark, cape), chest = fade(z - (y - .24) * .68 + .02 * Math.sin(x * 40), .096, .148);
     return tint(back, pale, chest * (dog ? .94 : .49) + (1 - fade(y, .113, .183)) * (dog ? .62 : .89));
@@ -67,7 +73,7 @@ function mammalPigment(id: VillaPetId) {
 }
 const bell = (v: number) => Math.exp(-v*v);
 export function mammalBody(c: Surface, id: VillaPetId) {
-  const pigment = mammalPigment(id), dog = id === 'dog', cat = id === 'cat';
+  const pigment = mammalPigment(id), dog = breed(id) === 'dog', cat = id === 'cat';
   const rows = cat ? catBody : dog ? dogBody : rabbitBody, sides = 20;
   const rings = rows.map(([z,cy,w,h]): P3[] => !w ? [[0,cy,z]] : Array.from({length:sides},(_,i): P3 => {
     const a=-turn*i/sides, up=Math.cos(a), side=Math.sin(a), y=cy+h*up;
@@ -123,22 +129,46 @@ function along(path:P3[],t:number):P3 {
 
 function pinna(c: Surface, id: VillaPetId, side: number) {
   const {base,dark,pale} = colors(id), m = new NatureMesh(), cat = id === 'cat', female = id === 'rabbit-female';
-  if (id === 'dog') {
-    // The ear first rolls OUT from its root, folds across the cheek, then turns
-    // IN toward the jaw. Its leading lip and furred back aren't two oval paddles.
-    const stations = [[-.121,.112,-.042,0,0],[-.118,.119,-.044,.006,.014],[-.110,.127,-.044,.009,.031],
-      [-.088,.135,-.046,.012,.046],[-.055,.136,-.046,.012,.057],[-.020,.131,-.044,.013,.062],
-      [.016,.125,-.038,.016,.061],[.045,.118,-.033,.020,.054],[.066,.104,-.028,.022,.043],
-      [.077,.091,-.030,.017,.030],[.072,.072,-.033,0,0]];
+  if(id==='dog'){
+    // Border collie: broad mobile base, hollow upper ear. The free tip
+    // bends forward over the rim, with a slightly different set per ear.
+    const path=[
+      [.046,.057,-.036,.049,.032],[.069,.071,-.039,.053,.039],
+      [.092,.080,-.042,.047,.035],[.112,.092,-.037,.042,.028],
+      [.132,.102,-.027,.029,.019],[.143,.108,-.011,.023,.013],
+      [.143,.109,.006,.017,.011],[.131,.108,.023,.012,.006]];
+    const rings:P3[][]=path.map(([h,x,z,w,d])=>Array.from({length:12},(_,j):P3=>{
+      const a=-turn*j/12,u=Math.cos(a),v=Math.sin(a), lip=fade(h,.110,.141);
+      const bowl=(1-lip)*fade(v,.1,1)*bell(u/.53)*d*1.17;
+      return [x*side+u*w,h+Math.min(0,side)*lip*.008-lip*d*v,z+v*d*(1-lip)-bowl+.006*side*u];
+    }));
+    m.skin([[[side*.053,.034,-.035]],...rings,[[side*.108,.113+(side<0?.008:0),.036]]]);
+    c.put(m.geometry(),(_x,y,z,i)=>{
+      const j=(i-1)%12;
+      const lining=fade(y,.064,.094)*(1-fade(y,.112,.143));
+      return j===9?tint(0x4f4140,0x966c69,lining):j===8||j===10?tint(0x262932,0x827270,lining):tint(0x1c2029,0x434754,fade(z,-.073,-.01)*.42);
+    },(x,y)=>fibreUV(.10+.74*fade(side*x,.022,.137),.89-.8*fade(y,.04,.17)));
+    const inner=rings.slice(1,6).map(row=>row[side===1?8:10]);
+    earDown(c,t=>along(inner,t),7,0x47404a,0xc2b2a3,side*.014,.016);
+    return;
+  }
+  if(id==='dog-teddy'){
+    // The rounded drop ears cover the lower cheek but stop above the
+    // sternum. The inner surface folds back into the coat at the root.
+    const stations=[[-.110,.136,-.032,0,0],[-.104,.139,-.032,.019,.026],[-.082,.149,-.035,.034,.055],
+      [-.045,.155,-.040,.039,.068],[-.006,.152,-.046,.035,.073],
+      [.034,.145,-.044,.033,.068],[.074,.132,-.042,.029,.060],
+      [.103,.107,-.040,.028,.047],[.121,.092,-.037,.019,.028],[.12,.080,-.035,0,0]];
     const folded:P3[][]=stations.map(([y,cx,cz,d,w])=>!w?[[side*cx,y,cz]]:Array.from({length:16},(_,i):P3=>{
       const a=-turn*i/16, across=Math.sin(a), out=side*Math.cos(a), fold=fade(.075-y,0,.105);
-      const curl=.018*across*across*fold, ridge=.008*bell((across-.47)/.28)*fold;
+      const curl=.018*across*across*fold, ridge=.007*bell((across-.47)/.28)*fold
+       +.0034*Math.sin(a*6.5+y*144)*fade(.105-y,0,.08);
       return [side*(cx+d*out-curl+ridge), y+.009*across*fold, cz+w*across+.005*out*fold];
     }));
     m.skin(folded);
     const lip=folded.slice(1,-2).reverse().map(row=>row[12]);
-    earDown(c,t=>along(lip,t),12,0x73452a,0xbe8151,-side*.006,-.019);
-    c.put(m.geometry(),(x,y,z)=>tint(tint(0x825738,0xb3865d,fade(y,.026,.076)*.74),0x634934,
+    earDown(c,t=>along(lip,t),9,0x8f4b28,0xce864e,-side*.006,-.019);
+    c.put(m.geometry(),(x,y,z)=>tint(tint(0x995128,0xbf743f,fade(y,.026,.076)*.74),0x634934,
       (1-fade(Math.abs(x),.094,.126))*.52+.32*bell((z+.007)/.012)*fade(.067-y,0,.08)),
       (_x,y,z)=>fibreUV(.11+.80*(z+.110)/.144,.10+.80*(.077-y)/.198));
     return;
@@ -186,7 +216,8 @@ function nose(c: Surface, tip: number, y: number, w: number, h: number, dog: boo
   c.put(m.geometry(),(_x,_y,_z,i)=>tones[i],dog?wetKeratin:undefined);
 }
 export function mammalHead(c: Surface, id: VillaPetId) {
-  const kind=breed(id), dog=kind==='dog', cat=kind==='cat', loft=dog||cat?portraitLoft(dog?dogFace:catFace):null;
+  const kind=breed(id), dog=kind==='dog', teddy=id==='dog-teddy', cat=kind==='cat';
+  const loft=dog||cat?portraitLoft(teddy?teddyFace:dog?dogFace:catFace):null;
   const rows=loft?.rows??rabbitFace, {base,dark,pale}=colors(id), end=rows[rows.length-1][0];
   const rings=loft?.rings??rows.map(([z,crest,chin,brow,orbit,cheek,jaw]):P3[]=>{
     if(!brow) return [[0,crest,z]];
@@ -214,6 +245,10 @@ export function mammalHead(c: Surface, id: VillaPetId) {
   const fur: Sections=rows.map(([z,top,bottom,brow,orbit,cheek])=>[z,(top+bottom)/2,Math.max(brow,orbit,cheek),(top-bottom)/2]);
   const pigment=(x:number,y:number,z:number)=>{
     const stipple=.50+.24*Math.sin(80*x+38*y-19*z)+.18*Math.sin(z*74+y*61);
+    if(teddy) {
+      const bib=fade(z,.060,.105)*(1-fade(y,.004,.028));
+      return tint(tint(base,dark,.13*stipple+.19*fade(Math.abs(x),.05,.114)),pale,bib*.69);
+    }
     if(dog){
       const earRoot=fade(Math.abs(x),.067,.092)*(1-fade(z,-.018,.058));
       const blaze=(1-fade(Math.abs(x+.004+.006*Math.sin(z*48)),.010,.035))*fade(z,-.023,.083);
@@ -239,13 +274,13 @@ export function mammalHead(c: Surface, id: VillaPetId) {
   coatLocks(c,skin.at,facialCoat,[[.053,-.051,1.95,.94,8,dog?.012:.019],[.024,-.062,2.30,.85,5,.017]],cat?439:dog?337:509);
   for(const side of [-1,1]){
     pinna(c,id,side);
-    const z=cat?-.0536:dog?-.0557:.047, y=dog?.025:.023;
+    const z=cat?-.0536:teddy?-.0542:dog?-.0557:.047, y=dog?.025:.023;
     const orbital=(s:number,h:number,lift:number):P3=>{
       if(!forward)return face(side,s,h,lift);
       const [a,b,d]=forward(1,s,h,lift);
       return [-side*d,b,a];
     };
-    eyelids(c,side,orbital,z,y,cat?.0148:.016,cat?.0158:.014,
+    eyelids(c,side,orbital,z,y,cat?.0148:teddy?.0164:.016,cat?.0158:teddy?.0166:.014,
       facialCoat(...orbital(z,y,0)),cat?0xc3c66b:dog?0xa5753e:0x997153,cat?.29:dog?.58:.52,cat?.13:.04,
       cat?0xc9d187:dog?0xe2ab62:0xd5b391);
     const mouth=(s:number,y:number,r:number):Collar=>[...face(side,end-s,y,.0014),r];
@@ -273,13 +308,16 @@ export function mammalTail(c: Surface,id: VillaPetId) {
     const tone=(_x:number,y:number,z:number)=>tint(pale,base,.50*fade(z,-.085,-.028)*fade(y,-.026,.035));
     c.put(form(rows,14),tone,axialFur(rows)); coatLocks(c,hide(rows),tone,[[-.019,-.061,.87,.30,6,.011],[-.011,-.060,1.97,.68,7,.012]],757); return;
   }
-  const path:Collar[]=cat?[
+  const path:Collar[]=id==='dog-teddy'?
+    [[0,0,.019,.025],[0,.029,-.042,.025],[.003,.056,-.060,.019],[.007,.081,-.058,.034],
+      [.014,.11,-.052,.044],[.017,.137,-.048,.035],[.017,.151,-.043,.021],[.016,.157,-.04,0]]:
+    id==='dog'?[[0,0,.031,.033],[0,-.014,-.036,.045],[0,-.038,-.086,.047],
+       [.006,-.056,-.129,.036],[.011,-.055,-.166,.021],[.014,-.031,-.183,0]]:
+    [
     [0,0,.024,.030],[.002,.005,-.017,.030],[.007,.021,-.049,.028],[.015,.050,-.068,.027],
     [.026,.087,-.073,.025],[.037,.125,-.067,.023],[.047,.154,-.051,.022],
-    [.055,.168,-.029,.020],[.059,.166,-.008,.015],[.056,.155,.005,0]]
-    :[[0,0,.023,.038],[0,.008,-.022,.041],[.004,.027,-.066,.036],
-      [.010,.051,-.099,.027],[.017,.080,-.122,.017],[.021,.101,-.133,0]];
-  const m=new NatureMesh(); m.stem(path,cat?9:10,.03,.29);
+    [.055,.168,-.029,.020],[.059,.166,-.008,.015],[.056,.155,.005,0]];
+  const m=new NatureMesh(); m.stem(path,cat?9:id==='dog-teddy'?9:10,.03,.29);
   c.put(m.geometry(),(x,y,z)=>cat?tint(base,dark,.34+.59*fade(y+.006*Math.sin(90*x),.134,.157)+.31*(1-fade(Math.abs(y-.085),.005,.019)))
     :tint(tint(base,dark,fade(y-z,.03,.13)*.41),pale,1-fade(z+.008*Math.sin(73*x),-.125,-.101)),
     (x,y,z)=>fibreUV(.16+.68*clamp(.5+x/.11),.10+.80*clamp((y-z)/.235)));
@@ -335,10 +373,11 @@ export function mammalLegs(c: Surface,id: VillaPetId,pair: number) {
       :[[x*.46,.290,z-.018,.013],[x*.70,.246,z-.011,rabbit?.057:.043],[x*.97,.201,z+.015,rabbit?.071:.052],
         [x*1.06,.152,z+(rabbit?.050:.040),rabbit?.057:.042],[x*1.07,.116,z+(rabbit?.046:.022),rabbit?.047:.032],
         [x*1.03,.084,z-(rabbit?.028:.016),rabbit?.035:.025],[x,.060,z-(rabbit?.052:.039),.021],[x,.030,z-(rabbit?.012:.021),.018]];
-    const sock=cat?.074:rabbit?.091:.055, skin = new NatureMesh(), lower=joint[joint.length-1], upper=joint[0];
+    const sock=cat?.074:rabbit?.091:id==='dog'?.123:.055, skin = new NatureMesh(), lower=joint[joint.length-1], upper=joint[0];
     skin.skin([[[lower[0],lower[1],lower[2]]], ...joint.slice().reverse().map(([cx,y,cz,r])=>Array.from({length:9},(_,i):P3=>{
       const a=-turn*i/9, muscle=fade(y,.113,.205), blade=bell((y-.18)/.050);
-      return [cx+r*Math.cos(a)*(1-.15*muscle), y+blade*(.014*side*Math.cos(a)-.009*Math.sin(a)), cz+r*Math.sin(a)*(1+(fore?.22:.43)*muscle)];
+      const thickness=id==='dog-teddy' ? 1+.39*(1-fade(y,.084,.185)) : 1;
+      return [cx+r*thickness*Math.cos(a)*(1-.15*muscle), y+blade*(.014*side*Math.cos(a)-.009*Math.sin(a)), cz+r*thickness*Math.sin(a)*(1+(fore?.22:.43)*muscle)];
     })),[[upper[0],upper[1],upper[2]]]]);
     c.put(skin.geometry(),(ax,y,s)=>{
       const distal=tint(tint(base,dark,.11),pale,1-fade(y+.010*Math.sin(49*s+61*ax),sock-.018,sock+.019));

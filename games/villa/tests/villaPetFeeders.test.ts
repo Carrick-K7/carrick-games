@@ -11,6 +11,38 @@ function store(initial: string|null=null) {
 function cross(f:VillaPetFeeders, minute:number, day=100, token=0) { f.advance(t(minute-1,day,token));f.advance(t(minute,day,token)); }
 
 const dogTime=450, birdTime=420;
+
+it('keeps six legacy bins in place and extends a single owner transaction to both dogs',()=>{
+  const live=store();
+  const f=new VillaPetFeeders(live);
+  cross(f,dogTime);
+  const first=f.offer('dog')!,second=f.offer('dog-teddy')!;
+  expect(first.food).toBe('dog-kibble');
+  expect(second.food).toBe(first.food);
+  expect(first.x).not.toBe(second.x);
+  expect(f.take('dog',second)).toBe(false);
+  const v2=JSON.parse(live.raw()!);
+  expect(v2.stock).toEqual([CAP-1,CAP,CAP,CAP,CAP,CAP]);
+  expect(v2.teddy).toEqual({stock:CAP-1,tray:second.token,paired:true});
+  const reload=new VillaPetFeeders(live);
+  expect(reload.snapshot().last?.portions).toBe(2);
+  expect(reload.take('dog-teddy',second)).toBe(true);
+  expect(reload.offer('dog')).toEqual(first);
+  expect(new VillaPetFeeders(live).offer('dog-teddy')).toBeNull();
+
+  // Actual prior-version layout. Expanding the household never replays
+  // old meal ticks or clears the inherited serving and replenishment mark.
+  delete v2.teddy;
+  const old=store(JSON.stringify(v2)), upgraded=new VillaPetFeeders(old);
+  expect(upgraded.offer('dog')).toEqual(first);
+  expect(upgraded.snapshot().stocks['dog-teddy']).toBe(CAP);
+  cross(upgraded,dogTime);
+  expect(upgraded.offer('dog-teddy')).toBeNull();
+  cross(upgraded,1080);
+  expect(upgraded.offer('dog-teddy')).not.toBeNull();
+  expect(upgraded.offer('dog')).toEqual(first);
+  expect(upgraded.snapshot().last?.portions).toBe(1);
+});
 describe('local civil feeder ledger and physical inventory',()=>{
   it('publishes each local hour and independent type, next across midnight, and no fictional delivery',()=>{
     const f=new VillaPetFeeders(null);
@@ -158,7 +190,7 @@ describe('local civil feeder ledger and physical inventory',()=>{
     stale.advance(t(602));expect(stale.offer('dog')).not.toBeNull();expect(stale.snapshot().stocks.dog).toBe(CAP-1);
   });
   it('migrates old no-time saves including occupied trays, historical service, off state and monotonic watermarks',()=>{
-    const through=VILLA_FEEDER_SCHEDULE.map((_,i)=>i===0?100:null),stock=sites.map(s=>s.kind==='parrot'?7:8),tray=sites.map(s=>s.kind==='parrot'?100*1440+420:null);
+    const through=VILLA_FEEDER_SCHEDULE.map((_,i)=>i===0?100:null),stock=sites.slice(0,6).map(s=>s.kind==='parrot'?7:8),tray=sites.slice(0,6).map(s=>s.kind==='parrot'?100*1440+420:null);
     const s=store(JSON.stringify({version:1,enabled:false,through,stock,tray,hay:[null,null],last:{kind:'parrot',dayKey:100,minute:421,scheduledMinute:420,portions:2}}));
     const f=new VillaPetFeeders(s);f.advance(t(419));expect(f.snapshot().schedule).toEqual(VILLA_FEEDER_SCHEDULE);expect(f.enabled).toBe(false);expect(f.snapshot().last?.minute).toBe(421);
     expect(f.take('parrot',f.offer('parrot')!)).toBe(true);expect(f.offer('parrot-blue')).not.toBeNull();f.setEnabled(true);cross(f,420);expect(f.offer('parrot')).toBeNull();

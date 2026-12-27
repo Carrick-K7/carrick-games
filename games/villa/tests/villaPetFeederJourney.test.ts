@@ -36,9 +36,9 @@ describe('actual lawn-to-food journey, not an abstract timer or a fabricated han
     animals=createVillaPetModel(stage);equipment=createVillaPetFeederModel(stage);
   },20_000);
   afterAll(()=>clear(stage));
-  it('leaves spawn, the road, real beds, the established entrance route and all six approach discs clear',()=>{
+  it('leaves spawn, the road, real beds, the established entrance route and all seven approach discs clear',()=>{
     const front=sites.flatMap(s=>s.hay?[s.bowl,s.hay]:[s.bowl]);
-    expect(bodies).toHaveLength(6);expect(colliders.length).toBeGreaterThan(100);
+    expect(bodies).toHaveLength(7);expect(colliders.length).toBeGreaterThan(100);
     for(const [i,s] of sites.entries()) {
       for(const p of [s.bowl,...s.hay?[s.hay]:[]]){
         expect(p.approachX-R).toBeGreaterThan(VILLA_PET_LAWN.minX);expect(p.approachZ+R).toBeLessThan(VILLA_PET_LAWN.maxZ);
@@ -61,9 +61,9 @@ describe('actual lawn-to-food journey, not an abstract timer or a fabricated han
       expect(Math.hypot(front[i].approachX-front[j].approachX,front[i].approachZ-front[j].approachZ)).toBeGreaterThan(2*R+.08);
     }
   });
-  it('six pets walk/hop/land and put actual rendered muzzles into their own food, with no interpenetration or extra hand dishes',()=>{
+  it('seven pets walk/hop/land and put actual rendered muzzles into their own food, with no interpenetration or extra hand dishes',()=>{
     const f=new VillaPetFeeders(null),pets=createVillaPets(),clock=t(1110),visits=new Set<VillaPetId>();
-    // Delay consumption, not dispatch. All six now have a pre-existing, independently persisted serving.
+    // Delay consumption, not dispatch. All seven now have a pre-existing, independently persisted serving.
     for(const m of [960,1080,1095,1110])cross(f,m);
     for(const s of sites)expect(f.offer(s.id),s.id).not.toBeNull();
     const port:VillaPetFeedingPort={offer:(id,hay)=>f.offer(id,hay),take:(id,meal)=>{
@@ -85,7 +85,7 @@ describe('actual lawn-to-food journey, not an abstract timer or a fabricated han
       expect(Math.sqrt(best),`${id} mouth-to-food`).toBeLessThan(.020);
       const ok=f.take(id,meal);if(ok)visits.add(id);return ok;
     }};
-    for(let n=0;n<1300&&visits.size<6;n++){
+    for(let n=0;n<1300&&visits.size<sites.length;n++){
       const prior=pets.pets.map(p=>[p.x,p.z]);advanceVillaPets(pets,.20,colliders,undefined,{raining:false},clock,port);
       for(const [i,p] of pets.pets.entries()){
         expect(Math.hypot(prior[i][0]-p.x,prior[i][1]-p.z)).toBeLessThanOrEqual(.66*.20+1e-8);
@@ -94,7 +94,7 @@ describe('actual lawn-to-food journey, not an abstract timer or a fabricated han
       }
     }
     expect([...visits].sort(),JSON.stringify(pets.pets.map(p=>[p.id,p.x,p.z,p.routine,p.mode,p.shelterRoute,p.shelterReplan]))).toEqual(sites.map(s=>s.id).sort());
-    expect(Object.values(f.snapshot().bowls).every(q=>!q)).toBe(true);expect(Object.values(f.snapshot().stocks)).toEqual(Array(6).fill(7));
+    expect(Object.values(f.snapshot().bowls).every(q=>!q)).toBe(true);expect(Object.values(f.snapshot().stocks)).toEqual(Array(7).fill(7));
     expect(pets.pets.every(p=>p.bowlFeedCount>=1 && p.feedCount===0)).toBe(true);
   },20_000);
   it('does not consume from a distance, through a hairline barrier, in rain or during sleep; the same waiting bowl survives',()=>{

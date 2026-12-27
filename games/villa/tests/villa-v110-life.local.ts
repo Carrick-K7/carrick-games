@@ -210,11 +210,11 @@ villaRegression('Villa1.1 racing: a genuinely placed camping chair blocks entry 
   } finally { await cleanup(page); }
 });
 
-villaRegression('Villa1.1 rain: all six pets physically travel to dry rooms and remain feedable in a real security image', async ({ page }) => {
+villaRegression('Villa1.1 rain: all seven pets physically travel to dry rooms and remain feedable in a real security image', async ({ page }) => {
   test.setTimeout(180_000); // This is the awake, rainy hand-feeding journey. Nighttime roosting has its own coverage.
   await page.clock.setFixedTime(await page.evaluate(()=>new Date(2026,5,18,17,25).getTime())); await mount(page);
   try {
-    const initial = await readState(page, 'pets'); expect(initial).toHaveLength(6); expect(initial.filter((p: any) => p.kind === 'rabbit').map((p: any) => p.sex).sort()).toEqual(['female', 'male']);
+    const initial = await readState(page, 'pets'); expect(initial).toHaveLength(7); expect(initial.filter((p:any)=>p.kind==='dog').map((p:any)=>p.id)).toEqual(['dog','dog-teddy']); expect(initial.filter((p: any) => p.kind === 'rabbit').map((p: any) => p.sex).sort()).toEqual(['female', 'male']);
     await page.keyboard.press('p'); await page.locator('[data-villa-terminal-tab="weather"]').click(); await page.locator('[data-villa-weather="rain"]').click();
     const journey = await page.evaluate(() => {
       const f = (window as any).__villaV110, pets = f.g.state.pets.pets; let maxStep = 0, ticks = 0;

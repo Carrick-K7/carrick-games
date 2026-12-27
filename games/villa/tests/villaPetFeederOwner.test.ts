@@ -33,7 +33,7 @@ describe('one foreground caretaker for the shared Villa feeding ledger',()=>{
     b.setEnabled(false);expect(b.setMealTime(1,455)).toBe(false);expect(store.setItem).toHaveBeenCalledTimes(writes);
     expect(a.take('dog',one)).toBe(true);expect(b.take('dog',one)).toBe(false);await flush();
     // Native storage notification equivalent: the viewer updates WITHOUT another minute or a frame.
-    expect(b.snapshot().bowls.dog).toBe(false);expect(b.snapshot().last).toMatchObject({kind:'dog',portions:1});
+    expect(b.snapshot().bowls.dog).toBe(false);expect(b.snapshot().bowls['dog-teddy']).toBe(true);expect(b.snapshot().last).toMatchObject({kind:'dog',portions:2});
     expect(a.setMealTime(1,455)).toBe(true);a.setEnabled(false);await flush();expect(b.enabled).toBe(false);expect(b.snapshot().schedule[1].minute).toBe(455);
     expect(a.refill()).toBe(true);await flush();expect(b.station('dog').stock).toBe(8);
     a.advance(t(451));b.advance(t(451));writes=store.setItem.mock.calls.length;const reads=store.getItem.mock.calls.length;

@@ -7,7 +7,7 @@ import { mammalBody, mammalHead, mammalLegs, mammalTail } from './villaCoatMamma
 import { featheredBody, featheredHead, rectrices, tuckedWing, birdFoot } from './villaPlumage.js';
 
 const avian = (id: VillaPetId) => id === 'parrot' || id === 'parrot-blue';
-const species = (id: VillaPetId) => id==='dog'?1:id==='cat'?2:avian(id)?4:3;
+const species = (id: VillaPetId) => id==='dog-teddy'?5:id==='dog'?1:id==='cat'?2:avian(id)?4:3;
 export function companionBody(b: VillaModelBuilder, material: THREE.Material, id: VillaPetId) { (avian(id) ? featheredBody : mammalBody)(new Surface(b, material, species(id), 1), id); }
 export function companionHead(b: VillaModelBuilder, material: THREE.Material, id: VillaPetId) { (avian(id) ? featheredHead : mammalHead)(new Surface(b, material, species(id), 2), id); }
 export function companionTail(b: VillaModelBuilder, material: THREE.Material, id: VillaPetId) { (avian(id) ? rectrices : mammalTail)(new Surface(b, material, species(id), 3), id); }
@@ -54,7 +54,7 @@ export function jointedGait(group: THREE.Group, pair: number, rabbit: boolean, c
 
 export function companionDish(b: VillaModelBuilder, material: THREE.Material, id: VillaPetId) {
   const c = new Surface(b, material), bird = avian(id), rabbit = id === 'rabbit' || id === 'rabbit-female', cat = id === 'cat';
-  const clay = rabbit ? 0xc6a16c : cat ? 0xc88768 : bird ? 0xe7dac1 : 0x89acaa;
+  const clay = id==='dog-teddy'?0xb67d55:rabbit ? 0xc6a16c : cat ? 0xc88768 : bird ? 0xe7dac1 : 0x89acaa;
   const h = bird ? .027 : rabbit ? .033 : cat ? .038 : .047, dish = new NatureMesh();
   dish.round([[.002, 0], [.002, .080], [.007, .092], [.012, .093], [h * .68, .104], [h - .005, .106], [h, .102], [h, .097], [h - .005, .093], [.020, .082], [.013, .056], [.011, 0]], 22);
   c.put(dish.geometry(), (_x, y) => y === 0 ? clay : y < .009 ? 0x8b7b68 : y > h - .004 ? 0xe8d6ba : clay);

@@ -91,7 +91,7 @@ function begin(p: VillaPet, s: VillaPetsState, porch: boolean) {
   p.routine = 'active';
   p.visitTimer = 65;
   if (!s.raining) p.shelterPhase = 'none';
-  c.ready = s.time + (dog ? .12 : porch ? 1.65 : .87);
+  c.ready = s.time + (p.id==='dog-teddy' ? 1.08 : dog ? .12 : porch ? 1.65 : .87);
   c.until = s.time + (dog ? 65 : 49);
   c.porch = porch;
   c.place = null;
@@ -100,7 +100,7 @@ function begin(p: VillaPet, s: VillaPetsState, porch: boolean) {
   c.route = [];
 }
 
-/** A dismount invites the pair to wait on the porch, even for a car in the far
+/** A dismount invites the companions to wait on the porch, even for a car in the far
  * garage. Only a walker in the garden, foyer or living room can call them closer. */
 export function callVillaCompanions(s: VillaPetsState, owner: VillaPosition, reason: 'call' | 'arrival' = 'call'): VillaPetId[] {
   const porch = reason === 'arrival';
@@ -199,6 +199,12 @@ function wait(p: VillaPet, owner: VillaPosition | null, dt: number) {
 
 function destinations(p: VillaPet, v: VillaCompanionVisit, walking: boolean): readonly Point[] {
   const c = p.companion!, dog = p.kind === 'dog';
+  if(p.id==='dog-teddy') {
+    if(c.phase==='returning')return [[-13.2,14.34],[-12.32,15.47]];
+    if(c.place==='hearth')return [[-10.85,1.92],[-10.01,1.76],[-10.95,2.63]];
+    if(c.place==='sofa')return [[-5.53,3.28],[-7.86,2.18],[-5.11,3.66]];
+    if(c.porch)return [[-2.72,11.79],[-2.63,12.76],[-1.54,13.86]];
+  }
   if (c.phase === 'returning') return dog ? [[-12, 14.6], [-12.2, 13.4]] : [[-12, 13.4], [-11.9, 15.25]];
   if (c.place === 'hearth') return dog
     ? [[-10.03, 3.08], [-10.32, 3.35], [-9.62, 2.1], [-7.26, 2.02]]
@@ -213,6 +219,7 @@ function destinations(p: VillaPet, v: VillaCompanionVisit, walking: boolean): re
   const side = dog ? 1 : -1;
   const offset = (right: number, ahead: number): Point =>
     [x + across * side * right + forward * ahead, z - forward * side * right + across * ahead];
+  if(p.id==='dog-teddy')return [offset(.12,-1.4),offset(-1.03,-1.4),offset(1.59,-1.18),offset(.15,1.62)];
   const lag = walking ? (dog ? -.36 : -1.08) : (dog ? 1.12 : 1.28);
   return [offset(.83, lag), offset(1.25, 0), offset(-.92, lag), offset(-1.24, 0), offset(.36, -1.17), offset(-.34, 1.22)];
 }
@@ -266,7 +273,7 @@ function travel(p: VillaPet, s: VillaPetsState, dt: number, nav: Navigation, wal
   p.targetX = x; p.targetZ = z;
   p.mode = 'exploring'; p.timer = 2;
   const remaining = Math.hypot(x - p.x, z - p.z);
-  const fast = dog ? 3.68 : 2.46;
+  const fast = p.id==='dog-teddy'?2.89:dog ? 3.68 : 2.46;
   const top = c.phase === 'returning' ? 1.07 : p.sheltered ? (dog ? 2.22 : 1.64) : fast;
   const acceleration = dog ? 6.4 : 4.1;
   // Slow for a tight turn or a final stop, carry speed through a gentle bend.
@@ -296,6 +303,9 @@ export function stepVillaCompanion(p: VillaPet, s: VillaPetsState, dt: number, n
   }
   if (v.relax && v.owner && c.place !== v.relax && willing(p, s, v.owner)) {
     if (c.phase === 'free') begin(p, s, false);
+    // Leave enough time for the two larger companions to clear the
+    // vestibule and the narrow route between the coffee table and sofa.
+    if (p.id==='dog-teddy') c.ready=Math.max(c.ready,s.time+(c.place?7.2:3.74));
     // The cat takes a moment to watch her companion cross the room first.
     if (p.kind === 'cat' && !c.place && s.pets.some(q => q.kind === 'dog' && q.companion?.phase === 'settling')) {
       c.ready = Math.max(c.ready, s.time + 2.15);

@@ -162,7 +162,7 @@ export function eyelids(c: Surface, side: number, face: (z: number, y: number, l
   halfZ: number, halfY: number, coat: number, iris: number, pupilWidth: number, slope = 0, lowerIris?: number) {
   const m = new NatureMesh(), colors: number[] = [], glaze: UV[] = [], cornea:number[] = [], n = 14;
   const rim = (w: number, h: number, depth: number, kind: 'skin' | 'lid' | 'iris' | 'pupil') => Array.from({ length: n }, (_, j) => {
-    const a = -side * turn * j / n, u = Math.cos(a), v = Math.sin(a), almond = kind === 'pupil' ? 1 : .71 + .29 * Math.abs(v);
+    const a = -side * turn * j / n, u = Math.cos(a), v = Math.sin(a), almond = kind === 'pupil' ? 1 : c.species===4 ? .95+.05*Math.abs(v) : .71 + .29 * Math.abs(v);
     // Warmer iris visible below a mammal's upper lid, not a fixed white
     // catchlight. The actual corneal dome still responds to the scene light.
     const lower=lowerIris===undefined ? iris : tint(iris,lowerIris,.88*fade(-v,.08,.85));

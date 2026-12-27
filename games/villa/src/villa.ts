@@ -609,8 +609,8 @@ export class VillaGame extends BaseGame {
       }
       case 'stroke': {
         const id=this.hotspot()?.id;
-        if(id!=='pet-cat' && id!=='pet-dog')return;
-        if(strokeVillaPet(s.pets,id==='pet-dog'?'dog':'cat'))this.audio.cue('moment');
+        const animal=s.pets.pets.find(p=>'pet-'+p.id===id);
+        if(animal?.companion&&strokeVillaPet(s.pets,animal.id))this.audio.cue('moment');
         break;
       }
     }
@@ -1782,7 +1782,7 @@ export class VillaGame extends BaseGame {
       }
       if(feeder)return feeder;
     }
-    const pet = nearestVillaPet(this.state.pets, p, this.scene?.colliders ?? []);
+    const pet = nearestVillaPet(this.state.pets, p, this.scene?.colliders ?? [], {yaw:this.yaw, pitch:this.pitch});
     if (pet && (!fixture || !pet.companion || pet.companion.phase==='free') && (!fixture || Math.hypot(pet.x - p.x, pet.z - p.z) < Math.hypot(fixture.x - p.x, fixture.z - p.z))) {
       const { zh, en: name } = villaPetLabel(pet);
       return { id: `pet-${pet.id}`, x: pet.x, y: 0, z: pet.z, radius: 2.2,
