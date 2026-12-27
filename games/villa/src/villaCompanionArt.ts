@@ -7,12 +7,13 @@ import { mammalBody, mammalHead, mammalLegs, mammalTail } from './villaCoatMamma
 import { featheredBody, featheredHead, rectrices, tuckedWing, birdFoot } from './villaPlumage.js';
 
 const avian = (id: VillaPetId) => id === 'parrot' || id === 'parrot-blue';
-export function companionBody(b: VillaModelBuilder, material: THREE.Material, id: VillaPetId) { (avian(id) ? featheredBody : mammalBody)(new Surface(b, material), id); }
-export function companionHead(b: VillaModelBuilder, material: THREE.Material, id: VillaPetId) { (avian(id) ? featheredHead : mammalHead)(new Surface(b, material), id); }
-export function companionTail(b: VillaModelBuilder, material: THREE.Material, id: VillaPetId) { (avian(id) ? rectrices : mammalTail)(new Surface(b, material), id); }
-export function companionWing(b: VillaModelBuilder, material: THREE.Material, id: VillaPetId, side: number) { tuckedWing(new Surface(b, material), id, side); }
-export function companionFoot(b: VillaModelBuilder, material: THREE.Material, side: number) { birdFoot(new Surface(b, material), side); }
-export function companionLegs(b: VillaModelBuilder, material: THREE.Material, id: VillaPetId, pair: number) { mammalLegs(new Surface(b, material), id, pair); }
+const species = (id: VillaPetId) => id==='dog'?1:id==='cat'?2:avian(id)?4:3;
+export function companionBody(b: VillaModelBuilder, material: THREE.Material, id: VillaPetId) { (avian(id) ? featheredBody : mammalBody)(new Surface(b, material, species(id), 1), id); }
+export function companionHead(b: VillaModelBuilder, material: THREE.Material, id: VillaPetId) { (avian(id) ? featheredHead : mammalHead)(new Surface(b, material, species(id), 2), id); }
+export function companionTail(b: VillaModelBuilder, material: THREE.Material, id: VillaPetId) { (avian(id) ? rectrices : mammalTail)(new Surface(b, material, species(id), 3), id); }
+export function companionWing(b: VillaModelBuilder, material: THREE.Material, id: VillaPetId, side: number) { tuckedWing(new Surface(b, material, species(id), 5), id, side); }
+export function companionFoot(b: VillaModelBuilder, material: THREE.Material, side: number) { birdFoot(new Surface(b, material, 4, 4), side); }
+export function companionLegs(b: VillaModelBuilder, material: THREE.Material, id: VillaPetId, pair: number) { mammalLegs(new Surface(b, material, species(id), 4), id, pair); }
 
 export const felineRest = { pitch: -.19, lower: -.031 } as const;
 /** Each diagonal limb pair has a walk. The dog and cat can extend their stride

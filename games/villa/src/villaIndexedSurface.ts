@@ -1,3 +1,4 @@
+import { compileCoats } from './villaCompanionGroom.js';
 import * as THREE from 'three';
 
 const MIN_CORNERS = 900; // As for VillaStaticView: leave the little fittings alone.
@@ -10,7 +11,8 @@ type Scratch = { slots: Uint32Array; remap: Uint32Array };
 function ordinaryMaterial(m: THREE.Material) {
   // A custom vertex shader can depend on gl_VertexID even with identical vertex attributes.
   return (m instanceof THREE.MeshStandardMaterial || m instanceof THREE.MeshBasicMaterial || m instanceof THREE.MeshPhongMaterial) &&
-    m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile && m.onBeforeRender === THREE.Material.prototype.onBeforeRender;
+    (m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile || m.onBeforeCompile === compileCoats) &&
+    m.onBeforeRender === THREE.Material.prototype.onBeforeRender;
 }
 
 function rigidOwner(object: THREE.Object3D) {
