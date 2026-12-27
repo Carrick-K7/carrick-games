@@ -8,7 +8,7 @@
 
 ## 离线重建
 
-正常运行、验证和发布均使用已入库的资源，无需 Blender 或原稿目录。仅在重新烘焙时从 `games/fps` 操作。此次使用 Blender 5.2.1 后台模式和本游戏的环境光遮蔽工具。将项目方原稿库的根目录设为 `FPS_STUDIO_ROOT`，路径结构为 `<工程名>/blend/<工程名中的连字符改为下划线>.blend`。输出到独立工作树的临时目录。
+正常运行、验证和发布均使用已入库的资源，无需 Blender 或原稿目录。仅在重新烘焙时从 `games/fps` 操作。此次使用 Blender 5.2.1 后台模式和本游戏的环境光遮蔽工具。将项目方原稿库的根目录设为 `FPS_STUDIO_ROOT`，路径结构为 `<工程名>/blend/<工程名中的连字符改为下划线>.blend`。输出到独立工作树的临时目录。重建 kit 也会一并烘焙 VMX。请将 `BUILD123D_PYTHON` 指向已安装 build123d 0.15.0 的 Python，详见[外观生成脚本](../vmx.py)。
 
 ```sh
 export FPS_STUDIO="$PWD/../../.ci/studio"

@@ -1,6 +1,6 @@
-import {collect} from './collection.js?v=2.16.4'
-import {installed,sightCode} from './attachments.js?v=2.16.4'
-import {rigs} from './rigs.js?v=2.16.4'
+import {collect} from './collection.js?v=2.17.0'
+import {installed,sightCode} from './attachments.js?v=2.17.0'
+import {rigs} from './rigs.js?v=2.17.0'
 import * as T from './vendor/three.core.js'
 // Shared sockets for the display model, reload clones and both field LODs.
 const axes={vmx:49,micro:42,holo:47,prism:48,reflex:30,variable:52,precision:49,enclosed:32,compact:45}
@@ -39,6 +39,23 @@ const stocks={
 const cheeks={0:[3,230],1:[-23,253],2:[33,244],5:[-6,267],6:[-9,229],7:[43,161],
  8:[-25,218],13:[30,161],14:[47,237],15:[35,297],16:[52,211],17:[52,238],
  18:[23,234],19:[41,234],20:[65,204]}
+// A model-space target when the socket is empty. Fitted meshes take
+// precedence, including alternate magazines and the native folding support.
+export function socketPoint(gun,bit){
+ const d=gun.userData,id=d.id,rig=rigs[id]
+ const part=d.accessories.find(o=>o.userData.socket===bit)
+ if(part)return new T.Box3().setFromObject(part).getCenter(new T.Vector3())
+ let pos
+ switch(bit){
+  case 1:pos=[0,...rig.optic];break
+  case 2:pos=[0,rig.bore,-rig.end];break
+  case 4:pos=[0,...undersides[id]];break
+  case 8:pos=sides[id];break
+  case 16:pos=feed[id];break
+  case 32:pos=[0,...stocks[id]];break
+ }
+ return new T.Vector3().fromArray(pos).multiplyScalar(.001).applyMatrix4(gun.matrixWorld)
+}
 function at(obj,x,y,z,rx=0,sx=1,sy=1,sz=1){
  obj.position.set(x*.001,y*.001,z*.001);obj.rotation.x=rx;obj.scale.set(sx,sy,sz)
 }
