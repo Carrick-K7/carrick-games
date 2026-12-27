@@ -1,10 +1,12 @@
+import { roomUniforms } from './roomLight.ts'
+import { wetProjection } from './wetStreet.ts'
 import { mapleTexture } from './maple.ts'
 import { flightAt } from './flights.ts'
 import * as T from 'three'
 import * as shader from './shaders.ts'
 import { Kit, signs } from './kit.ts'
 import { smooth, sin, cos, TAU, rand } from './math.ts'
-import { sea, waterGrid, coastTexture, vessels, reflectCamera } from './water.ts'
+import { sea, waterGrid, coastTexture, vessels, mirrorInterval, reflectCamera } from './water.ts'
 const vec = (c: number) => new T.Vector3((c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255)
 const uniform = <T>(value: T) => ({ value })
 const depth = (w: number, h: number) => new T.DepthTexture(w, h, T.UnsignedIntType)
@@ -47,6 +49,7 @@ export class Display {
     hour: uniform(12),
     day: uniform(1),
     dusk: uniform(0),
+    ...roomUniforms(),
     rain: uniform(0),
     wet: uniform(0),
     sun: uniform(new T.Vector3()),
@@ -68,6 +71,8 @@ export class Display {
     refl: uniform(1),
   }
   fx = {
+    wetUp: uniform(new T.Vector3()),
+    wetLens: uniform(new T.Vector2()),
     src: uniform(this.target.texture),
     zbuf: uniform(this.target.depthTexture),
     blurred: uniform(this.glow.texture),
@@ -260,6 +265,8 @@ export class Display {
       this.showMoving(true)
     }
     c.updateMatrixWorld()
+    if (wet > 0 && this.level > 0)
+      wetProjection(c, this.fx.wetUp.value, this.fx.wetLens.value)
     // The mirrored camera is reprojected between captures. It moves independently of the waves.
     const move =
       c.position.distanceToSquared(this.lastMirrorEye) > Math.max(0.08, focus * 0.004) ** 2 ||
@@ -274,7 +281,7 @@ export class Display {
           (this.count % 4 === 0 ||
             1 - Math.abs(c.quaternion.dot(this.lastMirrorQ)) > 0.0007 ||
             c.position.distanceToSquared(this.lastMirrorEye) > 9)) ||
-        Math.abs(this.lastReflection - t) > 0.105)
+        Math.abs(this.lastReflection - t) > mirrorInterval(c.position.y, c.projectionMatrix.elements[5], this.reflection.height))
     ) {
       this.lastMirrorEye.copy(c.position)
       this.lastMirrorQ.copy(c.quaternion)

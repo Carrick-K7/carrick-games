@@ -105,6 +105,7 @@ type Bucket = {
   mat: number[]
   col: number[]
   fx: number[]
+  controls?: Map<number, number>
   levels?: number[]
   full?: T.BufferGeometry
   reduced?: T.BufferGeometry
@@ -133,16 +134,22 @@ function bands(b: Bucket, n: number) {
   }
   b.levels = [counts[0], counts[0] + counts[1], n - counts[3], n]
   if (counts.includes(n)) return
+  const controls = b.controls && new Map<number, number>()
   const off = [0, ...b.levels]
   const mat = new Array<number>(n * 16),
     col = new Array<number>(n * 3),
     fx = new Array<number>(n * 4)
   for (let i = 0; i < n; i++) {
     const j = off[groups[i]]++
+    if (controls) {
+      const key = b.controls?.get(i)
+      if (key !== undefined) controls.set(j, key)
+    }
     for (let k = 0; k < 16; k++) mat[16 * j + k] = m[16 * i + k]
     for (let k = 0; k < 3; k++) col[3 * j + k] = b.col[3 * i + k]
     for (let k = 0; k < 4; k++) fx[4 * j + k] = b.fx[4 * i + k]
   }
+  b.controls = controls
   b.mat = mat
   b.col = col
   b.fx = fx
@@ -156,6 +163,9 @@ const temp = new T.Matrix4(),
   up = new T.Vector3(0, 1, 0)
 export class Kit {
   buckets = new Map<string, Bucket>()
+  // Optional control indices travel with their instances through the LOD sort.
+  // Only occupied buildings need a mapping, never the moving actors.
+  control?: (fx: number[], x: number, y: number) => number | undefined
   root = new T.Group()
   private lastEye = new T.Vector3(Infinity, Infinity, Infinity)
   private lastDetail = -1
@@ -181,6 +191,7 @@ export class Kit {
   }
   reset() {
     for (const b of this.buckets.values()) {
+      b.controls = undefined
       b.mat.length = b.col.length = b.fx.length = 0
     }
     this.at()
@@ -211,7 +222,7 @@ export class Kit {
           v[1] * x + v[5] * y + v[9] * z + v[13],
           v[2] * x + v[6] * y + v[10] * z + v[14],
         )
-      this.instance(k, c, f)
+      this.instance(k, c, f, x, y)
     } else {
       q.setFromEuler(e.set(rx, a, rz, 'YXZ'))
       this.part(k, x, y, z, w, h, d, c, f)
@@ -219,9 +230,9 @@ export class Kit {
   }
   part(k: string, x: number, y: number, z: number, w: number, h: number, d: number, c: number, f: FX) {
     temp.compose(p.set(x, y, z), q, s.set(w, h, d)).premultiply(this.base)
-    this.instance(k, c, f)
+    this.instance(k, c, f, x, y)
   }
-  private instance(k: string, c: number, f: FX) {
+  private instance(k: string, c: number, f: FX, x: number, y: number) {
     const m = temp.elements
     let key = (this.near ? '!' : '') + k
     if (
@@ -235,6 +246,10 @@ export class Kit {
     if (!b) {
       b = { kind: k, mat: [], col: [], fx: [], cap: 0, near: this.near }
       this.buckets.set(key, b)
+    }
+    if (this.control && Array.isArray(f)) {
+      const slot = this.control(f, x, y)
+      if (slot !== undefined) (b.controls ??= new Map()).set(b.mat.length / 16, slot)
     }
     b.mat.push(
       m[0],
