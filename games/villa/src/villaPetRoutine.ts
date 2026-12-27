@@ -36,7 +36,8 @@ function spot(type: VillaPetRestSpot['type'], area: VillaPetRestSpot['area'], x:
   return { type, area, x, y, z, yaw, run, name, zh };
 }
 export const VILLA_PET_REST_SPOTS = {
-  'teddy-mat': spot('mat','living',-3.38,.024,4.5,Math.PI,1.05,'Teddy’s cushion','泰迪的卧垫'),
+  // Pair the headrests and keep both approach paths clear of the hall.
+  'teddy-mat': spot('mat','living',-4.60,.024,3.02,0,1.05,'Teddy’s cushion','泰迪的卧垫'),
   'living-mat': spot('mat','living', -4.6,.024,4.5, Math.PI,1.15,'Quilt in the living room','客厅绗缝卧垫'),
   'window-cushion': spot('cushion','living', -5.55,.33,7.85, 0,.90,'Padded window stool','客厅窗边软凳'),
   // Keep the established west vegetable-bed aisle at x=-12.6 open to a full standing walker.
