@@ -1,3 +1,4 @@
+import { roomUniforms, setRoomLights } from './roomLight.ts'
 import { cafeMotion, cafeHands } from './cafeArt.ts'
 import * as T from 'three'
 import type { Lot } from './city.ts'
@@ -49,6 +50,7 @@ export class Section {
   target = box(1)
   depthMat = new T.MeshBasicMaterial({ colorWrite: false })
   u = {
+    ...roomUniforms(),
     day: uniform(1),
     lamps: uniform(1),
     span: uniform(new T.Vector2()),
@@ -188,6 +190,7 @@ export class Section {
     const key = [f, j, q, this.plan || this.low, light, family].join('/')
     if (key !== this.builtKey) {
       this.size = furnish(this.model, w, l, j, f, q, this.plan || this.low)
+      setRoomLights(this.u, l, j, f)
       const m = this.size,
         r = 0.64 * Math.hypot(m.width, m.depth) + 0.75
       this.u.span.value.set(m.width, m.depth)

@@ -28,6 +28,8 @@ import { building } from './architecture.ts'
 import type { Simulation, Person, Car } from './simulation.ts'
 import { carLength } from './fleet.ts'
 import { move } from './motion.ts'
+import { WindowLights } from './windowLights.ts'
+import { setRoomLights } from './roomLight.ts'
 import { atmosphere } from './atmosphere.ts'
 import { Kit } from './kit.ts'
 import { available, check, makeLot, size, plans, type Lot, type Kind } from './city.ts'
@@ -70,6 +72,8 @@ export class Game {
   sound = new Soundscape()
   world: Simulation
   private buildings = new BlockGrid()
+  private windows!: WindowLights
+  private growthWindows!: WindowLights
   zone: Zone | null = null
   evolving: Kit
   growthRevision = 0
@@ -302,9 +306,11 @@ export class Game {
     this.rebuildStreets()
     const k = this.scene
     k.reset()
-    for (const lot of this.world.lots) if (!lot.growth && lot.id !== this.moving?.id) building(k, lot)
+    this.windows = new WindowLights()
+    for (const lot of this.world.lots) if (!lot.growth && lot.id !== this.moving?.id) this.windows.draw(k, lot, building)
     this.buildings = new BlockGrid(k)
     k.flush()
+    this.windows.bind(k)
     this.rebuildGrowth()
   }
   rebuildStreets() {
@@ -327,9 +333,11 @@ export class Game {
     this.growthRevision = this.world.revision
     const k = this.evolving
     k.reset()
-    for (const lot of this.world.lots) if (lot.growth && lot.id !== this.moving?.id) building(k, lot)
+    this.growthWindows = new WindowLights()
+    for (const lot of this.world.lots) if (lot.growth && lot.id !== this.moving?.id) this.growthWindows.draw(k, lot, building)
     this.world.footpaths = new Footpaths([this.camera.blocks, this.buildings, new BlockGrid(k)])
     k.flush()
+    this.growthWindows.bind(k)
     this.display.dirty = true
     this.needsSave = true
   }
@@ -757,6 +765,9 @@ export class Game {
     const indoor = street?.building || w.rooms.watching?.visit?.l
     d.fx.street.value = street || indoor ? 1 : 0
     this.light(w)
+    this.windows.update(w)
+    this.growthWindows.update(w)
+    if (d.u.roomFrame) setRoomLights(d.u, indoor, street?.unit ?? w.rooms.watching?.visit?.unit ?? 0)
     d.u.terrace.value = indoor
       ? w.rooms.light(indoor, street?.unit ?? w.rooms.watching?.visit?.unit ?? 0, w.minutes)
         ? 2

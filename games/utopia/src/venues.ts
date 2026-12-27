@@ -134,6 +134,7 @@ export class Rooms {
   player: { l: Lot; seat: number; unit: number } | null = null
   orders = new Map<number, number>()
   lamps = new Map<string, boolean>()
+  lightRevision = 0
   pocket: Pocket = { loan: false, purchases: 0, last: '' }
   purchase?: { l: Lot; remain: number; item: string; batch?: number }
   message = ''
@@ -150,6 +151,7 @@ export class Rooms {
   switch(l: Lot, j: number, m: number) {
     const next = !this.light(l, j, m)
     this.lamps.set(l.id + '-' + j, next)
+    this.lightRevision++
     return next ? '已开灯' : '已关灯'
   }
   order(l: Lot, m: number) {
@@ -346,6 +348,7 @@ export class Rooms {
   }
   drop(p: Person) {
     if (!p.visit) return
+    if (p.visit.lamp || p.visit.employee) this.lightRevision++
     this.blocks.get(p.visit.l.id)?.delete(p)
     this.visitors.delete(p)
     p.visit = undefined
@@ -403,6 +406,7 @@ export class Rooms {
     p.visit = v
     this.visitors.add(p)
     group.add(p)
+    if (employee) this.lightRevision++
     if (dwelling(l)) {
       const u = unit(l, j)
       if (slot >= 4) {
@@ -497,6 +501,7 @@ export class Rooms {
     const v = p.visit!
     if (v.leaving) return
     v.leaving = true
+    if (v.employee) this.lightRevision++
     if (v.phase === '进门换鞋' && v.still) {
       p.action = '准备出门'
       return
@@ -572,6 +577,7 @@ export class Rooms {
       const evening = m > 974 && m < 1320,
         breakfast = m > 332 && m < 479
       if (phase === '进门换鞋' && (evening || m < 410 || m > 1320)) {
+        if (!v.lamp) this.lightRevision++
         v.lamp = true
         set(v, '打开门厅灯', 1.7, [u.x, u.front - 1.12, pi / 2])
         return
@@ -694,7 +700,9 @@ export class Rooms {
   }
   private settle(p: Person, v: Visit, act: string, m: number) {
     const rest = act === '就寝休息'
-    v.lamp = !rest && (m >= 990 || m < 440)
+    const lamp = !rest && (m >= 990 || m < 440)
+    if (lamp !== v.lamp) this.lightRevision++
+    v.lamp = lamp
     if (v.still && (v.phase === act || (!rest && v.seated && (v.seat > 0 || this.free(v.l, v.unit, 1) < 0)))) {
       v.phase = p.action = act
       v.time = 0
