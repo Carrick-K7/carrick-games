@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GOLF_TREES } from '../src/villaGolfCourse.js';
 import { NatureMesh } from '../src/villaNatureGeometry.js';
+import { southCanopy } from '../src/villaSouthFinish.js';
 import { createVillaSouth } from '../src/villaSouthGround.js';
 import { SOUTH_ROADS, southRoadMargin } from '../src/villaSouthRoads.js';
 import { createVillaWeather } from '../src/villaWeather.js';
 import { growWoodlandTree } from '../src/villaWoodland.js';
 import { WOODLAND_KINDS, woodlandMaterial } from '../src/villaWoodlandAtlas.js';
 
-const scene = new THREE.Scene(), foliage = woodlandMaterial();
+const scene = new THREE.Scene(), woodland = woodlandMaterial(), foliage = southCanopy(woodland);
 let south: THREE.Group, stands: THREE.InstancedMesh[];
 const roads = (name: string) => south.children.filter((m): m is THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> =>
   m instanceof THREE.Mesh && m.name === name);
@@ -30,9 +31,30 @@ afterAll(() => {
     m.dispose();
   }
   scene.clear();
+  woodland.dispose();
 });
 
 describe('south park at driving height', () => {
+  it('rounds only instanced crowns, preserving common atlas storage and distant coverage', () => {
+    const compile = (m: THREE.Material) => {
+      const shader = { ...THREE.ShaderLib.standard, uniforms: {} } as Parameters<THREE.Material['onBeforeCompile']>[0];
+      m.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
+      return shader;
+    };
+    expect(foliage.map).toBe(woodland.map);
+    expect(foliage.map).toBeTruthy();
+    expect(foliage.side).toBe(THREE.DoubleSide);
+    expect(foliage.alphaTest).toBe(woodland.alphaTest);
+    expect(foliage.alphaTest).toBeGreaterThan(0);
+    expect(foliage.customProgramCacheKey()).not.toBe(woodland.customProgramCacheKey());
+    const tree = compile(foliage), other = compile(woodland);
+    expect(other.vertexShader).toBe(THREE.ShaderLib.standard.vertexShader);
+    expect(other.fragmentShader).toBe(THREE.ShaderLib.standard.fragmentShader);
+    expect(tree.vertexShader).toContain('uv.x < 2./3. || uv.y < .5');
+    expect(tree.fragmentShader).toContain('alphaTest + .15 * closeLeaf');
+    expect(tree.fragmentShader).toContain('branch = normalize(vNormal)');
+  });
+
   it('keeps mixed stands in five shared trees, clear of the road network and buggy entrance', () => {
     const forms = new Set(stands.map(s => s.geometry));
     expect(forms.size).toBe(5);

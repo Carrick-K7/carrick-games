@@ -57,6 +57,42 @@ export function southTreeScale(scale: THREE.Vector3, kind: WoodlandKind, x: numb
   scale.set(spread, rise, spread * (.81 + .22 * sample01(Math.round(x * 7), Math.round(z * 7))));
 }
 
+/** Keep the atlas shared with the house and golf course. Only these five
+ * instanced templates grow around a local origin at the foot of the tree. */
+export function southCanopy(foliage: THREE.MeshStandardMaterial) {
+  const canopy = foliage.clone();
+  canopy.onBeforeCompile = shader => {
+    // The back of a two-sided spray should see the same sky as its front.
+    // Use the tree's shape for the main light gradient, retaining a small
+    // contribution from each shoot. The sixth chart (bark) stays solid.
+    shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', `
+      #include <beginnormal_vertex>
+      if (uv.x < 2./3. || uv.y < .5) {
+        bool spruce = uv.x > 2./3., poplar = uv.x > 1./3. && !spruce && uv.y < .5;
+        float rise = spruce ? .8 + .1 * position.y :
+          poplar ? (position.y - 10.) * .52 : (position.y - 7.35) * .74;
+        objectNormal = normalize(vec3(position.x, rise + .72, position.z)) + .09 * objectNormal;
+      }`);
+    // Recover the gaps between nearby needles. Return to the original mip
+    // coverage in the distance so thin willow branches don't disappear.
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+      bool crown = vMapUv.x < 2./3. || vMapUv.y < .5;
+      float closeLeaf = crown ? 1. - smoothstep(40., 145., vViewPosition.z) : 0.;
+      diffuseColor *= texture2D(map, vMapUv, -.96 * closeLeaf);
+      #ifdef USE_ALPHATEST
+        if (crown && diffuseColor.a < alphaTest + .15 * closeLeaf) discard;
+      #endif
+    `).replace('#include <normal_fragment_begin>', `
+      #include <normal_fragment_begin>
+      if (crown) {
+        vec3 eye = normalize(vViewPosition), branch = normalize(vNormal);
+        normal = normalize(branch + eye * (.74 - min(0., dot(branch, eye))));
+      }`);
+  };
+  canopy.customProgramCacheKey = () => 'south-tree-crowns-v1';
+  return canopy;
+}
+
 /** Each asphalt quad has signed crossfall distance and half-width in 25 cm
  * units. Negative widths identify circuits. The rest of the batch stays zero,
  * including paint, kerbs, rails and their posts. Two bytes per vertex. */
