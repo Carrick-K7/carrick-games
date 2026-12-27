@@ -82,7 +82,7 @@ villaRegression('villa garden: walk to the real kitchen sink and toggle an anima
   test.setTimeout(90_000); const errors: string[] = []; page.on('pageerror', e => errors.push(e.message)); await mount(page);
   try {
     const result = await page.evaluate(() => {
-      const { game, press, tick, sink, render } = (window as any).garden; sink(); render();
+      const { game, press, tick, sink, walk, render } = (window as any).garden; sink(); render();
       const target = game.canvas.dataset.villaTarget, safe = game.canFit(1.75), water = game.scene.scene.getObjectByName('kitchen-tap-water');
       const off = !water.visible; press('e'); tick(1); render(); const on = water.visible && game.canvas.dataset.villaFaucet === 'on';
       const a = Array.from(game.scene.scene.getObjectByName('kitchen-tap-drops').instanceMatrix.array); tick(5); render();
@@ -90,9 +90,19 @@ villaRegression('villa garden: walk to the real kitchen sink and toggle an anima
       game.handleInput(new KeyboardEvent('keydown', { key: 'e', repeat: true })); const repeatsIgnored = game.state.faucetOn;
       const prompt = game.canvas.dataset.villaPrompt; press('i'); render(); const quiet = !game.canvas.dataset.villaPrompt;
       press('i'); press('e'); render(); const closed = !water.visible && game.canvas.dataset.villaFaucet === 'off';
+      // Keep the same live scene. Walk along the counter, operate the two
+      // linked doors, then return to the sink with the original input focus.
+      walk(-3.15, -7.35); game.yaw = 0; game.pitch = -.38; tick(); render();
+      const fridge = game.canvas.dataset.villaTarget === 'fridge-freezer';
+      const leaf = game.scene.scene.getObjectByName('Kitchen/fridge-door-chill');
+      press('e'); tick(60); render();
+      const chill = game.state.wardrobes.wardrobes['fridge-freezer'].open && leaf.rotation.y > 1 && game.canFit(1.75);
+      press('e'); tick(60); render();
+      const shut = !game.state.wardrobes.wardrobes['fridge-freezer'].open && leaf.rotation.y === 0;
+      walk(-5.67, -7.1); game.yaw = 0; game.pitch = -.2; tick(); render();
       press('e'); game.init(); render(); const reset = !water.visible && !game.state.faucetOn;
       game.destroy(); const cleaned = !Object.keys(game.canvas.dataset).some(k => k.startsWith('villa'));
-      return { target, safe, off, on, moving, repeatsIgnored, prompt, quiet, closed, reset, cleaned };
+      return { target, safe, off, on, moving, repeatsIgnored, prompt, quiet, closed, fridge, chill, shut, reset, cleaned };
     });
     expect(result.target).toBe('faucet'); expect(result.prompt).toBe('faucet');
     for (const [key, value] of Object.entries(result)) if (typeof value === 'boolean') expect(value, key).toBe(true);

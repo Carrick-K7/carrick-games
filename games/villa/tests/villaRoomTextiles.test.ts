@@ -26,7 +26,7 @@ describe('Soft furnishings in a furnished room', () => {
       };
       const support = pieces.filter(m => cut(m) === 'flax');
       material.side = THREE.DoubleSide;
-      for (const fabric of ['throw', 'twill']) {
+      for (const fabric of ['throw', 'twill', 'velvet']) {
         const piece = pieces.find(m => cut(m) === fabric)!;
         const p = piece.geometry.getAttribute('position');
         const ray = new THREE.Raycaster(), a = new THREE.Vector3(), b = new THREE.Vector3();

@@ -1,9 +1,9 @@
 import { formedTube } from './villaFittingGeometry.js';
 import { board, casting, loft, rectRing, sheet, turn, type FurnitureKit, type Point } from './villaFurnitureForms.js';
-import { pantryPart, type PantrySwatch } from './villaPantryFinish.js';
+import { pantryPart, wheelFinish, type PantrySwatch } from './villaPantryFinish.js';
 
 function dryJar(k: FurnitureKit, x: number, y: number, z: number, r: number, h: number, glaze: PantrySwatch) {
-  const g = turn([[r * .86, 0], [r, .007], [r, h * .74], [r * .94, h * .80], [r * .67, h * .90], [r * .67, h]], 12);
+  const g = wheelFinish([[r * .86, 0, .48], [r, .007, .77], [r, h * .74], [r * .94, h * .80, [.47, .26, .16]], [r * .67, h * .90, 1.14], [r * .67, h, .5]], 12);
   pantryPart(k, g, glaze, x, y, z, 0, 0, 0, 'turned');
   k.put(turn([[r * .69, 0], [r * .73, .003], [r * .69, .015], [0, .017]], 12), k.m.walnut, x, y + h, z);
 }
@@ -49,8 +49,13 @@ export function prepCounter(k: FurnitureKit) {
   // Olive oil and a salt cellar near the hob, with a resting prep spoon. Keep
   // the faucet clearance and all hot-zone apertures available.
   k.at(-7.13, .99, -8.58, .09, () => {
-    pantryPart(k, turn([[0, .003], [.030, .003], [.034, 0], [.045, 0], [.048, .007], [.048, .174], [.044, .192],
-      [.023, .217], [.017, .225], [.016, .270], [.019, .272], [.019, .276], [.014, .277], [.012, .269]], 14), 'oil', 0, 0, 0, 0, 0, 0, 'turned');
+    pantryPart(k, wheelFinish([[0, .003, .35], [.030, .003, .35], [.034, 0, .26], [.045, 0, .25], [.048, .007, .38],
+      [.048, .055, .54], [.048, .174, .4], [.044, .192, .9], [.023, .217, 1.16], [.017, .225, .77], [.016, .270, .36],
+      [.019, .272, .91], [.019, .276, .62], [.014, .277, .38], [.012, .269, .22]], 16), 'oil', 0, 0, 0, 0, 0, 0, 'turned');
+    const label = wheelFinish([[.0486, .046, .55], [.0486, .050], [.0486, .054, [.65, .35, .11]],
+      [.0486, .058], [.0486, .140], [.0486, .143, [.54, .26, .08]], [.0486, .147]], 16);
+    pantryPart(k, label, 'oatmeal', 0, 0, 0, 0, 0, 0, 'turned');
+    pantryPart(k, turn([[.010, 0], [.011, .0015], [0, .0025]], 12), 'ochre', 0, .099, .0489, Math.PI / 2);
     k.put(turn([[0, 0], [.014, 0], [.0155, .016], [.014, .023], [0, .023]], 10), k.m.oak, 0, .270, 0);
     dryJar(k, .134, 0, .038, .058, .082, 'oatmeal');
   });

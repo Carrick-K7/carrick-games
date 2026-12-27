@@ -130,7 +130,7 @@ function timberSettee(k: FurnitureKit, w: number, outdoor: boolean) {
 export function sofaFrame(k: FurnitureKit, w: number, fabric: THREE.Material, chaise: boolean, n: number, style: SofaStyle, sewn: THREE.Material, site: string) {
   const { put, m } = k, cinema = style === 'cinema', outdoor = style === 'terrace';
   const cut: ClothCut = cinema ? 'hide' : fabric === m.sage || fabric === m.terra ? 'velvet' : 'flax';
-  const dye = cinema ? '#926346' : fabric === m.sage ? '#788575' : fabric === m.terra ? '#a16b55' : site === 'sofa-living' ? '#dfc9ac' : '#cbcbc0';
+  const dye = cinema ? '#926346' : fabric === m.sage ? '#788575' : fabric === m.terra ? '#a16b55' : site === 'sofa-living' ? '#d8bea0' : '#cbcbc0';
   function covered(g: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) {
     // The underside of a cushion overhangs the deck. Carry this contact into
     // the inner arm and the chaise extension using the existing batch colours.
@@ -186,7 +186,7 @@ export function sofaFrame(k: FurnitureKit, w: number, fabric: THREE.Material, ch
       // A small leather head roll follows the recline and projects above the
       // aisle-side shell. No loose throw cushions in the theatre.
       covered(casedPillow(pitch * .81, .207, .151, 'lumbar', i === 1), x, 1.168 + lean * .007, .306, -1.29 + lean * .032);
-    } else if (foldedWool) put(dress(foldedWool, 'throw', '#5c756c'), sewn, x, .559, -.66);
+    } else if (foldedWool) put(dress(foldedWool, 'throw', '#f6f0de', true), sewn, x, .559, -.66);
   }
   const offset = w > 1.65 ? w / 2 - .61 : .15;
   if (outdoor) {
@@ -194,8 +194,12 @@ export function sofaFrame(k: FurnitureKit, w: number, fabric: THREE.Material, ch
     if (w > 1.65) put(pillowForm(.48, .48, .21), m.sage, offset, .875, .119, -1.26, .18, -.15);
   } else if (!cinema && site !== 'sofa-library-east' && site !== 'sofa-east-suite') {
     const green = site === 'sofa-living', lumbar = style === 'reading' || green;
+    if (green) {
+      const accent = casedPillow(.504, .495, .263, 'lumbar', true);
+      put(dress(accent, 'velvet', '#ae664b'), sewn, -offset + .008, .933, -.017, -1.134, -.137, .097);
+    }
     put(dress(casedPillow(lumbar ? .65 : .54, lumbar ? .358 : .474, .218, 'lumbar', true), green || style === 'reading' ? 'twill' : 'velvet',
-      green ? '#71806e' : style === 'reading' ? '#a3775f' : '#9d746b'), sewn, green ? offset - .07 : -offset,
+      green ? '#faf7ed' : style === 'reading' ? '#a3775f' : '#9d746b', green), sewn, green ? offset - .07 : -offset,
       green ? .876 : lumbar ? .807 : .857, green ? -.034 : .101, -1.13, green ? .13 : -.10, green ? -.12 : .16);
   }
 }
