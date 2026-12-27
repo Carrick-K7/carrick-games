@@ -20,10 +20,28 @@ function woodlandPixels() {
       for (let x = 0; x < size; x++) {
         const i = (offset + y * width + x) * 4;
         if (!kind) {
-          const groove = x + 2.8 * Math.sin(y * 0.045 + x * 0.11) + 0.85 * Math.sin(y * 0.17 + x * 0.42);
-          const fissure = Math.max(0, Math.sin(groove * 0.49 + Math.sin(groove * 0.18))) ** 8;
-          const c = 205 + 31 * rand() - 76 * fissure + 16 * Math.sin(groove * 0.15);
-          data[i] = data[i + 1] = data[i + 2] = c;
+          // Two lengths of stock within the original sixth chart. White
+          // poplar has dark, discontinuous horizontal lenticels. Oak and
+          // willow have deep overlapping plates and low lichen patches.
+          const q = x + 2.2 * Math.sin(.083 * y + .147 * x) + .77 * Math.sin(.26 * y - .41 * x);
+          const grain = Math.sin(q * .49 + Math.sin(q * .18) + .51 * Math.sin(y * .137 - .3 * x));
+          const seam = Math.max(0, grain) ** 6;
+          const chip = Math.sin(.96 * q + .29 * Math.sin(.55 * y)) * Math.cos(.38 * y + x);
+          const fleck = Math.cos(.161 * y - .096 * x) + .72 * Math.sin(.135 * x + .214 * y) + chip * .34;
+          const speckle = rand() - .5;
+          if (y >= 187) {
+            const stripe = Math.sin(y * 2.55 + .66 * Math.sin(.108 * x + Math.sin(y * .7)));
+            const cleft = Math.max(0, stripe) ** 4 * Math.max(0, fleck - .23);
+            const c = 223 + 22 * speckle - 78 * cleft - 24 * seam + 8 * chip;
+            data[i] = c; data[i + 1] = c; data[i + 2] = c - 4;
+          } else {
+            const lichens = THREE.MathUtils.smoothstep(fleck + .43 * speckle, .72, 1.35) *
+              (.5 + .5 * (1 - THREE.MathUtils.smoothstep(y, 21, 79)));
+            const c = 205 + 38 * speckle - 88 * seam + 16 * chip + 13 * Math.sin(.143 * q);
+            data[i] = c * (1 - .21 * lichens);
+            data[i + 1] = c + 36 * lichens;
+            data[i + 2] = c * (1 - .12 * lichens);
+          }
           // Keep the bark tile out of the neighbouring spruce and willow
           // silhouettes when a grazing view samples a coarser mip level.
           data[i + 3] = x < 20 || y < 20 ? 0 : 255;
@@ -35,11 +53,11 @@ function woodlandPixels() {
       }
     if (!kind) continue;
     const colour = {
-      oak: [83, 119, 57],
+      oak: [86, 121, 58],
       poplar: [127, 151, 68],
-      spruce: [53, 96, 79],
-      maple: [103, 134, 51],
-      willow: [119, 149, 82],
+      spruce: [55, 103, 86],
+      maple: [123, 133, 53],
+      willow: [103, 142, 86],
     }[kind];
     // Tapered strokes also form needles and the lobes of the palmate leaves.
     function stroke(x: number, y: number, a: number, b: number, r: number, end: number, t: number, wood = false) {
@@ -57,9 +75,13 @@ function woodlandPixels() {
           for (let i = Math.max(1, Math.ceil(px - w)); i <= Math.min(size - 2, px + w); i++) {
             if ((i - px) ** 2 + (j - py) ** 2 > w * w) continue;
             const k = 4 * (offset + j * width + i);
-            data[k] = R;
-            data[k + 1] = G;
-            data[k + 2] = B;
+            // Model the fold across the blade. Alternate shaded and
+            // sunlit halves without enlarging the cut-out silhouette.
+            const across = ((i - px) * (b - y) - (j - py) * (a - x)) / (span * Math.max(.8, w));
+            const turn = wood ? 1 : .92 + .16 * across + .10 * u;
+            data[k] = R * turn;
+            data[k + 1] = G * turn;
+            data[k + 2] = B * turn;
             data[k + 3] = 255;
           }
         }
@@ -122,6 +144,9 @@ function woodlandPixels() {
             dy = Math.cos(angle) * length;
           stroke(x, y, x + dx, y + dy, 1.5, 0.75, 0.95, true);
           const leaves = fir ? 20 : 10;
+          // Keep a continuous centre while leaving irregular windows between
+          // the outward palm and oak lobes, especially on the last twig.
+          const scale = fir ? 1 : .91 + .115 * Math.sin(i * 5.12 + j * 1.62) - .12 * u;
           for (let k = 0; k < leaves; k++) {
             const v = k / leaves,
               az = angle + (k % 2 ? 1 : -1) * (0.39 + rand() * 1.22);
@@ -129,7 +154,7 @@ function woodlandPixels() {
               x + dx * v,
               y + dy * v,
               az,
-              (fir ? 6 : 8) + rand() * (fir ? 10 : 8),
+              ((fir ? 6 : 8) + rand() * (fir ? 12 : 9)) * scale,
               0.53 + 0.56 * rand() + 0.26 * f + 0.14 * v,
             );
           }
@@ -138,6 +163,61 @@ function woodlandPixels() {
     }
   }
   return new Uint8Array(data.buffer);
+}
+
+// A closer view can resolve narrower crevices than the woodland's shared
+// foliage sheet. One vertically tiled, 256 × 768 relief covers all 68 trees.
+// The strip at the top is reserved for horizontal poplar lenticels.
+let barkPixels: Uint8Array | undefined;
+function sampleCork() {
+  const width = 256, height = 768, data = new Uint8ClampedArray(width * height * 4);
+  const random = riparianSeed(475);
+  const chips = Float32Array.from({ length: 128 * 128 }, () => random());
+  const sample = (i: number, j: number) => chips[(i & 127) + (j & 127) * 128];
+  function noise(x: number, y: number) {
+    const u = Math.floor(x), v = Math.floor(y), t = x - u, s = y - v;
+    return (sample(u, v) * (1 - t) + sample(u + 1, v) * t) * (1 - s)
+      + (sample(u, v + 1) * (1 - t) + sample(u + 1, v + 1) * t) * s;
+  }
+  const ramp = THREE.MathUtils.smoothstep;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const at = (y * width + x) * 4, block = noise(x * .041, y * .037);
+    const dust = random() - .5, flake = noise(x * .36, y * .29);
+    const fold = x + 4.5 * noise(x * .11, y * .056) + 6 * block + .8 * (flake - .5);
+    const crack = noise(fold * .23, y * .040);
+    const rise = noise(fold * .097, y * .018);
+    const lobes = noise(fold * .61, y * .109);
+    if (y >= 560) {
+      const line = noise(.10 * x, y * .54 + block);
+      const scar = ramp(line + .18 * flake, .73, .98);
+      const pale = 225 + 19 * dust + 24 * (block - .5) - 122 * scar - 32 * ramp(crack, .61, 1);
+      data[at] = pale; data[at + 1] = pale; data[at + 2] = pale - 6;
+    } else {
+      const fissure = ramp(crack + .29 * rise + .13 * lobes, .77, 1.04);
+      const lip = 1 - Math.min(1, Math.abs(crack - .56) * 16);
+      const lichen = ramp(block + .35 * flake + .16 * dust, .83, 1.15) * (1 - ramp(y, 65, 285));
+      const grain = 20 * (flake - .5) + 59 * (lobes - .5) + 27 * dust;
+      const c = 204 + grain + 22 * lip - 101 * fissure + 31 * (rise - .5);
+      data[at] = c - 40 * lichen;
+      data[at + 1] = c + 18 * lichen;
+      data[at + 2] = c - 8 * lichen;
+    }
+    data[at + 3] = 255;
+  }
+  return new Uint8Array(data.buffer);
+}
+
+export function estateBark(foliage: THREE.MeshStandardMaterial) {
+  const bark = foliage.clone(), map = new THREE.DataTexture(barkPixels ??= sampleCork(), 256, 768);
+  // Reuse the sixth UV chart on the near trunk batch. Foliage and distant
+  // stands keep their own material, coverage and shadow behaviour.
+  map.offset.set(-2, -1); map.repeat.set(3, 2);
+  map.name = 'woodland/near-bark-plates'; map.colorSpace = THREE.SRGBColorSpace;
+  map.generateMipmaps = true; map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.magFilter = THREE.LinearFilter; map.anisotropy = 2; map.needsUpdate = true;
+  bark.name = 'woodland/fluted-trunks';
+  bark.map = bark.bumpMap = map; bark.bumpScale = .005; bark.alphaTest = 0;
+  return bark;
 }
 
 // Immutable source pixels are shared. Each scene owns its GPU upload.

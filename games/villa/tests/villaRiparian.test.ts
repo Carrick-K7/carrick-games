@@ -69,6 +69,62 @@ describe('Villa riparian surface, roots, gravel and tilth', () => {
       expect(shader.fragmentShader).not.toMatch(/diffuseColor\.rgb\s*\+=/); expect(shader.fragmentShader).toContain('#include <lights_fragment_begin>');
     }
   });
+  it('roots every notched lily pad and flower in the actual pond bed with two shared crop finishes', () => {
+    const plants = (color: number) => {
+      const mesh = all.find(m => (m.material as THREE.MeshStandardMaterial).color?.getHex() === color)!;
+      expect((mesh.material as THREE.MeshStandardMaterial).vertexColors).toBe(true);
+      return pieces(mesh).filter(rows => villaPondContains(rows[0].x, rows[0].z));
+    };
+    const level = VILLA_POND.waterY;
+    const stems = plants(0x637c46), leaves = plants(0x87a16e);
+    const batch = all.find(m => (m.material as THREE.MeshStandardMaterial).color?.getHex() === 0x87a16e)!.geometry;
+    const p = batch.getAttribute('position');
+    const point = (i: number) => new THREE.Vector3().fromBufferAttribute(p, batch.index?.getX(i) ?? i);
+    let faces = 0, inverted = 0;
+    for (let i = 0; i < (batch.index?.count ?? p.count); i += 3) {
+      const a = point(i);
+      if (!villaPondContains(a.x, a.z)) continue;
+      const b = point(i + 1), c = point(i + 2);
+      if (Math.max(a.y, b.y, c.y) >= level + .028) continue;
+      faces++;
+      if (b.sub(a).cross(c.sub(a)).y <= 0) inverted++;
+    }
+    expect(faces).toBeGreaterThan(1000);
+    expect(inverted).toBe(0);
+    const pads = leaves.filter(rows => rows.every(p => p.y < level + .028)), flowers = leaves.filter(rows => !pads.includes(rows));
+    expect(pads.length).toBeGreaterThanOrEqual(20);
+    expect(flowers.length).toBeGreaterThanOrEqual(5);
+    expect(stems).toHaveLength(leaves.length);
+    const supports = new Map<THREE.Vector3[], THREE.Vector3>();
+    for (const rows of stems) {
+      const foot = rows.reduce((a, b) => a.y < b.y ? a : b);
+      const soil = hit(bed, foot.x, foot.z)!.point.y;
+      expect(foot.y - soil).toBeGreaterThan(-.025);
+      expect(foot.y).toBeLessThan(soil);
+      const top = rows.reduce((a, b) => a.y > b.y ? a : b);
+      const near = leaves.filter(group => group.some(v => v.distanceTo(top) < .007));
+      expect(near).toHaveLength(1);
+      supports.set(near[0], top);
+    }
+    expect(supports.size).toBe(leaves.length);
+    for (const blade of pads) {
+      const support = supports.get(blade)!;
+      const hub = blade.reduce((a, b) => a.distanceToSquared(support) < b.distanceToSquared(support) ? a : b);
+      expect(hub.y).toBeGreaterThan(level);
+      expect(range(blade.map(p => p.y))).toBeGreaterThan(.008);
+      const radius = Math.max(...blade.map(v => v.distanceTo(hub)));
+      const arc = blade.filter(p => p.distanceTo(hub) > .67 * radius);
+      const angles = arc.map(p => Math.atan2(p.z - hub.z, p.x - hub.x)).sort((a, b) => a - b);
+      const gaps = angles.map((a, i) => (angles[i + 1] ?? angles[0] + Math.PI * 2) - a);
+      expect(Math.max(...gaps)).toBeGreaterThan(.33); // open cleft
+      expect(Math.max(...gaps)).toBeLessThan(.55);
+    }
+    for (const group of flowers) {
+      expect(range(group.map(p => p.y))).toBeGreaterThan(.04);
+      expect(group.filter(p => p.y > level + .061).length).toBeGreaterThan(9);
+    }
+  });
+
   it('grounds broad overlapping blades and rush stands in both moist and submerged soils, with actual shingle gaps', () => {
     for (const pond of [true, false]) {
       const plant = finish(`${pond ? 'pond' : 'stream'}/sedge-flags-and-rush`), roots = pieces(plant).map(v => v.reduce((a, b) => a.y < b.y ? a : b));

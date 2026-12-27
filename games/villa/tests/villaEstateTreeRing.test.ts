@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { createVillaEstateTreeRing, VILLA_ESTATE_TREE_RING, VILLA_ESTATE_TREE_RING_RULES, VILLA_ESTATE_TREE_SPECIES } from '../src/villaEstateTreeRing.js';
-import { VILLA_ESTATE_BOUNDS, VILLA_ESTATE_FIELDS, VILLA_ESTATE_HEDGE_SITES, VILLA_ESTATE_VIEWPOINT, VILLA_GARAGE_EXTENT, POOL, VILLA_POND_BOUNDS } from '../src/villaEstateLayout.js';
+import { VILLA_ESTATE_BOUNDS, VILLA_ESTATE_FIELDS, VILLA_ESTATE_HEDGE_SITES, VILLA_ESTATE_VIEWPOINT, VILLA_GARAGE_EXTENT, POOL, VILLA_POND_BOUNDS, villaTerrainGroundHeight } from '../src/villaEstateLayout.js';
 import { VILLA_PINE_GROVES } from '../src/villaAlpineRetreatPines.js';
 import { VILLA_GARDEN_TREES } from '../src/villaGarden.js';
 import { VILLA_PATH_LIGHTS } from '../src/villaPathLights.js';
@@ -37,11 +37,49 @@ beforeAll(() => { ring = createVillaEstateTreeRing(root); });
 afterAll(() => {
   const materials = new Set<THREE.Material>();
   root.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); for (const m of Array.isArray(o.material) ? o.material : [o.material]) materials.add(m); } });
-  materials.forEach(m => m.dispose());
+  materials.forEach(m => { (m as THREE.MeshStandardMaterial).map?.dispose(); m.dispose(); });
   root.clear();
 });
 
 describe('perimeter tree belt around the estate', () => {
+  it('keeps sealed changes of trunk section and flared toes without cracking the bark chart', () => {
+    const wood = meshes(root).find(m => (m.material as THREE.Material).name === 'woodland/fluted-trunks')!;
+    const mat = wood.material as THREE.MeshStandardMaterial;
+    expect(mat.map).toBe(mat.bumpMap);
+    expect(mat.map!.image.width * mat.map!.image.height).toBeLessThanOrEqual(256 * 768);
+    const canopy = meshes(root).find(m => m !== wood)!;
+    const leaves = canopy.material as THREE.MeshStandardMaterial;
+    expect(leaves.map!.name).toBe('woodland/branch-sprays-and-bark');
+    const normal = canopy.geometry.getAttribute('normal');
+    let error = 0;
+    for (let i = 0; i < normal.count; i++) error = Math.max(error, Math.abs(1 - new THREE.Vector3().fromBufferAttribute(normal, i).length()));
+    expect(error).toBeLessThan(.00001);
+    const p = wood.geometry.getAttribute('position'), count = wood.geometry.index?.count ?? p.count;
+    const point = (i: number) => new THREE.Vector3().fromBufferAttribute(p, wood.geometry.index?.getX(i) ?? i);
+    let minimum = Infinity;
+    const sides = new Map<string, number>();
+    const feet = VILLA_ESTATE_TREE_RING.map(s => ({ ...s, ground: villaTerrainGroundHeight(s.x, s.z), toe: 0, shoulder: 0 }));
+    for (let i = 0; i < count; i += 3) {
+      const a = point(i), b = point(i + 1), c = point(i + 2);
+      minimum = Math.min(minimum, new THREE.Triangle(a, b, c).getArea());
+      for (const [v, w] of [[a, b], [b, c], [c, a]]) {
+        const foot = feet.find(t => Math.abs(t.x - v.x) < .90 && Math.abs(t.z - v.z) < .90);
+        if (!foot || Math.max(v.y, w.y) > foot.ground + 1.45) continue;
+        const section = v.y < foot.ground ? 'toe' : 'shoulder';
+        foot[section] = Math.max(foot[section], Math.hypot(v.x - foot.x, v.z - foot.z));
+        if (Math.max(v.y, w.y) < foot.ground) continue;
+        const key = [v.toArray().join(','), w.toArray().join(',')].sort().join('/');
+        sides.set(key, (sides.get(key) ?? 0) + 1);
+      }
+    }
+    expect(minimum).toBeGreaterThan(.000001);
+    for (const { toe, shoulder } of feet) {
+      expect(shoulder).toBeGreaterThan(.12);
+      expect(toe).toBeGreaterThan(shoulder);
+    }
+    expect(sides.size).toBeGreaterThan(VILLA_ESTATE_TREE_RING.length * 10);
+    expect([...sides.values()].every(n => n === 2)).toBe(true);
+  });
   it('carries at least four distinguishable species along all four sides', () => {
     expect(VILLA_ESTATE_TREE_RING.length).toBeGreaterThanOrEqual(50);
     const species = new Set(VILLA_ESTATE_TREE_RING.map(t => t.species));

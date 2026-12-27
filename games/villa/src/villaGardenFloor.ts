@@ -149,16 +149,45 @@ function groundGrowth(turf: NatureMesh, x: number, y: number, z: number, len: nu
   }
 }
 function rootSkirt(soil:NatureMesh,litter:NatureMesh,turf:NatureMesh,x:number,z:number,s:number,random:()=>number,isRoad:ReturnType<typeof roadExclusion>){
-  // Do not put a horizontal plate under a neighbouring porch/road or across a bank on a hill.
-  const n=24,offset=random()*6.28;const soilCol=colour('#62533c'),outer=colour('#766e4c'),leafCol=colour('#88713e');const rings:number[][]=[];
-  const variations=Array.from({length:n},(_,i)=>.95+.14*Math.sin(i*1.7+offset)+.08*random());
-  for(const radial of [.09,.44,.78,1]){const row:number[]=[];
-    for(let i=0;i<n;i++){const a=i/n*6.283185+offset,rx=Math.cos(a)*radial*variations[i]!*s*.86,rz=Math.sin(a)*radial*variations[i]!*s*.73,u=x+rx,v=z+rz;
-      const h=villaTerrainGroundHeight(u,v)-.022+(radial===1?.001:.009+(.86-radial)*.025);
-      row.push(surface(soil,u,h,v,radial>.75?outer:soilCol,.75+.22*random()));}
+  // Shade the woody collar, then sink the uneven outer verge into the cut grass.
+  const n = 24, offset = random() * 6.28, rings: number[][] = [];
+  const loam = colour('#644633'), humus = colour('#382b22'), outer = colour('#607348'), leafCol = colour('#9f7137');
+  const variations = Array.from({ length: n }, (_, i) => .93 + .066 * Math.sin(i * 1.7 + offset) + .105 * random());
+  const scatter = rng(Math.round(x * 497371 + z * 7927));
+  for (const radial of [.09, .44, .78, 1]) {
+    const row: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const a = i / n * 2 * Math.PI + offset, d = radial * variations[i] * s;
+      const u = x + Math.cos(a) * d * .86, v = z + Math.sin(a) * d * .73;
+      const rise = radial === 1 ? -.005 : .006 + (.86 - radial) * .025 + (scatter() - .5) * .012;
+      const c = radial < .2 ? humus : radial < .7 ? loam :
+        radial < 1 ? loam.clone().lerp(outer, .22 + .45 * scatter()) : outer;
+      row.push(surface(soil, u, villaTerrainGroundHeight(u, v) - .022 + rise, v, c, .59 + .46 * random()));
+    }
     rings.push(row);
   }
-  for(let j=1;j<rings.length;j++)for(let i=0;i<n;i++){const k=(i+1)%n;soil.tri(rings[j-1]![i]!,rings[j-1]![k]!,rings[j]![i]!);soil.tri(rings[j-1]![k]!,rings[j]![k]!,rings[j]![i]!);}
+  // Reuse the triangulated shoulder for small half-buried flakes, including
+  // on a slope. Its random sequence stays independent of lawn placement.
+  const flecks = [colour('#5b3c28'), colour('#94714e'), colour('#483627'), colour('#755438')];
+  function face(a: number, b: number, c: number, inner: boolean) {
+    soil.tri(a, b, c);
+    if (!inner) return;
+    const u = scatter() * .64 + .13, v = (.94 - u) * scatter();
+    const at = (k: number) => soil.positions[a * 3 + k] * u + soil.positions[b * 3 + k] * v + soil.positions[c * 3 + k] * (1 - u - v);
+    const px = at(0), py = at(1), pz = at(2);
+    const t = scatter() * Math.PI, dx = Math.cos(t), dz = Math.sin(t), r = .012 + .032 * scatter();
+    const col = flecks[Math.floor(scatter() * flecks.length)];
+    const flake = (along: number, side: number, h: number, tone: number) => surface(soil,
+      px + (dx * along - dz * side) * r, py + h, pz + (dz * along + dx * side) * r, col, tone);
+    const ridge = flake(.12, .03, .005 + .008 * scatter(), 1.19);
+    const ends = [flake(-1, -.23, -.006, .61), flake(-.52, .51, -.005, .75), flake(.89, .35, -.004, .89), flake(.60, -.35, -.006, .65)];
+    ends.forEach((p, i) => soil.tri(p, ends[(i + 1) % 4], ridge));
+  }
+  for (let j = 1; j < rings.length; j++) for (let i = 0; i < n; i++) {
+    const k = (i + 1) % n;
+    face(rings[j - 1][i], rings[j - 1][k], rings[j][i], j < 3);
+    face(rings[j - 1][k], rings[j][k], rings[j][i], j < 3);
+  }
   for(let j=0;j<65;j++){const a=random()*6.28,d=(.12+random()**.55*.77)*s,xx=x+Math.cos(a)*d,zz=z+Math.sin(a)*d*.86;
     if(!groundRoom(xx,zz,isRoad))continue;const y=villaTerrainGroundHeight(xx,zz)-.020+.013*Math.max(0,1-d/s);
     if(j%4===0){groundGrowth(turf,xx,y,zz,.075+random()*.062,random,openSward(xx,zz,true,isRoad));continue;}

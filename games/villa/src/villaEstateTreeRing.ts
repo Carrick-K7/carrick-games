@@ -1,5 +1,5 @@
 import { growWoodlandTree } from './villaWoodland.js';
-import { woodlandMaterial } from './villaWoodlandAtlas.js';
+import { estateBark, woodlandMaterial } from './villaWoodlandAtlas.js';
 import { NatureMesh } from './villaNatureGeometry.js';
 import * as THREE from 'three';
 import { VillaModelBuilder } from './villaModel.js';
@@ -105,17 +105,53 @@ export const VILLA_ESTATE_TREE_RING: readonly VillaTreeRingSite[] = [
  * belt is planted at. Both are asserted by the estate tree-ring test. */
 export const VILLA_ESTATE_TREE_RING_RULES = { minSpacing: 6.4, crownClearance: .35 } as const;
 
+/** Continuously lit crowns at walking distance. Each vertex has an outward
+ * normal from its own tree. Thin sprays carry the same light on both faces.
+ * The small negative mip bias and closer cut keep gaps between the needles. */
+function gardenCanopy(foliage: THREE.MeshStandardMaterial) {
+  const leaves = foliage.clone();
+  leaves.color.multiplyScalar(.86);
+  leaves.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+      float reach = 1.0 - smoothstep(14.0, 54.0, vViewPosition.z);
+      // When a spray is almost edge-on its averaged alpha can close
+      // every gap. Thin just those silhouettes at walking distance.
+      vec3 surface = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
+      vec3 eye = normalize(vViewPosition);
+      float skimming = 1.0 - smoothstep(.016, .16, abs(dot(surface, eye)));
+      diffuseColor *= texture2D(map, vMapUv, -0.93 * reach);
+      #ifdef USE_ALPHATEST
+        if (diffuseColor.a < alphaTest + (.19 + .54 * skimming) * reach) discard;
+      #endif
+    `).replace('#include <normal_fragment_begin>', `
+      #include <normal_fragment_begin>
+      vec3 radial = normalize(vNormal);
+      normal = normalize(radial + eye * (.56 - min(0., dot(radial, eye))));
+    `);
+  };
+  leaves.customProgramCacheKey = () => 'estate-layered-foliage-v1';
+  return leaves;
+}
+
 export function createVillaEstateTreeRing(parent:THREE.Object3D,foliage=woodlandMaterial()):{colliders:VillaCollider[]} {
   const builder=new VillaModelBuilder(parent,'villa-estate-tree-ring');
   const wood=new NatureMesh(),leaves=new NatureMesh();
+  const normals: number[] = [], outward = new THREE.Vector3();
   for(const site of VILLA_ESTATE_TREE_RING){
     const {x,z,species}=site,s=VILLA_ESTATE_TREE_SPECIES[species],ground=villaTerrainGroundHeight(x,z);
+    const p = leaves.positions, start = p.length;
     growWoodlandTree(wood,leaves,[x,ground,z],species,s.height,s.crown,s.trunk);
+    for (let i = start; i < p.length; i += 3) {
+      outward.set((p[i] - x) / s.crown, .48 + (p[i + 1] - ground - s.crownY) * 1.9 / s.height, (p[i + 2] - z) / s.crown).normalize();
+      normals.push(outward.x, outward.y, outward.z);
+    }
     builder.collide(x,ground,z,s.trunk*2.1,s.trunkTop,s.trunk*2.1);
   }
-  const bark=foliage.clone();bark.name='woodland/fluted-trunks';bark.alphaTest=0;
+  const bark = estateBark(foliage);
   builder.geometry(wood.geometry(true),bark);
-  builder.geometry(leaves.geometry(true),foliage);
+  const sprays = leaves.geometry(true);
+  sprays.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  builder.geometry(sprays, gardenCanopy(foliage));
   builder.finish();
   return {colliders:builder.colliders};
 }

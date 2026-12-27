@@ -10,7 +10,7 @@ export function onBough(path: P3[], t: number): P3 {
   return mix3(path[n], path[n + 1], u - n);
 }
 const barkTint: Record<VillaFruitSpecies, P3> = {
-  cherry: [1.27, 1.11, 1.18], orange: [1.25, 1.53, 1.44], mango: [1.07, 1.13, 1.23],
+  cherry: [1.49, 1.36, 1.57], orange: [1.25, 1.53, 1.44], mango: [1.07, 1.13, 1.23],
   apple: [1.14, 1.37, 1.58], pear: [1.02, 1.21, 1.39], lemon: [1.46, 1.64, 1.49],
 };
 /** Continuous bent cambium, with buttressed lower rings and tapered sockets for
@@ -31,7 +31,7 @@ export function orchardBough(mesh: NatureMesh, kind: VillaFruitSpecies, path: P3
       const a = (j % sides) * Math.PI * 2 / sides + phase, flute = .064 + (heel ? .20 * Math.exp(-Math.max(0, p[1]) * 4.6) : 0);
       const grain = Math.cos(a * 3 + .19 * i) + .56 * Math.sin(a * 5 - .13 * i + phase);
       const radius = radii[i] * (1 + flute * grain), co = radius * Math.cos(a), si = radius * Math.sin(a);
-      const shade = (heel ? .76 + .24 * Math.min(1, Math.max(0, p[1] * 2.5)) : 1) * (1 + .034 * grain);
+      const shade = (heel ? .51 + .49 * Math.min(1, Math.max(0, p[1] * 3.3)) : 1) * (1 + (heel ? .146 : .061) * grain);
       ring.push(mesh.point([p[0] + x[0] * co + z[0] * si, p[1] + x[1] * co + z[1] * si, p[2] + x[2] * co + z[2] * si], 1,
         [(strip + texStart + j / sides * fraction) / orchardSpecies.length, distance / .76], [shade * tint[0], shade * tint[1], shade * tint[2]]));
     }
