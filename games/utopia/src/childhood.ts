@@ -29,17 +29,23 @@ export function childRoutine(age: number, minute: number, family: boolean) {
 
 const ivory = 0xfff0cb, amber = 0xffc853, blue = 0x367196, coral = 0xe35f46
 // Props use the articulated figure's local frame (+X forward).
-export function schoolBag(k: Kit, school: boolean, near: boolean, accent: number, y: number) {
+export function schoolBag(k: Kit, school: boolean, near: boolean, accent: number, y: number, padded = 'round') {
+  const body = near ? padded : 'round'
   const color = school ? blue : 0x394664
-  k.add('round', -0.168, 0.518 + y, 0, 0.169, 0.325, 0.297, color)
-  k.add('round', -0.245, 0.483 + y, 0, 0.069, 0.166, 0.264, school ? amber : accent)
+  k.add(body, -0.168, 0.518 + y, 0, 0.169, 0.325, 0.297, color)
+  k.add(body, -0.245, 0.483 + y, 0, 0.069, 0.166, 0.264, school ? amber : accent)
   if (!near) return
   for (const s of [-1, 1]) {
-    k.add('orb', 0.064, 0.57 + y, s * 0.127, 0.068, 0.247, 0.046, color, 0, 0, 0, -0.29)
-    k.box(-0.279, 0.488 + y, s * 0.091, 0.013, 0.112, 0.028, ivory, 3)
+    k.rod(-.155, y + .634, s * .089, 0, y + .711, s * .107, .034, color, 0, 'pole')
+    k.rod(0, y + .711, s * .107, .093, y + .633, s * .107, .034, color, 0, 'pole')
+    k.rod(.093, y + .633, s * .107, .057, y + .49, s * .138, .035, color, 0, 'pole')
+    k.add(padded, -.279, .484 + y, s * .071, .012, .091, .029, ivory, 3)
   }
-  k.box(-0.257, 0.609 + y, 0, 0.014, 0.038, 0.137, ivory)
-  k.add('round', -0.17, 0.681 + y, 0, 0.045, 0.058, 0.111, color)
+  k.add(padded, -.251, y + .599, 0, .016, .04, .129, ivory)
+  k.add(padded, -.26, y + .599, .014, .003, .007, .057, color)
+  k.add(padded, -.17, .681 + y, 0, .045, .058, .111, color)
+  k.add(padded, -.282, y + .536, 0, .009, .009, .114, color)
+  k.add(padded, -.289, y + .519, -.036, .009, .038, .017, ivory)
   k.cyl(-0.167, 0.469 + y, 0.163, 0.067, 0.161, 0x61b5ad)
   k.cyl(-0.167, 0.558 + y, 0.163, 0.051, 0.021, ivory)
 }

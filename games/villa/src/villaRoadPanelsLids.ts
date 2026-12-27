@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { deckLip } from './villaCoachDetails.js';
 import { coachLine, coachMix, coachPanel, coachSheet, type coachCanopy, type coachHull, type CoachPoint } from './villaCoachwork.js';
 import { VillaModelBuilder } from './villaModel.js';
 import { villaRoadLidHinge } from './villaRoadPanels.js';
@@ -61,12 +62,22 @@ function lineBay(
   body: VillaModelBuilder, hull: Hull, stock: THREE.Material, start: number, end: number,
   floor: number, half: number, front: boolean,
 ) {
+  // The outer corners of a rectangular cargo floor would protrude through
+  // the rounded bumper and intakes. Carry the same curved threshold under
+  // the lining, with clearance for the pressed grille or tail recess.
+  const threshold = (t: number, sign: number) => {
+    const endZ = front ? hull.endZ : hull.startZ;
+    const width = hull.fascia(endZ, 1, .29)[0];
+    const inner = hull.fascia(endZ, sign * half / width, .29, -.098)[2];
+    const run = front ? Math.min(end, inner) : Math.max(start, inner);
+    return front ? coachMix(start, run, t) : coachMix(run, end, t);
+  };
   const at = (t: number, sign: number, h: number): CoachPoint => {
     const z = coachMix(start, end, t);
     const p = hull.deck(sign * (front ? hull.split(z) + .006 : .85), z, -.032);
-    return [coachMix(sign * half, p[0], h), coachMix(floor, p[1], h), coachMix(z, p[2], h)];
+    return [coachMix(sign * half, p[0], h), coachMix(floor, p[1], h), coachMix(threshold(t, sign), p[2], h)];
   };
-  body.box(0, floor - .018, (start + end) / 2, half * 2 + .027, .036, end - start + .018, stock, 0);
+  coachPanel(body, (u, t) => at(t, 2 * u - 1, 0), stock, [0, 1, 0], [0, -.036, 0], 12, 1);
   for (const side of [-1, 1]) {
     body.geometry(coachSheet(16, 2, (u, v) => at(u, side, v), [-side, 0, 0]), stock);
     const t = side < 0 ? 0 : 1;
@@ -194,6 +205,7 @@ export function fitRoadHatch(
       lid.box(0, 1.598, -1.483, 1.589, .035, .225, dark, .016);
       for (const side of [-1, 1]) lid.box(side * .707, 1.561, -1.474, .063, .097, .146, dark, .019);
     }
+    deckLip(lid,hull,id,dark,paint);
     const gt = id === 'suv', low = id === 'roadster';
     const floor = gt ? .542 : low ? .303 : .424;
     const stop = gt ? -1.75 : low ? -1.368 : -1.528;

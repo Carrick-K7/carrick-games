@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { platinumBars } from './villaCoachDetails.js';
 import { registerVillaFinish } from './villaCollectionBindings.js';
 import { batchRoadPanels } from './villaRoadPanelsBatch.js';
 import { fitRoadRearDoors, fitRoadSash } from './villaRoadPanelsDoors.js';
@@ -41,7 +42,7 @@ export function createVillaPickupModel(parent: THREE.Object3D): VillaRoadModel<{
     [1.725, 1.052, 1.225], [2.40, .99, 1.13], [2.78, .857, 1.035],
   ], [1.725], .41, .442, .43, .045, { style: 'utility', hoodBase: 1.21, front: .24, rear: 0 });
   const bedHull = coachHull([[-2.80, .935, 1.22], [-2.5, 1.027, 1.265], [-1.725, 1.052, 1.265], [-.77, 1.01, 1.255]], [-1.725], .41, .442, .43, .026, { style: 'utility', front: 0, rear: 0 });
-  const canopy = coachCanopy(hull, { frontBase: 1.21, rearBase: -.73, front: [.65, .913, 1.9], rear: [-.58, .926, 1.9], crown: .047 });
+  const canopy = coachCanopy(hull, { frontBase: 1.21, rearBase: -.73, front: [.65, .913, 1.9], rear: [-.58, .926, 1.9], crown: .047, bow: .021 });
   for (const x of [-.69, .69]) body.box(x, .375, -.06, .13, .16, 5.07, dark, .024);
   for (const side of [-1, 1]) {
     hull.sides(body, paint, side, 1.21, 2.78);
@@ -121,6 +122,7 @@ export function createVillaPickupModel(parent: THREE.Object3D): VillaRoadModel<{
   // A softly wrapped utility face rather than a cab-width rectangular block.
   // The lamp housings, slats and textured lower bumper share its curved skin.
   coachCoolingFins(body, grille, false, 11, dark);
+  platinumBars(body,grille,metal,dark);
   // Full-height satin surround, dark centre medallion and a body-colour
   // lower return distinguish the Platinum grille from the work truck.
   for(const v of [.035,.966])coachLine(body,t=>grille(t,v,.04),metal,.019,16);

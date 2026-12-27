@@ -178,6 +178,38 @@ function nose(b:VillaModelBuilder,m:MotorcycleFinish) {
   }
 }
 
+/** Form the racing stripe into the shoulder and the lower fairing. The two
+ * free edges taper into the crease instead of crossing either cooling slot.
+ * Frame, carbon and enamel share the existing opaque material batches. */
+function fairingInlays(b: VillaModelBuilder, side: number, m: MotorcycleFinish) {
+  sideBlade(b, side, [
+    [-.082,.605,.203],[.098,.625,.246],[.366,.731,.252],[.524,.766,.245],
+    [.442,.711,.25],[.117,.587,.255],[.016,.571,.243],
+  ], .023, m.carbon);
+  sideBlade(b, side, [
+    [.006,.642,.234],[.098,.646,.251],[.465,.763,.252],
+    [.426,.739,.254],[.115,.622,.257],
+  ], .013, m.red);
+  sideBlade(b, side, [
+    [-.34,.153,.149],[-.152,.233,.204],[.005,.348,.234],[.058,.415,.246],
+    [.026,.308,.237],[-.113,.172,.217],[-.193,.151,.2],
+  ], .019, m.carbon);
+  sideBlade(b, side, [
+    [-.218,.158,.198],[-.031,.267,.235],[.099,.404,.247],
+    [.176,.425,.247],[.059,.317,.24],[-.068,.166,.226],
+  ], .017, m.red);
+  sideBlade(b, side, [
+    [-.075,.151,.229],[.064,.268,.237],[.197,.326,.239],[.137,.273,.239],[.065,.153,.227],
+  ], .022, m.frame);
+  // Backing of the two punched louvres and their narrow polished returns.
+  for (const z of [.16,.255]) {
+    sideBlade(b, side, [[z+.005,.445,.251],[z+.085,.544,.254],[z+.091,.543,.254],[z+.016,.445,.252]], .009, m.nickel);
+  }
+  sideBlade(b, side, [
+    [-.714,.949,.141],[-.586,.913,.161],[-.491,.852,.166],[-.6,.896,.158],
+  ], .017, m.red);
+}
+
 export function motorcycleFairing(b:VillaModelBuilder,m:MotorcycleFinish) {
   tankAndTail(b,m);nose(b,m);
   // The two fairing panels fold round the radiator with an opening between
@@ -200,6 +232,7 @@ export function motorcycleFairing(b:VillaModelBuilder,m:MotorcycleFinish) {
       sideBlade(b,side,[[z,.723+i*.011,.255],[z+.032,.733+i*.011,.256],[z+.054,.729+i*.011,.256],[z+.018,.721+i*.011,.255]],.013,m.carbon);
     }
     sideBlade(b,side,[[.24,.33,.233],[.306,.299,.232],[.334,.209,.229]],.018,m.carbon);
+    fairingInlays(b, side, m);
     badge(b,side,.368,.622,.25,'820RR',m,-.22);
     badge(b,side,.126,.894,.19,'ZXMOTO',m,-.12);
     for(const [z,y,x] of [[-.206,.184,.164],[-.029,.609,.204],[.386,.156,.229]])
