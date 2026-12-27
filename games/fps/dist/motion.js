@@ -1,7 +1,8 @@
 // Retargeted locomotion, hand constraints and secondary cloth motion.
 // Matrices in this module map bind positions directly to posed positions.
 import * as T from './vendor/three.core.js'
-import {walk,run} from './gaits.js?v=2.19.1'
+import {serviceLoad,supportAt} from './carry.js?v=2.20.0'
+import {walk,run} from './gaits.js?v=2.20.0'
 const {sin,cos,abs,sqrt,PI,min,max}=Math,TAU=PI*2
 const V=(...args)=>new T.Vector3(...args),M=()=>new T.Matrix4()
 const clamp=(v,l=0,h=1)=>min(h,max(l,v)),mix=(a,b,t)=>a+(b-a)*t
@@ -118,7 +119,8 @@ export function characterPose(a,time,angle,lean,fall,step){
  const bump=down?.037*sin(PI*clamp((fall-.82)/.18)):0
  global.setPosition(a.x,a.y+(back?.231:.196)*tip+bump,a.z)
  root.makeTranslation(lx,lift-.909-.29*bend-.37*crouch,lz+.096*crouch+.09*bend)
- const load=clamp(a.load??0),j=pose,shock=a.impact||0,twist=shock*(a.impactSide||0)
+ const hold=a.hold,reload=a.feed||0
+ const load=reload?serviceLoad(reload):clamp(a.load??0),j=pose,shock=a.impact||0,twist=shock*(a.impactSide||0)
  at(j.pelvis,root,bind.pelvis,m[3]*.26*e,-tilt+m[4]*e,.76*m[5]*e-.035*turn)
  at(j.spine,root,bind.spine,-.046+m[6]*.17*e-.034*load+.084*shock-.17*crouch-.26*bend,-tilt*.53+(m[4]+m[7])*.21*e,m[8]*e*.6-.042*turn)
  at(j.chest,j.spine,bind.chest,-.021+.135*m[6]*e+.082*lean+.006*breath-.12*load+.147*shock,
@@ -142,19 +144,29 @@ export function characterPose(a,time,angle,lean,fall,step){
   const arm='upper'+s,fore='elbow'+s,hand='hand'+s
   shoulder.copy(bind[arm]).applyMatrix4(j.chest)
   if(a.operating)wrist.set(.205*s,caseHeight(crouch,a.progress),-.396)
-  else wrist.copy(bind[hand]).applyMatrix4(j.arms)
-  if(s<0&&load>0){wrist.y-=.105*load;wrist.z+=.17*load;wrist.x-=.04*load}
+  else{
+   if(!hold)wrist.copy(bind[hand])
+   else if(s>0)wrist.copy(hold.right)
+   else supportAt(hold,reload,wrist)
+   wrist.applyMatrix4(j.arms)
+   if(!hold&&s<0&&load>0){wrist.y-=.105*load;wrist.z+=.17*load;wrist.x-=.04*load}
+  }
   pole.set(s*(s<0?.41:.72)+e*curve*.13,-1,.23-(back?.32:0)*settle)
   twoBone(arm,fore,hand,shoulder,wrist,pole)
-  if(a.operating)j[hand].makeTranslation(wrist.x-bind[hand].x,wrist.y-bind[hand].y,wrist.z-bind[hand].z)
-  else j[hand].copy(j.arms)
-  if(s<0&&load>0){const el=j[hand].elements;el[13]-=.105*load;el[14]+=.17*load;el[12]-=.04*load}
+  // Lock the glove centre to the same target as the forearm, independently
+  // of the longitudinal offset of the grip on a compact or rear-fed gun.
+  if(a.operating)j[hand].identity()
+  else{
+   j[hand].copy(j.arms)
+   if(hold&&s<0)j[hand].multiply(rot.makeRotationZ((hold.pistol?.86:0)*(1-load)+.96*load))
+  }
+  j[hand].setPosition(0,0,0)
+  j[hand].setPosition(v.copy(bind[hand]).applyMatrix4(j[hand]).negate().add(wrist))
   const trail=a.swing?.[i]??(.083+.135*e+.094*e*sin(TAU*phase*2+s))
   at(j['strap'+s],j.pack,bind['strap'+s],-trail,0,s*.037+.054*curve*e-.078*turn)
  }
- // In the detailed rigs the rifle is separate from the arm segments.
  // Sling it beside the pack without changing the wrist constraints.
- if(a.operating&&a.lod>1){
+ if(a.operating&&hold){
   j.arms.makeRotationX(-1.38).setPosition(.192,1.52,.249)
   j.arms.multiply(pivot.makeTranslation(-bind.arms.x,-bind.arms.y,-bind.arms.z)).premultiply(j.pack)
  }

@@ -1,6 +1,7 @@
+import {plinth} from './tanks.js?v=2.20.0'
 import * as T from './vendor/three.module.js'
-import {rand,dist} from './world.js?v=2.19.1'
-import {texture} from './geo.js?v=2.19.1'
+import {rand,dist} from './world.js?v=2.20.0'
+import {texture} from './geo.js?v=2.20.0'
 const V=(...v)=>new T.Vector3(...v)
 const materials={
  metal:[0xffbe71,0x514c46,7,0xffba66],
@@ -43,7 +44,9 @@ export class Contacts{
   const N=V(0,1,0)
   if(hit)N.set(r.p.x-a.x,0,r.p.z-a.z).normalize()
   else if(b&&Math.abs(a.y-b.top)>.004){
-   if(Math.min(Math.abs(a.x-b.minX),Math.abs(a.x-b.maxX))<.006)N.set(Math.sign(a.x-b.x),0,0)
+   if(b.type==='tank'&&a.y>b.y+plinth+.004)N.set(a.x-b.x,0,a.z-b.z).normalize()
+   else if(b.type==='tank'&&Math.abs(a.y-b.y-plinth)<=.004)N.set(0,1,0)
+   else if(Math.min(Math.abs(a.x-b.minX),Math.abs(a.x-b.maxX))<.006)N.set(Math.sign(a.x-b.x),0,0)
    else N.set(0,0,Math.sign(a.z-b.z))
   }
   const origin=V(a.x,a.y,a.z).addScaledVector(N,hit?.34:.092)

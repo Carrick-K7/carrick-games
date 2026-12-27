@@ -1,7 +1,8 @@
+import {plinth,radiusOf} from './tanks.js?v=2.20.0'
 // Animation, inventory and sound share one clock in live play, recordings and the armory.
-import {kits,around,clamp,surfaceOf,trace} from './world.js?v=2.19.1'
-import {deckAt} from './layout.js?v=2.19.1'
-import {coast} from './harbour.js?v=2.19.1'
+import {kits,around,clamp,surfaceOf,trace} from './world.js?v=2.20.0'
+import {deckAt} from './layout.js?v=2.20.0'
+import {coast} from './harbour.js?v=2.20.0'
 // Five seconds from pin pull, including the hold and the forward swing.
 export const cast={duration:1.05,pin:.30,release:.5,fuse:5}
 export const seatAt=.707
@@ -125,12 +126,28 @@ export function advanceProp(r,g,dt){
    if(b.type==='deck'&&!b.underside){
     if(g.y>=b.top-(b.incline?Math.abs(b.incline)*.5+b.incline*(b.transverse?g.x-b.x:g.z-b.z):0)-.122)continue
    }
-   const x=g.x-clamp(g.x,b.minX,b.maxX),y=g.y-clamp(g.y,b.y,b.top),z=g.z-clamp(g.z,b.minZ,b.maxZ)
+   let top=b.top,material=surfaceOf(b.type)
+   if(b.type==='tank'){
+    top=b.y+plinth
+    if(g.y>=top){
+     const u=g.x-b.x,v=g.z-b.z,rho=Math.hypot(u,v)
+     const f=rho?Math.max(0,1-radiusOf(b)/rho):0
+     const x=u*f,y=Math.max(0,g.y-b.top),z=v*f,q=x*x+y*y+z*z
+     if(q>1e-12&&q<rad*rad){
+      const d=Math.sqrt(q),k=(rad-d+.0001)/d
+      g.x+=x*k;g.y+=y*k;g.z+=z*k
+      bounce(x/d,y/d,z/d,'metal')
+     }
+     if(g.y>top+rad)continue
+    }
+    material='stone'
+   }
+   const x=g.x-clamp(g.x,b.minX,b.maxX),y=g.y-clamp(g.y,b.y,top),z=g.z-clamp(g.z,b.minZ,b.maxZ)
    const q=x*x+y*y+z*z
    if(q>=rad*rad||q<1e-12)continue
    const d=Math.sqrt(q),k=(rad-d+.0001)/d
    g.x+=x*k;g.y+=y*k;g.z+=z*k
-   bounce(x/d,y/d,z/d,surfaceOf(b.type))
+   bounce(x/d,y/d,z/d,material)
   }
   const plane=deckAt(g.x,g.z,g.y)
   if(g.y<plane+rad&&g.y>plane-.12){

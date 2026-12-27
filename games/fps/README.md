@@ -1,6 +1,6 @@
 # Carrick FPS
 
-当前版本 2.19.1
+当前版本 2.20.0
 
 《Carrick FPS》延续同一张原创东岬港。单人游玩，其他席位由 AI 控制。大厅可选模式、阵营和难度，装备、设置、战绩和回放共用。三个装备栏各自保留选择。角色与阵营不限制配装。
 
@@ -13,6 +13,13 @@ VERSION 是游戏版本的唯一来源。用 `node tools/version.mjs --patch` �
 ## 运行与测试
 
 使用静态 HTTP 服务打开 dist 目录。游戏没有后端依赖，不使用远程素材。使用 Node.js 22 或更高版本执行 `node tools/verify.mjs` 检查资源、模块、回归和测试前后的完整性。安装测试依赖 node-web-audio-api 2.3.0 后运行 `node tools/verify.mjs --mix --report quality.json`，可一并检验离线声音链并记录文件清单。任何 art 二进制或音频资源变更之后应运行 `node tools/resources.mjs`。
+
+## 2.20.0　配枪、手部与港区通路
+
+- 近处可从轮廓和换弹动作认出士兵实际使用的 17 种枪械。远处按型号批量绘制。瞄准装甲车时，反装甲兵改为肩扛 RPG。普通士兵仍按原条件掉落有余弹的枪。
+- RPG 与爆破装置复用场内手套、手指和袖口。爆破装置增加按键护盖与提把，安装、拆除时手指跟随按键和进度灯。改善投雷收手时的握点过渡。
+- 储罐保留两米高的方形基座，罐身按圆形轮廓挡弹。封闭卷帘门有锁闭标识，港务中心的旗座移到入口旁。区域数量、开局装备和投掷计时保持原值。
+- 美术为本游戏现有授权原稿与本地生成几何。重建顺序为 `bash tools/rebuild.sh arms recon`、`node tools/compact.mjs --models`、`node tools/previews.mjs`、复制生成的 `preview-recon.webp` 到 `dist/art/`、`node tools/resources.mjs`。复测入口见[建模记录](MODELING.md)。
 
 ## 2.19.0　仓库检修梯
 

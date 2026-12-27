@@ -1,13 +1,13 @@
 // Display props. The fixed underside stays part of the gun throughout the pose.
 // These meshes share materials and buffers with the rest of the accessory kit.
 import * as T from './vendor/three.core.js'
-import {collect} from './collection.js?v=2.19.1'
-import {smooth as ramp,seatAt,hasOptic} from './handling.js?v=2.19.1'
+import {collect} from './collection.js?v=2.20.0'
+import {smooth as ramp,seatAt,hasOptic} from './handling.js?v=2.20.0'
 const mix=(a,b,k)=>a+(b-a)*k
 const peak=(t,a,b,c,d)=>ramp(t,a,b)*(1-ramp(t,c,d))
 // Case scale and ejection anchor in each authored pose (scene millimetres).
 // Rear-fed props have a positive z. The P90 exits beneath the stock.
-const ports={
+export const ports={
  0:[.93,23,44,-150],1:[.54,0,51,-110],2:[1.21,23,44,-102],
  3:[.57,0,35,-93],5:[1.29,23,44,-93],6:[1.36,23,44,-114],
  7:[1.25,23,-39,-187],8:[.49,23,44,-102],9:[.83,23,44,-98],
@@ -114,7 +114,6 @@ export function poseAction(d,r,f){
  const {id,parts:p}=d,age=r.lastArm===id?r.time-r.lastShot:9
  const live=r.activeKit===id&&r.supply,remaining=live?live[r.mag]:f&&r.reloadEmpty?0:r.gun.mag
  const empty=r.reload?r.reloadEmpty:remaining===0
- const stroke=peak(age,0,.032,.039,Math.min(.105,r.gun.interval||.105))
  if(d.carrier)d.carrier.visible=false
  if(d.ejected){
   const out=r.time-r.lastClip
@@ -125,16 +124,22 @@ export function poseAction(d,r,f){
    d.ejected.rotation.set(t*7,-t*3,t*6)
   }
  }
- if(d.belt)poseBelt(d,f>=.52?(r.loadPlan?.total??r.gun.mag):remaining,f,stroke)
- if(p.topRound)p.topRound.visible=!empty
  if(p.follower){
   const plan=r.loadPlan
   const preview=!live&&f&&plan
   const count=preview?(plan.style==='round'?plan.poses.filter(at=>f>=at).length:f>=seatAt?plan.count:0):remaining
   p.follower.position.y=.035*(1-Math.min(1,count/r.gun.mag))
  }
+ poseMechanism(d,r.gun,f,age,empty,remaining,r.loadPlan?.total)
+}
+// The firing cycle is shared by first-person rigs and posed squad weapons.
+export function poseMechanism(d,gun,f,age,empty,remaining,total=gun.mag){
+ const {id,parts:p}=d
+ const stroke=peak(age,0,.032,.039,Math.min(.105,gun.interval||.105))
+ if(d.belt)poseBelt(d,f>=.52?total:remaining,f,stroke)
+ if(p.topRound)p.topRound.visible=!empty
  if(p.trigger){
-  const kick=peak(age,0,.018,.047,Math.min(.12,r.gun.interval||.12))
+  const kick=peak(age,0,.018,.047,Math.min(.12,gun.interval||.12))
   tilt(p.trigger,id===5?-.016:-.017,id===5?-.011:-.031,-.206*kick)
  }
  if(p.action||p.handle){

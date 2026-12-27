@@ -1,7 +1,8 @@
-import {caseHeight} from './motion.js?v=2.19.1'
-import {Pack,PI} from './geo.js?v=2.19.1'
-import {smooth} from './handling.js?v=2.19.1'
-import {clamp} from './world.js?v=2.19.1'
+import {caseHeight} from './motion.js?v=2.20.0'
+import {propHands} from './models.js?v=2.20.0'
+import {Pack,PI,V} from './geo.js?v=2.20.0'
+import {smooth} from './handling.js?v=2.20.0'
+import {clamp} from './world.js?v=2.20.0'
 
 // Local +Z faces the operator. The case and its lights share geometry
 // between the close-up in the player's hands and the one world prop.
@@ -32,32 +33,55 @@ function caseBody(m){
  for(let i=0;i<9;i++)b.box(-.112+i*.009,-.059,.042,.004,.013,.004,edge,'gear',0,0,.39)
  for(let i=0;i<3;i++)b.box(.087,.052-i*.006,.042,.04,.003,.003,edge,'gear')
  for(const [w,d,c] of [[.074,.005,edge],[.065,.008,0x767e7e],[.058,.01,edge]])b.add('round',.087,-.012,.04+d/2,w,d,w,c,'gear',PI/2)
- return b.build(m)
+ // A recessed handle and a hinged shroud travel with the case.
+ for(const side of [-1,1]){
+  b.box(side*.061,.097,-.009,.014,.038,.019,edge,'gear')
+  b.cyl(side*.061,.085,.003,.006,.006,.006,0xb4b6ad,'shiny',PI/2)
+  b.box(.087+side*.031,.025,.052,.009,.014,.014,alloy,'shiny')
+ }
+ b.box(0,.114,-.009,.132,.016,.021,edge,'gear')
+ for(let j=-4;j<=4;j++)b.box(j*.009,.114,-.009,.004,.017,.022,0x354043,'gear')
+ b.cyl(.087,.025,.052,.009,.078,.009,0x9daba3,'shiny',0,0,PI/2)
+ const body=b.build(m),lid=new Pack()
+ lid.box(0,-.037,.014,.061,.067,.005,0x744031,'gear')
+ for(const side of [-1,1])lid.box(.029*side,-.036,.005,.004,.069,.018,0x52372d,'gear')
+ lid.box(0,-.067,.017,.052,.006,.004,0xe3b268,'gear')
+ for(let i=-1;i<=1;i++)lid.box(i*.009,-.034,.017,.004,.02,.002,0xf0b552,'gear',0,0,-.39)
+ for(const x of [-.017,.017]){
+  lid.cyl(x,-.017,.009,.005,.014,.005,0x949790,'shiny',PI/2)
+  lid.box(x,-.017,.001,.004,.001,.001,edge,'gear',0,0,.5)
+ }
+ for(let i=0;i<4;i++)lid.box(0,-.032-i*.007,.011,.044,.003,.003,0x58372c,'gear')
+ const shroud=lid.build(m)
+ shroud.position.set(.087,.025,.052);shroud.name='Key guard'
+ body.add(shroud)
+ return body
 }
 
-function gloves(m){
- const b=new Pack(),palm=0x55584a,pad=0x363b36
- for(const s of [-1,1]){
-  const near=[s*.186,-.068,.019],far=[s*.297,-.25,.289]
-  b.beam(near,far,.112,.116,0x687058,'plate','cyl')
-  b.beam([s*.179,-.056,0],[s*.207,-.096,.06],.106,.11,pad,'gear','cyl')
-  b.beam([s*.199,-.085,.045],[s*.203,-.091,.054],.107,.111,0x6b7061,'plate','cyl')
-  b.ball(s*.171,-.016,.005,.078,.116,.104,palm,'gear',-.3,0,s*.25)
-  for(let i=0;i<4;i++){
-   const y=.036-i*.022
-   b.ball(s*.152,y,-.044,.079,.027,.041,pad,'gear',0,.3*s,s*.13)
-   b.ball(s*.18,y,-.022,.039,.025,.055,palm,'plate',0,.68*s,s*.13)
-  }
-  b.ball(s*.169,-.026,.039,.063,.084,.044,pad,'gear',0,0,-.37*s)
+// Place the tip on the button without bending the whole wrist. Work in
+// the authored grip frame so the contact survives sway and narrow displays.
+function tipControl(arm,thumb,pivot,tip){
+ const rest=tip.sub(pivot),distance=rest.length()
+ rest.normalize()
+ const aim=V()
+ return (x,y,z)=>{
+  aim.set(x,y,z).sub(arm.position).sub(pivot)
+  thumb.scale.setScalar(aim.length()/distance)
+  thumb.quaternion.setFromUnitVectors(rest,aim.normalize())
+  thumb.position.copy(pivot).applyQuaternion(thumb.quaternion)
+   .multiplyScalar(-thumb.scale.x).add(pivot)
  }
- const grip=b.build(m),t=new Pack()
- t.ball(-.017,.003,.002,.069,.043,.04,palm,'gear',0,.2,-.18)
- t.ball(-.045,.008,.003,.051,.035,.037,pad,'gear',0,-.12,-.04)
- for(let k=0;k<3;k++)t.box(-.027-k*.004,.007,.021,.002,.02,.002,0x50574e,'gear',0,0,.34)
- const thumb=t.build(m),left=thumb.clone()
- left.position.set(-.171,-.02,.055);left.rotation.z=-2.28
- thumb.position.set(.157,-.019,.061);grip.add(left,thumb)
- return {grip,thumb}
+}
+function caseHands(m,quality){
+ const gloves=propHands(m,true,quality)
+ const {left,right,thumb,press}=gloves
+ left.position.set(-.131,.091,.001)
+ right.position.set(.14,.073,-.009)
+ gloves.release(.55)
+ const support=tipControl(left,thumb,V(-.057,-.102,.02),V(-.04,-.054,-.044))
+ const operate=tipControl(right,press,V(.041,-.089,.034),V(-.036,-.051,-.031))
+ support(-.119,.001,.062)
+ return {gloves,operate}
 }
 function meter(m,color){
  const b=new Pack()
@@ -69,20 +93,22 @@ function meter(m,color){
   return part
  })
 }
-export function demolitionArt({s,vm,materials:m,lens}){
- const held=caseBody(m),world=held.clone(),{grip,thumb}=gloves(m)
+export function demolitionArt({s,vm,materials:m,lens,soft,cfg}){
+ const held=caseBody(m),world=held.clone(),{gloves,operate}=caseHands(m,!soft&&cfg?.quality!==0)
+ held.name='Demolition case'
+ const guard=held.getObjectByName('Key guard'),worldGuard=world.getObjectByName('Key guard')
  const lights=[meter(m,0xffba45),meter(m,0x64e6ff)]
  const b=new Pack()
  b.add('round',0,0,0,.052,.008,.052,0xd4882f,'gear',PI/2)
  b.add('round',0,0,.004,.036,.001,.036,0x522f20,'gear',PI/2)
  b.box(0,0,.005,.012,.012,.001,0xffdc82,'mark',0,0,PI/4)
- const key=b.build(m);key.position.set(.087,-.012,.056)
+ const key=b.build(m);key.name='Actuator';key.position.set(.087,-.012,.056)
  const led=new Pack()
  led.box(.013,.034,.052,.026,.009,.001,0xff5434,'mark')
  led.box(-.041,-.013,.052,.139,.014,.001,0xed4c27,'mark')
  const blink=led.build(m)
  world.add(key.clone(),blink)
- held.add(grip,key,...lights.flat())
+ held.add(gloves.root,key,...lights.flat())
  vm.add(held);s.add(world)
  return r=>{
   const live=r.format===2&&!r.over&&!r.pauseLeft
@@ -91,6 +117,7 @@ export function demolitionArt({s,vm,materials:m,lens}){
   held.visible=local
   world.visible=!!(live&&!local&&(point||a&&a.hp>0&&a!==r.p&&a!==r.watchingAlly))
   if(world.visible){
+   worldGuard.rotation.x=r.planted||r.sent?-2.87:r.operator?-2.87*smooth(r.channel/4,.04,.153):0
    blink.visible=!!r.planted&&Math.sin(r.time*(r.left<10?18:7))>0
    world.scale.setScalar(1.32)
    if(point){
@@ -111,9 +138,11 @@ export function demolitionArt({s,vm,materials:m,lens}){
   held.scale.setScalar(fit)
   held.position.set(.053*(up-1)+sway*.003,-.132-.297*(1-up)-.23*down+.019*pulse-.002*press,-.463-.134*down+.014*pulse)
   held.rotation.set(-.34-.46*(1-up)-.72*down+.021*sway,.28*(1-up)-.05*pulse,-.19*(1-up)+.04*sway+.08*down)
-  thumb.rotation.y=.38-.35*press
-  thumb.rotation.z=.46*(1-up)+.28*down+.08*Math.cos(work*PI)
+  const ready=smooth(u,.114,.16)*(1-smooth(u,.84,.924))
+  guard.rotation.x=r.sent?-2.87*(1-smooth(u,.924,1)):-2.87*smooth(u,.027,.113)
   key.position.z=.058-.005*press
+  operate(.087+.024*(1-ready),-.012+.002*Math.cos(work*PI),key.position.z+.014+.033*(1-ready)+.004*(1-press))
+  gloves.flex(held,.38*(1-up+down)+.12*press)
   lights.forEach((row,index)=>row.forEach((part,i)=>{part.visible=index===Number(r.sent)&&i<Math.floor(work+.5)}))
   return true
  }

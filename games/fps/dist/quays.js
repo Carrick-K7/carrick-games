@@ -1,6 +1,7 @@
+import {plinth,radiusOf} from './tanks.js?v=2.20.0'
 // Docks extended along the railway. Static details share the port's material bins.
-import {tracks,coast} from './harbour.js?v=2.19.1'
-import {PI,lighter} from './geo.js?v=2.19.1'
+import {tracks,coast} from './harbour.js?v=2.20.0'
+import {PI,lighter} from './geo.js?v=2.20.0'
 const dark=0x263036,rail=0x655d50,gold=0xeeb047,red=0x9a4933,concrete=0xb5b2a7,
  pale=0xeff2dc,blue=0x356672,rust=0x803e29,steel=0x4b595a
 function wagon(g,b){
@@ -26,10 +27,10 @@ function wagon(g,b){
  g.reset()
 }
 function refinery(g,b){
- const {x,z,w,h}=b,diam=w-.54
+ const {x,z,w,h}=b,diam=2*radiusOf(b)
  g.at(x,0,z)
- g.box(0,1,0,w,2,w,concrete,'cement',0,0,0,4,1)
- g.add('round',0,h/2+.6,0,diam,h-1.2,diam,lighter(0xced1be,1.5),'plate',0,0,0,8,3)
+ g.box(0,plinth/2,0,w,plinth,w,concrete,'cement',0,0,0,4,1)
+ g.add('silo',0,(h+plinth)/2,0,diam,h-plinth,diam,lighter(0xced1be,1.5),'plate',0,0,0,8,3)
  for(let j=0;j<6;j++)g.add('round',0,2+(h-2)*j/5,0,diam+.13,j===4?1.18:.13,diam+.13,j===4?red:steel)
  g.add('round',0,h+.44,0,diam*.72,.78,diam*.72,0x838e83)
  g.cyl(0,h+1.1,0,1.4,1.7,1.4,steel)
@@ -49,7 +50,7 @@ function refinery(g,b){
  }
  g.box(0,1.46,front+.09,1.06,.088,.078,dark)
  g.box(.35,1.39,front+.146,.12,.18,.065,steel)
- g.add('plane',0,2.44,front+.061,.9,.33,1,0xffffff,'tankLock')
+ g.add('plane',0,2.44,front+.061,.9,.33,1,0xffffff,'shutterLock')
  for(let i=0;i<18;i++){
   const a=i*PI/9
   g.box((diam*.5-.33)*Math.sin(a),h+.56,(diam*.5-.33)*Math.cos(a),.076,1.22,.076,gold)
@@ -60,7 +61,7 @@ function refinery(g,b){
 export function quays(g,bg,r,mats,word){
  word(mats,'railmark','S O U T H    /    1928','#202f32','#eae4cb',54)
  word(mats,'station','A    /    SOUTH   YARD','#16525c','#f9f2d6',51)
- word(mats,'tankLock','LOCKED','#792e22','#fff3d7',85)
+ word(mats,'shutterLock','LOCKED','#792e22','#fff3d7',85)
  word(mats,'oilmark','E   /   PETROL','#8c3724','#f6e9ce',61)
  for(const b of r.boxes){
   if(b.type==='customs')serviceBuilding(g,b,mats,word)
@@ -156,8 +157,9 @@ function serviceBuilding(g,b,mats,word){
    g.box(sx,h-1.44,front+.07*side,span,1.29,.06,dark)
    g.box(sx,h-1.44,front+.113*side,span-.14,1.13,.056,0x48717c,'plate')
    for(let k=-2;k<=2;k++)g.box(sx+span*k*.19,h-1.44,front+.155*side,.058,1.21,.062,steel)
-   // Painted chevrons indicate the two covered exits, without a HUD path.
-   for(const v of [-1,1])g.box(col*.79,1.64+v*.32,front+.069*side,.24,.99,.05,0xf0ce79,'flat',0,0,dir*v*.79)
+   // A closed service shutter cannot be an exit. Keep the gate hardware
+   // visually distinct from the arrows on the two working roof ladders.
+   g.box(dir*2.52,1.35,front+.154*side,.093,2.7,.134,steel)
   }
   g.box(0,h-1.44,front+.136*side,6.25,1.59,.27,steel)
   g.add('plane',0,h-1.44,front+.29*side,6.06,1.42,1,pale,name,0,side>0?0:PI)
@@ -165,6 +167,7 @@ function serviceBuilding(g,b,mats,word){
   for(let i=1;i<=9;i++)g.box(0,.27*i,front+.14*side,4.92,.044,.035,dark)
   g.box(0,2.79,front+.18*side,5.66,.12,.62,dark)
   g.box(0,1.13,front+.21*side,5.18,.31,.14,dark)
+  g.add('plane',0,1.88,front+.196*side,1.19,.385,1,0xffffff,'shutterLock',0,side>0?0:PI)
   for(let j=-3;j<=3;j++)g.box(j*.67,1.13,front+.29*side,.39,.19,.03,gold)
  }
  for(let i=-1;i<=1;i+=2){

@@ -1,20 +1,20 @@
-import {onFullSize} from './preparation.js?v=2.19.1'
-import {galleryArt} from './gallery-art.js?v=2.19.1'
-import {roofArt} from './roof-art.js?v=2.19.1'
-import {roofAt} from './roofs.js?v=2.19.1'
-import {galleries,landingAt,upperLevel} from './gallery.js?v=2.19.1'
-import {control} from './control.js?v=2.19.1'
-import {viaducts} from './viaduct.js?v=2.19.1'
-import {spanAt} from './elevation.js?v=2.19.1'
-import {coast} from './harbour.js?v=2.19.1'
-import {quays} from './quays.js?v=2.19.1'
-import {district,screenPanel,hoist} from './district.js?v=2.19.1'
-import {halls,roomAt,deckAt} from './layout.js?v=2.19.1'
-import {marker} from './fabric.js?v=2.19.1'
-import {rover} from './models.js?v=2.19.1';
+import {onFullSize} from './preparation.js?v=2.20.0'
+import {galleryArt} from './gallery-art.js?v=2.20.0'
+import {roofArt} from './roof-art.js?v=2.20.0'
+import {roofAt} from './roofs.js?v=2.20.0'
+import {galleries,landingAt,upperLevel} from './gallery.js?v=2.20.0'
+import {control} from './control.js?v=2.20.0'
+import {viaducts} from './viaduct.js?v=2.20.0'
+import {spanAt} from './elevation.js?v=2.20.0'
+import {coast} from './harbour.js?v=2.20.0'
+import {quays} from './quays.js?v=2.20.0'
+import {district,screenPanel,hoist} from './district.js?v=2.20.0'
+import {halls,roomAt,deckAt} from './layout.js?v=2.20.0'
+import {marker} from './fabric.js?v=2.20.0'
+import {rover} from './models.js?v=2.20.0';
 import * as T from './vendor/three.module.js';
-import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.19.1';
-import {zones,rand} from './world.js?v=2.19.1';
+import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.20.0';
+import {zones,rand} from './world.js?v=2.20.0';
 
 const steel=0x434b4a,dark=0x1e292b,yellow=0xe69836,rust=0xc14e2a,light=0xffdb8f;
 // Faded marine paint. Reserve the stronger cyan and vermilion for combatants.
@@ -113,6 +113,7 @@ function depot(g,b){
   g.box(0,4,front+.14*s,w*.5,.16,.36,steel);
   // A striped locking bar distinguishes closed shutters from open passages.
   g.box(0,1.23,front+.16*s,w*.54,.31,.14,dark)
+  g.add('plane',0,1.91,front+.095*s,1.16,.38,1,0xffffff,'shutterLock',0,s>0?0:PI)
   for(let j=-3;j<=3;j++)g.box(j*w*.069,1.23,front+.24*s,w*.039,.19,.03,yellow)
   for(const k of [-1,1]){
    g.box((w/2-.13)*k,h/2,front,.3,h,.32,steel);
@@ -262,14 +263,16 @@ export function terrain(world,r,images,mats,software){
    }
    const stripe=ring.build({flat:new T.MeshBasicMaterial({color:0xeabb77})})
    group.add(stripe)
-   const x=q.x+.8,z=q.z
+   // The breakthrough office point is one metre behind the door. Move
+   // its flag stand against the western pier, clear of the open threshold.
+   const x=q.x+(!indoor&&q.site==='office'?-4.4:.8),z=q.z
    posts.cyl(x,baseY+height/2,z,.086,height,.086,0x545d5f)
    posts.cyl(x,baseY+.26,z,.43,.52,.43,steel)
    posts.cyl(x,baseY+height+.08,z,.15,.21,.15,light,'light')
    const mesh=marker(i*.82)
    const size=indoor?.68:1
    mesh.scale.setScalar(size)
-   mesh.position.set(q.x+.8+1.275*size,baseY+height-.83,q.z)
+   mesh.position.set(x+1.275*size,baseY+height-.83,z)
    mesh.userData.line=stripe.children[0].material
    group.add(mesh);return mesh
   })

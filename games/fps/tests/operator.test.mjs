@@ -1,11 +1,14 @@
-import {Triangle,Vector3} from '../dist/vendor/three.module.js'
+import {carryFor} from '../dist/carry.js?v=2.20.0'
+import {galleryItems} from '../dist/loadout.js?v=2.20.0'
+import {bind,characterPose} from '../dist/motion.js?v=2.20.0'
+import {Triangle,Vector3,Box3} from '../dist/vendor/three.module.js'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {unpack} from '../dist/collection.js?v=2.19.1'
+import {unpack} from '../dist/collection.js?v=2.20.0'
 
 const models={}
-for(const pack of ['recon','arms']){
+for(const pack of ['recon','arms','kit']){
  const data=gunzipSync(readFileSync(new URL('../dist/art/'+pack+'.bin',import.meta.url)))
  Object.assign(models,unpack(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength)))
 }
@@ -57,26 +60,43 @@ for(const level of [1,2]){
    mesh(view,'digit'+i,'weave')
    mesh(view,'grip'+i,'weave')
   }
-  if(posture===0)mesh(view,'thumbL','weave')
+  mesh(view,'thumbL','weave')
+  if(posture===1)mesh(view,'thumbR','weave')
  }
 }
 // The wrist and prop share the arm pose at rest. Check the palm and
 // each digit against the actual fore-end surface, not a projected outline.
-const grip=mesh('recon2','arms','AK_Wood_Handguard')
-const glove=mesh('recon2','hand-1','weave')
-const face=new Triangle(),pt=new Vector3(),closest=new Vector3()
-const chunks=glove.userData.chunks
-assert(chunks.length>=6*8)
-for(let chunk=0;chunk<6;chunk++){
- const offset=chunks[8*chunk+4],count=chunks[8*chunk+5]
- let gap=Infinity
- for(let j=0;j<grip.index.count;j+=3){
-  face.setFromAttributeAndIndices(grip.attributes.position,grip.index.getX(j),grip.index.getX(j+1),grip.index.getX(j+2))
-  for(let k=offset;k<offset+count;k++){
-   pt.fromBufferAttribute(glove.attributes.position,k)
-   gap=Math.min(gap,pt.distanceTo(face.closestPointToPoint(pt,closest)))
+for(const id of galleryItems){
+ const rig=carryFor(id)
+ const pose=characterPose({hold:rig,x:0,y:0,z:0,i:3,walk:0},0,0,0,0,0)
+ const m=pose.arms.clone().multiply(rig.mount)
+ for(const side of [-1,1]){
+  const key='hand'+side,glove=mesh('recon2',key,'weave').clone().applyMatrix4(pose[key])
+  const chunks=glove.userData.chunks
+  assert(chunks.length>=6*8)
+  const gaps=Array(6).fill(Infinity)
+  const face=new Triangle(),point=new Vector3(),closest=new Vector3(),box=new Box3()
+  const anchor=bind[key].clone().applyMatrix4(pose[key])
+  for(const piece of models['gear'+id+'_1']){
+   if(!['body','pack','slide','trigger'].includes(piece.part))continue
+   if(!id&&side===-1&&piece.material!=='AK_Wood_Handguard')continue
+   const grip=piece.g.clone().applyMatrix4(m)
+   for(let j=0;j<grip.index.count;j+=3){
+    face.setFromAttributeAndIndices(grip.attributes.position,grip.index.getX(j),grip.index.getX(j+1),grip.index.getX(j+2))
+    box.setFromPoints([face.a,face.b,face.c])
+    if(box.distanceToPoint(anchor)>.184||face.getArea()<1e-12)continue
+    for(let chunk=0;chunk<6;chunk++){
+     if(gaps[chunk]<.001)continue
+     const offset=chunks[8*chunk+4],count=chunks[8*chunk+5]
+     for(let k=offset;k<offset+count;k++){
+      point.fromBufferAttribute(glove.attributes.position,k)
+      if(box.distanceToPoint(point)>gaps[chunk])continue
+      gaps[chunk]=Math.min(gaps[chunk],point.distanceTo(face.closestPointToPoint(point,closest)))
+     }
+    }
+   }
   }
+  gaps.forEach((gap,i)=>assert(gap<.005,[id,key,i,gap].join(' ')))
  }
- assert(gap<.005,'Fore-end contact '+chunk+' gap '+gap)
 }
-console.log('Operator fore-end contact, sleeve charts, hand joints, boot contact and vertex budgets passed.')
+console.log('Both glove surfaces on all 17 weapons, sleeve charts, digit joints, boot contact and vertex budgets passed.')
