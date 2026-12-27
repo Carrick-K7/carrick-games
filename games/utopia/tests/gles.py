@@ -7,7 +7,12 @@ from pathlib import Path
 
 os.environ.setdefault("EGL_PLATFORM","surfaceless")
 EGL=c.CDLL("libEGL.so.1")
-GL=c.CDLL("libGLESv2.so.2")
+try:
+    GL=c.CDLL("libGLESv2.so.2")
+except OSError:
+    # Some Mesa/GLVND installations expose the same entry points via libGL.
+    # EGL still creates an ES 3 context and we compile the same ES 3.00 sources.
+    GL=c.CDLL("libGL.so.1")
 P,I,S,U=c.c_void_p,c.c_int,c.c_char_p,c.c_uint
 def fn(lib,name,result,*args):
     f=getattr(lib,name)
@@ -29,7 +34,7 @@ ctx=fn(EGL,"eglCreateContext",P,P,P,P,P)(dpy,cfg,None,ints(0x3098,3,0x3038))
 assert ctx and fn(EGL,"eglMakeCurrent",I,P,P,P,P)(dpy,None,None,ctx)
 print(fn(GL,"glGetString",S,U)(0x1F02).decode())
 sources=json.loads(subprocess.check_output(
-    ["node","--input-type=module","-e","import * as sh from './src/shaders.ts';import * as rooms from './src/sectionShaders.ts';console.log(JSON.stringify({...sh,...rooms}))"],
+    ["node","--experimental-transform-types","--input-type=module","-e","import * as sh from './src/shaders.ts';import * as rooms from './src/sectionShaders.ts';console.log(JSON.stringify({...sh,...rooms}))"],
     cwd=Path(__file__).resolve().parents[1]))
 precision="""#version 300 es
 precision highp float;

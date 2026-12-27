@@ -8,7 +8,9 @@ attribute vec3 tint;
 attribute vec4 fx;
 varying vec3 P,N,C,Q;
 varying vec2 U;
-varying vec4 F;
+// The material ID and its parameters belong to the whole instance. Even
+// constant interpolated values can lose a bit and miss an exact style test.
+flat varying vec4 F;
 void main(){
   mat3 A=mat3(instanceMatrix);
   vec3 scales=vec3(dot(A[0],A[0]),dot(A[1],A[1]),dot(A[2],A[2]));
@@ -30,7 +32,7 @@ uniform float pixelSize,day,lamps;
 uniform vec2 span;
 varying vec3 P,N,C,Q;
 varying vec2 U;
-varying vec4 F;
+flat varying vec4 F;
 float rand21(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
 float shadeAt(vec3 n){
  vec3 uv=(lightPV*vec4(P+n*.006,1.)).xyz*.5+.5;

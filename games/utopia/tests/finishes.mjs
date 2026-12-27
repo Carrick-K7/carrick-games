@@ -9,6 +9,8 @@ import { officeFront } from '../src/office.ts'
 import { blanket } from '../src/quilt.ts'
 import { pedestrian } from '../src/residents.ts'
 import { furnish } from '../src/sectionRooms.ts'
+import { roomFrag, roomVert } from '../src/sectionShaders.ts'
+import { frag, vert } from '../src/shaders.ts'
 import { Simulation } from '../src/simulation.ts'
 import { shopfront } from '../src/storefront.ts'
 import { WindowLights } from '../src/windowLights.ts'
@@ -16,6 +18,15 @@ import { WindowLights } from '../src/windowLights.ts'
 const material = new ShaderMaterial()
 const kit = new Kit(material, false, true)
 const world = new Simulation(sample(), 1230)
+
+// Material codes use exact equality in both fragment shaders. Interpolation
+// makes even a constant instance code vary across large cutaway triangles.
+for (const [vertex, fragment, name] of [[vert, frag, 'V'], [roomVert, roomFrag, 'F']]) {
+  const flat = new RegExp(`\\bflat\\s+varying\\s+vec4\\s+${name}\\s*;`)
+  assert.match(vertex, flat)
+  assert.match(fragment, flat)
+  assert.match(vertex, new RegExp(`\\b${name}\\s*=\\s*fx\\s*;`))
+}
 
 // Inspect the GPU attributes after Kit has grouped and sorted each tile.
 // The edge treatment requires a box with separate 0..1 UVs on each face.
