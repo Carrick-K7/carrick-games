@@ -348,7 +348,11 @@ export function roomFront(
     }
     if (!section || section.rear) sign(k, 0, 2.27, -5.62, 4.41, 0.629, pine, 20)
   } else {
-    if(l.kind==='shop' && !design(l)){ cafeArt(k,!section||section.rear,!!section);k.near=false;return }
+    if (l.kind === 'shop' && !design(l)) {
+      cafeArt(k, !section || section.rear, !!section, l.id)
+      k.near = false
+      return
+    }
     k.base.elements[13] -= 0.107
     counter(k, design(l), !!section && !section.rear)
     k.base.elements[13] += 0.107

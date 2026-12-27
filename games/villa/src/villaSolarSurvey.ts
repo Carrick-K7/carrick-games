@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createIndoorContacts, createNeutralIndoorContacts, VILLA_FLOOR_CONTACT_GLSL } from './villaInteriorContacts.js';
+import { createIndoorContacts, createNeutralIndoorContacts, VILLA_RUG_CONTACT_GLSL, VILLA_FLOOR_CONTACT_GLSL } from './villaInteriorContacts.js';
 import { VILLA_CONTACT_BYTES_LENGTH, VILLA_CONTACT_PATH } from './villaInteriorContactData.js';
 import { createVillaInteriorDaylight, VILLA_INTERIOR_DAYLIGHT_GLSL, VILLA_INTERIOR_DAYLIGHT_VERTEX_GLSL } from './villaInteriorDaylight.js';
 import { VILLA_SUN_BYTES_LENGTH, VILLA_SUN_PATH } from './villaSunSurveyData.js';
@@ -104,8 +104,12 @@ export function addSurveyedSun(
     seen.add(mat);
     const original = mat.onBeforeCompile, prev = original.bind(mat), key = mat.customProgramCacheKey();
     const pathReceiver = !!pathLampLevel && receivesVillaPathLight(mat);
+    const rugs = mat.name === 'interior/sewn-textiles';
+    const chalk = mat.name === 'inside/chalk-soffit';
     mat.onBeforeCompile = (shader, renderer) => {
       prev(shader, renderer);
+      if (rugs) shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>',
+        '#include <color_fragment>\n' + VILLA_RUG_CONTACT_GLSL);
       if(pathReceiver) { shader.uniforms.villaPathLevel = pathLampLevel!; shader.uniforms.villaPathField = pathMap; }
       if (houseBounce) Object.assign(shader.uniforms, houseBounce);
       shader.uniforms.villaLocalLightCount = villaLocalLampCount(shader.uniforms.pointLights);
@@ -123,7 +127,13 @@ export function addSurveyedSun(
         #ifdef USE_SHADOWMAP
           vEstateRoomFacing=villaRoomFacing(vEstateSun,transformNormalByInverseViewMatrix(transformedNormal,viewMatrix));
         #endif`);
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + fn + VILLA_FLOOR_CONTACT_GLSL + VILLA_INTERIOR_DAYLIGHT_GLSL + (houseBounce ? VILLA_HOUSE_BOUNCE_GLSL : '') + (pathReceiver ? VILLA_PATH_FIELD_GLSL : '')).replace('#include <lights_fragment_begin>', lights).replace('#include <lights_fragment_end>', `#if defined(RE_IndirectDiffuse)
+      // On uninterrupted chalk the lowest two 5-bit return levels read as
+      // stains. Ease only their contrast; sealed rooms, sun and lamps retain
+      // their own responses. Keep the original single room-field fetch.
+      const finishLight = chalk ? lights + `
+        roomLight.g = mix(.11 * roomLight.g / (.018 + roomLight.g), roomLight.g, smoothstep(.085,.225,roomLight.g));
+      ` : lights;
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + fn + VILLA_FLOOR_CONTACT_GLSL + VILLA_INTERIOR_DAYLIGHT_GLSL + (houseBounce ? VILLA_HOUSE_BOUNCE_GLSL : '') + (pathReceiver ? VILLA_PATH_FIELD_GLSL : '')).replace('#include <lights_fragment_begin>', finishLight).replace('#include <lights_fragment_end>', `#if defined(RE_IndirectDiffuse)
       if(roomLight.b>.5){float roomNY=dot(geometryNormal,viewMatrix[1].xyz);
         #ifdef USE_SHADOWMAP
         vec3 roomTransfer=villaRoomIrradiance(roomLight,roomNY,vEstateRoomFacing);
@@ -140,7 +150,7 @@ export function addSurveyedSun(
       #include <lights_fragment_end>`);
     };
     allowVillaWallLighting(mat, original);
-    mat.customProgramCacheKey = () => key + '|estate-sun-and-room-field-v4|local-lamp-loop-v1' + (softwareSurvey?'|unshadowed-visible-v1':'') + (pathReceiver?'|path-irradiance-v1':'') + (houseBounce?'|house-bounce-v1':'');
+    mat.customProgramCacheKey = () => key + '|estate-sun-and-room-field-v4|local-lamp-loop-v1' + (softwareSurvey?'|unshadowed-visible-v1':'') + (pathReceiver?'|path-irradiance-v1':'') + (houseBounce?'|house-bounce-v1':'') + (rugs?'|wool-contact-v1':'') + (chalk?'|chalk-v1':'');
     mat.needsUpdate = true;
   };
   root.traverse(object => {

@@ -1,5 +1,31 @@
 import * as THREE from 'three';
 import { VILLA_INDOOR_CONTACT_GRID as g } from './villaInteriorContactGrid.js';
+import { VILLA_BEDROOM_LAYOUT } from './villaBedroomLayout.js';
+import { VILLA_LIVING_SOFA as sofa } from './villaLivingLayout.js';
+
+// The 8 cm room survey resolves the frame, but misses the edge of a 6 cm
+// turned foot. Recover the short contact on the wool at the floor plane.
+const bedCentre = ({bed}: typeof VILLA_BEDROOM_LAYOUT[keyof typeof VILLA_BEDROOM_LAYOUT]) =>
+  `vec3(${bed.x},${bed.z},${(bed.width / 2).toFixed(3)})`;
+const cushionPitch = (sofa.width - .50) / sofa.cushions;
+export const VILLA_RUG_CONTACT_GLSL = `
+  if (vEstateSun.y > 3.6 && vEstateSun.y < 3.66 && vEstateSun.x < -15.) {
+    vec3 bed = vEstateSun.z > -5. ? ${bedCentre(VILLA_BEDROOM_LAYOUT.master)} : ${bedCentre(VILLA_BEDROOM_LAYOUT.guest)};
+    vec2 p = abs(vEstateSun.xz - bed.xy);
+    float foot = length(p - vec2(bed.z - .13, 1.67));
+    float rail = length(max(p - vec2(bed.z - .10, 1.69), vec2(0.)));
+    diffuseColor.rgb *= mix(.31, 1., smoothstep(.045, .208, foot))
+                      * mix(.74, 1., smoothstep(.02, .46, rail));
+  } else if (vEstateSun.y > .0 && vEstateSun.y < .06) {
+    vec2 p = vEstateSun.xz - vec2(${sofa.x.toFixed(3)}, ${sofa.z.toFixed(3)});
+    vec2 chaise = p + vec2(${((sofa.cushions - 1) * cushionPitch / 2).toFixed(4)}, 1.04);
+    float foot = min(length(abs(p) - vec2(${(sofa.width / 2 - .16).toFixed(3)}, .51)),
+                     length(vec2(abs(chaise.x) - .29, chaise.y + .51)));
+    float frame = min(length(max(abs(p) - vec2(${(sofa.width / 2 - .13).toFixed(3)}, .47), vec2(0.))),
+                      length(max(abs(chaise) - vec2(${(cushionPitch / 2 - .08).toFixed(4)}, .49), vec2(0.))));
+    diffuseColor.rgb *= mix(.32, 1., smoothstep(.035, .19, foot))
+                      * mix(.71, 1., smoothstep(.04, .48, frame));
+  }`;
 
 export function createNeutralIndoorContacts(): THREE.DataTexture {
   const map = new THREE.DataTexture(Uint8Array.of(255, 255), 1, 1, THREE.RGFormat);

@@ -40,8 +40,13 @@ class LaidCourse {
     const clipped=clip(poly,r);if(clipped.length<3)return;
     const span=clipped.reduce((a,p,i)=>a+p[0]*clipped[(i+1)%clipped.length]![1]-p[1]*clipped[(i+1)%clipped.length]![0],0);if(Math.abs(span)<.000004)return;
     const wood=this.trade==='parquet'||this.trade==='plank'||this.trade==='washed';
-    const grade=sample01(seed,77), grain=sample01(seed,759),key=sample01(seed,101),val=wood?.82+.18*grade:.92+.08*grade,
-      tint=this.trade==='washed'?[.86,.83,.79]:wood?[.96,.945,.922]:[1,1,1];
+    const grade=sample01(seed,77), grain=sample01(seed,759),key=sample01(seed,101);
+    // Adjacent chevrons are cut from opposite sides of the flitch. Keep the
+    // difference subtle, and give the pale limed boards their own finish.
+    const val=wood?.79+.19*grade:.94+.06*grade;
+    const tint=this.trade==='washed'?[1,1.035,1.095]:
+      this.trade==='parquet'?(dir[1]>0?[.96,.92,.86]:[.88,.825,.76]):
+      wood?[.96,.945,.922]:[1,1,1];
     const put=(p:Pt,h:number,edge=1)=>{const [x,z]=p;
       this.pos.push(x,h,z);this.uv.push((x*dir[0]+z*dir[1])/(wood?TIMBER_METRES[0]:1)+grain,(z*dir[0]-x*dir[1])/(wood?TIMBER_METRES[1]:1)+key);
       this.color.push(val*tint[0]!*edge,val*tint[1]!*edge,val*tint[2]!*edge);};
