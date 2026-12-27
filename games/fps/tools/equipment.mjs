@@ -70,6 +70,10 @@ export function hands(stance,l=2){
   for(let j=-1;j<=1;j++)g.box(5.6*j,12,-46,2.95,10,1.2,0,[0,0,.64])
   if(hi){
    for(const h of [2,22])seam(Array.from({length:29},(_,i)=>[49*sp(cos(TAU*i/28),.86),h,43.3*sp(sin(TAU*i/28),.86)]),.65)
+   // Folded tab on the outer wrist, with bound edges.
+   fabric(.98);g.box(-27,12,-36,23,21,6,2,[0,.61,0])
+   seam([[-39,5,-32],[-31,5,-38],[-19,5,-44]],.69)
+   seam([[-39,19,-32],[-31,19,-38],[-19,19,-44]],.69)
    solid(0x594f3d)
    g.box(21,12,-39,8,18,5,2,[0,-.3,0])
    solid(0x262720)
@@ -90,6 +94,13 @@ export function hands(stance,l=2){
    solid();pad(62,h,-20,9,9,17)
    seam([[54,h+9,-31],[63,h+9,-19],[64,h+9,-6]])
   }
+ }
+ if(hi){
+  g.joint('sleeveR')
+  // Segmented, low-gloss knuckle reinforcement and a bound outer seam.
+  solid(0x393930)
+  for(let i=0;i<4;i++)g.pod(67-i,-70-17*i,0,8,8,19,10,5,.68)
+  seam([[61,-68,14],[66,-86,17],[65,-102,16],[61,-120,17]],.92)
  }
  if(small){
   g.joint('sleeveR')
@@ -160,6 +171,9 @@ export function hands(stance,l=2){
   fabric(.57)
   g.tube([[-74,-61,43],[-56,-52,48],[-40,-47,44],[-21,-53,35]],[19,18,16,8],hi?12:7)
   if(hi){
+   solid(0x393930)
+   for(let i=0;i<4;i++)g.pod(-88,-59,-39+i*22,10,15,10,10,5,.72)
+   seam([[-86,-71,-43],[-95,-74,-18],[-95,-74,14],[-86,-74,32]],1.02)
    seam([[-83,-45,54],[-68,-39,61],[-48,-34,53],[-33,-37,48],[-22,-47,42]])
    seam([[-81,-52,60],[-67,-51,66],[-48,-49,64],[-31,-52,54],[-21,-60,42]])
   }
@@ -170,43 +184,59 @@ export function hands(stance,l=2){
 // A fictional enamelled game prop. One silhouette for both camera layers.
 export function tossedProp(l){
  const hi=l===2,n=hi?32:12,g=new Sculpt('tideBall'+l,l)
- const band=(y,r,h,color)=>{
-  g.use('painted',color)
-  g.loft([[y-h,0,0,r,r],[y+h,0,0,r,r]],n)
- }
- g.use('metal',[1.42,1.62,1.09],null,.011)
- g.loft([[-52,0,0,13,13],[-47,0,0,26,26],[-36,0,0,36,36],[-20,0,0,41,41],[5,0,0,42,42],[22,0,0,39,39],[36,0,0,30,30],[43,0,0,17,17]],n)
- band(-2,42.6,2,0x363f2f)
- band(16,40.84,3.35,0xc39842)
- band(-31,38.46,1.2,0x77745a)
- band(43,19,4.6,0x43473d);band(49,15,2,0x787758)
- // An enamel cap, folded tab and a separate animated pull ring.
- g.use('painted',0x565945)
- g.box(0,55,0,32,14,24,3)
- g.use('painted',0x90917b)
- g.box(8,64,0,48,5,16,1)
- g.tube([[29,64,0],[39,49,0],[47,28,0],[46,-12,0]],3.8,hi?10:6)
- g.use('painted',0x323b33)
- g.pin([3,56,-14],[3,56,14],5,hi?16:8)
- g.use('painted',0xc59b53)
- g.pin([3,56,-15],[3,56,15],2.4,hi?12:7)
- for(let row=0;row<3;row++){
-  const y=-26+row*18,r=[39.7,42.5,42][row],count=hi?16:10
-  for(let j=0;j<count;j++){
-   const a=TAU*j/count
-   g.use('painted',(j+row)%3?0x535d42:0x62694d)
-   g.box(r*sin(a),y,r*cos(a),r*TAU/count-2,15,4,hi?1.25:0,[0,a,0])
-  }
- }
+ const project=([x,y,z])=>[(x+.51*z)*.01,(y-.23*x)*.013]
+ const enamel=c=>g.use('shellac',c,project)
+ const steel=c=>g.use('edge',c,project)
+ const painted=c=>g.use('painted',c,project)
+ // A continuous cast shell. The stepped seams follow its radius rather
+ // than floating separate flat blocks above the silhouette.
+ const curve=(rows,light)=>g.loft(rows.map(([y,r])=>[y,0,0,r,r]),n,1,light)
+ enamel(0x899064)
+ curve([[-52,13],[-51,20],[-46,29],[-40,34],[-31,39],[-17,42],[-5,43],[-1,42.5],
+  [2,42.5],[7,43],[20,40.3],[28,37],[35,31.5],[41,23],[43,17]],
+  (a,k)=>[1,0,.97+.045*cos(a*5+k*.49)+.034*sin(a*11-k)])
+ painted(0x393e2d);curve([[-3,42.7],[-2,43],[2,43],[3,42.7]])
+ enamel(0x707657);curve([[-2.6,42.7],[-1.7,44],[.8,44],[1.8,42.8]])
+ painted(0xbca15c);curve([[16,41.3],[17,41.2],[21,40.5],[22,39.6]])
+ painted(0x484e3b);curve([[40,22],[42,20],[44,20],[46,18]])
+ steel(0x717363);curve([[45,17],[47,18],[50,17],[51,13]])
  if(hi){
-  for(const s of [-1,1])for(let j=-1;j<=1;j++){
-   g.use('painted',0xdcc688);g.box(j*5,-8,45*s,2.35,8,1.4,.4,[0,0,-.48])
+  // Fine longitudinal press lines and a worn three-slash stock mark.
+  for(let i=0;i<12;i++){
+   const a=TAU*i/12
+   const row=(r,h)=>[r*cos(a),h,r*sin(a)]
+   enamel(0x747954);g.tube([row(32,-42),row(39,-30),row(42.2,-16),row(42.9,-5)],.84,5)
+  }
+  for(const s of [-1,1]){
+   for(let j=-1;j<=1;j++){
+    painted(0xd0c797)
+    g.box(j*5,-13,42.65*s-.34*s*abs(j),2.5,11,1.5,.32,[s*.057,j*.11*s,-.41])
+   }
+   painted(0xb3ac83)
+   for(let j=0;j<3;j++)g.box(2*j,-22-j*3,(41.8-j*1.2)*s,15-j*3,1.3,1.5,0,[s*.28,0,0])
   }
  }
+ // Folded strip and independent ring retain the authored pull animation.
+ enamel(0x74765b);g.box(0,55,0,32,14,24,3)
+ steel(0xa09c89)
+ g.panel(2,0,17,[[-17,62],[-15,67],[31,67],[43,50],[50,28],[49,-10],
+  [45,-15],[44,26],[37,48],[28,61]],1.25)
+ if(hi){
+  steel(0x54564e)
+  for(const s of [-1,1])g.tube([[-9,64,s*8],[29,64,s*8],[40,49,s*8],[47,28,s*8],[47,-8,s*8]],1.27,6)
+  for(const z of [-4,4])g.pin([-8,67,z],[21,67,z],1,6)
+ }
+ painted(0x33362f)
+ g.pin([3,56,-14],[3,56,14],5,hi?16:8)
+ steel(0xb6a375);g.pin([3,56,-15],[3,56,15],2.6,hi?12:7)
  g.joint('ring')
- g.use('painted',0xd3c49e)
+ steel(0xd6d1b9)
  const steps=hi?32:14
- g.tube(Array.from({length:steps+1},(_,i)=>[-33+16*cos(TAU*i/steps),56+16*sin(TAU*i/steps),12]),2.1,hi?8:5)
+ g.tube(Array.from({length:steps+1},(_,i)=>[-33+16*cos(TAU*i/steps),56+16*sin(TAU*i/steps),12]),2.35,hi?9:5)
  g.pin([-17,56,12],[0,56,12],1.8,6)
+ if(hi){
+  steel(0xa49c88)
+  g.tube(Array.from({length:13},(_,i)=>[-33+15.7*cos(TAU*i/45),56+15.7*sin(TAU*i/45),14.3]),1.3,6)
+ }
  return finish(g)
 }

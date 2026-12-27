@@ -1,6 +1,6 @@
-import {collect} from './collection.js?v=2.20.0'
-import {installed,sightCode} from './attachments.js?v=2.20.0'
-import {rigs} from './rigs.js?v=2.20.0'
+import {collect} from './collection.js?v=2.21.0'
+import {installed,sightCode} from './attachments.js?v=2.21.0'
+import {rigs} from './rigs.js?v=2.21.0'
 import * as T from './vendor/three.core.js'
 // Shared sockets for the display model, reload clones and both field LODs.
 const axes={vmx:49,micro:42,holo:47,prism:48,reflex:30,variable:52,precision:49,enclosed:32,compact:45}
@@ -9,7 +9,7 @@ const undersides={
  0:[-11,-305],1:[2,-314],2:[-19,-507],3:[-79,11],
  5:[13,-561],6:[3,-578],7:[7,-583],8:[13,-303],9:[-74,5],13:[-6,-314],
  14:[-1,-275],15:[-23,-207],16:[18,-229],17:[-74,-163],
- 18:[-10,-418],19:[-12,-243],20:[-19,-412]
+ 18:[-6,-418],19:[-12,-243],20:[-19,-412]
 }
 const sides={
  0:[-34,24,-318],1:[-34,28,-310],2:[-52,15,-426],3:[0,3,-192],
@@ -34,7 +34,7 @@ const stocks={
  0:[-41,307,.85],1:[-76,342,.96],2:[-17,327,1.1],5:[-65,351,.91],
  6:[-52,315,1],7:[7,242,.91],8:[-58,303,.8],13:[-15,243,1.08],
  14:[-5,325,1],15:[-74,387,1.14],16:[8,294,.85],17:[-14,317,1.18],
- 18:[-40,343,1.09],19:[-14,340,1.01],20:[6,312,1.13]
+ 18:[-40,343,1.09],19:[-14,340,1.01],20:[6,310,1.13]
 }
 const cheeks={0:[3,230],1:[-23,253],2:[33,244],5:[-6,267],6:[-9,229],7:[43,161],
  8:[-25,218],13:[30,161],14:[47,237],15:[35,297],16:[52,211],17:[52,238],
@@ -135,12 +135,12 @@ export function fitModel(gun,m,mask){
     at(part,0,y,z,0,s,s,s)
    }
    if(key==='pod'){
-    if(native&&id===18)part.position.y=.006
+    if(native)part.position.y=id===18?.006:id===20?.01:0
     d.legs=native?[p.footL,p.footR]:[part.userData.parts.L,part.userData.parts.R]
     setLegs(d,d.studio?1:0)
    }
    if(key==='grip'||key==='vertical'){
-    d.grip=z*.001;d.upright=key==='vertical'
+    d.grip=part.position;d.upright=key==='vertical'
    }
   }else if(bit===8){
    const [x,y,z]=sides[id]

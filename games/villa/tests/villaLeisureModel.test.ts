@@ -108,6 +108,10 @@ it.each(['stream', 'pond'] as const)('%s float hits real water on five bearings,
     const initial = handle.quaternion.clone();
     press(); step(.3);
     expect(handle.quaternion.angleTo(initial)).toBeGreaterThan(.4);
+    const fingersAtKnob=get('crank-grip');
+    expect(fingersAtKnob.visible).toBe(true);
+    const knob=handle.localToWorld(vec(.030,.034,.016));
+    expect(fingersAtKnob.getWorldPosition(vec()).distanceTo(knob)).toBeLessThan(.0001);
     expect(fish.visible).toBe(true);
     press(); press(); step(.82);
     expect(state.phase).toBe('caught');
@@ -115,6 +119,8 @@ it.each(['stream', 'pond'] as const)('%s float hits real water on five bearings,
     framed(fish);
     const eye = camera(16 / 9).position;
     expect(centre(fish).distanceTo(eye)).toBeLessThan(1.35);
+    step(.53);
+    expect(fingersAtKnob.visible).toBe(false);
     press('secondary');
     step(.61);
     expect(bounds(fish).min.y).toBeLessThan(.24);

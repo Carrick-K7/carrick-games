@@ -180,7 +180,10 @@ export class Section {
     this.scale += (this.zoom - this.scale) * ease
     const q = mod(Math.round((this.yaw - standard) / quarter), 4)
     const light = room(l) ? w.rooms.light(l, j, w.minutes) : true
-    const family = dwelling(l) && w.people.some((p) => p.home === l && p.age < 18 && p.id % unitCount(l) === j)
+    // Update the portrait and place settings when the household changes.
+    const family = dwelling(l) && w.people.filter(p => p.home === l && p.id % unitCount(l) === j)
+      .map(p => [p.id, p.age < 18, p.age < 12, p.hobby, p.visit?.l === l && p.visit.phase === '在家用餐'].join(':'))
+      .join(',')
     const key = [f, j, q, this.plan || this.low, light, family].join('/')
     if (key !== this.builtKey) {
       this.size = furnish(this.model, w, l, j, f, q, this.plan || this.low)

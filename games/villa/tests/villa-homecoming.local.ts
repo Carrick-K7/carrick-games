@@ -94,6 +94,11 @@ villaRegression('Homecoming · dismount, cuddle, return, tea, book, light memory
     await key('b');
     const book=page.locator('dialog.villa-essays');
     await expect(book).toBeVisible();
+    const thumbs=book.locator('img');
+    const carrying=await page.evaluate(()=>!!(window as any).sight.g.state.carriedTea.source);
+    await expect(thumbs).toHaveCount(carrying?1:2);
+    await expect.poll(()=>thumbs.evaluateAll(images=>images.every(image=>
+      (image as HTMLImageElement).naturalWidth>0 && getComputedStyle(image).pointerEvents==='none'))).toBe(true);
     await page.keyboard.press('ArrowRight');
     await expect(book.locator('span')).toContainText('02 /');
     await page.screenshot({path:info.outputPath('book.png')});

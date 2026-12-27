@@ -63,3 +63,19 @@ export function teaGrip(){
   hand.name='visitor/tea-grip';
   return hand;
 }
+
+export function porcelainGrip() {
+  const hand=teaGrip(),smooth=(v:number)=>THREE.MathUtils.smoothstep(v,0,1);
+  // Close the thumb from the near side and curl the fingertips from behind.
+  // Keep the sleeve and wrist at their original size, with the index below
+  // the cobalt lines and the other fingers folding under the foot.
+  const p=hand.geometry.getAttribute('position');
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i), z=p.getZ(i);
+    const flex=smooth(Math.abs(z)/.024)*(1-smooth((x-.045)/.035));
+    p.setZ(i,z+(z>0?-.01455:.00875)*flex);
+  }
+  hand.geometry.computeVertexNormals();
+  hand.position.set(-.015,-.024,0);
+  return hand;
+}

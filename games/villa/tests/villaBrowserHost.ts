@@ -30,10 +30,24 @@ export async function installVillaSwitchTarget(page: Page) {
  * Wait for the exact portal document before the caller checks focus and teardown. */
 export async function leaveVillaForPortal(page: Page, activate: () => Promise<void>) {
   const portal = new URL('/', page.url()).href;
-  await Promise.all([
-    page.waitForURL(portal, { waitUntil: 'domcontentloaded', timeout: 30_000 }),
+  const before = Date.now();
+  const [requestAt] = await Promise.all([
+    page.waitForRequest(r => r.isNavigationRequest() && r.url() === portal && r.frame() === page.mainFrame(),
+      { timeout: 30_000 }).then(() => Date.now()),
     activate(),
   ]);
+  // Activation has its own, stricter budget above. The new document can
+  // only commit after the old WebGL page has left. Require both the exact
+  // destination and DOM readiness, including on slow software renderers.
+  await page.waitForURL(portal, { waitUntil: 'domcontentloaded', timeout: VILLA_COLD_BOOT_MS });
+  const readyAt = Date.now();
+  const unload = await page.evaluate(() => {
+    const timing = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    return timing ? Math.round(timing.unloadEventEnd - timing.unloadEventStart) : null;
+  });
+  console.log('Villa portal switch (ms)', {
+    request: requestAt - before, document: readyAt - requestAt, unload,
+  });
 }
 
 export function leaveVillaByKeyboard(page: Page) {

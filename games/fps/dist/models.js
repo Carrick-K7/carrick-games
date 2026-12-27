@@ -1,40 +1,80 @@
-import {rigs} from './rigs.js?v=2.20.0'
-import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.20.0'
-import {fitModel,setLegs} from './mounts.js?v=2.20.0'
-import {support} from './attachments.js?v=2.20.0'
-import {inspectDuration} from './inspection.js?v=2.20.0'
-import {skin,poseSkin} from './blade-art.js?v=2.20.0'
-import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.20.0'
+import {rigs} from './rigs.js?v=2.21.0'
+import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.21.0'
+import {fitModel,setLegs} from './mounts.js?v=2.21.0'
+import {support} from './attachments.js?v=2.21.0'
+import {inspectDuration} from './inspection.js?v=2.21.0'
+import {skin,poseSkin} from './blade-art.js?v=2.21.0'
+import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.21.0'
 import * as T from './vendor/three.core.js';
-import {collect} from './collection.js?v=2.20.0';
-// Material Maker roughness, packed by tools/finish/bake.mjs. Share one
-// finish per palette without changing other blued parts, sights or arms.
+import {collect} from './collection.js?v=2.21.0';
+// Material Maker, packed by tools/finish/bake.mjs. A 32×32 roughness
+// channel lives beside this code so a cold load needs no extra requests.
 const oxideTile='ETJEZVZml7ureGZFM0REEjMzQ0RUVXWIiHdmVUVlVkRFVYaIiHiHd3eYiFdVVVVVeEVEVXaYuqqamXlWdYiZmXdmZVZ2mKqaqruaiJiZiHiJd1ZEVIeYmamqmpmpqqqqq3g2MkN1mJmZqaqqqruqyplnRkNUdoh4d3d3d4eId5eqilc0M1R3iKmqmniHiIipmJmJZ1VEVVV1mJqJiHh2iImIZ2ZWRFRVdpi6q7q7q5qIiIiZeDUyNENlh4iIiIiIeFZld2dFZIeIiKm7u8yribuaeGdGEzJkZneIiIiZmamZiWdmVjQyQ0Rld5iqqpqZiJmId2c1Q2V2mMrdzKuaiHeIiIiYaHaHiImZqpqZmXhmh5i6qpmZiZiZmaqrqnlmM1Rmh4mIiGd2Z3eHeHdXNEVldpeJiJmJmHh3d3d3d1Y0U3apqqqqmpmJiIiommhFiXd3d3eHmaqqmnhnh5iamIlnZnd3h5iaqYlnRVWXmpmaeGdVdajL3e68eUZUh6mqd3dmVnWoqru7mnhWZYeIeHZWRUREhqm6qolXRFRmdmZ3VkU0M2SYqqqJZ0VUZnZ3eHeHeHeXqru7mnhWVWaGiJipmolndoiZmXhWVERUdYhEZWZ2Z2aHmIlnRUM0M1RFVXaIqZp4h5iJd0ZDVGV2V0N1d5iJZ5a7q4lnRTNUVTQ='
-const satin=new WeakMap()
-function anodize(gun,m){
- let mat=satin.get(m.blued)
- if(!mat){
-  mat=m.blued.clone()
-  const src=atob(oxideTile),pixels=new Uint8Array(32*32*4)
-  for(let i=0;i<1024;i++){
-   const v=(src.charCodeAt(i>>1)>>(4*(i&1)))&15
-   pixels[i*4+1]=48+13*v
-  }
-  const map=new T.DataTexture(pixels,32,32)
-  map.wrapS=map.wrapT=T.RepeatWrapping
-  map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter
-  map.generateMipmaps=true;map.needsUpdate=true
-  mat.roughness=.54;mat.roughnessMap=map;mat.userData.satin=true
-  satin.set(m.blued,mat)
+const blueTile='7P/v3qx4ZnaHmMrdzZqZqtzdvKuJVkRVZYa6zKuIiLnNaTMjAAAAAABjqYlGQ4bbiHh3RwEAAAAAUnd3d2ZmdyCW3HsDAAAAADFEdaiqNwCGuptHIjJEVHaHmKm7m1dUuNx6JCJTZnaYqrrLzJtndlSnuqpoZnaYqlgSMabdrFdDhqm7imd3mJlHASCV3KxHAQAwuO6seUUTABBTZlY0IyIRMafLmolnNRIhdJmJVjQ0EhFTZnaoqnk1Mqb+74tWNDNTh4mYqaqZiIfa/s55RTNDdbqrqqqZurvc7f+9WDRDl6ppM0OnzLyamXhmVTQiUqerWAEgpu29iZlXNCMiEkNlh5ip3M27iXiIqXk1EiJUdoeIqNzMmohndoeIV0Qzh5l4Z4e6q3hnVTRTp8ysebnMu6qZmYhWRERUdqmKZ3br////vWhVNBJChcqrNgBzqrqqmnhmVlVVZbjt3ry7q4qYiHdmZWZld3fJ/v///8/NmoiYqap5RTQzRIapu9zdzZqImKm7ikUjIjNlqLvc3dy8iXe4/u9aAQAyVKft/967ind2ue3eajMiQ2Wo3M28d0VDdrq8q5qJV0VlmJmJd0MjIlO43c2Kd4epqnlWRDQQERExt/7femaX295qEwEAIXS5u+3/z3lWZmaHmJp4JTGW2+7u/855VlVEZajMmzY='
+const satinTile='EREhIzFlZjQidKnbvatoJEREREVEZWY1M3WYu7u7ilZmVlRFVGVnNVN2h7qrqopnVFVEM0Nld0VUZneYiZmJV1Z2ZkVUZXZndneHqauqmmdlh2dmZmZ3Z3aImaq6q5pnRGVmZmZVVVZld5iququKVjNDZXZWVUVEVGV3iJmJZzUzM2SHiIh3ZmZmZmZmZlY0NCNjl5mZeGZnZod3Z3ZWRDNEdZiqeXd3d2d2d2dmRTQiU4eZiWdmZmZmRVVVRTQiACBDZWZlZlZlZjUzMyMSEQIAEUNVVWZFRERENCMiIiISABBCRFRVRUQ0MzMzIxEhIhIhMjNDVFVVMzNDRFREI1VERERUZnZ3Z1VEVVVmVkV3VjQSIUNUZlZlZmZ2Z2Z2d2c1ARAyVHZmdpiYiXh3dol3RhIhU3aHmJmqmaqqmplnZkUTMURlh6mqqomImJmIZmZmVnWYmqm6q4lmVWZmZ1VVZYeYusyruqp5VVVVRFRFRFWGiLnLq7qaeGdmVVRVRTMzVFV2mJmqeXd3d2dmVnhWRFVVZneYmXh3h5iJiIiZV1VENDNUhoiIeHeHmZmZikYzIhIhQnZ4l4mHmKmaqmc1MyJDRGWXmYh4d2dmZXZ3VkQjIiJDZWZVZoeId3d3RTQzEhEyM0Q0U3aYmZlnVQAAEAEQQ0UjImSIuauJRgI='
+const grainTile='ZmZmd3d3h4h4Z3Z3ZnZmZt3NzMy7q6qqqpmpu7vM3d3//+7ezcy8q7q7y9zd7v/////evKqqmomYmZmqu9zu/u7u3cy7q6qZmZmZqbrL7e67u6uZiIh3d3eIiJmZqaq7MzMzRFREREREVGV2ZlVFNENVdneIiHdmVVVlZlZFRDN2iJmpmpmJiHdmZmZmZmZm7u7e3byqiWdmdoeYutzt7u7////urIlnRUREVHWYyty7y8y8q5l4ZlVFVFVld5iqmol4ZlZVZWZ2iJiqururqkVEVWaHqbvc3c28mohnVlVVVWV2h5mquru7u6qJeGdWZnZ3d4eImJmpuru7u5qIdyFTdoiYqaqaiVdFMyISERF3d3d3h4h3d3dnZnZnZmZ3mZmId2dmdoeIiKm6u7urqsy8u6uaiYiId4eYqaqqu8yZmaqqqqqqqqqZiYiIiIiIqrq7u7vM3d3Nq5l4d3eImd3d7e7u3s27qomId4epu8xmd4iIeHd3ZmZmVlVVZlZVZnd3ZlZFRERDRERVVWZmZru7q5qJZ0U0M0NEVGWHqbuHmJmqqqqZiHdmVUQzQ1R2iHd3h4iZmYmIiHdWVVVmh2dVVVVldoeZusu8u6qZiHczRFRVVVVVVVVVVVVVRUQ0VVVmZneImJmZmYiIeHdnVZmqusvM3e3u7u7dzLyqmpk='
+const mouldTile='ISMCYcuqvFci6je4296KFREhEnHNyq1mdbsUuMzNihUUcpfL7p1Wld6JiUOXJRFUNXOo/e98NITdqt1XqhQhZMp3mJqrNxJBd2aXuN5qMkPsaYd4iRQgdGhFVKX/rkREp5pWp0kiMndmVDRzmnkzRIXLN6YqECJUdVZFZFY0Q0N2y4mIFiBUVEUjU3dWEmV2NunNORFzqItmJGOJWDOXy3jazRkSUri9mVdkiFVVd6rq7d1JZnbo//+vh5lVRSFluuz/e4ip6+7/vqmJd0V1iFjF/9vv7s1W/atoZ+pbx6xpxu/r3t2bIvusV0XGSras+u+tmGi2fiF2RkOYZwOliunOm2Z3t55UZyQhd2gDdHhWhZlnVnW5vUVViBOFmWl3I3KYeXdlub40dbtGl8yrWFelzdy9RzOorGZlaGZV6ZyK2b3tz2kzl8xXEmRWI9e93N54iIqIulbJaCVSViNzqf7vV3d3mNtIt6tIQ0VEMrj7z0Q2Upi7Req8WXVXRCKF6I1UV0KnzlXsi0WHeDUzdZpZVJhFpb52iIhFdldWZadKZFfXfsWeVlOINENlujXoRZaJ6Z7YnkVTRyIyZMwkpyCWy+6r3MxZRFQkk6t7cX0hZsrdm5qpajR0RrW9SXF8Yxaky4wVce6MVDRTZxMAIXQWcqmKJZLufGQkEVM1ASE='
+// Base and step in the green channel, then the linear roughness factor.
+// Cache finishes per source material. Never change the shared palette,
+// the imported prop atlases, uniform, attachments or a replacement optic.
+const finishes={
+ oxide:[oxideTile,48,13,.54],blue:[blueTile,66,12,.55],
+ satin:[satinTile,73,11,.52],grain:[grainTile,103,10,.61],mould:[mouldTile,126,8,.70],
+ bevel:[satinTile,97,10,.34],handle:[blueTile,175,5,.36]
+}
+const finishCache=new WeakMap()
+function finished(source,role){
+ let set=finishCache.get(source)
+ if(!set){set={};finishCache.set(source,set)}
+ if(set[role])return set[role]
+ const [tile,lo,step,roughness]=finishes[role]
+ const src=atob(tile),pixels=new Uint8Array(32*32*4)
+ for(let i=0;i<1024;i++){
+  const v=(src.charCodeAt(i>>1)>>(4*(i&1)))&15
+  pixels[i*4+1]=lo+step*v
  }
- for(const piece of gun.userData.parts.body.children)if(piece.material===m.blued)piece.material=mat
+ const map=new T.DataTexture(pixels,32,32)
+ map.wrapS=map.wrapT=T.RepeatWrapping
+ map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter
+ map.generateMipmaps=true;map.needsUpdate=true
+ const mat=source.clone()
+ mat.roughness=roughness;mat.roughnessMap=map
+ mat.userData.surface=role
+ mat.userData.polish=role==='oxide'?.35:source.roughness
+ if(role==='oxide')mat.userData.satin=true
+ return set[role]=mat
+}
+function coat(gun,id){
+ const parts=gun.userData.parts
+ for(const part of [parts.body,parts.action,parts.slide,parts.lid,parts.pack]){
+  if(!part)continue
+  for(const o of part.children){
+   const mat=o.material
+   if(!mat||mat.userData.atlas)continue
+   if(mat.name==='blued'){
+    if(id===14&&part!==parts.body)continue
+    o.material=finished(mat,id===14?'oxide':id===9?'satin':'blue')
+   }else if(mat.name==='walnut')o.material=finished(mat,'grain')
+   else if(mat.name==='shellac')o.material=finished(mat,'mould')
+  }
+ }
 }
 export function viewmodel(id,m,showcase=false,level=2,mask=0){
  if(level===2&&!m.assets['gear'+id+'_2'])level=1
  const melee=id===10||id===11
  if(melee)level=2
  const gun=melee?skin(id,m,showcase):collect(m,'gear'+id+'_'+level,true);
- if(id===14)anodize(gun,m)
+ if(!melee)coat(gun,id)
+ else gun.traverse(o=>{
+  const mat=o.material
+  if(!mat?.userData.knife)return
+  // Knife colours and patina stay on the separate moving strips. Only
+  // borrow the data texture from the cache, not the shared material.
+  const edge=mat.name==='edge',role=edge?'bevel':'handle'
+  const finish=finished(edge?m.edge:m.blued,role)
+  mat.userData.surface=role;mat.userData.polish=edge?.22:.36
+  mat.roughnessMap=finish.roughnessMap;mat.roughness=finish.roughness
+ })
  const d=gun.userData;
  d.id=id;d.small=melee||id===3||id===9
  if(!melee){
@@ -47,6 +87,11 @@ export function viewmodel(id,m,showcase=false,level=2,mask=0){
   d.offset=melee?0:rigs[id].hand/1000
   d.left.position.z=d.offset;gun.add(hands)
   d.ball=collect(m,'tideBall'+level,true);d.ball.visible=false
+  d.ball.traverse(o=>{
+   if(!o.isMesh)return
+   if(o.material===m.shellac)o.material=finished(m.shellac,'mould')
+   if(o.material===m.edge)o.material=finished(m.edge,'satin')
+  })
   gun.add(d.ball)
  }
  fitModel(gun,m,mask)
@@ -170,6 +215,7 @@ export function cycleProp(gun,t){
  slide.position.y+=.002*thump;slide.position.z+=(d.id===5?.098:.094)*sweep
  if(d.parts.cock)d.parts.cock.position.z=.098*sweep+.012*rise
  if(!d.right)return
+ d.rightFree=reach
  d.right.position.set(.065*reach+.021*Math.sin(reach*Math.PI),.065*reach+.063*rise-.007*thump,.077*sweep-.033*reach)
  d.right.rotation.set(.152*reach+.187*sweep,-.32*reach,-.17*reach+.47*rise,'YXZ')
  if(d.id===5){
@@ -331,6 +377,7 @@ function enactLoad(gun,r,f,plan){
   const lid=d.parts.lid
   const reach=ramp(f,.006,.077)*(1-ramp(f,.196,.28))+ramp(f,.65,.768)*(1-ramp(f,.91,.998))
   pt.set(.019,.066,d.id===20?-.027:-.104).applyQuaternion(lid.quaternion).add(lid.position)
+  d.rightFree=reach
   d.right.position.set((pt.x+.03)*reach,(pt.y+.083)*reach,(pt.z+.051)*reach)
   d.right.rotation.set(-.54*reach,-.27*reach,.21*reach)
  }else if(r.reloadEmpty&&!leftHandles[d.id]&&!tiny){
@@ -338,6 +385,7 @@ function enactLoad(gun,r,f,plan){
   const handle=d.parts.handle||d.parts.action||d.parts.slide
   const side=d.id===8?-.049:.05
   const z=d.id===2?0:d.id===0?-.115:d.id===14?.066:d.id===19?-.029:-.062
+  d.rightFree=reach
   d.right.position.set((side-.008)*reach,.123*reach,((handle?.position.z||0)+z)*reach)
   d.right.rotation.set(.24*reach,-.18*reach,-.19*reach)
  }
@@ -368,11 +416,13 @@ function enactLoad(gun,r,f,plan){
  const grasp=reach*(1-release)
  if(top){
   const hand=d.right
+  d.rightFree=reach
   pt.lerp(palm.set(.365,-.388,.223),release)
   hand.position.set(pt.x*reach+.093*spread,(pt.y+.033)*reach+.038*spread,(pt.z+.084)*reach)
   hand.rotation.set(.98*reach,-.12*reach,-.28*reach-.24*spread,'YXZ')
   if(grasp>0)hand.quaternion.premultiply(rev.identity().slerp(rot,grasp))
  }else{
+  d.leftFree=reach
   pt.lerp(reachLow,release)
   left.position.set(pt.x*reach-(rear?.145:.088)*spread,pt.y*reach-.064*spread,mix(d.offset,pt.z,reach))
   left.rotation.set(-.055*spread,-.144*spread,-.09*reach-.24*spread,'YXZ')
@@ -382,6 +432,7 @@ function enactLoad(gun,r,f,plan){
   const pull=ramp(f,.71,.775)*(1-ramp(f,.83,.946))
   const handle=d.parts.handle||d.parts.action
   pt.set(...leftHandles[d.id]);pt.z+=handle?.position.z||0
+  d.leftFree=Math.max(d.leftFree,pull)
   left.position.lerp(pt,pull)
   left.rotation.z=mix(left.rotation.z,-.68,pull)
  }
@@ -429,6 +480,7 @@ function enactCast(gun,r,t){
 }
 export function animateProp(gun,r,body){
  const d=gun.userData,p=d.parts
+ d.rightFree=d.leftFree=0
  d.right.position.set(0,0,0);d.right.rotation.set(0,0,0)
  cycleProp(gun,r.throwTime||r.swap?0:r.actionTime)
  d.ball.visible=false
@@ -448,29 +500,30 @@ export function animateProp(gun,r,body){
  // the hand. A hard override here makes the bolt rifle snap on the last frame.
  const phase=cast.duration-r.throwTime
  const stow=r.throwTime?ramp(phase,0,.109)*(1-ramp(phase,.791,cast.duration)):0
- const free=r.throwTime?stow:weight
+ const free=r.throwTime?stow:d.leftFree
+ // A top load and the P90 keep the support hand planted. On a box
+ // magazine the firing hand stays on the stock until it reaches the handle.
+ const {palm:left,wrist:right}=rigs[d.id]
  if(d.grip){
-  d.left.position.z=mix(d.grip,d.left.position.z,free)
-  d.left.position.y-=(d.upright?.041:.015)*(1-free)
-  d.left.rotation.x+=(d.upright?.22:.108)*(1-free)
+  // Follow the fitted socket on both axes. Roll the four fingers around
+  // an upright handle, and oppose them with the separately rigged thumb.
+  const upright=d.upright,hold=1-free
+  d.left.position.z=mix(d.grip.z+(upright?.046:.002),d.left.position.z,free)
+  d.left.position.x+=(upright?.002:-.007)*hold
+  d.left.position.y+=(d.grip.y+(upright?-.047:.006))*hold
+  d.left.rotation.x+=(upright?1.49:.15)*hold
+  const angle=d.thumb.rotation
+  pivot(d.thumb,-.08,-.065,.043,angle.x-(upright?.28:0)*hold,angle.y-(upright?.23:.21)*hold,angle.z)
+ }else{
+  d.left.position.x+=left[0]*.001*(1-free)
+  d.left.position.y+=left[1]*.001*(1-free)
+  d.left.rotation.x+=(left[2]||0)*(1-free)
  }
- if(!d.grip&&d.id!==5)d.left.position.y+=(rigs[d.id].raise||0)*.001*(1-free)
- // Seat the hands against each imported fore-end and wrist. Keep the
- // support hand in place during a top load while the other hand lifts.
- if(d.id===0||d.id===5){
-  const hold=1-(d.id===5?stow:free)
-  if(!d.grip)d.left.position.y+=(d.id===5?.052:.024)*hold
-  if(d.id===5){
-   const t=r.actionTime||0
-   const atRest=(1-ramp(t,.12,.31)*(1-ramp(t,.88,1.1)))*(1-free)
-   d.right.position.y+=.049*atRest;d.right.position.z+=.058*atRest
-   d.right.rotation.x-=.123*atRest
-  }else{
-   const atRest=r.throwTime?1-stow:r.reloadEmpty?1-ramp(f,.725,.792)*(1-ramp(f,.835,.95)):1
-   d.right.position.y+=.031*atRest;d.right.position.z+=.017*atRest
-   d.right.rotation.x-=.22*atRest
-  }
- }
+ const grip=1-(r.throwTime?stow:d.rightFree)
+ d.right.position.y+=right[0]*.001*grip
+ d.right.position.z+=right[1]*.001*grip
+ const pitch=(right[2]||0)*grip
+ d.right.rotation.x+=pitch
  if(r.inspectTime){
   const u=r.inspectTime/inspectDuration(d.id)
   weight=ramp(u,0,.2)*(1-ramp(u,.78,1))
@@ -480,8 +533,8 @@ export function animateProp(gun,r,body){
   }
  }
  const speed=body.step*(.19+.24*r.sprint),sway=speed*Math.sin(body.phase)
- d.sleeves[0](weight*.5+sway+body.side*2,body.offset*6+speed*Math.cos(body.phase),gun,weight)
- d.sleeves[1](weight*.64-sway,body.lift*4+speed*Math.cos(body.phase+.72),gun,weight)
+ d.sleeves[0](weight*.5+sway+body.side*2,body.offset*6+speed*Math.cos(body.phase),gun,Math.max(weight,-pitch))
+ d.sleeves[1](weight*.64-sway,body.lift*4+speed*Math.cos(body.phase+.72),gun,d.upright?Math.max(weight,1-free):weight)
 }
 // Look across the receiver, roll through the upper fittings, then ease
 // back to the original shoulder. The two loop boundaries meet at rest.
