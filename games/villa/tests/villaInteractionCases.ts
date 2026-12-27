@@ -1,7 +1,7 @@
 import { villaCore, villaRegression } from './villaBrowserCases';
 import { test, expect, type Page } from '@playwright/test';
 import { gameModuleUrl } from '../../../tests/support/releases';
-import { openVillaFixturePage, installVillaSwitchTarget, VILLA_SWITCH_ID, VILLA_COLD_BOOT_MS } from './villaBrowserHost';
+import { openVillaFixturePage, installVillaSwitchTarget, leaveVillaForPortal, VILLA_SWITCH_ID, VILLA_COLD_BOOT_MS } from './villaBrowserHost';
 import { observeVillaColdShell } from './villaColdShellWitness';
 import { VILLA_TEA_BAR } from '../src/villaLivingLayout';
 import { VILLA_CAR, VILLA_RACING } from '../src/villaActivities';
@@ -108,8 +108,9 @@ export function registerVillaInteractionTests() {
     expect(await page.locator('#gameCanvas').evaluate(c => JSON.parse(c.dataset.villaPets!).find((p: any) => p.id === 'dog').feedCount)).toBe(1);
     await installVillaSwitchTarget(page);
     await page.locator('#helpBtn').tap();
-    await page.locator('#siteBrand').tap();
+    await leaveVillaForPortal(page, () => page.locator('#siteBrand').tap());
     await expect(page.locator('#' + VILLA_SWITCH_ID)).toBeVisible();
+    await expect(page.locator('#' + VILLA_SWITCH_ID)).toBeFocused();
     await expect(page.locator('[data-villa-use]')).toHaveCount(0); expect(errors).toEqual([]);
   });
 }

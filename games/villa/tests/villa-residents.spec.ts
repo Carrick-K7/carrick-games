@@ -108,14 +108,17 @@ async function unmount(page: Page) {
   await expect(terminal(page)).toHaveCount(0);
 }
 
-async function cleanup(page: Page, log: Log) {
+async function recordVisit(page: Page, log: Log, name: string) {
   // Software GL can take longer than the default timeout to compose one full frame.
-  const screenshot = test.info().outputPath('villa-residents-final-view.png');
+  const screenshot = test.info().outputPath(name + '-final-view.png');
   await page.screenshot({ path: screenshot, timeout: 60_000 });
-  await test.info().attach('villa-residents-final-view', { path: screenshot, contentType: 'image/png' });
-  const logPath = test.info().outputPath('villa-residents-console.json');
+  await test.info().attach(name + '-final-view', { path: screenshot, contentType: 'image/png' });
+  const logPath = test.info().outputPath(name + '-console.json');
   writeFileSync(logPath, JSON.stringify(log, null, 2));
-  await test.info().attach('villa-residents-console', { path: logPath, contentType: 'application/json' });
+  await test.info().attach(name + '-console', { path: logPath, contentType: 'application/json' });
+}
+async function cleanup(page: Page, log: Log) {
+  await recordVisit(page, log, 'villa-residents');
   await unmount(page);
   expect(log.runtime).toEqual([]);
 }
@@ -139,11 +142,26 @@ async function setLanguage(page: Page, zh: boolean) {
   await page.evaluate(zh => { const f = (window as any).__villaResidents; f.zh = zh; f.g.terminalChanged(); }, zh);
 }
 
-villaCore('default visits expose no residents in the scene, storage or either settings language', async ({ page }) => {
-  test.setTimeout(120_000);
+function entryState(page: Page) {
+  return page.evaluate(() => {
+    const { g, zh } = (window as any).__villaResidents;
+    return { position: g.position, eye: g.eyeY, yaw: g.yaw, pitch: g.pitch, transition: g.transition,
+      time: g.time, minute: g.state.home.clock.minute, zh, autoReset: g.scene.renderer.info.autoReset };
+  });
+}
+
+villaCore('default visits keep residents out of the tea room, storage and both settings languages', async ({ page }) => {
+  test.setTimeout(180_000 + 120_000);
   const chunk: string[] = [];
   page.on('request', request => { if (/villaResidentData/.test(request.url())) chunk.push(request.url()); });
-  const log = await mount(page, 720);
+  // Take the tea-room samples before any movement, setting change or clock tick.
+  const log = await test.step('villa 1.25.1: consecutive tea-room frames are consistent in this build with no residents drawn',
+    () => checkTeaRoom(page), { timeout: 180_000 });
+  await test.step('default visits expose no residents in the scene, storage or either settings language',
+    () => checkDefaultVisit(page, log, chunk), { timeout: 120_000 });
+});
+
+async function checkDefaultVisit(page: Page, log: Log, chunk: string[]) {
   try {
     for (const key of ABSENT_ATTRIBUTES) await expect(canvas(page)).not.toHaveAttribute(key);
     const start = await canvas(page).getAttribute('data-villa-position');
@@ -177,7 +195,7 @@ villaCore('default visits expose no residents in the scene, storage or either se
     expect(await residentsState(page)).toBeUndefined();
     expect(await stored(page)).toBeNull();
   } finally { await cleanup(page, log); }
-});
+}
 
 villaRegression('even a saved 1.25.0 opt-in cannot fetch a broken resident chunk or rewrite the preference', async ({ page }) => {
   test.setTimeout(180_000);
@@ -205,11 +223,15 @@ villaRegression('even a saved 1.25.0 opt-in cannot fetch a broken resident chunk
   } finally { await cleanup(page, log); }
 });
 
-villaRegression('villa 1.25.1: consecutive tea-room frames are consistent in this build with no residents drawn', async ({ page }) => {
-  test.setTimeout(180_000);
+async function checkTeaRoom(page: Page) {
   const log = await mount(page, 720);
   const samples = process.env.CG_EVIDENCE === '1' ? 8 : 0;
   try {
+    const initial = await entryState(page);
+    expect(initial.minute).toBe(720);
+    for (const key of ABSENT_ATTRIBUTES) await expect(canvas(page)).not.toHaveAttribute(key);
+    expect(await residentsState(page)).toBeUndefined();
+    expect(await stored(page)).toBeNull();
     const base = await page.evaluate(async ({ view, samples }) => {
       const f = (window as any).__villaResidents;
       await f.g.scene.groundSwatches.ready;
@@ -230,6 +252,22 @@ villaRegression('villa 1.25.1: consecutive tea-room frames are consistent in thi
       writeFileSync(evidence, JSON.stringify({ view: TEA_VIEW, base }, null, 2));
       await test.info().attach('villa-residents-frame-cost', { path: evidence, contentType: 'application/json' });
     }
+    await recordVisit(page, log, 'villa-residents-tea-room');
     expect(log.runtime).toEqual([]);
-  } finally { await cleanup(page, log); }
-});
+    // Restore all controller state through the real restart. The renderer's
+    // statistics mode belongs to this fixture and must be restored separately.
+    const reused = await page.evaluate(autoReset => {
+      const { g } = (window as any).__villaResidents, scene = g.scene, renderer = scene.renderer;
+      renderer.info.autoReset = autoReset;
+      g.restart(); cancelAnimationFrame(g.animationId); g.audio?.setEnabled(false);
+      g.canvas.focus();
+      return g.running && g.scene === scene && g.scene.renderer === renderer;
+    }, initial.autoReset);
+    expect(reused).toBe(true);
+    expect(await entryState(page)).toEqual(initial);
+    return log;
+  } catch (error) {
+    await cleanup(page, log);
+    throw error;
+  }
+}

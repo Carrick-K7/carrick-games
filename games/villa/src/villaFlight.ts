@@ -8,6 +8,7 @@ import { VILLA_FLIGHT_LAND_BOUNDS, villaFlightGroundHeight } from './villaDownla
 import { villaExecutiveObstacleFloor } from './villaExecutiveFlightClearance.js';
 import { EXECUTIVE_FLIGHT_PROFILE as skylark } from './villaExecutiveFlightProfile.js';
 import { GRAND_JET_FLIGHT_PROFILE as grand } from './villaGrandJetFlightProfile.js';
+import { getGrandTour } from './villaGrandTourRoutes.js';
 import { villaAlpineSurfaceHeight } from './villaAlpineRetreatRange.js';
 import { VILLA_FLIGHT_DOCK_ENTRY, VILLA_FLIGHT_RETURN, VILLA_FLIGHT_RUNWAY_Z as CZ, VILLA_FLIGHT_SCENIC, VILLA_FLIGHT_TAXI_NORTH,
   VILLA_FLIGHT_TAXI_OUT, VILLA_FLIGHT_TAXI_SOUTH, VILLA_FLIGHT_TOUCHDOWN, flightAngle, flightBearing,
@@ -17,6 +18,8 @@ export type VillaFlightPhase = 'parked'|'taxi'|'roll'|'takeoff'|'scenic'|'return
 export type VillaAircraftId = 'willow' | 'skylark' | 'g700';
 export interface VillaFlightState extends FlightPoint {
   readonly aircraft: VillaAircraftId;
+  /** Only the G700 offers a choice of estate tours. */
+  tour?: string;
   /** Actual normalized shaft speed vs retained power lever, accumulated fan
    * rotation (radians), and 0=retracted / 1=weight-bearing landing gear. */
   engineSpool:number; fanAngle:number; gearExtension:number;
@@ -243,8 +246,11 @@ function groundTick(s:VillaFlightState,input:VillaFlightInput,dt:number) {
     s.departureHeading=Math.sin(s.heading)>=0?Math.PI/2:-Math.PI/2;if (!jet) s.pitch=.035;s.verticalSpeed=.9;
   }
 }
+function scenicPosts(s:VillaFlightState) {
+  return s.aircraft==='g700'?getGrandTour(s).posts:VILLA_FLIGHT_SCENIC;
+}
 function tourTarget(s:VillaFlightState) {
-  const posts=s.phase==='return'?VILLA_FLIGHT_RETURN:VILLA_FLIGHT_SCENIC;
+  const posts=s.phase==='return'?VILLA_FLIGHT_RETURN:scenicPosts(s);
   return posts[limit(s.leg,0,posts.length-1)];
 }
 function airTick(s:VillaFlightState,input:VillaFlightInput,dt:number) {
@@ -268,7 +274,7 @@ function airTick(s:VillaFlightState,input:VillaFlightInput,dt:number) {
       let g=tourTarget(s);targetSpeed=s.phase==='return'?f.returnSpeed:f.cruise;
       if (flightDistance(s,g)<(s.phase==='return'?f.returnCapture:f.scenicCapture)) {
         s.leg++;
-        if (s.leg>=(s.phase==='return'?VILLA_FLIGHT_RETURN.length:VILLA_FLIGHT_SCENIC.length)) {
+        if (s.leg>=(s.phase==='return'?VILLA_FLIGHT_RETURN.length:scenicPosts(s).length)) {
           s.phase=s.phase==='return'?'approach':'return';s.returning=true;s.leg=0;
         }
         g=tourTarget(s);
@@ -297,7 +303,7 @@ function airTick(s:VillaFlightState,input:VillaFlightInput,dt:number) {
     if (runwayLane && s.airborneSeconds>8 && input.pitch<-.14 && above<48 && s.speed<f.settleSpeed+3) {
       s.phase='approach';s.returning=true;
     } else if (s.phase==='scenic' && flightDistance(s,tourTarget(s))<f.scenicCapture) {
-      if (++s.leg>=VILLA_FLIGHT_SCENIC.length) {s.leg=0;s.phase='return';s.returning=true;}
+      if (++s.leg>=scenicPosts(s).length) {s.leg=0;s.phase='return';s.returning=true;}
     } else if (s.phase==='approach' && input.pitch>.34 && s.throttle>.57) {s.phase='scenic';s.leg=0;s.returning=false;}
   }
   if (jet) {
@@ -399,7 +405,9 @@ export function villaFlightTelemetry(s:VillaFlightState) {
 export function villaFlightHud(s:VillaFlightState,zh:boolean,touch=false) {
   const g=marker(s,zh),pct=Math.round(s.throttle*100),height=Math.max(0,Math.round(s.y-s.groundY)),speed=Math.round(s.speed*3.6);
   const dir=flightAngle(flightBearing(s,g.at)-s.heading),arrow=Math.abs(dir)<.20?'↑':dir>0?'→':'←';
-  const title=`${profile(s).name[zh?1:0]} · ${texts[s.phase][zh?1:0]} · ${s.autopilot?(zh?'自动':'Auto'):(zh?'手动':'Manual')}`;
+  const tour=s.phase==='scenic'&&s.aircraft==='g700'?getGrandTour(s):null;
+  const phase=tour&&tour.id!=='valley'?(zh?tour.zh:tour.en):texts[s.phase][zh?1:0];
+  const title=`${profile(s).name[zh?1:0]} · ${phase} · ${s.autopilot?(zh?'自动':'Auto'):(zh?'手动':'Manual')}`;
   const telemetry=zh?`时速 ${speed} km/h · 离地 ${height} m · 动力 ${pct}%`:`${speed} km/h · ${height} m above ground · ${pct}% power`;
   let guidance:string;
   if (s.assist==='pavement') guidance=zh?'已到铺面边缘，转向内侧。':'Pavement edge — steer back onto the lane.';

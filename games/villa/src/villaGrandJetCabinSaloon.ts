@@ -1,4 +1,6 @@
-import { VILLA_FLIGHT_SCENIC, VILLA_FLIGHT_RETURN } from './villaFlightRoute.js';
+import { fitServiceLinen } from './villaG700ServiceLinen.js';
+import { fitServiceTable } from './villaG700ServiceTable.js';
+import { drawServiceChart } from './villaG700ServiceChart.js';
 import { G700_TABLES } from './villaG700Suite.js';
 import { VILLA_GRAND_JET as jet, grandJetSection, grandJetSkinX } from './villaGrandJetModelDatums.js';
 import { G700_ZONES, GRAND_JET_CLUB_ROWS, G700_BERTHS, G700_SEATS } from './villaGrandJetCabinLayout.js';
@@ -47,15 +49,19 @@ function cabinLining({ soft: b, satin, light }: CabinShop) {
       const contour = (kind: number, a: number): P3 => {
         const c = Math.cos(a), s = Math.sin(a);
         if (kind === 0) { const t = 1 / Math.max(Math.abs(c), Math.abs(s)); return wall(sg, WAL.y + (s > 0 ? upper - WAL.y : WAL.y - lower) * s * t, z + (c > 0 ? z1 - z : z - z0) * c * t); }
-        // The thinnest part stays 22 mm inside the exterior skin. The interior
-        // mould opens OUT towards the visitor; its aperture never caps the sky.
-        const [rz, ry, offset] = kind === 1 ? [.453, .331, .135] : kind === 2 ? [.421, .306, .115] : kind === 3 ? [.383, .278, .063] : [WAL.width * .487, WAL.height * .482, .022];
+        // The airframe already returns its seal 44 mm into the hull.
+        // Keep the entire reveal inboard of that return, allowing for
+        // curvature at the crown. A narrow rolled lip finishes the cut.
+        const [rz, ry, offset] = kind === 1 ? [.453,.312,.135] :
+          kind === 2 ? [.419,.297,.126] : kind === 3 ? [.372,.265,.096] :
+          kind === 4 ? [.344,.244,.077] : [WAL.width*.46,WAL.height*.443,.069];
         const [zz, yy] = oval(z, rz, ry, a); return wall(sg, yy, zz, offset);
       };
       b.part(`window-${sg < 0 ? 'port' : 'starboard'}-${j}`, () => {
         // Winding towards the aisle, both in the annular bay and on its flare.
-        const rings = Array.from({ length: 5 }, (_, k) => Array.from({ length: 32 }, (_, i) => contour(k, i * TAU / 32)));
-        for (let k = 0; k < 4; k++) b.loft([rings[k], rings[k + 1]], k === 0 ? C.ivory : k === 1 ? C.chalk : k === 2 ? C.parchment : C.mould, [-sg, 0, 0], false, false);
+        const colors = [C.ivory,C.chalk,C.parchment,C.mould,0x876f55];
+        const rings = Array.from({ length: colors.length+1 }, (_, k) => Array.from({ length: 40 }, (_, i) => contour(k, i * TAU / 40)));
+        colors.forEach((col,k)=>b.loft([rings[k],rings[k+1]],col,[-sg,0,0],false,false));
       });
       // A slim spliced joint in the mould is visible between windows, not across a pane.
       if (j) b.patch(1, 7, (u, v) => wall(sg, mix(lower + .004, upper - .016, v), z0 + .003 * (u - .5), .085), C.mould, [-sg, 0, 0]);
@@ -236,6 +242,7 @@ function furniture(shop:CabinShop) {
       for(const side of [-1,1])w.face(ellipseInPlan(x,.745,z+side*.2,.085,.085,12),C.root,[0,1,0]);
     });
   });
+  fitServiceTable(w);
   w.part('places',()=>{
     for(const x of [-.79,-.328,.755])for(const z of [.41,.69]){
       w.face(ellipseInPlan(x,.751,z,.217,.217,20),C.chalk,[0,1,0]);
@@ -259,6 +266,14 @@ function furniture(shop:CabinShop) {
       }
       w.box(0,0,0,size,.57*size,.036,C.ink);
       w.box(0,0,.02,size-.036,size*.57-.036,.009,0x224449);
+      // Close the lift's upper reveal: standing eyes see down onto the
+      // screen whereas the sofa sees the panel head-on.
+      const bezel=(inset:number,z:number):P3[]=>{
+        const x=size/2-inset,y=size*.285-inset;
+        return [[-x,-y,z],[x,-y,z],[x,y,z],[-x,y,z]];
+      };
+      w.loft([bezel(0,.017),bezel(.004,.046),bezel(.024,.046),bezel(.024,.023)],
+        C.ink,[0,0,1],false,false,[.83,.94,.74,.58]);
       // Layered hills and a moving brass sun, rendered in the screen plane.
       for(let j=0;j<3;j++)w.patch(20,1,(u,v)=>[(u-.5)*(size-.055),size*(-.25+v*(.30-.068*j+.046*Math.sin(u*7+j*3))),.027+.002*j],
         [0x497478,0x477273,0x284f56][j],[0,0,1]);
@@ -267,17 +282,7 @@ function furniture(shop:CabinShop) {
   };
   screen('cinema',.59,1.014,-2.2,-Math.PI/2,1.03);
   // Inboard-facing moving map in metres, on the same lift as the film.
-  light.at(.59,1.014,-2.2,-Math.PI/2,()=>{
-    light.part('chart',()=>{
-      light.box(0,0,.041,.997,.544,.005,0x12303b);
-      const plot=({x,z}:{x:number;z:number}):P3=>[(x-1500)*.000269,(260-z)*.000269,.051];
-      const points=[{x:160,z:60},{x:330,z:260},...VILLA_FLIGHT_SCENIC,...VILLA_FLIGHT_RETURN,{x:2005,z:260}];
-      light.tube(points.map(plot),.003,0x65cdbc,5);
-      light.box(-.0538,0,.057,.538,.011,.004,0xf5f2d3);
-      for(const p of points){const [x,y]=plot(p);light.box(x,y,.056,.011,.011,.005,0xffdea2);}
-    });
-    light.part('aircraft-marker',()=>light.face([[0,.018,.064],[-.014,-.016,.064],[.014,-.016,.064]],0xff9c42,[0,0,1]));
-  });
+  light.at(.59,1.014,-2.2,-Math.PI/2,()=>drawServiceChart(light));
   for(const z of [1.95,4.64]){
     for(const [x,width] of [[-.586,.82],[.739,.48]]) {
       trimPlate(w,x,.757,z,width,1.512,.061,.025,C.walnut);
@@ -303,10 +308,7 @@ function furniture(shop:CabinShop) {
   }
   trimPlate(w,-.575,.23,3.29,1.011,.441,2.26,.102,C.root);
   cushion(-.575,.504,3.29,1.03,.222,2.26,C.ivory);
-  cushion(-.575,.605,3.516,1.022,.143,1.82,C.chalk);
-  for(const x of [-.77,-.318])cushion(x,.664,2.492,.421,.155,.402,C.parchment);
-  trimPlate(b,-.574,.681,3.98,1.018,.05,.336,.021,0x527671);
-  for(const z of [3.85,4.11])b.box(-.532,.709,z,.94,.005,.014,C.champagne);
+  fitServiceLinen(shop);
   screen('bed-tv',-.505,1.12,4.58,Math.PI,.74);
   for(const [x,z,h] of [[.806,-8.224,.815],[.772,5.396,.789]]){
     w.face(ellipseInPlan(x,h,z,.387,.474),C.silver,[0,1,0]);
@@ -357,7 +359,7 @@ function furniture(shop:CabinShop) {
     w.tube([[-.331,.55,6.56],[-.331,.609,6.56],[-.331,.609,6.76],[-.331,.55,6.76]],.014,C.champagne);});
   for(const side of [-1,1])WAL.z.forEach((z,i)=>{
     const slot=i+(side<0?0:10);
-    b.part('shade-'+slot,()=>b.patch(8,12,(u,v)=>wall(side,WAL.y+(v-.5)*.549,z+.747*(u-.5),.074),
+    b.part('shade-'+slot,()=>b.patch(8,12,(u,v)=>wall(side,WAL.y+(v-.5)*.549,z+.747*(u-.5),.057),
       C.chalk,[-side,0,0]));
   });
 }
