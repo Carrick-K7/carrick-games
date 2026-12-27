@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PantryBuilder, coldLiner, doorProvisions, glassLedge, stockColdShelves, wrappedParcel, type ColdColumn } from './villaPantryCold.js';
 import { villaMaterial } from './villaModel.js';
-import { foldedLinen, formedTube, surround, vessel, panel } from './villaFittingGeometry.js';
+import { FittingSkin, foldedLinen, formedTube, surround, vessel, panel } from './villaFittingGeometry.js';
 import { FittedCaseBuilder, fittedVeneer, hanger, hangingGarment, shoe, wovenCloth } from './villaCabinetDressings.js';
 import { PLAYER_RADIUS, setVillaColliderNarrowPhase, type VillaCollider, type VillaPosition } from './villaWorld.js';
 
@@ -69,6 +69,61 @@ export const VILLA_WARDROBE_CONTENTS = Array.from({ length: 10 }, (_, i) => ({
   garments: i === 9 ? ['shirt', 'trousers'] : [i % 3 === 0 ? 'long dress' : i % 3 === 1 ? 'blouse and skirt' : 'cardigan and trousers', 'coat'],
   accessories: i === 9 ? ['cap', 'shoes'] : ['hat', i % 2 ? 'handbag' : 'folded scarf', 'shoes'],
 }));
+
+/** One continuous casting. Each end starts just inside the 13 mm panel face,
+ * turns across a bevel and a recessed ring, then bends into the 28 mm grip.
+ * The open bases and reverse caps seat in wood, so neither needs a hidden disc. */
+function wardrobePull() {
+  // Millimetres from the fixing towards the centre, projection, radius, bend, patina.
+  const end = [
+    [0, 12.6, 26, 0, .32], [0, 19.5, 23.5, 0, 1.25], [0, 17.7, 16.5, 0, .36],
+    [0, 23, 11, 0, 1.10], [0, 76, 11, 0, .86], [7, 97, 13, Math.PI / 4, 1.13],
+    [26, 105, 14, Math.PI / 2, 1],
+  ];
+  const skin = new FittingSkin(), rgb: number[] = [], uv: number[] = [], grip: number[] = [];
+  let previous: number[] | undefined;
+  for (const sign of [1, -1]) {
+    const fixing = sign > 0 ? -320 : 10;
+    for (const [lift, depth, radius, bend, gain] of sign > 0 ? end : [...end].reverse()) {
+      const ring = Array.from({ length: 12 }, (_, j) => {
+        const a = j * Math.PI / 6, x = radius * Math.cos(a), radial = radius * Math.sin(a);
+        const y = fixing + sign * (lift - radial * Math.cos(bend)), z = depth + radial * Math.sin(bend);
+        // Concentric tool marks on the seats, long strokes down the handle.
+        uv.push((depth <= 23 ? x : y) / 210, (depth <= 23 ? radius : x + .54 * z) / 44);
+        rgb.push(gain, gain, gain);
+        return skin.point(x / 1000, y / 1000, z / 1000);
+      });
+      if (previous) skin.join(previous, ring);
+      if (bend === Math.PI / 2) grip.push(...ring);
+      previous = ring;
+    }
+  }
+  const g = skin.geometry();
+  // Area weights from the two long triangles would twist a specular stripe
+  // in opposite directions at the ends of the straight handhold.
+  const p = g.getAttribute('position'), n = g.getAttribute('normal');
+  for (const i of grip) n.setXYZ(i, p.getX(i) / .014, 0, (p.getZ(i) - .105) / .014);
+  g.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return g;
+}
+
+function pullFinish() {
+  // One 1 KiB roughness swatch for the ten leaves. Only the green channel
+  // affects the reflection. The wood and fixed wardrobe hardware stay untouched.
+  const bytes = new Uint8Array(8 * 64 * 2);
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 8; x++) {
+    const grain = .72 * Math.sin(y * 13.71) + .28 * Math.cos(x * 1.5 + y * 3.26);
+    bytes[(y * 8 + x) * 2 + 1] = 185 + grain * 50;
+  }
+  const map = new THREE.DataTexture(bytes, 8, 64, THREE.RGFormat);
+  map.name = 'wardrobe/drawn-brass'; map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.generateMipmaps = true; map.minFilter = THREE.LinearMipmapLinearFilter; map.magFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  const metal = villaMaterial('#dfbd86', .53, .59);
+  metal.name = 'wardrobe/satin-pull'; metal.vertexColors = true; metal.roughnessMap = map;
+  return metal;
+}
 
 /** Hollow fitted joinery plus three instance batches for ten physically separate hinged doors. */
 export function createVillaWardrobe(parent: THREE.Object3D) {
@@ -178,19 +233,20 @@ export function createVillaWardrobe(parent: THREE.Object3D) {
   field.userData.veneerLayup = true; door.geometry(field, oak);
   // A narrow valet strap hangs over a flush keeper inside each door. The whole
   // assembly stays inside the retaining bead and follows the moving leaf.
-  door.geometry(formedTube([[-.143,.255,-.013,.003],[-.143,.255,-.023,.003],[-.138,.255,-.024,.003],
-    [-.063,.255,-.024,.003],[-.058,.255,-.023,.003],[-.058,.255,-.013,.003]],6,0,[0,1,0]),brass);
+  const metal = pullFinish();
+  const keeper = (g: THREE.BufferGeometry, y = 0) => {
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(3 * g.getAttribute('position').count).fill(.84), 3));
+    door.geometry(g, metal, [0, y, 0]);
+  };
+  keeper(formedTube([[-.143,.255,-.013,.003],[-.143,.255,-.023,.003],[-.138,.255,-.024,.003],
+    [-.063,.255,-.024,.003],[-.058,.255,-.023,.003],[-.058,.255,-.013,.003]],6,0,[0,1,0]));
   door.geometry(formedTube([[.002,.129,-.019,.0008,.016],[.001,.246,-.020,.0008,.017],
     [0,.255,-.020,.0008,.017],[0,.259,-.023,.0008,.017],[0,.257,-.027,.0008,.017],
     [0,.250,-.0277,.0008,.017],[-.001,.211,-.026,.0008,.019],[-.006,-.084,-.019,.0009,.021],
     [-.007,-.115,-.019,.0009,.016],[-.004,-.145,-.020,.0008,.0018]],6,0,[1,0,0]),fabrics[0],[-.10,0,0]);
-  for (const y of [-.32, .01]) {
-    door.cylinder(0, y, .017, .023, .024, .010, brass, [Math.PI / 2, 0, 0], 12);
-    door.cylinder(0, y, -.018, .012, .010, .010, brass, [Math.PI / 2, 0, 0], 8);
-  }
-  door.geometry(formedTube([[0, -.32, .020, .011], [0, -.32, .075, .011], [0, -.317, .091, .012],
-    [0, -.308, .101, .013], [0, -.294, .105, .014], [0, -.015, .105, .014], [0, -.001, .101, .013],
-    [0, .007, .091, .012], [0, .01, .075, .011], [0, .01, .020, .011]], 10, 0, [1, 0, 0]), brass);
+  for (const y of [-.32, .01])
+    keeper(vessel([[.012, .0126], [.011, .020], [0, .023]], 8).rotateX(-Math.PI / 2), y);
+  door.geometry(wardrobePull(), metal);
   door.finish();
   const batches = door.root.children.filter((n): n is THREE.Mesh => n instanceof THREE.Mesh).map(part => {
     const batch = new THREE.InstancedMesh(part.geometry, part.material, 10); batch.name = 'wardrobe/hinged-doors';
