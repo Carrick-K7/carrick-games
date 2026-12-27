@@ -6,6 +6,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  canReuseBrowserCheck,
   download,
   releaseTarget,
   recomputeLock,
@@ -90,6 +91,57 @@ test('probe retries interrupted transfers once and rejects partial or missing re
 
 const records = graph();
 const lock = JSON.parse(readFileSync('package-lock.json'));
+test('local retries keep the same app, version and publication baseline', () => {
+  const prior = {
+    id: 'villa', generation: 5, baseline: 'a'.repeat(40), revision: 'b'.repeat(40), version: '1.0.1', runtime: true,
+  };
+  const next = { ...prior, revision: 'c'.repeat(40) };
+  const diff = (...paths) => () => paths.map(path => ({ path, regular: true }));
+  const unrelated = diff('games/utopia/src/main.ts', 'apps/portal/public/media/fps/1.webp');
+  assert.equal(canReuseBrowserCheck(prior, next, unrelated), true);
+  assert.equal(canReuseBrowserCheck(null, next, unrelated), false);
+  assert.equal(canReuseBrowserCheck(prior, null, unrelated), false);
+  for (const changed of [
+    { id: 'fps' }, { generation: 6 }, { version: '1.0.2' }, { baseline: 'd'.repeat(40) },
+    { runtime: false }, { revision: prior.revision },
+  ]) assert.equal(canReuseBrowserCheck(prior, { ...next, ...changed }, unrelated), false);
+  assert.equal(canReuseBrowserCheck({ ...prior, id: 'portal' }, { ...next, id: 'portal' }, unrelated), false);
+  for (const path of [
+    'games/villa/src/scene.ts', 'games/villa/tests/app.ts', 'games/retired/main.ts', 'scripts/ship.mjs',
+    'packages/game-page/src/page.ts', 'package.json', 'package-lock.json', '.npmrc', 'tests/apps/ship.test.mjs',
+    '.github/workflows/deploy.yml', 'playwright.config.ts', 'games/fps/package.json',
+  ]) assert.equal(canReuseBrowserCheck(prior, next, diff('games/fps/index.html', path)), false, path);
+  assert.equal(canReuseBrowserCheck(prior, next, () => [{ path: 'games/fps/file', regular: false }]), false);
+  assert.equal(canReuseBrowserCheck(prior, next, () => { throw Error('unreadable diff'); }), false);
+});
+
+test('only matching sibling version bumps may change the lock on local retry', () => {
+  const prior = {
+    id: 'utopia', generation: 2, baseline: 'a'.repeat(40), revision: 'b'.repeat(40), version: '2.3.4', runtime: true,
+  };
+  const next = { ...prior, revision: 'c'.repeat(40) };
+  const dir = 'games/fps';
+  const diff = () => ['package-lock.json', dir + '/package.json'].map(path => ({ path, regular: true }));
+  const before = { 'package-lock.json': lock, [dir + '/package.json']: { ...lock.packages[dir] } };
+  const after = structuredClone(before);
+  const retry = () => canReuseBrowserCheck(prior, next, diff,
+    (sha, file) => (sha === prior.revision ? before : after)[file]);
+  after[dir + '/package.json'].version = '9999.1.0';
+  after['package-lock.json'].packages[dir].version = '9999.1.0';
+  assert.equal(retry(), true);
+  const valid = structuredClone(after);
+  after['package-lock.json'].packages['games/utopia'].version = '9999.2.0';
+  assert.equal(retry(), false);
+  after['package-lock.json'] = structuredClone(valid['package-lock.json']);
+  after['package-lock.json'].packages['node_modules/new-dependency'] = { version: '1.0.0' };
+  assert.equal(retry(), false);
+  after['package-lock.json'] = structuredClone(valid['package-lock.json']);
+  after[dir + '/package.json'].version = '9999.2.0';
+  assert.equal(retry(), false);
+  after[dir + '/package.json'] = { ...valid[dir + '/package.json'], dependencies: { newDep: '1.0.0' } };
+  assert.equal(retry(), false);
+});
+
 test('ship requires a single named workspace, including the lock and historical aliases', async () => {
   for (const id of ids) {
     const path = workspacePath(id),
@@ -333,7 +385,21 @@ test('two pushes, a failed sibling, docs, sparse checkout and a shared gate', as
   assert.equal(plan(initial).media, undefined);
   git('switch', '--detach', '-q', initial);
   bump('villa');
+  put('games/villa/package.json', JSON.stringify(updated.packages['games/villa']));
+  const versionOnly = commit();
+  // The original fixture changes a second manifest field as well.
+  bump('villa');
   const first = commit();
+  // Real Git trees, including the workspace lock. A sibling change is irrelevant
+  // to FPS, while the exact same diff invalidates Villa's browser preflight.
+  const retry = (id, revision) => JSON.parse(run('node', '--input-type=module', '-e', `
+    import { canReuseBrowserCheck } from './scripts/ship.mjs';
+    const inputs = {id: '${id}', generation: 1, version: '1.0.0', runtime: true, baseline: '${initial}'};
+    console.log(canReuseBrowserCheck({...inputs, revision: '${initial}'}, {...inputs, revision: '${revision}'}));
+  `));
+  assert.equal(retry('fps', versionOnly), true);
+  assert.equal(retry('villa', versionOnly), false);
+  assert.equal(retry('fps', first), false);
   assert.deepEqual(
     plan(initial).targets.map((x) => x.id),
     ['villa'],
@@ -382,4 +448,20 @@ test('two pushes, a failed sibling, docs, sparse checkout and a shared gate', as
   put('scripts/ci-apps.mjs', readFileSync('scripts/ci-apps.mjs', 'utf8') + '\n// global check\n');
   commit();
   assert.equal(plan(prev).full, true);
+});
+
+test('V4 status waits for the matching attestation and isolates a failed sibling', () => {
+  const run = { status: 'completed', conclusion: 'failure', head_sha: 'a'.repeat(40) };
+  const checks = [
+    { name: 'integration', conclusion: 'skipped' },
+    { name: 'verify-fps / check', conclusion: 'success' },
+    { name: 'verify-villa / check', conclusion: 'failure' },
+    { name: 'verify-villa / attest', conclusion: 'skipped' },
+  ];
+  assert.equal(resultOf('fps', {}, { ...run, status: 'in_progress' }, checks).status, 'VERIFYING');
+  assert.equal(resultOf('fps', {}, run, checks).status, 'CI_FAILED');
+  const proof = { name: 'verify-fps / attest', conclusion: 'success' };
+  assert.equal(resultOf('fps', {}, run, [...checks, proof]).status, 'VERIFIED');
+  assert.equal(resultOf('villa', {}, run, [...checks, proof]).status, 'CI_FAILED');
+  assert.equal(resultOf('fps', {}, run, [...checks, { ...proof, conclusion: 'failure' }]).status, 'CI_FAILED');
 });

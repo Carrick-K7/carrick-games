@@ -48,10 +48,21 @@ test('full, explicit, per-app state constrains initial publication and rollback'
   for (const bad of [{ id: 'portal' }, { revision: 'bad' }, { base: '/utopia/' }, { digest: 'short' }])
     assert.throws(() => validateState('utopia', { ...row, active: { ...active, ...bad } }));
 });
-test('attempt-specific artifacts, isolated checks and read-only CI stay in the primary workflow', () => {
+test('per-app signing uses only checked artifacts and a fresh runner on a main push', () => {
   const flow = readFileSync('.github/workflows/deploy.yml', 'utf8');
+  const app = readFileSync('.github/workflows/verify-application.yml', 'utf8');
+  const [verify, sign] = app.split('\n  attest:');
   for (const key of ['contents: read', 'fail-fast: false', 'cancel-in-progress: false', 'npm run test:release',
-    'node scripts/ci-apps.mjs', 'app-plan-${{ github.run_attempt }}', 'app-check-${{ matrix.app }}-${{ github.run_attempt }}',
-    'node scripts/verify-app.mjs', 'npm run test:integration', "CG_FULL_RENDER: '1'"]) assert.ok(flow.includes(key), key);
-  assert.doesNotMatch(flow, /secrets\.|contents: write|continue-on-error|allow-failure|ssh |--grep/);
+    'node scripts/ci-apps.mjs', 'app-plan-${{ github.run_attempt }}', 'npm run test:integration', "CG_FULL_RENDER: '1'",
+    'uses: ./.github/workflows/verify-application.yml', 'actions: read']) assert.ok(flow.includes(key), key);
+  for (const key of ['app-check-${{ inputs.application }}-${{ github.run_attempt }}', 'node scripts/verify-app.mjs',
+    'app-build-${{ inputs.application }}-${{ github.run_attempt }}', "CG_FULL_RENDER: '1'", 'contents: read'])
+    assert.ok(verify.includes(key), key);
+  assert.doesNotMatch(verify, /: write|GH_TOKEN/);
+  for (const key of ['needs: check', 'id-token: write', 'attestations: write', 'actions/attest@', 'archiveDigest',
+    "github.event_name == 'push'", "github.ref == 'refs/heads/main'", "github.repository == 'Carrick-K7/carrick-games'",
+    'app-proof-${{ inputs.application }}-${{ github.run_attempt }}']) assert.ok(sign.includes(key), key);
+  assert.doesNotMatch(sign, /checkout|npm |node |uses: \.\//);
+  assert.doesNotMatch(flow + app, /secrets\.|contents: write|continue-on-error|allow-failure|ssh |--grep/);
+  for (const use of (flow + app).matchAll(/uses: (actions\/\S+)/g)) assert.match(use[1], /@[0-9a-f]{40}$/);
 });

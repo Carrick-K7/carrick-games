@@ -5,6 +5,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { classifyLockChanges, compareSemver } from './affected.mjs';
 import { validateState } from './ci-apps.mjs';
@@ -38,6 +39,7 @@ const fixes = {
   ROLLED_BACK: 'Keep the restored version active. Publish a corrected higher version.',
   PUSH_FAILED: 'Confirm origin and push access, then retry without force.',
   MAIN_ADVANCED: 'Retry to integrate the latest main.',
+  RESTART_SHIP: 'The merge updated the release tools. Start the same ship command again from this clean checkout.',
   HTTP_ERROR: 'Check the live site and retry release:status for this app.',
 };
 
@@ -149,6 +151,17 @@ function runs(revision) {
     .sort((a, b) => b.run_number - a.run_number || b.run_attempt - a.run_attempt);
 }
 
+// Older runs have one job. Each new run also needs the signing job on a fresh runner.
+function applicationJob(checks, id) {
+  const name = 'verify-' + id;
+  const legacy = checks.find((j) => j.name === name);
+  const check = checks.find((j) => j.name === name + ' / check');
+  const proof = checks.find((j) => j.name === name + ' / attest');
+  if (!check && !proof) return legacy;
+  if (legacy || !check) return { conclusion: 'failure' };
+  return check.conclusion === 'success' ? proof ?? { conclusion: null } : check;
+}
+
 export function resultOf(id, state, run, checks) {
   const active = state.active;
   const row = {
@@ -159,17 +172,18 @@ export function resultOf(id, state, run, checks) {
     url: origin + prefix(id),
   };
   if (!run) return { ...row, status: 'NO_RECENT_JOB' };
-  const job = checks.find((j) => j.name === 'verify-' + id);
+  const job = applicationJob(checks, id);
   let status = 'VERIFYING';
   if (
     (job?.conclusion && job.conclusion !== 'success') ||
-    checks.some(
-      (j) => j.name.startsWith('verify-') && j.conclusion && !['success', 'failure'].includes(j.conclusion),
-    ) ||
+    ids.some((key) => {
+      const result = applicationJob(checks, key)?.conclusion;
+      return result && !['success', 'failure'].includes(result);
+    }) ||
     checks.some((j) => j.name === 'integration' && j.conclusion && !['success', 'skipped'].includes(j.conclusion)) ||
     (checks.some((j) => j.name === 'integration' && j.conclusion === 'success') && run.conclusion === 'failure') ||
     checks.some((j) => j.name === 'plan' && j.conclusion && j.conclusion !== 'success') ||
-    (run.status === 'completed' && (!job || !['success', 'failure'].includes(run.conclusion)))
+    (run.status === 'completed' && (!job?.conclusion || !['success', 'failure'].includes(run.conclusion)))
   )
     status = 'CI_FAILED';
   else if (
@@ -191,7 +205,7 @@ async function status(keys) {
   for (const run of runs()) {
     const checks = jobs(run);
     for (const id of keys)
-      if (!byApp.has(id) && checks.some((j) => j.name === 'verify-' + id)) byApp.set(id, [run, checks]);
+      if (!byApp.has(id) && applicationJob(checks, id)) byApp.set(id, [run, checks]);
     if (byApp.size === keys.length) break;
   }
   return keys.map((id, i) =>
@@ -257,7 +271,7 @@ async function track(id, commit) {
         !target &&
         run.status === 'completed' &&
         run.conclusion === 'success' &&
-        !checks.some((j) => j.name === 'verify-' + id)
+        !applicationJob(checks, id)
       )
         return { id, status: 'CHECKS_ONLY', candidate: commit, ci: run.html_url, url: origin + prefix(id) };
       const row = resultOf(id, state, run, checks);
@@ -296,7 +310,7 @@ async function track(id, commit) {
       if (recent[0]?.head_sha !== commit) {
         for (const newer of recent) {
           if (newer.run_number <= run.run_number) break;
-          if (jobs(newer).some((j) => j.name === 'verify-' + id))
+          if (applicationJob(jobs(newer), id))
             return { ...row, status: 'SUPERSEDED', replacement: newer.head_sha };
         }
       }
@@ -323,12 +337,62 @@ function isolated(id, head, perform) {
   }
 }
 
-function verifyIsolated(id, head, media) {
+// This is local preflight only. No cache on disk and no carry-over of a CI receipt.
+// A retry may skip the browser step only while this same ship process still owns
+// the successful check, and only for a change confined to sibling applications.
+export function canReuseBrowserCheck(previous, next, diff = mediaDiff, read = readAt) {
+  if (!previous || !next || previous.id !== next.id || !ids.includes(next.id) || next.id === 'portal' ||
+      !next.runtime || !previous.runtime || previous.version !== next.version ||
+      previous.generation !== next.generation || !Number.isSafeInteger(next.generation) || next.generation < 1 ||
+      previous.baseline !== next.baseline || !/^[a-f0-9]{40}$/.test(next.baseline) ||
+      previous.revision === next.revision) return false;
+  const from = previous.revision, to = next.revision;
+  try {
+    const siblings = ids.filter(key => key !== next.id).map(workspacePath);
+    const changes = diff(from, to);
+    const manifests = new Set();
+    let lockChanged = false;
+    for (const { path, regular } of changes) {
+      if (!regular) return false;
+      if (path === 'package-lock.json') {
+        lockChanged = true;
+        continue;
+      }
+      const dir = siblings.find(name => path.startsWith(name + '/'));
+      if (!dir) return false;
+      if (path === dir + '/package.json') manifests.add(dir);
+    }
+    if (!changes.length || (lockChanged && !manifests.size)) return false;
+    if (!manifests.size) return true;
+    if (!lockChanged) return false;
+    const before = structuredClone(read(from, 'package-lock.json'));
+    const after = read(to, 'package-lock.json');
+    for (const dir of manifests) {
+      const oldPkg = read(from, dir + '/package.json');
+      const pkg = read(to, dir + '/package.json');
+      if (compareSemver(pkg.version, oldPkg.version) <= 0 ||
+          !isDeepStrictEqual({ ...oldPkg, version: pkg.version }, pkg) ||
+          before.packages[dir].version !== oldPkg.version || after.packages[dir].version !== pkg.version)
+        return false;
+      before.packages[dir].version = pkg.version;
+    }
+    return isDeepStrictEqual(before, after);
+  } catch {
+    return false;
+  }
+}
+
+function verifyIsolated(id, head, media, reuse) {
   isolated(id, head, dir => {
     execute('npm', ['run', 'install:app', '--', id], dir);
     const env = { CG_PREVIEW_PORT: String(22000 + ids.indexOf(id)), CG_FULL_RENDER: '1', CG_PORTAL_MEDIA: '' };
     if (media.length) execute(process.execPath, ['scripts/verify-app.mjs', '--local-media', ...media], dir, env);
-    else execute('npm', ['run', 'verify', '--', id], dir, env);
+    else if (reuse) {
+      console.error('Reusing local browser check for', id, 'from', reuse, 'after unrelated main updates');
+      // Rebuild and audit the new revision. CI still verifies this exact SHA in full.
+      for (const task of ['typecheck', 'test:unit', 'build'])
+        execute('npm', ['run', task, '--', id], dir, env);
+    } else execute('npm', ['run', 'verify', '--', id], dir, env);
     if (command('git', ['status', '--porcelain'], dir) || command('git', ['rev-parse', 'HEAD'], dir) !== head)
       fail('DIRTY_VERIFICATION', id);
   });
@@ -400,6 +464,8 @@ async function ship(id, owner) {
     )
       fail('WRONG_REMOTE', repo);
   clean();
+  const startup = git('rev-parse', 'HEAD');
+  let verified;
   for (let attempt = 0; attempt < 3; attempt++) {
     fetchMain();
     const base = git('rev-parse', main);
@@ -415,6 +481,10 @@ async function ship(id, owner) {
     }
     const head = git('rev-parse', 'HEAD');
     clean();
+    // The modules already loaded by this process must describe the merged checkout.
+    if (head !== startup && git('diff', '--name-only', '--no-renames', startup, head, '--',
+        'scripts', 'package.json', '.npmrc'))
+      fail('RESTART_SHIP', 'Release tools changed during the merge');
     scope(id, base, head);
     if (!owner) {
       const lock = recomputeLock(id);
@@ -434,7 +504,17 @@ async function ship(id, owner) {
     const app = checkPlan(id, plan, state);
     const media = portalMedia(plan, state);
     if (!media.length) execute('npm', ['run', 'test:release']);
-    if (app) verifyIsolated(id, revision, media);
+    if (app) {
+      const current = state.active?.revision === state.handledRevision && state.active?.version === state.handledVersion;
+      const candidate = !owner && !media.length && app.runtime && current
+        ? { id, revision, runtime: app.runtime, version: app.version,
+            generation: state.generation, baseline: state.handledRevision }
+        : null;
+      const reuse = canReuseBrowserCheck(verified, candidate) &&
+        git('merge-base', verified.revision, revision) === verified.revision;
+      verifyIsolated(id, revision, media, reuse ? verified.revision : null);
+      if (!reuse) verified = candidate;
+    } else verified = null;
     clean();
     if (git('rev-parse', 'HEAD') !== source) fail('CHECKOUT_CHANGED', id);
     const pushed = spawnSync('git', ['push', 'origin', revision + ':refs/heads/main'], {

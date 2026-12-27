@@ -1,0 +1,112 @@
+name: Verify one application
+on:
+  workflow_call:
+    inputs:
+      application:
+        type: string
+        required: true
+
+permissions: {}
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    permissions:
+      contents: read
+    env:
+      TARGET: ${{ inputs.application }}
+      CG_BASE: ${{ github.event.pull_request.base.sha || github.event.inputs.base || (github.ref == 'refs/heads/main' && github.event.before) || 'origin/main' }}
+      CG_FULL_RENDER: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.14.1
+      - run: node scripts/ci-apps.mjs --scope "$TARGET"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: app-plan-${{ github.run_attempt }}
+          path: .ci
+      - run: npm run install:app -- "$TARGET"
+      - uses: ./.github/actions/browsers
+        with:
+          webkit: ${{ inputs.application == 'villa' }}
+      - run: node scripts/verify-app.mjs "$TARGET"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: app-check-${{ inputs.application }}-${{ github.run_attempt }}
+          path: .ci/${{ inputs.application }}.receipt.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Carrick-K7/carrick-games'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: app-build-${{ inputs.application }}-${{ github.run_attempt }}
+          path: .ci/${{ inputs.application }}.tar
+          include-hidden-files: true
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 14
+
+  attest:
+    name: attest
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Carrick-K7/carrick-games'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      TARGET: ${{ inputs.application }}
+    steps:
+      - name: Check application identity
+        run: |
+          case "$TARGET" in
+            portal|fps|villa|reality|utopia|snooker|poker|fortune) ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: app-build-${{ inputs.application }}-${{ github.run_attempt }}
+          path: files
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: app-check-${{ inputs.application }}-${{ github.run_attempt }}
+          path: receipts
+      - name: Bind the tested archive to this run
+        run: |
+          python3 -I - <<'PY'
+          import hashlib, json, os, pathlib, sys
+          app = os.environ['TARGET']
+          archive = pathlib.Path('files', app + '.tar')
+          receipt = json.loads(pathlib.Path('receipts', app + '.receipt.json').read_bytes())
+          expect = {'protocol': 3, 'mode': 'main', 'id': app, 'run': os.environ['GITHUB_RUN_ID'],
+                    'attempt': os.environ['GITHUB_RUN_ATTEMPT'], 'revision': os.environ['GITHUB_SHA']}
+          if (not archive.is_file() or archive.is_symlink() or not 0 < archive.stat().st_size <= 512 * 1024**2 or
+                  any(receipt.get(k) != v for k, v in expect.items()) or archive.stat().st_size != receipt['archiveBytes']):
+              sys.exit('Unexpected archive or receipt')
+          with archive.open('rb') as f:
+              if hashlib.file_digest(f, 'sha256').hexdigest() != receipt['archiveDigest']:
+                  sys.exit('Archive differs from the tested build')
+          PY
+      - id: proof
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: files/${{ inputs.application }}.tar
+          create-storage-record: false
+      - env:
+          BUNDLE: ${{ steps.proof.outputs.bundle-path }}
+        run: cp -- "$BUNDLE" "$TARGET.jsonl"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: app-proof-${{ inputs.application }}-${{ github.run_attempt }}
+          path: ${{ inputs.application }}.jsonl
+          if-no-files-found: error
+          retention-days: 14

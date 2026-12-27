@@ -150,6 +150,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     process.exit(0);
   }
   const plan = await eventPlan(env);
+  if (plan.main) {
+    const { releaseIntent } = await import('./release-intent.mjs');
+    plan.intent = await releaseIntent(plan);
+  }
   const targets = plan.targets.map((t) => t.id);
   mkdirSync('.ci', { recursive: true });
   writeFileSync('.ci/apps.json', JSON.stringify(plan, null, 2) + '\n');
