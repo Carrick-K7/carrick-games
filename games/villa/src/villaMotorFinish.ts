@@ -103,6 +103,9 @@ function readRoad(road: THREE.Object3D, wholeBatch=false) {
     const p = mesh.geometry.getAttribute('position'), ix = mesh.geometry.index, bins = new Map<number, number[]>();
     for (let i = 0; i < (ix?.count ?? p.count); i += 3) {
       const a = ix?.getX(i) ?? i, b = ix?.getX(i+1) ?? i+1, c = ix?.getX(i+2) ?? i+2;
+      // The approach batch includes the path lights. Never drape the
+      // tyres or undertray over a raised lamp or the top of its post.
+      if (wholeBatch && Math.max(p.getY(a), p.getY(b), p.getY(c)) > .16) continue;
       const x0 = p.getX(a), x1 = p.getX(b), x2 = p.getX(c), z0 = p.getZ(a), z1 = p.getZ(b), z2 = p.getZ(c);
       const right = Math.floor(Math.max(x0,x1,x2) / cell), top = Math.floor(Math.max(z0,z1,z2) / cell);
       for (let row = Math.floor(Math.min(z0,z1,z2) / cell); row <= top; row++) for (let col = Math.floor(Math.min(x0,x1,x2) / cell); col <= right; col++) {

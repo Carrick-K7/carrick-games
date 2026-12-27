@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { brakeCaliper, markRotor, turnAlloy } from './villaWheelCasting.js';
+import { fitRunningGear } from './villaRunningGear.js';
 import { VillaModelBuilder } from './villaModel.js';
 import { bentRail, roundedLoop, sectionLoft, turnedSection } from './villaVehicleSections.js';
 import { motorTyreStock, type MotorTyre } from './villaMotorFinish.js';
@@ -411,17 +413,21 @@ export function coachWheels(body: VillaModelBuilder, options: { axles: readonly 
   const stock = motorTyreStock(y,radius,width,options.design,(rubber as THREE.MeshStandardMaterial).color), tyres: MotorTyre[] = [];
   const alloy = new THREE.MeshStandardMaterial({color:utility?0xb0afa3:0xb7bfc1,metalness:utility?.74:.76,roughness:utility?.28:.24});
   alloy.name='wheel/turned-alloy';
+  turnAlloy(alloy, !utility);
   for (const side of [-1, 1]) for (const z of axles) {
-    const band = (section: [number, number][], mat: THREE.Material) => builder.geometry(
-      turnedSection(section.map(([a,r]) => [side * a,r]), 44), mat, [side*x,y,z]);
+    const band = (section: [number, number][], mat: THREE.Material, count = 44, rotor = false) => {
+      const g = turnedSection(section.map(([a,r]) => [side * a,r]), count);
+      builder.geometry(rotor ? markRotor(g, rim) : g, mat, [side*x,y,z]);
+    };
     tyres.push(stock.mount(builder.root,[side*x,y,z]));
     const face = width * .405;
     band([[-width*.39,rim+.003],[face-.009,rim+.004],[face,rim+.006],[face+.003,rim],[face-.002,rim-.010],
       [face-.027,rim-.014],[-width*.38,rim-.018]], alloy);
     // A recessed swept brake track and hat. Leave the model-specific spoke
     // windows open; no bright disk across the whole inner barrel.
-    band([[-width*.24,rim*.77],[-width*.15,rim*.77],[-width*.15,rim*.48],[-width*.24,rim*.46]],alloy);
-    band([[-width*.20,rim*.48],[-width*.09,rim*.47],[-width*.09,rim*.26],[-width*.20,rim*.26]],dark);
+    band([[-width*.24,rim*.77],[-width*.15,rim*.77],[-width*.15,rim*.48],[-width*.24,rim*.46]],alloy,36,true);
+    band([[-width*.20,rim*.48],[-width*.09,rim*.47],[-width*.09,rim*.26],[-width*.20,rim*.26]],dark,24);
+    brakeCaliper(builder, [side*x,y,z], rim, width, alloy, options.design, spokes);
     builder.cylinder(side*(x-width*.10),y,z,rim*.29,rim*.29,width*.84,dark,[0,0,Math.PI/2],24);
     for (let i=0; i<spokes; i++) for (const branch of (touring ? [-1,1] : [0])) {
       const angle = i*Math.PI*2/spokes;
@@ -440,6 +446,6 @@ export function coachWheels(body: VillaModelBuilder, options: { axles: readonly 
       builder.cylinder(side*(x+face-.003),y+.040*Math.cos(a),z+.040*Math.sin(a),.0055,.007,.007,dark,[0,0,Math.PI/2],6);
     }
   }
-  builder.finish();
+  fitRunningGear(builder.finish(), tyres, radius, stock.repeats);
   return tyres;
 }

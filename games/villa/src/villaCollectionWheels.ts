@@ -74,7 +74,8 @@ function surfaceFinish(mesh: Surface, stocks: VillaFinishStocks, rim: number, al
   // compaction pass, including a scene built in a different authoring order.
   geometry.userData.animated = true;
   delete geometry.userData.villaRigidBatch;
-  const color = new THREE.BufferAttribute(new Float32Array(geometry.getAttribute('position').count * 3).fill(1), 3);
+  const color = geometry.getAttribute('color') as THREE.BufferAttribute
+    ?? new THREE.BufferAttribute(new Float32Array(geometry.getAttribute('position').count * 3).fill(1), 3);
   geometry.setAttribute('color', color);
   const cuts = stocks.tyres.map(tyre => cutWheel(mesh, tyre, rim, !stocks.spokes, alloy));
   const relative = (tint?: string) => {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { runningGear } from './villaRunningGear.js';
 import { steeringHands, type Occupancy } from './villaDriverHands.js';
 import { villaTerrainOrientation } from './villaEstateLayout.js';
 import { PLAYER_RADIUS, setVillaColliderNarrowPhase, type VillaCollider } from './villaWorld.js';
@@ -88,6 +89,7 @@ export function bindVillaRoadVehicleRig<TState, TPose extends VillaRoadVehiclePo
   for (const node of [...options.root.children]) if (node !== headers) sprungBody.add(node);
   options.root.add(sprungBody);
   const unsprung = sprungBody.getObjectByName('wheel-assembly')!;
+  const bearings = runningGear(unsprung);
   const previousSpring = new THREE.Matrix4();
   const {
     root,
@@ -230,7 +232,10 @@ export function bindVillaRoadVehicleRig<TState, TPose extends VillaRoadVehiclePo
         headers.quaternion.copy(sprungBody.quaternion);
       }
     }
-    if (moved) updateContact();
+    if (moved) {
+      bearings?.(pose, THREE.MathUtils.clamp(pose.steering || 0, -maxSteer, maxSteer));
+      updateContact();
+    }
     for (const door of doors) {
       const t = door.driver ? progress.driverDoor : progress.passengerDoor;
       door.root.rotation.y = (door.driver ? openAngle : -openAngle) * smooth(t);
