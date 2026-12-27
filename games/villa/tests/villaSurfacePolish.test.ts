@@ -4,11 +4,13 @@ import { bindRoomSurfaces } from '../src/villaInteriorSurfaces.js';
 import { roomFinishes } from '../src/villaRoomLining.js';
 import { fittedVeneer } from '../src/villaCabinetDressings.js';
 import { createVillaSuiteFittings } from '../src/villaSuiteFittings.js';
+import { addSurveyedSun } from '../src/villaSolarSurvey.js';
 
 it('uses the original three swatches and separates vanity, stone, plank and cabinet finishes', () => {
   const scene = new THREE.Scene();
   createVillaSuiteFittings(scene);
   const fits = roomFinishes();
+  const survey = addSurveyedSun(scene);
   const maps = {oak:new THREE.Texture(), limestone:new THREE.Texture(), plaster:new THREE.Texture()};
   const wood = fittedVeneer('#aa805d',0xffefde);
   const samples = [wood,fits.floor.plank,fits.floor.terrazzo];
@@ -18,6 +20,14 @@ it('uses the original three swatches and separates vanity, stone, plank and cabi
   let shelf: THREE.MeshStandardMaterial | undefined;
   try {
     bindRoomSurfaces(scene, maps, null);
+    for (const surface of [fits.wall, fits.ceiling]) {
+      survey.wireReceiver(surface);
+      const shader = {...THREE.ShaderLib.standard, uniforms:{}} as Parameters<THREE.Material['onBeforeCompile']>[0];
+      surface.onBeforeCompile(shader,{} as THREE.WebGLRenderer);
+      expect(shader.fragmentShader.match(/texture\(villaRoomField,/g)).toHaveLength(1);
+      expect(shader.fragmentShader.includes('roomLight.g = mix(')).toBe(surface===fits.ceiling);
+    }
+    expect(fits.wall.customProgramCacheKey()).not.toBe(fits.ceiling.customProgramCacheKey());
     scene.traverse(o => {
       if (!(o instanceof THREE.Mesh)) return;
       geometries.add(o.geometry);
@@ -41,6 +51,7 @@ it('uses the original three swatches and separates vanity, stone, plank and cabi
       expect(shader.fragmentShader.includes('vVanity')).toBe(m===shelf);
     }
   } finally {
+    survey.dispose();
     for (const m of [...Object.values(fits.floor),...Object.values(fits)]) if(m instanceof THREE.Material) materials.add(m);
     for (const m of materials) {if(m instanceof THREE.MeshStandardMaterial && m.map) textures.add(m.map);m.dispose()}
     for (const g of geometries) g.dispose();
