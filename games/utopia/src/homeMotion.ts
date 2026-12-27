@@ -3,6 +3,14 @@ import { clamp, cos, lerp, pi, sin, smooth } from './math.ts'
 import type { unit } from './units.ts'
 import type { Visit } from './venues.ts'
 
+// 0 = socks, 2 = both shoes. Reverse the order on returning home.
+export const changeSeconds = 1.25
+export function shoesOn(v: Visit) {
+  if (v.phase === '进门换鞋') return 2 * (1 - clamp(v.time / changeSeconds))
+  if (v.phase === '准备出门') return 2 * clamp(v.time / changeSeconds)
+  return 0
+}
+
 // One continuous run, with two landings and eleven wooden treads.
 export const stair = { x: 0.399, start: 1.201, depth: 0.168, end: 12, landing: 3.60 }
 export const stairBack = (tread: number) => stair.start + tread * stair.depth

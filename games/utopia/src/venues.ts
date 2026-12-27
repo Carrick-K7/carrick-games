@@ -1,6 +1,6 @@
 import { civic, type Lot } from './city.ts'
 import { childRoutine, upperFloor } from './childhood.ts'
-import { type HomeMotion, homePose, poseDuration, stairsUp, stairY, steerHome, toAisle, walkHome, walkingSpeed } from './homeMotion.ts'
+import { type HomeMotion, changeSeconds, homePose, poseDuration, stairsUp, stairY, steerHome, toAisle, walkHome, walkingSpeed } from './homeMotion.ts'
 import { design, isCoffee } from './designs.ts'
 import { clock, pi, clamp, dist } from './math.ts'
 import type { Person, Simulation } from './simulation.ts'
@@ -421,7 +421,7 @@ export class Rooms {
           v.waiting = true
           p.action = '等家人进门'
         }
-        set(v, '进门换鞋', 1.25, [u.x, e.z - 0.68, pi / 2])
+        set(v, '进门换鞋', changeSeconds, [u.x, e.z - 0.68, pi / 2])
       }
     } else if (employee) {
       if (l.kind === 'library')
@@ -485,6 +485,10 @@ export class Rooms {
     const v = p.visit!
     if (v.leaving) return
     v.leaving = true
+    if (v.phase === '进门换鞋' && v.still) {
+      p.action = '准备出门'
+      return
+    }
     if (dwelling(v.l) && this.standUp(v, p.age)) return
     this.exit(v)
   }
@@ -518,7 +522,9 @@ export class Rooms {
         [0, 0.19],
       ]
     if (!dwelling(l)) path.push([e.x, e.z + 0.18, -pi / 2])
-    set(v, v.employee ? civic(l.kind) ? '下班离岗' : '打烊离店' : '准备出门', 0, ...path)
+    const alreadyDressed = v.phase === '进门换鞋'
+    set(v, v.employee ? civic(l.kind) ? '下班离岗' : '打烊离店' : '准备出门', dwelling(l) ? changeSeconds : 0, ...path)
+    if (alreadyDressed) v.time = v.duration
   }
   next(p: Person, v: Visit, m: number, preview = false) {
     const { l, phase } = v
@@ -700,6 +706,12 @@ export class Rooms {
   }
   advance(p: Person, dt: number, m: number, preview = false) {
     const v = p.visit!
+    // If called back outside mid-change, retrace the lift at the door first.
+    if (v.leaving && v.phase === '进门换鞋') {
+      v.time -= dt
+      if (v.time > 0) return
+      this.exit(v)
+    }
     if (v.delay && (!v.leaving || v.rise !== undefined)) {
       const wait = Math.min(dt, v.delay)
       v.delay -= wait

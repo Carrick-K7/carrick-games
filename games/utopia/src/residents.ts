@@ -8,7 +8,8 @@ import { Kit, custom, cream, ink, iron } from './kit.ts'
 import { sin, cos, pi, rand, lerp, smooth } from './math.ts'
 import type { Person } from './simulation.ts'
 import { asleep, cushionTop, headRatio, homeToy, schoolBag, stature } from './childhood.ts'
-import { stair, stairY } from './homeMotion.ts'
+import { shoesOn, stair, stairY } from './homeMotion.ts'
+import { drawFoot } from './footwear.ts'
 import { dwelling } from './units.ts'
 
 const coat = custom(
@@ -331,11 +332,14 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
         k.add('orb', 0.067, 0.586 + bob, s * 0.118, 0.058, 0.202, 0.037, accent, 0, 0, 0, -0.35)
     }
   }
+  const worn = v && dwelling(v.l) ? (p.age < 2 ? 0 : shoesOn(v)) : 2
   for (const s of [-1, 1]) {
+    const shoe = worn - (s === 1 ? 1 : 0)
+    const changing = shoe > 0 && shoe < 1 ? sin(pi * smooth(shoe)) : 0
     const swing = s * sw,
-      lift = moving && !motion?.stair ? Math.max(0, cos(phase) * s) : 0
+      lift = moving && !motion?.stair ? Math.max(0, cos(phase) * s) : changing
     const z = 0.073 * s
-    let foot = swing * 0.136, ankle = 0.078 + 0.076 * lift
+    let foot = swing * 0.136 + 0.054 * changing, ankle = 0.078 + 0.076 * lift
     let knee = foot * 0.46 + 0.053 * lift + 0.006, kneeH = 0.239 + lift * 0.028
     if (motion?.stair && motion.tread !== undefined) {
       const step = stairFoot(motion.tread, motion.stair, s, height)
@@ -358,17 +362,11 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
       // Even the tallest diner needs clearance under the 0.5825 table underside.
       kneeH = lerp(0.239, table ? 0.377 : 0.386, tuck) + 0.4 * heels
     }
-    // Articulated knees, heel lift, a separate sole and a cuff.
+    // Change one foot at the top of its lift while the other stays planted.
     k.rod(0, 0.39 + bob, z, knee, kneeH, z, asleepNow || homeSeat ? 0.099 : 0.114, pants)
     k.ball(knee, kneeH, z, 0.114, 0.102, 0.114, pants)
     k.rod(knee, kneeH, z, foot, ankle, z, 0.107, pants)
-    k.add('round', foot + 0.029, ankle - 0.023, z, 0.177, 0.076, 0.114, shoes, 0, 0, 0, -0.16 * lift)
-    k.add('round', foot + 0.032, ankle - 0.062, z, 0.186, 0.032, 0.121, shell, 0, 0, 0, -0.16 * lift)
-    if (near) {
-      k.cyl(foot, ankle + 0.013, z, 0.11, 0.05, shell)
-      k.box(foot + 0.059, ankle + 0.016, z, 0.022, 0.009, 0.077, shell)
-      k.box(foot + 0.092, ankle + 0.011, z, 0.013, 0.01, 0.061, shell)
-    }
+    drawFoot(k, foot, ankle, z, -0.16 * lift, shoe >= 0.5, shoes, near)
     if(hands) {cafeArm(k,hands,s,skin,cloth); continue}
     if (!young && !moving && !wet && !p.visit && hobbyHands(k, p, s, bob, time, cloth, skin, near)) continue
     const hold = wet && s === 1,

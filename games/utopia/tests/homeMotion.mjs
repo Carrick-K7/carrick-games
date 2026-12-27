@@ -3,6 +3,8 @@ import * as T from 'three'
 import { CameraRig } from '../src/camera.ts'
 import { upperFloor } from '../src/childhood.ts'
 import { sample } from '../src/city.ts'
+import { outsole, sock, upper } from '../src/footwear.ts'
+import { changeSeconds } from '../src/homeMotion.ts'
 import { room } from '../src/interiors.ts'
 import { Kit, shapes } from '../src/kit.ts'
 import { household } from '../src/living.ts'
@@ -50,13 +52,17 @@ function stairs(w, lot, j) {
 function render(p, t) {
   const v = p.visit
   actor.reset()
-  pedestrian(actor, { ...p, x: v.x, z: v.z, a: v.a }, 1, false, t)
+  pedestrian(actor, v ? { ...p, x: v.x, z: v.z, a: v.a } : p, 1, false, t)
+  const count = kind => (actor.buckets.get(kind)?.mat.length ?? 0) / 16
+  const shoes = count(outsole)
+  assert.equal(count(upper), shoes, 'unpaired shoe upper')
+  assert.equal(count(sock) + shoes, 2, 'missing or doubled foot')
+  return shoes
 }
 
 // The stool and round table in household() share a small gap. Test the
-// moving knees, shoes and hands against both sides of it, including on exit.
+// moving knees, feet and hands against both sides of it, including on exit.
 function checkMeal(p, t, seat, side) {
-  render(p, t)
   let bottom = Infinity
   for (const { mat, kind } of actor.buckets.values()) {
     const positions = shapes[kind].attributes.position
@@ -88,12 +94,15 @@ function checkMeal(p, t, seat, side) {
 function checkStep(p, t, steps, contacts) {
   const support = steps[Math.round(p.visit.motion.tread) - 1]
   if (!support) return // landing
-  render(p, t)
-  const { mat } = actor.buckets.get('round')
-  const height = new T.Vector3().setFromMatrixScale(actor.base).y
+  const { mat } = actor.buckets.get(sock)
+  const positions = shapes[sock].attributes.position
+  const bounds = new T.Box3()
   for (let i = 0; i < mat.length; i += 16) {
-    if (Math.abs(mat[i + 5] - height * 0.032) > 1e-5) continue
-    const sole = new T.Vector3(mat[i + 12], mat[i + 13] - height * 0.016, mat[i + 14])
+    matrix.fromArray(mat, i)
+    bounds.makeEmpty()
+    for (let j = 0; j < positions.count; j++)
+      bounds.expandByPoint(vertex.fromBufferAttribute(positions, j).applyMatrix4(matrix))
+    const sole = bounds.getCenter(vertex).setY(bounds.min.y)
     if (Math.abs(sole.x - support.x) < 0.21 && Math.abs(sole.z - support.z) < 0.08 &&
         Math.abs(sole.y - support.y) < 0.001) {
       contacts.add(support)
@@ -129,13 +138,28 @@ function visit(lot, adult) {
         if (!p.visit) continue
         rooms.advance(p, dt, minute)
         const v = p.visit
-        if (!v || v.waiting) continue
         const state = follow[i], rig = state.rig
+        if (!v) {
+          assert.equal(state.last.shoes, 2, 'left home without putting shoes on')
+          assert.equal(render(p, time), 2, 'missing outdoor shoes')
+          continue
+        }
+        if (v.waiting) continue
         rig.update(dt, world)
         assert.equal(rooms.watching, p)
         const eye = rig.cam.position, angle = rig.cam.quaternion
         const position = new T.Vector3(p.x, p.y, p.z)
         const context = `${lot.id} / ${p.id} / ${v.phase} / ${time.toFixed(2)}`
+        // At the entrance a resident can change one foot at a time. A
+        // departure request alone must not put shoes on in bed or on stairs.
+        const shoes = render(p, time)
+        const change = shoes - (state.last?.shoes ?? 2)
+        if (v.phase === '进门换鞋') {
+          if (!v.still) assert.equal(shoes, 2, context)
+          assert(change === 0 || change === -1, context)
+        } else if (v.phase === '准备出门' && v.still) {
+          assert(change === 0 || change === 1, context)
+        } else assert.equal(shoes, 0, context)
         if (state.last) {
           const prev = state.last
           const turn = p.a - prev.heading
@@ -144,7 +168,7 @@ function visit(lot, adult) {
           assert(eye.distanceTo(prev.eye) < 0.45, 'camera jumped ' + context)
           assert(angle.angleTo(prev.angle) < Math.PI / 8, 'camera spun ' + context)
         }
-        state.last = { position, heading: p.a, eye: eye.clone(), angle: angle.clone() }
+        state.last = { position, heading: p.a, eye: eye.clone(), angle: angle.clone(), shoes }
         if (v.motion?.stair) {
           assert(Math.abs(v.x - steps[0].x) < 0.19, 'left the treads ' + context)
           checkStep(p, time, steps, v.motion.stair > 0 ? state.up : state.down)
@@ -187,6 +211,40 @@ visit(ma.home, ma)
 // Tall and short adult fixtures in a compact row house and a detached home.
 visit(city.lots.find(l => room(l) && l.kind === 'flats' && unitCount(l) === 3), city.people.find(p => p.id === 300))
 visit(city.lots.find(l => room(l) && l.kind === 'villa'), city.people.find(p => p.id === 267))
+
+// Interrupt each frame at the door. The original ankle transforms, including
+// the pitch of the lifted foot, must replay backwards without a snap.
+for (let frame = 1; frame < changeSeconds / dt; frame++) {
+  const rooms = new Rooms(), [p] = residents(ma.home, ma)
+  rooms.enter(p, 1095)
+  for (let i = 0; i < 4 / dt && !p.visit.still; i++) rooms.advance(p, dt, 1095)
+  assert(p.visit.still)
+  const feet = () => {
+    render(p, p.visit.time)
+    return [outsole, sock].map(kind => actor.buckets.get(kind)?.mat.slice() ?? [])
+  }
+  const history = [feet()]
+  while (history.length < frame) {
+    rooms.advance(p, dt, 1095)
+    history.push(feet())
+  }
+  assert.equal(p.visit.phase, '进门换鞋')
+  rooms.leave(p)
+  for (const previous of history.reverse()) {
+    const current = feet()
+    for (const [i, mat] of previous.entries()) {
+      assert.equal(current[i].length, mat.length, 'shoe changed on interruption')
+      assert(mat.every((x, j) => Math.abs(x - current[i][j]) < 1e-6), 'ankle jumped on interruption')
+    }
+    rooms.advance(p, dt, 1095)
+  }
+  for (let t = 0; t < 8 && p.visit; t += dt) {
+    assert.equal(render(p, t), 2, 'walked away from the entrance in socks')
+    rooms.advance(p, dt, 1095)
+  }
+  assert(!p.visit && !p.hidden)
+  assert.equal(render(p, 8), 2)
+}
 
 // With all three sofa places reserved, the diner can change activities on
 // the stool. Even the next full cycle must not send them back to the aisle.
