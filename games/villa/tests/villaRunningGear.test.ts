@@ -60,6 +60,43 @@ describe.each(models)('%s running gear', (field, build) => {
   });
 });
 
+// Hit the actual lenses in the closed car. The electric sedan and the
+// pickup have separate lamps, the other three carry a full-width guide.
+it.each(models)('%s has visible, switchable rear optics with its own centre treatment', (field, build) => {
+  const scene = new THREE.Group(), model = build(scene);
+  const body = model.sprungBody.parent!;
+  const pose = {...createVillaDriving(), x:44, z:10, yaw:0, braking:false};
+  const update = () => {
+    model.update(1, {...createVillaActivities(), [field]:pose});
+    scene.updateMatrixWorld(true);
+  };
+  try {
+    update();
+    const [x, y, centre] = {
+      driving: [.53, .692, .692], pickup: [.812, 1.076, 1.076],
+      suv: [.49, .902, .913], roadster: [.48, .65, .65], cabriolet: [.48, .662, .664],
+    }[field];
+    const rear = (x:number, y:number) => {
+      const from = body.localToWorld(new THREE.Vector3(x, y, -3.3));
+      const axis = new THREE.Vector3(0,0,1).transformDirection(body.matrixWorld);
+      const hit = new THREE.Raycaster(from,axis,0,1.36).intersectObject(body)[0];
+      const mat = (hit.object as THREE.Mesh).material;
+      return mat instanceof THREE.MeshPhysicalMaterial && mat.emissive.r > mat.emissive.g * 3 && mat.emissive.r > .08 ? mat : null;
+    };
+    const sides = [rear(-x,y),rear(x,y)], ribbon = rear(0,centre);
+    for (const m of sides) expect(m).toBeTruthy();
+    expect(Boolean(ribbon)).toBe(field!=='driving' && field!=='pickup');
+    const lamps = [...sides, ribbon].filter((m):m is THREE.MeshPhysicalMaterial=>m!==null);
+    const before = lamps.map(m=>m.emissiveIntensity);
+    pose.braking = true;
+    update();
+    lamps.forEach((m,i)=>expect(m.emissiveIntensity).toBeGreaterThan(before[i] * 2));
+    pose.braking = false;
+    update();
+    expect(lamps.map(m=>m.emissiveIntensity)).toEqual(before);
+  } finally { dispose(scene); }
+});
+
 it('steers to a common rear-axle centre in both directions', () => {
   for(const steer of [-.55,-.11,.25,.43])for(const x of [-.945,.945]) {
     const a=wheelArc(x,true,2.9,steer);
