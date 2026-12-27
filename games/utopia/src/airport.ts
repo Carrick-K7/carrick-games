@@ -362,7 +362,7 @@ export function airport(k: Kit) {
       for (let m = 0; m < 3; m++) {
         const u = 0.7 + r() * 1.23
         k.add(
-          'tuft',
+          'boulder',
           j + r() * 1.4,
           -0.59 - r() * 0.32,
           -0.36 - r() * 1.38,
@@ -370,7 +370,7 @@ export function airport(k: Kit) {
           u * 1.05,
           u,
           r() < 0.5 ? 0x7a8077 : 0x939086,
-          0,
+          60,
           r() * pi,
           0.3 * r(),
           0.4 * r(),

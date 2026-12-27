@@ -1,3 +1,4 @@
+import { boulder } from './outcrop.ts'
 import * as T from 'three'
 import { shops } from './shops.ts'
 import { pi } from './math.ts'
@@ -19,13 +20,15 @@ export const shapes: Record<string, T.BufferGeometry> = {
   orb: new T.SphereGeometry(0.5, 16, 11),
   leaf: new T.IcosahedronGeometry(0.5, 1),
   soft: new T.IcosahedronGeometry(0.5, 1),
+  boulder: boulder(16),
+  cobble: boulder(8),
   tuft: new T.IcosahedronGeometry(0.5, 2),
   ring: new T.TorusGeometry(0.5, 0.012, 9, 84),
   plane: new T.PlaneGeometry(1, 1),
   wedge: new T.CylinderGeometry(0, 0.706, 1, 4).rotateY(pi / 4),
 }
-// Wind- and water-worn boulders. Keep the outline irregular at street level,
-// round the normals across the strata, flatten the crown and bury the footing.
+// Retain the original irregular tufts for crops. Coastal rock has a
+// separate profile and material so water marks cannot appear in a field.
 const rocks = shapes.tuft.getAttribute('position'),
   faces = shapes.tuft.getAttribute('normal')
 for (let i = 0; i < rocks.count; i++) {
@@ -78,6 +81,7 @@ export const distantCanopies = new Map<string, string>([
   ['ring', 'lowring'],
   ['c', 'pole'],
   ['tuft', 'soft'],
+  ['boulder', 'cobble'],
 ])
 export const horizonCanopies = new Map<string, string>()
 export const fineFoliage = new Set<string>()
@@ -217,7 +221,7 @@ export class Kit {
     let key = (this.near ? '!' : '') + k
     if (
       this.chunk &&
-      (this.near || forestGroups.has(k) || ['b', 'leaf', 'c', 'tuft', 'round', 'orb', 'disc'].includes(k))
+      (this.near || forestGroups.has(k) || ['b', 'leaf', 'c', 'tuft', 'boulder', 'round', 'orb', 'disc'].includes(k))
     ) {
       const tile = fineFoliage.has(k) ? 44 : 96
       key += ':' + Math.floor(m[12] / tile) + ',' + Math.floor(m[14] / tile)
@@ -292,7 +296,7 @@ export class Kit {
         !this.dynamic &&
         this.chunk &&
         count > 24 &&
-        ['b', 'round', 'c', 'orb', 'tuft', 'leaf', 'disc'].includes(b.kind)
+        ['b', 'round', 'c', 'orb', 'tuft', 'boulder', 'leaf', 'disc'].includes(b.kind)
       )
         bands(b, count)
       if (b.cap < count) {

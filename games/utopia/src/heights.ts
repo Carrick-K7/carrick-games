@@ -171,7 +171,7 @@ export function highlands(k: Kit) {
     const m = sin(x * 0.37) + cos(z * 0.43) + sin(x * 0.18 + z * 0.11)
     if (m > -0.65 && r() < 0.65 && y < 34) tree(k, x, z, 2.66 + r() * 4.32, r, y - 0.49)
     else if (m < -0.65)
-      k.add('tuft', x, y - 0.31, z, 1.9 + r(), 1 + r() * 1.5, 1.5 + r() * 2, 0x9c9786, 0, r() * pi, 0.2, 0.26)
+      k.add('boulder', x, y - 0.31, z, 1.9 + r(), 1 + r() * 1.5, 1.5 + r() * 2, 0x9c9786, 60, r() * pi, 0.2, 0.26)
     else grass(k, x, y - 0.21, z, 1.74, 0.87, pi * r())
   }
   let last: { x: number; y: number; z: number } | undefined

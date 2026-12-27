@@ -1,3 +1,6 @@
+import { tideShader } from './shoreline.ts'
+import { outcropShader } from './outcrop.ts'
+import { plantingShader } from './planting.ts'
 import { pavingShader } from './paving.ts'
 import { quiltMaterial } from './quilt.ts'
 import { mapleShader } from './maple.ts'
@@ -44,7 +47,7 @@ void main(){
  mat3 m=mat3(instanceMatrix);
  vec3 size=vec3(length(m[0]),length(m[1]),length(m[2]));
  vec4 p=instanceMatrix*vec4(position,1.);
- if(fx.x==4.) p.xz+=vec2(sin(time*1.55+p.z*.41+p.x*.17),cos(time+p.x*.24))*.062*(fx.y==1.?max(0.,position.y):position.y+.55);
+ if(fx.x==4.) p.xz+=vec2(sin(time*1.55+p.z*.41+p.x*.17),cos(time+p.x*.24))*.062*(fx.y==1.?max(0.,position.y)*(fx.w==2.?.36:1.):position.y+.55);
  if(fx.x==27.){
    float line=position.z*10.-.2*sin(.74*p.x+time*1.2)-.14*sin(1.67*p.x-time);
    p.y+=size.y*exp(-line*line*(line<0.?.41:.25))*(1.-smoothstep(.38,.5,abs(position.x)))*(.99+.073*sin(p.x*1.52+time));
@@ -236,7 +239,13 @@ void main(){
    a*=mix(vec3(.68,.84,.8),vec3(1.1,1.02,.98),canopy)*(.68+.36*branch+.36*speck);
    // Distinct flowers, autumn lobes and folded green foliage. A tiny amount
    // of transmitted light keeps backlit petals from turning grey.
-   if(V.y==2.){
+   if(V.y==1.&&V.w>0.){
+     if(U.y>.5){
+       vec3 petal=mix(vec3(1.,.97,.83),vec3(1.,.59,.47),step(1.5,U.y));
+       a=mix(vec3(.98,.57,.09),petal,smoothstep(.22,.36,U.x));
+       amb*=.94+.13*U.x;
+     }else a*=.71+.46*U.x;
+   }else if(V.y==2.){
      float tip=U.x;
      if(V.z==1.){
        a=mix(a,vec3(.986,.731,.77),.21+.53*tip);
@@ -272,9 +281,10 @@ void main(){
    a*=counterMaple(vec3(Q.y*.61,0.,Q.x),1.,.206);
  }else if(sty==53.){
    a*=counterMaple(Q,n.y,V.y);
- }else if(sty==23.){
-   float bark=noise(vec2((Q.x+.62*Q.z)*.118,Q.y*.015));
-   a*=.816+.279*bark+.109*noise(P.zy*.15);
+ }else if(sty==60.){
+   ${outcropShader}
+ }else if(sty==23.||sty==61.||sty==62.){
+   ${plantingShader}
  }else if(sty==5.){
    // A single letter needs less atlas width than a full street sign.
    float u=V.w>0.?.5+(U.x-.5)*V.w:U.x;
@@ -290,6 +300,7 @@ void main(){
     float bulbs=exp(-.045*pow(abs(length(park)-8.),2.))+.5*exp(-.08*abs(P.z-88.));
     em+=lit*vec3(.42,.221,.092)*bulbs;
     a*=mix(vec3(.95,.95,.93),vec3(1.04,1.04,1.05),m)*(.937+.132*speck)*(1.-.26*wetSand);
+    ${tideShader}
  }else if(sty==18.){
     vec2 xy=P.xz+vec2(.28,.41)*P.y;
     float chips=.6*noise(xy*.00163)+.4*noise(xy*.0079);

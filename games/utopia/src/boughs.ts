@@ -2,122 +2,141 @@ import * as T from 'three'
 import { custom, shapes } from './kit.ts'
 import { TAU, rand } from './math.ts'
 
-// A flowering spur, a palmate maple leaf and a folded evergreen leaf have
-// different profiles. Bend and light both sides of each blade, no camera cards.
-export function shoots(shape: string, kind: 'petals' | 'maple' | 'leaves' | 'needles', seed: number) {
-  const r = rand(seed),
-    g = shapes[shape],
-    p = g.getAttribute('position'),
-    n = g.getAttribute('normal')
-  const P: number[] = [],
-    N: number[] = [],
-    U: number[] = [],
-    indices: number[] = []
-  const point = (v: T.Vector3, norm: T.Vector3, light: number, core = 0) => {
+type Species = 'petals' | 'maple' | 'leaves' | 'needles'
+const sprays = { petals: 18, maple: 21, leaves: 7, needles: 6 }
+const up = new T.Vector3(0, 1, 0)
+
+// Fold the leaves in space, sharing their summer, autumn or blossom tint
+// with the parent bough. The same normals shade both sides in transmitted light.
+export function shoots(shape: string, kind: Species, seed: number) {
+  const r = rand(seed), crown = shapes[shape]
+  const p = crown.getAttribute('position'), n = crown.getAttribute('normal')
+  const P: number[] = [], N: number[] = [], U: number[] = [], indices: number[] = []
+  const point = (v: T.Vector3, normal: T.Vector3, light: number, core = 0) => {
     const ix = P.length / 3
     P.push(v.x, v.y, v.z)
-    N.push(norm.x, norm.y, norm.z)
+    N.push(normal.x, normal.y, normal.z)
     U.push(light, core)
     return ix
   }
   const tri = (a: number, b: number, c: number) => indices.push(a, b, c, a, c, b)
   const read = (a: T.BufferAttribute | T.InterleavedBufferAttribute, i: number) =>
     new T.Vector3().fromBufferAttribute(a, i)
-  const bloom = kind === 'petals',
-    maple = kind === 'maple'
-  const sprays = bloom ? 41 : maple ? 43 : 14
-  const step = 240
+  function stalk(start: T.Vector3, root: number, tip: number, side: T.Vector3, normal: T.Vector3) {
+    tri(root, point(start.clone().addScaledVector(side, .004), normal, .04), tip)
+  }
+
+  function blossom(base: T.Vector3, origin: number, axis: T.Vector3, side: T.Vector3, normal: T.Vector3) {
+    const across = new T.Vector3().crossVectors(axis, side)
+    const center = base.clone().addScaledVector(axis, .029 + r() * .029)
+    const radius = .043 + r() * .023, turn = r() * TAU
+    const middle = point(center, normal, .16, 1)
+    stalk(base, origin, middle, side, normal)
+    // Five cupped petals. A shallow notch and the turned-up shoulders
+    // divide each petal into two lobes around a warm, recessed centre.
+    for (let h = 0; h < 5; h++) {
+      const angle = turn + h * TAU / 5, size = radius * (.86 + .14 * r())
+      const petal = (offset: number, reach: number, lift: number) => {
+        const a = angle + offset
+        const v = side.clone().multiplyScalar(Math.cos(a)).addScaledVector(across, Math.sin(a))
+        const pos = center.clone().addScaledVector(v, size * reach).addScaledVector(axis, size * lift)
+        return point(pos, normal.clone().addScaledVector(v, -.72 * lift).normalize(), .15 + .84 * reach, .14)
+      }
+      const left = petal(-.58, .38, .19), shoulder = petal(-.42, .84, .34)
+      const lobe = petal(-.18, 1, .27), notch = petal(0, .83, .18)
+      const right = petal(.19, 1, .27), rim = petal(.44, .82, .33), end = petal(.58, .38, .19)
+      tri(middle, left, shoulder)
+      tri(middle, shoulder, lobe)
+      tri(middle, lobe, notch)
+      tri(middle, notch, right)
+      tri(middle, right, rim)
+      tri(middle, rim, end)
+    }
+  }
+
+  function leaf(base: T.Vector3, origin: number, axis: T.Vector3, side: T.Vector3, normal: T.Vector3) {
+    const maple = kind === 'maple'
+    const growth = maple ? 1 : T.MathUtils.clamp(1 + 2.2 * base.y, .62, 1)
+    const len = (.085 + r() * .039) * growth, light = .49 + r() * .46
+    const fold = new T.Vector3().crossVectors(side, axis)
+    if (fold.y < 0) fold.negate()
+    const ns = normal.clone().addScaledVector(fold, .52).normalize()
+    let previous = -1
+    const margin = (t: number, width: number, brightness: number) => {
+      const pos = base.clone().addScaledVector(axis, t * len).addScaledVector(side, width * len)
+      pos.addScaledVector(fold, -Math.abs(width) * len * .28)
+      pos.y -= .114 * t * t * len
+      const q = ns.clone().addScaledVector(side, width * 1.73).normalize()
+      const id = point(pos, q, light * brightness, maple ? Math.abs(width) : 0)
+      if (previous >= 0) tri(origin, previous, id)
+      previous = id
+    }
+    if (maple) {
+      for (let i = -7; i <= 7; i++) {
+        const h = Math.abs(i)
+        const length = (1 - .013 * h * h) * (h % 2 ? .46 : 1)
+        margin(Math.cos(i * .242) * length, Math.sin(i * .242) * length, h % 2 ? .52 : 1)
+      }
+    } else {
+      margin(.23, -.21, .67)
+      margin(.55, -.279, .84)
+      margin(.81, -.17, .89)
+      margin(1, 0, 1)
+      margin(.81, .17, .89)
+      margin(.55, .279, .84)
+      margin(.23, .21, .67)
+    }
+  }
+
+  function needles(base: T.Vector3, origin: number, axis: T.Vector3, side: T.Vector3) {
+    for (let i = -2; i <= 2; i++) {
+      const t = i * .39
+      const ray = axis.clone().multiplyScalar(Math.cos(t)).addScaledVector(side, Math.sin(t))
+      const len = (.091 + r() * .016) * (1 - .095 * Math.abs(i))
+      const tip = base.clone().addScaledVector(ray, len)
+      tip.y -= .009 * Math.abs(i)
+      const j = point(tip, ray, .93)
+      for (const s of [-1, 1]) {
+        const ridge = base.clone().lerp(tip, .42).addScaledVector(side, s * .009)
+        const normal = ray.clone().addScaledVector(side, s * .57).normalize()
+        tri(origin, point(ridge, normal, .55), j)
+      }
+    }
+  }
+
+  // One icosahedron per branch end. Draw each selected face once, weighting
+  // the outside of the crown more heavily than the shaded interior.
+  const step = shapes.soft.getAttribute('position').count
   for (let j = 0; j < p.count; j += step) {
-    for (let t = 0; t < sprays; t++) {
-      const i = j + 3 * Math.floor((r() * step) / 3)
-      const base = read(p, i)
-        .add(read(p, i + 1))
-        .add(read(p, i + 2))
-        .multiplyScalar(1 / 3)
-      const normal = read(n, i)
-        .add(read(n, i + 1))
-        .add(read(n, i + 2))
-        .normalize()
-      if (base.dot(normal) < (maple ? -0.067 : 0.04) && t % 3) continue
-      const start = base.clone().addScaledVector(normal, -0.019)
-      const shift = r() * TAU
-      for (let k = 0; k < (bloom ? 3 : 2); k++) {
-        const ang = shift + k * 2.397
-        const axis = new T.Vector3(Math.cos(ang), r() * 1.36 - 0.712, Math.sin(ang))
-          .addScaledVector(normal, 0.89)
-          .normalize()
-        if (maple && t % 2 === 0) axis.y -= 0.51
-        axis.normalize()
-        const side = new T.Vector3(-axis.z, 0.135, axis.x).normalize()
-        const other = new T.Vector3().crossVectors(axis, side).normalize()
-        const len = (0.067 + r() * 0.061) * (kind === 'needles' ? 0.86 : 1)
-        const light = 0.25 + 0.68 * r()
-        const ns = normal.clone().addScaledVector(axis, 0.487).normalize()
-        if (bloom) {
-          const ctr = start.clone().addScaledVector(axis, len * 0.62)
-          const radius = 0.021 + r() * 0.025
-          const center = point(ctr, ns, light, 1)
-          for (let h = 0; h < 5; h++) {
-            const a = ang + (h * TAU) / 5
-            const petal = (offset: number, scale: number) => {
-              const t = a + offset
-              const u = side.clone().multiplyScalar(Math.cos(t)).addScaledVector(other, Math.sin(t))
-              return point(
-                ctr
-                  .clone()
-                  .addScaledVector(u, radius * scale)
-                  .addScaledVector(axis, radius * scale * 0.376),
-                ns.clone().addScaledVector(u, 0.377),
-                light,
-                0,
-              )
-            }
-            const l = petal(-0.62, 0.58),
-              a0 = petal(-0.386, 0.863),
-              tip = petal(0.026, 1),
-              a1 = petal(0.401, 0.89),
-              end = petal(0.62, 0.58)
-            tri(center, l, a0)
-            tri(center, a0, tip)
-            tri(center, tip, a1)
-            tri(center, a1, end)
-          }
-        } else if (maple) {
-          const origin = point(start, normal, light * 0.5)
-          let prev = -1
-          for (let h = -5; h <= 5; h++) {
-            const l = len * (0.94 - 0.052 * Math.abs(h)) * (h % 2 ? 0.556 : 1)
-            const blade = axis
-              .clone()
-              .multiplyScalar(Math.cos(h * 0.318))
-              .addScaledVector(side, Math.sin(h * 0.318))
-            const tip = start.clone().addScaledVector(blade, l)
-            tip.y -= 0.146 * l + 0.008 * (h % 2)
-            const a = point(tip, ns.clone().addScaledVector(blade, 0.36), light, Math.abs(h) / 5)
-            if (prev >= 0) tri(origin, prev, a)
-            prev = a
-          }
-        } else {
-          const wid = len * (kind === 'needles' ? 0.108 : 0.243)
-          const c = start.clone().addScaledVector(axis, len * 0.48)
-          const v = point(start, normal, 0.28)
-          const left = point(
-            c.clone().addScaledVector(side, -wid),
-            ns.clone().addScaledVector(side, -0.31),
-            light,
-          )
-          const mid = point(c.clone().addScaledVector(other, -wid * 0.42), ns, 0.71)
-          const right = point(
-            c.clone().addScaledVector(side, wid),
-            ns.clone().addScaledVector(side, 0.31),
-            light,
-          )
-          const tip = point(start.clone().addScaledVector(axis, len), ns, 0.94)
-          tri(v, left, mid)
-          tri(mid, left, tip)
-          tri(v, mid, right)
-          tri(right, mid, tip)
-        }
+    const branch = new T.Vector3(), faces = []
+    for (let i = j; i < j + step; i += 3) {
+      const base = read(p, i).add(read(p, i + 1)).add(read(p, i + 2)).multiplyScalar(1 / 3)
+      const normal = read(n, i).add(read(n, i + 1)).add(read(n, i + 2)).normalize()
+      branch.add(base)
+      faces.push({ base, normal, score: base.dot(normal) + .68 * r() })
+    }
+    branch.divideScalar(faces.length)
+    const root = point(branch, up, .08)
+    faces.sort((a, b) => b.score - a.score)
+    for (const { base, normal } of faces.slice(0, sprays[kind])) {
+      // Seat the start of each sprig just inside its own spray.
+      base.lerp(branch, .18)
+      const turn = TAU * r()
+      const tangent = new T.Vector3(Math.cos(turn), .26 * r(), Math.sin(turn))
+      const side = new T.Vector3().crossVectors(normal, tangent).normalize()
+      const origin = point(base, normal, .21)
+      stalk(branch, root, origin, side, normal)
+      if (kind === 'needles') {
+        needles(base, origin, normal, side)
+        continue
+      }
+      for (const s of [-1, 1]) {
+        const axis = normal.clone().addScaledVector(side, s * (.69 + .36 * r())).normalize()
+        // Low shoots reach back toward the sun, clear of the footpath.
+        if (axis.y < 0) axis.setY(axis.y * .45).normalize()
+        const across = new T.Vector3().crossVectors(axis, up).normalize().applyAxisAngle(axis, r() - .5)
+        if (kind === 'petals') blossom(base, origin, axis, across, normal)
+        else leaf(base, origin, axis, across, normal)
       }
     }
   }

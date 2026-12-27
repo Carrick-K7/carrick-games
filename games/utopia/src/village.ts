@@ -27,7 +27,7 @@ export function village(k: Kit) {
       const u = j / 6,
         s = 0.89 + 1.85 * r()
       k.add(
-        'tuft',
+        'boulder',
         x + (X - x) * u,
         -0.59 + r() * 0.31,
         z + (Z - z) * u,
@@ -35,7 +35,7 @@ export function village(k: Kit) {
         s * (0.54 + r() * 0.4),
         s * 0.86,
         r() < 0.58 ? 0x9a947e : 0xb3aa8a,
-        0,
+        60,
         r() * pi,
         r(),
         0.1,

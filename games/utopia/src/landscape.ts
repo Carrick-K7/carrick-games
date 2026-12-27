@@ -327,7 +327,9 @@ function coastLife(k: Kit, r: () => number) {
     k.add('round', 54, 0.003, z, 19.32, 0.035, 19.36, 0x99c976, 8)
     k.box(44.12, 0.054, z, 1.52, 0.12, 19.81, 0xe4d2ad)
     for (let i = -8; i <= 8; i += 4) {
-      tree(k, 43.35, z + i, 2.25 + r(), r, 0.1, true)
+      // A flush, slotted tree grate in the waterside promenade.
+      k.cyl(43.35, .133, z + i, .93, .09, 0x50575a, 62)
+      tree(k, 43.35, z + i, 2.25 + r(), r, .16, true)
       if (i % 8 === 0) bench(k, 44.58, z + i, 1.57)
     }
     for (let i = 46; i <= 62; i += 2) shrub(k, i, z + 10.56, 0.88, r)
@@ -408,6 +410,9 @@ function northBank(k: Kit) {
       const d = Math.hypot(X - x, Z - z)
       k.at((x + X) / 2, 0, (z + Z) / 2, Math.atan2(z - Z, X - x))
       k.box(0, -0.61, 0, d + 0.29, 1.23, 1.34, 0xbdaf93)
+      if (!forestClearance(x, z) && clearOfStreet(x, z, 6.7) && !inBridgeReserve({ x, z }) &&
+          (x < 276 || Math.abs(z - linkZ(x)) > 5.4))
+        k.add('boulder', -d / 2, -.59, -.47, 2.72, 1.62, 2.16, 0xada28f, 60, j * 2.46)
       for (let i = 1; i < d; i += 1.84) {
         const p = { x: x + ((X - x) * i) / d, z: z + ((Z - z) * i) / d }
         if (
@@ -418,7 +423,7 @@ function northBank(k: Kit) {
           continue
         const s = 1.2 + r() * 1.5
         const coast = inBridgeReserve(p) ? cleared : k
-        coast.add('tuft', i - d / 2, -0.55, -0.68, s, 1.28 + r() * 0.65, 1.79, 0xb3aa97, 0, r() * pi)
+        coast.add('boulder', i - d / 2, -0.55, -0.68, s, 1.28 + r() * 0.65, 1.79, 0xb3aa97, 60, r() * pi)
         if (r() < 0.36) shrub(coast, i - d / 2, 0.42, 1.1, r)
       }
     }
