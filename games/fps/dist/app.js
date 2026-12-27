@@ -1,23 +1,23 @@
-import {outcome} from './outcome.js?v=2.19.0'
-import {readMods,customize} from './attachments.js?v=2.19.0'
-import {ratingNames,weaponRatings} from './ratings.js?v=2.19.0'
-import {workbench,bindBench} from './workbench.js?v=2.19.0'
-import {modeTiles,serviceRecord} from './deck.js?v=2.19.0'
-import {transfers} from './profile.js?v=2.19.0'
-import {formats,sideName} from './matches.js?v=2.19.0'
-import {tricks} from './tricks.js?v=2.19.0'
-import {Redeploy} from './redeploy.js?v=2.19.0'
-import {Confirmation,confirmationDuration} from './confirmation.js?v=2.19.0'
-import {coast,breakthrough} from './harbour.js?v=2.19.0'
-import {icon,embers,silhouette} from './ui.js?v=2.19.0';
-import {Pace,FrameLoop} from './pace.js?v=2.19.0'
-import {Tape,action as drive} from './tape.js?v=2.19.0'
-import {prepare,compactStart,refineField} from './preparation.js?v=2.19.0'
-import {media} from './resources.js?v=2.19.0'
-import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.19.0'
-import {kits,kitSlot,zones,clamp,makePort,mobility} from './world.js?v=2.19.0';
-import {Interface,chart} from './hud.js?v=2.19.0';
-import {AudioEngine} from './sound.js?v=2.19.0';
+import {outcome} from './outcome.js?v=2.19.1'
+import {readMods,customize} from './attachments.js?v=2.19.1'
+import {ratingNames,weaponRatings} from './ratings.js?v=2.19.1'
+import {workbench,bindBench} from './workbench.js?v=2.19.1'
+import {modeTiles,serviceRecord} from './deck.js?v=2.19.1'
+import {transfers} from './profile.js?v=2.19.1'
+import {formats,sideName} from './matches.js?v=2.19.1'
+import {tricks} from './tricks.js?v=2.19.1'
+import {Redeploy} from './redeploy.js?v=2.19.1'
+import {Confirmation,confirmationDuration} from './confirmation.js?v=2.19.1'
+import {coast,breakthrough} from './harbour.js?v=2.19.1'
+import {icon,embers,silhouette} from './ui.js?v=2.19.1';
+import {Pace,FrameLoop} from './pace.js?v=2.19.1'
+import {Tape,action as drive} from './tape.js?v=2.19.1'
+import {prepare,compactStart,refineField} from './preparation.js?v=2.19.1'
+import {media} from './resources.js?v=2.19.1'
+import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.19.1'
+import {kits,kitSlot,zones,clamp,makePort,mobility} from './world.js?v=2.19.1';
+import {Interface,chart} from './hud.js?v=2.19.1';
+import {AudioEngine} from './sound.js?v=2.19.1';
 
 const $=id=>document.getElementById(id),touch=matchMedia('(pointer:coarse)').matches;
 function restore(key,defaults){
@@ -129,7 +129,7 @@ const loadStage=document.querySelector('#loading span')
 // parallel with the art, reusing native module and per-file caches on play.
 async function battlefield(report){
  const [render,simulation,art]=await Promise.all([
-  import('./render.js?v=2.19.0'),import('./sim.js?v=2.19.0'),prepare(compact?'field':'play',[],report),
+  import('./render.js?v=2.19.1'),import('./sim.js?v=2.19.1'),prepare(compact?'field':'play',[],report),
   // Avoid a serial round trip through the renderer, then three.module, then core.
   import('./vendor/three.module.js'),import('./vendor/three.core.js')
  ])
@@ -140,7 +140,7 @@ function previewAssets(which,ids){
  // Only the battlefield needs WebGLRenderer and its shader library.
  return Promise.all([
   prepare(which,ids,undefined,{deferPortrait:true,compactPreview:compact||which==='catalog'}),
-  import('./showcase.js?v=2.19.0'),import('./vendor/three.core.js')
+  import('./showcase.js?v=2.19.1'),import('./vendor/three.core.js')
  ])
 }
 let coldPreview=true
@@ -311,7 +311,9 @@ function performanceRows(){
   row('P95 帧时 / 超过 50 ms',(p95>=1000?'≥ 1000':p95)+' ms　/　'+slow.toFixed(1)+'%')+
   row('主线程 · 模拟 / 场景 / 界面',pace.detail)+(pace.fallback?row('刷新回调延迟时的定时绘制',Math.round(100*pace.fallback/pace.n)+'%'):'')
 }
+let backdropDown=false
 function show(id){
+ backdropDown=false
  dialog=id;const wide=['help','brief'].includes(id);overlay.hidden=false;overlay.querySelector('.dialog').classList.toggle('wide',wide);
  delete overlay.dataset.outcome
  let title='',content='',badge=''
@@ -561,7 +563,15 @@ document.addEventListener('click',e=>{
  }
  else if(act)show(act)
 });
-$('overlay').addEventListener('click',e=>{if(e.target===overlay)close()});
+// Pause opens on pointerdown, even if another finger is on the stick.
+// The same tap can dispatch its click onto the newly visible backdrop.
+overlay.addEventListener('pointerdown',e=>{backdropDown=e.target===overlay})
+overlay.addEventListener('pointercancel',()=>{backdropDown=false})
+overlay.addEventListener('click',e=>{
+ const dismiss=backdropDown&&e.target===overlay
+ backdropDown=false
+ if(dismiss)close()
+})
 $('dialogBody').addEventListener('input',e=>{
  const k=e.target.dataset.slider;if(!k)return;
  cfg[k]=Number(e.target.value);e.target.nextElementSibling.textContent=cfg[k];if(k==='volume')cfg.mute=false;sync()

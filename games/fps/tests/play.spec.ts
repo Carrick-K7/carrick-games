@@ -263,6 +263,52 @@ for (const scope of [false, true]) test(`fallen camera, loadout and frozen ${sco
   expect(errors).toEqual([]);
 });
 
+test.describe('touch pause', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 932, height: 430 } });
+  test('a tap pauses on a ladder until the player resumes and releases their grip', async ({ page }) => {
+    test.setTimeout(90000);
+    const errors: string[] = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
+    await page.goto('/fps/');
+    await page.evaluate(async () => {
+      const src = document.querySelector<HTMLScriptElement>('script[src*="app.js"]')!.src;
+      const { Display } = await import(src.replace('app.js?', 'render.js?'));
+      const { roofs } = await import(src.replace('app.js?', 'roofs.js?'));
+      const { Round } = await import(src.replace('app.js?', 'sim.js?'));
+      const draw = Display.prototype.draw;
+      let placed = false;
+      Display.prototype.draw = function (r: InstanceType<typeof Round>, dt: number) {
+        if (!placed && !r.pauseLeft) {
+          placed = true;
+          const { x, z, s } = roofs[0].ladder;
+          Object.assign(r.p, { x, z: z + s * .84, yaw: 0, immune: Infinity });
+          for (let i = 0; i < 60; i++) r.player(1 / 60, { forward: 1 });
+        }
+        draw.call(this, r, dt);
+        document.body.dataset.grip = r.p.climb ? String(r.p.y) : r.p.y ? 'falling' : 'ground';
+      };
+    });
+    await page.locator('[data-do=play]').tap();
+    const body = page.locator('body');
+    await expect(body).toHaveAttribute('data-grip', /^[1-5]/, { timeout: 60000 });
+    const height = await body.getAttribute('data-grip');
+    const dialog = page.getByRole('dialog', { name: '战斗暂停' });
+    await page.locator('[data-key=pause]').tap();
+    await expect(dialog).toBeVisible();
+    await dialog.locator('[data-do=resume]').tap();
+    await expect(dialog).toBeHidden();
+    await expect(body).toHaveAttribute('data-grip', height!);
+    await page.locator('[data-key=jump]').tap();
+    await expect(body).toHaveAttribute('data-grip', 'ground');
+    await page.locator('[data-key=pause]').tap();
+    await expect(dialog).toBeVisible();
+    await page.locator('#overlay').tap({ position: { x: 5, y: 5 } });
+    await expect(dialog).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe('field pickup', () => {
   test.use({ hasTouch: true, viewport: { width: 920, height: 520 } });
   test('touch collects remaining rounds and X exchanges a gun from the field kit', async ({ page }) => {

@@ -306,23 +306,28 @@ export function tree(
   y = 0,
   pink = false,
   tint?: number,
+  porch = false,
 ) {
   const c = pick(pink ? flowers : leaf, r),
     d = size * (0.53 + r() * 0.29),
     a = r() * TAU
   const narrow = !pink && !tint && a < 1.05
+  // Pruned trees in the row-house strip lean away from the upper balcony.
+  // Their clear stems and the low needles leave space for an open umbrella.
   const xx = x + cos(a) * size * 0.051,
-    zz = z - sin(a) * size * 0.051
-  k.rod(x, y - 0.02, z, xx, y + 0.57 * size, zz, 0.069 * size, 0x705541, 23, wood)
+    zz = porch ? 3.6 : z - sin(a) * size * 0.051
+  const rise = porch ? (narrow ? 1.5 : 1) : 0
+  const spread = porch ? d * 0.72 : d
+  k.rod(x, y - 0.02, z, xx, y + 0.57 * size + rise, zz, 0.069 * size, 0x705541, 23, wood)
   crown(
     k,
     tint ? maple : pink ? cherry : narrow ? column : cloud,
     xx,
-    y + size * (narrow ? 0.61 : 0.705),
+    y + size * (narrow ? 0.61 : 0.705) + rise,
     zz,
-    narrow ? d * 0.64 : d,
+    narrow ? spread * 0.64 : spread,
     size * (narrow ? 0.85 : 0.64),
-    d * (narrow ? 0.6 : 0.96),
+    d * (narrow ? 0.6 : 0.96) * (porch ? 0.56 : 1),
     tint ?? (narrow ? evergreen[Math.floor(4 * a)] : c),
     a,
   )

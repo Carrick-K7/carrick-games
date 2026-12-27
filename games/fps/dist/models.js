@@ -1,12 +1,12 @@
-import {rigs} from './rigs.js?v=2.19.0'
-import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.19.0'
-import {fitModel,setLegs} from './mounts.js?v=2.19.0'
-import {support} from './attachments.js?v=2.19.0'
-import {inspectDuration} from './inspection.js?v=2.19.0'
-import {skin,poseSkin} from './blade-art.js?v=2.19.0'
-import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.19.0'
+import {rigs} from './rigs.js?v=2.19.1'
+import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.19.1'
+import {fitModel,setLegs} from './mounts.js?v=2.19.1'
+import {support} from './attachments.js?v=2.19.1'
+import {inspectDuration} from './inspection.js?v=2.19.1'
+import {skin,poseSkin} from './blade-art.js?v=2.19.1'
+import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.19.1'
 import * as T from './vendor/three.core.js';
-import {collect} from './collection.js?v=2.19.0';
+import {collect} from './collection.js?v=2.19.1';
 // Material Maker roughness, packed by tools/finish/bake.mjs. Share one
 // finish per palette without changing other blued parts, sights or arms.
 const oxideTile='ETJEZVZml7ureGZFM0REEjMzQ0RUVXWIiHdmVUVlVkRFVYaIiHiHd3eYiFdVVVVVeEVEVXaYuqqamXlWdYiZmXdmZVZ2mKqaqruaiJiZiHiJd1ZEVIeYmamqmpmpqqqqq3g2MkN1mJmZqaqqqruqyplnRkNUdoh4d3d3d4eId5eqilc0M1R3iKmqmniHiIipmJmJZ1VEVVV1mJqJiHh2iImIZ2ZWRFRVdpi6q7q7q5qIiIiZeDUyNENlh4iIiIiIeFZld2dFZIeIiKm7u8yribuaeGdGEzJkZneIiIiZmamZiWdmVjQyQ0Rld5iqqpqZiJmId2c1Q2V2mMrdzKuaiHeIiIiYaHaHiImZqpqZmXhmh5i6qpmZiZiZmaqrqnlmM1Rmh4mIiGd2Z3eHeHdXNEVldpeJiJmJmHh3d3d3d1Y0U3apqqqqmpmJiIiommhFiXd3d3eHmaqqmnhnh5iamIlnZnd3h5iaqYlnRVWXmpmaeGdVdajL3e68eUZUh6mqd3dmVnWoqru7mnhWZYeIeHZWRUREhqm6qolXRFRmdmZ3VkU0M2SYqqqJZ0VUZnZ3eHeHeHeXqru7mnhWVWaGiJipmolndoiZmXhWVERUdYhEZWZ2Z2aHmIlnRUM0M1RFVXaIqZp4h5iJd0ZDVGV2V0N1d5iJZ5a7q4lnRTNUVTQ='
