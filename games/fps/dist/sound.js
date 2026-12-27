@@ -1,15 +1,15 @@
-import {inspectDuration} from './inspection.js?v=2.22.0'
-import {tricks} from './tricks.js?v=2.22.0'
-import {knifeTime} from './loadout.js?v=2.22.0'
-import {footstepAudibility} from './footsteps.js?v=2.22.0'
-import {loadBank} from './preparation.js?v=2.22.0'
-import {overhang} from './elevation.js?v=2.22.0'
-import {Score,scoreScene} from './score.js?v=2.22.0'
-import {roomAt,deckAt,halls} from './layout.js?v=2.22.0'
-import {rand,dist,clamp,kits,trace,cycleCues} from './world.js?v=2.22.0'
-import {loadPlan} from './handling.js?v=2.22.0'
-import {cues} from './cues.js?v=2.22.0'
-import {fieldCues} from './field-cues.js?v=2.22.0'
+import {inspectDuration} from './inspection.js?v=2.22.1'
+import {tricks} from './tricks.js?v=2.22.1'
+import {knifeTime} from './loadout.js?v=2.22.1'
+import {footstepAudibility} from './footsteps.js?v=2.22.1'
+import {loadBank} from './preparation.js?v=2.22.1'
+import {overhang} from './elevation.js?v=2.22.1'
+import {Score,scoreScene} from './score.js?v=2.22.1'
+import {roomAt,deckAt,halls} from './layout.js?v=2.22.1'
+import {rand,dist,clamp,kits,trace,cycleCues} from './world.js?v=2.22.1'
+import {loadPlan} from './handling.js?v=2.22.1'
+import {cues} from './cues.js?v=2.22.1'
+import {fieldCues} from './field-cues.js?v=2.22.1'
 
 // Original layered effects from the existing stereo/compact banks. Reuse
 // each weapon's body and reflection in the world, keep accents local.
@@ -46,7 +46,8 @@ export function connectOutput(c,source){
  source.connect(trim);trim.connect(ceiling);ceiling.connect(c.destination)
 }
 export class AudioEngine{
- constructor(cfg,compact=false){
+ constructor(cfg,compact=false,opening=false){
+  this.opening=compact&&opening
   this.compact=compact
   this.cfg=cfg;this.history=new Map();this.active=new Set();this.generation=0
   this.room=-2;this.strideTime=this.chipTime=this.pulseTime=this.passTime=-1;this.walk=0;this.last=-1;this.nextRotor=0;this.fieldTime=-1;this.nearTime=-1
@@ -59,13 +60,26 @@ export class AudioEngine{
   // Don't queue the effects bank ahead of the first frame or a music cue.
   return this.bytes??=loadBank(file,'low').catch(()=>{this.bytes=null;return null})
  }
+ // A weak link can spend most of the launch transferring the effects bank.
+ // Use the shorter, lower-rate copy for combat and fetch result cues after
+ // the first draw. Nodes already playing keep their original AudioBuffer.
+ prepareEffects(){
+  if(!this.opening)return this.effects()
+  if(!this.ctx||this.bank||this.ready||this.cfg.mute||!this.cfg.volume)return
+  return this.early??=loadBank('field-fx.mp3','high').then(bytes=>this.ctx.decodeAudioData(bytes)).then(bank=>{
+   if(!this.bank){this.bank=bank;this.partial=true}
+  }).catch(()=>this.effects())
+ }
  effects(){
-  if(!this.ctx||this.bank)return
+  if(!this.ctx||this.bank&&!this.partial)return
   return this.ready??=this.preload().then(async bytes=>{
    // A failed background fetch must not leave the entire session silent.
    if(!bytes){this.compact=true;await new Promise(done=>setTimeout(done,750));bytes=await this.preload()}
    return bytes?this.ctx.decodeAudioData(bytes):null
-  }).then(b=>this.bank=b).catch(()=>null)
+  }).then(bank=>{
+   if(bank){this.bank=bank;this.partial=false}
+   return bank
+  }).catch(()=>null).finally(()=>{if(!this.bank||this.partial)this.ready=null})
  }
  init(context,bank){
   if(this.ctx){if(this.suspended)this.unlock=this.ctx.resume().catch(()=>{});return}
@@ -119,7 +133,7 @@ export class AudioEngine{
    this.score=new Score(c,this.out,this.cfg,()=>this.onTrack?.(),this.scene)
    c.addEventListener?.('statechange',()=>this.onTrack?.())
    // Lobby clicks are synthesized. Reserve network capacity for music.
-   if(this.scene==='loading')this.effects()
+   if(this.scene==='loading')this.prepareEffects()
    this.level()
   }catch(e){this.ctx=null;console.warn('Audio output unavailable',e)}
  }
@@ -132,9 +146,10 @@ export class AudioEngine{
  music(mode){
   this.scene=mode
   if(this.score&&mode!==this.score.scene)this.score.update(mode)
-  if(mode==='loading')this.effects()
+  if(mode==='loading')this.prepareEffects()
  }
  ambient(on){
+  if(on&&this.opening)this.effects()
   if(this.ctx)this.ambience.gain.setTargetAtTime(on?.104:0,this.now,.13)
   if(!on){this.clear();if(this.roomSend)this.roomSend.gain.setTargetAtTime(0,this.now,.029)}
  }
@@ -166,7 +181,9 @@ export class AudioEngine{
   let i=Math.floor(Math.random()*regions.length)
   if(i===this.history.get(key)&&regions.length>1)i=(i+1+Math.floor(Math.random()*(regions.length-1)))%regions.length
   this.history.set(key,i)
-  const [offset,length]=regions[i],src=c.createBufferSource(),g=c.createGain()
+  const [offset,length]=regions[i]
+  if(this.partial&&offset+length>this.bank.duration+.005)return
+  const src=c.createBufferSource(),g=c.createGain()
   src.buffer=this.bank;src.playbackRate.value=rate;g.gain.value=volume
   let n=src
   if(cutoff){

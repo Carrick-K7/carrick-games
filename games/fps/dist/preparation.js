@@ -1,5 +1,5 @@
-import {media} from './resources.js?v=2.22.0'
-import {galleryItems} from './world.js?v=2.22.0'
+import {media} from './resources.js?v=2.22.1'
+import {galleryItems} from './world.js?v=2.22.1'
 const cache=new Map(),decoded=new Set(),art={meshes:{}}
 const common=['ripstop','oxide','hide','alloy','sky','grain','patina']
 const landscape=['airframe','pier','operator','recovery','ground','plate','graphite','cement']
@@ -9,6 +9,12 @@ export function compactStart(milliseconds,link){
  const budget=link?.downlink>10?3200:600
  return milliseconds>=budget||!!link?.saveData||link?.downlink>0&&link.downlink<=5||
   ['slow-2g','2g','3g'].includes(link?.effectiveType)
+}
+// The smallest first draw is for sustained slow links. Data saver keeps the
+// single compact download, without an extra pass at a higher resolution.
+export function slowStart(ms,link){
+ return !link?.saveData&&(ms>=3200||['3g','2g','slow-2g'].includes(link?.effectiveType)||
+  ms>=1100&&link?.downlink>0&&link.downlink<=2)
 }
 // A large model can take longer than the idle timeout on a healthy connection.
 // Keep a ceiling even when a connection only delivers a trickle.
@@ -108,7 +114,7 @@ function mesh(k,required=false){
  const job=once('mesh:'+k,async(signal,progress)=>{
   const [buffer,{decodeModels}]=await Promise.all([
    download(file,signal,progress,required?'high':'auto'),
-   import('./collection.js?v=2.22.0').catch(cause=>{
+   import('./collection.js?v=2.22.1').catch(cause=>{
     throw Object.assign(Error('模型解码器不可用',{cause}),{permanent:true,decoder:true})
    })
   ])
@@ -132,9 +138,21 @@ function mesh(k,required=false){
 export const propAtlas=id=>id===0?'ak47':id===5?'mosin':null
 // Keep normal/ORM decoding out of the CPU renderer. WebGL can attach the
 // linear maps to an existing material after the selected weapon is ready.
+// The first draw has already requested the selected weapon, when eligible.
+// Give its silhouette and combat audio a head start over large material maps.
+// A missing or stalled optional portrait must never cancel the other upgrades.
+async function waitForPortrait(id){
+ await cache.get('mesh:portrait'+id)?.catch(()=>{})
+}
 export async function propDetail(id){
  const tag=propAtlas(id)
  if(!tag)return null
+ if(cache.has('tex:opening')){
+  await waitForPortrait(id)
+  if(previews.has(art[tag+'-base']))await map(tag+'-base',true)
+  if(!await map(tag+'-n',true))return null
+  return await map(tag+'-orm',true)?art:null
+ }
  const result=await Promise.all(['n','orm'].map(type=>map(tag+'-'+type,true)))
  return result.includes(false)?null:art
 }
@@ -148,6 +166,11 @@ const previews=new WeakMap()
 async function decodeSurfaces(buffer){
  let offset=4+new DataView(buffer).getUint32(0,true)
  const table=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,4,offset-4)))
+ const keys=new Set([...common,...landscape,'ak47-base','mosin-base'])
+ for(const [key,count] of table){
+  if(!keys.delete(key)||!Number.isSafeInteger(count)||count<=0)throw Error('Invalid texture entry')
+ }
+ if(keys.size)throw Error('Missing surface textures')
  const levels=await Promise.all(table.map(async([key,count])=>{
   const block=new Uint8Array(buffer,offset,count)
   offset+=count
@@ -156,9 +179,13 @@ async function decodeSurfaces(buffer){
  if(offset!==buffer.byteLength)throw Error('Incomplete texture archive')
  return levels
 }
-function fieldSurfaces(){
- const file='field-surfaces.bin'
- const result=once('tex:field',async(signal,progress)=>{
+function fieldSurfaces(files,opening){
+ // Share any already running preview load. A corrupt starter can still
+ // fall back to the normal archive, without repeating successful models.
+ const small=!cache.has('tex:field')&&(opening||cache.has('tex:opening'))
+ const file=small?'field-mips.bin':'field-surfaces.bin'
+ files.add(file)
+ const result=once(small?'tex:opening':'tex:field',async(signal,progress)=>{
   const buffer=await download(file,signal,progress,'high')
   const levels=await decodeArchive(file,buffer,decodeSurfaces)
   if(!signal.aborted)for(const [key,img] of levels){
@@ -166,7 +193,12 @@ function fieldSurfaces(){
    art[key]=img;previews.set(img,[])
   }
  },45000,undefined,()=>retryState(file,true))
- return result.finally(()=>retryState(file,false))
+ const task=result.finally(()=>retryState(file,false))
+ if(!small)return task
+ return task.catch(error=>{
+  console.warn('Using field surface archive',error)
+  return fieldSurfaces(files,false)
+ })
 }
 export function onFullSize(image,apply){
  previews.get(image)?.push(apply)
@@ -196,6 +228,7 @@ function map(k,optional=false){
 let refining
 export function refineField(id){
  return refining??=(async()=>{
+  if(cache.has('tex:opening'))await waitForPortrait(id)
   const names=['operator','pier','sky','ground',...common,...landscape,'ak47-base','mosin-base']
   const atlas=propAtlas(id)
   if(atlas)names.unshift(atlas+'-base')
@@ -231,7 +264,7 @@ export async function refinePreview(item,active,refresh){
  }
  if(changed&&active())refresh(false)
 }
-export async function prepare(which,ids=[],progress=()=>{},{deferPortrait=false,compactPreview=false}={}){
+export async function prepare(which,ids=[],progress=()=>{},{deferPortrait=false,compactPreview=false,opening=false}={}){
  const maps=which==='rack'?ids.map(propAtlas).filter(Boolean):['ak47','mosin']
  const files=new Set()
  const required=k=>{files.add(k+'.bin');return mesh(k,true)}
@@ -258,9 +291,8 @@ export async function prepare(which,ids=[],progress=()=>{},{deferPortrait=false,
   jobs['武器']=kit
   jobs['动作与配件']=group('field-gear',gear)
   if(which!=='rack')jobs['小队与载具']=group('field-units',units)
-  files.add('field-surfaces.bin')
   const surfaces=which==='rack'?finishes:[...finishes,...landscape]
-  jobs['东岬港']=surfaces.every(k=>art[k] instanceof Image)?Promise.resolve():fieldSurfaces().catch(error=>{
+  jobs['东岬港']=surfaces.every(k=>art[k] instanceof Image)?Promise.resolve():fieldSurfaces(files,opening).catch(error=>{
    console.warn('Using original textures for field-surfaces',error)
    return images(surfaces)
   })
