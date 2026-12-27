@@ -11,7 +11,7 @@ type Profile = { shelfDepth: number; centreDepth: number; shelfOffset: number };
  * the bottom rather than treating its 2.5m width as a uniform tinted ribbon. */
 export function riparianWaterMaterial(profile?: Profile) {
   const pond = !profile, motion = waterMotion(pond);
-  const m = new THREE.MeshStandardMaterial({ color: pond ? '#547c78' : '#678987', roughness: pond ? .34 : .25,
+  const m = new THREE.MeshStandardMaterial({ color: pond ? '#448884' : '#60938c', roughness: pond ? .34 : .25,
     metalness: 0, transparent: true, opacity: 1, depthWrite: false, normalMap: rippleNormals(pond), normalMapType: THREE.ObjectSpaceNormalMap });
   m.name = pond ? 'estate-pond-water' : 'villa-stream-flowing-water';
   m.onBeforeCompile = shader => {
@@ -28,11 +28,15 @@ export function riparianWaterMaterial(profile?: Profile) {
       if (villaMeasuredDepth >= 0.0) column = villaMeasuredDepth;` : 'float column = villaDepth;';
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${vars}\n${slopeHelpers}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${depth}
-        float absorption = clamp(column * ${pond ? '1.20' : '2.20'}, 0.0, 1.0);
-        diffuseColor.rgb *= mix(vec3(1.12, 1.03, 0.88), vec3(0.46, 0.73, 0.77), absorption);
+        // The shoal keeps its sandy warmth. Jade in the shallows falls off
+        // unevenly towards the deeper green of the pool's off-centre hollow.
+        float absorption = clamp(column * ${pond ? '1.31' : '2.20'}, 0.0, 1.0);
+        float shoal = smoothstep(0.0, 0.42, absorption);
+        vec3 jade = mix(vec3(1.14, 1.02, 0.84), vec3(0.62, 1.09, 1.03), shoal);
+        diffuseColor.rgb *= mix(jade, vec3(0.26, 0.58, 0.66), absorption * absorption);
         // The gravel-bed brook is shallower and clearer than the sheltered pond.
         // Retain angular reflection and the travelling normal field above its fish.
-        diffuseColor.a = 0.075 + ${pond ? '0.60' : '0.45'} * absorption;`)
+        diffuseColor.a = 0.075 + ${pond ? '0.68' : '0.45'} * absorption + shoal * (1.0 - absorption) * 0.12;`)
       .replace('#include <normal_fragment_maps>', `${pond ? pondSlopes : currentSlopes}
         vec3 slope = vec3(ripple.x, 1.0, ripple.y);
         normal = normalize(normalMatrix * slope);
@@ -43,13 +47,13 @@ export function riparianWaterMaterial(profile?: Profile) {
         float fresnel = 0.022 + 0.978 * grazing * grazing * grazing * grazing * grazing;
         #if NUM_HEMI_LIGHTS > 0
           float up = dot(reflect(-geometryViewDir, normal), hemisphereLights[0].direction);
-          vec3 reflectedBankSky = mix(hemisphereLights[0].groundColor * 0.095, hemisphereLights[0].skyColor * 0.39, smoothstep(-0.09, 0.27, up));
+          vec3 reflectedBankSky = mix(hemisphereLights[0].groundColor * vec3(0.070, 0.113, 0.079), hemisphereLights[0].skyColor * vec3(0.298, 0.369, 0.415), smoothstep(-0.09, 0.27, up));
           outgoingLight = mix(totalDiffuse, reflectedBankSky, fresnel * 0.84 + (1.0 - fresnel) * folded * 0.14) + totalSpecular;
         #endif
         diffuseColor.a += (1.0 - diffuseColor.a) * fresnel * 0.68;
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => pond ? 'villa-pond-crosswind-column-v2' : 'villa-stream-current-column-v3';
+  m.customProgramCacheKey = () => pond ? 'villa-pond-crosswind-column-v3' : 'villa-stream-current-column-v4';
   return { material: m, update: motion.update };
 }
 

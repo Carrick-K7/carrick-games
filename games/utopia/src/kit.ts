@@ -498,6 +498,9 @@ export const labels = [
   '潮汐天桥',
   '潮汐快速路',
   '潮汐高架',
+  '海岸环线',
+  '北郊快线',
+  '港湾观光线',
 ]
 export function signs() {
   const c = document.createElement('canvas')

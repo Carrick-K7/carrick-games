@@ -1,3 +1,5 @@
+import { pavingShader } from './paving.ts'
+import { quiltMaterial } from './quilt.ts'
 import { mapleShader } from './maple.ts'
 // Colours are authored in display space. These shaders form a single display-referred pipeline.
 export const common = `
@@ -71,6 +73,8 @@ varying vec2 U;
 flat varying vec4 V;
 uniform sampler2D signs;
 ${mapleShader}
+${quiltMaterial}
+${pavingShader}
 uniform vec4 jets[2];
 uniform vec4 subject;
 // The daylight shadow map is cached. Project a soft silhouette on the apron
@@ -113,6 +117,12 @@ void main(){
  float sty=V.x, lit=1.-day;
  vec3 a=C, em=vec3(0.),spec=vec3(0.);
  float amb=1.,soft=0.;
+ if(sty==57.) a=quiltColor(a,U);
+ if(sty==58.||sty==59.){
+   bool rim=sty==59.;
+   vec2 p=V.y==0.?U:vec2(Q.x*V.y,(rim?3.12:4.14)+Q.z*V.z*(rim?.16:2.2));
+   a=pavingStone(a,p,rim);
+ }
  bool curtain=sty==1.||sty==13.;
  // Homes reserve the street-facing ground floor for a real entrance and
  // separate panes. The upper and rear windows still share the wall mesh.
@@ -303,6 +313,7 @@ void main(){
      a=mix(rock,a,soil);
    }
    if(sty==7.){
+    if(V.y>0.)a=laneFinish(a,V.y==1.?U.y:Q.z*6.08);
     // Warm pools on the expressway are centred beneath each span's light.
     vec2 q=abs(P.xz-vec2(-60.,-136.));
     if(lit>0.&&max(q.x,q.y)<55.){

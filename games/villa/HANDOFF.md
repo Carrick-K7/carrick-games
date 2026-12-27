@@ -1,6 +1,12 @@
 # Carrick Villa 交接
 
-- 1.41 [手部动作](assets-sources/FIRST-PERSON-HANDS.md)加入驾驶、茶席、阅读和垂钓。仪表避让、指尖接触与减少动态效果有独立检查。返回门户分开核对主框架发出请求和文档就绪。
+- 1.44 [庭院与水岸](assets-sources/GARDEN-NATURE.md)保留原有树位、树干碰撞、果位和池岸危险区。秋千和边牧喂食器之间按朝向选择交互。调整树冠时核对剪影与着色，在池畔检查花梗、叶柄和真实泥底的接触。南区实例树与庄园近树共用叶图，分开处理树冠法线。
+
+- 1.43 [主宅织物与餐厨](assets-sources/DOMESTIC-CRAFT.md)保留座位、出水点和冰箱双门枢轴。沙发换形后需重跑双向穿插测试。冰箱冷藏标记是固定的器物细节。实机厨房路线接在 `villa-garden.local.ts` 的水槽场景，触屏喂蓝鹦鹉时按 ID 核对另外六只宠物。
+
+- 1.42 [车身与行走机构](assets-sources/COACHWORK.md)用原来五套车身、前后舱和车库选装数据。更新车轮前先核对转向轴、轮辐、制动盘和不随盘旋转的卡钳。820RR 只改了整流罩和尾段。没有新增手、衣袖或镜子。
+
+- 1.41.1 [窗边小记](src/villaReading.ts)保留装帧与翻页，系统减少动态效果时直接换页。游戏操作沿用 1.40，手和衣袖暂缓，不新增镜面。核对[回家路线](tests/villa-homecoming.local.ts)的书签、窄屏和键盘关闭。返回门户分别记录主框架请求与文档就绪耗时。
 
 - 1.40 [宠物近景](assets-sources/COMPANION-PORTRAITS.md)包括边牧、泰迪、猫、两只兔和两只鹦鹉。边牧继承原犬记录，泰迪有独立卧垫和餐盘。猫狗正脸使用 Blender 预制截面。核对[旧六槽数据和按份领取](tests/villaPetFeeders.test.ts)。改头部时核对[正面视线与手喂](tests/villaCompanionPortrait.test.ts)、[定时喂食](tests/villaPetFeederJourney.test.ts)、[合批和贴合](tests/villaCoatPlumage.test.ts)及[回家路线](tests/villa-homecoming.local.ts)。
 

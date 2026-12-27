@@ -61,6 +61,40 @@ describe('pantry stonework, fittings and daily use', () => {
     const stile = across(cx + .016, .54, frontZ, frontZ - .10), panel = across(cx + .28, .54, frontZ, frontZ - .10);
     expect(stile.point.z - panel.point.z).toBeGreaterThan(.006); expect(across(cx, .54, frontZ, frontZ - .10)).toBeUndefined();
   });
+  it('leaves real openings under both enamel handles and seats the lid knob on the casting', () => {
+    const { root, k, tile, glass } = fixture(); kitchenRun(k, tile, glass, k.m.lampGlow); root.updateMatrixWorld(true);
+    const down = (d: number) => {
+      const x = -8.38 + Math.cos(.10) * d, z = -8.53 - Math.sin(.10) * d;
+      return probe([root], v(x, 1.30, z), v(x, 1.012, z));
+    };
+    expect(down(.001).point.y).toBeCloseTo(1.217, 3);
+    for (const side of [-1, 1]) {
+      const rim = down(side * .111), grip = down(side * .188), voidBelow = down(side * .158);
+      expect(rim.point.y).toBeGreaterThan(1.17);
+      expect(grip.point.y).toBeGreaterThan(1.151);
+      expect(voidBelow.point.y).toBeCloseTo(1.016, 3);
+      expect((grip.object as THREE.Mesh).material).toBe(tile);
+    }
+  });
+  it('carries both temperature plates and finger-clear pull rails on the actual hinges', () => {
+    const root = group(), fridge = createVillaFridge(root), state = createVillaWardrobes();
+    const batches = surface(fridge.root);
+    expect(batches.length).toBeLessThanOrEqual(12);
+    expect(batches.reduce((n, { geometry: g }) => n + (g.index?.count ?? g.getAttribute('position').count) / 3, 0)).toBeLessThan(12_000);
+    for (const progress of [0, .5, 1]) {
+      state.wardrobes[F.id].progress = progress; fridge.update(state); root.updateMatrixWorld(true);
+      for (const side of [-1, 1]) {
+        const leaf = fridge.root.getObjectByName(side > 0 ? 'Kitchen/fridge-door-chill' : 'Kitchen/fridge-door-freeze')!;
+        const pull = -side * (F.width / 2 - .009 - .052);
+        const at = (x: number, y: number, z: number) => leaf.localToWorld(v(x, y, z));
+        const face = (x: number, y: number) => leaf.worldToLocal(probe([leaf], at(x, y, .095), at(x, y, 0)).point).z;
+        expect(face(pull, .039)).toBeCloseTo(.067, 3);
+        expect(face(pull + side * .099, .575)).toBeGreaterThan(.0269);
+        expect(face(pull + side * .099, .530)).toBeCloseTo(.0245, 4);
+        expect(probe([leaf], at(pull - .032, .026, .033), at(pull + .032, .026, .033))).toBeUndefined();
+      }
+    }
+  });
   it('sets the chilled bottles and wrapped parcels on physical supports at open, intermediate and closed angles', () => {
     const root = group(), fridge = createVillaFridge(root), state = createVillaWardrobes();
     for (const progress of [0, .5, 1]) {

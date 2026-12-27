@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { bent, board, casting, circleXY, fieldFrame, loft, rail, rectRing, rectXY, sheet, stock, turn, type FurnitureKit } from './villaFurnitureForms.js';
 import { cabinet, pull, vessel } from './villaFurnitureJoinery.js';
-import { pantryPart, registerPantryFinish } from './villaPantryFinish.js';
+import { pantryPart, registerPantryFinish, wheelFinish } from './villaPantryFinish.js';
 import { breakfastSetting, orchardBowl } from './villaPantryTable.js';
 import { prepCounter, westLarder } from './villaPantryPrep.js';
 import { counterSlab, pantryFront, splashback, undermount } from './villaPantryJoinery.js';
@@ -31,21 +31,32 @@ function knob(k: FurnitureKit, x: number, y: number, z: number, r: number) {
  * graduation marks sit on the fixed fascia, clear of the rotating sleeve. */
 function ovenDial(k: FurnitureKit, x: number, y: number, z: number, r: number) {
   const {m,put,box} = k;
-  put(turn([[0,0],[r,0],[r,.004],[.91*r,.006],[.91*r,.024],[.83*r,.029],[.70*r,.029],[.69*r,.026],[0,.026]],16),
+  // The sleeve seats directly against the cabinet. Share the countersink
+  // edge with the insert so neither needs a buried closing disc.
+  put(turn([[r,0],[r,.004],[.91*r,.006],[.91*r,.024],[.83*r,.029],[.70*r,.029],[.69*r,.026]],16),
     m.steel,x,y,z,Math.PI/2);
-  put(turn([[0,.026],[.68*r,.026],[.67*r,.0275],[0,.0275]],16),m.black,x,y,z,Math.PI/2);
+  put(turn([[.69*r,.026],[.67*r,.0275],[0,.0275]],16),m.black,x,y,z,Math.PI/2);
   box(x,y+.37*r,z+.028,.004,.53*r,.0016,m.brass,0);
   for (let i=-5; i<=5; i++) {
     const angle = i * Math.PI / 8, length = i%5 ? .004 : .008;
-    const mark = new THREE.BoxGeometry(.0024,length,.0015);
-    put(mark, i===0 ? m.brass : m.black, x+Math.sin(angle)*(r+.008),y+Math.cos(angle)*(r+.008),z,0,0,-angle);
+    const mark = new THREE.PlaneGeometry(.0024, length);
+    put(mark, i===0 ? m.brass : m.black, x+Math.sin(angle)*(r+.008),y+Math.cos(angle)*(r+.008),z + .00075,0,0,-angle);
   }
+}
+
+/** Recessed, unprogrammed timer. No frozen time of day on the dial. */
+function clockWindow(k: FurnitureKit, x: number, y: number, width: number, led: THREE.Material) {
+  k.box(x, y, .020, width, width * .36, .011, k.m.black, 0);
+  const mark = (u: number, v: number, w: number) =>
+    k.put(new THREE.PlaneGeometry(w * width, .032 * width), led, x + width * u, y + width * v, .026);
+  for (const u of [-.31, -.14, .14, .31]) mark(u, 0, .118);
+  for (const v of [-.047, .047]) mark(0, v, .032);
 }
 
 /** Pressed oven liner tapers away from a pierced door. Glass, wire runners and
  * the rear fan are separated in depth and can actually be seen through the door. */
 function oven(k: FurnitureKit, glass: THREE.Material, led: THREE.Material, microwave: boolean) {
-  const { m, put, box } = k;
+  const { m, put } = k;
   const w = microwave ? .79 : 1.065, h = microwave ? .42 : .715;
   const ww = w * (microwave ? .67 : .824), wh = h * .58, dx = microwave ? -.080 : 0, dy = microwave ? 0 : -.041;
   const frame = casting(rectXY(w, h, .026), .034, [rectXY(ww, wh, .035, dx, dy)]);
@@ -57,27 +68,48 @@ function oven(k: FurnitureKit, glass: THREE.Material, led: THREE.Material, micro
   if (microwave) {
     put(vessel(.134, .016, .60, 18), m.white, dx, -.115, -.168);
     pull(k, .224, -.015, .020, .235, .040, m.black, true);
-    box(.316, .12, .022, .082, .038, .012, led, 0); ovenDial(k, .319, -.07, .017, .033);
+    clockWindow(k, .316, .12, .106, led); ovenDial(k, .319, -.07, .017, .033);
   } else {
     for (const sy of [-.126, -.018]) {
       for (const sx of [-1, 1]) rail(k, [sx * ww * .442, sy, -.257], [sx * ww * .442, sy, -.064], .005, m.steel);
       for (const z of [-.226, -.151, -.083]) rail(k, [-ww * .437, sy, z], [ww * .437, sy, z], .004, m.steel, 6);
     }
     put(turn([[0, 0], [.094, 0], [.098, .009], [.075, .018], [.055, .010], [.023, .012], [0, .019]], 18), m.black, 0, -.024, -.28, Math.PI / 2);
-    pull(k, 0, .195, .017, .77, .062, m.steel);
+    pull(k, 0, .195, .017, .77, .062, m.black);
     for (const x of [-.393, .393]) ovenDial(k, x, .279, .017, .036);
-    box(0, .280, .019, .19, .058, .012, m.black, .003);
-    box(0, .280, .026, .116, .019, .005, led, 0);
+    clockWindow(k, 0, .280, .176, led);
   }
 }
+/** Burnished cast iron. Only the visible seat under the lid is turned
+ * inside. The handles share the casting colour, with clear finger space. */
+function cocotte(k: FurnitureKit) {
+  const iron = (g: THREE.BufferGeometry) => pantryPart(k, g, 'ochre', 0, 0, 0, 0, 0, 0, 'turned');
+  const edge: [number, number, number] = [.087, .12, .115], cherry: [number, number, number] = [1.12, .244, .214];
+  iron(wheelFinish([[.092, 0, edge], [.107, .001, edge], [.117, .005, [.24, .04, .053]],
+    [.126, .015, [.43, .072, .085]], [.130, .033, [.82, .13, .14]], [.137, .112, cherry],
+    [.139, .129, [1.17, .142, .144]], [.142, .136, [.89, .12, .13]], [.142, .139, edge], [.134, .139, edge]], 24));
+  iron(wheelFinish([[.132, .139, edge], [.144, .139, edge], [.145, .142, [.75, .089, .14]],
+    [.144, .146, [1.21, .14, .20]], [.138, .149, cherry], [.131, .151, [.93, .127, .169]],
+    [.129, .153, [1.59, .244, .32]], [.125, .154, cherry], [.113, .1555, [1.25, .185, .24]],
+    [.111, .157, [1.66, .24, .33]], [.104, .1575, cherry], [.045, .166, cherry], [.028, .166, [.69, .103, .136]], [0, .165, edge]], 24));
+  pantryPart(k, wheelFinish([[.016, .165, .32], [.022, .167, .56], [.015, .177, .68], [.016, .184, .75],
+    [.034, .189, .52], [.036, .196, 1.28], [.032, .201, 1.5], [.027, .199, .75], [0, .201, 1.1]], 16),
+    'brass', 0, 0, 0, 0, 0, 0, 'turned');
+  for (const s of [-1, 1]) {
+    const loop = stock([[s * .119, .113, -.046, .014], [s * .167, .129, -.051, .013], [s * .186, .134, -.036, .012],
+      [s * .188, .135, .032, .012], [s * .168, .129, .051, .013], [s * .119, .113, .046, .014]], 8);
+    const p = loop.getAttribute('position'), rgb = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      const v = THREE.MathUtils.smoothstep(p.getY(i), .105, .148);
+      rgb.set([.48 + v, .08 + .14 * v, .128 + .17 * v], i * 3);
+    }
+    iron(loop.setAttribute('color', new THREE.BufferAttribute(rgb, 3)));
+  }
+}
+
 function cookware(k: FurnitureKit) {
   const { put, m } = k;
-  k.at(-8.38, 1.016, -8.53, 0, () => {
-    put(turn([[0, 0], [.102, 0], [.123, .006], [.134, .018], [.136, .156], [.141, .175], [.145, .183], [.139, .188], [.131, .181], [.126, .151], [.125, .026], [0, .018]]), m.steel, 0, 0, 0);
-    put(turn([[0, .175], [.132, .175], [.144, .180], [.145, .189], [.120, .202], [.082, .218], [.030, .226], [0, .226]]), m.steel, 0, 0, 0);
-    bent(k, m.black, [[-.037, .219, 0, .011], [-.033, .246, 0, .011], [-.023, .254, 0, .012], [.025, .254, 0, .012], [.036, .246, 0, .010], [.039, .22, 0, .010]]);
-    for (const s of [-1, 1]) bent(k, m.black, [[s * .125, .139, -.045, .011], [s * .166, .157, -.045, .012], [s * .187, .159, -.029, .012], [s * .187, .159, .028, .012], [s * .166, .157, .044, .012], [s * .125, .139, .045, .011]]);
-  });
+  k.at(-8.38, 1.016, -8.53, .10, () => cocotte(k));
   k.at(-10.3, .99, -8.35, -.11, () => { put(turn([[0, 0], [.129, 0], [.148, .009], [.148, .025], [.125, .034], [0, .034]]), m.black, 0, 0, 0); k.at(0, .034, 0, 0, () => teapot(k, m.steel, 1.17)); });
   // A paddle board has a waisted grip and a real lanyard hole. Knives stay
   // sheathed in the leaning block; only the ferrules and scales are exposed.
@@ -123,7 +155,7 @@ export function kitchenRun(k: FurnitureKit, tile: THREE.Material, glass: THREE.M
   at(-8.11, .51, -7.807, 0, () => oven(k, glass, led, false));
   put(board(1.045, .764, .026, .043, .008), m.black, -8.11, 1.003, -8.32);
   for (const [x, z, r] of [[-8.38, -8.53, .137], [-7.84, -8.53, .109], [-8.38, -8.18, .105], [-7.84, -8.18, .136]])
-    put(turn([[r - .003, 0], [r, 0], [r, .0015], [r - .003, .0015]], 24), m.steel, x, 1.017, z);
+    put(turn([[r, 0], [r - .003, 0]], 32), m.steel, x, 1.0166, z);
   // Folded sheet-metal capture canopy. The rim turns back into the filter well.
   at(-8.11, 0, -8.52, 0, () => {
     put(loft([rectRing(.82, .38, .012, 2.068, 0, -.018), rectRing(.87, .439, .015, 2.039), rectRing(.93, .48, .018, 1.981),

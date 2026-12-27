@@ -312,7 +312,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   // Fitted kitchen: low splashback stays below the two north windows. The
   // cooker/hood and upper cabinetry attach only to the solid central pier.
   const tile = mat('#d5ded2', 0.25), ovenGlass = mat('#142023', 0.16, 0.3);
-  ovenGlass.transparent = true; ovenGlass.opacity = .32; ovenGlass.depthWrite = false;
+  ovenGlass.vertexColors = true; ovenGlass.transparent = true; ovenGlass.opacity = .32; ovenGlass.depthWrite = false;
   const kitchenLed = mat('#fff1cd', 0.35); kitchenLed.emissive.set('#ffd497'); kitchenLed.emissiveIntensity = 0.75;
   const fridge = createVillaFridge(root); colliders.push(...fridge.colliders);
   kitchenRun(kit, tile, ovenGlass, kitchenLed);

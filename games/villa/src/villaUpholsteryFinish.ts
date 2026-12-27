@@ -21,6 +21,26 @@ export function quiltLoft(u: number, v: number) {
   return quiltLevel(Math.floor(u * 112), Math.floor(v * 56)) / 15;
 }
 
+// Two selvages and an interrupted diamond repeat. The existing twill
+// strip is laid out from cuff to cuff so both front and back match at the
+// turned edge. The micro-weave still runs at the original physical scale.
+function twillPick(x: number, y: number, yarn: number): [number, number, number] {
+  const u = Math.min(x,127-x), v = Math.min(y,63-y);
+  const edge = Math.min(u-8,v-2);
+  const pick = ((x + ((x >> 2) % 2 ? y : -y)) & 3) === 0;
+  const warp = u === 23 || u === 26 || u === 35 || u === 36 || v === 6;
+  const repeat = Math.abs((y-1) % 10 - 5);
+  const leaf = Math.abs(u-30)+repeat;
+  const damask = Math.abs((x+4)%14-7) + Math.abs((y+3)%10-5);
+  const thread = edge < 2 ? [.43,.51,.49] :
+    warp || (leaf >= 3 && leaf <= 4) ? [1.02,.913,.71] :
+    leaf < 3 ? [.65,.435,.236] :
+    u>=24 && u<=37 ? [.24,.36,.337] :
+    u>=38 && (damask===4 || damask===5) ? [.421,.576,.499] : [.321,.477,.433];
+  const shade = (yarn + (pick ? 6 : -3)) * (edge < 1 ? .79 : 1);
+  return [thread[0]*shade,thread[1]*shade,thread[2]*shade];
+}
+
 function dataMap(bytes: Uint8Array, w: number, h: number, name: string) {
   const t = new THREE.DataTexture(bytes, w, h); t.name = name;
   t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
@@ -55,6 +75,19 @@ export function makeInteriorTextiles() {
   for (let y = 512; y < height; y++) {
     const from = 4 * y * width;
     for (let x = 128; x < width; x += 128) dye.copyWithin(from + 4 * x, from, from + 4 * 128);
+  }
+  // Reserve a separate 128-pixel cut beyond the widest bedding repeat.
+  // Floor cushions and quilts keep their existing cloth and UVs.
+  for (const bolt of [6,7]) for (let y=0; y<64; y++) for (let x=0; x<128; x++) {
+    const k = ((512 + bolt * 64 + y) * width + 512 + x)*4;
+    const weft = 232 + (fleck(x,y)-.5)*24;
+    const chevron = ((x + ((x>>3)&1 ? y : -y)) & 7) < 3;
+    const band = Math.min(y,63-y);
+    const colors = bolt===7 ? twillPick(x,y,weft) :
+      band===9 || (band>=12 && band<=14) || band===20 ? [weft, weft*.94, weft*.84] :
+      band===11 || band===17 ? [weft*.74,weft*.56,weft*.339] :
+      chevron ? [77,103,93] : [112,137,125];
+    for (let c=0;c<3;c++) dye[k+c] = Math.min(255,Math.max(42,Math.round(colors[c])));
   }
   const detail = new Uint8Array(grainWidth * grainHeight * 4);
   // Stamp one vertically periodic swatch per family into a gutter wide enough
@@ -107,7 +140,7 @@ export function measuredSheet(g: THREE.BufferGeometry, w: number, length: number
   return g;
 }
 
-export function dress(source: THREE.BufferGeometry, cut: ClothCut, dye: THREE.ColorRepresentation = 0xffffff) {
+export function dress(source: THREE.BufferGeometry, cut: ClothCut, dye: THREE.ColorRepresentation = 0xffffff, bordered = false) {
   const g = source.index ? source.toNonIndexed() : source; if (source !== g) source.dispose();
   const uv = g.getAttribute('uv'), shape = g.getAttribute('uv1'), shade = g.getAttribute('color');
   const micro = new Float32Array(uv.count * 2), rgb = new Float32Array(uv.count * 3), tint = new THREE.Color(dye);
@@ -126,6 +159,7 @@ export function dress(source: THREE.BufferGeometry, cut: ClothCut, dye: THREE.Co
       micro[2 * i] = u * fine / grainWidth; micro[2 * i + 1] = (fineBase + v * fine) / grainHeight;
       if (rug >= 0) uv.setXY(i, ((rug % 2) * rugWidth + 3 + (rugWidth - 6) * shape.getX(i)) / width, ((rug >> 1) * 256 + 3 + 250 * shape.getY(i)) / height);
       else if (shape && cut === 'quilt') uv.setXY(i, (8 + 112 * shape.getX(i)) / width, (512 + bolt * 64 + 4 + 56 * shape.getY(i)) / height);
+      else if (shape && bordered && (cut === 'twill' || cut === 'throw')) uv.setXY(i, (520+112 * shape.getX(i))/width, (512+bolt*64+2+60*shape.getY(i))/height);
       else if (shape && (cut === 'facing' || cut === 'throw' || cut === 'twill')) uv.setXY(i, u * coarse / width, (512 + bolt * 64 + 2 + 60 * shape.getY(i)) / height);
       else uv.setXY(i, u * coarse / width, (dyeBase + v * coarse) / height);
       rgb[i * 3] = tint.r * (shade?.getX(i) ?? 1); rgb[i * 3 + 1] = tint.g * (shade?.getY(i) ?? 1); rgb[i * 3 + 2] = tint.b * (shade?.getZ(i) ?? 1);

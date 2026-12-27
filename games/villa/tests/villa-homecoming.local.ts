@@ -94,11 +94,8 @@ villaRegression('Homecoming · dismount, cuddle, return, tea, book, light memory
     await key('b');
     const book=page.locator('dialog.villa-essays');
     await expect(book).toBeVisible();
-    const thumbs=book.locator('img');
-    const carrying=await page.evaluate(()=>!!(window as any).sight.g.state.carriedTea.source);
-    await expect(thumbs).toHaveCount(carrying?1:2);
-    await expect.poll(()=>thumbs.evaluateAll(images=>images.every(image=>
-      (image as HTMLImageElement).naturalWidth>0 && getComputedStyle(image).pointerEvents==='none'))).toBe(true);
+    await expect(book.locator('.villa-leaf')).toHaveCount(1);
+    await expect(book.locator('article')).toHaveAttribute('aria-live','polite');
     await page.keyboard.press('ArrowRight');
     await expect(book.locator('span')).toContainText('02 /');
     await page.screenshot({path:info.outputPath('book.png')});
@@ -146,6 +143,11 @@ villaRegression('Homecoming · dismount, cuddle, return, tea, book, light memory
     await tap(page,'read');
     await expect(book).toBeVisible();
     await page.screenshot({path:info.outputPath('phone-book.png')});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await book.locator('nav button:last-child').tap();
+    await expect(book.locator('span')).toContainText('03 /');
+    expect(await book.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
+    await page.emulateMedia({reducedMotion:'no-preference'});
     await book.locator('header button').tap();await expect(book).toHaveCount(0);
     // Reload from storage with a new document, not the stopped session.
     await releaseWitness(page);

@@ -71,6 +71,9 @@ export function drawFoot(k: Kit, x: number, y: number, z: number, angle: number,
   if (!near) return
   // Two short rows of lacing follow the pitch of the foot.
   const c = cos(angle), s = sin(angle)
+  // The heel tab follows the back of the last even as the toe comes up.
+  k.add('soft', x - .054 * c + .017 * s, y - .054 * s - .017 * c, z, .013, .047, .044, cream, 0, 0, 0, angle)
+  k.add('soft', x - .061 * c + .016 * s, y - .061 * s - .016 * c, z, .004, .008, .023, shoes, 0, 0, 0, angle)
   for (let i = 0; i < 2; i++) {
     const dx = 0.054 + i * 0.018, dy = 0.005 - i * 0.015
     const X = x + dx * c - dy * s, Y = y + dx * s + dy * c

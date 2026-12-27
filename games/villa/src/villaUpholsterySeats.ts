@@ -31,13 +31,18 @@ export function tailoredPad(w: number, d: number, h: number, use: PadUse, wear: 
     const pull = Math.abs(u) - (.60 + .30 * rear + .07 * lean);
     const fold = bump(pull, rear - .56, .115, .42);
     const roll = bump(pull + .20, rear - .52, .17, .46);
-    rise += field * (.052 * roll - .075 * fold);
+    rise += field * (.076 * roll - .105 * fold);
+    // Round over the leading edge and pull back at the corners. Keep the
+    // seam diameter and the underlying load-bearing samples independent.
+    if (use !== 'reclining') rise += .086 * u*u * (1 - u*u) * Math.max(0,-rear)**4
+      - .036 * Math.abs(u*v)**3;
+
     const point: Point = [x, h * rise, z]; front.push(point);
     // Paired seat/back contacts face opposite ends of their respective cuts.
     // Darken only the return against the other cushion, leaving the free edge lit.
     const join = Math.max(0, rear) ** 2, gap = u ** 6;
     const pressure = back ? .093 * bump(u - lean * .17, v - .11, .57, .42) : .34 * hip * wear;
-    add(point, x, z, 1.035 - .31 * join - .20 * gap - pressure + .05 * roll - .14 * fold - .3 * tuck);
+    add(point, x, z, Math.max(.171,1.028 - .532 * join - .40 * gap - 1.28 * pressure + .092 * roll - .26 * fold - .44 * tuck));
     if (i && j) { const a = j * cols.length + i; ids.push(a - cols.length - 1, a - 1, a - cols.length, a - cols.length, a - 1, a); }
   }
   const nx = cols.length, nz = rows.length, rim: number[] = [];
@@ -52,11 +57,11 @@ export function tailoredPad(w: number, d: number, h: number, use: PadUse, wear: 
     const line: number[] = [];
     for (let i = 0; i <= rim.length; i++) {
       const r = rim[i % rim.length], p = front[r], u = p[0] * 2 / w, v = p[2] * 2 / d;
-      const outset = [0, .0047, -.0045, -.002, -.018][band];
+      const outset = [0, .0054, -.0056, -.002, -.023][band];
       const by = band === 0 ? p[1] : band === 1 ? p[1] - .005 : band === 2 ? p[1] - .013 : band === 3 ? -.285 * h : -.45 * h;
       const q: Point = [p[0] + u * outset, by, p[2] + v * outset];
       const contact = 1 - .25 * Math.max(0,back ? -v : v) ** 2 - .24 * u ** 6;
-      line.push(add(q, distances[i], by, [1, 1.18, .57, .84, .51][band] * contact));
+      line.push(add(q, distances[i], by, [.68, 1.17, .29, .735, .325][band] * contact));
       if (band && i) ids.push(previous[i - 1], previous[i], line[i], previous[i - 1], line[i], line[i - 1]);
     }
     previous = line;
@@ -91,7 +96,13 @@ export function casedPillow(w: number, d: number, h: number, use: 'bed' | 'lumba
   });
   const color: number[] = [], uv = g.getAttribute('uv');
   for (let i = 0; i < uv.count; i++) { const u = uv.getX(i) * 2 - 1, v = uv.getY(i) * 2 - 1;
-    const shade = Math.abs(u - .69) < .015 ? .86 : u > .7 ? .95 : Math.abs(u) === 1 || Math.abs(v) === 1 ? .89 : 1; color.push(shade, shade, shade); }
+    let shade = Math.abs(u - .69) < .015 ? .86 : u > .7 ? .95 : Math.abs(u) === 1 || Math.abs(v) === 1 ? .89 : 1;
+    if (use === 'lumbar') {
+      const dart = bump(Math.abs(u)-.76, Math.abs(v)-(.65+.18*u), .16, .28);
+      shade *= 1.09 - .47*Math.abs(u)**4 - .34*Math.abs(v)**4 - .29*dart - .28*Math.max(0,-v);
+    }
+    color.push(shade, shade, shade);
+  }
   g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3)); return measuredSheet(g, w, d);
 }
 

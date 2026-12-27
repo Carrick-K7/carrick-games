@@ -26,6 +26,13 @@ export function undermount(k: FurnitureKit) {
     draw(.720, .541, .012, .9305, .849, .061), draw(.681, .405, .058, .9269, .834, .066),
     draw(.625, .300, .067, .880, .825, .067), draw(.18, .141, .105, .817, .816, .045),
     throat(.047, .815), throat(.042, .813), throat(.041, .800)], false, false);
+  const p = g.getAttribute('position'), color = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const high = THREE.MathUtils.smoothstep(p.getY(i), .815, .956);
+    const value = (.31 + high * .51) * (.96 + p.getX(i) * .38);
+    color.set([value * .87, value * .95, value * 1.07], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(color, 3));
   pantryPart(k, g, 'nickel');
   // Stamped basket, not a black disk. Its through-holes reveal the trap shadow.
   const holes = Array.from({ length: 7 }, (_, i) => { const a = 2 * Math.PI * i / 7; return circleXY(.026 * Math.cos(a), .026 * Math.sin(a), .0054, 6); });

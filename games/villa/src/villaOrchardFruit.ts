@@ -37,11 +37,11 @@ export function bearFruit(mesh: NatureMesh, kind: VillaFruitSpecies, pos: P3, ya
       // the individual fruit grows back on its own stem.
       const pores = r ? Math.sin(136.3 * j + 1368 * y + 46.1 * yaw) : 0;
       const well = y > 0 ? .29 * Math.max(0, 1 - r / (kind === 'cherry' ? .005 : .012)) : 0;
-      const light = .7 + .22 * ripe + .115 * Math.cos(a + yaw * .8) + .062 * h + .026 * pores - well;
+      const light = .67 + .26 * ripe + .124 * Math.cos(a + yaw * .8) + .086 * h + .048 * pores - well;
       const blush = (.5 + .5 * Math.sin(a + yaw)) * (.54 + .28 * h) * ripe;
-      const green = kind === 'mango' || kind === 'pear' ? .93 + .34 * (1 - ripe) - .18 * blush : (kind === 'apple' ? .84 + (1 - ripe) * 1.58 : 1.02) - .19 * blush;
+      const green = kind === 'mango' || kind === 'pear' ? .98 + .38 * (1 - ripe) - (kind === 'mango' ? .55 : .28) * blush : (kind === 'apple' ? .84 + (1 - ripe) * 1.58 : 1.02) - .19 * blush;
       ring.push(mesh.point([pos[0] + size * (co * x + si * z), py, pos[2] + size * (-si * x + co * z)], 1, undefined,
-        [light * (kind === 'mango' ? .73 + .29 * ripe : 1), light * green, light * (.96 - .24 * blush)]));
+        [light * (kind === 'mango' ? .69 + .32 * ripe + .28 * blush : 1), light * green, light * (.96 - .24 * blush)]));
     }
     if (prev.length === 1) for (let j = 0; j < sides; j++) mesh.tri(prev[0], ring[(j + 1) % sides], ring[j]);
     else if (prev.length && ring.length === 1) for (let j = 0; j < sides; j++) mesh.tri(prev[j], prev[(j + 1) % sides], ring[0]);

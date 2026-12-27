@@ -466,6 +466,17 @@ export class Rooms {
     }
     set(v, '排队等候', 0.8 + v.slot * 1.3, [0, 1.21], [0.05, 0.23 + v.slot * 0.42, pi / 2])
   }
+  private sharingBed(v: Visit) {
+    if (v.phase !== '就寝休息' || v.slot % 2) return false
+    // Keep the trajectory selected at the first frame, even if the
+    // neighbour gets up or the movement is reversed halfway through.
+    if (v.motion?.shared !== undefined) return v.motion.shared
+    for (const other of this.blocks.get(v.l.id) ?? []) {
+      const r = other.visit
+      if (r?.unit === v.unit && r.slot === v.slot + 1 && r.phase === v.phase && r.still) return true
+    }
+    return false
+  }
   private standUp(v: Visit, age: number) {
     if (age < 2 || !v.furniture || !v.still) return false
     if (v.rise !== undefined) return true
@@ -724,7 +735,7 @@ export class Rooms {
     const home = dwelling(v.l)
     if (v.rise !== undefined) {
       v.rise = Math.max(0, v.rise - dt)
-      homePose(v, v.rise, true, dt)
+      homePose(v, v.rise, true, dt, this.sharingBed(v))
       if (!v.rise) {
         v.motion = undefined
         v.rise = undefined
@@ -770,7 +781,7 @@ export class Rooms {
       }
       if (v.employee && this.orders.has(v.l.id) && v.phase === '招呼来客') v.time = v.duration
       v.time += dt
-      if (home && p.age >= 2 && v.furniture && (!wasStill || v.motion)) homePose(v, v.time, false, dt)
+      if (home && p.age >= 2 && v.furniture && (!wasStill || v.motion)) homePose(v, v.time, false, dt, this.sharingBed(v))
       else if (wasStill && v.time < v.duration) return
       if (v.time >= v.duration) this.next(p, v, m, preview)
     }

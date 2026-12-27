@@ -13,7 +13,9 @@ export function sewnVolume(k:FurnitureKit,x:number,y:number,z:number,w:number,h:
   const a=w*.5,b=d*.5,t=hard?Math.min(.0045,w*.13):.0018,curve=hard?Math.min(.008,w*.15):0,r=lying?Math.PI/2:lean;
   const cy=y+(lying?a:Math.cos(r)*h*.5+Math.abs(Math.sin(r))*a);
   const wrap=hard?[[-a,b],[-a,-b+curve],[-a*.70,-b],[0,-b-curve*.65],[a*.70,-b],[a,-b+curve],[a,b],
-    [a-t,b],[a-t,-b+curve*1.35],[0,-b+curve*.72],[-a+t,-b+curve*1.35],[-a+t,b]]:
+    // The spine lining is a single straight tape beneath the rounded case.
+    // Keep every outside curve and both overhanging boards.
+    [a-t,b],[a-t,-b+curve*1.28],[-a+t,-b+curve*1.28],[-a+t,b]]:
     [[-a,b],[-a,-b],[a,-b],[a,b],[a-t,b],[a-t,-b+t],[-a+t,-b+t],[-a+t,b]];
   const jacket=casting(wrap,h).rotateX(-Math.PI/2),p=jacket.getAttribute('position'),uv=jacket.getAttribute('uv'),n=jacket.getAttribute('normal');
   if(ink){

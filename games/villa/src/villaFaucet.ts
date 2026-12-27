@@ -17,7 +17,18 @@ export function villaKitchenSpoutGeometry() {
   return formedTube(path, 18, .004, [1, 0, 0]);
 }
 export function putKitchenSpout(k: FurnitureKit) {
-  pantryPart(k, villaKitchenSpoutGeometry(), 'nickel', -5.67, .99, -8.77, 0, 0, 0, 'face');
+  const casting = villaKitchenSpoutGeometry();
+  const pos = casting.getAttribute('position'), normal = casting.getAttribute('normal');
+  const tint = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i), z = pos.getZ(i), side = normal.getX(i);
+    const band = y < .018 || (y > .090 && y < .110) || (z > .22 && y < .309);
+    const polish = .45 + .28 * side + .70 * side ** 6 + .30 * normal.getY(i) ** 2;
+    const value = band ? 1.27 * polish : .47 * polish;
+    tint.set([value, value * (band ? .91 : .78), value * (band ? .74 : .68)], i * 3);
+  }
+  casting.setAttribute('color', new THREE.BufferAttribute(tint, 3));
+  pantryPart(k, casting, 'brass', -5.67, .99, -8.77, 0, 0, 0, 'face');
 }
 
 /** Matches the existing recessed kitchen basin and swan-neck spout, in metres. */
@@ -38,7 +49,7 @@ export function createVillaFaucet(parent: THREE.Object3D): { update(time: number
   const lever = new THREE.Mesh(formedTube([[-.065, 0, 0, .019], [-.042, 0, 0, .024], [-.029, 0, 0, .026],
     [-.026, 0, 0, .021], [-.009, 0, 0, .021], [.002, .003, 0, .018], [.017, .011, 0, .011, .015],
     [.048, .024, 0, .008, .014], [.12, .033, 0, .008, .017], [.137, .034, 0, .007, .014], [.14, .034, 0, .004, .01]]),
-    new THREE.MeshStandardMaterial({ color: 0xbdb9aa, roughness: .43, metalness: .66 }));
+    new THREE.MeshStandardMaterial({ color: 0x987650, roughness: .31, metalness: .64 }));
   handle.add(lever);
 
   const flow = new THREE.Group(); flow.name = 'kitchen-tap-water'; root.add(flow);

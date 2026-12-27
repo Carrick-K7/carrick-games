@@ -7,7 +7,7 @@ import { RiparianMesh, addGrit, earthFinish, mix, riparianSeed, sediment, smooth
 
 const turn = Math.PI * 2;
 const lichen = new THREE.Color('#a59d82'), flint = new THREE.Color('#777a70'), dark = new THREE.Color('#494936'), gravel = new THREE.Color('#b5a78d');
-const rootLeaf = new THREE.Color('#485b38'), sedge = new THREE.Color('#849153'), reed = new THREE.Color('#83916a'), straw = new THREE.Color('#b2a36b'), catkin = new THREE.Color('#795f43');
+const rootLeaf = new THREE.Color('#283f2c'), sedge = new THREE.Color('#64854b'), reed = new THREE.Color('#507658'), straw = new THREE.Color('#be8d4e'), catkin = new THREE.Color('#80462c');
 type Station = (along: number, across: number) => XZ;
 
 /** Split the shoulder of each stream-washed stone at the actual high-water
@@ -62,11 +62,11 @@ function shelf(mesh: RiparianMesh, at: Station, height: GroundHeight, level: num
 }
 
 type Plant = 'flag' | 'dock' | 'sedge';
-const dockLeaf = new THREE.Color('#638448'), sunLeaf = new THREE.Color('#a6ae65');
+const dockLeaf = new THREE.Color('#467546'), sunLeaf = new THREE.Color('#b0bc61');
 /** Three different silhouettes within one colony: flag iris in two ranks,
  * broad low water-dock blades on raised petioles, and fountain-like sedge.
  * Each leaf has a lit rib; no painted cutouts or uniformly upright wands. */
-function tuft(mesh: RiparianMesh, p: XZ, height: GroundHeight, size: number, form: Plant, heads: boolean, random: () => number) {
+function tuft(mesh: RiparianMesh, p: XZ, height: GroundHeight, size: number, form: Plant, heads: boolean, pond: boolean, random: () => number) {
   const dock = form === 'dock', flag = form === 'flag', phase = random() * turn;
   const base = (dock ? dockLeaf : flag ? reed : sedge).clone().lerp(sunLeaf, .24 * random()).multiplyScalar(.79 + .22 * random());
   const leaves = (dock ? 4 : 5) + Math.floor(random() * 3);
@@ -75,23 +75,49 @@ function tuft(mesh: RiparianMesh, p: XZ, height: GroundHeight, size: number, for
     const c = Math.cos(a), s = Math.sin(a), x = p.x + c * .058, z = p.z + s * .058, foot = height(x, z) - .028;
     const h = size * (dock ? .22 + .19 * random() : flag ? .54 + .49 * random() : .29 + .33 * random());
     const lean = size * (dock ? .29 + .20 * random() : flag ? .14 + .31 * random() : .33 + .32 * random());
-    const w = size * (dock ? .064 + .032 * random() : flag ? .038 + .017 * random() : .018 + .013 * random());
+    const w = size * (dock ? .064 + .032 * random() : flag ? .021 + .014 * random() : .012 + .012 * random());
     const point = (u: number, v: number, lift: number, col: THREE.Color, tone: number) => mesh.vertex(x + c * lean * u - s * w * v, foot + h * lift, z + s * lean * u + c * w * v, col, tone);
     const origin = mesh.vertex(x, foot, z, rootLeaf);
-    if (dock) {
+    if (dock && pond) {
+      // Rolled edges and a continuous midrib follow the arched blade from
+      // the narrow petiole to the drooping point above the shallow inlet.
+      const heel = point(.23, -.053, .59, base, .80), neck = point(.23, .053, .59, base, .89);
+      mesh.tri(origin, neck, heel);
+      let left = heel, right = neck, centre = point(.28, 0, .704, base, .94);
+      mesh.tri(heel, neck, centre);
+      const curl = .063 * Math.sin(a * 3);
+      for (const [t, span, lift] of [[.38, .67, .832], [.59, .87, .959], [.78, .66, .91], [.91, .32, .824]]) {
+        const l = point(t, -span, lift + (curl + .026) * span, base, .92);
+        const r = point(t, span, lift + (.048 - curl) * span, base, .76);
+        const v = point(t, .04, lift, base, 1.32);
+        mesh.tri(left, centre, l); mesh.tri(l, centre, v);
+        mesh.tri(centre, right, r); mesh.tri(centre, r, v);
+        left = l; right = r; centre = v;
+      }
+      const tip = point(1, .07, .74 + curl, base, 1.14);
+      mesh.tri(left, centre, tip); mesh.tri(centre, right, tip);
+    } else if (dock) {
       const neck = point(.28, .08, .68, base, .91), left = point(.48, -.97, .83, base, .95), right = point(.51, .94, .85, base, .87);
-      const rib = point(.61, .02, .91, base, 1.09), side = point(.77, -.64, .93, base, 1.01), tip = point(1, .16, .90, base, 1.04);
+      const rib = point(.61, .02, .916, base, 1.46), side = point(.77, -.64, .93, base, 1.01), tip = point(1, .16, .71 + .15 * Math.sin(a), sunLeaf, .90);
       // The lamina opens into a shallow rolled blade above a narrow petiole,
       // not a three-sided peak with a vertical face at the tip.
       const heel = point(.25, -.08, .64, base, .80); mesh.tri(origin, neck, heel); mesh.tri(heel, neck, left);
       mesh.tri(neck, rib, left); mesh.tri(left, rib, side); mesh.tri(side, rib, tip); mesh.tri(tip, rib, right); mesh.tri(right, rib, neck);
     } else {
-      // Two cross-sections turn the growing blade tangentially over its arch.
-      // Spending the same four triangles on one V hinge made square elbows.
-      const l0 = point(.17, -.88, .50, base, .89), r0 = point(.18, .99, .47, base, .99);
-      const l1 = point(.56, -.67, flag ? .82 : .78, base, .96), r1 = point(.58, .70, flag ? .80 : .77, base, 1.06);
-      const tip = point(1, .18, flag ? .97 : .51 + .16 * random(), base, 1.03);
-      mesh.tri(origin, l0, r0); mesh.tri(r0, l0, l1); mesh.tri(r0, l1, r1); mesh.tri(r1, l1, tip);
+      // A blade rolls along its long axis. Taper both edges and turn the tip
+      // into the wind. Only the larger flags need the extra section upstream.
+      const turn = .41 * Math.sin(phase + i * 1.73), dry = i === leaves - 1;
+      const paint = dry ? straw : sunLeaf;
+      const l0 = point(.12, -.81, .38, base, .71), r0 = point(.14, .84, .37, base, .89);
+      const l1 = point(.43, -.57 + turn, flag ? .73 : .72, base, .86), r1 = point(.45, .68 + turn, flag ? .71 : .70, base, 1.22);
+      const fall = flag ? .96 + .14 * turn : .40 + .27 * random();
+      const tip = point(1, turn * 3, fall, paint, dry ? .82 : 1.09);
+      mesh.tri(origin, l0, r0); mesh.tri(r0, l0, l1); mesh.tri(r0, l1, r1);
+      if (pond || (flag && i % 2 === 0)) {
+        const l2 = point(.72, -.28 + turn * 2, flag ? .91 : .78, base, 1.01);
+        const r2 = point(.73, .34 + turn * 2, flag ? .87 : .73, dry ? straw : base, 1.23);
+        mesh.tri(r1, l1, l2); mesh.tri(r1, l2, r2); mesh.tri(r2, l2, tip);
+      } else mesh.tri(r1, l1, tip);
     }
   }
   if (!heads) return;
@@ -129,7 +155,7 @@ function habitat(model: VillaModelBuilder, level: number, height: GroundHeight, 
         }
         if (depth > .27) continue;
         const kind = core ? form : tail ? 'sedge' : 'dock', scale = (core ? .99 : .78) + .55 * random();
-        tuft(shoots, p, height, scale, kind, core && form === 'flag' && j < (pond ? 5 : 3) && depth > -.07, random);
+        tuft(shoots, p, height, scale, kind, core && form === 'flag' && j < (pond ? 5 : 3) && depth > -.07, pond, random);
       }
     }
     const rocks = plants ? (dense ? 1 : 0) : 3 + Math.floor(random() * (pond ? 7 : 3));
