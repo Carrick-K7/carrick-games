@@ -1,22 +1,23 @@
-import {outcome} from './outcome.js?v=2.17.0'
-import {readMods,customize} from './attachments.js?v=2.17.0'
-import {workbench,bindBench} from './workbench.js?v=2.17.0'
-import {modeTiles,serviceRecord} from './deck.js?v=2.17.0'
-import {transfers} from './profile.js?v=2.17.0'
-import {formats,sideName} from './matches.js?v=2.17.0'
-import {tricks} from './tricks.js?v=2.17.0'
-import {Redeploy} from './redeploy.js?v=2.17.0'
-import {Confirmation,confirmationDuration} from './confirmation.js?v=2.17.0'
-import {coast,breakthrough} from './harbour.js?v=2.17.0'
-import {icon,embers,silhouette} from './ui.js?v=2.17.0';
-import {Pace,FrameLoop} from './pace.js?v=2.17.0'
-import {Tape,action as drive} from './tape.js?v=2.17.0'
-import {prepare,compactStart,refineField} from './preparation.js?v=2.17.0'
-import {media} from './resources.js?v=2.17.0'
-import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.17.0'
-import {kits,kitSlot,zones,clamp,makePort,mobility} from './world.js?v=2.17.0';
-import {Interface,chart} from './hud.js?v=2.17.0';
-import {AudioEngine} from './sound.js?v=2.17.0';
+import {outcome} from './outcome.js?v=2.18.0'
+import {readMods,customize} from './attachments.js?v=2.18.0'
+import {ratingNames,weaponRatings} from './ratings.js?v=2.18.0'
+import {workbench,bindBench} from './workbench.js?v=2.18.0'
+import {modeTiles,serviceRecord} from './deck.js?v=2.18.0'
+import {transfers} from './profile.js?v=2.18.0'
+import {formats,sideName} from './matches.js?v=2.18.0'
+import {tricks} from './tricks.js?v=2.18.0'
+import {Redeploy} from './redeploy.js?v=2.18.0'
+import {Confirmation,confirmationDuration} from './confirmation.js?v=2.18.0'
+import {coast,breakthrough} from './harbour.js?v=2.18.0'
+import {icon,embers,silhouette} from './ui.js?v=2.18.0';
+import {Pace,FrameLoop} from './pace.js?v=2.18.0'
+import {Tape,action as drive} from './tape.js?v=2.18.0'
+import {prepare,compactStart,refineField} from './preparation.js?v=2.18.0'
+import {media} from './resources.js?v=2.18.0'
+import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.18.0'
+import {kits,kitSlot,zones,clamp,makePort,mobility} from './world.js?v=2.18.0';
+import {Interface,chart} from './hud.js?v=2.18.0';
+import {AudioEngine} from './sound.js?v=2.18.0';
 
 const $=id=>document.getElementById(id),touch=matchMedia('(pointer:coarse)').matches;
 function restore(key,defaults){
@@ -128,7 +129,7 @@ const loadStage=document.querySelector('#loading span')
 // parallel with the art, reusing native module and per-file caches on play.
 async function battlefield(report){
  const [render,simulation,art]=await Promise.all([
-  import('./render.js?v=2.17.0'),import('./sim.js?v=2.17.0'),prepare(compact?'field':'play',[],report),
+  import('./render.js?v=2.18.0'),import('./sim.js?v=2.18.0'),prepare(compact?'field':'play',[],report),
   // Avoid a serial round trip through the renderer, then three.module, then core.
   import('./vendor/three.module.js'),import('./vendor/three.core.js')
  ])
@@ -139,7 +140,7 @@ function previewAssets(which,ids){
  // Only the battlefield needs WebGLRenderer and its shader library.
  return Promise.all([
   prepare(which,ids,undefined,{deferPortrait:true,compactPreview:compact||which==='catalog'}),
-  import('./showcase.js?v=2.17.0'),import('./vendor/three.core.js')
+  import('./showcase.js?v=2.18.0'),import('./vendor/three.core.js')
  ])
 }
 let coldPreview=true
@@ -220,11 +221,11 @@ function visit(where,begin=null){
    const on=selected.includes(i)
    return '<button class="pick '+(i===id?'focused':'')+'" data-do="kit'+i+'" aria-pressed="'+on+'" aria-label="'+kitSlot(i)+' '+kits[i].name+'">'+silhouette(i)+'<strong>'+kits[i].name+'</strong><small>'+kits[i].type+'</small>'+(on?icon('check'):'')+'</button>'
   }).join('')+'</div>'
-  const alt=compared[groupIndex(id)],other=kits[alt]?customize(alt,cfg.mods[alt]):null
-  const bars=k.melee?'<div class="bladeFinish"><i></i><i></i><i></i><span>'+(id===10?'冰蓝 · 银':'赤铜 · 墨')+'</span></div>':k.stats.map((v,i)=>{
-   const delta=other?v-other.stats[i]:0
-   return '<span class="bar">'+['威力','射速','精度'][i]+'<i style="--p:'+v+'%">'+(other?'<b style="left:'+other.stats[i]+'%"></b>':'')+'</i><em class="'+(delta>0?'positive':delta<0?'negative':'')+'">'+(other?(delta>0?'+':'')+delta:v)+'</em></span>'
-  }).join('')+(other?'<button data-do="compare" title="清除对比">对比　'+other.name+'　×</button>':'')
+  const alt=compared[groupIndex(id)]
+  const other=!k.melee&&kits[alt]?weaponRatings(alt,customize(alt,cfg.mods[alt])):null
+  const bars=k.melee?'<div class="bladeFinish"><i></i><i></i><i></i><span>'+(id===10?'冰蓝 · 银':'赤铜 · 墨')+'</span></div>':[0,1,3].map(i=>
+   '<span class="bar" data-stat="'+i+'">'+ratingNames[i]+'<i>'+(other?'<b style="left:'+other[i]+'%"></b>':'')+'</i><em></em></span>'
+  ).join('')+(other?'<button data-do="compare" title="清除对比">对比　'+kits[alt].name+'　×</button>':'')
   const credits=['同系列实录','同系列实录','多源拟音','授权混音 · Astronaut77890','','同系列实录','实地录音 · MPierluissi','授权混音 · Lubini','历史影像采样','授权混音 · vabadus',null,null,null,'多源拟音',...Array(7).fill('多源拟音')]
   const actions=k.melee?[['swing','挥击'],['contact','击中'],['inspect','检视']]:[['fire','露天枪声'],['room','库内枪声'],['far','远处枪声']]
   const auditions=[...actions,['hit','命中提示'],['down','击杀']].map(([k,title])=>
