@@ -342,6 +342,8 @@ export function startFrame(cam){
  }
  const sun=district?.uniforms??noSun
  if(gl){
+  // The rear and main passes have different camera transforms.
+  bound={}
   gl.uniform4fv(uniform.sun,sun)
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform3f(uniform.cam,px,py,pz);gl.uniform2f(uniform.tilt,C(pitch),S(pitch));gl.uniform2f(uniform.scale,2*fy/W,2*fy/H);
   gl.uniform3fv(uniform.light,t.light);gl.uniform4f(uniform.fog,...t.fog.map(v=>v/255),fogK);
@@ -350,12 +352,33 @@ export function startFrame(cam){
   wasm.begin(W,H,sh,32768);
  }
 }
+// A district or bus can have many materials on one vertex buffer. Attribute
+// pointers retain their source across buffer uploads. Textures can change in
+// refreshTexture during a pass, so keep binding each draw's actual texture.
+let bound
 function part(handle,m,first,count,x,y,z,a,b,rc,rs,cc,ss){
  if(light.wet&&m.wet)m=materials[m.wet];
  if(mode===2&&m.night)m=materials[m.night];
  if(gl){
-  gl.bindBuffer(gl.ARRAY_BUFFER,handle);gl.vertexAttribPointer(0,3,gl.FLOAT,false,32,0);gl.vertexAttribPointer(1,2,gl.FLOAT,false,32,12);gl.vertexAttribPointer(2,3,gl.FLOAT,false,32,20);
-  gl.uniform2f(uniform.spin,cc,ss);gl.uniform2f(uniform.roll,rc,rs);gl.uniform3f(uniform.obj,x,y,z);gl.uniform4f(uniform.turn,c,s,a,b);
+  if(bound.mesh!==handle){
+   gl.bindBuffer(gl.ARRAY_BUFFER,handle)
+   gl.vertexAttribPointer(0,3,gl.FLOAT,false,32,0)
+   gl.vertexAttribPointer(1,2,gl.FLOAT,false,32,12)
+   gl.vertexAttribPointer(2,3,gl.FLOAT,false,32,20)
+   bound.mesh=handle
+  }
+  if(bound.cc!==cc||bound.ss!==ss){
+   gl.uniform2f(uniform.spin,cc,ss);bound.cc=cc;bound.ss=ss
+  }
+  if(bound.rc!==rc||bound.rs!==rs){
+   gl.uniform2f(uniform.roll,rc,rs);bound.rc=rc;bound.rs=rs
+  }
+  if(bound.x!==x||bound.y!==y||bound.z!==z){
+   gl.uniform3f(uniform.obj,x,y,z);bound.x=x;bound.y=y;bound.z=z
+  }
+  if(bound.a!==a||bound.b!==b){
+   gl.uniform4f(uniform.turn,c,s,a,b);bound.a=a;bound.b=b
+  }
   gl.bindTexture(gl.TEXTURE_2D,m.handle);gl.uniform4f(uniform.flags,(m.flags&1)*light.shade,m.flags&2?1:0,m.flags&4,m.wetRoad?-1:m.flags&8);
   gl.drawArrays(gl.TRIANGLES,first,count);
  }else wasm.draw(handle+first*32,count,m.ptr,x,y,z,a,b,rc,rs,cc,ss)
