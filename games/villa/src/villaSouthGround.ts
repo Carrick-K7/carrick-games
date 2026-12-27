@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { NatureMesh, type P3 } from './villaNatureGeometry.js';
-import { growWoodlandTree } from './villaWoodland.js';
 import { WOODLAND_KINDS } from './villaWoodlandAtlas.js';
+import { chartSouthPavement, southPavement, southSpecies, southTree, southTreeScale } from './villaSouthFinish.js';
 import { golfFinishes } from './villaGolfFinish.js';
 import { createGolfGround } from './villaGolfGround.js';
 import { SOUTH_ROADS, offset, southRoadMargin } from './villaSouthRoads.js';
 import { southSigns } from './villaSouthSigns.js';
-import { GOLF_TREES } from './villaGolfCourse.js';
-import { SOUTH, southHeight } from './villaSouth.js';
+import { GOLF_TREES, type GolfTree } from './villaGolfCourse.js';
+import { SOUTH, southHeight, type SurveyPoint } from './villaSouth.js';
 import { villaTerrainGroundHeight } from './villaEstateLayout.js';
 
 const edge = 0xebe4d2;
@@ -27,6 +27,7 @@ export function createVillaSouth(parent: THREE.Object3D, foliage: THREE.Material
     const mesh = new THREE.Mesh(m.geometry(true), material);
     mesh.name = name;
     root.add(mesh);
+    return mesh.geometry;
   }
   const point = (mesh: NatureMesh, x: number, z: number, y: number, colour: number) =>
     mesh.point([x, y, z], 1, undefined, ink.setHex(colour).toArray() as P3);
@@ -63,9 +64,10 @@ export function createVillaSouth(parent: THREE.Object3D, foliage: THREE.Material
     for (let z = SOUTH.north; z < SOUTH.south; z += 800) {
       meadow(x, z, Math.min(SOUTH.east, x + 800), Math.min(SOUTH.south, z + 800), z === SOUTH.north ? 20 : 34);
     }
+  const pavement = southPavement();
   for (const { width, name, sections, lift: h, closed, guarded, rail } of SOUTH_ROADS) {
     for (let i = 1; i < sections.length; ) {
-      const m = new NatureMesh(),
+      const m = new NatureMesh(), roadStarts: number[] = [],
         end = Math.min(sections.length, i + 90);
       for (; i < end; i++) {
         const a = sections[i - 1],
@@ -84,6 +86,7 @@ export function createVillaSouth(parent: THREE.Object3D, foliage: THREE.Material
           m.tri(a0, a1, b1);
           m.tri(a0, b1, b0);
         };
+        roadStarts.push(m.positions.length / 3);
         band(-half, half, h, closed ? 0x505457 : 0x747571);
         for (const sign of [-1, 1]) {
           const e = half * sign;
@@ -115,36 +118,39 @@ export function createVillaSouth(parent: THREE.Object3D, foliage: THREE.Material
           }
         }
       }
-      batch(m, name);
+      chartSouthPavement(batch(m, name, pavement), roadStarts, width, closed);
     }
   }
   southSigns(root, paint);
   createGolfGround(root, paint, finishes);
-  // Mix five real branching habits and vary the instance colour, height
-  // and azimuth. Batches cover a short length of perimeter each.
-  const trees = WOODLAND_KINDS.map((kind, i) => {
-    const tree = new NatureMesh();
-    growWoodlandTree(tree, tree, [0, 0, 0], kind, i === 1 ? 15 : 12, i === 1 ? 2.6 : 4.3, 0.38);
-    return tree.geometry(true);
-  });
+  const trees = WOODLAND_KINDS.map(southTree);
   const dummy = new THREE.Object3D();
   // Rows form short instanced sectors. Reject any planting inside a
   // carriageway, including the neighbouring side of a tight hairpin.
-  function grove(points: { x: number; z: number }[]) {
+  function grove(points: (SurveyPoint | GolfTree)[]) {
+    const stands = trees.map(() => [] as (SurveyPoint | GolfTree)[]);
+    points.forEach((p, j) => {
+      if (p.z < 168 || !southRoadMargin(p)) return;
+      // On the course the surveyed poplars and broad crowns stop golf balls.
+      const k = 'rx' in p ? j % WOODLAND_KINDS.length : southSpecies(p.x, p.z);
+      stands[k].push(p);
+    });
     for (let k = 0; k < trees.length; k++) {
-      const selected = points.filter((p, j) => j % 5 === k && southRoadMargin(p) && p.z >= 168);
+      const selected = stands[k];
       if (!selected.length) continue;
       const instances = new THREE.InstancedMesh(trees[k], foliage, selected.length);
       instances.name = 'south / ' + WOODLAND_KINDS[k];
       root.add(instances);
-      selected.forEach(({ x, z }, j) => {
+      selected.forEach((p, j) => {
+        const { x, z } = p;
         const seed = x * 0.73 - z * 0.39;
         dummy.position.set(x, yAt(x, z) - (x < -1660 ? 0.48 : 0.05), z);
         dummy.rotation.y = seed;
-        dummy.scale.setScalar(0.9 + 0.18 * Math.sin(seed * 3));
+        if ('rx' in p) dummy.scale.setScalar(p.rx / .38);
+        else southTreeScale(dummy.scale, WOODLAND_KINDS[k], x, z);
         dummy.updateMatrix();
         instances.setMatrixAt(j, dummy.matrix);
-        instances.setColorAt(j, ink.setHex(k === 3 && j % 3 !== 1 ? 0xf49454 : k === 1 ? 0xfcef93 : 0xe6f8d9));
+        instances.setColorAt(j, ink.setScalar(.96 + .13 * Math.sin(seed * 3)));
       });
     }
   }

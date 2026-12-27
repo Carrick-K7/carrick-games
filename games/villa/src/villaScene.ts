@@ -48,6 +48,7 @@ import { addVillaAirportApproach } from './villaAirportApproach.js';
 import { villaAirportRoadbedNear } from './villaAirportApproachLayout.js';
 import { buildGolfGrove } from './villaGolfGrove.js';
 import { createVillaSouth } from './villaSouthGround.js';
+import { southCanopy } from './villaSouthFinish.js';
 import { addVillaValleyAirfield,createVillaApronService } from './villaValleyAirfield.js';
 import { VillaStaticView } from './villaStaticView.js';
 import { indexVillaRigidSurfaces } from './villaIndexedSurface.js';
@@ -492,7 +493,7 @@ export class VillaScene {
     this.badmintonHall=createVillaBadmintonModel(this.scene);this.colliders.push(...VILLA_BADMINTON_COLLIDERS);
     // The covered glass walk from the north door to the hall's porch.
     const glassWalkway=createVillaGlassWalkway(this.scene);this.colliders.push(...glassWalkway.colliders);
-    buildGolfGrove(createVillaSouth(this.scene,foliage),foliage);
+    buildGolfGrove(createVillaSouth(this.scene,southCanopy(foliage)),foliage);
     this.furnishings = furnishVilla(this.scene, this.homeModel.addPractical);
     const library = createVillaLandingLibrary(this.scene);
     this.colliders.push(...library.colliders);
