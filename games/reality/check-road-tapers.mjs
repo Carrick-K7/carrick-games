@@ -7,7 +7,7 @@ import {db} from './qa/vehicles-scene.mjs'
 import {indexGuidance,tiles,junctionKey} from './dist/sg-net.js'
 import {advanceTurn,openLanes,routeOptions,wayOpen} from './dist/sg-rights.js'
 import {roadGraph,nextArcs} from './dist/sg-directions.js'
-import {setCollector} from './dist/render.js'
+import {materials,setCollector} from './dist/render.js'
 import {initPaint} from './dist/paint.js'
 import {model} from './dist/geo.js'
 import {prepareRoad,roadStrip,laneTexture,edgeIndex,mergeTaper} from './dist/sg-road.js'
@@ -16,6 +16,34 @@ const {abs,min,max,hypot}=Math
 indexGuidance(null,JSON.parse(gunzipSync(readFileSync('dist/sg/markings.bin'))))
 initPaint(true)
 prepareRoad()
+// Inspect the actual uploaded sources. Wet variants must be confined to
+// exposed roads and wheel paths must remain readable without a tile edge.
+{
+ const lanes=materials.filter((m,i)=>laneTexture(i)&&m.c?.width===256&&m.c.height===512)
+ const dry=lanes.find(m=>m.wet),covered=lanes.find(m=>!m.wet),wet=materials[dry.wet]
+ assert(covered&&wet.wetRoad)
+ const sample=m=>{
+  assert.equal(m.mips,6)
+  assert.equal(m.c.width,256)
+  assert.equal(m.c.height,512)
+  return m.c.getContext('2d').getImageData(0,0,256,512).data
+ }
+ const src=sample(dry),rain=sample(wet)
+ const bands=new Float64Array(16)
+ let seamX=0,seamY=0,delta=0
+ for(let i=0;i<256*512;i++){
+  const k=i*4,x=i%256
+  assert.equal(src[k+3],255)
+  assert.equal(src[k+2]-src[k],8)
+  bands[x>>4]+=src[k]/8192
+  delta+=src[k]-rain[k]
+  if(!x)seamX+=abs(src[k]-src[k+4*255])
+  if(i<256)seamY+=abs(src[k]-src[k+4*256*511])
+ }
+ assert(delta/(256*512)>20)
+ assert(seamX/512<14&&seamY/256<14)
+ for(const offset of [0,8])assert(bands[offset]-bands[offset+3]>6)
+}
 const g=roadGraph()
 const sites=new Map(),at=new Map()
 for(const o of tiles.values())for(const s of o.r){

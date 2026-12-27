@@ -1,3 +1,4 @@
+import {asphaltGrain} from './sg-asphalt.js'
 import {terminalFloor,terminalCrossing} from './sg-terminals.js'
 import {arcWalk} from './sg-arc.js'
 import {zoneStripes} from './sg-pioneer-bays.js'
@@ -94,7 +95,22 @@ export function prepareRoad(){
   rect(g,'#898f8c',28,1,5,254)
  })
  curb=surface(128,16,g=>{rect(g,'#363d40',0,0,128,16);rect(g,'#dddccf',0,0,64,16)})
+ // One lane by eight metres. The existing wet pass samples the same aggregate.
  asphalt=surface(256,512,g=>{
+  const tile=atob(asphaltGrain)
+  const im=g.createImageData(256,512),pixels=im.data
+  for(let i=0;i<tile.length;i++){
+   const pair=tile.charCodeAt(i)
+   for(let j=0;j<2;j++){
+    const c=52+5*((pair>>(4*j))&15),k=8*i+4*j
+    pixels[k]=c;pixels[k+1]=c+4;pixels[k+2]=c+8;pixels[k+3]=255
+   }
+  }
+  g.putImageData(im,0,0)
+ },1)
+ const texture=materials[asphalt]
+ // Original, unexposed paving remains inside tunnels.
+ covered=surface(256,512,g=>{
   let seed=4756
   function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
   const im=g.createImageData(256,512)
@@ -106,8 +122,6 @@ export function prepareRoad(){
   g.putImageData(im,0,0)
   for(let i=0;i<175;i++)rect(g,rand()<.5?'#1519200b':'#dce1e009',rand()*256,rand()*512,rand()*2.3,rand()*130)
  },1)
- const texture=materials[asphalt]
- covered=surface(256,512,g=>g.drawImage(texture.c,0,0),1)
  // Dark wet aggregate and irregular longitudinal sheen on exposed roads.
  texture.wet=surface(256,512,g=>{
   g.drawImage(texture.c,0,0)

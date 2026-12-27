@@ -46,6 +46,11 @@ const buffer=createCanvas(W,H),g=buffer.getContext('2d')
 const {districtLight}=await import('./dist/sg-sun.js')
 prepareSGFleet();prepareRain();createWorld();upload(districtLight())
 precipitation(rainOptions[process.env.RAIN])
+if(process.argv[3]==='--asphalt'){
+ const {capture}=await import('./qa/materials/road-samples.mjs')
+ capture(dir,buffer,process.argv.includes('--stills'))
+ process.exit(0)
+}
 if(process.env.FILM){
  const {record}=await import('./qa/film.mjs')
  record(process.env.FILM,dir,buffer)
