@@ -6,12 +6,19 @@ import type { Train } from './simulation.ts'
 // Chainage runs from north to south. Sweep the rails around the western edge
 // of the harbour, keeping the shipping channel and the airport loop clear.
 export const railY = 11.4
-export const lineX = (z: number) => 60 - 39.4 * smooth((z + 265) / 161)
+// Keep the original station centre and the approaches tangent to the
+// 24-unit platforms, with two units of straight track beyond either end.
+const egretZ = -156, egretX = 60 - 39.4 * smooth((egretZ + 265) / 161)
+const entry = egretZ - 14, exit = egretZ + 14
+export const lineX = (z: number) =>
+  z < entry
+    ? 60 + (egretX - 60) * smooth((z + 265) / (entry + 265))
+    : egretX + (20.6 - egretX) * smooth((z - exit) / (-104 - exit))
 export const stops = [
   { name: '白石溪站', z: -514, area: '白石溪', gates: [125, 126] },
   { name: '晴川里站', z: -421, area: '晴川里', gates: [104, 105] },
   { name: '北湾河口站', z: -324, area: '风铃海岸', gates: [85, 86] },
-  { name: '鹭洲站', z: -156, area: '鹭洲新城', gates: [50, 51] },
+  { name: '鹭洲站', z: egretZ, area: '鹭洲新城', gates: [50, 51] },
   { name: '中环站', z: -16, area: '晴屿中环', gates: [20] },
 ].map((st, i) => ({ ...st, x: lineX(st.z), index: i }))
 export const departureGates = stops

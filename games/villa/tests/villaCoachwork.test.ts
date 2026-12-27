@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { stationarySurfaces } from './villaStationarySurfaces.js';
 import { createVillaVehicle } from '../src/villaVehicle.js';
 import { createVillaPickupModel } from '../src/villaPickupModel.js';
 import { createVillaSuvModel } from '../src/villaSuvModel.js';
@@ -37,6 +38,13 @@ function fixture(spec: typeof specs[number]) {
     root.localToWorld(new THREE.Vector3(...from)), new THREE.Vector3(...direction).transformDirection(root.matrixWorld), .0001, far,
   ).intersectObjects(targets, true);
   return { scene, root, model, update, ray };
+}
+// The dense scans use a single closed, stationary pose. No update method
+// is exposed after taking this snapshot of the final material batches.
+function stationaryScan(spec: typeof specs[number]) {
+  const { root, ray } = fixture(spec);
+  const fixed = stationarySurfaces(root);
+  return { root, ray: (from: Point, dir: Point) => ray(from, dir, 6, [fixed]) };
 }
 function meshes(root: THREE.Object3D) { const out: THREE.Mesh[] = []; root.traverse(n => { if (n instanceof THREE.Mesh) out.push(n); }); return out; }
 function material(hit: THREE.Intersection) { return (hit.object as THREE.Mesh).material as THREE.Material; }
@@ -166,7 +174,7 @@ describe.each(specs)('$id fitted coachwork geometry', spec => {
     }
   });
   it('intercepts real grazing rays across roof/side/windscreen seams without a far-side fallback', () => {
-    const f = fixture(spec);
+    const f = stationaryScan(spec);
     const datums = spec.id === 'sedan' ? { front: .17, back: -.95, fw: .750, bw: .751, fy: 1.407, by: 1.40, crown: .060 }
       : spec.id === 'pickup' ? { front: .65, back: -.58, fw: .913, bw: .926, fy: 1.9, by: 1.9, crown: .047 }
         : { front: .13, back: -1.35, fw: .787, bw: .799, fy: 1.661, by: 1.61, crown: .047 };
@@ -192,7 +200,7 @@ describe.each(specs)('$id fitted coachwork geometry', spec => {
     }
   });
   it('has rounded front corners, a swept lower bumper and recessed front-facing optical geometry', () => {
-    const f = fixture(spec);
+    const f = stationaryScan(spec);
     const dims = spec.id === 'sedan' ? { middle: .48, low: .29, high: .61, lamps: [.53, .65] }
       : spec.id === 'pickup' ? { middle: .81, low: .48, high: 1.00, lamps: [.79, .98] }
         : { middle: .65, low: .36, high: .82, lamps: [.75, .88] };

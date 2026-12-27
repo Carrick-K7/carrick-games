@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { stationarySurfaces } from './villaStationarySurfaces.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createVillaVehicle } from '../src/villaVehicle.js';
 import { createVillaPickupModel } from '../src/villaPickupModel.js';
@@ -71,7 +72,7 @@ describe.each(specs)('$id built trim, through the final material batches', spec 
     open(false);scene.updateMatrixWorld(true);
   });
   it('has model-specific open windows between the spokes, with no fake disk at the wheel face',()=>{
-    const body=scene.getObjectByName(`${spec.prefix}-body`)!;
+    const body=stationarySurfaces(scene.getObjectByName(`${spec.prefix}-body`)!);
     for(const sign of [-1,1]){
       const filled=Array.from({length:150},(_,i)=>{
         const a=i*Math.PI*2/150, r=spec.radius*.57;
