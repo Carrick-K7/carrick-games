@@ -197,10 +197,28 @@ export function motorContact(root: THREE.Object3D, tyres: MotorTyre[], track: nu
   };
 }
 
+// One repeatable 32 mm leather swatch. Jitter each cell in a wrapping grid
+// and depress the edges between neighbouring grains. Three.js reads red
+// for bump height and green for lacquer roughness on the same texture.
+function hideRelief(x: number, y: number) {
+  let first = Infinity, second = Infinity;
+  for (let j = Math.floor(y) - 1; j <= Math.floor(y) + 1; ++j) {
+    for (let i = Math.floor(x) - 1; i <= Math.floor(x) + 1; ++i) {
+      const key = (i & 7) + (j & 7) * 8;
+      const dx = i + .5 + .34 * Math.sin(key * 17.5) - x;
+      const dy = j + .5 + .34 * Math.cos(key * 37.3) - y;
+      const d = dx * dx + dy * dy;
+      if (d < first) { second = first; first = d; }
+      else if (d < second) second = d;
+    }
+  }
+  return Math.round(62 + 140 * smooth((Math.sqrt(second) - Math.sqrt(first)) * 2));
+}
+
 /** Local road film on the unwashed rocker/behind a wheel well. Door and fixed
  * panels are sampled together in the CLOSED body frame; their paint stays one
  * continuous finish when the hinge opens. The roof and shoulder stay clean. */
-export function finishCoachPaint(root: THREE.Object3D, paint: THREE.MeshPhysicalMaterial, axles: readonly number[], hub: number) {
+export function finishCoachPaint(root: THREE.Object3D, paint: THREE.MeshPhysicalMaterial, axles: readonly number[], hub: number, grip: THREE.MeshStandardMaterial) {
   root.updateWorldMatrix(true,true); const inv=root.matrixWorld.clone().invert(), m=new THREE.Matrix4(), v=new THREE.Vector3();
   // Fine orange peel changes the width of the lacquer glint, never the base
   // hue. Use finish-space millimetres; no random salt-and-pepper sparkle.
@@ -208,11 +226,12 @@ export function finishCoachPaint(root: THREE.Object3D, paint: THREE.MeshPhysical
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
     const a=tau*x/size,b=tau*y/size;
     const tone=Math.round(209+19*Math.cos(3*a+4*b)*Math.sin(2*b-a)+13*Math.sin(7*a-b)*Math.cos(3*b+a));
-    bytes.set([tone,tone,tone,255],4*(y*size+x));
+    bytes.set([hideRelief(x/4,y/4),tone,tone,255],4*(y*size+x));
   }
   const peel=new THREE.DataTexture(bytes,size,size);peel.name='coachpaint/clear-lacquer';peel.wrapS=peel.wrapT=THREE.RepeatWrapping;
   peel.generateMipmaps=true;peel.minFilter=THREE.LinearMipmapLinearFilter;peel.magFilter=THREE.LinearFilter;peel.needsUpdate=true;
   paint.clearcoatRoughnessMap=peel; paint.vertexColors=true;
+  grip.bumpMap = peel;
   root.traverse(o=>{
     if(!(o instanceof THREE.Mesh)||o.material!==paint)return;
     m.multiplyMatrices(inv,o.matrixWorld);const p=o.geometry.getAttribute('position'),uv=o.geometry.getAttribute('uv'), c=new Float32Array(p.count*3);

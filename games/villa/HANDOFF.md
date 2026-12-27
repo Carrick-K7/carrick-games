@@ -1,5 +1,7 @@
 # Carrick Villa 交接
 
+- 1.37 驾驶席的[验收路线](LIFE.md)覆盖五辆汽车。[握圈和五联表](assets-sources/COCKPIT-FINISHES.md)复用车漆数据纹理和原仪表合批。改材质时检查[皮革与清漆通道](tests/villaCockpitFinishes.test.ts)，改表圈时复算离线剖面，保留[驾驶位](src/villaRoadSight.ts)、转向轴和指针动画。用[收藏车库](tests/villa-garage.local.ts)复测五车开合、内饰选择、行驶互锁与读档。
+
 - 1.36 主宅五金的[验收路线](LIFE.md)覆盖主卧、卫浴和厨房。[乳白玻璃灯](assets-sources/DOMESTIC-OPAL.md)用离线曲面剖面生成。更改[变轴柜门](src/villaWardrobe.ts)时同时复核[相邻门净空与移动铰座](tests/villaWardrobeHardware.test.ts)、[双台盆](tests/villaSuiteFinishes.test.ts)和[电器旋钮](tests/villaFurnitureAtelier.test.ts)。衣柜与冰箱沿用各自的开合状态。
 
 - 1.35 主宅材质的[验收路线](LIFE.md)从客厅窗边到主卧、客卧和双台盆。[墙顶与床头](tests/villaCrown.test.ts)、[沙发与活动布帘](tests/villaRoomTextiles.test.ts)、[木石饰面](tests/villaSurfacePolish.test.ts)与[屋内织物](assets-sources/HOUSE-QUILT.md)共用本地资源。镜面要从干净的作者提交按[采集说明](assets-sources/INTERIORS.md)重建，保留作者命令、提交号和五处原始取景的来源。回归时额外用 `VILLA_MIRROR_GL=1` 实测镜面着色器。
