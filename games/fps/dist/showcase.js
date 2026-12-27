@@ -1,18 +1,19 @@
-import {detailFor,refinePreview} from './preparation.js?v=2.19.1'
-import {Inspection,inspectDuration} from './inspection.js?v=2.19.1'
-import {equipment as galleryItems,knifeTime} from './loadout.js?v=2.19.1'
-import {bind,characterPose,hanging,strideLength} from './motion.js?v=2.19.1'
-import {mannequin} from './skin.js?v=2.19.1'
-import {dress} from './collection.js?v=2.19.1';
+import {detailFor,refinePreview} from './preparation.js?v=2.20.0'
+import {Inspection,inspectDuration} from './inspection.js?v=2.20.0'
+import {equipment as galleryItems,knifeTime} from './loadout.js?v=2.20.0'
+import {bind,characterPose,hanging,strideLength} from './motion.js?v=2.20.0'
+import {suit} from './squad.js?v=2.20.0'
+import {carryFor} from './carry.js?v=2.20.0'
+import {dress} from './collection.js?v=2.20.0';
 import * as T from './vendor/three.core.js';
-import {viewmodel,cycleProp} from './models.js?v=2.19.1';
-import {Raster} from './raster.js?v=2.19.1';
-import {paint} from './geo.js?v=2.19.1';
-import {poseHands,Carriage} from './models.js?v=2.19.1'
-import {cuesForCast,cast,castPose,loadPlan} from './handling.js?v=2.19.1'
-import {drawSight} from './hud.js?v=2.19.1'
-import {fitModel,paintGlass,socketPoint} from './mounts.js?v=2.19.1'
-import {customize} from './attachments.js?v=2.19.1'
+import {viewmodel,cycleProp} from './models.js?v=2.20.0';
+import {Raster} from './raster.js?v=2.20.0';
+import {paint} from './geo.js?v=2.20.0';
+import {poseHands,Carriage} from './models.js?v=2.20.0'
+import {cuesForCast,cast,castPose,loadPlan} from './handling.js?v=2.20.0'
+import {drawSight} from './hud.js?v=2.20.0'
+import {fitModel,paintGlass,socketPoint} from './mounts.js?v=2.20.0'
+import {customize} from './attachments.js?v=2.20.0'
 function aimStage(r,q){
  const {w,h,ctx:c}=r,x=w/2,y=h/2,g=q.visualGun
  c.save();c.globalCompositeOperation='destination-over'
@@ -346,9 +347,9 @@ export function showcase(art,parent,id,sfx,mask=0,refine=false){
  return close
 }
 
-import {collect} from './collection.js?v=2.19.1';
-import {helicopter} from './models.js?v=2.19.1';
-import {kits,clamp} from './world.js?v=2.19.1';
+import {collect} from './collection.js?v=2.20.0';
+import {helicopter} from './models.js?v=2.20.0';
+import {kits,clamp} from './world.js?v=2.20.0';
 
 export const catalog=[
  ['突击队员','RECON','步兵',-.55,.083,2.52],
@@ -357,7 +358,7 @@ export const catalog=[
  ...galleryItems.map(i=>[kits[i].name,kits[i].type,'装备',i===5?1.78:-1.82,.235,kits[i].type==='手枪'?1.72:2.03])
 ];
 export function objectAt(n,m,mods={}){
- const model=n===0?mannequin(m):n===1?collect(m,'atlas2',true):n===2?helicopter(m).heli:viewmodel(galleryItems[n-3],m,true,2,mods[galleryItems[n-3]]||0)
+ const model=n===0?suit(m):n===1?collect(m,'atlas2',true):n===2?helicopter(m).heli:viewmodel(galleryItems[n-3],m,true,2,mods[galleryItems[n-3]]||0)
  return model
 }
 const help='拖动旋转　·　滚轮缩放　·　右键平移';
@@ -372,7 +373,7 @@ export function gallery(art,parent,begin=0,mods={}){
  const controls=Array.from(parent.querySelectorAll('[data-pick]'));
  let model,n,yaw,pitch,lens=1,tall,extent,baseDistance,draw=0,timer=0,alive=true,drag=null;
  const actions=parent.querySelector('#motions')
- const preview={x:0,y:0,z:0,i:3,phase:.13,speed:0,walk:0,turn:0,moveDir:0}
+ const preview={hold:carryFor(0),x:0,y:0,z:0,i:3,phase:.13,speed:0,walk:0,turn:0,moveDir:0}
  let action=0,active=false,anim=0,clock=0,prior=0,speed=0;
  // Ground each foot separately in the viewer, including heel lift.
  const anchors=[1,-1].flatMap(s=>[.015,-.141].map(z=>({key:'foot'+s,z,p:new T.Vector3()})))

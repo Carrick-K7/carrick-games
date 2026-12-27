@@ -2,12 +2,12 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import * as T from '../dist/vendor/three.module.js'
-import {unpack,dress,finishProp} from '../dist/collection.js?v=2.19.1'
-import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.19.1'
-import {propAtlas} from '../dist/preparation.js?v=2.19.1'
-import {customize} from '../dist/attachments.js?v=2.19.1'
-import {fitModel} from '../dist/mounts.js?v=2.19.1'
-import {loadPlan} from '../dist/handling.js?v=2.19.1'
+import {unpack,dress,finishProp} from '../dist/collection.js?v=2.20.0'
+import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.20.0'
+import {propAtlas} from '../dist/preparation.js?v=2.20.0'
+import {customize} from '../dist/attachments.js?v=2.20.0'
+import {fitModel} from '../dist/mounts.js?v=2.20.0'
+import {loadPlan} from '../dist/handling.js?v=2.20.0'
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url))
 const art={meshes:{}}
@@ -108,5 +108,9 @@ for(const [id,tag,prefix] of sources){
   console.log(tag,'level',level,tris,'triangles')
  }
 }
-assert(art.meshes.recon2.some(p=>p.material==='AK_Wood_Stock'))
+// The stock belongs on the service weapon only, never on an unarmed body.
+assert(art.meshes.gear0_1.some(p=>p.material==='AK_Wood_Stock'))
+for(const key of ['recon2','recon1','recon0','patrol']){
+ assert(art.meshes[key].every(p=>!p.material.startsWith('AK_')&&p.part!=='arms'),key)
+}
 console.log('GLB maps, CPU / GPU material roles, action nodes and loading props passed.')

@@ -1,15 +1,17 @@
+import {coverTop} from './tanks.js?v=2.20.0'
 // Visual records are independent of the live roster and its respawn timers.
 // Store scalar pose inputs only. Never copy a target, AI state, or random stream.
-import {around,clamp,trace} from './world.js?v=2.19.1'
-import {deckAt} from './layout.js?v=2.19.1'
+import {around,clamp,trace} from './world.js?v=2.20.0'
+import {deckAt} from './layout.js?v=2.20.0'
 export const restTime=11,fadeTime=2
 const {abs,sin,cos,atan2,min,max,PI}=Math
 const ease=x=>x*x*(3-2*x)
 function ground(boxes,x,y,z){
  let h=deckAt(x,z,y)
  for(const b of around(boxes,x,z)){
-  if(b.dead||b.incline||b.falling||b.top>y+.08||b.top<=h)continue
-  if(x>=b.minX&&x<=b.maxX&&z>=b.minZ&&z<=b.maxZ)h=b.top
+  if(b.dead||b.incline||b.falling||b.top<=h||x<b.minX||x>b.maxX||z<b.minZ||z>b.maxZ)continue
+  const top=coverTop(b,x,z)
+  if(top<=y+.08&&top>h)h=top
  }
  return h
 }

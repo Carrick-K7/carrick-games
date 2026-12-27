@@ -1,25 +1,26 @@
-import {climb,ladderNear} from './climb.js?v=2.19.1'
-import {prepareArmor,damageArmor,launcher,armorHP,advanceRockets,launch,trackArmor,hull} from './armor.js?v=2.19.1'
-import {deploy} from './spawn.js?v=2.19.1'
-import {Inspection} from './inspection.js?v=2.19.1'
-import {rememberFall,updateFallen} from './fallen.js?v=2.19.1'
-import {readMods,validMask,customize,support,dispersion,aimRate} from './attachments.js?v=2.19.1'
-import {choose,equipped,loadout,orderFor,knifeTime,groupIndex} from './loadout.js?v=2.19.1'
-import {planFootsteps,createFootstepState,stepSurface,FOOTSTEP_HEARING_RADIUS} from './footsteps.js?v=2.19.1'
-import {firstContact} from './body.js?v=2.19.1'
-import {newPersonality,reactionDelay} from './bot-personality.js?v=2.19.1'
-import {spanAt,overhang} from './elevation.js?v=2.19.1'
-import {cast,advanceHands,advanceProp,dropArmed,loadPlan,extract} from './handling.js?v=2.19.1'
-import {height,resetPosture,posture,slideVelocity,slideTravel,lean} from './posture.js?v=2.19.1'
-import {planControl} from './control.js?v=2.19.1'
-import {interiorRoof,galleries} from './gallery.js?v=2.19.1'
-import {roofs,stairCeiling} from './roofs.js?v=2.19.1'
-import {deckAt} from './layout.js?v=2.19.1'
-import {advanceGait} from './motion.js?v=2.19.1';
-import {makePort,Navigation,clear,free,move,dist,trace,kits,mobility,clamp,cycleCues,surfaceOf} from './world.js?v=2.19.1';
+import {coverTop} from './tanks.js?v=2.20.0'
+import {climb,ladderNear} from './climb.js?v=2.20.0'
+import {prepareArmor,damageArmor,launcher,armorHP,advanceRockets,launch,trackArmor,hull} from './armor.js?v=2.20.0'
+import {deploy} from './spawn.js?v=2.20.0'
+import {Inspection} from './inspection.js?v=2.20.0'
+import {rememberFall,updateFallen} from './fallen.js?v=2.20.0'
+import {readMods,validMask,customize,support,dispersion,aimRate} from './attachments.js?v=2.20.0'
+import {choose,equipped,loadout,orderFor,knifeTime,groupIndex} from './loadout.js?v=2.20.0'
+import {planFootsteps,createFootstepState,stepSurface,FOOTSTEP_HEARING_RADIUS} from './footsteps.js?v=2.20.0'
+import {firstContact} from './body.js?v=2.20.0'
+import {newPersonality,reactionDelay} from './bot-personality.js?v=2.20.0'
+import {spanAt,overhang} from './elevation.js?v=2.20.0'
+import {cast,advanceHands,advanceProp,dropArmed,loadPlan,extract} from './handling.js?v=2.20.0'
+import {height,resetPosture,posture,slideVelocity,slideTravel,lean} from './posture.js?v=2.20.0'
+import {planControl} from './control.js?v=2.20.0'
+import {interiorRoof,galleries} from './gallery.js?v=2.20.0'
+import {roofs,stairCeiling} from './roofs.js?v=2.20.0'
+import {deckAt} from './layout.js?v=2.20.0'
+import {advanceGait} from './motion.js?v=2.20.0';
+import {makePort,Navigation,clear,free,move,dist,trace,kits,mobility,clamp,cycleCues,impactSurface} from './world.js?v=2.20.0';
 const names='Kiro Atlas Specter Fox Crane Echo Drift Orion Reign Mako Wisp Ember Bolt Juno Dusk Vega Flint Zephyr Frost Cairo Ash Raven Tide Rune Blink Bear North Mars Strom Pike Ace'.split(' ');
 export const forward=(yaw,pitch=0)=>({x:Math.sin(yaw)*Math.cos(pitch),y:Math.sin(pitch),z:-Math.cos(yaw)*Math.cos(pitch)});
-import {beginMatch,checkMatch,scoreDown,nextSet,chooseLane,modeGoal,issueBomb,syncOperator} from './matches.js?v=2.19.1'
+import {beginMatch,checkMatch,scoreDown,nextSet,chooseLane,modeGoal,issueBomb,syncOperator} from './matches.js?v=2.20.0'
 export const redeployTime=5
 export const walkSpeed=5.65,sprintSpeed=8.9
 // A fixed roster keeps drop, shot and replay IDs stable across respawns.
@@ -429,7 +430,10 @@ export class Round{
    slideTravel(this,dt)
    let floor=deckAt(a.x,a.z,a.y);
    const roof=Math.min(overhang(a.x,a.z,a.y),interiorRoof(a.x,a.z,a.y),stairCeiling(a.x,a.z))
-   for(const b of this.boxes)if(!b.dead&&b.type!=='deck'&&b.type!=='gallery'&&b.top<a.y+.12&&a.x>=b.minX-.35&&a.x<=b.maxX+.35&&a.z>=b.minZ-.35&&a.z<=b.maxZ+.35)floor=Math.max(floor,b.top);
+   for(const b of this.boxes)if(!b.dead&&b.type!=='deck'&&b.type!=='gallery'&&a.x>=b.minX-.35&&a.x<=b.maxX+.35&&a.z>=b.minZ-.35&&a.z<=b.maxZ+.35){
+    const top=coverTop(b,a.x,a.z,.35)
+    if(top<a.y+.12)floor=Math.max(floor,top)
+   }
    if(k.jump&&!a.flat&&a.y<=floor+.015){
     // A nearby crate gives a foothold for one tier, including stacked pairs.
     const step=this.boxes.some(b=>b.type==='crate'&&!b.dead&&Math.abs(b.top-floor-1.48)<.02&&dist(a,b)<4.6)
@@ -547,7 +551,7 @@ export class Round{
   if(g.bolt)this.pendingCase=this.activeKit
   else if(!a.ride)extract(this)
   if(g.bolt&&this.supply[this.mag]){this.cycleLeft=g.interval;this.cueIndex=0}
-  const surface=!hit&&impact.vehicle?'metal':!hit&&(impact.ground||impact.box)?surfaceOf(impact.ground?'ground':impact.box.type):null
+  const surface=!hit&&impact.vehicle?'metal':!hit&&(impact.ground||impact.box)?(impact.ground?'dirt':impactSurface(impact.box,at.y)):null
   const clip=this.activeKit===6&&!this.supply[this.mag]
   if(clip)this.lastClip=this.time
   this.event('shot',{a,at,gun:g,clip,wall:!!surface,surface,box:impact.box})
@@ -721,7 +725,7 @@ export class Round{
     // transient lights, positional sound and surface marks.
     const impact={},vx=at.x-a.x,vy=at.y-sy,vz=at.z-a.z
     let u=trace(this.boxes,a.x,sy,a.z,vx,vy,vz,hit?1:1+Math.min(4,16/(d||1)),impact)
-    let surface=impact.box?surfaceOf(impact.box.type):null
+    let surface=impact.box?impactSurface(impact.box,sy+vy*u):null
     if(vy<0&&-sy/vy<u){u=-sy/vy;impact.box=null;surface='dirt'}
     const plate=hull(this.vehicle,a.x,sy,a.z,vx,vy,vz,u)
     if(plate<u){surface='metal';u=plate;impact.box=null}

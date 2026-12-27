@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import {createCanvas,Path2D} from '@napi-rs/canvas'
-import {Round} from '../dist/sim.js?v=2.19.1'
-import {Display} from '../dist/render.js?v=2.19.1'
-import {roofs} from '../dist/roofs.js?v=2.19.1'
+import {Round} from '../dist/sim.js?v=2.20.0'
+import {Display} from '../dist/render.js?v=2.20.0'
+import {roofs} from '../dist/roofs.js?v=2.20.0'
 import {loadArt} from '../tools/framebench.cjs'
 
 Object.assign(globalThis,{Path2D,document:{createElement:()=>createCanvas(1,1)},
@@ -45,4 +45,21 @@ for(const {ladder} of roofs){
   assert.deepEqual(visible(),held)
  }
 }
+const soldier=r.units[16]
+r.launcher=false
+Object.assign(p,{x:0,y:0,z:0,yaw:0,pitch:0})
+r.units=[p,soldier]
+Object.assign(soldier,{x:.5,y:0,z:-2,yaw:1.2,tracking:.76})
+draw()
+const tube=v.s.children.find(o=>o.name==='Shouldered launcher')
+assert(tube.visible&&!v.s.children.some(o=>o.visible&&/^(gear|Formation )/.test(o.name)))
+soldier.tracking=0
+draw()
+assert(!tube.visible&&v.s.children.some(o=>o.visible&&/^gear/.test(o.name)))
+r.launcher=true;r.rounds=1;draw()
+const [launcher]=visible()
+assert(launcher.getObjectByName('sleeveL')&&launcher.getObjectByName('sleeveR'))
+assert.equal(visible().length,1)
+p.hp=0;draw()
+assert(!launcher.visible)
 console.log('Both ladders anchor field gloves and restore the held weapon after descent.')

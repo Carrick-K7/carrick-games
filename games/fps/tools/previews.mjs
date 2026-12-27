@@ -9,7 +9,8 @@ import {loadArt} from './framebench.cjs'
 import {equipment,blades} from '../dist/loadout.js'
 import {viewmodel} from '../dist/models.js'
 import {characterPose,hanging} from '../dist/motion.js'
-import {mannequin} from '../dist/skin.js'
+import {suit} from '../dist/squad.js'
+import {carryFor} from '../dist/carry.js'
 import {dress} from '../dist/collection.js'
 import {paint} from '../dist/geo.js'
 import {Raster} from '../dist/raster.js'
@@ -83,7 +84,7 @@ for(const id of equipment){
  bake(id,model,camera,width,height)
 }
 
-const actor=mannequin(materials),preview={x:0,y:0,z:0,i:3,phase:.13,speed:0,walk:0,turn:0,moveDir:0}
+const actor=suit(materials),preview={hold:carryFor(0),x:0,y:0,z:0,i:3,phase:.13,speed:0,walk:0,turn:0,moveDir:0}
 hanging(preview,0,preview.phase,0,0,0)
 actor.updatePose(characterPose(preview,0,0,0,0,0))
 const camera=new T.PerspectiveCamera(26,1.21/1.821,.008,100)
