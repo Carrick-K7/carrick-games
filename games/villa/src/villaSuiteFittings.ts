@@ -119,7 +119,9 @@ export function createVillaSuiteFittings(parent: THREE.Object3D) {
   const finishes = { oak, walnut, nickel, stone, cream };
   const bathSheet = (reverse: boolean, w: number, d: number, h: number, x: number, y: number, z: number, yaw = 0) =>
     bathLinen(put, reverse ? garments[1] : cloth, reverse ? cloth : garments[1], w, d, h, x, y, z, yaw);
-  fixture('double-vanity', -8, -8.39, 4.4, .78, 0, () => {
+  const vanity = new THREE.Vector3(-8, 3.6 + .88, -8.39);
+  stone.userData.villaVanityTop = vanity;
+  fixture('double-vanity', vanity.x, vanity.z, 4.4, .78, 0, () => {
     b.box(0, .063, 0, 4.17, .126, .62, walnut, .008);
     for (const x of [-2.139, 0, 2.139]) b.box(x, .455, 0, .042, .69, .71, walnut, .005);
     b.box(0, .452, -.335, 4.30, .682, .038, walnut, .005);

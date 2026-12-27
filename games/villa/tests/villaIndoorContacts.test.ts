@@ -4,11 +4,34 @@ import * as THREE from 'three';
 import {VILLA_INDOOR_CONTACT_GRID as g} from '../src/villaInteriorContactGrid.js';
 import {VILLA_CONTACT_PATH} from '../src/villaInteriorContactData.js';
 import {createIndoorContacts} from '../src/villaInteriorContacts.js';
-import {unpackSurvey} from '../src/villaSolarSurvey.js';
+import {addSurveyedSun,unpackSurvey} from '../src/villaSolarSurvey.js';
+import {VILLA_BEDS} from '../src/villaSeating.js';
+import {makeInteriorTextiles} from '../src/villaUpholsteryFinish.js';
 import {isFixedRoomPart,nearestSurvey} from './villaInteriorContactBake.js';
 import {easedInteriorBlank} from '../src/villaEasedPanel.js';
 const at=(x:number,z:number)=>Math.floor((z-g.z0)/g.p)*g.w+Math.floor((x-g.x0)/g.p);
 describe('indoor fixed furniture receivers',()=>{
+  it('centres the short rug contacts under both real beds without adding a sampler to other receivers',()=>{
+    const cloth = makeInteriorTextiles(), timber = new THREE.MeshStandardMaterial();
+    const survey = addSurveyedSun(new THREE.Scene());
+    try {
+      const shaders = [cloth,timber].map(m=>{
+        survey.wireReceiver(m);
+        const shader = {...THREE.ShaderLib.standard, uniforms:{}} as Parameters<THREE.Material['onBeforeCompile']>[0];
+        m.onBeforeCompile(shader,{} as THREE.WebGLRenderer);
+        return shader;
+      });
+      expect(cloth.customProgramCacheKey()).not.toBe(timber.customProgramCacheKey());
+      expect(Object.keys(shaders[0].uniforms)).toEqual(Object.keys(shaders[1].uniforms));
+      for(const {origin,width} of VILLA_BEDS) {
+        const centre = `vec3(${origin.x},${origin.z},${(width/2).toFixed(3)})`;
+        expect(shaders[0].fragmentShader).toContain(centre);
+        expect(shaders[1].fragmentShader).not.toContain(centre);
+      }
+    } finally {
+      survey.dispose(); cloth.map?.dispose(); cloth.bumpMap?.dispose(); cloth.dispose(); timber.dispose();
+    }
+  });
   it('heights correspond to the actual underside and the direction of the floor intercept, not a painted collider bound',()=>{
     const tris=new Float32Array([0,.60,0, .80,.60,0, 0,.60,.8, .8,.60,.8, 0,.60,.8, .8,.60,0, -1,.025,-1, 2,.025,-1, 0,.025,2]);
     const above=nearestSurvey(tris,0,0),oblique=nearestSurvey(tris,-.93,.93);

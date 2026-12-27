@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { VILLA_INTERIOR_SWATCHES, VILLA_INTERIOR_SWATCH_NORMALS, VILLA_INTERIOR_NORMAL_SWATCH_META } from './villaInteriorSwatchData.js';
 import { bindMillMaterial } from './villaMillFinish.js';
+import { bindSurfacePolish } from './villaSurfacePolish.js';
 import { bindTerraceCloth, terraceCanvas } from './villaFurnitureFinish.js';
 import { bindFurnitureContact } from './villaFurnitureContacts.js';
 import { bindScreenReflection } from './villaScreenReflection.js';
@@ -15,7 +16,7 @@ const roles = Object.keys(ROOM_FINISH_DATA) as RoomSwatch[];
  *  (../assets-sources/prepare_interior_normals.py). Their amplitude is
  *  authored, not measured: oak keeps its open grain, the terrazzo its
  *  aggregate, the plaster its trowel undulation. */
-export const ROOM_NORMAL_SCALE: Record<RoomSwatch, number> = { oak: 1.8, limestone: .9, plaster: .19 };
+export const ROOM_NORMAL_SCALE: Record<RoomSwatch, number> = { oak: 1.8, limestone: .9, plaster: .085 };
 
 export interface InteriorSwatchOptions {
   /** A normal map adds one texture fetch and one screen-space tangent frame
@@ -42,14 +43,14 @@ export function interiorSwatches(onReady: () => void, resolveAsset: (path: strin
       name: `interior-finish/${k}`,
       path: VILLA_INTERIOR_SWATCHES[k],
       paintFallback(ctx, w, h) {
-        ctx.fillStyle = k === 'plaster' ? '#e2dfd8' : tone;
+        ctx.fillStyle = k === 'plaster' ? '#eee8de' : tone;
         ctx.fillRect(0, 0, w, h);
       },
       // Trowelled substrate under two thin limewash coats. Bare plaster's
       // full variegation makes a domestic soffit look damp at room distance.
       afterDraw: k === 'plaster' ? (ctx, w, h) => {
-        ctx.globalAlpha = .935;
-        ctx.fillStyle = '#e8e0d4';
+        ctx.globalAlpha = .96;
+        ctx.fillStyle = '#eee8de';
         ctx.fillRect(0, 0, w, h);
         ctx.globalAlpha = 1;
       } : undefined,
@@ -121,6 +122,7 @@ export function bindRoomSurfaces(scene: THREE.Scene, maps: Record<RoomSwatch, TH
       if (m.name === 'inside/chalk-soffit') continue;
       if (k && roles.includes(k)) {
         m.map = maps[k];
+        bindSurfacePolish(m);
         m.color.set(m.userData.villaInteriorSwatchTint ?? 0xffffff);
         if (normals) { m.normalMap = normals[k]; m.normalScale.set(ROOM_NORMAL_SCALE[k], ROOM_NORMAL_SCALE[k]); }
         m.needsUpdate = true;
