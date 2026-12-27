@@ -22,15 +22,45 @@ export function isTeaRoomSeat(id: string | null | undefined): boolean {
 }
 export type TeaRoomAction = 'select' | 'brew' | 'pour' | 'drink' | 'busy';
 export type TeaRoomPhase = 'idle' | 'steeping' | 'infused' | 'pouring' | 'served' | 'drinking';
-export interface TeaRoomState { carried?: boolean; leaf: string | null; phase: TeaRoomPhase; elapsed: number }
+export interface TeaRoomState {
+  carried?: boolean;
+  /** Guest cup being served. Absent for the single-cup gaiwan. */
+  gongfu?: 0 | 1 | 2;
+  leaf: string | null;
+  phase: TeaRoomPhase;
+  elapsed: number;
+}
+export const HOUSE_DANCONG = 'fenghuang-milanxiang';
+export const GONGFU_PREP = 6, GONGFU_POUR = 5.6;
+export function tableSteepSeconds(state: TeaRoomState) {
+  const t = teaLeaf(state.leaf);
+  return t ? teaSteepSeconds(t) + (state.gongfu === undefined ? 0 : GONGFU_PREP) : 0;
+}
+export function finishRoomCup(state: TeaRoomState) {
+  delete state.carried;
+  state.elapsed = 0;
+  if (state.gongfu === 0 || state.gongfu === 1) {
+    state.gongfu = state.gongfu === 0 ? 1 : 2;
+    state.phase = 'served';
+  } else {
+    delete state.gongfu;
+    state.phase = 'idle';
+    state.leaf = null;
+  }
+}
 export const TEA_POUR_SECONDS = 2.4, TEA_DRINK_SECONDS = 2.8;
 export function createTeaRoom(): TeaRoomState { return { leaf: null, phase: 'idle', elapsed: 0 }; }
 /** No mutable inventory, real clocks or callbacks survive the owning session. */
-export function selectTeaRoomLeaf(state: TeaRoomState, id: string): boolean {
-  if (state.phase !== 'idle' || !teaLeaf(id) || state.leaf === id) return false;
+export function selectTeaRoomLeaf(state: TeaRoomState, id: string, gongfu = false): boolean {
+  const t = teaLeaf(id);
+  if (state.phase !== 'idle' || !t || (gongfu && t.family !== 'oolong')) return false;
+  if (state.leaf === id && (state.gongfu !== undefined) === gongfu) return false;
+  if (gongfu) state.gongfu = 0;
+  else delete state.gongfu;
   state.leaf = id; return true;
 }
 export function interactTeaRoom(state: TeaRoomState): TeaRoomAction {
+  if (state.carried) return 'busy';
   if (state.phase === 'idle') {
     if (!teaLeaf(state.leaf)) return 'select';
     state.elapsed = 0; state.phase = 'steeping'; return 'brew';
@@ -46,13 +76,16 @@ export function advanceTeaRoom(state: TeaRoomState, dt: number): boolean {
   const recipe = teaLeaf(state.leaf); if (!recipe) return false;
   let duration: number, next: TeaRoomPhase;
   switch (state.phase) {
-    case 'steeping': duration = teaSteepSeconds(recipe); next = 'infused'; break;
-    case 'pouring': duration = TEA_POUR_SECONDS; next = 'served'; break;
+    case 'steeping': duration = tableSteepSeconds(state); next = 'infused'; break;
+    case 'pouring': duration = state.gongfu === undefined ? TEA_POUR_SECONDS : GONGFU_POUR; next = 'served'; break;
     case 'drinking': duration = TEA_DRINK_SECONDS; next = 'idle'; break;
     default: return false;
   }
   state.elapsed += dt;
-  if (state.elapsed >= duration) { state.phase = next; state.elapsed = 0; if (next === 'idle') state.leaf = null; }
+  if (state.elapsed >= duration) {
+    if (next === 'idle') finishRoomCup(state);
+    else { state.phase = next; state.elapsed = 0; }
+  }
   return true;
 }
 const both = (name: string, zh: string) => ({ name, zh });
@@ -61,6 +94,22 @@ export function teaRoomPrompt(state: TeaRoomState, target: TeaRoomTarget) {
   if (state.carried) return both('Return the cup', '放回茶杯');
   const recipe = teaLeaf(state.leaf);
   if (!recipe) return both('Take tea from the caddy', '从茶罐取茶');
+  if (state.gongfu !== undefined) {
+    const t = state.elapsed;
+    switch (state.phase) {
+      case 'idle': return both(`Brew ${recipe.name} · Chaozhou style`, `潮州工夫茶 · 冲泡${recipe.zh}`);
+      case 'steeping':
+        if (t < 1.2) return both('Warm the clay pot', '开水热罐');
+        if (t < 3.3) return both('Warm the three cups', '温杯 · 水入茶船');
+        if (t < 4.5) return both('Add the oolong leaves', '壶纳乌龙');
+        if (t < GONGFU_PREP) return both('Pour from high along the rim', '提铫高冲 · 沿壶口注水');
+        return both(`Steep · ${Math.ceil(tableSteepSeconds(state)-t)}s`, `静候茶香 · 余 ${Math.ceil(tableSteepSeconds(state)-t)} 秒`);
+      case 'infused': return both('Pour low into three cups', '低斟 · 三杯分茶');
+      case 'pouring': return t < 3.6 ? both('Circle the cups · share each pour', '关公巡城 · 三杯轮斟') : both('Share the last drops', '韩信点兵 · 点尽余汤');
+      case 'served': return both(`Sip ${recipe.name} · ${state.gongfu+1}/3`, `闻香细啜 · ${recipe.zh} ${state.gongfu+1}/3`);
+      case 'drinking': return both('Smell the empty cup', '细啜回甘 · 闻杯底香');
+    }
+  }
   switch (state.phase) {
     case 'idle': return both(`Brew ${recipe.name} · ${recipe.celsius}°C`, `冲泡${recipe.zh} · ${recipe.celsius}°C`);
     case 'steeping': {
@@ -75,6 +124,12 @@ export function teaRoomPrompt(state: TeaRoomState, target: TeaRoomTarget) {
 }
 export function teaRoomFeedback(state: TeaRoomState, action: TeaRoomAction | 'chosen' | 'infused' | 'served' | 'finished', zh: boolean): string {
   const t = teaLeaf(state.leaf);
+  if (state.gongfu !== undefined && t) {
+    if (action === 'chosen') return zh ? `潮州工夫茶 · ${t.zh}，到茶席温壶。` : `Chaozhou style · Warm the pot for ${t.name} at the table.`;
+    if (action === 'brew') return zh ? `温壶烫杯，再用 ${t.celsius}°C 水高冲。` : `Warm the pot and cups, then pour from high at ${t.celsius}°C.`;
+    if (action === 'pour') return zh ? `关公巡城 · 让三杯${t.liquorZh}茶汤一样浓。` : `Circle the cups to share the ${t.liquor.toLowerCase()} tea evenly.`;
+    if (action === 'drink') return zh ? '先闻香，再细啜。' : 'Breathe in the aroma before sipping.';
+  }
   switch (action) {
     case 'select': return zh ? '先挑一罐茶，茶叶就装进茶桌上的茶罐。' : 'Choose a caddy; the leaves go into the caddy on the tea table.';
     case 'chosen': return t ? (zh ? `已从茶罐取出${t.zh}。到茶席冲泡。` : `Took ${t.name} from the caddy. Brew it at the low table.`) : '';

@@ -1,6 +1,6 @@
 import { TITLE_FONT, UI_FONT } from './villaTypography.js';
 import { TEA_COLLECTION, TEA_FAMILIES, teaLeaf, teaSteepSeconds, type TeaFamily } from './villaTeaCollection.js';
-import type { TeaRoomState } from './villaTeaRoom.js';
+import { HOUSE_DANCONG, type TeaRoomState } from './villaTeaRoom.js';
 
 // Only mounted by a visitor at the cabinet. No persistent UI, global key
 // listener, pointer recapture, remote fonts, or second game simulation clock.
@@ -15,6 +15,10 @@ dialog.villa-tea-album::backdrop {background:#26231ac2;overflow:hidden;overscrol
 .villa-tea-album .vt-edition {font-size:.75rem;letter-spacing:.08em;color:#645840}
 .villa-tea-album .vt-page {overflow:auto;overscroll-behavior:contain;min-block-size:0;padding:.85rem 1rem 1rem}
 .villa-tea-album .vt-page label {display:block;font-weight:600;margin-block-end:.32rem}
+.villa-tea-album .vt-method {margin-top:.86rem;border-top:1px solid #d0c4ad;padding-top:.6rem;color:#374e40}
+.villa-tea-album .vt-method label {display:flex;align-items:center;gap:.6rem;min-height:44px;cursor:pointer;margin:0}
+.villa-tea-album .vt-method input {width:1.2rem;height:1.2rem;accent-color:#3d5544;margin:0;flex:none}
+.villa-tea-album .vt-method p {font-size:.9rem;line-height:1.6;margin:0}
 .villa-tea-album select,.villa-tea-album button {font:inherit;min-block-size:44px;color:inherit;border:1px solid #928775;background:#fffbf1;border-radius:6px}
 .villa-tea-album select {inline-size:100%;max-inline-size:100%;padding:.38rem}
 .villa-tea-album button {cursor:pointer;padding:.4rem .85rem;touch-action:manipulation}
@@ -34,7 +38,7 @@ export class TeaRoomDialog {
   private disposed = false;
   constructor(private readonly host: HTMLElement) {}
   get visible(): boolean { return this.active !== null; }
-  open(state: TeaRoomState, zh: boolean, onChoose: (id: string) => void, onClose?: () => void, source: 'cabinet' | 'caddy' = 'cabinet'): boolean {
+  open(state: TeaRoomState, zh: boolean, onChoose: (id: string, gongfu?: boolean) => void, onClose?: () => void, source: 'cabinet' | 'caddy' = 'cabinet'): boolean {
     if (this.disposed || this.active || state.phase !== 'idle') return false;
     const d = this.host.ownerDocument, dialog = d.createElement('dialog');
     if (typeof dialog.showModal !== 'function') return false;
@@ -60,7 +64,7 @@ export class TeaRoomDialog {
         const option = add('option', group, l(leaf.name, leaf.zh)); option.value = leaf.id;
       }
     }
-    select.value = teaLeaf(state.leaf)?.id ?? TEA_COLLECTION[0].id;
+    select.value = teaLeaf(state.leaf)?.id ?? HOUSE_DANCONG;
     const sheet = add('div', page); sheet.setAttribute('aria-live', 'polite'); sheet.setAttribute('aria-atomic', 'true');
     const otherName = add('h2', sheet); otherName.className = 'vt-leaf'; otherName.lang = zh ? 'en' : 'zh-CN';
     const origin = add('p', sheet); origin.className = 'vt-origin';
@@ -68,6 +72,18 @@ export class TeaRoomDialog {
     const dry = detail('Dry leaf','干茶'), liquor = detail('Infusion','汤色');
     const chip = add('span', liquor); chip.className = 'vt-sample'; chip.setAttribute('aria-hidden', 'true');
     const liquorName = add('span', liquor), temperature = detail('Water','水温'), timing = detail('First steep','首泡');
+    const method = add('div', page); method.className = 'vt-method';
+    const toggle = add('label', method), gongfu = add('input', toggle);
+    gongfu.type = 'checkbox'; gongfu.dataset.villaGongfu = '';
+    add('span', toggle, l('Chaozhou gongfu tea', '潮州工夫茶'));
+    const guide = add('p', method);
+    const describe = () => {
+      guide.textContent = gongfu.checked
+        ? l('Warm the red clay pot and three porcelain cups. Pour from high, then circle low and share the last drops.',
+          '砂铫温壶烫杯，朱泥壶纳茶。高冲低斟，三杯轮流分茶，最后几滴也分匀。')
+        : l('Steep in the lidded bowl and pour into a single cup.', '改用盖碗冲泡，出汤入一只品茗杯。');
+    };
+    gongfu.addEventListener('change', describe);
     const footer = add('footer', form); add('span', footer, l('Six families · 18 caddies', '六大茶类 · 十八罐藏茶'));
     const take = add('button', footer, l('Take the leaves', '取茶')); take.type = 'submit'; take.value = 'take'; take.dataset.villaTeaTake = '';
     const update = () => {
@@ -77,6 +93,9 @@ export class TeaRoomDialog {
       dry.textContent = l(t.dry, t.dryZh); liquorName.textContent = l(t.liquor, t.liquorZh);
       chip.style.setProperty('--tea-liquor', `#${t.colour.toString(16).padStart(6, '0')}`);
       temperature.textContent = `${t.celsius} °C`;
+      method.hidden = t.family !== 'oolong';
+      gongfu.checked = t.id === state.leaf ? state.gongfu !== undefined : t.id === HOUSE_DANCONG;
+      describe();
       timing.textContent = l(`${t.seconds} s · ${teaSteepSeconds(t)} s in game`, `${t.seconds} 秒 · 游戏内 ${teaSteepSeconds(t)} 秒`);
     };
     update(); select.addEventListener('change', update);
@@ -90,7 +109,10 @@ export class TeaRoomDialog {
       this.active = null;
       const selected = commit && state.phase === 'idle' ? teaLeaf(select.value) : undefined;
       dialog.returnValue = ''; if (dialog.open) dialog.close(); dialog.remove();
-      try { if (selected) onChoose(selected.id); } finally { onClose?.(); }
+      try {
+        if (selected?.family === 'oolong' && gongfu.checked) onChoose(selected.id, true);
+        else if (selected) onChoose(selected.id);
+      } finally { onClose?.(); }
     };
     const visit = { cancel: () => finish(false) };
     dialog.addEventListener('close', () => finish(dialog.returnValue === 'take'));

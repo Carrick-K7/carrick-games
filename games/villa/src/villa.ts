@@ -68,6 +68,7 @@ import { VILLA_ROAD_SIGHT, villaMotorcycleView, villaRoadView, villaRoadGear } f
 import { VILLA_BADMINTON, createVillaBadminton, interactVillaBadminton, leaveVillaBadminton, advanceVillaBadminton, villaBadmintonPrompt, villaBadmintonGuidance } from './villaBadminton.js';
 import { createTeaRoom, selectTeaRoomLeaf, interactTeaRoom, advanceTeaRoom, teaRoomPrompt, teaRoomFeedback, isTeaRoomSeat, VILLA_TEA_ROOM_ANCHORS, type TeaRoomState } from './villaTeaRoom.js';
 import { TeaRoomDialog } from './villaTeaRoomDialog.js';
+import { gongfuView } from './villaGongfu.js';
 import { isLandingShelfId, type LandingShelfId } from './villaLandingLibraryData.js';
 import { LandingLibraryDialog } from './villaLandingLibraryDialog.js';
 import { VillaTelemetryPublisher } from './villaTelemetry.js';
@@ -646,9 +647,9 @@ export class VillaGame extends BaseGame {
     const root=this.canvas.closest<HTMLElement>('#gameApp') ?? this.canvas.parentElement ?? document.body;
     this.teaDialog ??= new TeaRoomDialog(root);
     this.interruptHouseClock();
-    const opened=this.teaDialog.open(this.state.teaRoom,this.isZhLang(),id=>{
+    const opened=this.teaDialog.open(this.state.teaRoom,this.isZhLang(),(id,gongfu)=>{
       this.syncAudioPause();
-      if(selectTeaRoomLeaf(this.state.teaRoom,id)) { this.audio.cue('ui-tab'); this.message(teaRoomFeedback(this.state.teaRoom,'chosen',this.isZhLang())); }
+      if(selectTeaRoomLeaf(this.state.teaRoom,id,gongfu)) { this.audio.cue('ui-tab'); this.message(teaRoomFeedback(this.state.teaRoom,'chosen',this.isZhLang())); }
     },()=>{this.clearInput();this.syncAudioPause();this.syncFeedingSession();this.publishState();this.syncUseButton();},source);
     this.syncFeedingSession();
     if(!opened)this.refuse(this.isZhLang()?(source==='caddy'?'此浏览器无法打开茶罐，请使用支持原生对话框的浏览器。':'此浏览器无法打开藏茶柜，请使用支持原生对话框的浏览器。')
@@ -1866,7 +1867,7 @@ export class VillaGame extends BaseGame {
     pub.set(data,'villaCat',this.state.pets.pets.find(p=>p.kind==='cat')?.companion?.phase??'free');
     pub.set(data,'villaTeaCabinet',String(!!this.teaDialog?.visible));
     pub.set(data,'villaLibraryOpen',String(!!this.libraryDialog?.visible));
-    pub.setJson(data,'villaTeaRoom',`${tray.phase}:${tray.leaf}`,()=>({phase:tray.phase,leaf:tray.leaf}));
+    pub.setJson(data,'villaTeaRoom',`${tray.phase}:${tray.leaf}:${tray.gongfu}`,()=>({phase:tray.phase,leaf:tray.leaf,gongfu:tray.gongfu}));
     pub.set(data,'villaTeaCaddy',tray.leaf??'empty');
     pub.setJson(data,'villaBadminton',`${court.phase}:${court.rally}:${court.best}:${court.misses}`,()=>({phase:court.phase,rally:court.rally,best:court.best,misses:court.misses}));
     pub.setJson(data,'villaFlight',`${flight.phase}:${flight.autopilot}:${flight.x.toFixed(2)}:${flight.y.toFixed(2)}:${flight.z.toFixed(2)}:${flight.heading.toFixed(3)}:${flight.throttle.toFixed(2)}:${flight.speed.toFixed(2)}`,()=>villaFlightTelemetry(flight));
@@ -2334,6 +2335,12 @@ export class VillaGame extends BaseGame {
     else {
       const rest=this.currentRelaxSeat(), eyeHeight=seat==='racing'?VILLA_RACING.eyeHeight:seat&&rest?rest.eyeHeight:villaEyeHeight(this.motion);
       target={...this.position,y:seat?this.position.y:this.eyeY,yaw:this.yaw,pitch:this.pitch,roll:0,eyeHeight,fov:seat==='racing'?70:64};
+      const table=this.state.teaRoom;
+      if(table?.gongfu!==undefined){
+        const seated=isTeaRoomSeat(this.state.relaxSeatId), host=VILLA_TEA_ROOM_ANCHORS['tea-service'];
+        const near=!seat&&Math.abs(this.position.y)<.55&&Math.hypot(this.position.x-host.x,this.position.z-host.z)<2.10;
+        target=gongfuView(table,target,this.width/Math.max(this.height,1),seated||near);
+      }
     }
     if (!this.transition) return target;
     const t = Math.min(1, Math.max(0, (this.time - this.transition.at) / 0.45)), s = t * t * (3 - 2 * t), from = this.transition.from;
