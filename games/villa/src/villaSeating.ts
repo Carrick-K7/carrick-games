@@ -1,6 +1,7 @@
 import type { VillaCollider, VillaPosition } from './villaWorld.js';
 import { POOL } from './villaEstateLayout.js';
 import { VILLA_BEDROOM_LAYOUT, VILLA_MASTER_STOOL } from './villaBedroomLayout.js';
+import { VILLA_LIVING_SOFA as living } from './villaLivingLayout.js';
 export { VILLA_AQUARIUM } from './villaLivingLayout.js';
 
 export interface VillaRelaxSeat {
@@ -55,7 +56,7 @@ export function villaBedRestPose(id: string) {
 const M = VILLA_BEDROOM_LAYOUT.master, G = VILLA_BEDROOM_LAYOUT.guest;
 /** All authored non-vehicle seats. The original seven IDs/order remain compatible. */
 export const VILLA_RELAX_SEATS: readonly VillaRelaxSeat[] = [
-  sofa('sofa-living', -8, 0, 5.8, 4.2, 0, [p(-5.25, 0, 5.45), p(-6.1, 0, 4.6), p(-10.75, 0, 4.5)]),
+  sofa('sofa-living', living.x, 0, living.z, living.width, 0, [p(-5.25, 0, 5.45), p(-6.1, 0, 4.6), p(-10.75, 0, 4.5)]),
   sofa('sofa-master', M.sofa.x, 3.6, M.sofa.z, M.sofa.width, M.sofa.yaw, [p(-9.4, 3.6, 8.1), p(-9.4, 3.6, 4.85), p(-8, 3.6, 6.45)]),
   sofa('sofa-library-west', 18.6, 3.6, -4.6, 1.4, -Math.PI / 2, [p(18.6, 3.6, -3.2), p(18.6, 3.6, -6.1), p(17.55, 3.6, -3.2)]),
   sofa('sofa-library-east', 23.1, 3.6, -4.6, 1.5, Math.PI / 2, [p(23.1, 3.6, -3.3), p(23.1, 3.6, -6.1), p(24.3, 3.6, -4.6)]),

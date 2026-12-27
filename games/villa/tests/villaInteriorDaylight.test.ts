@@ -93,6 +93,23 @@ describe('surveyed room daylight', () => {
     expect(sample(-22.3,3.34,3.2).bounce).toBeGreaterThan(sample(-15,3.34,3).bounce*1.7);
   });
 
+  it('does not alternate bright and dark bands up the two interior bathroom walls', () => {
+    for(const [x,z] of [[-11.5,-.11],[-7,-.11],[15,-8.89]]) {
+      const readings = Array.from({length:g.layers-2}, (_,i)=>{
+        const height = g.low + (i+1) * (g.high-g.low)/(g.layers-1);
+        const {direct,sky,bounce} = sample(x,3.6+height,z);
+        expect(direct).toBe(0);
+        return Math.sqrt(sky+2.9*bounce);
+      });
+      expect(Math.min(...readings)).toBeGreaterThan(.06);
+      expect(Math.max(...readings) - Math.min(...readings)).toBeLessThan(.04);
+    }
+    // Reconstructing the broad return must leave every direct beam intact.
+    const data = room.map.image.data! as Uint16Array;
+    const beam = unpackRoomBand(VILLA_ROOM_BEAM,data.length,1);
+    expect(data.every((word,i)=>(word>>>11)===beam[i])).toBe(true);
+  });
+
   it('keeps balcony, courtyard, terrace, garage roof and space beneath the floors neutral', () => {
     for (const p of [[-8,3.63,10.3],[-17,1.65,19.5],[-24.41,.6,3],[12,7.22,-4],[44,7.69,-2],[45,1.3,3],[0,-.11,2]])
       expect(sample(p[0],p[1],p[2])).toEqual({ direct:1, sky:1, bounce:0, inside:false });

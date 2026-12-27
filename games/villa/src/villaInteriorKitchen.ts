@@ -27,6 +27,21 @@ function knob(k: FurnitureKit, x: number, y: number, z: number, r: number) {
   k.box(x, y + r * .43, z + .030, .005, r * .65, .002, m.black, 0);
 }
 
+/** A brushed sleeve, countersunk black face and inlaid brass index. The
+ * graduation marks sit on the fixed fascia, clear of the rotating sleeve. */
+function ovenDial(k: FurnitureKit, x: number, y: number, z: number, r: number) {
+  const {m,put,box} = k;
+  put(turn([[0,0],[r,0],[r,.004],[.91*r,.006],[.91*r,.024],[.83*r,.029],[.70*r,.029],[.69*r,.026],[0,.026]],16),
+    m.steel,x,y,z,Math.PI/2);
+  put(turn([[0,.026],[.68*r,.026],[.67*r,.0275],[0,.0275]],16),m.black,x,y,z,Math.PI/2);
+  box(x,y+.37*r,z+.028,.004,.53*r,.0016,m.brass,0);
+  for (let i=-5; i<=5; i++) {
+    const angle = i * Math.PI / 8, length = i%5 ? .004 : .008;
+    const mark = new THREE.BoxGeometry(.0024,length,.0015);
+    put(mark, i===0 ? m.brass : m.black, x+Math.sin(angle)*(r+.008),y+Math.cos(angle)*(r+.008),z,0,0,-angle);
+  }
+}
+
 /** Pressed oven liner tapers away from a pierced door. Glass, wire runners and
  * the rear fan are separated in depth and can actually be seen through the door. */
 function oven(k: FurnitureKit, glass: THREE.Material, led: THREE.Material, microwave: boolean) {
@@ -42,7 +57,7 @@ function oven(k: FurnitureKit, glass: THREE.Material, led: THREE.Material, micro
   if (microwave) {
     put(vessel(.134, .016, .60, 18), m.white, dx, -.115, -.168);
     pull(k, .224, -.015, .020, .235, .040, m.black, true);
-    box(.316, .12, .022, .082, .038, .012, led, 0); knob(k, .319, -.07, .018, .033);
+    box(.316, .12, .022, .082, .038, .012, led, 0); ovenDial(k, .319, -.07, .017, .033);
   } else {
     for (const sy of [-.126, -.018]) {
       for (const sx of [-1, 1]) rail(k, [sx * ww * .442, sy, -.257], [sx * ww * .442, sy, -.064], .005, m.steel);
@@ -50,7 +65,7 @@ function oven(k: FurnitureKit, glass: THREE.Material, led: THREE.Material, micro
     }
     put(turn([[0, 0], [.094, 0], [.098, .009], [.075, .018], [.055, .010], [.023, .012], [0, .019]], 18), m.black, 0, -.024, -.28, Math.PI / 2);
     pull(k, 0, .195, .017, .77, .062, m.steel);
-    for (const x of [-.393, .393]) knob(k, x, .279, .017, .036);
+    for (const x of [-.393, .393]) ovenDial(k, x, .279, .017, .036);
     box(0, .280, .019, .19, .058, .012, m.black, .003);
     box(0, .280, .026, .116, .019, .005, led, 0);
   }

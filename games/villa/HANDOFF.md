@@ -1,5 +1,13 @@
 # Carrick Villa 交接
 
+- 1.38 南区林带与路面的[验收路线](LIFE.md)从主宅南路通往两条赛道和球场。[五种树和沥青](src/villaSouthFinish.ts)复用林地图集与石粒贴图。保留[球场树位](src/villaGolfCourse.ts)和[湿路着色](src/villaWeather.ts)，改动后核对[11,454 株树和 56 段路面](tests/villaSouthFinish.test.ts)，再复测[双赛道计时](tests/villa-circuits.local.ts)及[全场 18 洞](tests/villa-golf.local.ts)。
+
+- 1.37 驾驶席的[验收路线](LIFE.md)覆盖五辆汽车。[握圈和五联表](assets-sources/COCKPIT-FINISHES.md)复用车漆数据纹理和原仪表合批。改材质时检查[皮革与清漆通道](tests/villaCockpitFinishes.test.ts)，改表圈时复算离线剖面，保留[驾驶位](src/villaRoadSight.ts)、转向轴和指针动画。用[收藏车库](tests/villa-garage.local.ts)复测五车开合、内饰选择、行驶互锁与读档。
+
+- 1.36 主宅五金的[验收路线](LIFE.md)覆盖主卧、卫浴和厨房。[乳白玻璃灯](assets-sources/DOMESTIC-OPAL.md)用离线曲面剖面生成。更改[变轴柜门](src/villaWardrobe.ts)时同时复核[相邻门净空与移动铰座](tests/villaWardrobeHardware.test.ts)、[双台盆](tests/villaSuiteFinishes.test.ts)和[电器旋钮](tests/villaFurnitureAtelier.test.ts)。衣柜与冰箱沿用各自的开合状态。
+
+- 1.35 主宅材质的[验收路线](LIFE.md)从客厅窗边到主卧、客卧和双台盆。[墙顶与床头](tests/villaCrown.test.ts)、[沙发与活动布帘](tests/villaRoomTextiles.test.ts)、[木石饰面](tests/villaSurfacePolish.test.ts)与[屋内织物](assets-sources/HOUSE-QUILT.md)共用本地资源。镜面要从干净的作者提交按[采集说明](assets-sources/INTERIORS.md)重建，保留作者命令、提交号和五处原始取景的来源。回归时额外用 `VILLA_MIRROR_GL=1` 实测镜面着色器。
+
 独立入口基于 1.26.5 的场景和玩法，应用版本从 1.26.6 开始。核对[当前版本](https://games.carrick7.com/villa/current.json)后[直接进入住宅](https://games.carrick7.com/villa/)。保留住宅、庄园、宠物、车型、飞行、机场及地图与住宅管理。原始资产和来源见 [assets-sources](assets-sources/)。
 
 - 1.34 私人航空的[验收路线](LIFE.md)从 **N** 或 **P → 车辆 → 私人航空** 进入。开发基线为 1.33.0，交付状态以[线上收据](https://games.carrick7.com/release-state/villa.json)为准。按 [G700 导览](G700.md)复测三条环线、机组接管、客舱服务、舷窗、夜床和返场。保留原有驾驶、登机、门梯和起飞互锁。[本机日志](src/villaGrandJournal.ts)只在完整返场后加入一条记录，保留航线选择和最近八次行程。

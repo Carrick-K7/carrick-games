@@ -12,7 +12,7 @@ import { finishCoachPaint, motorContact } from './villaMotorFinish.js';
 
 import { cupConsole, doorMirror, trimDoor } from './villaVehicleTrim.js';
 import { saddleCascade, stowedShade } from './villaCockpitArchitecture.js';
-import { trimSteeringWheel } from './villaCabinWheel.js';
+import { steeringLeather, trimSteeringWheel } from './villaCabinWheel.js';
 import { trimmedSeat, finishCabinStock } from './villaCockpitUpholstery.js';
 import { bindVillaRoadVehicleRig, type VillaRoadModel, type VillaRoadVehicleDoorNode } from './villaVehicleRig.js';
 
@@ -123,7 +123,8 @@ export function createVillaSuvModel(parent: THREE.Object3D): VillaRoadModel<{ su
   steering.beam([0, 0, shaftLength], [0, 0, .025], .033, dark);
   cabin.beam([.52,.804,.645],[.52,.71,.89],.030,dark); // lower universal joint into the firewall
   const wheel = new VillaModelBuilder(steering.root, 'suv-steering-wheel');
-  trimSteeringWheel(wheel,'touring',.19,leather,dark,metal);
+  const grip = steeringLeather(leather.color);
+  trimSteeringWheel(wheel,'touring',.19,grip,dark,metal);
   for (const x of [-.12, .12]) wheel.box(x, .04, .04, .03, .06, .01, metal, .002);
   const wheelMarker = new THREE.Object3D(); wheelMarker.name = 'suv-wheel-top-marker'; wheelMarker.position.set(0, .19, 0); wheel.root.add(wheelMarker);
   wheel.root.userData = { localAxis: 'z', steeringRatio: 4.5, rightInputClockwiseFromSeat: true }; steering.finish(); wheel.finish();
@@ -149,7 +150,7 @@ export function createVillaSuvModel(parent: THREE.Object3D): VillaRoadModel<{ su
   fitRoadRearDoors(parts, body, cabin, glazing, hull, canopy, stocks);
   for (const builder of [body, cabin, glazing, roofHeaders]) builder.finish();
   finishCabinStock(root, 'saddle', wood, insert);
-  finishCoachPaint(root, paint, axles, .42);
+  finishCoachPaint(root, paint, axles, .42, grip);
   for (const mesh of carbon.root.children) if (mesh instanceof THREE.Mesh) {
     const tint = mesh.geometry.getAttribute('color');
     for (let i = 0; i < tint.count; i++) tint.setXYZ(i, .185, .198, .206);

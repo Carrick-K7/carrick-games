@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bentRail } from './villaVehicleSections.js';
 import { buildVillaDials } from './villaCollectionDials.js';
 import { registerVillaFinish } from './villaCollectionBindings.js';
 import { fitCabrioletRoof, fitRoadsterRoof } from './villaRoadPanelsRoofs.js';
@@ -17,7 +18,7 @@ import {
   coachLine,
   coachWheels,
 } from './villaCoachwork.js';
-import { trimSteeringWheel } from './villaCabinWheel.js';
+import { leatherPanel, steeringLeather, trimSteeringWheel } from './villaCabinWheel.js';
 import { trimmedSeat, finishCabinStock } from './villaCockpitUpholstery.js';
 import { doorMirror, trimDoor } from './villaVehicleTrim.js';
 import { motorContact, finishCoachPaint } from './villaMotorFinish.js';
@@ -229,10 +230,13 @@ export function createSport(parent: THREE.Object3D, id: SportId) {
   const rotor = new VillaModelBuilder(root, id + '-steering');
   rotor.root.position.set(0.41, convertible ? .685 : .733, .387);
   rotor.root.rotation.x = 0.24;
-  if (convertible) trimSteeringWheel(rotor, 'touring', 0.163, rubber, black, metal, skin);
+  const grip = steeringLeather(convertible ? 0x3d322d : 0x30363e);
+  if (convertible) trimSteeringWheel(rotor, 'touring', 0.163, grip, black, metal, skin);
   else {
     for (const side of [-1, 1]) {
-      coachLine(rotor, (t) => [side * (0.131 + 0.038 * Math.sin(Math.PI * t)), 0.112 - 0.225 * t, 0], rubber, 0.022);
+      const rail = bentRail(Array.from({length: 29}, (_, i) =>
+        [side * (.131 + .038 * Math.sin(Math.PI * i / 28)), .112 - .225 * i / 28, 0]), .022);
+      rotor.geometry(leatherPanel(rail), grip);
       rotor.beam([side * 0.144, 0, 0], [0, -0.027, 0], 0.021, metal);
     }
     rotor.box(0, -0.022, 0, 0.139, 0.095, 0.054, black, 0.024);
@@ -276,7 +280,7 @@ export function createSport(parent: THREE.Object3D, id: SportId) {
     });
   }
   for (const b of [body, inside, rotor, glasswork]) b.finish();
-  finishCoachPaint(root, paint, axles, y);
+  finishCoachPaint(root, paint, axles, y, grip);
   finishCabinStock(root, 'pearl', metal, insert);
   batchRoadPanels(parts, body.root, inside.root, glasswork.root);
   registerVillaFinish(root, { paint, skin, insert, tyres, spokes: black, light });
