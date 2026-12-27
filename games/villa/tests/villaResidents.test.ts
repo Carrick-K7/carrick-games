@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import * as THREE from 'three';
+import { roadSurfaceScan } from './villaRoadSurfaceScan';
 import { RESIDENTS, RESIDENT_DATA_VERSION, type ResidentSpec } from '../src/villaResidentData.js';
 import {
   RESIDENT_BONE_BUDGET, RESIDENT_CLIPS, RESIDENT_PALETTE_BUDGET, RESIDENT_TRIANGLE_BUDGET, RESIDENT_VERTEX_BUDGET,
@@ -76,15 +77,18 @@ function house(): { colliders: VillaCollider[]; meshes: THREE.Mesh[] } {
   return (world = { colliders, meshes });
 }
 
-/** Height of whatever the furniture really has under a point, relative to the floor the seat stands on. */
-/** The same, looking only from just above the cushion: a back cushion or a pillow the sitter leans
- *  against is not the surface the hips rest on. */
-function cushionBelow(meshes: readonly THREE.Mesh[], point: VillaPosition, seatSurface: number): number {
-  const hit = new THREE.Raycaster(new THREE.Vector3(point.x, point.y + seatSurface + 0.08, point.z), new THREE.Vector3(0, -1, 0), 0, 0.5).intersectObjects(meshes as THREE.Mesh[], false)[0];
+type SeatProbe = ReturnType<typeof roadSurfaceScan>['cast'];
+const down = new THREE.Vector3(0, -1, 0);
+
+/** Start just over the cushion so the sitter's backrest cannot count as hip support. */
+function cushionBelow(cast: SeatProbe, point: VillaPosition, seatSurface: number): number {
+  const hit = cast(new THREE.Vector3(point.x, point.y + seatSurface + 0.08, point.z), down, 0.5, 0)[0];
   return hit ? hit.point.y - point.y : NaN;
 }
-function surfaceBelow(meshes: readonly THREE.Mesh[], x: number, y: number, z: number): number {
-  const hit = new THREE.Raycaster(new THREE.Vector3(x, y + 1.4, z), new THREE.Vector3(0, -1, 0), 0, 2).intersectObjects(meshes as THREE.Mesh[], false)[0];
+
+/** Height of the actual surface relative to the floor the seat stands on. */
+function surfaceBelow(cast: SeatProbe, x: number, y: number, z: number): number {
+  const hit = cast(new THREE.Vector3(x, y + 1.4, z), down, 2, 0)[0];
   return hit ? hit.point.y - y : NaN;
 }
 
@@ -270,20 +274,24 @@ describe('routes and seats against the real house', () => {
     }
   }, 120_000);
 
-  it('measures every seat against the furniture it really sits on', () => {
+  it('measures every seat against the furniture it really sits on', ({ onTestFinished }) => {
     const { colliders, meshes } = house();
+    // The furnished scene stays in its parked pose for all probes, including
+    // every 2 cm step to the front edge. Index the rigid batches once.
+    const { cast, dispose } = roadSurfaceScan(meshes);
+    onTestFinished(dispose);
     for (const place of seatPlaces) {
       const anchor = villaRelaxSeat(place.seatId!)!, fx = -Math.sin(anchor.yaw), fz = -Math.cos(anchor.yaw);
-      const surface = surfaceBelow(meshes, anchor.seat.x, anchor.seat.y, anchor.seat.z);
+      const surface = surfaceBelow(cast, anchor.seat.x, anchor.seat.y, anchor.seat.z);
       expect(Math.abs(surface - place.seatSurface), `${place.id} cushion height`).toBeLessThan(0.02);
       let front = 0;
       for (let d = 0.02; d < 2.6; d += 0.02) {
-        if (!(surfaceBelow(meshes, anchor.seat.x + fx * d, anchor.seat.y, anchor.seat.z + fz * d) > surface - 0.12)) { front = d; break; }
+        if (!(surfaceBelow(cast, anchor.seat.x + fx * d, anchor.seat.y, anchor.seat.z + fz * d) > surface - 0.12)) { front = d; break; }
       }
       expect(Math.abs(front - place.seatFront), `${place.id} cushion front`).toBeLessThan(0.06);
       for (const id of VILLA_RESIDENT_IDS) {
         const points = villaResidentSeatPoints(place, thighOf(id), shiftOf(place, id));
-        const under = cushionBelow(meshes, points.hip, place.seatSurface);
+        const under = cushionBelow(cast, points.hip, place.seatSurface);
         expect(Math.abs(under - place.seatSurface), `${place.id} under the hips of ${id}`).toBeLessThan(0.03);
         expect(villaCollides(points.stand, colliders), `${place.id} standing spot for ${id}`).toBe(false);
         expect(villaSupportAt(points.stand.x, points.stand.z, points.stand.y), `${place.id} standing floor for ${id}`).not.toBeNull();
