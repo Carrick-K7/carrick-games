@@ -19,3 +19,10 @@ export function canEmbark(k,c,b){
  return call?.id===k.id&&b.wait>.85&&Math.abs(c.v)<.045&&
   !!(doorMask(c)&1)&&doorProgress(c,0)>.93&&atBay(c,call)
 }
+
+// On reload a passenger may have only a fraction of a second before the
+// doors close. Hold a real open stop, never a moving or manually driven bus.
+export function holdOnReturn(c,b){
+ return !!(b?.live&&b.parkedCar&&b.auto&&!b.finished&&b.wait>.85&&
+  Math.abs(c.v)<.045&&c.open&&c.door>=.93&&atBay(c,b.list[b.index]))
+}

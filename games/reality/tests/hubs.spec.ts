@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { checkDeparture } from './departure';
 
 test.use({ viewport: { width: 1080, height: 690 } });
 async function enter(page: Page, query: string) {
@@ -14,6 +15,7 @@ test('Toa Payoh separates boarding 142, alighting at L and reversing out at 143'
   test.setTimeout(210000);
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
+  await page.clock.install();
   await enter(page, '&bus=142&ride=0&time=day');
   await expect(page.locator('#task')).toContainText('B1');
   await page.keyboard.press('5');
@@ -43,13 +45,7 @@ test('Toa Payoh separates boarding 142, alighting at L and reversing out at 143'
   await page.keyboard.press('f');
   await expect(choices).toHaveText(['143']);
   await choices.click();
-  await ride.click();
-  for (const [gear, message] of [['R', '倒车出位'], ['P', '停稳换挡'], ['D', '2 /']]) {
-    await page.waitForFunction(([g, word]) =>
-      document.querySelector('#gear')?.textContent === g &&
-      document.querySelector('#task')?.textContent?.includes(word),
-    [gear, message], { timeout: 80000 });
-  }
+  await checkDeparture(page, () => ride.click(), '2 /');
   // The opposite direction ends at the same nose-in bay. The map's
   // arrival action must stand at the rear door, not in the front queue.
   await enter(page, '&bus=143&dir=1&ride=0');

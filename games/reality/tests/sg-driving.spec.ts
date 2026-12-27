@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { checkDeparture } from './departure';
 
 test.use({ viewport: { width: 1080, height: 690 } });
 
@@ -74,6 +75,7 @@ test('Gali Batu retains the empty run for the driver and boards at Blk 634 CP', 
 
 test('walk to B7, board 157, ride the return 79 at B4 and resume across cities', async ({ page }) => {
   test.setTimeout(240000);
+  await page.clock.install();
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   const walk = async (gate: number, service: string) => {
@@ -87,16 +89,12 @@ test('walk to B7, board 157, ride the return 79 at B4 and resume across cities',
     await expect(page.locator('#street')).toContainText('B' + gate);
   };
   await walk(7, '157');
-  await page.keyboard.press('f');
-  await expect(page.locator('#task strong')).toHaveText('157');
-  expect((await state(page)).b.index).toBe(0);
-  // The stationary shift lasts less than a second. Observe both fields on one frame.
-  for (const [gear, message] of [['R', '倒车出位'], ['P', '停稳换挡'], ['D', '2 / 56']]) {
-    await page.waitForFunction(([g, word]) =>
-      document.querySelector('#gear')?.textContent === g &&
-      document.querySelector('#task')?.textContent?.includes(word),
-    [gear, message], { timeout: 80000 });
-  }
+  await checkDeparture(page, async () => {
+    await page.keyboard.press('f');
+    expect((await state(page)).b.index).toBe(0);
+    await page.clock.fastForward(400);
+    await expect(page.locator('#task strong')).toHaveText('157');
+  }, '2 / 56');
   await walk(4, '199');
   await page.keyboard.press('5');
   await page.locator('#atlas .row em').filter({ hasText: /^79$/ }).click();
