@@ -1,3 +1,4 @@
+import { mapleShader } from './maple.ts'
 // Colours are authored in display space. These shaders form a single display-referred pipeline.
 export const common = `
 uniform float day, dusk, time, wet, hour, rain, vista;
@@ -69,6 +70,7 @@ varying vec3 P,N,C,Q,F;
 varying vec2 U;
 flat varying vec4 V;
 uniform sampler2D signs;
+${mapleShader}
 uniform vec4 jets[2];
 uniform vec4 subject;
 // The daylight shadow map is cached. Project a soft silhouette on the apron
@@ -226,6 +228,8 @@ void main(){
      a=mix(a,clamp(a,vec3(.21,.125,.112),vec3(1.,.858,.81)),.792);
    }
    soft=.35;
+ }else if(sty==53.){
+   a*=counterMaple(Q,n.y,V.y);
  }else if(sty==23.){
    float bark=noise(vec2((Q.x+.62*Q.z)*.118,Q.y*.015));
    a*=.816+.279*bark+.109*noise(P.zy*.15);
