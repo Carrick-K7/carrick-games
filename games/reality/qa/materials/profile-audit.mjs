@@ -4,7 +4,9 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 
-const raw=readFileSync(new URL('./desktop.json.gz',import.meta.url))
+const sample=process.argv[2]??'desktop'
+assert(['desktop','initial','detail'].includes(sample))
+const raw=readFileSync(new URL('./'+sample+'.json.gz',import.meta.url))
 const {device,runs}=JSON.parse(gunzipSync(raw))
 assert.equal(device.w,1920)
 assert.equal(device.h,1080)

@@ -1,5 +1,5 @@
 {
- "version": "2.9.0",
+ "version": "2.9.1",
  "asOf": "2026-12-27",
  "tally": {
   "通过": 76,
@@ -742,9 +742,11 @@
    "criteria": "根据门牌、临街面、出入口和高程对照建筑底座。确认转角建筑没有压到人行道或遮住路口。",
    "stage": 5,
    "status": "待核",
-   "summary": "",
-   "command": "",
-   "refs": []
+   "summary": "核实南大 40429 号教学楼两段沿街面、18 角点、屋顶三角面、地面内外碰撞与 27111 站台净空。其余街区转角和门点仍待复核。",
+   "command": "node check-ntu-facade.mjs",
+   "refs": [
+    "ntuFacade"
+   ]
   },
   {
    "id": "M058",
@@ -812,9 +814,11 @@
    "criteria": "沿停靠侧布置站杆、站码、站棚、长椅、路线板与盲道。雨棚不碰后视镜，站牌从人行道与驾驶位均可读。",
    "stage": 5,
    "status": "待核",
-   "summary": "",
-   "command": "",
-   "refs": []
+   "summary": "同款双面线路牌 38 处、76 面。修正支杆遮住下方站名，抽看 27111 和 22521 站进站与候车视角。其余造型及全网站台的净空和设施仍待验。",
+   "command": "node check-sg-signposts.mjs && node check-campus.mjs --biology && node check-pioneer.mjs",
+   "refs": [
+    "ntuSign"
+   ]
   },
   {
    "id": "M064",
@@ -852,9 +856,11 @@
    "criteria": "按住宅、店屋、写字楼、码头和隧道分别配置灯光。室内灯有分布规律，玻璃、路牌、玻璃雨棚和车灯在夜间仍可分辨。",
    "stage": 5,
    "status": "待核",
-   "summary": "",
-   "command": "",
-   "refs": []
+   "summary": "南大 27111 对侧玻璃与夜窗沿用相同窗格。仅该教学楼两段立面完成日夜对照，其他类别及街区尚未逐项核对。",
+   "command": "node check-ntu-facade.mjs",
+   "refs": [
+    "ntuFacade"
+   ]
   },
   {
    "id": "M068",
@@ -872,10 +878,11 @@
    "criteria": "逐车存正、侧、尾、驾驶位和车门照片的出处、时间、车身版本及轴距。能查到规格的长宽高误差不超过 2%，量不到的部件列为待核。",
    "stage": 6,
    "status": "已修待验",
-   "summary": "12 款车共 63 条照片或相册来源。32 项可比尺寸的最大偏差为 1.806%。A22、B9TL、双门 A95、K230UB 的车高和部分驾驶位近照、拍摄时间待核。",
-   "command": "node qa/vehicles-measure.mjs && node check-sg-coaches.mjs && node check-sg-doors.mjs",
+   "summary": "12 款车共 63 条照片或相册来源。32 项可比尺寸的最大偏差为 1.806%。A22 前轮更新轮盘与孔位，保留转动轴、原胎和包络。A22、B9TL、双门 A95、K230UB 的车高和部分驾驶位近照、拍摄时间待核。",
+   "command": "node qa/vehicles-measure.mjs && node check-sg-coaches.mjs && node check-sg-doors.mjs && node check-a22-wheel.mjs",
    "refs": [
-    "vFront"
+    "vFront",
+    "wheelPilot"
    ]
   },
   {
@@ -1547,8 +1554,8 @@
    "criteria": "建议桌面 1080p 标准画质以中位 60 帧、最慢 1% 不低于 30 帧为目标。分别测试市中心、双层车后视镜、校园与地下站场。",
    "stage": 10,
    "status": "通过",
-   "summary": "RTX 5070、Chrome 159，1080p 标准画质，三轮对照。市中心行驶、双层车后视镜、南大、地下站场中位均为 144.9 FPS，最慢 1% 三轮中值依次为 136.3、69.5、135.1、127.1 FPS。限此桌面配置。保留完整逐帧记录与原版长帧。",
-   "command": "node qa/materials/profile-audit.mjs",
+   "summary": "2.9.1 在 RTX 5070、Chrome 159、1080p 标准画质下复测。市区静止、97 路、双层车后视镜、南大、地下站场中位均为 144.9 FPS，最慢 1% 三轮中值依次为 128.6、139.2、65.6、140.4、129.4 FPS。保留两次完整对照和初稿未过的三项降幅记录。",
+   "command": "node qa/materials/profile-audit.mjs detail",
    "refs": [
     "desktopDec"
    ]
@@ -2888,8 +2895,26 @@
   "desktopDec": {
    "date": "2026-12-27",
    "grade": "已核",
-   "item": "新加坡沥青同机位与 RTX 5070 实机帧率对照",
+   "item": "新加坡沥青、建筑和车辆合并复测及 RTX 5070 逐帧对照",
    "url": "qa/materials/README.md"
+  },
+  "ntuFacade": {
+   "date": "2026-12-27",
+   "grade": "模拟",
+   "item": "南大 27111 站对侧楼体与街面复核",
+   "url": "qa/facade/README.md"
+  },
+  "ntuSign": {
+   "date": "2026-12-27",
+   "grade": "模拟",
+   "item": "站牌杆顶、文字和候车视距复核",
+   "url": "qa/sign-pilot/README.md"
+  },
+  "wheelPilot": {
+   "date": "2026-12-27",
+   "grade": "模拟",
+   "item": "A22 前轴轮盘建模与转向扫掠",
+   "url": "qa/wheel-pilot/README.md"
   }
  }
 }

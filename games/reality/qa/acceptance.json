@@ -1,6 +1,6 @@
 {
  "snapshot": "2026-12-27",
- "build": "2.9.0",
+ "build": "2.9.1",
  "replayBuild": "2.7.0",
  "sources": {
   "baseline": {
@@ -678,8 +678,26 @@
   "desktopDec": {
    "date": "2026-12-27",
    "grade": "已核",
-   "item": "新加坡沥青同机位与 RTX 5070 实机帧率对照",
+   "item": "新加坡沥青、建筑和车辆合并复测及 RTX 5070 逐帧对照",
    "url": "qa/materials/README.md"
+  },
+  "ntuFacade": {
+   "date": "2026-12-27",
+   "grade": "模拟",
+   "item": "南大 27111 站对侧楼体与街面复核",
+   "url": "qa/facade/README.md"
+  },
+  "ntuSign": {
+   "date": "2026-12-27",
+   "grade": "模拟",
+   "item": "站牌杆顶、文字和候车视距复核",
+   "url": "qa/sign-pilot/README.md"
+  },
+  "wheelPilot": {
+   "date": "2026-12-27",
+   "grade": "模拟",
+   "item": "A22 前轴轮盘建模与转向扫掠",
+   "url": "qa/wheel-pilot/README.md"
   }
  },
  "items": {
@@ -984,6 +1002,12 @@
    "node check-road-exits.mjs && node check-bedok-exit.mjs",
    "forkDec"
   ],
+  "057": [
+   "待核",
+   "核实南大 40429 号教学楼两段沿街面、18 角点、屋顶三角面、地面内外碰撞与 27111 站台净空。其余街区转角和门点仍待复核。",
+   "node check-ntu-facade.mjs",
+   "ntuFacade"
+  ],
   "058": [
    "通过",
    "原始 86,194 个估高轮廓全部按道路可见度排序。修正大型商场裙楼与塔楼、37 栋组屋及港湾地下站，750 个估高轮廓取得完整分部数据。地面 124,292 栋中独立实测确认 0 栋，标注高度 2,903 栋，层数换算 35,941 栋，混合来源 42 栋，仍估高 85,406 栋，含 84 栋只补局部。分部覆盖、组屋楼层、原始编号及采样机位均可追溯。",
@@ -1006,11 +1030,24 @@
    "node check-sg-fronts.mjs",
    "frontDec"
   ],
+  "063": [
+   "待核",
+   "同款双面线路牌 38 处、76 面。修正支杆遮住下方站名，抽看 27111 和 22521 站进站与候车视角。其余造型及全网站台的净空和设施仍待验。",
+   "node check-sg-signposts.mjs && node check-campus.mjs --biology && node check-pioneer.mjs",
+   "ntuSign"
+  ],
+  "067": [
+   "待核",
+   "南大 27111 对侧玻璃与夜窗沿用相同窗格。仅该教学楼两段立面完成日夜对照，其他类别及街区尚未逐项核对。",
+   "node check-ntu-facade.mjs",
+   "ntuFacade"
+  ],
   "069": [
    "已修待验",
-   "12 款车共 63 条照片或相册来源。32 项可比尺寸的最大偏差为 1.806%。A22、B9TL、双门 A95、K230UB 的车高和部分驾驶位近照、拍摄时间待核。",
-   "node qa/vehicles-measure.mjs && node check-sg-coaches.mjs && node check-sg-doors.mjs",
-   "vFront"
+   "12 款车共 63 条照片或相册来源。32 项可比尺寸的最大偏差为 1.806%。A22 前轮更新轮盘与孔位，保留转动轴、原胎和包络。A22、B9TL、双门 A95、K230UB 的车高和部分驾驶位近照、拍摄时间待核。",
+   "node qa/vehicles-measure.mjs && node check-sg-coaches.mjs && node check-sg-doors.mjs && node check-a22-wheel.mjs",
+   "vFront",
+   "wheelPilot"
   ],
   "070": [
    "通过",
@@ -1309,8 +1346,8 @@
   ],
   "124": [
    "通过",
-   "RTX 5070、Chrome 159，1080p 标准画质，三轮对照。市中心行驶、双层车后视镜、南大、地下站场中位均为 144.9 FPS，最慢 1% 三轮中值依次为 136.3、69.5、135.1、127.1 FPS。限此桌面配置。保留完整逐帧记录与原版长帧。",
-   "node qa/materials/profile-audit.mjs",
+   "2.9.1 在 RTX 5070、Chrome 159、1080p 标准画质下复测。市区静止、97 路、双层车后视镜、南大、地下站场中位均为 144.9 FPS，最慢 1% 三轮中值依次为 128.6、139.2、65.6、140.4、129.4 FPS。保留两次完整对照和初稿未过的三项降幅记录。",
+   "node qa/materials/profile-audit.mjs detail",
    "desktopDec"
   ],
   "125": [
