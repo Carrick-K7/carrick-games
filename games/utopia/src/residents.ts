@@ -1,10 +1,14 @@
 import { cafeArm, type CafeHands } from './cafeArt.ts'
+import { head } from './portrait.ts'
+import { outerwear } from './wardrobe.ts'
+import { handShape, inPajamas, pack, padded, pajamaColor, pajamas, wristCheck, wristwatch } from './personal.ts'
 import { hobbyHands } from './socialArt.ts'
 import { hoe } from './islanders.ts'
 // Residents are small articulated figures. All shapes here are shared across the city.
 // +X is forward, Y up. Walk phase comes from distance travelled, not wall-clock time.
 import * as T from 'three'
-import { Kit, custom, cream, ink, iron } from './kit.ts'
+import { Kit, custom, cream } from './kit.ts'
+import { grip, umbrella } from './parasol.ts'
 import { sin, cos, pi, rand, lerp, smooth } from './math.ts'
 import type { Person } from './simulation.ts'
 import { asleep, cushionTop, headRatio, homeToy, schoolBag, stature } from './childhood.ts'
@@ -29,24 +33,6 @@ const coat = custom(
       [0, 0.5],
     ].map(([x, y]) => new T.Vector2(x, y)),
     14,
-  ),
-)
-const face = custom(new T.SphereGeometry(0.5, 22, 15))
-const frames = custom(new T.TorusGeometry(0.5, 0.038, 5, 22))
-const cap = custom(new T.SphereGeometry(0.5, 16, 7, 0, pi * 2, 0, pi * 0.58))
-// Shallow curved underside to make the canopy visible from a pedestrian's eye height.
-const shade = custom(
-  new T.LatheGeometry(
-    [
-      [0.482, -0.124],
-      [0.44, 0.109],
-      [0.31, 0.297],
-      [0.158, 0.409],
-      [0, 0.441],
-    ]
-      .reverse()
-      .map(([x, y]) => new T.Vector2(x, y)),
-    16,
   ),
 )
 const scale = new T.Vector3(),
@@ -77,69 +63,6 @@ function outfit(p: Person) {
     shoes: r() < 0.46 ? charcoal : choose(accents),
   }
 }
-function head(k: Kit, p: Person, look: ReturnType<typeof outfit>, y: number, time: number) {
-  const { skin, hair } = look
-  const school = p.age >= 6 && p.age < 12 && !p.visit
-  const style = school ? 3 : p.age < 6 ? 2 : look.style
-  const accent = school ? 0xffcd4d : look.accent
-  const resting = asleep(p.visit) && (p.visit?.motion?.lie ?? 1) > 0.8
-  const glasses = p.age >= 6 && look.glasses && !resting
-  const blink = resting || (time + p.id * 0.421) % (3.4 + (p.id % 6) * 0.34) < 0.113
-  k.add(face, 0.024, y, 0, 0.338, 0.362, 0.37, skin, 12)
-  // Sculpt the hairline independently of the face to keep the eyebrows clear.
-  k.add(cap, -0.006, y + 0.047, 0, 0.391, 0.346, 0.414, hair, 0, 0, 0, 0.075)
-  k.ball(-0.087, y + 0.011, 0, 0.237, 0.297, 0.377, hair)
-  if (style === 1 || style === 4 || style === 6) {
-    const high = style === 4
-    k.ball(-0.15, y + (high ? 0.183 : 0.045), 0, 0.163, 0.171, 0.171, hair)
-    k.ball(-0.129, y + (high ? 0.151 : 0.055), 0, 0.161, 0.126, 0.16, accent)
-    if (!high) k.add('orb', -0.192, y - 0.074, 0, 0.127, 0.279, 0.144, hair, 0, 0, 0, -0.24)
-  }
-  if (style === 3 && !asleep(p.visit)) {
-    k.add(cap, -0.008, y + 0.102, 0, 0.409, 0.281, 0.441, accent)
-    k.ball(0.145, y + 0.088, 0, 0.289, 0.039, 0.361, accent)
-    k.ball(0, y + 0.241, 0, 0.046, 0.035, 0.046, accent)
-    k.ball(0.175, y + 0.156, 0, 0.018, 0.058, 0.042, shell)
-  } else if (style === 2 || style === 6) {
-    for (let i = -2; i <= 2; i++)
-      k.ball(0.13 - 0.013 * i * i, y + 0.106 + (i % 2) * 0.01, i * 0.062, 0.121, 0.109, 0.11, hair)
-  } else {
-    k.add('orb', 0.123, y + 0.122, -0.055, 0.128, 0.098, 0.237, hair, 0, 0.32, 0.24)
-    k.add('orb', 0.12, y + 0.119, 0.099, 0.122, 0.085, 0.137, hair, 0, -0.45, -0.31)
-  }
-  for (const side of [-1, 1]) {
-    const z = side * 0.069
-    k.ball(0.009, y - 0.023, side * 0.18, 0.066, 0.078, 0.044, skin, 12)
-    k.add(
-      'orb',
-      0.045,
-      y + 0.049,
-      side * 0.171,
-      0.128,
-      style === 5 ? 0.241 : 0.135,
-      0.055,
-      hair,
-      0,
-      0,
-      0,
-      -0.19,
-    )
-    if (style === 5) k.ball(-0.065, y - 0.048, side * 0.15, 0.231, 0.26, 0.107, hair)
-    // Eyes, light catch, eyebrow and cheek.
-    k.ball(0.179, y - 0.008, z, 0.021, blink ? 0.005 : 0.043, 0.027, pupil)
-    if (!blink) k.ball(0.189, y + 0.001, z - 0.004, 0.006, 0.011, 0.009, cream, 11)
-    k.add('orb', 0.176, y + 0.033, z, 0.013, 0.009, 0.042, hair, 0, 0, -side * 0.105)
-    k.add('orb', 0.156, y - 0.044, 0.101 * side, 0.011, 0.02, 0.043, 0xe68774, 12, side > 0 ? -0.59 : 0.59)
-    if (glasses) {
-      k.add(frames, 0.197, y - 0.008, z, 0.111, 0.104, 0.108, 0x493c38, 0, pi / 2)
-      k.rod(0.193, y - 0.004, side * 0.123, 0.035, y + 0.005, side * 0.183, 0.009, 0x493c38)
-    }
-  }
-  if (glasses) k.rod(0.197, y - 0.007, -0.017, 0.197, y - 0.007, 0.017, 0.009, 0x493c38)
-  // Small upturned mouth and nose.
-  k.ball(0.191, y - 0.037, 0, 0.021, 0.026, 0.027, skin, 12)
-  for (const s of [-1, 1]) k.rod(0.182, y - 0.066, 0, 0.182, y - 0.059, 0.02 * s, 0.007, 0x933f38)
-}
 // The closed front door transfers a resident to the indoor scene at the
 // doorstep. Fold on the path to this unit, then reverse on the way out.
 // Derive the pose from the rendered position, including crowd displacement.
@@ -149,29 +72,6 @@ function doorGap(p: Person) {
   const u = unit(l, p.id)
   const q = localPoint({ x: p.x + p.ox, z: p.z + p.oz }, l, lotAngle(l))
   return q.z < u.front ? Infinity : Math.max(q.z - u.front, Math.abs(q.x - u.entry) + 0.7)
-}
-function umbrella(k: Kit, x: number, y: number, z: number, c: number, close: boolean, fold: number, lower: number) {
-  // Keep the ribs the same length as they swing down against the shaft.
-  // Telescope the pole only once the fabric is clear of the head.
-  const span = 1 - 0.914 * fold, radius = 0.514 * span
-  const drop = fold ? Math.sqrt(0.184 ** 2 + 0.514 ** 2 - radius ** 2) : 0.184
-  const pole = 0.898 - 0.29 * lower
-  k.cyl(x, y + (pole - 0.07) / 2, z, 0.017, pole + 0.07, ink)
-  if (!close) {
-    k.add('cone', x, y + pole + 0.096 - drop / 2, z, 1.11 * span, 0.146 + drop, 1.11 * span, c)
-    return
-  }
-  const height = 0.586 + (drop - 0.184) / 0.624, center = y + pole + 0.181 - height / 2
-  k.add(cap, x, center, z, 1.067 * span, height, 1.067 * span, c)
-  k.add(shade, x, center, z, 1.067 * span, height, 1.067 * span, c)
-  k.cyl(x, y + pole + 0.185, z, 0.035, 0.084, ink)
-  for (let j = 0; j < 8; j++) {
-    const a = (j * pi) / 4
-    const tx = x + radius * cos(a), ty = y + pole - drop, tz = z + radius * sin(a)
-    k.rod(x, y + pole, z, tx, ty, tz, 0.012, iron)
-    k.ball(tx, ty, tz, 0.033, 0.035, 0.033, cream)
-  }
-  k.rod(x, y - 0.061, z, x - 0.058, y - 0.061, z, 0.025, ink)
 }
 // One shoe carries the weight while the other passes over a riser. The same
 // contact curve runs backwards on descent, including the half-strides at both ends.
@@ -194,7 +94,7 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     look = outfit(p)
     looks.set(p.id, look)
   }
-  const { skin, hair, accent, pants, jacket, bag, shoes } = look
+  const { skin, hair, accent, bag, shoes } = look
   const young = p.age < 18, school = p.age >= 6 && p.age < 12
   const growth = stature(p.age), height = look.height * growth
   const v = p.visit, motion = v?.motion
@@ -206,7 +106,10 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
   const lap = table && p.age < 6
   const reach = table && !lap ? motion ? smooth((motion.time - 0.88) / 0.34) : 1 : 0
   const ready = seated && bend > 0.92 && (!table || !motion || motion.turn > 0.97)
-  const cloth = p.clothes,
+  const night = inPajamas(v)
+  const cloth = night ? pajamaColor(p.id) : p.clothes,
+    pants = night ? cloth : look.pants,
+    jacket = night ? -1 : look.jacket,
     near = distance2 < 17 * 17,
     wet = rain && p.id % 5 !== 0,
     gap = wet ? doorGap(p) : Infinity,
@@ -247,9 +150,8 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     k.box(0.111 * tuck, lerp(0.194, 0.39, tuck), 0,
       lerp(0.148 + Math.abs(sw) * 0.121, 0.336, tuck), lerp(0.383, 0.11, tuck), 0.222, pants)
     if (wet) {
-      const out = extend - lower
-      umbrella(k, 0.15 + 0.08 * out - 0.046 * lower, 0.501 + 0.125 * out - 0.197 * lower,
-        0.16 + 0.191 * out + 0.115 * lower, cloth, false, fold, lower)
+      const h = grip(ratio, forward, extend, lower)
+      umbrella(k, h.x, h.y, h.z, cloth, false, fold, lower, forward)
     }
     return
   }
@@ -285,14 +187,24 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     k.grade(-0.32 + 0.025 * breath)
     k.base.multiply(translate.makeTranslation(0, -y, 0))
   }
-  if (near) head(k, p, look, y, time)
+  const watch = near && !v && !wet && !young && p.id % 3 === 2
+  const check = watch && !moving && p.action === '等候过街'
+    ? wristCheck(time, p.id) : 0
+  if (check) {
+    frame.copy(k.base)
+    k.base.multiply(translate.makeTranslation(0, y, 0))
+    k.grade(-.26 * check)
+    k.base.multiply(translate.makeRotationY(.21 * check))
+    k.base.multiply(translate.makeTranslation(0, -y, 0))
+  }
+  if (near) head(k, p, look, y, time, night)
   else {
     k.ball(0.022, y, 0, 0.338, 0.362, 0.37, skin, 12)
     k.ball(-0.016, y + 0.103, 0, 0.405, 0.215, 0.405, hair)
     k.ball(-0.106, y + 0.017, 0, 0.223, 0.292, 0.377, hair)
-    if ((look.style === 3 && !asleepNow) || (school && !p.visit))
+    if ((look.style === 3 && !night && (young || p.farm === undefined || !!v)) || (school && !p.visit))
       k.ball(0.074, y + 0.124, 0, 0.431, 0.148, 0.428, school ? 0xffcd4d : accent)
-    if ([1, 4, 6].includes(look.style)) k.ball(-0.143, y + 0.15, 0, 0.192, 0.174, 0.166, hair)
+    if (!night && [1, 4, 6].includes(look.style)) k.ball(-0.143, y + 0.15, 0, 0.192, 0.174, 0.166, hair)
     for (const s of [-1, 1]) k.ball(0.179, y - 0.009, 0.069 * s, 0.021, 0.043, 0.031, pupil)
   }
   if (reading) {
@@ -300,8 +212,10 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     homeToy(k, p.age, '在家阅读', time, bookY)
     k.base.copy(frame)
   }
-  if (young || lie) k.base.copy(frame)
-  if (young) {
+  if (young || lie || check) k.base.copy(frame)
+  if (night) {
+    if (near) pajamas(k, bob, cloth, young)
+  } else if (young) {
     if (p.age < 6) {
       k.add('round', 0.094, 0.482 + bob, 0, 0.082, 0.223, 0.246, 0x448a96)
       for (const s of [-1, 1]) {
@@ -312,9 +226,13 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
       k.add('round', 0.109, 0.536 + bob, 0, 0.032, 0.274, 0.087, shell)
       k.cyl(0, 0.658 + bob, 0, 0.198, 0.05, school ? 0xdf5b46 : charcoal)
       k.box(0.12, 0.562 + bob, 0.062, 0.022, 0.043, 0.049, school ? shell : accent)
-      if (near) k.box(0.135, 0.575 + bob, 0.062, 0.012, 0.009, 0.045, school ? 0x367196 : shell)
+      if (near) {
+        k.box(.135, .575 + bob, .062, .012, .009, .045, school ? 0x367196 : shell)
+        k.add('pole', .127, .59 + bob, 0, .023, .016, .023, accent, 0, 0, 0, pi / 2)
+        k.add('pole', 0, .387 + bob, 0, .246, .014, .323, shell)
+      }
     }
-    if (!p.visit && p.age >= 6) schoolBag(k, school, near, accent, bob)
+    if (!p.visit && p.age >= 6) schoolBag(k, school, near, accent, bob - .078, padded)
     if (ready && v) {
       // Set books and toys on the table. Smaller children watch the toy
       // from the stool, keeping their hands in their lap below the tabletop.
@@ -323,44 +241,14 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
       homeToy(k, p.age, v.phase, time, bob + lift)
       if (lap) k.base.copy(frame)
     }
-  } else if (near) {
-    k.cyl(0.009, 0.682 + bob, 0, 0.158, 0.045, jacket === 0 ? accent : shell)
-    if (jacket === 0) {
-      k.add('disc', 0.012, 0.642 + bob, 0, 0.253, 0.063, 0.336, accent)
-      k.ball(0.102, 0.631 + bob, 0.066, 0.086, 0.071, 0.087, accent)
-      k.add('round', 0.116, 0.562 + bob, 0.067, 0.041, 0.169, 0.069, accent, 0, 0, -0.19, 0.12)
-      k.add('round', 0.128, 0.584 + bob, 0.015, 0.035, 0.116, 0.056, accent, 0, 0, 0.3, 0.08)
-      for (const h of [0.504, 0.521]) k.box(0.146, h + bob, 0.078, 0.006, 0.009, 0.068, shell)
-    } else if (jacket === 1 || jacket === 4) {
-      k.add('round', 0.107, 0.525 + bob, 0, 0.021, 0.246, 0.079, shell)
-      for (const s of [-1, 1])
-        k.add('round', 0.108, 0.622 + bob, 0.059 * s, 0.029, 0.127, 0.035, cloth, 0, 0, s * 0.43)
-      for (let i = 0; i < 3; i++) k.ball(0.123, 0.456 + i * 0.065 + bob, 0, 0.013, 0.014, 0.014, ink)
-    } else if (jacket === 2) {
-      k.add('round', 0.114, 0.572 + bob, -0.055, 0.017, 0.069, 0.069, accent)
-      k.add('round', 0.122, 0.597 + bob, -0.055, 0.011, 0.012, 0.067, shell)
-    } else {
-      const stripe = [0xfff3e4, 0xefe7e6, 0xf7e7d4].includes(cloth) ? 0x56929b : shell
-      for (const h of [0.435, 0.5, 0.565]) {
-        const fit = 1 - (h - 0.435) * 0.31
-        k.add('disc', 0, h + bob, 0, 0.245 * fit, 0.022, 0.323 * fit, stripe)
-      }
-    }
-    k.add('c', 0, 0.368 + bob, 0, 0.222, 0.041, 0.291, jacket === 2 ? accent : cloth)
-  }
+  } else if (near) outerwear(k, p, jacket, cloth, accent, bob)
   if (!young && p.visit?.employee) {
     k.add('round', 0.116, 0.508, 0.001, 0.042, 0.318, 0.265, p.visit.l.kind === 'clinic' ? cream : 0x20756d)
     k.box(0.148, 0.572, 0.059, 0.018, 0.04, 0.078, 0xffd898)
   }
   if (!young && !p.visit && (bag === 0 || bag === 1)) {
-    k.add('round', -0.146, 0.517 + bob, 0, 0.145, 0.278, 0.241, accent)
-    if (near) {
-      k.add('round', -0.221, 0.475 + bob, 0, 0.037, 0.117, 0.19, jacket === 4 ? charcoal : accent)
-      k.box(-0.244, 0.509 + bob, 0, 0.009, 0.01, 0.154, cream)
-      k.box(-0.243, 0.575 + bob, 0, 0.008, 0.037, 0.062, shell)
-      for (const s of [-1, 1])
-        k.add('orb', 0.067, 0.586 + bob, s * 0.118, 0.058, 0.202, 0.037, accent, 0, 0, 0, -0.35)
-    }
+    if (near) pack(k, bag, accent, bob, sw)
+    else k.add('round', -0.146, 0.517 + bob, 0, 0.145, 0.278, 0.241, accent)
   }
   const worn = v && dwelling(v.l) ? (p.age < 2 ? 0 : shoesOn(v)) : 2
   // Ease the final strides into the shoe change. At each half-step the
@@ -413,8 +301,15 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     let elbowY = lerp(0.494, young ? 0.333 + 0.245 / height : 0.603, reach) + bob
     let elbow = seated ? lerp(-0.017, table ? 0.064 : 0.076, bend)
       : working ? 0.076 : hold ? 0.037 : -0.066 * swing - 0.017
-    let hand = hold ? 0.166 : -swing * 0.131 + 0.025
-    let handY = (hold ? 0.569 : 0.389 + 0.036 * sw * sw) + bob
+    let hand = -swing * 0.131 + 0.025
+    let handY = 0.389 + 0.036 * sw * sw + bob
+    if (check && s < 0) {
+      elbow = lerp(elbow, .113, check)
+      elbowY = lerp(elbowY, .48 + bob, check)
+      hand = lerp(hand, .234, check)
+      handY = lerp(handY, .587 + bob, check)
+      armZ = lerp(armZ, -.07, check)
+    }
     if (motion?.brace && v?.furniture && s * (v.furniture.x - v.furniture.standX) < 0) {
       // Brace on the foot end with the free hand while swinging across.
       const brace = motion.brace * growth * growth
@@ -423,16 +318,14 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
       elbow -= 0.106 * brace
       elbowY -= 0.074 * brace
     }
-    if (hold && forward) {
-      // Move the hand out to clear the brim, then bring the folded umbrella
-      // alongside the leg. The elbow follows halfway from the shoulder.
-      const out = extend - lower
-      hand += 0.089 * (forward - lower) - 0.062 * lower
-      handY += (young ? 0.095 : 0.012) * out - 0.265 * lower
-      armZ += 0.191 * out + 0.094 * lower
-      elbow = lerp(elbow, hand * 0.48, extend)
-      elbowY = lerp(elbowY, (handY + 0.601 + bob) / 2 - 0.019, extend)
-      elbowZ = lerp(elbowZ, (armZ + 0.149) / 2, extend)
+    if (hold) {
+      const h = grip(ratio, forward, extend, lower)
+      hand = h.x
+      handY = h.y + bob
+      armZ = h.z
+      elbow = lerp(elbow, hand * 0.48, forward)
+      elbowY = lerp(elbowY, (handY + 0.601 + bob) / 2 - 0.019, forward)
+      elbowZ = (armZ + 0.149) / 2
     }
     if (reading) {
       hand = 0.245
@@ -452,13 +345,16 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     k.rod(0, 0.601 + bob, shoulder - s * .002, elbow, elbowY, elbowZ, 0.107, cloth)
     k.ball(elbow, elbowY, elbowZ, 0.107, 0.108, 0.107, cloth)
     k.rod(elbow, elbowY, elbowZ, hand, handY, armZ, 0.093, jacket === 2 ? skin : cloth)
-    k.ball(hand, handY, armZ, 0.092, 0.101, 0.091, skin, 12)
+    if (near) {
+      handShape(k, hand, handY, armZ, s, skin, hold || !!reading, hold ? 1 : Math.max(s < 0 ? check : 0, reach))
+      if (watch && s < 0) wristwatch(k, hand, handY, armZ, elbow, elbowY, elbowZ, check)
+    } else k.ball(hand, handY, armZ, 0.092, 0.101, 0.091, skin, 12)
     if (reading) {
       // The palm supports the cover while one thumb follows the text.
       const slide = s > 0 ? 0.012 * sin(time * 2.1 + p.id) : 0
       k.ball(hand + slide, bookY + 0.51, s * 0.17, 0.051, 0.033, 0.042, skin, 12)
     }
-    if (near && jacket !== 2)
+    if (near && jacket !== 2 && !(watch && s < 0))
       k.rod(
         elbow * 0.51 + hand * 0.49,
         elbowY * 0.51 + handY * 0.49,
@@ -469,6 +365,6 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
         0.096,
         shell,
       )
-    if (hold) umbrella(k, hand, handY, armZ, cloth, near, fold, lower)
+    if (hold) umbrella(k, hand, handY, armZ, cloth, near, fold, lower, forward)
   }
 }
