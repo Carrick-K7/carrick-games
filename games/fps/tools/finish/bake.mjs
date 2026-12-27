@@ -1,11 +1,14 @@
 // Pack Material Maker's linear ORM green channel. One nibble per sample,
 // packed in the same order used by Three's unflipped DataTexture.
 import {readFileSync,writeFileSync} from 'node:fs'
+import {basename} from 'node:path'
 import assert from 'node:assert/strict'
 import {createCanvas,loadImage} from '@napi-rs/canvas'
 
 const [file,action]=process.argv.slice(2)
-assert(file&&[undefined,'--check'].includes(action),'node tools/finish/bake.mjs <oxide_orm.png> [--check]')
+assert(file&&[undefined,'--check'].includes(action),'node tools/finish/bake.mjs <name_orm.png> [--check]')
+const name=basename(file,'_orm.png')
+assert(['oxide','blue','satin','grain','mould'].includes(name),'Unknown surface')
 const image=await loadImage(file)
 assert.equal(image.width,512)
 assert.equal(image.height,512)
@@ -23,9 +26,9 @@ for(let j=0;j<32;j++)for(let i=0;i<32;i++){
 assert(bins.size>=11,'Expected a varying roughness field in the green channel')
 const path=new URL('../../dist/models.js',import.meta.url)
 const input=readFileSync(path,'utf8')
-const marker=/const oxideTile='[^']*'/
+const marker=new RegExp("const "+name+"Tile='[^']*'")
 assert.match(input,marker)
-const output=input.replace(marker,"const oxideTile='"+tile.toString('base64')+"'")
-if(action)assert.equal(output===input,true,'Stale oxide tile')
+const output=input.replace(marker,"const "+name+"Tile='"+tile.toString('base64')+"'")
+if(action)assert.equal(output===input,true,'Stale '+name+' tile')
 else if(input!==output)writeFileSync(path,output)
-console.log('Oxide tile',tile.length,'bytes,',bins.size,'levels')
+console.log(name+' tile',tile.length,'bytes,',bins.size,'levels')
