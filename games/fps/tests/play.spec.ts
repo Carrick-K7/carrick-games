@@ -170,6 +170,80 @@ test('a delayed lobby on a nominal 10 Mbps link enters with the four field packs
   }
 });
 
+test('3G combat sounds play before the full bank and the selected portrait arrive', async ({ page }) => {
+  test.setTimeout(110000);
+  const files: string[] = [], errors: string[] = [], stalled: Route[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('request', request => {
+    const file = new URL(request.url()).pathname.split('/art/')[1];
+    if (file) files.push(file);
+  });
+  await page.route(/\/art\/(field-bank\.mp3|portrait0\.bin)\?v=/, route => { stalled.push(route); });
+  await page.setViewportSize({ width: 720, height: 405 });
+  await page.addInitScript(() => {
+    localStorage.setItem('breakwater-settings-v1', JSON.stringify({
+      format: 0, quality: 2, kit: 0, mute: false, volume: 60,
+    }));
+    Object.defineProperty(navigator, 'connection', {
+      value: { downlink: 1.45, effectiveType: '3g', saveData: false },
+    });
+  });
+  type Early = { step: boolean; fire: boolean; duration?: number; audible?: number; full: boolean };
+  const read = () => page.evaluate(() => (window as typeof window & { early: Early }).early);
+  try {
+    await page.goto('/fps/');
+    await page.evaluate(async () => {
+      const src = document.querySelector<HTMLScriptElement>('script[src*="app.js"]')!.src;
+      const { AudioEngine } = await import(src.replace('app.js?', 'sound.js?'));
+      const { fieldCues } = await import(src.replace('app.js?', 'field-cues.js?'));
+      const voice = AudioEngine.prototype.voice;
+      const state: Early = { step: false, fire: false, full: false };
+      Object.assign(window, { early: state });
+      AudioEngine.prototype.voice = function (key: string, ...args: unknown[]) {
+        const node = voice.call(this, key, ...args);
+        if (!node) return;
+        const bank: AudioBuffer = node.src.buffer;
+        if (!this.partial) state.full = true;
+        else {
+          if (!state.duration) {
+            state.duration = bank.duration;
+            const data = bank.getChannelData(0), rate = bank.sampleRate;
+            state.audible = Object.keys(fieldCues).filter(name => {
+              const [[at, length]] = fieldCues[name];
+              return data.subarray(at * rate, (at + length) * rate).some(v => Math.abs(v) > .001);
+            }).length;
+          }
+          if (key === 'fire0' && node.bus === 'self') state.fire = true;
+          if (key.startsWith('footstep-') && node.bus === 'props') state.step = true;
+        }
+        return node;
+      };
+    });
+    await page.locator('[data-do=play]').click();
+    await expect(page.locator('#loading')).toBeHidden({ timeout: 60000 });
+    await expect.poll(() => stalled.length).toBe(2);
+    await page.keyboard.down('w');
+    await expect.poll(async () => (await read()).step, { timeout: 15000 }).toBeTruthy();
+    await page.keyboard.up('w');
+    await page.mouse.click(360, 203);
+    await expect.poll(async () => (await read()).fire).toBeTruthy();
+    expect(await read()).toMatchObject({ audible: 99, full: false });
+    expect((await read()).duration).toBeCloseTo(48.232, 2);
+    expect(files).toContain('field-mips.bin');
+    expect(files.filter(f => f === 'field-fx.mp3')).toHaveLength(1);
+    expect(files.filter(f => /^(ak47-|field-surfaces|harbor)/.test(f))).toEqual([]);
+    await Promise.all(stalled.splice(0).map(route => route.continue()));
+    await page.keyboard.down('w');
+    await expect.poll(async () => (await read()).full, { timeout: 15000 }).toBeTruthy();
+    await page.keyboard.up('w');
+    await page.keyboard.press('Escape');
+    expect(files.filter(f => f === 'field-bank.mp3')).toHaveLength(1);
+    expect(errors).toEqual([]);
+  } finally {
+    await Promise.all(stalled.map(route => route.abort()));
+  }
+});
+
 test('a delayed field portrait replaces the selected gun in place during play', async ({ page }) => {
   test.setTimeout(120000);
   await page.setViewportSize({ width: 720, height: 405 });

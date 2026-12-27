@@ -1,23 +1,23 @@
-import {outcome} from './outcome.js?v=2.22.0'
-import {readMods,customize} from './attachments.js?v=2.22.0'
-import {ratingNames,weaponRatings} from './ratings.js?v=2.22.0'
-import {workbench,bindBench} from './workbench.js?v=2.22.0'
-import {modeTiles,serviceRecord} from './deck.js?v=2.22.0'
-import {transfers} from './profile.js?v=2.22.0'
-import {formats,sideName} from './matches.js?v=2.22.0'
-import {tricks} from './tricks.js?v=2.22.0'
-import {Redeploy} from './redeploy.js?v=2.22.0'
-import {Confirmation,confirmationDuration} from './confirmation.js?v=2.22.0'
-import {coast,breakthrough} from './harbour.js?v=2.22.0'
-import {icon,embers,silhouette} from './ui.js?v=2.22.0';
-import {Pace,FrameLoop} from './pace.js?v=2.22.0'
-import {Tape,action as drive} from './tape.js?v=2.22.0'
-import {prepare,compactStart,refineField} from './preparation.js?v=2.22.0'
-import {media} from './resources.js?v=2.22.0'
-import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.22.0'
-import {kits,kitSlot,zones,clamp,makePort,mobility} from './world.js?v=2.22.0';
-import {Interface,chart} from './hud.js?v=2.22.0';
-import {AudioEngine} from './sound.js?v=2.22.0';
+import {outcome} from './outcome.js?v=2.22.1'
+import {readMods,customize} from './attachments.js?v=2.22.1'
+import {ratingNames,weaponRatings} from './ratings.js?v=2.22.1'
+import {workbench,bindBench} from './workbench.js?v=2.22.1'
+import {modeTiles,serviceRecord} from './deck.js?v=2.22.1'
+import {transfers} from './profile.js?v=2.22.1'
+import {formats,sideName} from './matches.js?v=2.22.1'
+import {tricks} from './tricks.js?v=2.22.1'
+import {Redeploy} from './redeploy.js?v=2.22.1'
+import {Confirmation,confirmationDuration} from './confirmation.js?v=2.22.1'
+import {coast,breakthrough} from './harbour.js?v=2.22.1'
+import {icon,embers,silhouette} from './ui.js?v=2.22.1';
+import {Pace,FrameLoop} from './pace.js?v=2.22.1'
+import {Tape,action as drive} from './tape.js?v=2.22.1'
+import {prepare,compactStart,slowStart,refineField} from './preparation.js?v=2.22.1'
+import {media} from './resources.js?v=2.22.1'
+import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.22.1'
+import {kits,kitSlot,zones,clamp,makePort,mobility} from './world.js?v=2.22.1';
+import {Interface,chart} from './hud.js?v=2.22.1';
+import {AudioEngine} from './sound.js?v=2.22.1';
 
 const $=id=>document.getElementById(id),touch=matchMedia('(pointer:coarse)').matches;
 function restore(key,defaults){
@@ -34,7 +34,8 @@ if(!Number.isInteger(cfg.format)||!formats[cfg.format])cfg.format=0
 Object.assign(cfg,loadout(cfg))
 if(!Array.isArray(stats.byMode))stats.byMode=[{played:stats.played,wins:stats.wins,downs:stats.downs}]
 for(let i=0;i<formats.length;i++)stats.byMode[i]??={played:0,wins:0,downs:0}
-const compact=compactStart(performance.now(),navigator.connection)
+const startMs=performance.now(),link=navigator.connection
+const compact=compactStart(startMs,link),opening=compact&&slowStart(startMs,link)
 // Keep the small cover visible until the full image is decoded. On slow
 // connections let the first match finish loading before spending more data.
 let cover
@@ -46,7 +47,7 @@ function refineCover(){
  img.decode().then(()=>{$('keyart').style.backgroundImage='url("'+img.src+'")'})
   .catch(()=>{cover=null})
 }
-const hud=new Interface($('hud'),touch,$('matchBar'),$('replayState')),sfx=new AudioEngine(cfg,compact)
+const hud=new Interface($('hud'),touch,$('matchBar'),$('replayState')),sfx=new AudioEngine(cfg,compact,opening)
 $('loading').classList.toggle('compact',compact)
 $('formats').innerHTML=modeTiles(formats)
 const difficulties=['简单','标准','老兵'],teams=['进攻方','防守方'];
@@ -129,7 +130,7 @@ const loadStage=document.querySelector('#loading span')
 // parallel with the art, reusing native module and per-file caches on play.
 async function battlefield(report){
  const [render,simulation,art]=await Promise.all([
-  import('./render.js?v=2.22.0'),import('./sim.js?v=2.22.0'),prepare(compact?'field':'play',[],report),
+  import('./render.js?v=2.22.1'),import('./sim.js?v=2.22.1'),prepare(compact?'field':'play',[],report,{opening}),
   // Avoid a serial round trip through the renderer, then three.module, then core.
   import('./vendor/three.module.js'),import('./vendor/three.core.js')
  ])
@@ -140,7 +141,7 @@ function previewAssets(which,ids){
  // Only the battlefield needs WebGLRenderer and its shader library.
  return Promise.all([
   prepare(which,ids,undefined,{deferPortrait:true,compactPreview:compact||which==='catalog'}),
-  import('./showcase.js?v=2.22.0'),import('./vendor/three.core.js')
+  import('./showcase.js?v=2.22.1'),import('./vendor/three.core.js')
  ])
 }
 let coldPreview=true

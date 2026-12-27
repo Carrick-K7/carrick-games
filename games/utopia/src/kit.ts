@@ -22,6 +22,7 @@ export const shapes: Record<string, T.BufferGeometry> = {
   soft: new T.IcosahedronGeometry(0.5, 1),
   boulder: boulder(16),
   cobble: boulder(8),
+  outcrop: boulder(6),
   tuft: new T.IcosahedronGeometry(0.5, 2),
   ring: new T.TorusGeometry(0.5, 0.012, 9, 84),
   plane: new T.PlaneGeometry(1, 1),
@@ -84,6 +85,8 @@ export const distantCanopies = new Map<string, string>([
   ['boulder', 'cobble'],
 ])
 export const horizonCanopies = new Map<string, string>()
+export const mapCanopies = new Map<string, string>([['boulder', 'outcrop']])
+const mapDistance = 480
 export const fineFoliage = new Set<string>()
 export const forestGroups = new Set<string>()
 export function custom(g: T.BufferGeometry) {
@@ -106,6 +109,7 @@ type Bucket = {
   full?: T.BufferGeometry
   reduced?: T.BufferGeometry
   skyline?: T.BufferGeometry
+  overview?: T.BufferGeometry
   mesh?: T.InstancedMesh
   cap: number
   near: boolean
@@ -155,6 +159,7 @@ export class Kit {
   root = new T.Group()
   private lastEye = new T.Vector3(Infinity, Infinity, Infinity)
   private lastDetail = -1
+  private mapAltitude = Infinity
   private readonly views = new Map<number, T.Matrix4>()
   private readonly projection = new T.Matrix4()
   private readonly frustum = new T.Frustum()
@@ -281,6 +286,7 @@ export class Kit {
   }
   flush() {
     this.lastDetail = -1
+    this.mapAltitude = this.dynamic ? Infinity : 0
     this.views.clear()
     for (const b of this.buckets.values()) {
       const count = b.mat.length / 16
@@ -304,6 +310,7 @@ export class Kit {
           b.full?.dispose()
           b.reduced?.dispose()
           b.skyline?.dispose()
+          b.overview?.dispose()
           b.mesh.dispose()
           this.root.remove(b.mesh)
         }
@@ -322,17 +329,17 @@ export class Kit {
         g.setAttribute('tint', new T.InstancedBufferAttribute(new Float32Array(b.cap * 3), 3))
         g.setAttribute('fx', new T.InstancedBufferAttribute(new Float32Array(b.cap * 4), 4))
         b.full = g
-        const alt = distantCanopies.get(b.kind)
-        if (alt && !this.dynamic) {
-          b.reduced = copy(shapes[alt])
-          b.reduced.name = alt
-          for (const key of ['tint', 'fx']) b.reduced.setAttribute(key, g.getAttribute(key))
-        }
-        const skyline = horizonCanopies.get(b.kind)
-        if (skyline && !this.dynamic) {
-          b.skyline = copy(shapes[skyline])
-          b.skyline.name = skyline
-          for (const key of ['tint', 'fx']) b.skyline.setAttribute(key, g.getAttribute(key))
+        if (!this.dynamic) {
+          const variant = (name?: string) => {
+            if (!name) return
+            const geo = copy(shapes[name])
+            geo.name = name
+            for (const key of ['tint', 'fx']) geo.setAttribute(key, g.getAttribute(key))
+            return geo
+          }
+          b.reduced = variant(distantCanopies.get(b.kind))
+          b.skyline = variant(horizonCanopies.get(b.kind))
+          b.overview = variant(mapCanopies.get(b.kind))
         }
         b.mesh = new T.InstancedMesh(g, this.material, b.cap)
         if (this.dynamic) b.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -355,7 +362,13 @@ export class Kit {
         a.array.set(array)
         a.needsUpdate = true
       }
-      if (!this.dynamic) m.computeBoundingSphere()
+      if (!this.dynamic) {
+        m.computeBoundingSphere()
+        if (b.near || b.levels || b.reduced || b.overview) {
+          const s = m.boundingSphere!
+          this.mapAltitude = Math.max(this.mapAltitude, s.center.y + s.radius + mapDistance)
+        }
+      }
     }
   }
   // Static instances have world-space bounding spheres. Cache the exact
@@ -378,8 +391,12 @@ export class Kit {
     }
   }
   detail(eye: T.Vector3, dist: number) {
-    if (this.lastDetail === dist && eye.distanceToSquared(this.lastEye) < 0.49) return
-    this.lastDetail = dist
+    // Above every detail boundary the mirror and main view select the
+    // same geometry and instance counts. Frustum clipping remains per pass.
+    const overview = eye.y > this.mapAltitude && dist <= 150
+    const key = overview ? -2 : dist
+    if (this.lastDetail === key && (overview || eye.distanceToSquared(this.lastEye) < .49)) return
+    this.lastDetail = key
     this.lastEye.copy(eye)
     for (const b of this.buckets.values()) {
       const m = b.mesh,
@@ -392,14 +409,15 @@ export class Kit {
         if (!m.visible) continue
       }
       if (b.levels) {
-        m.count = b.levels[d > 480 ? 0 : d > 225 ? 1 : d > 109 ? 2 : 3]
+        m.count = b.levels[d > mapDistance ? 0 : d > 225 ? 1 : d > 109 ? 2 : 3]
         if (!m.count) {
           m.visible = false
           continue
         }
         m.visible = true
       }
-      if (b.reduced && b.full)
+      if (b.overview && d > mapDistance) m.geometry = b.overview
+      else if (b.reduced && b.full)
         m.geometry =
           b.skyline && (d > 178 || !dist) ? b.skyline : d > Math.max(49, dist * 0.49) ? b.reduced : b.full
     }

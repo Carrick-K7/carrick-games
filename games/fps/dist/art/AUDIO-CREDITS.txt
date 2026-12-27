@@ -1,4 +1,4 @@
-Carrick FPS  2.22.0
+Carrick FPS  2.22.1
 声场与录音
 
 QBZ-191 为游戏拟音。由本作 AK47 枪声与装填、PPSH-41 短促起音和 MP40 尾声重新调速、分层与混合。录音署名与来源沿用下文。
@@ -10,6 +10,7 @@ M4A1、AUG A1、MP5K、P90、QBU-191、QBU-88、QJY-201 使用同一音效库的
 intro.mp3 取自本作《雾港》《潮痕》《破浪》各自开头的四、四、五小节，用于快速起播及自动配乐。
 2.10.2 的 mist-cue、tide-cue、surge-cue 分别取自本作《雾港》《潮痕》《破浪》的开头，重新淡出。
 field-bank 从本作 harbor 音效库的每个事件中保留一条录音，重采样为单声道。沿用下文各录音和配乐的署名。
+field-fx 取自同一库的前 99 条战斗音效，截止 bladeImpact。16 kHz 单声道，仅用于慢网开局。保留原录音署名，未包含四条结算提示与配乐。
 
 莫辛纳甘、AK47、PPSH-41
 The Free Firearm Sound Library. CC0 1.0.

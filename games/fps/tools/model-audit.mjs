@@ -31,6 +31,11 @@ for(const id of galleryItems)for(const {bit} of sockets[id]){
 const boxes=makePort()
 const count=type=>boxes.filter(b=>b.type===type).length
 const field=Object.fromEntries(['kit','units','gear','surfaces'].map(k=>[k,bytes('field-'+k)]))
+const models=field.kit+field.units+field.gear
+function startup(surfaces,audio){
+ const effects=statSync(new URL('../dist/art/'+audio+'.mp3',import.meta.url)).size
+ return {models,surfaces,effects,bytes:models+surfaces+effects}
+}
 const report={
  guns,parts:Object.fromEntries(Object.entries(parts).map(([bit,keys])=>[bit,[...keys].sort()])),
  totals:{
@@ -41,6 +46,7 @@ const report={
   portraitBytes:guns.reduce((sum,g)=>sum+g.bytes,0)
  },
  field,
+ startup:{compact:startup(field.surfaces,'field-bank'),opening:startup(bytes('field-mips'),'field-fx')},
  triangles:Object.fromEntries(Object.keys(meshes).filter(k=>!k.startsWith('gear')&&!k.startsWith('addon_')).map(k=>[k,triangles(k)])),
  map:{halls:halls.length,
   stations:halls.map(h=>({room:h.sign,units:boxes.filter(b=>b.type==='crate'&&b.area===h.id).length})),
