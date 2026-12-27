@@ -1780,7 +1780,16 @@ export class VillaGame extends BaseGame {
         if(p.z<z||range>=best)continue;
         best=range;feeder={id:'pet-feeders',x,y:0,z,radius:1.18,name:'Check feeding stations',zh:'查看自动喂食器',anchor:{x,y:s.binBottom+s.binHeight,z}};
       }
-      if(feeder)return feeder;
+      if (feeder) {
+        // The dog feeder and the swing face opposite sides of the same
+        // path. A nearer hopper behind the player must not steal the seat.
+        if (fixture?.id === 'swing') {
+          const ahead = (q: { x: number; z: number }) =>
+            (p.x - q.x) * Math.sin(this.yaw) + (p.z - q.z) * Math.cos(this.yaw);
+          if (ahead(fixture) > .5 * Math.hypot(p.x - fixture.x, p.z - fixture.z) && ahead(feeder) <= 0) return fixture;
+        }
+        return feeder;
+      }
     }
     const pet = nearestVillaPet(this.state.pets, p, this.scene?.colliders ?? [], {yaw:this.yaw, pitch:this.pitch});
     if (pet && (!fixture || !pet.companion || pet.companion.phase==='free') && (!fixture || Math.hypot(pet.x - p.x, pet.z - p.z) < Math.hypot(fixture.x - p.x, fixture.z - p.z))) {

@@ -1,26 +1,26 @@
-import {coverTop} from './tanks.js?v=2.21.0'
-import {climb,ladderNear} from './climb.js?v=2.21.0'
-import {prepareArmor,damageArmor,launcher,armorHP,advanceRockets,launch,trackArmor,hull} from './armor.js?v=2.21.0'
-import {deploy} from './spawn.js?v=2.21.0'
-import {Inspection} from './inspection.js?v=2.21.0'
-import {rememberFall,updateFallen} from './fallen.js?v=2.21.0'
-import {readMods,validMask,customize,support,dispersion,aimRate} from './attachments.js?v=2.21.0'
-import {choose,equipped,loadout,orderFor,knifeTime,groupIndex} from './loadout.js?v=2.21.0'
-import {planFootsteps,createFootstepState,stepSurface,FOOTSTEP_HEARING_RADIUS} from './footsteps.js?v=2.21.0'
-import {firstContact} from './body.js?v=2.21.0'
-import {newPersonality,reactionDelay} from './bot-personality.js?v=2.21.0'
-import {spanAt,overhang} from './elevation.js?v=2.21.0'
-import {cast,advanceHands,advanceProp,dropArmed,loadPlan,extract} from './handling.js?v=2.21.0'
-import {height,resetPosture,posture,slideVelocity,slideTravel,lean} from './posture.js?v=2.21.0'
-import {planControl} from './control.js?v=2.21.0'
-import {interiorRoof,galleries} from './gallery.js?v=2.21.0'
-import {roofs,stairCeiling} from './roofs.js?v=2.21.0'
-import {deckAt} from './layout.js?v=2.21.0'
-import {advanceGait} from './motion.js?v=2.21.0';
-import {makePort,Navigation,clear,free,move,dist,trace,kits,mobility,clamp,cycleCues,impactSurface} from './world.js?v=2.21.0';
+import {coverTop} from './tanks.js?v=2.22.0'
+import {climb,ladderNear} from './climb.js?v=2.22.0'
+import {prepareArmor,damageArmor,launcher,armorHP,advanceRockets,launch,trackArmor,hull} from './armor.js?v=2.22.0'
+import {deploy} from './spawn.js?v=2.22.0'
+import {Inspection} from './inspection.js?v=2.22.0'
+import {rememberFall,updateFallen} from './fallen.js?v=2.22.0'
+import {readMods,validMask,customize,support,dispersion,aimRate} from './attachments.js?v=2.22.0'
+import {choose,equipped,loadout,orderFor,knifeTime,groupIndex} from './loadout.js?v=2.22.0'
+import {planFootsteps,createFootstepState,stepSurface,FOOTSTEP_HEARING_RADIUS} from './footsteps.js?v=2.22.0'
+import {firstContact} from './body.js?v=2.22.0'
+import {newPersonality,reactionDelay} from './bot-personality.js?v=2.22.0'
+import {spanAt,overhang} from './elevation.js?v=2.22.0'
+import {cast,advanceHands,advanceProp,dropArmed,loadPlan,extract} from './handling.js?v=2.22.0'
+import {height,resetPosture,posture,slideVelocity,slideTravel,lean} from './posture.js?v=2.22.0'
+import {planControl} from './control.js?v=2.22.0'
+import {interiorRoof,galleries} from './gallery.js?v=2.22.0'
+import {roofs,stairCeiling} from './roofs.js?v=2.22.0'
+import {deckAt} from './layout.js?v=2.22.0'
+import {advanceGait} from './motion.js?v=2.22.0';
+import {makePort,Navigation,clear,free,move,dist,trace,kits,mobility,clamp,cycleCues,impactSurface} from './world.js?v=2.22.0';
 const names='Kiro Atlas Specter Fox Crane Echo Drift Orion Reign Mako Wisp Ember Bolt Juno Dusk Vega Flint Zephyr Frost Cairo Ash Raven Tide Rune Blink Bear North Mars Strom Pike Ace'.split(' ');
 export const forward=(yaw,pitch=0)=>({x:Math.sin(yaw)*Math.cos(pitch),y:Math.sin(pitch),z:-Math.cos(yaw)*Math.cos(pitch)});
-import {beginMatch,checkMatch,scoreDown,nextSet,chooseLane,modeGoal,issueBomb,syncOperator} from './matches.js?v=2.21.0'
+import {beginMatch,checkMatch,scoreDown,nextSet,chooseLane,modeGoal,issueBomb,syncOperator} from './matches.js?v=2.22.0'
 export const redeployTime=5
 export const walkSpeed=5.65,sprintSpeed=8.9
 // A fixed roster keeps drop, shot and replay IDs stable across respawns.
@@ -45,7 +45,7 @@ export class Round{
   this.units=Array.from({length:this.rules.size*2},(_,i)=>({i,team:i<this.rules.size?this.team:1-this.team,name:i?names[i-1]:'Carrick',kills:0,deaths:0,assists:0,captures:0}));
   this.p=this.units[0];this.pending=loadout(config);this.grenades=[];this.fallen=[];this.drops=[];this.shots=0;this.hits=0;
   const [px,pz]=this.rules.bases?.[this.team]??(this.team?this.zone.north:this.zone.south)
-  this.vehicle={x:this.format?400:px-4,z:pz,y:0,hp:this.format?0:armorHP,yaw:this.team?Math.PI:0,v:0};
+  this.vehicle={x:this.format?400:px-4,z:pz,y:0,hp:this.format?0:armorHP,yaw:this.team?Math.PI:0,v:0,travel:0};
   prepareArmor(this)
   this.load=this.boxes.find(b=>b.type==='freight');this.fallAt=0;this.envTimer=3.3;this.phaseTime=0;
   // Stable behaviour per teammate across lives, independent of the equipment list.
@@ -412,7 +412,10 @@ export class Round{
   this.recoil*=Math.exp(-dt*12.6);
   if(a.ride){
    v.v+=(f*12-v.v)*dt*2.8;v.yaw+=r*dt*1.85;
-   move(this.boxes,v,Math.sin(v.yaw)*v.v*dt,-Math.cos(v.yaw)*v.v*dt,1.58);a.x=v.x;a.z=v.z;a.y=v.y=deckAt(v.x,v.z,v.y);
+   const x=v.x,z=v.z,s=Math.sin(v.yaw),c=Math.cos(v.yaw)
+   move(this.boxes,v,s*v.v*dt,-c*v.v*dt,1.58)
+   v.travel+=s*(v.x-x)-c*(v.z-z)
+   a.x=v.x;a.z=v.z;a.y=v.y=deckAt(v.x,v.z,v.y)
    a.moving=Math.abs(v.v)*.4;
   }else{
    const speed=(a.flat?1.26:sprint?sprintSpeed:duck?2.55:this.aim?3.18:walkSpeed)*mobility(this.gun)*(1-.26*Math.abs(a.lean));

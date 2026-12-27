@@ -1,17 +1,17 @@
 import * as T from './vendor/three.core.js';
-import {onFullSize} from './preparation.js?v=2.21.0'
+import {onFullSize} from './preparation.js?v=2.22.0'
 const primitives={
  cube:new T.BoxGeometry(),plane:new T.PlaneGeometry(),ball:new T.SphereGeometry(.5,10,7),smooth:new T.SphereGeometry(.5,16,10),
- cyl:new T.CylinderGeometry(.5,.5,1,12),round:new T.CylinderGeometry(.5,.5,1,24),silo:new T.CylinderGeometry(.5,.5,1,72),cone:new T.CylinderGeometry(.38,.5,1,10),rock:new T.DodecahedronGeometry(.5,0)
+ wheel:new T.TorusGeometry(.45,.05,6,20),cyl:new T.CylinderGeometry(.5,.5,1,12),round:new T.CylinderGeometry(.5,.5,1,24),silo:new T.CylinderGeometry(.5,.5,1,72),cone:new T.CylinderGeometry(.38,.5,1,10),rock:new T.DodecahedronGeometry(.5,0)
 };
 const m=new T.Matrix4(),n=new T.Matrix3(),p=new T.Vector3(),v=new T.Vector3(),sc=new T.Vector3(),e=new T.Euler(),quat=new T.Quaternion(),col=new T.Color(),axis=new T.Vector3(0,1,0);
 export const PI=Math.PI;
 export const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 export class Pack{
- constructor(){this.bins=new Map();this.reset()}
+ constructor(surface='flat'){this.surface=surface;this.bins=new Map();this.reset()}
  reset(){this.base=new T.Matrix4();return this}
  at(x,y,z,yaw=0,rx=0,rz=0){this.base.makeRotationFromEuler(e.set(rx,yaw,rz,'YXZ'));this.base.setPosition(x,y,z);return this}
- add(shape,x,y,z,w,h,d,color,mat='flat',rx=0,ry=0,rz=0,tx=1,ty=1,curbY=0,curbH=0){
+ add(shape,x,y,z,w,h,d,color,mat=this.surface,rx=0,ry=0,rz=0,tx=1,ty=1,curbY=0,curbH=0,startX=0){
   // Keep one transform per part until we know the exact buffer sizes.
   // This also avoids retaining several copies of all the packed floats.
   if(!this.bins.has(mat))this.bins.set(mat,{vertices:0,indices:0,parts:[]})
@@ -19,7 +19,7 @@ export class Pack{
   if(rx?.isQuaternion)quat.copy(rx);else quat.setFromEuler(e.set(rx,ry,rz,'YXZ'))
   m.compose(p.set(x,y,z),quat,sc.set(w,h,d)).premultiply(this.base)
   if(typeof color==='number'||typeof color==='string')col.set(color);else col.copy(color)
-  b.parts.push({g,matrix:m.clone(),r:col.r,gc:col.g,b:col.b,tx,ty,curbY,curbH,
+  b.parts.push({g,matrix:m.clone(),r:col.r,gc:col.g,b:col.b,tx,ty,curbY,curbH,startX,
    high:Math.max(1,Math.abs(h)),radius:Math.hypot(w,h,d)*.505})
   b.vertices+=count;b.indices+=g.index?g.index.count:count
  }
@@ -66,7 +66,7 @@ export class Pack{
      norm[j]=v.x;norm[j+1]=v.y;norm[j+2]=v.z
      const shade=shadow?.72+.28*Math.min(1,Math.max(0,(p.y+.06)*1.15)):1
      color[j]=r*shade;color[j+1]=gc*shade;color[j+2]=blue*shade
-     uv[k]=a.uv.getX(i)*tx
+     uv[k]=part.startX+a.uv.getX(i)*tx
      uv[k+1]=curbH?(curbY+a.uv.getY(i)*curbH)/ty:a.uv.getY(i)*ty
     }
     if(idx)for(let i=0;i<idx.count;i++)indices[start++]=base+idx.array[i]

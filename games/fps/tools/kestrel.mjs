@@ -78,6 +78,10 @@ export function aircraft(l=2){
  }
  skin();rod([0,1.63,0],[0,2.22,0],.147)
  silver();rod([0,1.9,0],[0,2.04,0],.29)
+ // The fixed tail gearbox reaches through the starboard fin face into
+ // the rotating hub. Its outboard cap remains behind the blade plane.
+ rim();rod([.104,3.15,9.24],[.215,3.15,9.24],.104,hi?16:8)
+ silver();rod([.194,3.15,9.24],[.282,3.15,9.24],.034,hi?12:6)
  // Local hubs rotate separately.
  for(const tail of [false,true]){
   g.joint(tail?'tail':'blades')

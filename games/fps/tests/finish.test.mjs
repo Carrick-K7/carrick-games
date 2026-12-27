@@ -2,15 +2,20 @@ import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
 import {loadArt} from '../tools/framebench.cjs'
 import {cleanSurface} from '../tools/mesh.mjs'
-import {galleryItems} from '../dist/loadout.js?v=2.21.0'
-import {viewmodel} from '../dist/models.js?v=2.21.0'
-import {paint} from '../dist/geo.js?v=2.21.0'
-import {dress} from '../dist/collection.js?v=2.21.0'
-import {fullMask} from '../dist/attachments.js?v=2.21.0'
+import {galleryItems} from '../dist/loadout.js?v=2.22.0'
+import {viewmodel} from '../dist/models.js?v=2.22.0'
+import {paint} from '../dist/geo.js?v=2.22.0'
+import {dress} from '../dist/collection.js?v=2.22.0'
+import {fullMask} from '../dist/attachments.js?v=2.22.0'
 import * as T from '../dist/vendor/three.core.js'
 
 globalThis.document={createElement:()=>createCanvas(1,1)}
 const art=await loadArt(),m=dress(paint(art),art)
+for(const [a,b] of [[m.airframe,m.airGlass],[m.shellac,m.blued]]){
+ assert(a.map?.isTexture)
+ assert.equal(a.map,b.map)
+ assert.notEqual(a.roughness,b.roughness)
+}
 const saved=[m.blued,m.walnut,m.shellac].map(o=>[o.roughness,o.roughnessMap])
 const roles=new Map(),face=new T.Triangle()
 for(const id of galleryItems)for(const level of [1,2]){

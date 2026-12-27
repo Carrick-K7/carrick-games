@@ -1,4 +1,4 @@
-import {sideName} from './matches.js?v=2.21.0'
+import {sideName} from './matches.js?v=2.22.0'
 
 function laurels(){
  const leaves=Array.from({length:8},(_,i)=>{
@@ -10,7 +10,12 @@ function laurels(){
  '<g fill="url(#ribbon)">'+side+'<g transform="translate(120 0) scale(-1 1)">'+side+'</g>'+
  '<path d="M60 6l3 9 10 1-8 6 3 10-8-6-8 6 3-10-8-6 10-1ZM60 35l33 19v9L60 45 27 63v-9ZM60 51l27 15v9L60 61 33 75v-9ZM60 68l13 8-13 8-13-8Z"/></g></svg>'
 }
-const duration=t=>[Math.floor(t/60),Math.floor(t%60)].map(v=>String(v).padStart(2,'0')).join(':')
+function duration(t){
+ // Adding 1/60 for eight minutes leaves the clock just below 480 seconds.
+ // Absorb the floating-point error without promoting an unfinished tick.
+ const seconds=Math.floor(t+1e-6)
+ return [Math.floor(seconds/60),seconds%60].map(v=>String(v).padStart(2,'0')).join(':')
+}
 export function outcome(r,replay,performance){
  const p=r.p,team=r.team
  const state=r.draw?'draw':r.win?'victory':'loss'

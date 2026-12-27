@@ -1,11 +1,11 @@
 import * as T from './vendor/three.core.js'
-import {Pack,V} from './geo.js?v=2.21.0'
-import {viewmodel} from './models.js?v=2.21.0'
-import {mannequin} from './skin.js?v=2.21.0'
-import {collect} from './collection.js?v=2.21.0'
-import {kits} from './world.js?v=2.21.0'
-import {ports,poseMechanism} from './feed.js?v=2.21.0'
-import {carryFor,feedOffset,serviceLoad} from './carry.js?v=2.21.0'
+import {Pack,V} from './geo.js?v=2.22.0'
+import {viewmodel} from './models.js?v=2.22.0'
+import {mannequin} from './skin.js?v=2.22.0'
+import {collect} from './collection.js?v=2.22.0'
+import {kits} from './world.js?v=2.22.0'
+import {ports,poseMechanism} from './feed.js?v=2.22.0'
+import {carryFor,feedOffset,serviceLoad} from './carry.js?v=2.22.0'
 
 // Stock equipment always comes from the same field assets as dropped guns.
 // Only a first-person selection can trigger a high-resolution download.
@@ -148,6 +148,15 @@ export function squadArms(scene,materials,software,tube){
   gun.visible=true
   return gun
  }
+ // Never take a visible weapon from an actor or request a portrait.
+ function reserveGun(id){
+  const existing=racks.get(id)?.models[0]
+  if(existing)return existing
+  const first=pull(id)
+  racks.get(id).used--
+  first.visible=false
+  return first
+ }
  return {
   begin(){
    stamp++
@@ -185,6 +194,13 @@ export function squadArms(scene,materials,software,tube){
     if(group.visible)group.instanceMatrix.needsUpdate=true
    }
    for(const rack of racks.values())for(let i=rack.used;i<rack.models.length;i++)rack.models[i].visible=false
+  },
+  // A nearby QJY may raise its glass immediately after deployment.
+  reserveLens:()=>reserveGun(20),
+  *reserve(){
+   yield batch(carryFor(14))
+   // The Mosin covers the double-sided atlas used by the AK as well.
+   yield reserveGun(5)
   },
   cases:shells
  }

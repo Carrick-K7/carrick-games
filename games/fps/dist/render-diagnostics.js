@@ -1,6 +1,6 @@
 // Optional F8 diagnostics only. Timer results are read after availability;
 // never wait for GPU completion or use readPixels/finish to time a frame.
-export function createRenderDiagnostics(renderer){
+export function createRenderDiagnostics(renderer,enabled=false){
  let gl=null,extension=null,initialized=false,active=null,pending=[],frame=0,gpuMs=-1,device='';
  function initialize(){
   if(initialized)return;initialized=true;
@@ -16,6 +16,9 @@ export function createRenderDiagnostics(renderer){
   try{if(active){gl.endQuery(extension.TIME_ELAPSED_EXT);gl.deleteQuery(active);}for(const q of pending)gl.deleteQuery(q);}catch{}
   active=null;pending=[];gpuMs=-1;frame=0;
  }
+ // With F8 already enabled, read the adapter before the first expensive
+ // scene submission. A later synchronous renderer query can stall frame one.
+ if(enabled)initialize()
  return {
   begin(enabled){
    if(!enabled)return;initialize();if(!extension)return;

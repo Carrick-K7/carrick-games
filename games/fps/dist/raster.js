@@ -1,9 +1,9 @@
 const dither=[.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5]
-import {onFullSize} from './preparation.js?v=2.21.0'
-import {coast} from './harbour.js?v=2.21.0'
+import {onFullSize} from './preparation.js?v=2.22.0'
+import {coast} from './harbour.js?v=2.22.0'
 const gx=coast.groundX,gz=coast.groundZ,ux=512/gx,uz=1024/gz
 // Portable perspective rasterizer. Consumes the same indexed meshes as the accelerated path.
-import {lightFrame} from './daylight.js?v=2.21.0'
+import {lightFrame} from './daylight.js?v=2.22.0'
 import * as T from './vendor/three.core.js';
 const textures=new WeakMap();
 const skyEdge=[51,83,114]
@@ -71,11 +71,12 @@ export class Raster{
   this.ctx=canvas.getContext('2d',{alpha:!art});this.canvas=canvas;this.shadowMap={};
   this.showroom=!art
   if(!art)return;
-  this.sky=skyPixels(art.sky);this.road=pixels(art.ground);this.detail=pixels(art.plate);
+  this.sky=skyPixels(art.sky);this.road=pixels(art.ground);this.detail=pixels(art.plate);this.slab=art.cement?pixels(art.cement):this.road;
   this.frame=0;this.roadMip=pixels(art.ground,128,128)
   onFullSize(art.sky,img=>{this.sky=skyPixels(img)})
   onFullSize(art.ground,img=>{this.road=pixels(img);this.roadMip=pixels(img,128,128)})
   onFullSize(art.plate,img=>{this.detail=pixels(img)})
+  if(art.cement)onFullSize(art.cement,img=>{this.slab=pixels(img)})
  }
  setSize(w,h){
   this.w=this.canvas.width=w;this.h=this.canvas.height=h;
@@ -152,13 +153,24 @@ export class Raster{
       hi=.07+.52*Math.min(1,3/(.7+Math.abs(k)));lo=1-hi
      }
      zbuf[ofs]=depth;
-     if(Math.abs(px)>=gx||Math.abs(pz)>=gz){buf[ofs]=0xff99836c;continue}
-     const texel=fine?sampleRGB(road,px*102.4,pz*102.4,511,511,9):road[((px*102.4)&511)+(((pz*102.4)&511)<<9)];
-     const base=this.roadMip[((px*25.6)&127)+(((pz*25.6)&127)<<7)];
+     if(Math.abs(px)>=gx||Math.abs(pz)>=gz){
+      const wave=noise[((px*19+pz*3)&511)+(((pz*57)&511)<<9)]&255
+      const shine=Math.min(1,Math.max(0,wave-72)*.005+.32*fade)
+      buf[ofs]=rgb(65+shine*83|0,99+shine*72|0,114+shine*68|0);continue
+     }
+     const surface=ao[(((px+gx)*ux)|0)+((((pz+gz)*uz)|0)<<10)]
+     const indoors=(surface&0xff00)===0
+     const texel=indoors?this.slab[((px*146.286)&511)+(((pz*146.286)&511)<<9)]:fine?sampleRGB(road,px*102.4,pz*102.4,511,511,9):road[((px*102.4)&511)+(((pz*102.4)&511)<<9)];
+     const base=indoors?0xff818683:this.roadMip[((px*25.6)&127)+(((pz*25.6)&127)<<7)];
      const n=noise[((px*30)&511)+(((pz*30)&511)<<9)]&255;
-     const light=(ao[(((px+gx)*ux)|0)+((((pz+gz)*uz)|0)<<10)]&255)/255;
+     let light=(surface&255)/255
+     if(indoors){
+      const seam=Math.min(Math.abs(px-3.5*Math.round(px/3.5)),Math.abs(pz-3.5*Math.round(pz/3.5)))
+      light=light*.858+.175
+      if(seam<.017&&d<16)light*=.81
+     }
      const puddle=(noise[((px*9.5+133)&511)+(((pz*9.5+261)&511)<<9)]&255)
-     const wet=Math.min(.64,Math.max(0,n*.55+puddle*.45-74)*.012)*(1+cs[x])*.51;
+     const wet=indoors?.066:Math.min(.64,Math.max(0,n*.55+puddle*.45-74)*.012)*(1+cs[x])*.51;
      const reflect=sun[((595-80*vy|0)<<11)+u[x]];
      let exposure=1,heat=0;
      const xx=(px-ox)*16|0,zz=(pz-oz)*16|0;

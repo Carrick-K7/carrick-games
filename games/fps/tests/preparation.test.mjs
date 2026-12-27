@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import {once} from '../dist/preparation.js?v=2.21.0'
-import {createResolutionController} from '../dist/resolution-controller.js?v=2.21.0'
-import {createRenderDiagnostics} from '../dist/render-diagnostics.js?v=2.21.0'
+import {once} from '../dist/preparation.js?v=2.22.0'
+import {createResolutionController} from '../dist/resolution-controller.js?v=2.22.0'
+import {createRenderDiagnostics} from '../dist/render-diagnostics.js?v=2.22.0'
 let calls=0
 const fn=()=>++calls
 const a=once('a',fn)
@@ -31,6 +31,23 @@ const gl={getExtension:name=>name.includes('timer')?{TIME_ELAPSED_EXT:10,GPU_DIS
   if(p===1)return ready
   assert(ready);reads++;return 2500000
  },deleteQuery(){deleted++}}
+// Resolve the adapter only on demand unless the saved F8 option is on.
+// Priming the label must never start a timer query inside scene setup.
+let opens=0,labels=0
+const probe={getContext(){
+ opens++
+ return {getExtension:()=>null,getParameter:()=>{labels++;return 'adapter'}}
+}}
+const disabled=createRenderDiagnostics(probe)
+disabled.begin(false)
+assert.equal(opens,0)
+const early=createRenderDiagnostics(probe,true)
+assert.equal(early.device,'adapter')
+early.begin(true);early.end()
+assert.equal(labels,1)
+disabled.begin(true)
+assert.equal(disabled.device,'adapter')
+assert.equal(opens,2)
 const run=createRenderDiagnostics({getContext:()=>gl})
 for(let i=0;i<20;i++){run.begin(true);run.end()}
 assert.equal(reads,0);ready=true

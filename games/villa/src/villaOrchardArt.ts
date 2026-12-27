@@ -29,18 +29,20 @@ export function addVillaOrchardTree(b: VillaModelBuilder, species: VillaFruitSpe
   const h = habit[species], rand = orchardRandom(0x63a19 + 7937 * orchardSpecies.indexOf(species) + Math.round(phase * 16411));
   const between = (lo: number, hi: number) => lo + (hi - lo) * rand(), sign = () => rand() < .5 ? -1 : 1;
   finishOrchardSurfaces(species, paint.bark, paint.leaf);
-  paint.fruit.roughness = species === 'cherry' || species === 'apple' ? .56 : .74;
+  paint.fruit.roughness = species === 'cherry' || species === 'apple' ? .42 : .63;
   const art = new NaturePalette(), wood = art.get(paint.bark), leaf = art.get(paint.leaf), young = art.get(paint.stalk), fruit = art.get(paint.fruit);
   const stem = h.stem * between(.92, 1.09), yaw = between(0, turn), lean = between(.12, .29);
   const trunk: P3[] = [[0, -.038, 0], polar(yaw - 1.3, .009, .074), polar(yaw - 1.24, .022, .28), polar(yaw - .91, lean * .49, .73),
     polar(yaw + .23, lean * .80, 1.12), polar(yaw + .39, lean * .76, h.leader * .73), polar(yaw - .23, lean, h.leader * .89),
     polar(yaw - .52, lean * 1.19, h.leader)];
-  orchardBough(wood, species, trunk, [1.58, 1.42, 1.09, .98, .88, .72, .45, .16].map(r => r * stem), 14, s, yaw, true);
+  orchardBough(wood, species, trunk, [1.58, 1.42, 1.09, .98, .88, .72, .45, .16].map(r => r * stem), 22, s, yaw, true);
   for (let k = 0; k < 6; k++) {
     const a = yaw + k * turn / 6 + between(-.32, .28), toe = between(.38, .54), twist = between(-.30, .34);
-    const start = add3(trunk[2], polar(a, stem * .65, between(.006, .17)));
-    orchardBough(wood, species, [start, polar(a + twist * .49, stem * 1.12, .13), polar(a + twist, toe * .79, .028), polar(a + twist * .76, toe, -.027)],
-      [stem * .34, stem * .45, stem * .24, .013], 6, s, a);
+    const start = add3(trunk[2], polar(a, stem * .43, between(.006, .17)));
+    // Let a curved haunch emerge from inside the stem, then taper into loam.
+    orchardBough(wood, species, [start, polar(a, stem * 1.01, .204), polar(a + twist * .40, stem * 1.32, .107),
+      polar(a + twist * .86, toe * .64, .055), polar(a + twist, toe * .85, .012), polar(a + twist * .76, toe, -.027)],
+      [stem * .36, stem * .40, stem * .46, stem * .30, stem * .16, .009], 9, s, a);
   }
   const sites: Site[] = [];
   // An older twig carries regularly spaced buds, *not* a tuft glued at its

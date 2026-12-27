@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.21.0'
-import {Tape,action} from '../dist/tape.js?v=2.21.0'
-import {fullMask,customize,withSight,opticChoices} from '../dist/attachments.js?v=2.21.0'
-import {checkMatch} from '../dist/matches.js?v=2.21.0'
-import {outcome} from '../dist/outcome.js?v=2.21.0'
-import {tricks} from '../dist/tricks.js?v=2.21.0'
-import {knifeTime} from '../dist/loadout.js?v=2.21.0'
+import {Round} from '../dist/sim.js?v=2.22.0'
+import {Tape,action} from '../dist/tape.js?v=2.22.0'
+import {fullMask,customize,withSight,opticChoices} from '../dist/attachments.js?v=2.22.0'
+import {checkMatch} from '../dist/matches.js?v=2.22.0'
+import {outcome} from '../dist/outcome.js?v=2.22.0'
+import {tricks} from '../dist/tricks.js?v=2.22.0'
+import {knifeTime} from '../dist/loadout.js?v=2.22.0'
 import {Group,Vector3} from '../dist/vendor/three.module.js'
-import {flourish} from '../dist/blade-art.js?v=2.21.0'
+import {flourish} from '../dist/blade-art.js?v=2.22.0'
 
 for(const format of [0,1,2,3]){
  const tape=new Tape({seed:40524,kit:6,sidearm:3,mods:{3:1},format})
@@ -69,6 +69,16 @@ for(const format of [0,1,2,3]){
   assert.doesNotMatch(end.content,/NaN|undefined|Infinity/)
   assert.match(outcome(live,true,'').content,/重新播放/)
  }
+}
+// At a minute boundary the time shown for the last playable step differs
+// from the time shown once the last step has finished.
+{
+ const r=new Round({format:3,seed:703})
+ for(let i=0;i<28800;i++){
+  if(i===28799)assert.match(outcome(r,false,'').content,/<time>07:59<\/time>/)
+  r.time+=1/60
+ }
+ for(const replay of [true,false])assert.match(outcome(r,replay,'').content,/<time>08:00<\/time>/)
 }
 for(const id of [10,11]){
  const d={id,profile:new Group(),free:new Group(),edge:new Group()}

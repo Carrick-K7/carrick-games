@@ -167,7 +167,17 @@ villaRegression('Villa1.1 garden furniture: Q carries, E refuses water then plac
     await page.keyboard.press('e'); await tick(page, 12); await expect(canvas(page)).toHaveAttribute('data-villa-relax-seat', 'camping-chair');
     expect((await page.evaluate(() => (window as any).__villaV110.g.view())).eyeHeight).toBeCloseTo(1.1);
     await page.keyboard.press('e'); await tick(page, 12); await expect(canvas(page)).toHaveAttribute('data-villa-seat', 'none');
-    await page.evaluate(() => { const f = (window as any).__villaV110, s = f.layout.swing; f.pose({ x: s.x, y: s.y, z: s.z - 1.4 }); }); await page.keyboard.press('e'); await tick(page, 12);
+    // The swing approach is also within reach of the dog's automatic feeder.
+    // Turn around in the same spot and check native E in both directions.
+    await page.evaluate(() => { const f = (window as any).__villaV110, s = f.layout.swing; f.pose({ x: s.x, y: s.y, z: s.z - 1.4 }); });
+    await expect(canvas(page)).toHaveAttribute('data-villa-target', 'pet-feeders');
+    await page.keyboard.press('e');
+    await expect(page.locator('[data-villa-automatic-feed]')).toBeVisible();
+    await page.locator('[data-villa-terminal-close]').click();
+    await canvas(page).focus();
+    await page.evaluate(() => { const f = (window as any).__villaV110; f.pose(f.g.position, Math.PI); });
+    await expect(canvas(page)).toHaveAttribute('data-villa-target', 'swing');
+    await page.keyboard.press('e'); await tick(page, 12);
     await expect(canvas(page)).toHaveAttribute('data-villa-relax-seat', 'swing');
     const motion = await page.evaluate(() => {
       const f = (window as any).__villaV110, s = f.layout.swing; let minZ = Infinity, maxZ = -Infinity, maxError = 0;

@@ -96,6 +96,7 @@ h3{font-size:1.14rem;letter-spacing:.06em}
 #notice{position:absolute;z-index:20;bottom:12vh;left:50%;transform:translateX(-50%);padding:.85em 1.8em;background:#0a131def;font-size:15px;border-left:3px solid var(--signal);white-space:nowrap}
 #view,#hud,#mobile{width:100%;height:100%;touch-action:none;cursor:none}
 #hud{pointer-events:none}
+#matchBar{position:absolute;top:0;left:50%;transform:translateX(-50%);pointer-events:none}
 #loading{flex-direction:column;background:#08131b;gap:1.5em}
 #loading b{font-size:2.6em;letter-spacing:.2em}
 #loading span{color:#b5c6d1;letter-spacing:.18em}

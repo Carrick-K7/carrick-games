@@ -88,9 +88,9 @@ function drawLeaves(kind: VillaFruitSpecies, cycle: 'summer' | 'bloom' | 'rest' 
           const lateral = q / edge, rib = clamp(1 - Math.abs(q) / Math.max(.00052, width * .022));
           const fine = (t * ribs - Math.abs(lateral) * (.30 + .16 * t) + (q < 0 ? .24 : .03) + 1) % 1;
           const veins = Math.max(0, 1 - Math.min(fine, 1 - fine) * 16) * (1 - Math.abs(lateral) * .76);
-          const fold = .94 + .077 * lateral + .042 * Math.sin(t * 5 + phase) + .055 * veins + .15 * rib;
+          const fold = .91 + .106 * lateral + .046 * Math.sin(t * 5 + phase) + .148 * veins + .29 * rib;
           const light = 226 * pigment * fold;
-          ink(x, y, light * (1 + age * .20) + 8 * rib, light * (1.04 + age * .07), light * (.94 - .19 * age), aa);
+          ink(x, y, light * (.96 + age * .27) + 11 * rib, light * (1.045 + age * .08), light * (1.025 - .23 * age), aa);
           if (!(x & 1) && !(y & 1) && aa > .35) {
             // Each blade, not the plane of the spray, has its own petiole
             // turn, folded halves and recurved tip. Veins lie on that surface.
@@ -198,7 +198,10 @@ function drawBark() {
     };
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const c = cloud(x * 8 / w, y * 16 / h), stria = cloud(x * 32 / w + .58 * c, y * 4 / h);
-      const v = 171 + 41 * c + (stria - .5) * (citrus ? 16 : 51) + (rand() - .5) * 22, i = at(x, y);
+      const ripple = cloud(16 * x / w, 32 * y / h + c * .54);
+      const plates = kind === 'cherry' ? cloud(8 * x / w, 56 * y / h + .47 * c) : citrus ? ripple : stria;
+      const fissure = Math.max(0, .34 - plates) * (citrus ? 108 : 260);
+      const v = 156 + 53 * c + (plates - .42) * (citrus ? 54 : 99) - fissure + (rand() - .5) * 28, i = at(x, y);
       data[i] = byte(v * 1.02); data[i + 1] = byte(v); data[i + 2] = byte(v * (.96 + c * .045)); data[i + 3] = 255;
     }
     const strokes = kind === 'cherry' ? 590 : citrus ? 355 : 540;
@@ -207,7 +210,10 @@ function drawBark() {
       const dx = kind === 'cherry' ? 1 : .12 * Math.cos(phase), dy = kind === 'cherry' ? .13 * Math.sin(phase) : 1;
       for (let n = 0; n < long; n++) {
         const strength = Math.sin(Math.PI * (n + .5) / (long + .1));
-        stroke(x, y, -(citrus ? 23 : 43) * strength); stroke(x - dy, y + dx, (kind === 'cherry' ? 38 : 19) * strength);
+        stroke(x, y, -(citrus ? 41 : 86) * strength); stroke(x - dy, y + dx, (kind === 'cherry' ? 61 : 48) * strength);
+        if (kind === 'cherry' && long > 9) {
+          stroke(x, y - 1, -42 * strength); stroke(x, y - 2, 28 * strength);
+        }
         x += dx + (dy === 1 ? .29 * Math.sin(n * .31 + phase) : 0); y += dy;
       }
     }

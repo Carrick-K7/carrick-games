@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { VILLA_POND as pond, villaTerrainGroundHeight } from './villaEstateLayout.js';
 import { type VillaModelBuilder } from './villaModel.js';
-import { NaturePalette, add3, collar, mix3, polar, turn, type P3 } from './villaNatureGeometry.js';
+import { NaturePalette, type NatureMesh, add3, collar, mix3, polar, turn, type P3 } from './villaNatureGeometry.js';
 import { RiparianMesh, drift, earthFinish, mix, riparianSeed, sediment, smooth, type GroundHeight, type XZ } from './villaRiparianGround.js';
 import { riparianWaterMaterial } from './villaRiparianWater.js';
 
@@ -84,19 +84,75 @@ export function addRiparianPond(root: THREE.Object3D) {
   return { height, update: finish.update };
 }
 
-export function addRiparianLilies(model: VillaModelBuilder, height: GroundHeight, leaf: THREE.Material, green: THREE.Material) {
-  const art = new NaturePalette(), pad = art.get(green), random = riparianSeed(8421), centres: XZ[] = [];
+/** The pads, the petals and the stalks share the two field-plant batches.
+ * Express the pigments in linear space relative to the existing leaf glaze. */
+function lilyPigment(color: THREE.Color, hex: number): P3 {
+  const tint = new THREE.Color(hex);
+  return [tint.r / color.r, tint.g / color.g, tint.b / color.b];
+}
+
+function waterLily(mesh: NatureMesh, centre: P3, phase: number, size: number, color: THREE.Color, blush: boolean) {
+  const pigment = (hex: number) => lilyPigment(color, hex);
+  const foot = pigment(blush ? 0xab415b : 0xc78347), rim = pigment(blush ? 0xf59d9b : 0xffe5c0);
+  const milk = pigment(blush ? 0xffd9cc : 0xfff8dc), honey = pigment(0xffb322), pollen = pigment(0xffde64);
+  const heel = mesh.point(centre, 1, undefined, foot);
+  // Stagger the petals so the open outer cup parts around a taller inner whorl.
+  for (const [count, reach, rise, span, offset] of [[10, 1, .40, .28, 0], [7, .71, .67, .245, .31], [5, .38, .72, .16, .76]]) {
+    for (let i = 0; i < count; i++) {
+      const a = phase + offset + i * turn / count, h = rise + .078 * Math.sin(5.3 * i + phase);
+      const point = (t: number, side: number, y: number, tint: P3) => mesh.point(
+        add3(add3(centre, polar(a, size * reach * t, size * y)), polar(a + Math.PI / 2, size * span * side, 0)), 1, undefined, tint);
+      const left = point(.59, -1, h * .55, rim), right = point(.62, 1, h * .61, rim);
+      const keel = point(.63, 0, h * .32, milk), tip = point(1, .19, h, milk);
+      mesh.tri(heel, keel, left); mesh.tri(heel, right, keel);
+      mesh.tri(keel, tip, left); mesh.tri(keel, right, tip);
+    }
+  }
+  const core = mesh.point(add3(centre, [0, .40 * size, 0]), 1, undefined, honey);
+  const ring = Array.from({ length: 16 }, (_, i) => mesh.point(
+    add3(centre, polar(phase + turn * i / 16, size * (i % 2 ? .21 : .16), size * (i % 2 ? .44 : .31))), 1, undefined, i % 2 ? pollen : honey));
+  ring.forEach((id, i) => {
+    const next = ring[(i + 1) % ring.length];
+    mesh.tri(heel, id, next); mesh.tri(core, next, id);
+  });
+}
+
+export function addRiparianLilies(model: VillaModelBuilder, height: GroundHeight, leaf: THREE.Material, green: THREE.MeshStandardMaterial) {
+  const art = new NaturePalette(), pad = art.get(green), stems = art.get(leaf), random = riparianSeed(8421), centres: XZ[] = [], flowers: XZ[] = [];
+  const dye = (hex: number) => lilyPigment(green.color, hex);
+  const malachite = dye(0x44764b), moss = dye(0x618949), bronze = dye(0x77834a), vein = dye(0x7fa45e), margin = dye(0x709149);
   for (const sector of [2.31, 5.5]) for (let j = 0; j < 17; j++) {
     const angle = j ? sector + (random() - .5) * .65 : sector, r = j ? .59 + random() * .24 : .67, p = xy(angle, r);
-    if (centres.some(c => Math.hypot(c.x - p.x, c.z - p.z) < .32)) continue; centres.push(p);
-    const cy = pond.waterY + .013, top: P3 = [p.x, cy, p.z], fx = p.x - .09 - random() * .10, fz = p.z + .035;
+    if (centres.some(c => Math.hypot(c.x - p.x, c.z - p.z) < .32)) continue;
+    centres.push(p);
+    const top: P3 = [p.x, pond.waterY + .011, p.z], fx = p.x - .09 - random() * .10, fz = p.z + .035;
     const foot: P3 = [fx, height(fx, fz) - .008, fz], mid = mix3(foot, top, .55); mid[2] -= .046;
-    art.get(leaf).stem([collar(foot, .007), collar(mid, .005), collar(top, .004)], 4, 0, 0, true);
-    const heart = pad.point(top), slit = j ? random() * turn : angle, radius = .085 + random() * .074; let previous = 0;
-    pad.tone = .74 + random() * .27;
-    for (let k = 0; k <= 14; k++) {
-      const a = slit + .15 + k / 14 * (turn - .30), v = pad.point(add3(top, polar(a, radius * (1 + .07 * Math.cos(a * 3)), .005 + .006 * Math.sin(2 * a))));
-      if (k) pad.tri(heart, v, previous); previous = v;
+    stems.stem([collar(foot, .004), collar(mid, .0035), collar(top, .003)], 4, 0, 0, true);
+    const slit = j ? random() * turn : angle, radius = .085 + random() * .074, age = random();
+    const base = age < .22 ? bronze : age < .63 ? malachite : moss;
+    const heart = pad.point(top, 1, undefined, vein);
+    let last = 0, outer = 0;
+    // A V cut to the petiole, a low web of radial ribs, then a scalloped lip.
+    for (let k = 0; k <= 24; k++) {
+      const rib = k % 3 === 0;
+      const nearRib = rib ? k : k % 3 === 1 ? k - .54 : k + .54;
+      const a = slit + .19 + k / 24 * (turn - .38);
+      const spoke = slit + .19 + nearRib / 24 * (turn - .38);
+      const dist = radius * (.961 + .034 * Math.cos(a * 3) - (k === 0 || k === 24 ? .11 : 0));
+      const v = pad.point(add3(top, polar(spoke, dist * .59, rib ? .004 : .002)), 1, undefined, rib ? vein : base);
+      const lip = pad.point(add3(top, polar(a, dist, .006 + .004 * Math.sin(3 * a) + .003 * Math.cos(7 * a))), 1, undefined, rib ? margin : base);
+      if (k) { pad.tri(heart, v, last); pad.tri(last, v, lip); pad.tri(last, lip, outer); }
+      last = v; outer = lip;
+    }
+    // Keep the inner cut clear all the way down to the water. The flower has
+    // its own rooted stalk beyond the leaf and opens back towards the lip.
+    if ((j === 0 || (j % 2 && age > .25)) && flowers.every(c => Math.hypot(c.x - p.x, c.z - p.z) > .69)) {
+      const size = .054 + radius * .29;
+      const centre = add3(top, polar(slit, .72 * radius + size, .019));
+      const x = fx + .058, z = fz + .049;
+      stems.stem([collar([x, height(x, z) - .009, z], .004), collar(centre, .003)], 5, 0, 0, true);
+      waterLily(pad, centre, slit, size, green.color, flowers.length % 3 !== 2);
+      flowers.push(p);
     }
   }
   art.finish(model);
