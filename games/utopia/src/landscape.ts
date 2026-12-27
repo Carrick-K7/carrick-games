@@ -1,4 +1,5 @@
 import { riverRail } from './riverRail.ts'
+import { platformCanopy } from './platformCanopy.ts'
 import { parkingLots, parkingReserve } from './parking.ts'
 import { themes, forestClearance } from './quarters.ts'
 import { valleyName, banks } from './valley.ts'
@@ -15,7 +16,7 @@ import { bearing, eastWest, project, nearest, near } from './curves.ts'
 import { phase, signalized, greenEnd, yieldsToMain } from './map.ts'
 import { overpasses } from './bridgeModels.ts'
 import * as T from 'three'
-import { Kit, cream, iron, ink, paper, glass, gold, sign, land, custom, labels } from './kit.ts'
+import { Kit, cream, iron, ink, paper, glass, gold, land, custom } from './kit.ts'
 import { edges, nodes, east, west, rail, between, length, stations, green, segmentDist, type RoadNetwork } from './map.ts'
 import { sin, cos, rand, pick, TAU, pi } from './math.ts'
 import { tree, shrub, palm, woodland } from './botany.ts'
@@ -189,15 +190,9 @@ function track(k: Kit) {
     for (let s of [-1, 1]) {
       k.box(0, 0.21, s * 2.98, 22.8, 0.48, 2.8, paving)
       k.box(0, 0.47, s * 1.8, 22.78, 0.06, 0.18, gold, 3)
-      for (let j = -9; j < 10; j += 3) k.box(j, 1.86, s * 3.59, 0.18, 3.04, 0.19, cream)
-      k.box(0, 3.27, s * 3.17, 23, 0.36, 2.56, 0x316f83)
-      k.box(0, 3.04, s * 2.33, 22.94, 0.1, 0.14, cream, 9)
     }
-    for (let j = -11; j <= 11; j += 2) k.box(j, 3.58, 0, 0.13, 0.17, 8.55, paper)
-    k.box(0, 3.41, 0, 22.83, 0.17, 4.57, 0x8bc6ce)
+    platformCanopy(k, i)
     k.box(0, -2.82, 0, 16, 4.6, 6.9, glass, [1, 15, 2, 1])
-    k.box(0, 2.12, 3.87, 6.6, 1.27, 0.21, ink)
-    sign(k, 0, 2.12, 4.01, 6.39, 1.17, 0x205b73, i === 2 ? labels.indexOf('湾区空港站') : i === 0 ? 8 : 13)
     if (i === 1) {
       for (let j = 0; j < 24; j++) {
         const rise = ((j + 1) * 5.47) / 24
@@ -210,10 +205,6 @@ function track(k: Kit) {
         k.rod(10.4 + s * 0.86, -4.37, -11.3, 10.4 + s * 0.86, 1.095, -4.27, 0.069, cream)
         k.rod(10.4 + s * 0.69, -5.31, -11.3, 10.4 + s * 0.69, 0.144, -4.27, 0.287, stone)
       }
-    }
-    if (i === 2) {
-      k.box(0, 2.18, -3.87, 7.02, 1.24, 0.18, ink)
-      sign(k, 0, 2.18, -4.01, 6.86, 1.17, 0x205b73, labels.indexOf('湾区空港站'), pi)
     }
     if (!i) k.box(0, -5.31, -5.8, 15, 0.42, 5.7, stone)
   }
