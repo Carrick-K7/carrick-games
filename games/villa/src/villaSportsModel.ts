@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { rearValance, turboShoulder, sideDuct, roundHeadlamp } from './villaCoachDetails.js';
 import { bentRail } from './villaVehicleSections.js';
 import { buildVillaDials } from './villaCollectionDials.js';
 import { registerVillaFinish } from './villaCollectionBindings.js';
@@ -13,6 +14,7 @@ import {
   coachGlass,
   coachFasciaPatch,
   coachHatch,
+  coachSheet,
   coachHeadlamp,
   coachHull,
   coachLine,
@@ -64,7 +66,10 @@ export function createSport(parent: THREE.Object3D, id: SportId) {
     insert = villaMaterial(convertible ? 0x78442b : 0xa49a88, 0.72);
   const glass = coachGlass(0x619097, 0.56),
     roof = coachGlass(0x172830, 0.85),
-    tailLamp = new THREE.MeshStandardMaterial({ color: 0xae101a, roughness: 0.21, emissive: 0xd31417, emissiveIntensity: .22 });
+    tailLamp = new THREE.MeshPhysicalMaterial({
+      color: 0xa1111c, roughness: .21, emissive: 0xd31417, emissiveIntensity: .22,
+      clearcoat: .96, clearcoatRoughness: .145,
+    });
   const light = new THREE.MeshStandardMaterial({ color: 0xf6fbff, emissive: 0xcbeafa, emissiveIntensity: 0.6 });
   const axles = [-l.wheelbase / 2, l.wheelbase / 2],
     y = 0.346,
@@ -96,6 +101,7 @@ export function createSport(parent: THREE.Object3D, id: SportId) {
     front: [0.078, 0.708, convertible ? 1.267 : 1.218],
     rear: [-0.75, 0.71, 1.192],
     crown: 0.048,
+    bow: convertible ? undefined : .065,
   });
   const stocks = { paint, dark: black, metal, skin, insert, glass };
   fitRoadBonnet(parts, body, hull, stocks);
@@ -124,10 +130,11 @@ export function createSport(parent: THREE.Object3D, id: SportId) {
     }
     coachFasciaPatch(body, hull, tail, -0.89, 0.89, 0.014, 0.072, black, 0.014);
   } else {
-    for (const lamp of [a, b]) coachHeadlamp(body, lamp, metal, light, 'fastback');
+    for (const lamp of [a, b]) coachHeadlamp(body, lamp, metal, light, 'roadster');
   }
-  coachHatch(body, hull, -tail, paint, black, metal, tailLamp, light);
+  coachHatch(body, hull, -tail, paint, black, metal, tailLamp, light, id);
   hull.arches(body, paint, black);
+  rearValance(body,hull,-tail,id,black,metal,tailLamp);
   const tyres = coachWheels(
     body,
     {
@@ -157,43 +164,18 @@ export function createSport(parent: THREE.Object3D, id: SportId) {
       // A raised painted pod grows out of each arch around the tilted optics.
       const x = side * 0.719;
       body.ellipsoid(x, 0.625, 1.86, 0.165, 0.188, 0.225, paint);
-      for (const r of [0.134, 0.112])
-        coachLine(
-          body,
-          (t) => [
-            x + r * Math.cos(t * 6.283),
-            0.669 + r * 0.78 * Math.sin(t * 6.283),
-            2.109 - r * 0.55 * Math.sin(t * 6.283),
-          ],
-          r > 0.12 ? black : light,
-          0.016,
-          36,
-        );
-      // The painted bezel follows the same tilt as the recessed projector.
-      body.cylinder(x, 0.619, 2.037, 0.149, 0.169, 0.153, paint, [0.962, 0, 0], 40);
-      body.cylinder(x, 0.665, 2.095, 0.133, 0.134, 0.021, black, [0.962, 0, 0], 40);
-      for (const dx of [-0.045, 0.045])
-        for (const dy of [-0.034, 0.034])
-          body.box(x + dx, 0.668 + dy, 2.121 - 0.69 * dy, 0.037, 0.022, 0.018, light, 0.006);
-      for (const r of [0.072, 0.058])
-        body.cylinder(
-          side * 0.566,
-          0.274,
-          -tail + 0.038,
-          r,
-          r,
-          r > 0.07 ? 0.108 : 0.119,
-          r > 0.07 ? metal : black,
-          [Math.PI / 2, 0, 0],
-          24,
-        );
+      roundHeadlamp(body, x, paint, black, metal, light);
+      turboShoulder(body,hull,side,black,metal);
       coachLine(
         body,
         (t) => [side * 0.41 + 0.204 * Math.cos(Math.PI * t), 0.789 + 0.285 * Math.sin(Math.PI * t), -0.696],
         metal,
         0.035,
       );
-    } else canopy.pane(glasswork, glass, side, rear, -0.68);
+    } else {
+      sideDuct(body,hull,tail,side,black,metal);
+      canopy.pane(glasswork, glass, side, rear, -0.68);
+    }
   }
   if (convertible) {
     fitCabrioletRoof(parts, body, canopy, stocks);
@@ -203,8 +185,8 @@ export function createSport(parent: THREE.Object3D, id: SportId) {
     inside.box(0, .598, -.663, 1.65, .51, .032, black, .007);
     inside.box(0, .626, -1.214, 1.651, .58, .022, black, .004);
     for (const sign of [-1, 1]) {
-      inside.box(sign * .851, .594, -.928, .081, .51, .556, black, .016);
-      inside.box(sign * .849, .839, -.937, .108, .049, .546, skin, .019);
+      inside.box(sign * .833, .594, -.928, .055, .51, .556, black, .016);
+      inside.box(sign * .833, .839, -.937, .094, .049, .546, skin, .019);
     }
   } else {
     // The removable tinted glass roof is fitted on the electric car.
@@ -251,6 +233,13 @@ export function createSport(parent: THREE.Object3D, id: SportId) {
     const door = new VillaModelBuilder(pivot, id + '-door');
     door.at(-side * 0.943, 0, -front, 0, () => {
       hull.sides(door, paint, side, -0.68, front);
+      // Both pull and escutcheon follow the curved belt and swing with it.
+      for (const inset of [false,true]) door.geometry(coachSheet(14, 4, (u,v) => {
+        const t = .5 + (u-.5) * (inset ? .798 : 1) * (.879+.121*Math.sin(v*Math.PI));
+        const p = hull.side(side, -.57+.202*t, .81+(v-.5)*(inset?.025:.042)+t*.019);
+        p[0] += side * ((inset ? .008 : .004) + .003 * Math.sin(v*Math.PI));
+        return p;
+      }, [side,0,0]), inset ? (convertible ? metal : paint) : black);
       trimDoor(door, hull, side, 'fastback', -0.64, front - 0.016, 0.28, belt, skin, insert, black, metal, metal);
       doorMirror(
         door,
