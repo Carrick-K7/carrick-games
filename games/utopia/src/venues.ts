@@ -1,5 +1,6 @@
 import { civic, type Lot } from './city.ts'
 import { childRoutine, upperFloor } from './childhood.ts'
+import { type HomeMotion, changeSeconds, homePose, poseDuration, stairsUp, stairY, steerHome, toAisle, walkHome, walkingSpeed } from './homeMotion.ts'
 import { design, isCoffee } from './designs.ts'
 import { clock, pi, clamp, dist } from './math.ts'
 import type { Person, Simulation } from './simulation.ts'
@@ -27,7 +28,10 @@ export type Visit = {
   lamp: boolean
   ordered?: boolean
   floor?: number
+  motion?: HomeMotion
+  rise?: number
   delay?: number
+  alreadyDressed?: boolean
   furniture?: { x: number; z: number; a: number; standX: number; standZ: number; floor?: number }
 }
 export type Pocket = { loan: boolean; purchases: number; last: string }
@@ -73,7 +77,8 @@ function set(v: Visit, phase: string, duration: number, ...path: Way[]) {
     v.z = v.furniture.standZ
   }
   v.furniture = undefined
-  v.floor = 0
+  v.floor ??= 0
+  if (!v.motion?.stair) v.motion = undefined
   v.phase = phase
   v.time = 0
   v.duration = duration
@@ -89,20 +94,23 @@ function homeRest(v: Visit, phase: string, age: number) {
     edge = u.x + (s * u.w) / 2,
     bed = phase === '就寝休息',
     upper = bed && v.slot >= 2,
-    dining = v.seat === 0
+    dining = !bed && v.seat === 0
   const seat = homeSeat(v.l, v.unit, v.seat)
-  // Align each sleeper with a pillow. Access the loft through the same
-  // landing used by a player, without walking through the lower bed.
+  // Assign one pillow per sleeper and route loft residents around the bed.
   const pillow = upper ? (v.slot === 2 ? 0.435 : 0.919) : v.slot ? 0.84 : 0.396
-  const x = bed ? edge - s * pillow : dining ? seat.x : seat.x - s * (age < 12 ? 0.229 : 0.16)
+  const x = bed ? edge - s * pillow : dining ? seat.x : seat.x - s * (age < 12 ? 0.229 : 0.174)
   const z = bed ? u.front - (upper ? 2.74 : 4.47) : dining ? seat.z + (age < 12 ? 0.144 : 0.085) : seat.z
-  const standX = upper ? u.x : edge - s * (bed ? 1.425 : 1.07)
-  const standZ = upper ? u.front - 1.22 : dining ? seat.z : z
+  const standX = edge - s * (upper ? 1.56 : bed ? 1.425 : 1.07)
+  // The inner sleeper gets onto the bed near its foot, away from the
+  // outer sleeper's pillow and the shared side of the mattress.
+  const standZ = bed && v.slot % 2 === 0 ? z + 0.39 : dining ? seat.z : z
   const a = bed ? (s === 1 ? pi : 0) : seat.a
-  const fromZ = v.still && v.furniture ? v.furniture.standZ : v.z
-  set(v, phase, 20, [u.x, fromZ], [u.x, standZ], [standX, standZ, a])
+  const path = toAisle(v, u)
+  if (upper) path.push(...stairsUp(u, standX))
+  else path.push([u.x, standZ])
+  path.push([standX, standZ, a])
   // Infants are settled directly in a supported position.
-  if (age < 2) v.path = []
+  set(v, phase, phase === '在家用餐' ? 20 - 1.92 : 20, ...(age < 2 ? [] : path))
   v.furniture = { x, z, a, standX, standZ, floor: upper ? 1 : 0 }
 }
 function kiosk(l: Lot) {
@@ -408,13 +416,13 @@ export class Rooms {
         for (const other of group) {
           const a = other.visit
           if (other !== p && a?.unit === j && a.phase === '进门换鞋')
-            v.delay = Math.max(v.delay ?? 0, (a.delay ?? 0) + 2.4)
+            v.delay = Math.max(v.delay ?? 0, (a.delay ?? 0) + 3.15)
         }
         if (v.delay) {
           v.waiting = true
           p.action = '等家人进门'
         }
-        set(v, '进门换鞋', 1.25, [u.x, e.z - 0.68, pi / 2])
+        set(v, '进门换鞋', changeSeconds, [u.x, e.z - 0.68, pi / 2])
       }
     } else if (employee) {
       if (l.kind === 'library')
@@ -458,10 +466,34 @@ export class Rooms {
     }
     set(v, '排队等候', 0.8 + v.slot * 1.3, [0, 1.21], [0.05, 0.23 + v.slot * 0.42, pi / 2])
   }
+  private standUp(v: Visit, age: number) {
+    if (age < 2 || !v.furniture || !v.still) return false
+    if (v.rise !== undefined) return true
+    // Give the first sleeper time to clear the shared bedside and staircase.
+    // They keep their place until standing, even if the school bell rings.
+    if (v.phase === '就寝休息' && !v.motion) {
+      for (const other of this.blocks.get(v.l.id) ?? []) {
+        const r = other.visit
+        if (r?.unit === v.unit && r.floor === v.floor && r.phase === v.phase && r.rise !== undefined)
+          v.delay = r.rise + 0.7
+      }
+    }
+    // A departure can also interrupt the motion of sitting down.
+    v.rise = v.motion?.time ?? poseDuration(v)
+    return true
+  }
   leave(p: Person) {
     const v = p.visit!
     if (v.leaving) return
     v.leaving = true
+    if (v.phase === '进门换鞋' && v.still) {
+      p.action = '准备出门'
+      return
+    }
+    if (dwelling(v.l) && this.standUp(v, p.age)) return
+    this.exit(v)
+  }
+  private exit(v: Visit) {
     v.seat = -1
     const l = v.l,
       e = entrance(l, v.unit)
@@ -470,7 +502,7 @@ export class Rooms {
     if (dwelling(l)) {
       const u = unit(l, v.unit)
       path = [
-        [u.x, v.still && v.furniture ? v.furniture.standZ : v.z],
+        ...toAisle(v, u),
         [u.x, e.z - 0.68],
         [e.x, e.z - 0.49, -pi / 2],
       ]
@@ -491,6 +523,7 @@ export class Rooms {
         [0, 0.19],
       ]
     if (!dwelling(l)) path.push([e.x, e.z + 0.18, -pi / 2])
+    if (v.phase === '进门换鞋') v.alreadyDressed = true
     set(v, v.employee ? civic(l.kind) ? '下班离岗' : '打烊离店' : '准备出门', 0, ...path)
   }
   next(p: Person, v: Visit, m: number, preview = false) {
@@ -529,7 +562,7 @@ export class Rooms {
         breakfast = m > 332 && m < 479
       if (phase === '进门换鞋' && (evening || m < 410 || m > 1320)) {
         v.lamp = true
-        set(v, '打开门厅灯', 1.7, [u.x, u.front - 0.96, pi / 2])
+        set(v, '打开门厅灯', 1.7, [u.x, u.front - 1.12, pi / 2])
         return
       }
       if (
@@ -540,6 +573,7 @@ export class Rooms {
         phase !== '在家阅读'
       ) {
         if (this.free(l, v.unit) === 0 && v.slot === 0) {
+          if (this.standUp(v, p.age)) return
           v.seat = 0
           homeRest(v, '在家用餐', p.age)
           return
@@ -650,10 +684,13 @@ export class Rooms {
   private settle(p: Person, v: Visit, act: string, m: number) {
     const rest = act === '就寝休息'
     v.lamp = !rest && (m >= 990 || m < 440)
-    if (v.phase === act) {
+    if (v.still && (v.phase === act || (!rest && v.seated && (v.seat > 0 || this.free(v.l, v.unit, 1) < 0)))) {
+      v.phase = p.action = act
       v.time = 0
+      v.duration = 20
       return
     }
+    if (this.standUp(v, p.age)) return
     v.seat = -1
     if (!rest) {
       v.seat = this.free(v.l, v.unit, 1)
@@ -669,7 +706,13 @@ export class Rooms {
   }
   advance(p: Person, dt: number, m: number, preview = false) {
     const v = p.visit!
-    if (v.delay && !v.leaving) {
+    // If called back outside mid-change, retrace the lift at the door first.
+    if (v.leaving && v.phase === '进门换鞋') {
+      v.time -= dt
+      if (v.time > 0) return
+      this.exit(v)
+    }
+    if (v.delay && (!v.leaving || v.rise !== undefined)) {
       const wait = Math.min(dt, v.delay)
       v.delay -= wait
       if (v.delay > 0) return
@@ -678,23 +721,41 @@ export class Rooms {
     }
     const wasStill = v.still
     const b = v.path[0]
-    if (b) {
+    const home = dwelling(v.l)
+    if (v.rise !== undefined) {
+      v.rise = Math.max(0, v.rise - dt)
+      homePose(v, v.rise, true, dt)
+      if (!v.rise) {
+        v.motion = undefined
+        v.rise = undefined
+        v.still = v.seated = false
+        if (v.leaving) this.exit(v)
+        else this.next(p, v, m, preview)
+      }
+    } else if (b) {
+      if (b[3] && !steerHome(v, b[2], dt)) {
+        // A change of plan partway up the stairs. Turn on the current tread.
+        p.speed = 0
+        p.a = lotAngle(v.l) + v.a
+        return
+      }
       const d = Math.hypot(v.x - b[0], v.z - b[1]),
-        step = Math.min(d, dt * 0.97)
-      if (d > 0.001) v.a = Math.atan2(v.z - b[1], b[0] - v.x)
+        speed = walkingSpeed(b),
+        step = Math.min(d, dt * speed)
+      const heading = d > 0.001 ? Math.atan2(v.z - b[1], b[0] - v.x) : v.a
       v.x += ((b[0] - v.x) * step) / (d || 1)
       v.z += ((b[1] - v.z) * step) / (d || 1)
-      if (step >= d) {
-        v.path.shift()
-        if (b.length > 2) v.a = b[2]
-      }
+      const aligned = !home || walkHome(v, b, d - step, heading, dt)
+      if (!home) v.a = step >= d && b.length > 2 ? b[2] : heading
+      if (step >= d && aligned) v.path.shift()
       p.walk += step * 6.9
-      p.speed = 0.97
+      p.speed = step > 0 || !home ? speed : 0
     } else {
       p.speed = 0
       if (!v.still && v.furniture) {
         const { x, z, a, floor = 0 } = v.furniture
-        Object.assign(v, { x, z, a, floor })
+        if (home && p.age >= 2) v.floor = floor
+        else Object.assign(v, { x, z, a, floor })
       }
       v.still = true
       v.seated =
@@ -708,15 +769,20 @@ export class Rooms {
         p.nextCheck = 0
       }
       if (v.employee && this.orders.has(v.l.id) && v.phase === '招呼来客') v.time = v.duration
-      if ((v.time += dt) >= v.duration) this.next(p, v, m, preview)
+      v.time += dt
+      if (home && p.age >= 2 && v.furniture && (!wasStill || v.motion)) homePose(v, v.time, false, dt)
+      else if (wasStill && v.time < v.duration) return
+      if (v.time >= v.duration) this.next(p, v, m, preview)
     }
-    if (!p.visit || (wasStill && v.still)) return
+    if (!p.visit) return
     const pose = street(v.l, v.x, v.z)
     p.x = pose.x
     p.z = pose.z
     p.a = lotAngle(v.l) + v.a
     p.ox = p.oz = 0
-    p.y = dwelling(v.l) ? 0.235 + (v.floor ? upperFloor : 0) : v.employee && v.z < -1.13 && v.l.kind !== 'library' ? 0.291 : 0.224
+    p.y = home
+      ? v.motion?.tread !== undefined ? stairY(v.motion.tread) : 0.235 + (v.floor ? upperFloor : 0)
+      : v.employee && v.z < -1.13 && v.l.kind !== 'library' ? 0.291 : 0.224
     p.action = v.path.length && v.seat >= 0 ? '走向座位' : v.phase
   }
   // Fast forward only the visit that is underway when loading a saved clock.
@@ -724,9 +790,9 @@ export class Rooms {
     let t = clamp(elapsed, 0, 46)
     while (p.visit && t > 0.001) {
       const v = p.visit
-      const dt = v.delay && !v.leaving ? v.delay : v.path.length
-        ? Math.max(0.001, dist(v, { x: v.path[0][0], z: v.path[0][1] }) / 0.97)
-        : Math.max(0.001, v.duration - v.time)
+      const dt = v.delay && (!v.leaving || v.rise !== undefined) ? v.delay : v.rise ?? (v.path.length
+        ? Math.max(dwelling(v.l) ? 0.04 : 0.001, dist(v, { x: v.path[0][0], z: v.path[0][1] }) / walkingSpeed(v.path[0]))
+        : Math.max(0.001, v.duration - v.time))
       const step = Math.min(dt + 0.0001, t)
       this.advance(p, step, m, true)
       t -= step

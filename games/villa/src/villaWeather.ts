@@ -38,10 +38,9 @@ export function createVillaWeather(scene: THREE.Scene, software = false) {
     if (wetness) road.set(m, wetness);
     if (mesh.parent?.name === 'estate / east drive') road.set(m, 1);
     if (mesh.parent?.name === 'south-park' && southRoads.has(mesh.name)) {
-      // Southern ribbons normally share paint with an entire golf course.
-      // Give the road batches their own material once. Keep the meadows dry.
-      south ??= m.clone();
-      mesh.material = south;
+      // All road sectors already share a dedicated finish. Keep its grain
+      // hook when attaching the wet film, without touching the shared turf.
+      south ??= m;
       road.set(south, 1);
     }
   });

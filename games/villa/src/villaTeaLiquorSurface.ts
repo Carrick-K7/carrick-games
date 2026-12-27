@@ -6,9 +6,10 @@ import { teaDropTime, teaEase, type TeaPulse } from './villaTeaLiquorPhysics.js'
  * ordinary forward pass, lights, fog and tone mapping. Without an env map a
  * polished dielectric has no room reflection: model the broad NW daylight
  * opening and the dark timber return as angular lobes, never a white outline. */
-export function teaLiquorFinish(name: string, jet=false) {
+export function teaLiquorFinish(name: string, jet=false, smallCup=false) {
   const mat = new THREE.MeshStandardMaterial({ name, transparent: true, roughness: .20, depthWrite: false });
   if(jet)mat.defines!.TEA_JET=1;
+  if(smallCup)mat.defines!.TEA_SMALL_CUP=1;
   mat.onBeforeCompile = shader => {
     shader.vertexShader = 'attribute float teaDepth; varying float vTeaDepth;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTeaDepth = teaDepth;');
     shader.fragmentShader = 'varying float vTeaDepth;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `
@@ -33,6 +34,14 @@ export function teaLiquorFinish(name: string, jet=false) {
         pane = smoothstep(.65-min(.14,fwidth(bearing)),.94,bearing) * smoothstep(-.80,-.24,roomRay.y) * (1.0-smoothstep(.77,.97,roomRay.y));
         card = pane * (.10+.51*grazing);
         alpha = .13 + (.24+.44*strength)*core + .24*card + .19*fresnel;
+      #elif defined(TEA_SMALL_CUP)
+        // Near-vertical porcelain walls keep a deep column almost all
+        // the way to the meniscus. The small fan stores the centre and
+        // the last wet edge, so recover a curved profile in the fragment.
+        thickness = smoothstep(.0013,.0058,vTeaDepth);
+        opticalPath = .54+.51*thickness+.24*smoothstep(.005,.019,vTeaDepth);
+        card = (.045+.2*pane)*(1.-smoothstep(.0016,.0029,vTeaDepth));
+        alpha = .62+.35*thickness;
       #else
         // A wall-thin contact edge sees porcelain; only it, the rolling
         // impact shoulder and truly grazing views get much window radiance.
@@ -55,7 +64,7 @@ export function teaLiquorFinish(name: string, jet=false) {
       diffuseColor.a *= clamp(alpha,.13,.94);
       #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => jet ? 'villa-room-tea-chord-v3' : 'villa-room-tea-column-v3';
+  mat.customProgramCacheKey = () => jet ? 'villa-room-tea-chord-v3' : smallCup ? 'villa-gongfu-well' : 'villa-room-tea-column-v3';
   return mat;
 }
 /** A renderer clears uploaded ranges. Reuse the one range as well as the

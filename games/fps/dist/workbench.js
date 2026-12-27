@@ -1,6 +1,7 @@
-import {hasOptic,loadPlan} from './handling.js?v=2.17.0'
-import {sockets,fullMask,customize,installed,opticChoices,sightCode,withSight,variantsFor,pickAttachment,aimRate} from './attachments.js?v=2.17.0'
-import {kits} from './world.js?v=2.17.0'
+import {ratingNames,weaponRatings} from './ratings.js?v=2.18.0'
+import {hasOptic,loadPlan} from './handling.js?v=2.18.0'
+import {sockets,fullMask,customize,installed,opticChoices,sightCode,withSight,variantsFor,pickAttachment,aimRate} from './attachments.js?v=2.18.0'
+import {kits} from './world.js?v=2.18.0'
 
 // Small engraved side profiles for each slot. The stage uses the actual meshes.
 const outlines=[
@@ -97,19 +98,30 @@ function rail(id,p){
  return '<div class="partRail'+(isSight?' sightRail':'')+'" role="group" aria-label="'+p.slot+'选项" id="parts-'+p.bit+'" data-rail="'+p.bit+'"'+(isSight?'':' hidden')+'>'+
   (isSight?'':choice(id,empty,false))+items.map(item=>choice(id,item,isSight)).join('')+'</div>'
 }
+const performanceButton='<button type="button" data-performance aria-haspopup="dialog">武器性能 <span aria-hidden="true">↗</span></button>'
+function scoreCard(id){
+ const name=kits[id].name,wide=/[一-龥]{3}/.test(name)
+ return '<dialog class="performance" aria-labelledby="scoreTitle">'+
+  '<div class="scoreHero"><canvas aria-hidden="true"></canvas><div id="scoreTitle"><span>武器性能</span><strong'+(wide?' class="wide"':'')+'>'+name+'</strong></div>'+
+  '<button type="button" data-dismiss aria-label="关闭武器性能">×</button></div>'+
+  '<div class="scoreTabs" role="group" aria-label="查看配装"></div>'+
+  '<dl class="scoreRows" aria-live="polite" aria-label="武器属性，满分 100"></dl>'+
+  '<div class="scoreBase" role="group" aria-label="对比基准"><span>对比</span><button data-base="saved">已装</button>'+
+  '<button data-base="stock">原厂</button><span>满分 100</span></div></dialog>'
+}
 export function workbench(id,studio=false){
  const slots=sockets[id]
  if(!slots)return ''
  const tools=studio?'<div class="studioTop"><button data-back><span>‹</span> <em>武器库</em> <kbd>ESC</kbd></button>'+
   '<h2>'+kits[id].name+'</h2><span class="sectionName"></span></div>'+
   '<svg class="leaders" aria-hidden="true">'+slots.map(p=>'<g data-pin="'+p.bit+'"><path/><circle r="3.5"/></g>').join('')+'</svg>'+
-  '<section class="compareFit" aria-live="polite"><div class="decision"><span></span><strong></strong></div><p></p><dl></dl></section>'+
+  '<section class="compareFit" aria-live="polite"><div class="decision"><span></span><strong></strong>'+performanceButton+'</div><p></p><dl></dl></section>'+
   '<div class="studioFoot"><button data-reset>复位 <kbd>R</kbd></button><span>拖动旋转　滚轮缩放</span><button data-apply>确认装配</button></div>':''
  return '<section class="bench" aria-label="改装配件">'+tools+'<div class="benchHead"><b></b><output aria-live="polite"></output>'+
  '<div class="builds" role="group" aria-label="快捷方案"><button data-fit="rush">突击</button><button data-fit="steady">稳射</button>'+
- '<button data-fit="fill" title="按当前配置装满空槽">全部装配</button><button data-fit="clear" title="恢复出厂配置">复原</button></div>'+(studio?'<button data-upgrade>改装武器 <span>↗</span></button>':'')+'</div>'+
+ '<button data-fit="fill" title="按当前配置装满空槽">全部装配</button><button data-fit="clear" title="恢复出厂配置">复原</button></div>'+(studio?performanceButton+'<button data-upgrade>改装武器 <span>↗</span></button>':'')+'</div>'+
  '<div class="slotBar" role="group" aria-label="配件槽">'+card(slots[0],0)+'<div class="sockets">'+slots.slice(1).map((p,i)=>card(p,i+1)).join('')+'</div></div>'+
- slots.map(p=>rail(id,p)).join('')+'</section>'
+ slots.map(p=>rail(id,p)).join('')+'</section>'+(studio?scoreCard(id):'')
 }
 function preset(id,rush){
  const preferred=rush?[
@@ -149,10 +161,21 @@ export function bindBench(parent,id,mask,other,apply,viewer){
  function refresh(){
   const equipped=installed(id,mask),k=customize(id,mask)
   const feed=mechanism(id,k)+' · '+k.mag+' 发'
-  const ads=Math.round(100*(aimRate(k)/aimRate(base)-1)),recoil=Math.round((k.kick/base.kick-1)*100)
-  const time=loadPlan(id,k).span.toFixed(2),tail='后坐 '+signed(recoil)+'%　瞄速 '+signed(ads)+'%'
-  details=feed+'　换弹 '+time+' 秒　'+tail
-  compact=k.mag+'发 '+time+'s '+tail
+  if(viewer){
+   details=feed;compact=k.mag+' 发'
+   const scores=weaponRatings(id,k)
+   for(const bar of parent.querySelectorAll('.ratings .bar')){
+    const i=+bar.dataset.stat,v=scores[i],delta=other?v-other[i]:0,em=bar.querySelector('em')
+    bar.querySelector('i').style.setProperty('--p',v+'%')
+    em.className=delta>0?'positive':delta<0?'negative':''
+    em.textContent=other?signed(delta):v
+   }
+  }else{
+   const ads=Math.round(100*(aimRate(k)/aimRate(base)-1)),recoil=Math.round((k.kick/base.kick-1)*100)
+   const time=loadPlan(id,k).span.toFixed(2),tail='后坐 '+signed(recoil)+'%　瞄速 '+signed(ads)+'%'
+   details=feed+'　换弹 '+time+' 秒　'+tail
+   compact=k.mag+'发 '+time+'s '+tail
+  }
   if(load)load.title=feed+(id===5?' · 装镜逐发补弹，机瞄空仓使用桥夹':'')
   bench.querySelector('.benchHead b').textContent='改装 '+equipped.length+'/'+cards.length
   for(const [i,card] of cards.entries()){
@@ -164,7 +187,7 @@ export function bindBench(parent,id,mask,other,apply,viewer){
    card.setAttribute('aria-label',defaultPart.slot+' · '+short)
    card.querySelector('strong').textContent=short
    card.querySelector('path').setAttribute('d',variants[part?.key||defaultPart.key]||outlines[i])
-   card.title=defaultPart.slot+'　'+(part?part.name+' · '+part.effect:'原装')
+   card.title=defaultPart.slot+'　'+(part?(viewer?part.name:part.name+' · '+part.effect):'原装')
    for(const b of rails[i].children){
     b.setAttribute('aria-pressed',bit===1?+b.dataset.sight===sightCode(mask):(part||empty).key===b.dataset.part)
    }
@@ -177,12 +200,6 @@ export function bindBench(parent,id,mask,other,apply,viewer){
     b.title=installed(id,selection).map(p=>p.short).join(' · ')
    }
   }
-  parent.querySelectorAll('.ratings .bar').forEach((bar,i)=>{
-   const v=k.stats[i],delta=other?v-other.stats[i]:0,em=bar.querySelector('em')
-   bar.querySelector('i').style.setProperty('--p',v+'%')
-   em.className=delta>0?'positive':delta<0?'negative':''
-   em.textContent=other?(delta>0?'+':'')+delta:v
-  })
   summary()
  }
  function commit(value){
@@ -201,8 +218,7 @@ export function bindBench(parent,id,mask,other,apply,viewer){
    const part=options[index]
    if(studio){
     b.dataset.piece=part.key
-    const trial=()=>studio.tryPart(b,part,bit===1?withSight(id,mask,part.code):pickAttachment(id,mask,bit,part===empty?null:part.key))
-    studio.bindChoice(b,trial)
+    studio.bindChoice(b,part,()=>bit===1?withSight(id,mask,part.code):pickAttachment(id,mask,bit,part===empty?null:part.key))
     continue
    }
    for(const ev of ['focus','pointerenter'])b.addEventListener(ev,()=>summary(part))
@@ -242,6 +258,66 @@ export function bindBench(parent,id,mask,other,apply,viewer){
  return studio
 }
 
+// Situational effects are not part of the seven always-on weapon scores.
+function partNote(part){
+ if(part.bit===8)return '腰射更稳 · L 开关'
+ if(part.key==='pod')return '静止卧姿更稳'
+ if(['grip','tape'].includes(part.key))return '移射更稳'
+ if(part.key==='flash')return '减弱枪口焰光'
+ const note=part.effect.split(' · ')[0]
+ return note.includes('%')?'':note
+}
+function scoreSheet(page,id,viewer){
+ const card=page.querySelector('.performance'),tabs=card.querySelector('.scoreTabs')
+ const canvas=card.querySelector('canvas'),rows=card.querySelector('.scoreRows')
+ const scores={},masks={stock:0}
+ let build,base,slot
+ function portrait(){
+  if(card.open)viewer()?.portrait(canvas,masks[build],slot)
+ }
+ function update(){
+  for(const b of tabs.children)b.setAttribute('aria-pressed',b.dataset.build===build)
+  for(const b of card.querySelectorAll('[data-base]'))b.setAttribute('aria-pressed',b.dataset.base===base)
+  rows.innerHTML=scores[build].map((value,i)=>{
+   const prior=scores[base][i],delta=value-prior
+   const style='--filled:'+Math.min(prior,value)+'%;--change:'+Math.abs(delta)+'%'
+   return '<div><dt>'+ratingNames[i]+'</dt><dd class="'+(delta<0?'loss':'gain')+'">'+
+    '<i aria-hidden="true" style="'+style+'"></i><b>'+value+'</b>'+(delta?' <em>'+signed(delta)+'</em>':'')+'</dd></div>'
+  }).join('')
+ }
+ function open(saved,trial,bit){
+  slot=bit
+  masks.saved=saved;masks.trial=trial
+  for(const key in masks)scores[key]=weaponRatings(id,customize(id,masks[key]))
+  const comparing=trial!==saved
+  build=comparing?'trial':'saved'
+  base=comparing?'saved':'stock'
+  const tab=(key,label)=>{
+   const mask=masks[key]
+   const part=slot===1?opticChoices(id).find(p=>p.code===sightCode(mask)):installed(id,mask).find(p=>p.bit===slot)
+   return '<button data-build="'+key+'"><span>'+(part?.key==='vmx'?'VMX 1×':(part||empty).short)+'</span><small>'+label+'</small></button>'
+  }
+  tabs.innerHTML=comparing?tab('saved','已装')+tab('trial','试装'):''
+  card.querySelector('[data-base=saved]').hidden=!comparing
+  card.querySelector('[data-base=stock]').disabled=!comparing
+  update()
+  card.showModal()
+  portrait()
+ }
+ card.addEventListener('keydown',e=>e.stopPropagation())
+ card.addEventListener('click',e=>{
+  const b=e.target.closest('button')
+  if(!b){
+   const r=card.getBoundingClientRect()
+   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)card.close()
+  }else if(b.hasAttribute('data-dismiss'))card.close()
+  else if(b.dataset.build&&build!==b.dataset.build){
+   build=b.dataset.build;update();portrait()
+  }else if(b.dataset.base){base=b.dataset.base;update()}
+ })
+ return {card,open,portrait}
+}
+
 // A trial is local to the currently displayed weapon. Only confirm writes
 // through the existing loadout path. The in-round editor remains immediate.
 function workshop(page,id,viewer,select,commit,saved){
@@ -250,10 +326,16 @@ function workshop(page,id,viewer,select,commit,saved){
  const focus=b=>b?.focus({preventScroll:true})
  const info=get('.compareFit'),upgrade=get('[data-upgrade]')
  let socket=0,trial=saved(),item=null,open=false,hover=0
- const choices=new Map(),base=kits[id]
- const compare=g=>[g.mag,+loadPlan(id,g).span.toFixed(2),Math.round((g.kick/base.kick-1)*100),Math.round((aimRate(g)/aimRate(base)-1)*100)]
- function bindChoice(b,preview){
-  choices.set(b,preview)
+ const choices=new Map(),sheet=scoreSheet(page,id,viewer)
+ for(const b of page.querySelectorAll('[data-performance]'))b.onclick=()=>{
+  clearTimeout(hover)
+  sheet.open(saved(),socket?trial:saved(),socket)
+ }
+ function bindChoice(b,part,value){
+  const preview=()=>tryPart(b,part,value())
+  choices.set(b,{part,value,preview})
+  b.title=[part.name,partNote(part)].filter(Boolean).join(' · ')
+  b.setAttribute('aria-description',b.title)
   // Ignore flyovers on the way to another choice or the confirm control.
   // Keyboard, clicks and touch do not wait for the hover delay.
   b.addEventListener('pointerenter',e=>{
@@ -269,6 +351,19 @@ function workshop(page,id,viewer,select,commit,saved){
    }
   })
  }
+ // Compare every visible option against the same saved build as the card.
+ function labelChoices(bit){
+  const before=weaponRatings(id,customize(id,saved()))
+  for(const b of rail(bit).children){
+   const {part,value}=choices.get(b),mask=value()
+   const hint=b.querySelector('small')
+   const after=weaponRatings(id,customize(id,mask))
+   const i=after.findIndex((v,j)=>v!==before[j])
+   const delta=i<0?0:after[i]-before[i]
+   hint.dataset.gain=delta?ratingNames[i]+' '+signed(delta):mask===saved()?'已装':partNote(part)
+   hint.className=delta>0?'gain':delta<0?'loss':''
+  }
+ }
  function tryPart(b,part,value){
   if(!socket||b.parentElement!==rail(socket)||item===b)return
   item=b;trial=value
@@ -276,12 +371,14 @@ function workshop(page,id,viewer,select,commit,saved){
   const same=value===saved()
   info.querySelector('span').textContent=same?'当前装配':'试装中'
   info.querySelector('strong').textContent=part.name
-  info.querySelector('p').textContent=part.effect
-  const before=compare(customize(id,saved())),after=compare(customize(id,value))
-  const metric=(i,v)=>i>1?signed(v)+'%':i?v.toFixed(2)+' 秒':v+' 发'
-  info.querySelector('dl').innerHTML=['弹量','换弹','后坐','瞄速'].map((name,i)=>{
-   const v=after[i],old=before[i],up=(v>old)===(i===0||i===3)
-   return '<div><dt>'+name+'</dt><dd>'+metric(i,old)+(v===old?'':' <em class="'+(up?'gain':'loss')+'">→ '+metric(i,v)+'</em>')+'</dd></div>'
+  const before=weaponRatings(id,customize(id,saved())),after=weaponRatings(id,customize(id,value))
+  const changed=ratingNames.flatMap((_,i)=>after[i]!==before[i]?[i]:[])
+  const related={1:[5,6],2:[3,5],4:[3,5],8:[5],16:[2,4],32:[3,5]}
+  info.querySelector('p').textContent=partNote(part)
+  info.querySelector('dl').innerHTML=(changed.length?changed:related[socket]).map(i=>{
+   const delta=after[i]-before[i]
+   const mark=delta?' <em class="'+(delta>0?'gain':'loss')+'">'+signed(delta)+'</em>':''
+   return '<div><dt>'+ratingNames[i]+'</dt><dd>'+after[i]+mark+'</dd></div>'
   }).join('')
   confirm.disabled=same
   confirm.setAttribute('aria-description',part.name)
@@ -293,6 +390,7 @@ function workshop(page,id,viewer,select,commit,saved){
   if(!v)return
   if(open)v.fit(socket?trial:saved())
   v.workshop(open,socket)
+  sheet.portrait()
  }
  function show(bit){
   const previous=socket
@@ -306,7 +404,8 @@ function workshop(page,id,viewer,select,commit,saved){
   get('.sectionName').textContent=bit?sockets[id].find(p=>p.bit===bit).slot:'武器改装'
   if(bit){
    const current=rail(bit).querySelector('[aria-pressed=true]')
-   choices.get(current)()
+   labelChoices(bit)
+   choices.get(current).preview()
    focus(current)
    current.scrollIntoView({block:'nearest',inline:'nearest'})
   }else focus(previous?get('[data-mod="'+previous+'"]'):back)
@@ -314,6 +413,7 @@ function workshop(page,id,viewer,select,commit,saved){
  }
  function dispose(){
   clearTimeout(hover)
+  if(sheet.card.open)sheet.card.close()
   open=false;socket=0;item=null
   delete page.dataset.studio
  }
@@ -334,5 +434,5 @@ function workshop(page,id,viewer,select,commit,saved){
   }
  }
  get('[data-reset]').onclick=()=>viewer()?.reset()
- return {show,tryPart,ready,dispose,bindChoice,back:leave,get open(){return open}}
+ return {show,ready,dispose,bindChoice,back:leave,get open(){return open}}
 }

@@ -4,6 +4,7 @@ import { built, civic, type Lot, type Kind } from './city.ts'
 import { unit, dwelling } from './units.ts'
 import { room, roomFront } from './interiors.ts'
 import { household } from './living.ts'
+import { stair, stairBack } from './homeMotion.ts'
 import { design } from './designs.ts'
 import { rand, pi, sin, cos } from './math.ts'
 import type { Simulation } from './simulation.ts'
@@ -366,11 +367,11 @@ export function furnish(
     if (!floor && W > 4) plant(k, -u.mirror * (W / 2 - 0.849), -D / 2 + 0.672, 1.1)
     if (floor) {
       // Guard around the stairwell and the descending tread visible from the landing.
-      const x = -u.mirror * (W / 2 - 0.421),
-        z = D / 2 - 2.22
+      const x = -u.mirror * (W / 2 - stair.x),
+        z = D / 2 - stairBack(stair.end / 2)
       k.box(x, 0.236, z, 0.617, 0.03, 1.852, wood)
-      for (let b = 0; b < 9; b++)
-        k.box(x, 0.257, z + 0.831 - 0.205 * b, 0.574, 0.021, 0.184, 0x8d5b35 + b * 0x070604)
+      for (let b = 1; b < stair.end; b++)
+        k.box(x, 0.257, D / 2 - stairBack(b), 0.559, 0.021, stair.depth - 0.012, 0x8d5b35 + b * 0x060503)
       for (let i = -2; i <= 2; i++) k.cyl(x + u.mirror * 0.316, 0.493, z + i * 0.443, 0.043, 0.509, iron)
       k.box(x + u.mirror * 0.316, 0.76, z, 0.078, 0.062, 1.886, wood)
     }

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { Simulation } from '../src/simulation.ts'
 import { sample } from '../src/city.ts'
-import { Kit } from '../src/kit.ts'
+import { outsole, sock, upper } from '../src/footwear.ts'
+import { Kit, shapes } from '../src/kit.ts'
 import { Rooms } from '../src/venues.ts'
 import { room, walkable, local } from '../src/interiors.ts'
 import { unit, unitCount } from '../src/units.ts'
@@ -10,8 +11,26 @@ import { CameraRig } from '../src/camera.ts'
 import { Section } from '../src/sectionView.ts'
 import { pedestrian } from '../src/residents.ts'
 import { cushionTop, upperFloor } from '../src/childhood.ts'
+import { stair, stairBack } from '../src/homeMotion.ts'
 import { atmosphere } from '../src/atmosphere.ts'
 import { fleetCount } from '../src/fleet.ts'
+
+// At the toe the silhouette should narrow in plan and drop below the
+// instep in profile. Check the geometry shared by children and adults.
+for (const kind of [outsole, upper, sock]) {
+  const mesh = shapes[kind], pos = mesh.attributes.position
+  mesh.computeBoundingBox()
+  const { min, max } = mesh.boundingBox
+  let tip = 0, crown = -Infinity, heel = -Infinity
+  for (let i = 0; i < pos.count; i++) {
+    if (pos.getX(i) > max.x - 0.009) tip = Math.max(tip, Math.abs(pos.getZ(i)))
+    if (pos.getX(i) < 0) heel = Math.max(heel, pos.getY(i))
+    if (pos.getX(i) > 0.09) crown = Math.max(crown, pos.getY(i))
+  }
+  assert(tip > 0 && tip < max.z * 0.65, 'blunt toe')
+  if (kind === outsole) assert(heel - min.y < 0.022 && crown > heel, 'thick sole or missing toe lift')
+  else assert(crown > min.y && crown < max.y - 0.025, 'flat instep')
+}
 
 const city = new Simulation(sample(), 1100)
 const ma = city.people.find((p) => p.name === '马雨桐')
@@ -28,6 +47,24 @@ function figure(p, distance = 3, rain = false) {
   for (const b of k.buckets.values()) assert(b.mat.every(Number.isFinite))
   return new T.Vector3().setFromMatrixScale(k.base).y
 }
+function checkPair(kind) {
+  const count = key => (k.buckets.get(key)?.mat.length ?? 0) / 16
+  assert.equal(count(outsole), kind === outsole ? 2 : 0)
+  assert.equal(count(upper), count(outsole))
+  assert.equal(count(sock), kind === sock ? 2 : 0)
+}
+function footHeights(kind) {
+  const { mat } = k.buckets.get(kind)
+  const positions = shapes[kind].attributes.position
+  const matrix = new T.Matrix4(), vertex = new T.Vector3()
+  return [0, 16].map(offset => {
+    matrix.fromArray(mat, offset)
+    let bottom = Infinity
+    for (let i = 0; i < positions.count; i++)
+      bottom = Math.min(bottom, vertex.fromBufferAttribute(positions, i).applyMatrix4(matrix).y)
+    return bottom
+  })
+}
 const color = (n) => [...k.buckets.values()].some((b) =>
   b.col.some((r, i, colors) => i % 3 === 0 &&
     (Math.round(255 * r) << 16 | Math.round(255 * colors[i + 1]) << 8 | Math.round(255 * colors[i + 2])) === n))
@@ -39,11 +76,17 @@ for (let age = 0; age <= 18; age++) {
   const height = figure(child)
   assert(height > last && height <= 1.04)
   assert(Math.abs(point(0, 0, 0).y - child.y) < 1e-8)
+  if (age >= 2) {
+    checkPair(outsole)
+    for (const sole of footHeights(outsole)) assert(Math.abs(sole - child.y) < 1e-5)
+  }
   if (age < 6) assert(color(0x448a96))
   if (age >= 6 && age < 12) assert(color(0xffcd4d) && color(0x367196))
   else assert(!color(0xffcd4d))
   if (age >= 12 && age < 18) assert(color(0x394664))
-  for (const distance of [23, 85]) assert.equal(figure(child, distance, true), height)
+  assert.equal(figure(child, 23, true), height)
+  if (age >= 2) checkPair(outsole)
+  assert.equal(figure(child, 85, true), height)
   last = height
 }
 assert.equal(figure({ ...child, age: 49 }), last)
@@ -76,8 +119,23 @@ function familyAt(l, j) {
         const v = p.visit
         if (v.waiting) continue
         assert.equal(v.unit, j)
+        if (p.age < 2) {
+          figure(p)
+          checkPair(sock)
+        }
         if (!v.still) {
-          assert(!v.floor && walkable(l, v.x, v.z, j), 'passed through a divider or bed')
+          const onFlight = Math.abs(v.x - u.x + u.mirror * (u.w / 2 - stair.x)) < 1e-5
+          if (v.motion?.stair) {
+            assert(onFlight, 'missed the staircase')
+            assert(p.y >= 0.235 && p.y <= 0.235 + upperFloor, 'left the stairwell')
+          } else {
+            // The player cannot walk off the landing. A resident using the
+            // stairs crosses that buffer along the centreline of the flight.
+            const back = u.front - v.z
+            const landing = v.floor && onFlight && back >= stairBack(stair.end) - 1e-5 && back <= stair.landing
+            assert(landing || walkable(l, v.x, v.z, j, !!v.floor), 'passed through a divider or bed')
+            assert.equal(p.y, 0.235 + (v.floor ? upperFloor : 0))
+          }
           assert(p.age >= 2, 'infant walked across the room')
         }
         if (v.seat >= 0) {
@@ -97,6 +155,7 @@ function familyAt(l, j) {
       assert(!positions.has(key), 'overlapping family members')
       positions.add(key)
       const h = figure(p)
+      checkPair(sock)
       if (sleep) {
         const pillow = local(l, point(0, 0.84, 0))
         assert(Math.abs(pillow.x - v.x) < 1e-5 && pillow.z < v.z - 0.18)
@@ -106,17 +165,15 @@ function familyAt(l, j) {
       } else {
         assert(v.seated)
         assert(Math.abs(point(0, 0.333, 0).y - cushionTop(v)) < 1e-5)
-        for (const b of k.buckets.values()) {
-          if (b.kind !== 'round') continue
-          for (let i = 0; i < b.mat.length; i += 16) {
-            if (Math.abs(b.mat[i + 5] - h * 0.032) > 1e-5) continue
-            const sole = b.mat[i + 13] - 0.016 * h
-            assert(sole >= p.y - 1e-5)
-            if (p.age < 2) assert(sole > p.y + 0.05)
-          }
+        for (const sole of footHeights(sock)) {
+          assert(sole >= p.y - 1e-5)
+          if (p.age < 2) assert(sole > p.y + 0.05)
+          if (p.age >= 18) assert(Math.abs(sole - p.y) < 1e-5)
         }
       }
       const head = point(0, 0.84, 0)
+      assert.equal(figure(p, 23), h)
+      checkPair(sock)
       assert.equal(figure(p, 85), h)
       assert(point(0, 0.84, 0).distanceTo(head) < 1e-6)
       assert.equal([...k.buckets.values()].reduce((n, b) => n + b.mat.length / 16, 0), 4)
@@ -165,6 +222,8 @@ const counter = new Rooms()
 Object.assign(child, { age: 11, at: cafe, work: cafe })
 counter.enter(child, 800)
 assert(!child.visit.employee)
+figure(child)
+checkPair(outsole)
 child.work = child.home
 counter.restoreCounter(city, cafe, [{
   id: child.id, seat: 1, slot: 0, time: 1, phase: '坐下喝咖啡', duration: 15,

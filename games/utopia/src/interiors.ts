@@ -37,6 +37,7 @@ export function walkable(l: Lot, x: number, z: number, index?: number, upstairs 
     if (Math.abs(dx) > R - 0.19 || back < 0.17 || back > u.depth - 0.19) return false
     if (upstairs)
       return !(
+        (dx < -R + 0.89 && back > 1.08 && back < 3.31) ||
         (dx > R - 1.323 && back > 1.37 && back < 3.57) ||
         (Math.abs(dx) < 0.61 && back > 3.93) ||
         (dx < -R + 0.55 && back > 3.74)

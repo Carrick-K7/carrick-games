@@ -72,7 +72,8 @@ export function createTeaCaddy(parent: THREE.Object3D, paper?: THREE.Material) {
   let open = 0;
   const update = (state?: TeaRoomState, dt = 0) => {
     // The jar holds a tea only between taking the leaves and brewing them.
-    const held = !!state?.leaf && state.phase === 'idle';
+    const held = !!state?.leaf && (state.phase === 'idle' ||
+      state.gongfu !== undefined && state.phase === 'steeping' && state.elapsed < 3.68);
     setSlip(held ? TEA_COLLECTION.findIndex(t => t.id === state!.leaf) : -1);
     const target = held ? 1 : 0;
     const step = Math.max(0, Math.min(1, dt / .28));

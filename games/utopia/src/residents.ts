@@ -5,9 +5,12 @@ import { hoe } from './islanders.ts'
 // +X is forward, Y up. Walk phase comes from distance travelled, not wall-clock time.
 import * as T from 'three'
 import { Kit, custom, cream, ink, iron } from './kit.ts'
-import { sin, cos, pi, rand } from './math.ts'
+import { sin, cos, pi, rand, lerp, smooth } from './math.ts'
 import type { Person } from './simulation.ts'
 import { asleep, cushionTop, headRatio, homeToy, schoolBag, stature } from './childhood.ts'
+import { shoesOn, stair, stairY } from './homeMotion.ts'
+import { drawFoot, wool } from './footwear.ts'
+import { dwelling } from './units.ts'
 
 const coat = custom(
   new T.LatheGeometry(
@@ -77,8 +80,9 @@ function head(k: Kit, p: Person, look: ReturnType<typeof outfit>, y: number, tim
   const school = p.age >= 6 && p.age < 12 && !p.visit
   const style = school ? 3 : p.age < 6 ? 2 : look.style
   const accent = school ? 0xffcd4d : look.accent
-  const glasses = p.age >= 6 && look.glasses && !asleep(p.visit)
-  const blink = asleep(p.visit) || (time + p.id * 0.421) % (3.4 + (p.id % 6) * 0.34) < 0.113
+  const resting = asleep(p.visit) && (p.visit?.motion?.lie ?? 1) > 0.8
+  const glasses = p.age >= 6 && look.glasses && !resting
+  const blink = resting || (time + p.id * 0.421) % (3.4 + (p.id % 6) * 0.34) < 0.113
   k.add(face, 0.024, y, 0, 0.338, 0.362, 0.37, skin, 12)
   // Sculpt the hairline independently of the face to keep the eyebrows clear.
   k.add(cap, -0.006, y + 0.047, 0, 0.391, 0.346, 0.414, hair, 0, 0, 0, 0.075)
@@ -150,6 +154,21 @@ function umbrella(k: Kit, x: number, y: number, z: number, c: number, close: boo
   }
   k.rod(x, y - 0.061, z, x - 0.058, y - 0.061, z, 0.025, ink)
 }
+// One shoe carries the weight while the other passes over a riser. The same
+// contact curve runs backwards on descent, including the half-strides at both ends.
+function stairFoot(t: number, direction: number, s: number, height: number) {
+  const parity = s === 1 ? 1 : 0
+  const previous = 2 * Math.floor((t - parity) * 0.5) + parity
+  const from = Math.max(previous, 0), to = Math.min(previous + 2, stair.end)
+  const phase = (t - from - (from === 0 && to === 1 ? 0 : 0.5)) * (to - from === 1 ? 2 : 1)
+  const lift = sin(pi * smooth(phase))
+  const progress = lerp(from, to, smooth((phase - 0.26) / 0.74))
+  const y = lerp(stairY(from), stairY(to), smooth(phase / 0.7))
+  // The sole is a little longer than a tread. Leave its heel over the edge.
+  const foot = ((progress - t) * stair.depth - 0.027) * direction / height - 0.032
+  const ankle = 0.078 + (y - stairY(t)) / height + 0.075 * lift
+  return { foot, ankle, knee: foot * 0.48 + 0.048 + 0.095 * lift, kneeH: lerp(0.39, ankle, 0.48) + 0.084 * lift + (height < 0.55 ? 0.02 : 0) }
+}
 export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, time: number,hands?:CafeHands) {
   let look = looks.get(p.id)
   if (!look || look.senior !== (p.age > 58)) {
@@ -159,9 +178,15 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
   const { skin, hair, accent, pants, jacket, bag, shoes } = look
   const young = p.age < 18, school = p.age >= 6 && p.age < 12
   const growth = stature(p.age), height = look.height * growth
-  const asleepNow = asleep(p.visit)
-  const seated = p.visit?.seated,
+  const v = p.visit, motion = v?.motion
+  const asleepNow = asleep(v), lie = motion?.lie ?? (asleepNow ? 1 : 0)
+  const seated = v?.seated,
     working = p.visit?.employee && p.visit.still
+  const bend = motion?.bend ?? (seated ? 1 : 0)
+  const homeSeat = seated && dwelling(v.l), table = homeSeat && v.seat === 0
+  const lap = table && p.age < 6
+  const reach = table && !lap ? motion ? smooth((motion.time - 0.88) / 0.34) : 1 : 0
+  const ready = seated && bend > 0.92 && (!table || !motion || motion.turn > 0.97)
   const cloth = p.clothes,
     near = distance2 < 17 * 17,
     wet = rain && p.id % 5 !== 0
@@ -170,17 +195,21 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     sw = moving ? sin(phase) : 0
   // Anchor the hips on the cushion. A child's legs can hang over the
   // edge without stretching the shin to the floor.
-  const baseY = seated ? cushionTop(p.visit!) - (0.39 - 0.057) * height : p.y
-  k.at(p.x + p.ox, baseY, p.z + p.oz, p.a)
-  if (asleepNow && p.visit) {
-    // Rest the heels on the duvet, inclining the back towards the pillows.
-    // A horizontal pose at head height leaves the legs floating in the air.
-    const angle = p.a - p.visit.a,
-      feet = 0.51 * height - (1 - growth) * 0.19,
-      duvet = p.y - 0.004 + 0.37 + 0.133 / 2
-    k.at(p.x + feet * sin(angle), duvet + 0.058 * height, p.z + feet * cos(angle), angle - pi / 2)
-      .grade(pi / 2 - 0.19)
-  }
+  const duvet = p.y - 0.004 + 0.37 + 0.133 / 2
+  const cushion = asleepNow ? duvet : seated ? cushionTop(v) : 0
+  // Step up to a tall bed before sliding inwards, especially for small children.
+  const support = asleepNow && motion ? smooth((motion.time - 0.14) / 0.50)
+    : young && seated && motion && height < 0.8 ? smooth((motion.time - 0.3) / 0.62) : bend
+  const baseY = lerp(p.y, cushion - 0.333 * height, support), tuck = support * (1 - lie)
+  if (lie && v) {
+    // Sit at the edge, bring the feet onto the duvet, then recline around
+    // the hips. The final head position stays over the same pillow in each mirror.
+    const angle = p.a - v.a, pitch = (pi / 2 - 0.19) * lie
+    const turn = Math.atan2(sin(-pi / 2 - v.a), cos(-pi / 2 - v.a)) * smooth((lie - 0.13) / 0.54)
+    const feet = (0.51 * height - (1 - growth) * 0.19) * lie
+    const y = duvet + (lerp(0.057, 0.060 + 0.39 * sin(0.19), lie) - 0.39 * cos(pitch) + 0.013 * sin(pi * lie)) * height
+    k.at(p.x + feet * sin(angle), y, p.z + feet * cos(angle), p.a + turn).grade(pitch)
+  } else k.at(p.x + p.ox, baseY, p.z + p.oz, p.a)
   k.base.scale(scale.set(height, height, height))
   const ratio = headRatio(p.age)
   if (distance2 > 47 * 47) {
@@ -189,8 +218,8 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     k.ball(-0.022, 0.928, 0, 0.387 * ratio, 0.218 * ratio, 0.389 * ratio, school ? 0xffcd4d : hair)
     // Keep the distant silhouette above the seat. The sleeping pose already
     // inherits its rotation from the bed frame.
-    if (seated) k.box(0.111, 0.39, 0, 0.336, 0.11, 0.222, pants)
-    else k.box(0, 0.194, 0, 0.148 + Math.abs(sw) * 0.121, 0.383, 0.222, pants)
+    k.box(0.111 * tuck, lerp(0.194, 0.39, tuck), 0,
+      lerp(0.148 + Math.abs(sw) * 0.121, 0.336, tuck), lerp(0.383, 0.11, tuck), 0.222, pants)
     if (wet) umbrella(k, 0.15, 0.501, 0.16, cloth, false)
     return
   }
@@ -207,14 +236,15 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
   }
   const bob = moving ? 0.016 * (1 - sw * sw) : 0.003 * cos(time * 2.9 + p.id),
     y = 0.825 + bob,
-    reading = near && !wet && !young && !hands && seated && p.visit?.phase === '在家阅读',
+    reading = near && !wet && !young && !hands && ready && v?.phase === '在家阅读',
     breath = reading ? sin(time * 1.55 + p.id) : 0,
-    bookY = bob + 0.058 + 0.006 * breath
+    bookY = bob + 0.058 + 0.006 * breath + (table ? 0.11 : 0)
   k.add(coat, 0, 0.526 + bob, 0, 0.252, 0.34, 0.331, cloth)
-  k.cyl(0.012, 0.696 + bob, 0, 0.124, 0.122, skin, 12)
-  if (young) {
+  k.cyl(0.012 + 0.042 * lie, 0.696 + bob, 0, 0.124, 0.122, skin, 12)
+  if (young || lie) {
     frame.copy(k.base)
-    k.base.multiply(translate.makeTranslation(0, y, 0))
+    // Support the head on the pillow, clear of the quilt even with long hair.
+    k.base.multiply(translate.makeTranslation(0.098 * ratio * lie, y, 0))
     k.base.scale(scale.set(ratio, ratio, ratio))
     k.base.multiply(translate.makeTranslation(0, -y, 0))
   }
@@ -240,8 +270,8 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     homeToy(k, p.age, '在家阅读', time, bookY)
     k.base.copy(frame)
   }
+  if (young || lie) k.base.copy(frame)
   if (young) {
-    k.base.copy(frame)
     if (p.age < 6) {
       k.add('round', 0.094, 0.482 + bob, 0, 0.082, 0.223, 0.246, 0x448a96)
       for (const s of [-1, 1]) {
@@ -255,7 +285,14 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
       if (near) k.box(0.135, 0.575 + bob, 0.062, 0.012, 0.009, 0.045, school ? 0x367196 : shell)
     }
     if (!p.visit && p.age >= 6) schoolBag(k, school, near, accent, bob)
-    if (seated && p.visit) homeToy(k, p.age, p.visit.phase, time, bob)
+    if (ready && v) {
+      // Set books and toys on the table. Smaller children watch the toy
+      // from the stool, keeping their hands in their lap below the tabletop.
+      if (lap) k.base.multiply(translate.makeTranslation(0.22 / height - 0.205, 0, 0))
+      const lift = lap ? 0.207 / height - 0.041 : table ? 0.236 / height - 0.13 : 0
+      homeToy(k, p.age, v.phase, time, bob + lift)
+      if (lap) k.base.copy(frame)
+    }
   } else if (near) {
     k.cyl(0.009, 0.682 + bob, 0, 0.158, 0.045, jacket === 0 ? accent : shell)
     if (jacket === 0) {
@@ -295,43 +332,76 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
         k.add('orb', 0.067, 0.586 + bob, s * 0.118, 0.058, 0.202, 0.037, accent, 0, 0, 0, -0.35)
     }
   }
+  const worn = v && dwelling(v.l) ? (p.age < 2 ? 0 : shoesOn(v)) : 2
+  // Ease the final strides into the shoe change. At each half-step the
+  // changing foot is in the air, regardless of the incoming walk phase.
+  const blend = moving && worn > 0 && worn < 2 ? smooth(Math.min(worn, 2 - worn) / 0.4) : 0
+  const stride = blend ? lerp(sw, cos(pi * worn), blend) : sw
+  const raise = blend ? lerp(cos(phase), -sin(pi * worn), blend) : cos(phase)
   for (const s of [-1, 1]) {
+    const shoe = worn - (s === 1 ? 1 : 0)
+    const changing = !moving && shoe > 0 && shoe < 1 ? sin(pi * smooth(shoe)) : 0
     const swing = s * sw,
-      lift = moving ? Math.max(0, cos(phase) * s) : 0
-    const z = 0.073 * s,
-      foot = seated ? 0.25 + (young ? 0.023 * sin(2.7 * time + p.id + s) : 0) : swing * 0.136,
-      ankle = seated ? 0.078 + (young ? Math.max(0, p.y - baseY) : p.y - baseY) / height : 0.078 + 0.076 * lift,
-      knee = seated ? 0.222 : foot * 0.46 + 0.053 * lift + 0.006,
-      kneeH = seated ? 0.386 : 0.239 + lift * 0.028
-    // Articulated knees, heel lift, a separate sole and a cuff.
-    k.rod(0, 0.39 + bob, z, knee, kneeH, z, 0.114, pants)
-    k.ball(knee, kneeH, z, 0.114, 0.102, 0.114, pants)
-    k.rod(knee, kneeH, z, foot, ankle, z, 0.107, pants)
-    k.add('round', foot + 0.029, ankle - 0.023, z, 0.177, 0.076, 0.114, shoes, 0, 0, 0, -0.16 * lift)
-    k.add('round', foot + 0.032, ankle - 0.062, z, 0.186, 0.032, 0.121, shell, 0, 0, 0, -0.16 * lift)
-    if (near) {
-      k.cyl(foot, ankle + 0.013, z, 0.11, 0.05, shell)
-      k.box(foot + 0.059, ankle + 0.016, z, 0.022, 0.009, 0.077, shell)
-      k.box(foot + 0.092, ankle + 0.011, z, 0.013, 0.01, 0.061, shell)
+      lift = moving && !motion?.stair ? Math.max(0, raise * s) : changing
+    const z = 0.073 * s
+    let foot = s * stride * 0.136 + 0.054 * changing, ankle = 0.078 + 0.076 * lift
+    let knee = foot * 0.46 + 0.053 * lift + 0.006, kneeH = 0.239 + lift * 0.028
+    if (motion?.stair && motion.tread !== undefined) {
+      const step = stairFoot(motion.tread, motion.stair, s, height)
+      foot = step.foot
+      ankle = step.ankle
+      knee = step.knee
+      kneeH = step.kneeH
+    } else if (seated || asleepNow) {
+      // Shift weight between the feet during each pivot. During the bend
+      // the adult heels stay at floor level while the hips move backwards.
+      const step = motion ? sin(pi * smooth((motion.time - (s === 1 ? 0.04 : 0.24)) / 0.4)) : 0
+      const swivel = table && motion ? sin(pi * smooth((motion.turn - (s === 1 ? 0 : 0.35)) / 0.65)) : 0
+      const extension = young ? (lap ? 0.262 : 0.25) + 0.023 * sin(2.7 * time + p.id + s)
+        + (table && motion ? 0.055 * sin(pi * motion.turn) : 0) : table ? 0.25 / height : 0.25
+      foot = tuck * extension
+      const floor = young || asleepNow ? Math.max(0, p.y - baseY) : p.y - baseY
+      const heels = asleepNow && motion ? 0.37 * smooth((motion.time - 0.65) / 0.35) * Math.sqrt(1 - lie) : 0
+      ankle = 0.078 + floor / height + 0.04 * step + 0.054 * swivel + heels
+      knee = lerp(0.006, 0.222, Math.sqrt(tuck))
+      // Even the tallest diner needs clearance under the 0.5825 table underside.
+      kneeH = lerp(0.239, table ? 0.377 : 0.386, tuck) + 0.4 * heels
     }
+    // Change one foot at the top of its lift while the other stays planted.
+    k.rod(0, 0.39 + bob, z, knee, kneeH, z, asleepNow || homeSeat ? 0.099 : 0.114, pants)
+    k.ball(knee, kneeH, z, 0.114, 0.102, 0.114, pants)
+    // Split the shin at the hem. A vertical cuff over a tilted trouser leg
+    // breaks through the fabric on both the walk and the change of shoes.
+    const hemX = lerp(foot, knee, 0.22), hemY = lerp(ankle, kneeH, 0.22)
+    k.rod(knee, kneeH, z, hemX, hemY, z, 0.107, pants)
+    k.rod(hemX, hemY, z, foot, ankle, z, 0.102, wool)
+    drawFoot(k, foot, ankle, z, -0.16 * lift, shoe >= 0.5, shoes, near)
     if(hands) {cafeArm(k,hands,s,skin,cloth); continue}
     if (!young && !moving && !wet && !p.visit && hobbyHands(k, p, s, bob, time, cloth, skin, near)) continue
     const hold = wet && s === 1,
-      armZ = s * (reading ? 0.19 : 0.181),
-      elbow = working || seated ? 0.076 : hold ? 0.037 : -0.066 * swing - 0.017,
-      hand = reading ? 0.245 : young && seated ? 0.202 + 0.016 * sin(time * 2 + s) : working || seated ? 0.228 + 0.036 * sin(time * 3 + s) : hold ? 0.166 : -swing * 0.131 + 0.025,
-      handY = reading ? 0.453 + bookY :
-        (working
-          ? 0.58 + 0.066 * sin(time * 4 + s)
-          : seated
-            ? 0.54
-            : hold
-              ? 0.569
-              : 0.389 + 0.036 * sw * sw) + bob
+      armZ = s * (reading ? 0.19 : lap ? 0.105 : 0.181),
+      elbowY = lerp(0.494, young ? 0.333 + 0.245 / height : 0.603, reach) + bob,
+      elbow = seated ? lerp(-0.017, table ? 0.064 : 0.076, bend)
+        : working ? 0.076 : hold ? 0.037 : -0.066 * swing - 0.017
+    let hand = hold ? 0.166 : -swing * 0.131 + 0.025
+    let handY = (hold ? 0.569 : 0.389 + 0.036 * sw * sw) + bob
+    if (reading) {
+      hand = 0.245
+      handY = 0.453 + bookY
+    } else if (seated) {
+      const grip = lap ? 0.08 : young ? 0.202 + 0.016 * sin(time * 2 + s)
+        : table ? 0.213 + 0.022 * sin(time * 3 + s) : 0.228 + 0.036 * sin(time * 3 + s)
+      hand = lerp(0.025, grip, bend)
+      // Keep the forearm above the fixed-height table at different heights.
+      handY = lerp(lerp(0.389, 0.54, bend), 0.333 + (young ? 0.265 : 0.287) / height, reach) + bob
+    } else if (working) {
+      hand = 0.228 + 0.036 * sin(time * 3 + s)
+      handY = 0.58 + 0.066 * sin(time * 4 + s) + bob
+    }
     k.ball(0, 0.595 + bob, s * 0.151, 0.119, 0.133, 0.115, cloth)
-    k.rod(0, 0.601 + bob, s * 0.149, elbow, 0.494 + bob, armZ, 0.107, cloth)
-    k.ball(elbow, 0.494 + bob, armZ, 0.107, 0.108, 0.107, cloth)
-    k.rod(elbow, 0.494 + bob, armZ, hand, handY, armZ, 0.093, jacket === 2 ? skin : cloth)
+    k.rod(0, 0.601 + bob, s * 0.149, elbow, elbowY, armZ, 0.107, cloth)
+    k.ball(elbow, elbowY, armZ, 0.107, 0.108, 0.107, cloth)
+    k.rod(elbow, elbowY, armZ, hand, handY, armZ, 0.093, jacket === 2 ? skin : cloth)
     k.ball(hand, handY, armZ, 0.092, 0.101, 0.091, skin, 12)
     if (reading) {
       // The palm supports the cover while one thumb follows the text.
@@ -341,10 +411,10 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     if (near && jacket !== 2)
       k.rod(
         elbow * 0.51 + hand * 0.49,
-        (0.494 + bob) * 0.51 + handY * 0.49,
+        elbowY * 0.51 + handY * 0.49,
         armZ,
         elbow * 0.35 + hand * 0.65,
-        (0.494 + bob) * 0.35 + handY * 0.65,
+        elbowY * 0.35 + handY * 0.65,
         armZ,
         0.096,
         shell,
