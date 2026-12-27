@@ -119,7 +119,7 @@ export function registerVillaInteractionTests() {
     await expect(page.locator('#' + VILLA_SWITCH_ID)).toBeVisible();
     await expect(page.locator('#' + VILLA_SWITCH_ID)).toBeFocused();
     await expect(page.locator('[data-villa-use]')).toHaveCount(0); expect(errors).toEqual([]);
-    console.log('Villa phone timings (ms)', test.info().project.name, {
+    console.log('Villa phone timings (ms)', page.context().browser()?.browserType().name(), {
       firstFrame:Math.round(frame-start), controls:Math.round(ready-frame),
       twoTaps:Math.round(fed-ready), returnToPortal:Math.round(performance.now()-fed),
     });
