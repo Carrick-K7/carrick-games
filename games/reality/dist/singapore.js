@@ -280,7 +280,7 @@ function startBus(t,i,auto,departure=null){
  if(t.detour!==line.detour)t=busTrip(line)
  i=line.ordinals?line.ordinals.indexOf(choice.i):choice.i
  const fleet=vehicle(t.no,chosen?.m,t.dir,chosen?.ts,chosen?.origin)
- if(chosen){virtualTime=chosen.at-6000;lastClock=-Infinity;settings()}
+ if(chosen){virtualTime=chosen.at-6000;lastClock=-Infinity}
  const parked=bus?.parkedCar||parkedCar(car)
  bus=Object.assign(t,departureState(t,i,auto,chosen))
  if(parked)bus.parkedCar=parked
@@ -289,7 +289,10 @@ function startBus(t,i,auto,departure=null){
  const q=busPose(t,bus.at,fleet.model)
  car={...newCar(q,'bus'),elev:q.elev,model:fleet.model,operator:fleet.operator,route:t.no,dest:t.list.at(-1).name,door:empty?0:1,open:!empty}
  if(chosen)car.runKey=runKey(t.no,t.dir,chosen.ts,chosen.origin)
- foot=fare=null;resetCam();save()
+ foot=fare=null;resetCam()
+ // Settings reads the new coach's wiper mode and saves the trip. On
+ // direct entry launch() does both after the controls have been bound.
+ if(ready)settings()
  if(bus.index>i&&depot(t.list[i].id)){
   const first=bus.list[bus.index],name=first.id+' '+first.name
   toast(empty?'总站不载客　·　空车驶往 '+name:t.no+' 路　·　已在首个载客站 '+name+' 上车',4650);return
