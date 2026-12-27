@@ -15,6 +15,7 @@ import {setDoors,doorMask,doorCount,openLandingDoor,stepDoors} from './sg-doors.
 import {applyFare,dropLanding,startTransfer,tickFare} from './sg-hire.js'
 import {taxiLanding} from './sg-landing.js'
 import {stepWipers,wiperMode,wiperModes,runningLights} from './sg-wipers.js'
+import {holdOnReturn} from './sg-connection.js'
 import {readSingapore,saveSingapore} from './sg-journey.js'
 import {base as lwn} from './sg-arc.js'
 import {kerb,atKerb,atBay} from './sg-kerbs.js'
@@ -183,6 +184,8 @@ function stepOff(landing){
  if(bus?.parkedCar){
   car=disembark(car,bus)
   bus=null
+  // Show the parked car before the first street frame finishes loading.
+  parkingUI.update()
  }
  resetCam();save()
 }
@@ -796,11 +799,14 @@ async function launch(){
  if(params.has('time'))setTime(({day:12,dusk:18,night:22,sync:-1})[params.get('time')]??hour)
  if(params.get('view')==='cab'){foot=null;resetCam(1)}
  if(location.search&&window.name!=='carrick-offline')try{history.replaceState(null,'',location.pathname)}catch{}
+ const heldRide=restored&&!trip&&!spot&&!foot&&holdOnReturn(car,bus)
+ if(heldRide)bus.paused=true
  inputs();settings()
  stamp=performance.now();clock(stamp);paint(stamp,streetTraffic(player(),bus,seconds,gameNow()));hud()
  if(window.realityRecovery.failed)return
  ready=true;save();$('loader').hidden=true;window.realityRecovery.finish()
  if(params.has('map'))openAtlas(params.get('map')==='bus'?'lines':'places')
+ else if(heldRide)toast('已恢复停站　·　按 F 下车，或点击站名继续搭乘',5200)
  else if(spot?.slug==='arc')toast('沿坡道前行至 The Arc 入口，反向可至 27211 站',4800)
  else if(spot?.id==='27211'||atKerb(foot)?.id==='27211'&&!bus)toast('沿有盖步道前往 The Arc　·　F 选择经停线路',4800)
  else if(atKerb(foot)&&foot.waiting&&!bus)toast('F 选择经停线路　·　1 出租车',4500)

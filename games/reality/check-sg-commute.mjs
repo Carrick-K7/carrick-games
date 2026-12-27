@@ -12,7 +12,7 @@ const {atKerb,atBay,kerb}=await import('./dist/sg-kerbs.js')
 const {stepDoors,openLandingDoor}=await import('./dist/sg-doors.js')
 const {nearParked}=await import('./dist/sg-garage-walk.js')
 const {observe,assess,parkingLots,parkingBeacon}=await import('./dist/parking.js')
-const {parkedCar,canEmbark}=await import('./dist/sg-connection.js')
+const {parkedCar,canEmbark,holdOnReturn}=await import('./dist/sg-connection.js')
 const {saveSingapore,readSingapore}=await import('./dist/sg-journey.js')
 const {prepareFlow}=await import('./dist/sg-flow.js')
 const {masks}=await import('./dist/sg-world.js')
@@ -148,6 +148,11 @@ function ride(id,to){
  const last=b.list.findIndex((q,i)=>i>first&&q.id===to)
  assert(last>first)
  let bus=resume(b),still=0,maxWait=0,path=0
+ assert(holdOnReturn(car,bus))
+ for(const patch of [{auto:false},{live:false},{parkedCar:null},{finished:true},{wait:.85}])
+  assert(!holdOnReturn(car,{...bus,...patch}))
+ for(const patch of [{v:.2},{open:false},{door:.5},{x:car.x+10}])
+  assert(!holdOnReturn({...car,...patch},bus))
  const calls=[id]
  while(bus.index<=last&&!bus.finished){
   const before={...car}
