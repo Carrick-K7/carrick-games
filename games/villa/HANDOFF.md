@@ -1,6 +1,6 @@
 # Carrick Villa 交接
 
-- 1.41 [手部动作](assets-sources/FIRST-PERSON-HANDS.md)加入驾驶、茶席、阅读和垂钓。仪表避让、指尖接触与减少动态效果有独立检查。返回门户分开核对主框架发出请求和文档就绪。
+- 1.41.1 [窗边小记](src/villaReading.ts)保留装帧与翻页，系统减少动态效果时直接换页。游戏操作沿用 1.40，手和衣袖暂缓，不新增镜面。核对[回家路线](tests/villa-homecoming.local.ts)的书签、窄屏和键盘关闭。返回门户分别记录主框架请求与文档就绪耗时。
 
 - 1.40 [宠物近景](assets-sources/COMPANION-PORTRAITS.md)包括边牧、泰迪、猫、两只兔和两只鹦鹉。边牧继承原犬记录，泰迪有独立卧垫和餐盘。猫狗正脸使用 Blender 预制截面。核对[旧六槽数据和按份领取](tests/villaPetFeeders.test.ts)。改头部时核对[正面视线与手喂](tests/villaCompanionPortrait.test.ts)、[定时喂食](tests/villaPetFeederJourney.test.ts)、[合批和贴合](tests/villaCoatPlumage.test.ts)及[回家路线](tests/villa-homecoming.local.ts)。
 

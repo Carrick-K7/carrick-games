@@ -1,4 +1,4 @@
-import { teaGrip, porcelainGrip } from './villaTeaGrip.js';
+import { teaGrip } from './villaTeaGrip.js';
 import * as THREE from 'three';
 import { teaLeaf } from './villaTeaCollection.js';
 import { teaCupShell, teaFreeSurface } from './villaTeaWare.js';
@@ -168,10 +168,21 @@ export function createGongfuSurface(material:THREE.Material) {
 
 function buildGongfuGrip(parent:THREE.Group) {
   const liquor=teaLiquorFinish('visitor/gongfu-liquor',false,true);
-  const group=new THREE.Group(), hand=porcelainGrip(), surface=createGongfuSurface(liquor);
+  const group=new THREE.Group(), hand=teaGrip(), surface=createGongfuSurface(liquor);
   group.name='visitor/gongfu';
   hand.name='visitor/gongfu-grip';
   surface.mesh.name='visitor/gongfu-infusion';
+  // Close the thumb from the near side and curl the fingertips from behind.
+  // Keep the sleeve and wrist at their original size, with the index below
+  // the cobalt lines and the other fingers folding under the foot.
+  const p=hand.geometry.getAttribute('position');
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i), z=p.getZ(i);
+    const flex=smooth(Math.abs(z)/.024)*(1-smooth((x-.045)/.035));
+    p.setZ(i,z+(z>0?-.01455:.00875)*flex);
+  }
+  hand.geometry.computeVertexNormals();
+  hand.position.set(-.015,-.024,0);
   group.add(createGongfuCup(),surface.mesh,hand);
   parent.add(group);
   return {group,surface,liquor};
