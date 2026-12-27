@@ -2,6 +2,8 @@
 export const VILLA_FIREPLACE_WALL = { x: -10, centerZ: -0.1, depth: 0.42, backZ: -0.1 - 0.42 / 2 } as const;
 const backZ = VILLA_FIREPLACE_WALL.backZ;
 
+export const VILLA_LIVING_SOFA = { x: -8, z: 5.8, width: 4.2, cushions: 4 } as const;
+
 /** South/living-facing cabinet. Equipment and interaction share this exact transform. */
 export const VILLA_TEA_BAR = {
   x: -7.05, z: backZ + 0.8 / 2, width: 2.2, depth: 0.8, height: 0.95, backZ,

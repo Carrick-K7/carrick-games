@@ -17,7 +17,7 @@ import { createTeaService, fitTeaTable } from './villaTeaService.js';
 import { createTeaCaddy } from './villaTeaCaddy.js';
 import type { TeaRoomState } from './villaTeaRoom.js';
 import { VILLA_AQUARIUM, VILLA_BEDS, VILLA_RELAX_SEATS, registerVillaSeatCollider, villaRelaxSeat } from './villaSeating.js';
-import { VILLA_FIREPLACE_WALL } from './villaLivingLayout.js';
+import { VILLA_FIREPLACE_WALL, VILLA_LIVING_SOFA } from './villaLivingLayout.js';
 import type { VillaPracticalSink } from './villaHomeModel.js';
 import { createVillaLinenShades } from './villaLinenShades.js';
 import { tintVillaLamp } from './villaHouseLightOptics.js';
@@ -82,6 +82,7 @@ export interface VillaFurnishingState {
 /** Procedural, scene-owned furnishings. The host disposes geometry/material/maps by traversal. */
 export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSink): {
   colliders: VillaCollider[];
+  linenWeave: THREE.Texture;
   bindVacuumWorld(world: VillaVacuumWorld): void;
   vacuumProbe(): ReturnType<VillaVacuumMachine['probe']>;
   vacuumObstacle: VillaCollider;
@@ -283,7 +284,9 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   }
 
   // Living room. The chaise is on the west, preserving the route to the aquarium.
-  at(-8, 0, 5.8, 0, () => sofa(4.2, linen, true, 'sofa-living')); rug(-8, 0.018, 3.9, 6.1, 4.15, 0.028, 'madder');
+  const living = VILLA_LIVING_SOFA;
+  at(living.x, 0, living.z, 0, () => sofa(living.width, linen, true, 'sofa-living', living.cushions));
+  rug(living.x, 0.018, 3.9, 6.1, 4.15, 0.028, 'madder');
   at(-7.6, 0, 3.55, 0, () => { table(2.2, 1.25, 0.44, walnut); boundBook(kit, -.45, .44, .06, .065, .54, .39, sage, true, 0, {press:artMat,edition:8}); at(-.43, .505, .025, .09, () => boundBook(kit, 0, 0, 0, .047, .46, .34, terra, true, 0, {press:artMat,edition:0})); tea(.6, .44, .13); plant(.05, .44, -.25, 0.46, true); });
   at(-10.8, 0, 6.8, 0, () => lamp(true)); plant(-3, 0, 7.9, 1.45);
   // The live lawn cat occasionally visits; no duplicate static animal on the sofa.
@@ -736,6 +739,6 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     return shadowChanged;
   };
   update(0, { evening: false, fireplace: true, gaming: true, fedUntil: 0 });
-  return { colliders, update, bindVacuumWorld: world => cleaner.bind({ fixed: world.fixed, live: [...world.live, ...fridge.doorColliders] }),
+  return { colliders, linenWeave: linen.map, update, bindVacuumWorld: world => cleaner.bind({ fixed: world.fixed, live: [...world.live, ...fridge.doorColliders] }),
     vacuumProbe: () => cleaner.probe(), vacuumObstacle: cleaner.obstacle, resetVacuum: () => { cleaner.reset(); poseVacuum(); } };
 }

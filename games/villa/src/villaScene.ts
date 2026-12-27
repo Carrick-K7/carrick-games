@@ -555,7 +555,7 @@ export class VillaScene {
     bindVillaHearthReflection(this.scene);
     this.staticView.sealEstateFinishes();
     this.collection=createVillaDecorScene(this.scene,this.surveyedSun.wireReceiver);
-    this.linen=hangVillaCurtains(this.scene);
+    this.linen=hangVillaCurtains(this.scene,this.furnishings.linenWeave);
     this.handTea=buildCarriedTea(this.scene);
     // Room names belong to the optional floor plan/HUD, never pasted onto the house.
   }

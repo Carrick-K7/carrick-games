@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { FurnitureKit } from './villaFurnitureForms.js';
+import { houseQuilt } from './villaHouseQuiltData.js';
 import { fleck, rugWeaves, rugWidth, weaveRugPixels, type RugWeave } from './villaUpholsteryLoom.js';
 
 const bolts = ['flax', 'hide', 'velvet', 'ticking', 'quilt', 'facing', 'throw', 'twill'] as const;
@@ -7,6 +8,18 @@ export type ClothCut = typeof bolts[number] | RugWeave;
 const width = rugWidth * 2, height = 1024, grainWidth = 256, grainHeight = 1024;
 const family = [0, 1, 2, 0, 0, 0, 3, 3]; // linen/cotton, full-grain hide, short nap, spun wool
 const grainsPerMetre = [185, 271, 139, 94]; // texels, not repeats per cushion
+
+// One cotton panel, with 8 side and 4 end guard texels. The cloth maker
+// samples the same quilting for its loft as the dyer does for the tucks.
+const quilt = atob(houseQuilt);
+function quiltLevel(x: number, y: number) {
+  const col = Math.max(0, Math.min(111, x)), row = Math.max(0, Math.min(55, y));
+  const pair = quilt.charCodeAt(row * 56 + (col >> 1));
+  return col & 1 ? pair & 15 : pair >> 4;
+}
+export function quiltLoft(u: number, v: number) {
+  return quiltLevel(Math.floor(u * 112), Math.floor(v * 56)) / 15;
+}
 
 function dataMap(bytes: Uint8Array, w: number, h: number, name: string) {
   const t = new THREE.DataTexture(bytes, w, h); t.name = name;
@@ -30,6 +43,7 @@ export function makeInteriorTextiles() {
     // Ticking is woven into the mattress bolt. The herringbone and dobby bars
     // are woven once across the scarf and the turned face, never across a seam.
     if (bolt === 3 && (x % 32 === 4 || x % 32 === 6)) tone -= 26;
+    if (bolt === 4) tone = 173 + 5.8 * quiltLevel(x - 8, y - 4) + .45 * (tone - 239);
     if (bolt === 5) tone -= y === 10 || y === 14 || y === 51 ? 41 : y > 44 && y < 49 ? 16 : 0;
     if (bolt === 6) {
       const pick = y < 10 || y > 53 ? 26 : 0, twill = ((x + ((x >> 4) % 2 ? y : -y)) & 7) < 2 ? 16 : 0;
@@ -111,6 +125,7 @@ export function dress(source: THREE.BufferGeometry, cut: ClothCut, dye: THREE.Co
       const u = uv.getX(i), v = uv.getY(i);
       micro[2 * i] = u * fine / grainWidth; micro[2 * i + 1] = (fineBase + v * fine) / grainHeight;
       if (rug >= 0) uv.setXY(i, ((rug % 2) * rugWidth + 3 + (rugWidth - 6) * shape.getX(i)) / width, ((rug >> 1) * 256 + 3 + 250 * shape.getY(i)) / height);
+      else if (shape && cut === 'quilt') uv.setXY(i, (8 + 112 * shape.getX(i)) / width, (512 + bolt * 64 + 4 + 56 * shape.getY(i)) / height);
       else if (shape && (cut === 'facing' || cut === 'throw' || cut === 'twill')) uv.setXY(i, u * coarse / width, (512 + bolt * 64 + 2 + 60 * shape.getY(i)) / height);
       else uv.setXY(i, u * coarse / width, (dyeBase + v * coarse) / height);
       rgb[i * 3] = tint.r * (shade?.getX(i) ?? 1); rgb[i * 3 + 1] = tint.g * (shade?.getY(i) ?? 1); rgb[i * 3 + 2] = tint.b * (shade?.getZ(i) ?? 1);

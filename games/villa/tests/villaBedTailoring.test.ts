@@ -1,6 +1,47 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { bedLayer } from '../src/villaBeddingDrape.js';
+import { clothCutAt, dress, makeInteriorTextiles } from '../src/villaUpholsteryFinish.js';
+
+it('sets down a single seven- or six-column cotton panel without repeating the turnover shadow', () => {
+  const cloth = makeInteriorTextiles();
+  try {
+    const { data, width, height } = (cloth.map as THREE.DataTexture).image;
+    for (const guest of [false, true]) {
+      const g = dress(bedLayer(guest ? 2.1 : 2.55, 'quilt', guest), 'quilt');
+      try {
+        const uv = g.getAttribute('uv'), p = g.getAttribute('position'), columns = guest ? 6 : 7;
+        const range = new THREE.Box2();
+        let head = -Infinity, foot = Infinity, wrongCuts = 0;
+        for (let i = 0; i < uv.count; i++) {
+          const u = uv.getX(i), v = uv.getY(i);
+          if (clothCutAt(u, v) !== 'quilt') wrongCuts++;
+          range.expandByPoint(new THREE.Vector2(u * width, v * height));
+          if (p.getZ(i) > .4) head = Math.max(head, v);
+          if (p.getZ(i) < -1.7) foot = Math.min(foot, v);
+        }
+        expect(wrongCuts).toBe(0);
+        expect(range.min.x).toBeCloseTo(8, 3);
+        expect(range.max.x - range.min.x).toBeCloseTo(columns * 16, 3);
+        expect(range.max.y - range.min.y).toBeCloseTo(56, 3);
+        expect(foot - head).toBeGreaterThan(38 / height);
+        // The foot runner and turned sheet have a darkened lip on the quilt
+        // beneath them. Read through the same atlas coordinates used on screen.
+        const band = (t: number, x = 0, stride = 1) => {
+          const y = Math.floor(range.min.y + t * 56);
+          let n = 0, sum = 0;
+          for (let col = x; col < columns * 16; col += stride) {
+            sum += data![4 * (y * width + 8 + col)]; n++;
+          }
+          return sum / n;
+        };
+        expect(band(.41, 8, 16) - band(.41, 0, 16)).toBeGreaterThan(18);
+        expect(band(.41) - band(.22)).toBeGreaterThan(8);
+        expect(band(.58) - band(.655)).toBeGreaterThan(15);
+      } finally { g.dispose(); }
+    }
+  } finally { cloth.map!.dispose(); cloth.bumpMap!.dispose(); cloth.dispose(); }
+});
 
 // Identify connected cuts in the actual indexed cloth. A decoration counter
 // would not catch detached tassels or a hem that runs through the side rail.

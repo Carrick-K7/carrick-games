@@ -2,10 +2,17 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FittingSkin } from './villaFittingGeometry.js';
 import { sheet, type Point } from './villaFurnitureForms.js';
-import { measuredSheet } from './villaUpholsteryFinish.js';
+import { measuredSheet, quiltLoft } from './villaUpholsteryFinish.js';
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 const bell = (x: number) => Math.exp(-x * x);
+
+// The broad bed gets seven chambers. Cut six from the reverse end of
+// the same bolt for the narrower bed. Spend extra cloth over the side drop.
+function quiltU(u: number, guest: boolean) {
+  const across = .5 + .46 * u + Math.sign(u) * .04 * clamp((Math.abs(u) - .89) / .11);
+  return guest ? (1 - across) * 6 / 7 : across;
+}
 
 /** Same shoulder and corner radii as the mattress sections, in bed metres. */
 function tickingAt(x: number, z: number, w: number) {
@@ -68,7 +75,11 @@ function clothPoint(w: number, u: number, v: number, under: boolean, guest: bool
     .054 * bell((u + .39 + .22 * v) / .135) * bell((v + .12) / .67) + .039 * bell((u + .68 - .39 * v) / .11) * bell((v + .58) / .36);
   const dart = .030 * bell((v + .76 - .28 * u) / .103) * bell((u - .52) / .54);
   const stitched = .014 * bell((u + .39 + .073 * v) / .071) * bell((v + .09) / .80) + .013 * bell((u - .30 + .12 * v) / .059) * bell((v - .14) / .74);
-  const t = under ? 0 : .017 + (1 - .47 * end) * (field + (guest ? .58 : 1.37) * ridge + dart - stitched) + .008 * bell((end - .89) / .082);
+  // Let the filling rise between stitches, tapering back to the original
+  // shoulder. Both the wool runner and the turnover bear on this same face.
+  const crown = .014 * clamp((.93 - e) / .15) * clamp((.95 - Math.abs(v)) / .18);
+  const t = under ? 0 : .017 + (1 - .47 * end) * (field + (guest ? .58 : 1.37) * ridge + dart - stitched) +
+    .008 * bell((end - .89) / .082) + crown * quiltLoft(quiltU(u, guest), (1 - v) / 2);
   const n = normal(u, v); return [x + n[0] * t, base + n[1] * t, z + n[2] * t];
 }
 
@@ -143,7 +154,7 @@ export function bedLayer(w: number, layer: BedLayer, guest: boolean) {
     // Identical triangles underneath both attached pieces, even on the eased
     // corners. Thickness is along the local normal (horizontal on the sides).
     const loft = layer === 'throw' ? .014 + .009 * bell((t - .12) / .10) + .007 * bell((u + .32 - .24 * t) / .19) :
-      .010 + .047 * bell((t - .84) / .21) + .018 * (1 + u) * bell((t - .36) / .33);
+      .010 + .063 * bell((t - .84) / .19) + .018 * (1 + u) * bell((t - .36) / .33);
     const offset = under ? .00085 : loft + .0046 * welt(v);
     for (let i = 0; i < 3; i++) p[i] += n[i] * offset; return p;
   });
@@ -155,9 +166,19 @@ export function bedLayer(w: number, layer: BedLayer, guest: boolean) {
     const u = uv.getX(i) * 2 - 1, v = uv.getY(i) * 2 - 1, t = (v - start) / (end - start);
     const hem = t < .023 || t > .97, valley = layer === 'quilt' ? .13 * bell((u + .39 + .073 * v) / .075) * bell((v + .09) / .80)
       + .095 * bell((u - .30 + .12 * v) / .069) * bell((v - .14) / .74) : 0;
-    const cord = welt(v), tone = (hem ? .88 : 1) - valley;
+    // Shade the lip below the rolled cuff and the free hem where it turns
+    // back under the mattress. The rest of the fabric follows house lighting.
+    const roll = layer === 'facing' ? .08 * bell((t - .83) / .16) - .12 * bell((t - .25) / .23) : 0;
+    const fall = layer === 'quilt' ? .19 * clamp((Math.max(Math.abs(u), -v) - .944) / .056) : 0;
+    const cord = welt(v), tone = (hem ? .88 : 1) - valley + roll - fall;
     col.push(tone + yarn[0] * cord, tone + yarn[1] * cord, tone + yarn[2] * cord); uv.setXY(i, (u + 1) / 2, t);
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  return measuredSheet(layer === 'throw' ? fringed(g, w, guest) : g, w + .38, (end - start) * 1.42);
+  const cloth = measuredSheet(layer === 'throw' ? fringed(g, w, guest) : g, w + .38, (end - start) * 1.42);
+  if (layer === 'quilt') {
+    // Keep the weave in metres. Only the finite dye panel uses head-first UVs.
+    const chart = cloth.getAttribute('uv1');
+    for (let i = 0; i < chart.count; i++) chart.setXY(i, quiltU(chart.getX(i) * 2 - 1, guest), 1 - chart.getY(i));
+  }
+  return cloth;
 }
