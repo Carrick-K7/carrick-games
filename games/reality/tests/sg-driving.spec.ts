@@ -98,12 +98,24 @@ test('walk to B7, board 157, ride the return 79 at B4 and resume across cities',
   await walk(4, '199');
   await page.keyboard.press('5');
   await page.locator('#atlas .row em').filter({ hasText: /^79$/ }).click();
-  await page.locator('.routeAct button').filter({ hasText: '搭乘' }).click();
-  await expect(page.locator('#task strong')).toHaveText('79');
-  await expect(page.locator('#task small')).toContainText('28 / 57');
+  // Start the clock control while the route picker is still open. On a
+  // slow render the 4.6 s dwell can expire between reading the HUD and
+  // clicking pause. Let the game itself hold the berth across the trip.
   const boarding = { no: '79', index: 27, stopId: '22009' };
-  expect((await state(page)).b).toMatchObject(boarding);
-  await page.locator('#task').click();
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 3000)));
+  try {
+    await page.locator('.routeAct button').filter({ hasText: '搭乘' }).click();
+    await page.clock.fastForward(400);
+    await expect(page.locator('#task strong')).toHaveText('79');
+    await expect(page.locator('#task small')).toContainText('28 / 57');
+    expect((await state(page)).b).toMatchObject({ ...boarding, paused: false });
+    await page.locator('#task').click();
+    await page.clock.fastForward(7000);
+    await expect(page.locator('#task small')).toContainText('继续搭乘');
+    expect((await state(page)).b).toMatchObject({ ...boarding, paused: true });
+  } finally {
+    await page.clock.resume();
+  }
 
   const parked = () => page.evaluate(() =>
     JSON.parse(localStorage.getItem('carrick.reality.sz.1')!)?.car?.parked);
@@ -120,7 +132,7 @@ test('walk to B7, board 157, ride the return 79 at B4 and resume across cities',
   expect(await parked()).toBe('CLD-03');
   await enter(page);
   await expect(page.locator('#task strong')).toHaveText('79');
-  expect((await state(page)).b).toMatchObject(boarding);
+  expect((await state(page)).b).toMatchObject({ ...boarding, paused: true });
   expect(await parked()).toBe('CLD-03');
   expect(errors).toEqual([]);
 });
