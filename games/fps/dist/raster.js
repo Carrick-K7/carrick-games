@@ -1,9 +1,9 @@
 const dither=[.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5]
-import {onFullSize} from './preparation.js?v=2.16.4'
-import {coast} from './harbour.js?v=2.16.4'
+import {onFullSize} from './preparation.js?v=2.17.0'
+import {coast} from './harbour.js?v=2.17.0'
 const gx=coast.groundX,gz=coast.groundZ,ux=512/gx,uz=1024/gz
 // Portable perspective rasterizer. Consumes the same indexed meshes as the accelerated path.
-import {lightFrame} from './daylight.js?v=2.16.4'
+import {lightFrame} from './daylight.js?v=2.17.0'
 import * as T from './vendor/three.core.js';
 const textures=new WeakMap();
 const skyEdge=[51,83,114]
@@ -34,12 +34,32 @@ function skyColour(tex,u,v){
 }
 // Bilinear sRGB samples in packed 8-bit pairs for the studio and high detail modes.
 function sampleRGB(p,u,v,maskU,maskV,shift){
- const x=Math.floor(u),y=Math.floor(v),a=x&maskU,b=(x+1)&maskU,c=(y&maskV)<<shift,d=((y+1)&maskV)<<shift
- const A=p[a+c],B=p[b+c],C=p[a+d],D=p[b+d],f=(u-x)*32|0,g=(v-y)*32|0
+ // Split each signed coordinate once at the existing 1/32 texel grid.
+ // Arithmetic shifts preserve floor and wrapping at negative UVs.
+ const x=Math.floor(u*32)|0,y=Math.floor(v*32)|0,f=x&31,g=y&31
+ const a=(x>>5)&maskU,b=(a+1)&maskU,c=(y>>5)&maskV,d=((c+1)&maskV)<<shift
+ const A=p[a+(c<<shift)],B=p[b+(c<<shift)],C=p[a+d],D=p[b+d]
  const r=32-f,t=32-g
  const j=((A&0xff00ff)*r+(B&0xff00ff)*f)>>>5&0xff00ff,k=((C&0xff00ff)*r+(D&0xff00ff)*f)>>>5&0xff00ff
  const green=(((A&0xff00)*r+(B&0xff00)*f)*t+((C&0xff00)*r+(D&0xff00)*f)*g)>>>10&0xff00
  return (j*t+k*g)>>>5&0xff00ff|green|A&0xff000000
+}
+// Same linear green channel as WebGL. Sample at the packed mesh's UVs
+// once per detail level, then interpolate with the existing vertex light.
+const satinCache=new WeakMap()
+function satinResponse(geo,mat){
+ let values=satinCache.get(geo)
+ if(!values){
+  const uv=geo.attributes.uv,pixels=new Uint32Array(mat.roughnessMap.image.data.buffer)
+  values=new Float32Array(uv.count)
+  for(let i=0;i<uv.count;i++){
+   const sample=sampleRGB(pixels,uv.getX(i)*32-.5,uv.getY(i)*32-.5,31,31,5)
+   const roughness=((sample>>8)&255)*mat.roughness/255
+   values[i]=Math.min(1.95,.1225/(roughness*roughness))
+  }
+  satinCache.set(geo,values)
+ }
+ return values
 }
 const tmp=new T.Matrix4(),MV=new T.Matrix4();
 const ax=new Float32Array(8192),ay=new Float32Array(8192),az=new Float32Array(8192),au=new Float32Array(8192),av=new Float32Array(8192);
@@ -203,6 +223,7 @@ export class Raster{
   const steel=mat.name==='blued'||mat.name==='edge'||mat.userData.finish==='steel',oil=mat.name==='walnut'||mat.userData.finish==='wood'
   const bright=baked&&mat.name.endsWith('_Bright')
   const finish=steel||oil||mat.name==='shellac'||coating
+  const satin=mat.userData.satin?satinResponse(geo,mat):null
   const blade=mat.userData.knife
   const polish=blade?(rough<.3?.54:.31):steel?(baked?.286:.173):oil?(baked?.065:.037):.026
   const key=this.layer?this.viewSun:null,sx=key?key.x:-.397,sy=key?key.y:.534,sz=key?key.z:-.754;
@@ -264,7 +285,7 @@ export class Raster{
       const lowBand=Math.max(0,1-Math.abs(slope+.173)*9)
       const fresnel=(1-eye)*(1-eye)
       const strip=blade?Math.max(0,1-Math.abs(slope-.21)*12):0
-      const glimmer=polish*(topBand*topBand*.88+.28*lowBand*lowBand+.64*fresnel+strip*strip)
+      const glimmer=(satin?polish*satin[k]:polish)*(topBand*topBand*.88+.28*lowBand*lowBand+.64*fresnel+strip*strip)
       // The bright steel atlas stores a high specular albedo. On the CPU,
       // modulate it with an environment band instead of clipping it to white.
       const contrast=blade?.65+.44*sky:bright?.384+.212*Math.max(0,horizon):baked?(steel?.94+.16*Math.max(0,horizon):1.09):steel?.822+.224*Math.max(0,horizon):.964

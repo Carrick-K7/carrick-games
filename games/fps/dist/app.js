@@ -1,22 +1,22 @@
-import {outcome} from './outcome.js?v=2.16.4'
-import {readMods,customize} from './attachments.js?v=2.16.4'
-import {workbench,bindBench} from './workbench.js?v=2.16.4'
-import {modeTiles,serviceRecord} from './deck.js?v=2.16.4'
-import {transfers} from './profile.js?v=2.16.4'
-import {formats,sideName} from './matches.js?v=2.16.4'
-import {tricks} from './tricks.js?v=2.16.4'
-import {Redeploy} from './redeploy.js?v=2.16.4'
-import {Confirmation,confirmationDuration} from './confirmation.js?v=2.16.4'
-import {coast,breakthrough} from './harbour.js?v=2.16.4'
-import {icon,embers,silhouette} from './ui.js?v=2.16.4';
-import {Pace,FrameLoop} from './pace.js?v=2.16.4'
-import {Tape,action as drive} from './tape.js?v=2.16.4'
-import {prepare,compactStart,refineField} from './preparation.js?v=2.16.4'
-import {media} from './resources.js?v=2.16.4'
-import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.16.4'
-import {kits,kitSlot,zones,clamp,makePort,mobility} from './world.js?v=2.16.4';
-import {Interface,chart} from './hud.js?v=2.16.4';
-import {AudioEngine} from './sound.js?v=2.16.4';
+import {outcome} from './outcome.js?v=2.17.0'
+import {readMods,customize} from './attachments.js?v=2.17.0'
+import {workbench,bindBench} from './workbench.js?v=2.17.0'
+import {modeTiles,serviceRecord} from './deck.js?v=2.17.0'
+import {transfers} from './profile.js?v=2.17.0'
+import {formats,sideName} from './matches.js?v=2.17.0'
+import {tricks} from './tricks.js?v=2.17.0'
+import {Redeploy} from './redeploy.js?v=2.17.0'
+import {Confirmation,confirmationDuration} from './confirmation.js?v=2.17.0'
+import {coast,breakthrough} from './harbour.js?v=2.17.0'
+import {icon,embers,silhouette} from './ui.js?v=2.17.0';
+import {Pace,FrameLoop} from './pace.js?v=2.17.0'
+import {Tape,action as drive} from './tape.js?v=2.17.0'
+import {prepare,compactStart,refineField} from './preparation.js?v=2.17.0'
+import {media} from './resources.js?v=2.17.0'
+import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.17.0'
+import {kits,kitSlot,zones,clamp,makePort,mobility} from './world.js?v=2.17.0';
+import {Interface,chart} from './hud.js?v=2.17.0';
+import {AudioEngine} from './sound.js?v=2.17.0';
 
 const $=id=>document.getElementById(id),touch=matchMedia('(pointer:coarse)').matches;
 function restore(key,defaults){
@@ -128,7 +128,7 @@ const loadStage=document.querySelector('#loading span')
 // parallel with the art, reusing native module and per-file caches on play.
 async function battlefield(report){
  const [render,simulation,art]=await Promise.all([
-  import('./render.js?v=2.16.4'),import('./sim.js?v=2.16.4'),prepare(compact?'field':'play',[],report),
+  import('./render.js?v=2.17.0'),import('./sim.js?v=2.17.0'),prepare(compact?'field':'play',[],report),
   // Avoid a serial round trip through the renderer, then three.module, then core.
   import('./vendor/three.module.js'),import('./vendor/three.core.js')
  ])
@@ -139,7 +139,7 @@ function previewAssets(which,ids){
  // Only the battlefield needs WebGLRenderer and its shader library.
  return Promise.all([
   prepare(which,ids,undefined,{deferPortrait:true,compactPreview:compact||which==='catalog'}),
-  import('./showcase.js?v=2.16.4'),import('./vendor/three.core.js')
+  import('./showcase.js?v=2.17.0'),import('./vendor/three.core.js')
  ])
 }
 let coldPreview=true
@@ -184,7 +184,7 @@ function sync(){
 }
 sync();
 const ribbon=msg=>'<div class="eyebrow"><i class="slashes"></i>'+msg+'</div>';
-let closeGallery,watchList,featured=cfg.kit;
+let closeGallery,studio,watchList,featured=cfg.kit;
 const compared=groups.map(()=>null)
 const armoryLinks=Object.fromEntries(Object.entries({
  ak47:0,ppsh41:1,awp:2,c96:3,mosin:5,m1:6,mg42:7,mp40:8,deagle:9,butterfly:10,claw:11,
@@ -198,7 +198,7 @@ function visit(where,begin=null){
  if(linked&&linked!==where){
   try{history.replaceState(null,'',location.pathname+location.search)}catch{}
  }
- if(panel==='armory'){watchList?.disconnect();watchList=null;sfx.clear();sampleMark.reset();cancelAnimationFrame(demoFrame);$('feedbackDemo').hidden=true}
+ if(panel==='armory'){studio?.dispose();studio=null;watchList?.disconnect();watchList=null;sfx.clear();sampleMark.reset();cancelAnimationFrame(demoFrame);$('feedbackDemo').hidden=true}
  sfx.music(where==='home'?'lobby':'armory')
  page.classList.toggle('armory',where==='armory')
  closeGallery?.();closeGallery=null;
@@ -239,13 +239,13 @@ function visit(where,begin=null){
    '<aside>'+groups.map(group).join('')+'</aside></div><div class="rack" data-model="'+id+'">'+
    '<div class="plate"><div>'+ribbon('0'+(groupIndex(id)+1)+'　/　'+k.type+'　·　'+k.weight.toFixed(1)+' kg　·　移速 '+Math.round(mobility(k)*100)+'%')+'<h2>'+k.name+'</h2>'+credit+'</div><div class="ratings">'+bars+'</div></div>'+
    '<div class="stage"><canvas id="kitStage" aria-label="'+k.name+' 模型"></canvas></div><div class="poses">'+
-   poses.map(([action,title,trick])=>'<button '+(trick==null?'':'data-trick="'+trick+'" ')+'data-pose="'+action+'" aria-pressed="false">'+title+'</button>').join('')+'</div>'+workbench(id)+'</div></div>'+
+   poses.map(([action,title,trick])=>'<button '+(trick==null?'':'data-trick="'+trick+'" ')+'data-pose="'+action+'" aria-pressed="false">'+title+'</button>').join('')+'</div>'+workbench(id,true)+'</div></div>'+
    '<div class="dispatch"><div class="listen"><span>试听</span>'+auditions+'</div><button data-do="play" class="primary action">进入战场<kbd>ENTER</kbd></button></div>'
-  bindBench(page,id,cfg.mods[id]||0,other,mask=>{
+  studio=bindBench(page,id,cfg.mods[id]||0,other,mask=>{
    if(mask)cfg.mods[id]=mask
    else delete cfg.mods[id]
    sync();closeGallery?.fit?.(mask)
-  })
+  },()=>closeGallery)
   const stage=$('kitStage')
   const pending=pendingModel(stage.parentElement,id)
   const posesPanel=page.querySelector('.poses')
@@ -270,6 +270,7 @@ function visit(where,begin=null){
    if(!stage.isConnected||mode!=='home')return
    closeGallery=module.showcase(art,page,id,sfx,cfg.mods[id]||0,compact)
    pending.remove()
+   studio?.ready()
    for(const button of posesPanel.children)button.disabled=false
   }).catch(error=>{
    if(!stage.isConnected)return
@@ -601,13 +602,18 @@ window.addEventListener('keydown',e=>{
  if(k==='Escape'){
   if(e.repeat)return;
   if(mode==='fight'){if(hud.map)hud.map=false;else pause()}
-  else if(dialog)close();else if(mode==='home')visit('home');
+  else if(dialog)close();else if(mode==='home'&&!studio?.back())visit('home');
   return
  }
  if(mode!=='fight'){
   if(e.repeat)return;
   if(dialog){if(k==='KeyP'&&mode==='pause')resume();return}
   if(mode==='home'&&panel==='armory'){
+   if(studio?.open){
+    if(k==='KeyR')closeGallery?.reset?.()
+    if(k==='KeyV')page.querySelector('[data-pose=aim]').click()
+    return
+   }
    if(k==='KeyF')closeGallery?.inspect?.(true)
    if(k==='KeyR')closeGallery?.cancelInspect?.()
   }

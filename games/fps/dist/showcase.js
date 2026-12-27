@@ -1,18 +1,18 @@
-import {detailFor,refinePreview} from './preparation.js?v=2.16.4'
-import {Inspection,inspectDuration} from './inspection.js?v=2.16.4'
-import {equipment as galleryItems,knifeTime} from './loadout.js?v=2.16.4'
-import {bind,characterPose,hanging,strideLength} from './motion.js?v=2.16.4'
-import {mannequin} from './skin.js?v=2.16.4'
-import {dress} from './collection.js?v=2.16.4';
+import {detailFor,refinePreview} from './preparation.js?v=2.17.0'
+import {Inspection,inspectDuration} from './inspection.js?v=2.17.0'
+import {equipment as galleryItems,knifeTime} from './loadout.js?v=2.17.0'
+import {bind,characterPose,hanging,strideLength} from './motion.js?v=2.17.0'
+import {mannequin} from './skin.js?v=2.17.0'
+import {dress} from './collection.js?v=2.17.0';
 import * as T from './vendor/three.core.js';
-import {viewmodel,cycleProp} from './models.js?v=2.16.4';
-import {Raster} from './raster.js?v=2.16.4';
-import {paint} from './geo.js?v=2.16.4';
-import {poseHands,Carriage} from './models.js?v=2.16.4'
-import {cuesForCast,cast,castPose,loadPlan} from './handling.js?v=2.16.4'
-import {drawSight} from './hud.js?v=2.16.4'
-import {fitModel,paintGlass} from './mounts.js?v=2.16.4'
-import {customize} from './attachments.js?v=2.16.4'
+import {viewmodel,cycleProp} from './models.js?v=2.17.0';
+import {Raster} from './raster.js?v=2.17.0';
+import {paint} from './geo.js?v=2.17.0';
+import {poseHands,Carriage} from './models.js?v=2.17.0'
+import {cuesForCast,cast,castPose,loadPlan} from './handling.js?v=2.17.0'
+import {drawSight} from './hud.js?v=2.17.0'
+import {fitModel,paintGlass,socketPoint} from './mounts.js?v=2.17.0'
+import {customize} from './attachments.js?v=2.17.0'
 function aimStage(r,q){
  const {w,h,ctx:c}=r,x=w/2,y=h/2,g=q.visualGun
  c.save();c.globalCompositeOperation='destination-over'
@@ -76,6 +76,40 @@ function studioMaterials(art){
  m.visor.userData.sky=m.coating.userData.sky=art.sky
  return m
 }
+// Draw the actual parts from the already decoded accessory pack. A stock
+// option keeps its existing glyph. Nothing here queues another download.
+const thumbnailMeshes=new WeakMap()
+function thumbnails(parent,m,id,slot){
+ const camera=new T.PerspectiveCamera(20,2,.01,8)
+ for(const button of parent.querySelectorAll(slot?'[data-rail]:not([hidden]) [data-piece]':'.slotBar [data-piece]')){
+  const key=id===0&&button.dataset.piece==='extended'?'curve':button.dataset.piece
+  const prefix='addon_'+key+'_',asset=prefix+(m.assets[prefix+'2']?2:1)
+  const previous=button.querySelector('canvas')
+  if(previous&&thumbnailMeshes.get(previous)===m.assets[asset])continue
+  previous?.remove()
+  if(!m.assets[asset])continue
+  const cv=document.createElement('canvas'),r=new Raster(cv,null)
+  const part=collect(m,asset,true),box=displayBounds(part),size=box.getSize(new T.Vector3())
+  const centre=box.getCenter(new T.Vector3())
+  camera.position.set(-1,.29,.46).normalize().multiplyScalar(Math.max(size.y+.25*size.x,(size.z+.4*size.x)*.5,.035)*3.6).add(centre)
+  camera.lookAt(centre)
+  r.setSize(192,96);r.clearDepth();r.render(part,camera)
+  if(key==='vmx')paintGlass(r.ctx,r.w,r.h,camera,{visible:true,userData:{pane:part}},true)
+  thumbnailMeshes.set(cv,m.assets[asset]);cv.setAttribute('aria-hidden','true')
+  button.prepend(cv)
+ }
+}
+function linkSockets(cv,pins,camera){
+ const frame=cv.getBoundingClientRect()
+ for(const pin of pins){
+  const p=pin.point.clone().project(camera)
+  const x=(1+p.x)*frame.width/2,y=(1-p.y)*frame.height/2
+  const label=pin.card.getBoundingClientRect(),top=label.y<frame.y+frame.height/2
+  const sx=label.x+label.width/2-frame.x,sy=(top?label.bottom:label.top)-frame.y
+  pin.path.setAttribute('d','M'+sx+','+sy+' V'+(sy+(y-sy)*.32)+' L'+x+','+y)
+  pin.dot.setAttribute('cx',x);pin.dot.setAttribute('cy',y)
+ }
+}
 export function showcase(art,parent,id,sfx,mask=0,refine=false){
  const m=studioMaterials(art),scene=new T.Scene(),camera=new T.PerspectiveCamera(19,2,.015,12)
  const cv=parent.querySelector('#kitStage,#deployStage'),r=new Raster(cv,null)
@@ -90,6 +124,23 @@ export function showcase(art,parent,id,sfx,mask=0,refine=false){
  let held=false,hands,ball,raf,start,audioStart,action=null,last=-1,closed=false
  let shells
  let yaw=.18,pitch=.17,zoom=1,drag=null,settle=0
+ let editing=false,slot=0,pins=[],blend=0,travel=0
+ function locate(){
+  if(!editing)return
+  const selector=slot?'[data-pin="'+slot+'"]':'[data-pin]'
+  model.updateMatrixWorld(true)
+  pins=[...parent.querySelectorAll(selector)].map(el=>{
+   const bit=+el.dataset.pin
+   return {bit,point:socketPoint(model,bit),card:parent.querySelector('[data-mod="'+bit+'"]'),
+    path:el.querySelector('path'),dot:el.querySelector('circle')}
+  })
+  thumbnails(parent,m,id,slot)
+ }
+ function rest(){
+  yaw=slot ? .46 : editing ? .09 : .18
+  pitch=slot ? .23 : editing ? .10 : .17
+  zoom=1
+ }
  function orbit(){
   if(closed||action)return
   resize(.96)
@@ -103,7 +154,7 @@ export function showcase(art,parent,id,sfx,mask=0,refine=false){
  }
  const release=()=>{drag=null}
  const wheel=e=>{if(action)return;e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.86,2.3);orbit()}
- const reset=()=>{yaw=.18;pitch=.17;zoom=1;orbit()}
+ const reset=()=>{rest();if(action)finish();else orbit()}
  const listeners={pointerdown:down,pointermove:move,pointerup:release,lostpointercapture:release,wheel,dblclick:reset}
  for(const [type,fn] of Object.entries(listeners))cv.addEventListener(type,fn,{passive:false})
  cv.title='拖动旋转 · 滚轮缩放 · 双击复位'
@@ -118,14 +169,23 @@ export function showcase(art,parent,id,sfx,mask=0,refine=false){
   const w=cv.clientWidth,h=cv.clientHeight
   if(!w||!h)return
   const f=Math.min(scale,1700/w,940/h)
-  r.setSize(Math.round(w*f),Math.round(h*f));camera.aspect=w/h
+  const px=Math.round(w*f),py=Math.round(h*f)
+  if(px!==r.w||py!==r.h)r.setSize(px,py)
+  camera.aspect=w/h
   camera.fov=action?Math.max(59,2*Math.atan(.61/camera.aspect)*180/Math.PI):19
   camera.updateProjectionMatrix()
   if(action){camera.position.set(0,0,0);camera.rotation.set(action==='hold'?-.185:0,0,0)}
   else{
-   const distance=Math.max(size.y*(k.melee?1.43:1.23),size.z*1.17/camera.aspect)/(2*Math.tan(19*Math.PI/360))
-   camera.position.set(-Math.cos(yaw)*Math.cos(pitch),Math.sin(pitch),Math.sin(yaw)*Math.cos(pitch)).multiplyScalar(Math.max(size.z*.57,distance/zoom))
-   camera.lookAt(0,0,0);paintFrame()
+   const margin=h<360?2.1:1.74
+   const span=Math.max(size.y*(editing?margin:k.melee?1.43:1.23),size.z*(editing?(w<h?1.15:1.43):1.17)/camera.aspect)
+   const target=new T.Vector3()
+   if(slot)target.copy(pins.find(p=>p.bit===slot).point).multiplyScalar(blend)
+   const closeWidth=[16,32,4].includes(slot) ? .51 : slot===2 ? .39 : .30
+   const closeHeight=Math.max(closeWidth/camera.aspect,slot===16 ? .35 : .215)
+   const distance=(span+(closeHeight-span)*blend)/(2*Math.tan(19*Math.PI/360))
+   camera.position.set(-Math.cos(yaw)*Math.cos(pitch),Math.sin(pitch),Math.sin(yaw)*Math.cos(pitch)).multiplyScalar(Math.max(size.z*.57,distance/zoom)).add(target)
+   camera.lookAt(target);paintFrame()
+   if(editing&&!slot)linkSockets(cv,pins,camera)
   }
  }
  function finish(){
@@ -216,18 +276,39 @@ export function showcase(art,parent,id,sfx,mask=0,refine=false){
    }
   }
   m.coating.userData.sky=art.sky
+  locate()
   if(!action)resize(1.72)
   else if(still())tick(start)
  },refine)
- const close=()=>{closed=true;cancelDetail();sfx.cancelHands();clearTimeout(settle);for(const [type,fn] of Object.entries(listeners))cv.removeEventListener(type,fn);ro.disconnect();cancelAnimationFrame(raf);for(const b of auditions)b.removeEventListener('click',stopPose);for(const b of buttons)b.removeEventListener('click',run)}
+ const close=()=>{closed=true;cancelAnimationFrame(travel);cancelDetail();sfx.cancelHands();clearTimeout(settle);for(const [type,fn] of Object.entries(listeners))cv.removeEventListener(type,fn);ro.disconnect();cancelAnimationFrame(raf);for(const b of auditions)b.removeEventListener('click',stopPose);for(const b of buttons)b.removeEventListener('click',run)}
  close.inspect=down=>{
   held=down
   const button=parent.querySelector('[data-pose="inspect"]')
   if(down&&!closed&&button)run({currentTarget:button,keyboard:true})
  }
  close.cancelInspect=()=>{if(action==='inspect')finish()}
+ close.reset=reset
+ close.workshop=(open,bit)=>{
+  if(!open&&!editing)return
+  const move=bit!==slot
+  editing=open;slot=bit
+  cancelAnimationFrame(travel);clearTimeout(settle)
+  rest();locate()
+  blend=slot?1:0
+  if(action)finish()
+  if(!slot||!move||matchMedia('(prefers-reduced-motion: reduce)').matches){resize(1.72);return}
+  const start=performance.now()
+  function glide(now){
+   if(closed||action){blend=1;return}
+   const t=clamp((now-start)/240,0,1)
+   blend=1-(1-t)**3
+   resize(t<1 ? .76 : 1.72)
+   if(t<1)travel=requestAnimationFrame(glide)
+  }
+  glide(start)
+ }
  close.fit=bits=>{
-  if(closed)return
+  if(closed||mask===bits)return
   if(action&&!still())finish()
   mask=bits;k=customize(id,mask)
   fitModel(model,m,mask)
@@ -235,15 +316,16 @@ export function showcase(art,parent,id,sfx,mask=0,refine=false){
   model.position.set(0,0,0)
   bb.copy(displayBounds(model));bb.getSize(size)
   model.position.copy(bb.getCenter(new T.Vector3())).negate()
+  locate()
   resize(still()?1.62:1.72)
   if(still())tick(start)
  }
  return close
 }
 
-import {collect} from './collection.js?v=2.16.4';
-import {helicopter} from './models.js?v=2.16.4';
-import {kits,clamp} from './world.js?v=2.16.4';
+import {collect} from './collection.js?v=2.17.0';
+import {helicopter} from './models.js?v=2.17.0';
+import {kits,clamp} from './world.js?v=2.17.0';
 
 export const catalog=[
  ['突击队员','RECON','步兵',-.55,.083,2.52],

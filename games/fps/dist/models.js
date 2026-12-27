@@ -1,17 +1,40 @@
-import {rigs} from './rigs.js?v=2.16.4'
-import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.16.4'
-import {fitModel,setLegs} from './mounts.js?v=2.16.4'
-import {support} from './attachments.js?v=2.16.4'
-import {inspectDuration} from './inspection.js?v=2.16.4'
-import {skin,poseSkin} from './blade-art.js?v=2.16.4'
-import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.16.4'
+import {rigs} from './rigs.js?v=2.17.0'
+import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.17.0'
+import {fitModel,setLegs} from './mounts.js?v=2.17.0'
+import {support} from './attachments.js?v=2.17.0'
+import {inspectDuration} from './inspection.js?v=2.17.0'
+import {skin,poseSkin} from './blade-art.js?v=2.17.0'
+import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.17.0'
 import * as T from './vendor/three.core.js';
-import {collect} from './collection.js?v=2.16.4';
+import {collect} from './collection.js?v=2.17.0';
+// Material Maker roughness, packed by tools/finish/bake.mjs. Share one
+// finish per palette without changing other blued parts, sights or arms.
+const oxideTile='ETJEZVZml7ureGZFM0REEjMzQ0RUVXWIiHdmVUVlVkRFVYaIiHiHd3eYiFdVVVVVeEVEVXaYuqqamXlWdYiZmXdmZVZ2mKqaqruaiJiZiHiJd1ZEVIeYmamqmpmpqqqqq3g2MkN1mJmZqaqqqruqyplnRkNUdoh4d3d3d4eId5eqilc0M1R3iKmqmniHiIipmJmJZ1VEVVV1mJqJiHh2iImIZ2ZWRFRVdpi6q7q7q5qIiIiZeDUyNENlh4iIiIiIeFZld2dFZIeIiKm7u8yribuaeGdGEzJkZneIiIiZmamZiWdmVjQyQ0Rld5iqqpqZiJmId2c1Q2V2mMrdzKuaiHeIiIiYaHaHiImZqpqZmXhmh5i6qpmZiZiZmaqrqnlmM1Rmh4mIiGd2Z3eHeHdXNEVldpeJiJmJmHh3d3d3d1Y0U3apqqqqmpmJiIiommhFiXd3d3eHmaqqmnhnh5iamIlnZnd3h5iaqYlnRVWXmpmaeGdVdajL3e68eUZUh6mqd3dmVnWoqru7mnhWZYeIeHZWRUREhqm6qolXRFRmdmZ3VkU0M2SYqqqJZ0VUZnZ3eHeHeHeXqru7mnhWVWaGiJipmolndoiZmXhWVERUdYhEZWZ2Z2aHmIlnRUM0M1RFVXaIqZp4h5iJd0ZDVGV2V0N1d5iJZ5a7q4lnRTNUVTQ='
+const satin=new WeakMap()
+function anodize(gun,m){
+ let mat=satin.get(m.blued)
+ if(!mat){
+  mat=m.blued.clone()
+  const src=atob(oxideTile),pixels=new Uint8Array(32*32*4)
+  for(let i=0;i<1024;i++){
+   const v=(src.charCodeAt(i>>1)>>(4*(i&1)))&15
+   pixels[i*4+1]=48+13*v
+  }
+  const map=new T.DataTexture(pixels,32,32)
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter
+  map.generateMipmaps=true;map.needsUpdate=true
+  mat.roughness=.54;mat.roughnessMap=map;mat.userData.satin=true
+  satin.set(m.blued,mat)
+ }
+ for(const piece of gun.userData.parts.body.children)if(piece.material===m.blued)piece.material=mat
+}
 export function viewmodel(id,m,showcase=false,level=2,mask=0){
  if(level===2&&!m.assets['gear'+id+'_2'])level=1
  const melee=id===10||id===11
  if(melee)level=2
  const gun=melee?skin(id,m,showcase):collect(m,'gear'+id+'_'+level,true);
+ if(id===14)anodize(gun,m)
  const d=gun.userData;
  d.id=id;d.small=melee||id===3||id===9
  if(!melee){
