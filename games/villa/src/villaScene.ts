@@ -32,6 +32,7 @@ import { createVillaPoolFinishMaps } from './villaWeatheredPool.js';
 import type {VillaFlightState} from './villaFlight.js';
 import {createVillaPrivatePlane} from './villaPrivatePlane.js';
 import {createVillaExecutiveJetModel} from './villaExecutiveJetModel.js';
+import {createGrandNight} from './villaGrandNight.js';
 import {createVillaGrandJetModel} from './villaGrandJetModel.js';
 import {VILLA_GRAND_JET_GEAR} from './villaGrandJetModelDatums.js';
 import {GRAND_JET_CONTACT, createVillaJetGroundContact} from './villaJetGroundContact.js';
@@ -261,6 +262,7 @@ export class VillaScene {
   readonly petObstacles: VillaCollider[];
   readonly lowSpec: boolean;
   private readonly scene = new THREE.Scene();
+  private readonly grandNight=createGrandNight(this.scene);
   private readonly collection?:ReturnType<typeof createVillaDecorScene>;
   private readonly linen?: ReturnType<typeof hangVillaCurtains>;
   private readonly handTea?: ReturnType<typeof buildCarriedTea>;
@@ -553,7 +555,7 @@ export class VillaScene {
     bindVillaHearthReflection(this.scene);
     this.staticView.sealEstateFinishes();
     this.collection=createVillaDecorScene(this.scene,this.surveyedSun.wireReceiver);
-    this.linen=hangVillaCurtains(this.scene);
+    this.linen=hangVillaCurtains(this.scene,this.furnishings.linenWeave);
     this.handTea=buildCarriedTea(this.scene);
     // Room names belong to the optional floor plan/HUD, never pasted onto the house.
   }
@@ -787,9 +789,10 @@ export class VillaScene {
     const home = this.homeState(state);
     if (followSun) this.updateSunShadowWindow(eye);
     this.updateAtmosphere(home);
-    // In flight the
-    // sight distance opens smoothly above the field; CCTV retains its own ground-level air.
-    if(followSun && isVillaPilotSeat(state.seated) && (state.seated==='jet'?state.jet:state.seated==='grand-jet'?state.grandJet:state.flight) && this.scene.fog instanceof THREE.Fog){
+    if(state.grandJet)this.grandNight?.(state.grandJet,followSun&&(state.seated==='grand-jet'||state.seated==='grand-jet-cabin'),
+      home.darkness,home.rain,time,home.lightLevels?.garden);
+    // In flight the sight distance opens smoothly above the field; CCTV retains its own ground-level air.
+    if(followSun && (isVillaPilotSeat(state.seated)||state.seated==='grand-jet-cabin') && (state.seated==='jet'?state.jet:state.seated==='grand-jet'||state.seated==='grand-jet-cabin'?state.grandJet:state.flight) && this.scene.fog instanceof THREE.Fog){
       const t=THREE.MathUtils.smoothstep(eye.y,6,58), fog=this.scene.fog;
       fog.near+=t*(480*(1-.77*home.rain));fog.far+=t*(2000*(1-.74*home.rain-.12*home.darkness));
     }
@@ -897,7 +900,7 @@ export class VillaScene {
       if (this.renderer.domElement.width !== w || this.renderer.domElement.height !== h) this.renderer.setSize(w, h, false);
       this.primaryView = { ...view };
       if(this.camera.view?.enabled)this.camera.clearViewOffset();
-      this.camera.aspect = width / height; this.camera.fov = view.fov ?? 64; this.camera.far=isVillaPilotSeat(state.seated)?3300:1020; this.camera.updateProjectionMatrix();
+      this.camera.aspect = width / height; this.camera.fov = view.fov ?? 64; this.camera.far=isVillaPilotSeat(state.seated)||state.seated==='grand-jet-cabin'?3300:1020; this.camera.updateProjectionMatrix();
       this.camera.position.set(view.x, view.y + (view.eyeHeight ?? EYE_HEIGHT), view.z);
       this.camera.rotation.set(view.pitch, view.yaw, view.roll ?? 0, 'YXZ');
       this.prepareVisuals(time, state, this.camera.position);
@@ -971,7 +974,7 @@ export class VillaScene {
     // invalidation, cold start, forced snapshot or unsupported bridge seeds synchronously.
     const defer = this.readback && canQueue && (validPrevious || !!this.homeCutKey);
     const camera = defer ? this.queuedCamera.copy(this.camera,false) : this.camera;
-    camera.aspect = width / height; camera.fov = view.fov ?? 64; camera.far=isVillaPilotSeat(state.seated)?3300:1020; camera.updateProjectionMatrix();
+    camera.aspect = width / height; camera.fov = view.fov ?? 64; camera.far=isVillaPilotSeat(state.seated)||state.seated==='grand-jet-cabin'?3300:1020; camera.updateProjectionMatrix();
     if(view.shiftX||view.shiftY)camera.setViewOffset(width,height,width*(view.shiftX??0),height*(view.shiftY??0),width,height);
     else if(camera.view?.enabled)camera.clearViewOffset();
     camera.position.set(view.x, view.y + (view.eyeHeight ?? EYE_HEIGHT), view.z);

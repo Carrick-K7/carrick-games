@@ -1,9 +1,11 @@
+import { G700Service } from './villaG700Service.js';
 import { G700Systems } from './villaG700Systems.js';
+import { nearGrandPane } from './villaGrandPassage.js';
 import { g700Zone, G700_BERTHS, G700_SEATS, G700_ZONES } from './villaGrandJetCabinLayout.js';
 import { VILLA_GRAND_JET as jet } from './villaGrandJetModelDatums.js';
 
 type CabinItem={id:string;label:string};
-export const G700_TABLES=[{x:.72,z:-5},{x:-.72,z:-5},{x:.755,z:.55},{x:-.53,z:.55}];
+export { G700_TABLES } from './villaG700Service.js';
 export const g700TablesAt=(zone:number)=>zone===1?[0,1]:zone===3?[2,3]:[];
 export type G700Pose={x:number;y:number;z:number};
 
@@ -12,6 +14,8 @@ export type G700Pose={x:number;y:number;z:number};
 export class G700Suite {
   revision=0;tapZone=0;readZone=0;elapsed=0;
   readonly systems=new G700Systems();
+  readonly service=new G700Service();
+  turndown=false;
   power=true;crew=false;
   coat=false; ice=false;drink=0; cutlery=false;conference=false;
   slide=false;legRest=false;side=0;wakeHour=7;flow=1;showerDoor=false;
@@ -31,17 +35,34 @@ export class G700Suite {
   private aisle:G700Pose|null=null;
   get resting(){return this.seat>=0||this.bed;}
   get powered(){return this.power&&(this.systems.live||this.crew);}
-  get secure(){return !this.converted.some(Boolean)&&!this.shower&&!this.tap&&!this.drawers.includes(true)&&!this.fridge&&!this.tables.includes(true)&&this.cup!=='hand'&&this.heat===0;}
-  get status(){return {seat:this.seat+1,belt:this.belt,bed:this.bed,berth:this.berth,converted:this.converted,divider:this.divider,power:this.powered,
+  get secure(){return !this.service.active&&!this.converted.some(Boolean)&&!this.shower&&!this.tap&&
+    !this.drawers.includes(true)&&!this.fridge&&!this.tables.includes(true)&&this.cup==='shelf'&&
+    this.heat===0&&this.meal!=='served'&&!this.cutlery;}
+  serviceView(eye:G700Pose){return this.service.view(this,eye);}
+  equipmentView(id:string,eye:G700Pose){
+    const zone=g700Zone(eye.z),p=this.pose(eye);
+    const aim=(x:number,y:number,z:number)=>({
+      yaw:Math.atan2(p.x-x,p.z-z),pitch:Math.atan2(jet.floorY+y-p.y,Math.hypot(x-p.x,z-p.z)),
+    });
+    if(id==='media'&&zone===2&&this.media)return aim(.537,1.014,-2.2);
+    if(id==='bedtv'&&zone===4&&this.bedTV)return aim(-.505,1.12,4.547);
+    if(id==='turndown'&&zone===4){
+      if(this.bed)return aim(-.568,.681,3.73);
+      return aim(-.588,.729,p.z<2.98?3.445:p.z>3.8?3.065:2.756);
+    }
+    return null;
+  }
+  get status(){return {service:this.service.status,turndown:this.turndown,seat:this.seat+1,belt:this.belt,bed:this.bed,berth:this.berth,converted:this.converted,divider:this.divider,power:this.powered,
     shades:this.blinds.filter(Boolean).length,lights:this.lights,media:this.media,cup:this.cup,meal:this.meal,
     water:Math.round(this.water),waste:Math.round(this.waste),shower:this.shower,crew:this.crew,bag:this.bag,tables:this.tables,climate:this.climate,air:this.air,wifi:this.wifi,volume:this.volume,charging:this.charging,charge:this.charge,
     fuel:this.systems.fuel,groundPower:this.systems.groundPower,tow:this.systems.towProgress,hangar:this.systems.opening,
     engines:this.systems.engines,flaps:this.systems.flaps,reading:this.reading,bedTV:this.bedTV};}
 
-  tick(dt:number,height=0){
+  tick(dt:number,height=0,flightPhase?:string){
     if(!Number.isFinite(dt)||dt<=0)return;
     this.altitude+=(Math.max(0,height)*.22-this.altitude)*Math.min(1,dt*.32);
     this.air+=((this.powered?this.climate:25)-this.air)*Math.min(1,dt*(this.fresh?.085:.04));
+    if(this.service.tick(this,dt,flightPhase))this.revision++;
     if(!this.powered)return;
     if(this.shower||this.tap||this.heat||this.charging&&this.charge<100){
       this.statusTime+=dt;
@@ -56,8 +77,11 @@ export class G700Suite {
       if(this.water<=0||this.waste>=100){this.shower=this.tap=false;this.revision++;}
     }
   }
-  // Sit and stand at the same aisle station. Never move the aircraft to a seat.
-  pose(eye:G700Pose){
+  // The aisle position is the place to stand up again. The window selector
+  // and both shade controls follow the passenger's actual head position.
+  windowRow(aisleZ:number){return nearGrandPane(this.restPose()?.z??aisleZ);}
+  pose(eye:G700Pose){return this.restPose()??{...eye,yaw:null,pitch:null};}
+  private restPose(){
     if(this.berth>=0){
       const {x,z}=G700_BERTHS[this.berth];
       return {x,y:jet.floorY+.78,z:z-.65,yaw:Math.PI,pitch:.15};
@@ -68,7 +92,7 @@ export class G700Suite {
       const yaw=this.swivel?(p.x<0?-Math.PI/2:Math.PI/2):p.yaw;
       return {x:p.x,y:jet.floorY+(this.reclining?.88:1.16),z:p.z-(this.slide?.13*Math.cos(p.yaw):0),yaw,pitch:this.reclining?.19:-.12};
     }
-    return {...eye,yaw:null,pitch:null};
+    return null;
   }
   choices(z:number,zh:boolean){
     const zone=g700Zone(z),options:CabinItem[]=[];
@@ -156,7 +180,7 @@ export class G700Suite {
     if([0,2,4,5].includes(zone))toggle('drawer',this.drawers[zone],'储物抽屉','drawer');
     toggle('light',this.lights[zone],G700_ZONES[zone].zh+'灯','zone light');
     if(zone){
-      const windows=jet.windows.z,near=windows.reduce<number>((a,v,i)=>Math.abs(v-z)<Math.abs(windows[a]-z)?i:a,0);
+      const near=this.windowRow(z);
       for(const i of [near,near+10]) toggle('blind'+i,!this.blinds[i],(i<10?'左':'右')+'舷 '+(near+1)+' 号帘',(i<10?'left':'right')+' shade '+(near+1));
     }
     add('night',this.night?'全舱晨间模式':'全舱睡眠模式',this.night?'Day scene':'Night scene');
@@ -164,12 +188,21 @@ export class G700Suite {
     toggle('fresh',this.fresh,'新风','fresh air');
     if(this.wifi)add('crew','呼叫机组 · 查询飞行状态','Call crew · flight info');
     toggle('wifi',this.wifi,'机内网络','local network');
+    if(zone===4)add('turndown',this.turndown?'整理日床':'铺好夜床',this.turndown?'Dress for day':'Turn down bed');
+    this.service.choices(zone,add,this.powered);
     return options;
   }
   use(id:string,eye:G700Pose,zh:boolean,parked:boolean){
     const zone=g700Zone(eye.z),say=(cn:string,en:string)=>zh?cn:en;
     const option=this.choices(eye.z,zh).find(o=>o.id===id);
     if(!option)return say('请靠近设备','Move closer');
+    if(this.service.blocks(id,zone))return say('请先取消点餐或收回餐盘','Cancel the order or clear the tray first');
+    if(id.startsWith('service')){
+      const problem=this.service.use(this,id,eye,parked,zh);
+      if(problem)return problem;
+      this.revision++;
+      return option.label+' ✓';
+    }
     const needsPower=/^(light|reading|night|blind|temp|tap|shower|flush|media|bedtv|volume|fresh|crew|mirror|oven|climate|charge|wifi)/.test(id);
     if(needsPower&&!this.powered)return say('请先在前厨接通电源','Enable cabin power at the galley');
     const num=Number(id.match(/\d+$/)?.[0]??0);
@@ -260,7 +293,8 @@ export class G700Suite {
       case 'mirror':this.mirror=!this.mirror;break;
       case 'bag':this.bag=!this.bag;break;
       case 'light':this.lights[zone]=!this.lights[zone];break;
-      case 'night':this.night=!this.night;this.lights.fill(!this.night);this.blinds.fill(this.night);break;
+      case 'turndown':this.turndown=!this.turndown;break;
+      case 'night':this.night=!this.night;this.turndown=this.night;this.lights.fill(!this.night);this.blinds.fill(this.night);break;
       case 'reading':this.readZone=zone;this.reading=!this.reading;break;
       case 'charge':this.charging=!this.charging;break;
       case 'climate':this.climate=this.climate>=26?18:this.climate+1;break;

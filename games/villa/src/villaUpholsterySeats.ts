@@ -25,8 +25,19 @@ export function tailoredPad(w: number, d: number, h: number, use: PadUse, wear: 
     let rise = back ? .24 + .29 * field + lumbar + shoulder - tuck - (hide ? .16 : .095) * bump(u - .10 * lean, v - .16, .52, .46) :
       .25 + .34 * field - (wear * hip + tuck) * field;
     rise += .034 * u * lean + .025 * v + (back ? .045 * u * v * lean : 0);
+    // Draw the fabric diagonally in from the back seam, with the neighbouring
+    // ridge easing away from the groove. Keep the boxed rim and seat height.
+    const rear = back ? -v : v;
+    const pull = Math.abs(u) - (.60 + .30 * rear + .07 * lean);
+    const fold = bump(pull, rear - .56, .115, .42);
+    const roll = bump(pull + .20, rear - .52, .17, .46);
+    rise += field * (.052 * roll - .075 * fold);
     const point: Point = [x, h * rise, z]; front.push(point);
-    add(point, x, z, 1 - (back ? .072 * bump(u - lean * .17, v - .11, .57, .42) : .23 * hip * wear) - .15 * tuck);
+    // Paired seat/back contacts face opposite ends of their respective cuts.
+    // Darken only the return against the other cushion, leaving the free edge lit.
+    const join = Math.max(0, rear) ** 2, gap = u ** 6;
+    const pressure = back ? .093 * bump(u - lean * .17, v - .11, .57, .42) : .34 * hip * wear;
+    add(point, x, z, 1.035 - .31 * join - .20 * gap - pressure + .05 * roll - .14 * fold - .3 * tuck);
     if (i && j) { const a = j * cols.length + i; ids.push(a - cols.length - 1, a - 1, a - cols.length, a - cols.length, a - 1, a); }
   }
   const nx = cols.length, nz = rows.length, rim: number[] = [];
@@ -44,7 +55,8 @@ export function tailoredPad(w: number, d: number, h: number, use: PadUse, wear: 
       const outset = [0, .0047, -.0045, -.002, -.018][band];
       const by = band === 0 ? p[1] : band === 1 ? p[1] - .005 : band === 2 ? p[1] - .013 : band === 3 ? -.285 * h : -.45 * h;
       const q: Point = [p[0] + u * outset, by, p[2] + v * outset];
-      line.push(add(q, distances[i], by, [1, 1.045, .75, .91, .78][band]));
+      const contact = 1 - .25 * Math.max(0,back ? -v : v) ** 2 - .24 * u ** 6;
+      line.push(add(q, distances[i], by, [1, 1.18, .57, .84, .51][band] * contact));
       if (band && i) ids.push(previous[i - 1], previous[i], line[i], previous[i - 1], line[i], line[i - 1]);
     }
     previous = line;
@@ -86,30 +98,28 @@ export function casedPillow(w: number, d: number, h: number, use: 'bed' | 'lumba
 /** A thick, folded lap blanket hooked over the long cushion, away from the
  * seated eye. Follow the real toe and return inwards, with an uneven folded end. */
 export function chaiseThrow(w: number, pad: THREE.BufferGeometry) {
-  const top = pad.getAttribute('position'), index = pad.index!;
-  const heightAt = (x: number, z: number) => {
-    // Only the small, upward crown grid is needed (not a ray against the room).
-    for (let t = 0; t < (cols.length - 1) * (rows.length - 1) * 6; t += 3) {
-      const a = index.getX(t), b = index.getX(t + 1), c = index.getX(t + 2);
-      const ax = top.getX(a), az = top.getZ(a), bx = top.getX(b) - ax, bz = top.getZ(b) - az;
-      const cx = top.getX(c) - ax, cz = top.getZ(c) - az, det = bx * cz - bz * cx;
-      const wb = ((x - ax) * cz - (z - az) * cx) / det, wc = (bx * (z - az) - bz * (x - ax)) / det;
-      if (wb >= -.00001 && wc >= -.00001 && wb + wc < 1.00001) return top.getY(a) * (1 - wb - wc) + top.getY(b) * wb + top.getY(c) * wc;
-    }
-    return .055;
-  };
-  const us = [-1, -.82, -.53, -.26, .03, .32, .57, .83, 1], vs = [-1, -.83, -.54, -.40, -.33, -.12, .2, .52, .82, 1];
-  return measuredSheet(sheet(us, vs, (u, v, under) => {
-    const s = (v + 1) / 2, x = (u - .05) * w * .45, hem = .044 * u + .024 * Math.sin(4.7 * u);
-    // Local origin is the chaise centre. At the toe the bound fringe hangs
-    // vertically against the upholstered nose; it does not intersect the floor.
-    const along = Math.max(0, (s - .30) / .70), drop = Math.max(0, (.30 - s) / .30);
-    let j = 0; while (j + 2 < cols.length && top.getX(j + 1) < x) j++;
-    const cut = (x - top.getX(j)) / (top.getX(j + 1) - top.getX(j));
-    const toe = top.getZ(j) + cut * (top.getZ(j + 1) - top.getZ(j));
-    const z = toe + (.55 + hem) * along;
-    const fold = .017 * bump(u + .42, v - .36 * u, .24, .86) + .013 * bump(u - .37, v - .22, .12, .87);
-    return [x, heightAt(x, z) + .0017 + (under ? 0 : .008 + fold) - (.142 + .021 * u) * drop,
-      z - .010 * Math.min(1, drop * 5) - .009 * Math.sin(Math.PI * drop)];
-  }), w * .90, .76);
+  // Share the first three rows of the actual crown, including its diagonal
+  // splits. Independent cuts can bridge a rounded corner and expose the welt.
+  const top = pad.getAttribute('position'), vs = [-1, -.83, -.54, -.424, -.40, .10, 1];
+  const g = sheet(cols, vs, (u, v, under) => {
+    const row = Math.max(0, vs.indexOf(v) - 4), i = row * cols.length + cols.indexOf(u);
+    const drop = Math.max(0, (-.40 - v) / .60), turn = Math.min(1, drop / .04) * Math.PI / 2;
+    const fold = .029 * bump(u + .47 - .12 * v, v - .36 * u, .24, .86) + .022 * bump(u - .37, v - .22, .16, .87);
+    // Turn the thickness with the hanging face, purl clear of the raised
+    // cord and stop above the upholstered plinth.
+    const wool = under ? 0 : .010 + fold;
+    return [top.getX(i), top.getY(i) + .002 + wool * Math.cos(turn) - (.140 + .008 * u) * drop,
+      top.getZ(i) - (.012 + .007 * u ** 2 + wool) * Math.sin(turn) - .005 * Math.sin(Math.PI * drop)];
+  });
+  // Undyed wool picked across the exposed turn. The hem shares the pressed
+  // blanket surface so it cannot float away from the chaise.
+  const rgb: number[] = [], uv = g.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) {
+    const u = uv.getX(i) * 2 - 1, v = uv.getY(i) * 2 - 1;
+    const stripe = bump(0, v + .83, 1, .04);
+    const shade = 1 - .22 * bump(u + .15, v + .05, .20, .80) - .24 * Math.abs(u) ** 8 - .17 * v ** 8;
+    rgb.push(shade + 1.57 * stripe, shade + 1.22 * stripe, shade + .74 * stripe);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
+  return measuredSheet(g, w * .90, .76);
 }

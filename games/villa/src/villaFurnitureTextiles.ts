@@ -73,7 +73,7 @@ export function sofaBody(w: number, leather: boolean) {
   });
   // This fabric follows the U in one piece. Measure both axes in metres; the
   // three-metre back span gets just as much weave per metre as the arm noses.
-  const skin = loft(rings), uv = skin.getAttribute('uv');
+  const skin = loft(rings), uv = skin.getAttribute('uv'), circumference: number[] = [];
   let run = 0;
   rings.forEach((ring, j) => {
     if (j) run += Math.hypot(path[j][0] - path[j - 1][0], path[j][1] - path[j - 1][1]);
@@ -82,8 +82,23 @@ export function sofaBody(w: number, leather: boolean) {
       if (i) wrap += Math.hypot(p[0] - ring[i - 1][0], p[1] - ring[i - 1][1], p[2] - ring[i - 1][2]);
       uv.setXY(j * ring.length + i, run * .8, wrap * .8);
     });
+    const first = ring[0], last = ring[ring.length - 1];
+    circumference.push(.8 * (wrap + Math.hypot(first[0] - last[0], first[1] - last[1], first[2] - last[2])));
   });
-  return skin;
+  if (leather) return skin;
+  // Open the UV seam on the underside only. A return to v=0 across that
+  // narrow strip would set the whole cloth's gauge from a full perimeter.
+  // Expand at the same stage as sewnSkin, retaining the loft's smooth normals.
+  const out = skin.toNonIndexed(), ids = skin.index!, map = out.getAttribute('uv'), n = rings[0].length;
+  for (let t = 0; t < ids.count; t += 3) {
+    const a = ids.getX(t), b = ids.getX(t + 1), c = ids.getX(t + 2);
+    if (a >= rings.length * n || Math.max(a % n, b % n, c % n) !== n - 1) continue;
+    for (let i = t; i < t + 3; i++) {
+      const index = ids.getX(i);
+      if (index % n === 0) map.setY(i, circumference[index / n]);
+    }
+  }
+  skin.dispose(); return out;
 }
 
 type SofaStyle = 'tailored' | 'cinema' | 'terrace' | 'reading';
@@ -115,8 +130,21 @@ function timberSettee(k: FurnitureKit, w: number, outdoor: boolean) {
 export function sofaFrame(k: FurnitureKit, w: number, fabric: THREE.Material, chaise: boolean, n: number, style: SofaStyle, sewn: THREE.Material, site: string) {
   const { put, m } = k, cinema = style === 'cinema', outdoor = style === 'terrace';
   const cut: ClothCut = cinema ? 'hide' : fabric === m.sage || fabric === m.terra ? 'velvet' : 'flax';
-  const dye = cinema ? '#926346' : fabric === m.sage ? '#788575' : fabric === m.terra ? '#a16b55' : site === 'sofa-living' ? '#ddd0b9' : '#cbcbc0';
+  const dye = cinema ? '#926346' : fabric === m.sage ? '#788575' : fabric === m.terra ? '#a16b55' : site === 'sofa-living' ? '#dfc9ac' : '#cbcbc0';
   function covered(g: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) {
+    // The underside of a cushion overhangs the deck. Carry this contact into
+    // the inner arm and the chaise extension using the existing batch colours.
+    if (!g.hasAttribute('color')) {
+      const p = g.getAttribute('position'), rgb = new Float32Array(p.count * 3);
+      for (let i = 0; i < p.count; i++) {
+        const height = p.getY(i) + y;
+        const inner = Math.abs(p.getX(i) + x) < w / 2 - .12 && p.getZ(i) + z < .51;
+        const shadow = Math.exp(-(((height - .455) / (inner ? .16 : .075)) ** 2));
+        const value = .79 + .22 * THREE.MathUtils.smoothstep(height, .26, .39) - (inner ? .48 : .32) * shadow;
+        rgb.fill(value, i * 3, i * 3 + 3);
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+    }
     put(dress(g, cut, dye), sewn, x, y, z, rx, ry, rz);
   }
   if (outdoor || style === 'reading') timberSettee(k, w, outdoor);
@@ -158,7 +186,7 @@ export function sofaFrame(k: FurnitureKit, w: number, fabric: THREE.Material, ch
       // A small leather head roll follows the recline and projects above the
       // aisle-side shell. No loose throw cushions in the theatre.
       covered(casedPillow(pitch * .81, .207, .151, 'lumbar', i === 1), x, 1.168 + lean * .007, .306, -1.29 + lean * .032);
-    } else if (foldedWool) put(dress(foldedWool, 'throw', '#817963'), sewn, x, .559, -.66);
+    } else if (foldedWool) put(dress(foldedWool, 'throw', '#5c756c'), sewn, x, .559, -.66);
   }
   const offset = w > 1.65 ? w / 2 - .61 : .15;
   if (outdoor) {
@@ -167,7 +195,8 @@ export function sofaFrame(k: FurnitureKit, w: number, fabric: THREE.Material, ch
   } else if (!cinema && site !== 'sofa-library-east' && site !== 'sofa-east-suite') {
     const green = site === 'sofa-living', lumbar = style === 'reading' || green;
     put(dress(casedPillow(lumbar ? .65 : .54, lumbar ? .358 : .474, .218, 'lumbar', true), green || style === 'reading' ? 'twill' : 'velvet',
-      green ? '#71806e' : style === 'reading' ? '#a3775f' : '#9d746b'), sewn, green ? offset - .07 : -offset, lumbar ? .807 : .857, .101, -1.13, green ? .13 : -.10, green ? -.12 : .16);
+      green ? '#71806e' : style === 'reading' ? '#a3775f' : '#9d746b'), sewn, green ? offset - .07 : -offset,
+      green ? .876 : lumbar ? .807 : .857, green ? -.034 : .101, -1.13, green ? .13 : -.10, green ? -.12 : .16);
   }
 }
 

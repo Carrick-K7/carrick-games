@@ -51,26 +51,49 @@ export function advanceVillaCurtains(c:VillaCurtains,dt:number) {
   }
 }
 
-/** Pairs travel towards the centre. Both the pleat depth and the lag of the
- * hem vary with the draw, while the top edge stays attached to the runners. */
-export function hangVillaCurtains(parent:THREE.Object3D) {
-  const linen = new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.94});
+// Concentrate the existing rows at the pinched header and the weighted bottom
+// return. The centre of the drop hangs freely between them.
+const stations = [0,.014,.043,.11,.24,.41,.60,.76,.89,.944,.950,.957,1];
+
+/** The warp stays attached to each pleat as it gathers. Borrow the repeatable
+ * plain linen from the room but keep the lamp shade's lighting circuit separate. */
+export function hangVillaCurtains(parent:THREE.Object3D, weave:THREE.Texture|null=null) {
+  const linen = new THREE.MeshStandardMaterial({map:weave,vertexColors:true,side:THREE.DoubleSide,roughness:.94});
   const bronze = new THREE.MeshStandardMaterial({color:0x846043,metalness:.64,roughness:.37});
   const panels = bays.map(([room,x0,x1,y,z])=>{
     const rail = new THREE.Mesh(new THREE.BoxGeometry(x1-x0+.07,.038,.062),bronze);
     rail.position.set((x0+x1)/2,y+3.09,z);
     rail.name='linen/rail/'+room;
     parent.add(rail);
-    const width=(x1-x0)*.5, pleats=Math.max(6, Math.round(width/.232)), cols=pleats*8, rows=12;
+    const width=(x1-x0)*.5, pleats=Math.max(6, Math.round(width/.232)), cols=pleats*8, rows=stations.length-1;
     const pos = new THREE.BufferAttribute(new Float32Array(2*(cols+1)*(rows+1)*3),3);
     pos.setUsage(THREE.DynamicDrawUsage);
     const colors = new THREE.BufferAttribute(new Float32Array(pos.array.length),3);
+    const uv = new THREE.BufferAttribute(new Float32Array(pos.count*2),2);
+    const relief = new Float32Array(pos.count);
     const indices:number[]=[];
-    const flax = new THREE.Color(room==='guest'?0xcac9b1:room==='living'?0xe5d4bc:0xe4d7c4);
+    const flax = new THREE.Color(room==='guest'?0xdde6db:room==='living'?0xfff7ed:0xfffbf6);
+    const bolt = width*1.26, inward=-Math.sign(z);
     let n=0;
     for (const side of [1,-1]) for(let r=0;r<=rows;r++) for(let col=0;col<=cols;col++,n++){
-      const shade = (r===0?.73:r===rows?.89:1) * (.92+.08*Math.cos(col*Math.PI/4)) * (.99+.01*Math.sin(n*1.832));
-      colors.setXYZ(n,flax.r*shade,flax.g*shade,flax.b*shade);
+      const fall=stations[r], p=col/8, u=col/cols, hand=x0+side*1.8;
+      // Nonuniform runner spacing, attenuated at both ends so the panels still
+      // overlap at the centre. Gentle bias lets the cloth relax below each hook.
+      const ease=Math.sin(Math.PI*u);
+      const along=u+ease*(.136*Math.sin(1.61*p+hand)+fall*.087*Math.sin(.94*p-hand))/pleats;
+      const phase=2*Math.PI*p+fall*ease*(.74*Math.sin(1.12*p+hand)+.34*Math.cos(.47*p-hand));
+      const fold=Math.cos(phase), weight=.88+.12*Math.cos(1.64*p+hand);
+      const sleeve=Math.min(1, (cols-col)/5);
+      relief[n]=inward*fold*weight*(.30+.70*sleeve);
+      const height=3.084-3.021*fall+fall**5*(.016*fold+.010*Math.sin(p*2+hand));
+      pos.setY(n,height);
+      uv.setXY(n,along*bolt,3.04*fall);
+      // The deep return is darker than the crest facing the room. Two closely
+      // spaced rows bind the hem with a warm thread above the reinforced tape.
+      const shade=(.88+.20*fold+.046*Math.sin(2*phase)+.026*Math.sin(p*1.57+hand))
+        *(r===0 ? .52 : r===1 ? .71 : r===2 ? .92 : r===rows ? .69 : r===rows-1 ? .86 : 1);
+      const binding=r===rows-2 || col===cols-1;
+      colors.setXYZ(n,flax.r*shade,flax.g*shade*(binding ? .84 : 1),flax.b*shade*(binding ? .61 : 1));
       if (r && col) {
         const a=n-cols-2,b=n-cols-1,c=n-1;
         if (side===1) indices.push(a,c,b,b,c,n);
@@ -78,30 +101,29 @@ export function hangVillaCurtains(parent:THREE.Object3D) {
       }
     }
     const g = new THREE.BufferGeometry();
-    g.setIndex(indices);g.setAttribute('position',pos);g.setAttribute('color',colors);
+    g.setIndex(indices);g.setAttribute('position',pos);g.setAttribute('color',colors);g.setAttribute('uv',uv);
     const mesh=new THREE.Mesh(g,linen);
     mesh.name='linen/draw/'+room;
     mesh.position.set(x0,y,z);
     mesh.receiveShadow=true;
     parent.add(mesh);
-    let last=-1;
+    let last=-1, drift=0;
     return (v:number) => {
       if (last===v) return;
-      const dir=Math.sign(v-last);
+      if(last>=0)drift+=(Math.sign(v-last)-drift)*Math.min(1,Math.abs(v-last)*10);
       last=v;
       n=0;
       const gather=Math.min(.20,width*.16);
       for(const side of [1,-1]) for(let r=0;r<=rows;r++) {
-        const fall=r/rows;
-        const lag=Math.sin(v*Math.PI)*fall*fall*.045*dir;
+        const fall=stations[r];
+        const lag=Math.sin(v*Math.PI)*fall*fall*.045*drift;
         const span=gather+(width-gather+.009)*v-lag;
+        const depth=(.015+.029*Math.min(1,fall/.12)+.010*fall)*(1-.30*v);
         for(let col=0;col<=cols;col++,n++){
-          const u=col/cols, a=col*Math.PI/4;
-          const wave=a+.37*fall*Math.sin(a*.58+side);
-          const ripple=Math.cos(wave)*(.05-.029*v)*(.82+.3*fall);
-          const h=3.084-2.99*fall+.019*fall**4*Math.cos(wave);
+          const u=uv.getX(n)/bolt;
           const edge=(side===1 ? 0 : 2*width)+side*u*span;
-          pos.setXYZ(n,edge,h,(ripple-.016*fall)*Math.sign(z)+side*.011*u**5);
+          pos.setX(n,edge);
+          pos.setZ(n,relief[n]*depth+inward*.011*fall+side*.011*u**5);
         }
       }
       pos.needsUpdate=true;

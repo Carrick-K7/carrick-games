@@ -59,18 +59,20 @@ export function makeCeilingFixture(b:VillaModelBuilder,room:string,p:{x:number;y
     if(['living','tea-room','east-lounge','master','guest','reading-hall','study','massage'].includes(room)) {
       const {satin,enamel}=finishes(b), s=room==='tea-room'?1.13:room==='guest'||room==='master'?.83:1;
       const spin=(profile:[number,number][],mat:Mat,n:number)=>b.geometry(spinOptic(profile.map(([r,y])=>[r*s,y]),n),mat);
-      // A spun-and-hemmed reflector, rolled rim and milk-glass drop bowl. From
-      // an armchair the glass belly is luminous, not the opaque shade above it.
-      // Keep 28 segments at the 0.71 m silhouette. The inner reflector ends
-      // at the opaque glass seat, and the small fittings need fewer meridians.
-      spin([[.324,-.029],[.343,-.033],[.354,-.022],[.345,-.012],[.311,-.010],
-        [.207,.054],[.137,.084],[.086,.092],[.082,.102],[.050,.102]],satin,28);
-      spin([[.258,.005],[.284,-.011],[.319,-.024],[.324,-.029]],enamel,28);
-      spin([[0,-.105],[.094,-.100],[.172,-.083],[.233,-.054],[.251,-.039],
-        [.253,-.027],[.266,-.020],[.272,-.007],[.258,.005]],opal,28); // same 28-vertex seat as the reflector
-      spin([[.042,.098],[.058,.107],[.054,.117],[.029,.128],[.0065,.141]],metal,12);
+      // Two opal bowls share the room circuit. The dark collar and rolled
+      // lip use the existing metal batches. See assets-sources/prepare_villa_opal.py.
+      spin([[0,-.132],[.05666,-.13105],[.11298,-.12513],[.166,-.106]],opal,28);
+      spin([[.166,-.106],[.1797,-.10459],[.188,-.095]],satin,28);
+      spin([[.188,-.095],[.198,-.073]],metal,28);
+      spin([[.198,-.073],[.22472,-.06675],[.24474,-.04805],[.25511,-.0225],[.258,.005]],opal,28);
+      spin([[.258,.005],[.28399,-.01195],[.312,-.025]],enamel,28);
+      spin([[.312,-.025],[.32696,-.02613],[.342,-.025]],metal,28);
+      spin([[.342,-.025],[.354,-.013],[.342,-.001],[.26803,.02282],[.20089,.06387],[.12798,.0929],[.05,.102]],satin,28);
+      // The ferrule overlaps the bell even across a flat of the 12-sided neck.
+      // Both sockets fit inside the unscaled wire, including in the tea room.
+      spin([[.048,.098],[.058,.107],[.054,.117],[.029,.128],[.0055,.141]],metal,12);
       wire(0,.139,height-.035,.007,metal);
-      spin([[.0065,height-.038],[.040,height-.034],[.090,height-.021],[.091,height-.007],[.085,height]],enamel,14);
+      spin([[.0055,height-.038],[.040,height-.034],[.090,height-.021],[.091,height-.007],[.085,height]],enamel,14);
     } else if(room!=='gallery-2' && (room.startsWith('gallery')||room==='cinema')) {
       const {satin,enamel}=finishes(b);
       // Twin deep-regressed downlights. The annular baffles expose the lenses

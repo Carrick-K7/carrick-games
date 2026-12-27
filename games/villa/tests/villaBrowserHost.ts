@@ -26,12 +26,16 @@ export async function installVillaSwitchTarget(page: Page) {
   });
 }
 
-/** A keyboard press can resolve while the old WebGL document is still unloading.
+/** A press or tap can resolve while the old WebGL document is still unloading.
  * Wait for the exact portal document before the caller checks focus and teardown. */
-export async function leaveVillaByKeyboard(page: Page) {
+export async function leaveVillaForPortal(page: Page, activate: () => Promise<void>) {
   const portal = new URL('/', page.url()).href;
   await Promise.all([
     page.waitForURL(portal, { waitUntil: 'domcontentloaded', timeout: 30_000 }),
-    page.keyboard.press('Control+k'),
+    activate(),
   ]);
+}
+
+export function leaveVillaByKeyboard(page: Page) {
+  return leaveVillaForPortal(page, () => page.keyboard.press('Control+k'));
 }
