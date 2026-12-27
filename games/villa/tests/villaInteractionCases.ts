@@ -74,6 +74,10 @@ export function registerVillaInteractionTests() {
   villaCore('real phone shell uses a native, single-fire interaction control', async ({ page }) => {
     test.setTimeout(180_000); const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
     await awakeVisit(page);
+    // The software renderer can spend more time dispatching a touch than
+    // opening the document. Report only worker-clock durations to CI.
+    const start = performance.now();
+    let frame = 0;
     // No routing on cold entry: in WebKit, even a destination-only route enables
     // page-wide network interception. Let the real browser discover and load Villa.
     await observeVillaColdShell(page, test.info(), async (mark,waitForReady) => {
@@ -83,6 +87,7 @@ export function registerVillaInteractionTests() {
       // the host's longer watchdog for re-reading that live DOM state; it
       // cannot extend the frame deadline.
       await waitForReady(VILLA_COLD_BOOT_MS); mark('usable frame delivered within deadline');
+      frame = performance.now();
       await expect(page.locator('#gameCanvas')).toHaveAttribute('data-villa-renderer', 'webgl', { timeout: 90_000 });
       await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
       mark('running observed');
@@ -101,17 +106,23 @@ export function registerVillaInteractionTests() {
     expect(type.body).toMatch(/Villa Sans.*Villa Hei/);
     expect(type.title).toMatch(/Villa Display.*Villa Song/);
     await page.waitForFunction(() => document.getElementById('gameCanvas')?.dataset.villaTarget === 'pet-dog');
+    const ready = performance.now();
     const button = page.locator('button[data-villa-use]'); await expect(button).toBeVisible(); await button.tap();
     await page.waitForFunction(() => JSON.parse(document.getElementById('gameCanvas')!.dataset.villaPets!).find((p: any) => p.id === 'dog').feedCount === 1);
     await button.tap();
     await page.waitForFunction(() => /吃饱|full/.test(document.getElementById('gameCanvas')!.dataset.villaUseFeedback!));
     expect(await page.locator('#gameCanvas').evaluate(c => JSON.parse(c.dataset.villaPets!).find((p: any) => p.id === 'dog').feedCount)).toBe(1);
+    const fed = performance.now();
     await installVillaSwitchTarget(page);
     await page.locator('#helpBtn').tap();
     await leaveVillaForPortal(page, () => page.locator('#siteBrand').tap());
     await expect(page.locator('#' + VILLA_SWITCH_ID)).toBeVisible();
     await expect(page.locator('#' + VILLA_SWITCH_ID)).toBeFocused();
     await expect(page.locator('[data-villa-use]')).toHaveCount(0); expect(errors).toEqual([]);
+    console.log('Villa phone timings (ms)', test.info().project.name, {
+      firstFrame:Math.round(frame-start), controls:Math.round(ready-frame),
+      twoTaps:Math.round(fed-ready), returnToPortal:Math.round(performance.now()-fed),
+    });
   });
 }
 
