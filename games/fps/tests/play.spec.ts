@@ -178,9 +178,19 @@ test('3G combat sounds play before the full bank and the selected portrait arriv
     const file = new URL(request.url()).pathname.split('/art/')[1];
     if (file) files.push(file);
   });
-  await page.route(/\/art\/(field-bank\.mp3|portrait0\.bin)\?v=/, route => { stalled.push(route); });
+  let hold = true;
+  await page.route(/\/art\/(field-bank\.mp3|portrait0\.bin)\?v=/, route => {
+    if (!hold) return route.continue();
+    stalled.push(route);
+  });
   await page.setViewportSize({ width: 720, height: 405 });
   await page.addInitScript(() => {
+    // Keep real rendering and Web Audio. Use the game's software renderer
+    // so a driver compiling WebGL shaders cannot consume the audio timeout.
+    // The adjacent delayed-portrait test exercises the WebGL upgrade.
+    HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {
+      apply(fn, canvas, args) { return args[0] === 'webgl2' ? null : Reflect.apply(fn, canvas, args); },
+    });
     localStorage.setItem('breakwater-settings-v1', JSON.stringify({
       format: 0, quality: 2, kit: 0, mute: false, volume: 60,
     }));
@@ -188,7 +198,10 @@ test('3G combat sounds play before the full bank and the selected portrait arriv
       value: { downlink: 1.45, effectiveType: '3g', saveData: false },
     });
   });
-  type Early = { step: boolean; fire: boolean; duration?: number; audible?: number; full: boolean; order: string[] };
+  type Early = {
+    step: boolean; fire: boolean; duration?: number; audible?: number;
+    installed?: number; fullShot?: number; order: string[];
+  };
   const read = () => page.evaluate(() => (window as typeof window & { early: Early }).early);
   try {
     await page.goto('/fps/');
@@ -197,10 +210,14 @@ test('3G combat sounds play before the full bank and the selected portrait arriv
       const { AudioEngine } = await import(src.replace('app.js?', 'sound.js?'));
       const { fieldCues } = await import(src.replace('app.js?', 'field-cues.js?'));
       const voice = AudioEngine.prototype.voice;
-      const state: Early = { step: false, fire: false, full: false, order: [] };
+      const state: Early = { step: false, fire: false, order: [] };
       Object.assign(window, { early: state });
-      // On a software GPU the 13 s portrait idle timer can expire before
-      // we finish walking and firing. Observe the actual abort in-page.
+      const install = AudioEngine.prototype.setBank;
+      AudioEngine.prototype.setBank = function (bank: AudioBuffer, partial = false) {
+        install.call(this, bank, partial);
+        if (!this.partial) state.installed = this.bank.duration;
+      };
+      // An optional portrait can time out before the first shot.
       const request = window.fetch.bind(window);
       window.fetch = (input, options) => {
         const path = new URL(input instanceof Request ? input.url : String(input), location.href).pathname;
@@ -215,8 +232,9 @@ test('3G combat sounds play before the full bank and the selected portrait arriv
         const node = voice.call(this, key, ...args);
         if (!node) return;
         const bank: AudioBuffer = node.src.buffer;
-        if (!this.partial) state.full = true;
-        else {
+        if (!this.partial) {
+          if (key === 'fire0' && node.bus === 'self' && bank === this.bank) state.fullShot = bank.duration;
+        } else {
           if (!state.duration) {
             state.duration = bank.duration;
             const data = bank.getChannelData(0), rate = bank.sampleRate;
@@ -233,24 +251,35 @@ test('3G combat sounds play before the full bank and the selected portrait arriv
     });
     await page.locator('[data-do=play]').click();
     await expect(page.locator('#loading')).toBeHidden({ timeout: 60000 });
-    await expect.poll(() => stalled.length).toBe(2);
+    await expect.poll(() => new Set(stalled.map(r => new URL(r.request().url()).pathname)).size).toBe(2);
     await page.keyboard.down('w');
-    await expect.poll(async () => (await read()).step, { timeout: 15000 }).toBeTruthy();
-    await page.keyboard.up('w');
     await page.mouse.click(360, 203);
-    await expect.poll(async () => (await read()).fire, { timeout: 15000 }).toBeTruthy();
+    await expect.poll(read, { timeout: 15000 }).toMatchObject({ step: true, fire: true });
+    await page.keyboard.press('Escape');
+    await page.keyboard.up('w');
+    const pause = page.getByRole('dialog', { name: '战斗暂停' });
+    await expect(pause).toBeVisible();
     const first = await read();
-    expect(first).toMatchObject({ audible: 99, full: false });
+    expect(first.audible).toBe(99);
+    expect(first.installed).toBeUndefined();
     expect(first.duration).toBeCloseTo(48.232, 2);
     expect(first.order[0]).toBe('portrait');
     if (first.order.includes('texture')) expect(first.order[1]).toBe('aborted');
     expect(files).toContain('field-mips.bin');
     expect(files.filter(f => f === 'field-fx.mp3')).toHaveLength(1);
     expect(files.filter(f => /^(field-surfaces|harbor)/.test(f))).toEqual([]);
+    hold = false;
     await Promise.all(stalled.splice(0).map(route => route.continue()));
-    await page.keyboard.down('w');
-    await expect.poll(async () => (await read()).full, { timeout: 15000 }).toBeTruthy();
-    await page.keyboard.up('w');
+    // Pause leaves downloads running. Prove the bank can replace the
+    // starter without a movement event. Resume, then check the next shot.
+    await expect.poll(async () => (await read()).installed ?? 0, { timeout: 15000 }).toBeCloseTo(60.4, 2);
+    await pause.locator('[data-do=resume]').click();
+    await page.mouse.down();
+    try {
+      await expect.poll(async () => (await read()).fullShot ?? 0, { timeout: 15000 }).toBeCloseTo(60.4, 2);
+    } finally {
+      await page.mouse.up();
+    }
     await page.keyboard.press('Escape');
     expect(files.filter(f => f === 'field-bank.mp3')).toHaveLength(1);
     expect(errors).toEqual([]);
