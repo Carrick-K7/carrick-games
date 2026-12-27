@@ -223,8 +223,8 @@ export function createSport(parent: THREE.Object3D, id: SportId) {
     displayH = convertible ? 0.156 : 0.336;
   inside.box(0, 0.691, 0.549, displayW + 0.022, displayH + 0.021, 0.042, black, 0.016);
   inside.box(0, 0.691, 0.526, displayW, displayH, 0.01, screen, 0.004);
-  const speed = gaugeDigits((x, y) => [-0.023 + x, 0.695 + y, 0.516], 0.03);
-  const gear = villaRoadGearInk((x, y) => [0.09 + x, 0.695 + y, 0.516], 0.029);
+  const speed = gaugeDigits((x, y) => [(convertible ? -.023 : -.052) + x, 0.695 + y, 0.516], 0.03);
+  const gear = villaRoadGearInk((x, y) => [(convertible ? .071 : .012) + x, 0.695 + y, 0.516], 0.029);
   const sync = villaRoadInkSheet(root, { speed: speed.geometry, gear: gear.geometry });
   if (convertible) buildVillaDials(inside, black, metal, light);
   const rotor = new VillaModelBuilder(root, id + '-steering');
