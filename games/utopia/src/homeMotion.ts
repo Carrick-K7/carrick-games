@@ -31,6 +31,8 @@ export type HomeMotion = {
   bend: number
   turn: number
   lie: number
+  shared?: boolean
+  brace?: number
   stair?: number
   tread?: number
 }
@@ -88,13 +90,16 @@ export function walkHome(v: Visit, point: number[], distance: number, heading: n
   return steerHome(v, angle, dt) || point.length === 2
 }
 
+// The cover is drawn up only once the sleeper is flat. Keep the total
+// time unchanged so departures and reservations retain their timing.
+export const lieDown = 1.72, sleepDuration = 2.10
 export function poseDuration(v: Visit) {
-  return v.phase === '就寝休息' ? 2.10 : v.seat === 0 ? 1.92 : 1.2
+  return v.phase === '就寝休息' ? sleepDuration : v.seat === 0 ? 1.92 : 1.2
 }
 
 // The armature uses the same progress as the root and camera. Remain facing
 // the aisle when getting up, so the first step away requires no snap turn.
-export function homePose(v: Visit, time: number, rising: boolean, dt: number) {
+export function homePose(v: Visit, time: number, rising: boolean, dt: number, shared = false) {
   const target = v.furniture!
   if (time >= poseDuration(v)) {
     v.x = target.x
@@ -106,8 +111,9 @@ export function homePose(v: Visit, time: number, rising: boolean, dt: number) {
   const bed = v.phase === '就寝休息'
   const side = Math.sign(target.x - target.standX)
   const bend = bed ? smooth((time - 0.3) / 0.75) : smooth((time - 0.44) / 0.76)
-  const lie = bed ? smooth((time - 1.05) / 1.05) : 0
+  const lie = bed ? smooth((time - 0.91) / (lieDown - 0.91)) : 0
   const turn = v.seat === 0 ? smooth((time - 1.14) / 0.78) : 0
+  let brace = 0
   if (v.seat === 0) {
     // Take the stool from the side. Once the hips are supported, swivel
     // the feet into the space under the table, clear of the centre post.
@@ -119,13 +125,24 @@ export function homePose(v: Visit, time: number, rising: boolean, dt: number) {
     v.x = target.x - side * radius * cos(turn * pi / 2)
     v.z = target.standZ + sin(turn * pi / 2) * (lerp(radius - clearance, forward, turn) + clearance)
     steerHome(v, target.a - side * pi / 2 * facing, dt)
+  } else if (bed) {
+    // For the wall-side pillow, cross at the foot of the bed before
+    // reclining. Keep the aisle sleeper over their own half as they turn.
+    if (v.slot % 2 === 0) {
+      const step = smooth(time / 0.55)
+      v.x = lerp(target.standX + side * 0.145 * step, target.x, smooth((time - 0.55) / 1.08))
+      v.z = lerp(target.standZ + 0.24 * step, target.z, smooth((time - 0.855) / (lieDown - 0.855)))
+      if (shared) brace = smooth((time - 0.62) / 0.25) * (1 - smooth((time - 1.4) / 0.23))
+    } else {
+      v.x = lerp(target.standX, target.x, smooth((time - 0.64) / 1.08))
+      v.z = target.z
+    }
+    v.a = target.a
   } else {
     const approach = smooth(time / 0.55)
-    v.x = bed
-      ? lerp(target.standX + side * (0.15 * approach + 0.27 * bend), target.x, lie + 0.75 * lie * (1 - lie))
-      : lerp(target.standX, target.x, 0.42 * approach + 0.58 * bend)
-    v.z = lerp(target.standZ, target.z, smooth((lie - 0.45) / 0.55))
+    v.x = lerp(target.standX, target.x, 0.42 * approach + 0.58 * bend)
+    v.z = target.z
     v.a = target.a
   }
-  v.motion = { bend, turn, lie, time }
+  v.motion = { bend, turn, lie, time, shared, brace }
 }
