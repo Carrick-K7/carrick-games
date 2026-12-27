@@ -34,8 +34,8 @@ function overlaps(a,r,inside){
 }
 // A gap at an angled join would leave a triangle of wall on the asphalt.
 // Include each strip's mitred ends and a narrow walkway behind the kerb.
-function corridor(s,width){
- const [,x,z,u,v,len,y,end,,m0,m1]=s,w=width+.68
+function corridor(s,width,apron=.68){
+ const [,x,z,u,v,len,y,end,,m0,m1]=s,w=width+apron
  const from=-.45-min(len*.48,abs(m0)*width),to=len+.45+min(len*.48,abs(m1)*width)
  const a=x*u+z*v,b=z*u-x*v
  const at=(d,q)=>[x+d*u-q*v,z+d*v+q*u]
@@ -43,7 +43,7 @@ function corridor(s,width){
   planes:[[u,v,a+from],[-u,-v,-a-to],[-v,u,b-w],[v,-u,-b-w]],
   corners:[...at(from,-w),...at(to,-w),...at(to,w),...at(from,w)]}
 }
-export function groundFloor(b,roads,nearby,inside,tileSize){
+export function groundFloor(b,roads,nearby,inside,tileSize,names){
  if(b.floor!==undefined)return b.floor
  b.floor=null
  const [,height,lo,a,,x,z]=b,{left,right,top,bottom}=b.bounds
@@ -58,6 +58,8 @@ export function groundFloor(b,roads,nearby,inside,tileSize){
   corridors.push(r)
   ceiling=max(ceiling,top)
  }
+ const row=(b.conserved||b.tenants)&&!lo&&height>=68&&height<=185&&!b.tiers&&
+  (b[0]===0||b[0]===2)&&!b.passage&&b.sg?.street
  const reach=max(x-left,right-x,z-top,bottom-z)
  nearby(x,z,o=>{
   for(const s of o.r){
@@ -72,8 +74,15 @@ export function groundFloor(b,roads,nearby,inside,tileSize){
    const pad=w[1]*.05+1+min(len*.48,max(abs(s[9]),abs(s[10]))*w[1]*.05)
    if(X<left-pad&&X+u*len<left-pad||X>right+pad&&X+u*len>right+pad||
       Z<top-pad&&Z+v*len<top-pad||Z>bottom+pad&&Z+v*len>bottom+pad)continue
-   const r=corridor(s,w[1]*.05)
+   let r=corridor(s,w[1]*.05)
    if(!overlaps(a,r,inside))continue
+   // Preserve the upper footprint. Only widen an existing ground cut
+   // facing the same address. The usable five-foot way is simulated.
+   if(row&&names?.[w[4]]===row&&!y&&!end&&w[0]>=2&&w[0]<6){
+    r=corridor(s,w[1]*.05,1.58)
+    r.row=id
+   }
+   if(b.jm16)r.ceiling=ceiling // all three mapped driveways join L1
    ceiling=max(ceiling,r.ceiling);corridors.push(r)
   }
  },Math.ceil((reach+106)/tileSize))
@@ -109,7 +118,9 @@ export function lowerWalls(a,cut,inside){
     // Coincident parallel strips share one outward boundary. Probe on the
     // solid side of the edge so neither copy is removed by the other.
     if(openFloor(cut,X+(owner?dz/len*.002:0),Z-(owner?dx/len*.002:0)))continue
-    walls.push([x+dx*start,z+dz*start,dx*(end-start),dz*(end-start),!!owner])
+    const part=[x+dx*start,z+dz*start,dx*(end-start),dz*(end-start),!!owner]
+   if(owner?.row!=null&&(i===2||i===6))part.push(owner.row)
+   walls.push(part)
    }
   }
  }

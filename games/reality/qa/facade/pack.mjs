@@ -3,7 +3,8 @@ import {createHash} from 'node:crypto'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {createCanvas,loadImage} from '@napi-rs/canvas'
 import assert from 'node:assert/strict'
-const [, ,input,output]=process.argv
+const [, ,input,output,kind='glass']=process.argv
+assert(kind==='glass'||kind==='slab')
 const bytes=readFileSync(input)
 const pixels=await loadImage(bytes)
 assert.deepEqual([pixels.width,pixels.height],[512,512])
@@ -22,5 +23,6 @@ for(let i=0;i<128*128;i++){
 }
 const digest=createHash('sha256').update(bytes).digest('hex')
 const src=luma.toString('base64').match(/.{1,120}/g).map(line=>" '"+line+"'").join("+\n")
-writeFileSync(output,'// qa/facade/glass.ptex, albedo PNG SHA-256 '+digest+'\nexport const reflection=\n'+src+'\n')
+const name=kind==='glass'?'reflection':'concreteGrain'
+writeFileSync(output,'// qa/facade/'+kind+'.ptex, albedo PNG SHA-256 '+digest+'\nexport const '+name+'=\n'+src+'\n')
 console.log(digest,luma.length)

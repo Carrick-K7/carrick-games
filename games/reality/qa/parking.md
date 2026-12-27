@@ -52,3 +52,16 @@ HDB Carpark Information CSV 摘要为 `bf97adce032ed616a14b6c5d1e9b1672e18c93963
 
 - `node check-sg-garages.mjs` 使用实际驾驶逻辑。E 200、911 Carrera、Jazz 和出租车分别驶入、倒入、驶出四个区域。检查闸杆、排队、逆行和超高拦截。96 种车位姿态覆盖两种方向、四种车及全部新车位。对实际渲染的固定表面做车体与步行包络相交检查，排队车另外计距。
 - 地下场步行往返商场检查了 1,208 个位置，上下各 20 级台阶。站在店面前保存重开，再走回原车。浏览器 `tests/sg-garages.spec.ts` 在 PGB-02 下车，切到坂田，再用新标签进入新加坡，核对楼层、找车、解锁后空位及 W57-02 入口。
+
+## 2.10.0 裕廊西 659 座 JM16
+
+按 K 选择「裕廊西 659 · JM16 一层」和车位，点「从入口驶入」。从 63 街一侧按绿色 IN 入场，左转找 01–03，停稳按 F 步行。沿步道可到西侧和南侧门，再走回原车位。出场走两端红色 OUT，不能借行人门开车。真实地址是 659 Jurong West Street 65，地址和车道朝向分开保留。
+
+| 对照内容 | 记录 |
+| --- | --- |
+| 建筑和车道 | © OpenStreetMap contributors，ODbL 1.0，2026-12-16。[建筑 97801932](https://www.openstreetmap.org/way/97801932)、[入口 1571989983](https://www.openstreetmap.org/way/1571989983)、[出口 1571989982](https://www.openstreetmap.org/way/1571989982) 和 [1571989984](https://www.openstreetmap.org/way/1571989984)。车道端点用于确定洞口，不能据此推断内部连通。 |
+| 停车场 | [HDB Carpark Information](https://data.gov.sg/datasets/d_23f946fa557947f93a8043bbef41dd09/view)，2026-12-27 查 JM16，659 座，多层、电子停车、全天可短时停车、提供夜间停车、限高 2.15 米。升降限高杆、实时车位及收费未模拟。 |
+| 层数 | [HDB Property Information](https://data.gov.sg/datasets/d_17f5382f26140b1fdae0ba2ef6239d2f/view) 的 1999 年、最高 5 层用于沿街楼体。停车记录的 12 个停车平台是另一字段，两者不能换算。两份建屋局数据采用 [Singapore Open Data Licence](https://data.gov.sg/open-data-licence)。 |
+| 游戏模拟 | 保留建筑 1670 的四角和 16.2 米总高。首层连通道、车位、撞墙判定区、内部标识、步道、3.24 米顶板及饰面为模拟。平台具体布局未实测，只开放一层练习。 |
+
+在游戏目录运行 `node check-sg-jm16.mjs`。从入口起步，三辆私家车和出租车各试三个位、两个出口，24 趟共 72,355 步车辆运动。停车、保存和读档后，步行往返两道门共 16,824 步。复测反向冲闸、巴士限高、汽车借行人门、跟车镜头及四角碰墙。另用 `node check-parking-guide.mjs` 复核旧 17 场 204 个姿态的原摘要。网页操作见 [sg-garages.spec.ts](../tests/sg-garages.spec.ts)，390 × 844 为桌面浏览器视口。

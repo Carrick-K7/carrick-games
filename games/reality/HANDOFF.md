@@ -1,5 +1,23 @@
 # Carrick Reality 进度交接 · 2026 年 12 月 27 日（新加坡）
 
+## 2.10.0 新加坡街面与裕廊西 659
+
+本轮工作树为 `.worktrees/reality-streets`，分支 `codex/reality-streets`，端口 5382。交付前实查线上为 **2.9.2**，第 5 代，`642cd30119708efcea731334dd8d0ca11705e600`。当前版本以 [current.json](https://games.carrick7.com/reality/current.json)、[发布状态](https://games.carrick7.com/release-state/reality.json) 和 `npm run release:status -- reality` 为准。V4 已启用，在干净任务分支由根目录 `npm run ship -- reality` 统一处理合并、锁、完整验证和推送。若已经推送，只查状态。
+
+**产品台账通过 77 / 188 项**，余 111 项，其中 7 项已修待验、4 项已复现、6 项资料不足、94 项待核。在游戏目录用 `node verify-milestones.mjs --check` 对照[逐项记录](qa/acceptance.json)，加 `--all` 在全部通过前会返回 2。保留本交接。回放和老版证据仍按当时的版本读取。
+
+| 从哪里体验 | 本轮复查和剩余项 |
+| --- | --- |
+| K → 裕廊西 659 · JM16 一层 → 从入口驶入 | 走绿色 IN，任选 01–03，停稳后 F 下车，可步行到两道门并返回，开车由红色 OUT 离开。[四种车 24 趟](qa/parking.md)和原有 204 个停车姿态均复查。内部练习道与车位为模拟。 |
+| 地图搜 78 Tanjong Pagar Road → Select Fashions | 从骑楼沿街出发，重载后按 W 可继续前进。[301 处骑楼落点](qa/address-review.md)和[588 条跨栋路线](qa/arcades.md)已步检。37 处缺安全落点，只能看地图。M060 还缺逐铺檐高，M061 还需招牌现场依据。 |
+| 芽笼路 656、裕廊西 621、友诺士 31A | M068 [三段沿街辨识](qa/street-views.md)通过。M059 已复核组屋门廊、停车楼和[两座垃圾收集站](qa/bin-centres.md)，仍需核对相邻组屋的色带、架空层与雨棚。M184 仍需遮掉实体文字后分区复测。 |
+
+[桌面帧率原始记录和复算](qa/materials/README.md)与[离线材质来源](qa/facade/README.md)在本款 QA 目录。本机 `.ci/Reality-2.10.0.html` 保留 16 个机位的昼夜对照，未随游戏打包。核对完成后只保留源文件、重建所需参数、测量和成品，清理可重生的中间贴图与分帧。
+
+[79 路跨城回归](tests/sg-driving.spec.ts)沿用 `reality-berth` 的修复。慢机器读完站名再点暂停可能已过 4.6 秒停站期。在选线时控制浏览器时钟，实际搭乘 400 毫秒后核对 28 / 57、22009 站及未暂停状态，点击暂停后推进 7 秒，再复核深圳 CLD-03 和新加坡返程存档。没有改动游戏停站时间。M014 旧 24 站与新 25 站的昼夜整圈证据保留在原记录中。
+
+下文为历次检查点。版本、分支、端口及旧发布流程仅适用于对应检查点。
+
 ## 2.9.2 乘车读档
 
 2.9.1 在本地通过 55 项浏览器测试，推送 `e2d884e9` 后[云端验证](https://github.com/Carrick-K7/carrick-games/actions/runs/52050578484)通过 54/55。恢复 179 路存档后点击下车，停车提示未出现。当时线上仍为 2.8.0。不要重发此候选。接手时用 `npm run release:status -- reality` 和下方公网收据复核最新版本。
@@ -61,7 +79,7 @@ P1 用 Material Maker 1.8 离线制作一张 256 × 512 沥青颜色贴图。[�
 
 ## 恢复开发与交付
 
-先核对机器、路径、`git status -sb`、`git worktree list`、origin、`git ls-remote --symref origin HEAD refs/heads/main`、`git fetch origin main` 与目标差异。保留他人的工作树。按[本款指南](AGENTS.md)复跑，产品台账用 `node verify-milestones.mjs --check` 查看一致性，`--all` 仍应报告未通过项。正式交付在根目录使用 `npm run ship -- reality`，由 V3 同步、重算锁、完整验证、推送并跟踪。若已推送，仅查询状态。避免重发线上版本。
+先核对机器、路径、`git status -sb`、`git worktree list`、origin、`git ls-remote --symref origin HEAD refs/heads/main`、`git fetch origin main` 与目标差异。保留他人的工作树。按[本款指南](AGENTS.md)复跑，产品台账用 `node verify-milestones.mjs --check` 查看一致性，`--all` 仍应报告未通过项。正式交付在根目录使用 `npm run ship -- reality`，由 V4 同步、重算锁、完整验证、推送并跟踪。若已推送，仅查询状态。避免重发线上版本。
 
 ---
 
@@ -85,7 +103,7 @@ P1 用 Material Maker 1.8 离线制作一张 256 × 512 沥青颜色贴图。[�
 
 1. 常驻工作树为仓库根下的 `.worktrees/reality`，分支 `codex/reality` 已锁定。每次开发先按 [局部约定](AGENTS.md) 核对机器、路径、状态、工作树、origin 和远端默认分支。运行 `git ls-remote --symref origin HEAD refs/heads/main`，跟踪分支落后就先 fetch。最后一次只读核对的 main 为 `3a9740b49c60a31ef6f91af4c09d72c62d6c9c43`。
 2. 2.7.0 源自本地 2.6.0（`5f507d603459a8ea194d573dacc205c6ab51d9eb`），合入 2.5.1 的门户改动（`f1f70479ae455b5f2a3186517187db0133224c6e`）。独立交付分支为 `codex/reality-ship-270`。保留常驻工作树的本地 AGENTS.md 修改及下列大巴窑草稿。
-3. 从常驻工作树根目录加载 `source .ci/reality.env`，端口 5183。V3 已启用。用 `npm run release:status -- reality`、[当前版本](https://games.carrick7.com/reality/current.json) 和 [发布状态](https://games.carrick7.com/release-state/reality.json) 核对版本与提交。已推送的候选只查询进度，不重复发布。
+3. 从常驻工作树根目录加载 `source .ci/reality.env`，端口 5183。用 `npm run release:status -- reality`、[当前版本](https://games.carrick7.com/reality/current.json) 和 [发布状态](https://games.carrick7.com/release-state/reality.json) 核对版本与提交。已推送的候选只查询进度，不重复发布。
 
 ## 已完成的主要工作
 

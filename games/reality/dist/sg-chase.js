@@ -1,6 +1,7 @@
 import {inBlock,atDeck,lowRoof,tunnelAt} from './sg-net.js'
 import {apronView,eastHall,westHall} from './sg-boon.js'
 import {C,S,clamp} from './geo.js'
+import {inJM16} from './sg-jm16.js'
 
 // Sweep the viewer towards the car before it can enter the coach behind it.
 // Use each bus's local axes so a passing bus in the next lane stays visible.
@@ -59,7 +60,8 @@ export function chase(c,pan,tilt,zoom,mode,overhead,fleet){
  const bus=c.spec==='bus',h=c.h+pan,u=-S(h),v=C(h)
  const section=c.elev<.074&&tunnelAt(c.x,c.z,c.elev-.073)
  if(section&&(section.y<0||Math.min(section.s[6],section.s[7])<0))return boreView(c,section,pan,tilt,zoom,mode,fleet)
- const under=c.elev<-.13||westHall(c)||eastHall(c)
+ const covered=!bus&&inJM16(c.x,c.z,7)&&c.elev<.5
+ const under=covered||c.elev<-.13||westHall(c)||eastHall(c)
  const dist=(bus?14.6:8.35)*zoom
  const target=bus?1.95:1.24
  function obstacle(d,y){
@@ -95,6 +97,11 @@ export function chase(c,pan,tilt,zoom,mode,overhead,fleet){
   if(d>min){d=Math.max(min,next);continue}
   if(bus||y<=1.74)break
   y=Math.max(1.74,y-.39)
+ }
+ if(covered&&obstacle(d,y)<d){
+  const eye=[c.x,c.elev+1.28,c.z,h,tilt,mode,1.055,.58]
+  eye.cabin=true
+  return eye
  }
  // Keep the rear tyres and roof framed as the arm retracts at a wall.
  const pitch=Math.max(Math.atan2(y-target,d),Math.atan2(y,d-(bus?6.08:2.45)*Math.abs(C(pan)))-.418)

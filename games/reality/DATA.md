@@ -4,6 +4,12 @@
 
 从开始页选择深圳坂田或新加坡。方向键切换，回车进入。两张地图共用浏览器标题和入口，各自保存位置、车辆和行程。设置中的「切换地图」返回开始页。未指定城市的旧版分享链接仍进入坂田。新加坡链接支持 `?city=sg&place=nus`、`?city=sg&place=ntu`、`?city=sg&place=sentosa`、`?city=sg&bus=123&stop=10&ride=0`。stop 从零起算，ride=0 为驾驶。打开指定位置或线路后，该城市从新的位置继续。封面为概念图，实际场景由游戏实时渲染。
 
+## 2.10.0 · 新加坡街面和车库
+
+- 裕廊西 659 座可由 63 街一侧的车道驶入，在首层三个练习位停车后步行。JM16 限高和停车属性来自 [HDB Carpark Information](https://data.gov.sg/datasets/d_23f946fa557947f93a8043bbef41dd09/view)，建屋局楼层记录与停车平台数分别保留。[车道与模拟范围](qa/parking.md)。
+- [街面与门牌](qa/address-review.md)使用同版 OSM 地址、URA 保护地块、HDB 楼号及 NEA 熟食中心位置。车位、内部门厅、店铺装饰、涂色、照明和[垃圾收集站](qa/bin-centres.md)的设备为模拟。地图上的“仅定位”地点可查看原始位置，没有可确认的安全步行入口。
+- OSM 数据 © OpenStreetMap contributors，按 [ODbL 1.0](https://www.openstreetmap.org/copyright) 使用。新加坡政府资料按 [Singapore Open Data Licence](https://data.gov.sg/open-data-licence) 使用。[混凝土节点图](qa/facade/README.md)和门厅插图由项目自制。
+
 ## 2.9.0 · 新加坡行程与班次
 
 - 地图支持按方向规划车行和步行，保留驾驶控制。[道路、步道和交通限制](qa/roads-sources.md)的开放数据采用 © OpenStreetMap contributors，按 ODbL 1.0 提供。道路、步行路线、通行与转向规则和靠站轨迹在地图的资料说明中可单独下载。站间车道中心、路缘加宽、临时车道和时段内的行驶速度为模拟。

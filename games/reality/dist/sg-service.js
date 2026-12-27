@@ -1,4 +1,5 @@
 import {garageStep,garageTick} from './sg-garages.js'
+import {jmStep} from './sg-jm16.js'
 import {servedDoor} from './sg-doors.js'
 import {supportCoach} from './sg-coach-grade.js'
 import {depot,lastPublic} from './sg-depots.js'
@@ -291,6 +292,10 @@ export function drive(c,dt,f,steer,braking){
      c.v=0;c.throttle=0;c.brake=true
      return 'height'
     }
+   }
+   if(!bus){
+    const hit=jmStep(c,x,z,c.h+rot,spec?.W??.88,spec?.L??2.27,inBlock)
+    if(hit){c.v=0;c.throttle=0;c.brake=true;return hit}
    }
    const hall=closeToBL(x,z)&&inConcourse(...uv(x,z))
    const hit=hall||!road&&(c.elev<-.29||!dry(x,z)||inBlock(x,z,y)||Math.abs(c.elev-y)>1.8)

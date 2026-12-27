@@ -14,6 +14,7 @@ export const parkingGuide={
  WDL:['兀兰 · Woodlands Square','广场旁支路连地下入口，具体场属待核。','邻近 Causeway Point 工作日小车首小时 S$1.40。',null,[-3614,-9420.6,'n7838484042','w840001096']],
  SIN:['樟宜机场 · T2 车库','T2 多层场单向入口候选。2A 入口在 2021 年标示限高 1.9 米，现状待核。','T2 小车每 15 分钟或不足 15 分钟 S$0.65。',null,[18734,-918.6,'n5227343920','w651135609']],
  BNL:['文礼 · 裕廊坊一带','靠转换站有两个地下车库口，单向分流。','裕廊坊 2026 年 7 月起工作日日间首小时 S$1.60，另计税。',null,[-12851.4,1239.7,'n6925704975','n10826701122','w1533841824','w1572998065']],
+ JM16:['裕廊西 65 街 659 座','从 63 街一侧的辅路进场。按绿色 IN 驶入，左转找 01 至 03 号车位，两端均有出口。','建屋局登记为电子停车场，全天可短时停车，提供夜间停车。游戏仅模拟一层，不计费。',2.15,[-13138.9,1397.7,'w97801932','w1571989983','w1571989982','w1571989984'],'2026-12-27'],
  W57:['兀兰 · 892C','Woodlands Drive 50，HDB 多层停车楼，南侧通道推算。','10 层停车平台，电子闸机，全天开放短时和夜间停车。',2.15,[-3402,-9555.8,'w154430278','w644811657']],
  VAN:['坂田万科广场','东坡路商场地下场，坡道和入口位置待核。','不同活动的免费时长有冲突。'],
  CLD:['天安云谷','一期地下停车场，有商户资料，场内通道待核。','缺少经营方当期费率。'],
@@ -24,7 +25,7 @@ export const parkingGuide={
  THS:['天虹商场','吉华路 696 号，停车资料指向 B2。','具体分流、入口和当期费率待核。']
 }
 export function referenceFor(lot){
- const [name,entry,rule,height,point]=parkingGuide[lot.source||lot.id]
- return {name,entry,rule,height:height||null,point:point||null,reviewed,
+ const [name,entry,rule,height,point,date=reviewed]=parkingGuide[lot.source||lot.id]
+ return {name,entry,rule,height:height||null,point:point||null,reviewed:date,
   gap:point?Math.round(Math.hypot(lot.x-point[0],lot.z-point[1])):null}
 }

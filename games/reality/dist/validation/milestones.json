@@ -1,12 +1,12 @@
 {
- "version": "2.9.2",
+ "version": "2.10.0",
  "asOf": "2026-12-27",
  "tally": {
-  "通过": 76,
-  "已修待验": 6,
+  "通过": 77,
+  "已修待验": 7,
   "已复现": 4,
   "资料不足": 6,
-  "待核": 96
+  "待核": 94
  },
  "alerts": [],
  "stages": [
@@ -769,10 +769,15 @@
    "label": "组屋街区",
    "criteria": "按街段核对 Block 楼号、色带、架空层、停车楼、垃圾房和雨棚，至少能凭门牌与轮廓区分相邻小区。",
    "stage": 5,
-   "status": "待核",
-   "summary": "",
-   "command": "",
-   "refs": []
+   "status": "已修待验",
+   "summary": "9,600 栋组屋复核了门牌和门廊坐标，734 栋停车楼分层绘制，裕廊西 659 座 JM16 已能驶入、步行和驶出。另核对两座垃圾收集站。色带、雨棚、架空层等模拟细部仍待逐段比对。",
+   "command": "node check-sg-estates.mjs && node check-sg-bin-centres.mjs && node check-sg-jm16.mjs",
+   "refs": [
+    "viewsDec",
+    "binsDec",
+    "jmDec",
+    "hdb"
+   ]
   },
   {
    "id": "M060",
@@ -780,9 +785,10 @@
    "criteria": "按每间铺面的宽度、高度、檐口和连廊分段建模。玩家能连续步行，转角和台阶不封死通道。",
    "stage": 5,
    "status": "已修待验",
-   "summary": "保留 4,790 处保护建筑边界，73 面按保护地块投影分户。初检有 58 处把共用墙当街面。调整后 2,677 段单体连廊可走通，跨楼栋转角和高差待验。",
-   "command": "node check-sg-fronts.mjs",
+   "summary": "4,514 栋铺砖，3,324 处跨栋连接组成 588 条路线。补齐 1,478 处外角砖面，检查 7,837 根柱的碰撞与 963,353 次往返步行。70 栋分户铺面尚缺逐间的高度和檐口依据。",
+   "command": "node check-sg-arcades.mjs",
    "refs": [
+    "arcadesDec",
     "frontDec"
    ]
   },
@@ -792,10 +798,11 @@
    "criteria": "核实门牌、店名、入口、招牌位置与资料日期。地图搜到的店必须对应同一地址和街侧，未核实的店不冒用真实名称。",
    "stage": 5,
    "status": "已修待验",
-   "summary": "核对建筑与营业点关联，1,483 处招牌按临街位置投影。排除没有可靠地址或来源的 5,275 条记录，另有 111 个地点没有步行落点。现场招牌安装位置仍待核对。",
+   "summary": "1,483 处招牌有街面投影，5,275 条资料不足的记录仍未采用。新增 52 处骑楼和 23 处同址楼外直达，撤下 1 处贴近车道的旧落点，余 37 处仅定位。现场招牌安装位置与营业状态仍待核对。",
    "command": "node check-sg-fronts.mjs",
    "refs": [
-    "frontDec"
+    "frontDec",
+    "viewsDec"
    ]
   },
   {
@@ -856,10 +863,11 @@
    "criteria": "按住宅、店屋、写字楼、码头和隧道分别配置灯光。室内灯有分布规律，玻璃、路牌、玻璃雨棚和车灯在夜间仍可分辨。",
    "stage": 5,
    "status": "待核",
-   "summary": "南大 27111 对侧玻璃与夜窗沿用相同窗格。仅该教学楼两段立面完成日夜对照，其他类别及街区尚未逐项核对。",
-   "command": "node check-ntu-facade.mjs",
+   "summary": "已对照南大 27111 对侧教学楼和三个沿街样本的昼夜画面。住宅、店屋及停车楼门牌可读，写字楼、码头、隧道照明和多种反光材料仍待逐类核验。",
+   "command": "node check-ntu-facade.mjs && node qa/street-sample.mjs",
    "refs": [
-    "ntuFacade"
+    "ntuFacade",
+    "viewsDec"
    ]
   },
   {
@@ -867,10 +875,13 @@
    "label": "沿街辨识",
    "criteria": "隐藏地图、地名提示与目的地光标，随机抽三段沿街画面，逐段比对可辨认的建筑、街道与入口。记录混淆点并返修。",
    "stage": 5,
-   "status": "待核",
-   "summary": "",
-   "command": "",
-   "refs": []
+   "status": "通过",
+   "summary": "隐藏地图、浮层与目的地光标，分层抽取芽笼路 656、裕廊西 65 街 621 和友诺士弯 31A。修正店门归属不清、雨棚下门牌缺失和行人门像设备间的问题，同机位昼夜均能辨认地址、用途和入口。",
+   "command": "node qa/street-sample.mjs",
+   "refs": [
+    "viewsDec",
+    "frontDec"
+   ]
   },
   {
    "id": "M069",
@@ -1554,8 +1565,8 @@
    "criteria": "建议桌面 1080p 标准画质以中位 60 帧、最慢 1% 不低于 30 帧为目标。分别测试市中心、双层车后视镜、校园与地下站场。",
    "stage": 10,
    "status": "通过",
-   "summary": "2.9.1 在 RTX 5070、Chrome 159、1080p 标准画质下复测。市区静止、97 路、双层车后视镜、南大、地下站场中位均为 144.9 FPS，最慢 1% 三轮中值依次为 128.6、139.2、65.6、140.4、129.4 FPS。保留两次完整对照和初稿未过的三项降幅记录。",
-   "command": "node qa/materials/profile-audit.mjs detail",
+   "summary": "2.10.0 在 RTX 5070、Chrome 159、1080p 标准画质下与 2.9.2 做三轮对照。市区静止、97 路、双层车后视镜、南大和地下站场中位均为 144.9 FPS，最慢 1% 的三轮中值依次为 128.8、133.4、68.6、138.2、125.6 FPS。另测最终骑楼朝向版本，五段最低 59.6 FPS。原始长帧保留。",
+   "command": "node qa/materials/profile-audit.mjs streets",
    "refs": [
     "desktopDec"
    ]
@@ -2909,6 +2920,30 @@
    "grade": "模拟",
    "item": "站牌杆顶、文字和候车视距复核",
    "url": "qa/sign-pilot/README.md"
+  },
+  "viewsDec": {
+   "date": "2026-12-27",
+   "grade": "模拟",
+   "item": "三个街段的抽样、机位、混淆点和返修对照",
+   "url": "qa/street-views.md"
+  },
+  "arcadesDec": {
+   "date": "2026-12-27",
+   "grade": "模拟",
+   "item": "五脚基的跨栋连通、补砖与步检",
+   "url": "qa/arcades.md"
+  },
+  "binsDec": {
+   "date": "2026-12-27",
+   "grade": "模拟",
+   "item": "裕廊西两座垃圾收集站及临通道街面",
+   "url": "qa/bin-centres.md"
+  },
+  "jmDec": {
+   "date": "2026-12-27",
+   "grade": "模拟",
+   "item": "JM16 的楼高、限高、行车开口与首层停车练习",
+   "url": "qa/parking.md"
   },
   "wheelPilot": {
    "date": "2026-12-27",

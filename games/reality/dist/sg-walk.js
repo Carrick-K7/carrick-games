@@ -6,6 +6,7 @@ import {footBlock} from './sg-boon.js'
 import {arcWalk,arcGrade,arcBarrier,arcClose} from './sg-arc.js'
 import {atHall,hallWalkGrade} from './sg-ntu-walk.js'
 import {stairGrade} from './sg-faculties.js'
+import {arcadeGrade} from './sg-street-plan.js'
 import {cargoZone} from './sg-airline.js'
 
 // Use the same walkable surfaces for the player, route previews and
@@ -22,7 +23,12 @@ export function walkStep(foot,x,z,notify=()=>{}){
  const passage=below&&tunnelAt(x,z,foot.y-1.67,-.2)
  const apron=terminalFloor(x,z,foot.y-1.67)??platformAt(x,z,foot.y-1.67)
  if(below&&!passage&&apron==null)return
- const y=apron??(below?passage.y:inHall?-7.2:arcGrade(arc)??stairGrade(x,z)??span??hallWalkGrade(x,z)??(on?w.elev:0))
+ let y=apron??(below?passage.y:inHall?-7.2:arcGrade(arc)??stairGrade(x,z)??span??hallWalkGrade(x,z)??(on?w.elev:0))
+ if(apron==null&&span==null&&Math.abs(y)<.01){
+  const grade=arcadeGrade(x,z)
+  if(grade===false)return
+  y=grade??y
+ }
  if(span==null&&foot.y>2.05&&walkwayAt(foot.x,foot.z,foot.y-1.67)!=null)return
  if(cargoZone(x,z)){notify('机场货运区　·　限制通行',2500,true);return}
  if(Math.abs(y+1.67-foot.y)>1.85||apron==null&&((span==null&&!on&&!dry(x,z))||inBlock(x,z,y))||

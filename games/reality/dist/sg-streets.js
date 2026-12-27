@@ -6,19 +6,20 @@
 import {local,wall,plane,box,face,patch,S,C,T,WHITE,clamp} from './geo.js'
 import {surface,LIT,materials} from './render.js'
 import {rect} from './paint.js'
-import {db,inside,nearby,inBlock} from './sg-net.js'
-import {onWall,lotEdges,doorsOnWall,shopPanels,estateFinish} from './sg-frontage.js'
-import {coachPath} from './sg-busway.js'
+import {db,inside,inBlock} from './sg-net.js'
+import {onWall} from './sg-frontage.js'
+import {streetDetails,rowDepth,rowPost,rowJoin,tileHeight} from './sg-street-plan.js'
+export {streetDetails}
 import {terminalFrontage} from './sg-terminals.js'
+import {prepareEntries,shopDoor,entryLobby} from './sg-entry.js'
+import {dressParking,parkingDeck,prepareParking} from './sg-mscp.js'
 
 const {round,min,max,abs,floor,hypot}=Math
 const mortar=0xece7d8, gun=0x354655, slate=0x596673
-const art={}, lettering=new Map(), premises=new WeakMap()
+const art={}, lettering=new Map()
 const swatch=[0x3a777b,0xa85545,0x71765a,0x607fa4,0x968261,0x8b6451]
 const trims=[0x265367,0xc06a49,0xae9168,0x52a391,0x947792]
 const retail=/^(?:restaurant|fast_food|bank|cafe|pharmacy|bar|convenience|supermarket|bakery|mall|food_court|ice_cream|clothes|pub|department_store|optician|hairdresser|florist|books|shoes|butcher|pastry|beverages|laundry|greengrocer|electronics)$/
-const historic=/Keong Saik|Kreta Ayer|Jiak Chuan|Teck Lim|Trengganu|Chinatown|South Bridge|Duxton|Neil Road|Tanjong Pagar Road|Pagoda Street|Temple Street|Sago |Smith Street|Mosque Street|Banda Street|Telok Ayer|Amoy Street|Ann Siang|Club Street|Bukit Pasoh|Cantonment Road|Joo Chiat|Koon Seng|East Coast Road|Tanjong Katong|Emerald Hill|Blair Road|Everton Road|Spottiswoode Park Road|Jalan Besar|Petain Road|Kampong Bahru Road|Geylang Road|Sims Avenue|Serangoon Road|Desker Road|Upper Weld|Dunlop Street|Dickson Road|Race Course Road|Buffalo Road|Haji Lane|Arab Street|Bussorah|Baghdad Street|Kandahar Street|Sultan Gate|Circular Road|Boat Quay|Purvis Street|Seah Street|Tan Quee Lan|Liang Seah/i
-const excluded=/^(?:church|temple|mosque|cathedral|synagogue|civic|religious|train_station|industrial|warehouse|stadium|hut|shed|hangar|service|garages|tower|sports_hall|grandstand|toilets|kiosk|museum|castle|ruins)$/
 const tint=(n,f)=>((n>>16)*f<<16)|((n>>8&255)*f<<8)|((n&255)*f|0)
 function fade(g,x,y,w,h,...colors){
  const gradient=g.createLinearGradient(x,y,x,y+h)
@@ -52,6 +53,7 @@ function words(){
   }
  },2,4)
 }
+export {text as streetText}
 function text(str,x,y,z,w,h,col=WHITE){
  if(!str)return
  const chars=Array.from(str,ch=>lettering.get(ch))
@@ -280,6 +282,8 @@ export function prepareStreets(){
  })
  art.corridor=surface(512,256,corridor)
  nightLights()
+ prepareParking()
+ prepareEntries()
  art.garage=surface(512,128,g=>{
   fade(g,0,0,512,128,'#0b131b','#4b585c','#202e35')
   for(let x=0;x<512;x+=128){
@@ -331,143 +335,6 @@ export function prepareStreets(){
  })
 }
 
-// Find the named street, the nearest vehicular carriageway and the immediate
-// kerb from a single neighbourhood query. A shophouse often has an alley much
-// closer to its centroid than its public entrance.
-function streetsAt(x,z,street,bounds){
- let nearest=null,named=null,drive=null
- const segments=[],[l,r,n,f]=bounds
- nearby(x,z,o=>{
-  for(const s of o.r){
-   const [id,a,b,u,v,len,lo,hi]=s
-   if(lo>1.8&&hi>1.8)continue
-   const w=db.roads[id]
-   if(w[3]&4)continue
-   const h=clamp((x-a)*u+(z-b)*v,0,len),xx=a+h*u,zz=b+h*v
-   const gap2=(x-xx)**2+(z-zz)**2
-   if(gap2<((r-l+f-n)*.5+19)**2)segments.push(s)
-   if(gap2>16900)continue
-   const name=db.names[w[4]]
-   const match=street&&street===name&&(!named||named.r2>gap2)
-   const main=w[0]<6&&w[1]>=40&&(!drive||drive.r2>gap2)
-   const close=!nearest||nearest.r2>gap2
-   if(match||main||close){
-    const rd={x:xx,z:zz,u,v,w,name,r2:gap2,d:Math.sqrt(gap2)}
-    if(match)named=rd
-    if(main)drive=rd
-    if(close)nearest=rd
-   }
-  }
- })
- if(!nearest)return null
- let road=nearest
- if(named&&named.d<nearest.d+50)road=named
- else if(!nearest.name&&nearest.w[0]===6&&drive&&drive.d<nearest.d+14)road=drive
- road.clearance=(x,z)=>{
-  let gap=30
-  for(const [id,a,b,u,v,len]of segments){
-   const h=clamp((x-a)*u+(z-b)*v,0,len)
-   const d2=(x-a-h*u)**2+(z-b-h*v)**2
-   if(d2<(gap+16)**2)gap=min(gap,Math.sqrt(d2)-db.roads[id][1]*.05)
-  }
-  return gap
- }
- return road
-}
-function frontage(b){
- // Tie the public edge of a unit to the road it faces, even if its OSM
- // outline was stored clockwise instead of counterclockwise.
- const [kind,ht,,a,,x,z]=b,sg=b.sg||{}
- const finish=estateFinish(sg,b.hdb)
- const carpark=(sg.type==='parking'||sg.type==='garage'||(finish?.flags&9)===8)&&ht>=78
- const retailPodium=!!sg.name&&(/(?:Hotel|Hilton|Centre|Center|Tower|Mall|Orchard|Plaza|Arcade|Galleria|Market|Atrium|Square|Shopping|Bank|Exchange|Court|Gallery|Suites|Hawker)/i.test(sg.name)||/^(office|retail|hotel|commercial)$/.test(sg.type))
- const home=!!(finish?.flags&1||kind===1&&!retailPodium)&&ht>=119&&!carpark
- const apron=kind===2||kind===4||home||retailPodium||carpark
- const nearCentre=x>1330&&x<5320&&z>3600&&z<8810
- const nearKatong=x>7650&&x<11000&&z>1600&&z<5530
- if(!apron&&!nearCentre&&!nearKatong&&!sg.name&&!historic.test(sg.street)&&!b.tenants&&!b.market&&!b.conserved)return
- if(!apron&&!sg.name&&/^(house|detached|semidetached_house|bungalow)$/.test(sg.type)&&!historic.test(sg.street))return
- if(!apron&&/Church|Temple|Mosque|Shrine|Synagogue|Cathedral/.test(sg.name))return
- let xmin=Infinity,xmax=-Infinity,zmin=Infinity,zmax=-Infinity
- for(let i=0;i<a.length;i+=2){xmin=min(xmin,a[i]);xmax=max(xmax,a[i]);zmin=min(zmin,a[i+1]);zmax=max(zmax,a[i+1])}
- const bounds=[xmin,xmax,zmin,zmax]
- const names=b.tenants||[]
- const heritagePlot=ht>=57&&ht<=165&&(a.length<=40||b.conserved)&&kind!==4&&!home
- if(!apron&&!names.length&&!heritagePlot)return
- const road=streetsAt(x,z,sg.street,bounds)
- if(!road)return
- const street=sg.street||road.name||''
- const heritage=heritagePlot&&!carpark&&(historic.test(street)||historic.test(road.name)||sg.type==='shophouse'||!!b.conserved&&/^(?:retail|terrace|commercial|residential|apartments|house|yes)$/.test(sg.type))
- if(!apron&&!names.length&&!heritage)return
- const hits=[]
- for(let i=0,j=a.length-2;i<a.length;j=i,i+=2){
-  let u=a[i]-a[j],v=a[i+1]-a[j+1],w=hypot(u,v)
-  if(w<(heritage?3.46:5.1))continue
-  const cx=(a[i]+a[j])*.5,cz=(a[i+1]+a[j+1])*.5
-  u/=w;v/=w
-  if(inside(a,cx-v*.12,cz+u*.12)){u=-u;v=-v}
-  const along=(road.x-cx)*u+(road.z-cz)*v
-  const away=(road.z-cz)*u-(road.x-cx)*v
-  const offset=max(abs(along)-w*.5,0),alignment=abs(u*road.u+v*road.v)
-  const nearRoadway=away>=.72&&offset<max(43,w)
-  if(!nearRoadway&&(!(home||carpark)||w<10))continue
-  const e={x:cx,z:cz,a:Math.atan2(v,u),w,u,v}
-  e.doors=doorsOnWall(e,b)
-  e.score=(nearRoadway?0:170)+abs(away)+offset*1.6-alignment*12-min(w,20)*.5-(e.doors.length?e.doors[0].main?18:6:0)
-  hits.push(e)
- }
- hits.sort((a,b)=>a.score-b.score)
- const edges=[]
- for(const t of hits){
-  if(edges.length>=(carpark?8:home?5:1))break
-  if(edges.length&&t.w<10)continue
-  let gap=road.clearance(t.x,t.z)
-  // Check the whole extrusion, including the ends of long shop rows.
-  const n=Math.ceil(t.w/.72)
-  for(let k=0;k<=n&&gap>.6;k++){
-   const along=(k/n-.5)*t.w
-   gap=min(gap,road.clearance(t.x+along*t.u,t.z+along*t.v))
-  }
-  if(gap<.89)continue
-  let d=clamp(gap-.67,.18,home?3.4:2.8)
-  // The top corner of a double-decker can sweep past the kerb.
-  // Recess the awning along its whole width on these bends.
-  for(let k=0;k<=n&&d>.18;k++){
-   const along=(k/n-.5)*t.w
-   const X=t.x+along*t.u,Z=t.z+along*t.v
-   while(d>.18&&coachPath(X-t.v*d,Z+t.u*d,.49))d=max(.18,d-.37)
-  }
-  if(inside(b[3],t.x-t.v*d,t.z+t.u*d))continue
-  // A terrace's shared party wall is often closer to the street
-  // centroid than the narrow shop entrance. Check the pedestrian
-  // corridor against all neighbouring footprints before choosing it.
-  if(heritage||names.length||home){
-   let blocked=false
-   const spacing=heritage?.16:.62
-   const count=Math.ceil((t.w-.6)/spacing)
-   for(let i=0;i<=count;i++){
-    const x=(i/count-.5)*(t.w-.6)
-    const p=onWall(t,x,min(.58,d))
-    if(inBlock(p.x,p.z)){blocked=true;break}
-   }
-   if(blocked)continue
-  }
-  edges.push({...t,d})
- }
- if(!edges.length)return
- const edge=edges[0]
- const old=heritage&&edge.w<=25&&max(xmax-xmin,zmax-zmin)<59
- if(old)edges.length=1
- const wood=old&&/Koon Seng|Blair Road|Everton Road|Spottiswoode/.test(street)&&!names.length
- const cuts=old?lotEdges(edge,b.conserved):[-edge.w/2,edge.w/2]
- const titleSource=b.market?.[0]||sg.name
- const title=titleSource&&titleSource.length<=48&&!/^\d+$/.test(titleSource)&&!names.some(p=>p[0]===titleSource)?titleSource:''
- const business=street&&road.name===street?shopPanels(edge,names,cuts):[]
- if(!old&&!home&&!carpark&&kind!==2&&!business.length&&!title&&kind!==4)return
- let clr=0
- if(/^#[a-f0-9]{6}$/i.test(sg.colour))clr=parseInt(sg.colour.slice(1),16)
- return {edges,street,business,cuts,finish,old,wood,home,title,clr,retailPodium,carpark}
-}
 function ceiling(w,z,h,c){
  face([-w/2,h,0],[w/2,h,0],[w/2,h,z],[-w/2,h,z],tint(c,.67))
 }
@@ -500,7 +367,7 @@ function signs(w,front,seed,caption,business,old){
  }
 }
 function historicRow(edge,sg,h,seed,data){
- const {d,w}=edge,depth=min(d,1.58),front=depth+.048
+ const {d,w}=edge,depth=rowDepth(edge),front=depth+.048
  const upper=h-3.71,levels=clamp(round(sg.levels||h/3.8)-1,1,3),units=clamp(round(w/5.82),1,4)
  const style=seed%6,tone=data.clr||[0x91b9b9,0xf0c695,0x9eaf94,0xda9eaa,0xeee5ce,0x97b3cc][style]
  for(let j=1;j<data.cuts.length;j++){
@@ -526,7 +393,13 @@ function historicRow(edge,sg,h,seed,data){
   ledge(w,.35,3.62,.18,mortar)
   return
  }
- plane(0,.078,depth/2,w,depth,WHITE,art.tile,w/1.72,1)
+ plane(0,tileHeight,depth/2,w,depth,WHITE,art.tile,w/1.72,1)
+ const join=rowJoin(edge)
+ if(join){
+  const {dx,dz,r}=join,x=w/2,y=tileHeight
+  face([x,y,0],[x+dx,y,dz],[x,y,r],null,WHITE,art.tile,1,dx/1.72,1)
+  face([x,y,r],[x+dx,y,dz],[x+dx,0,dz],[x,0,r],0xbab6a6)
+ }
  wall(0,.051,depth,w,.095,0,0xbab6a6)
  wall(0,1.58,.083,w,3.11,0,WHITE,art.windows[(seed>>2)%4],.79,units)
  wall(0,3.36,.085,w,.63,0,tone)
@@ -534,20 +407,34 @@ function historicRow(edge,sg,h,seed,data){
  ceiling(w,depth,2.976,0xe2dcce)
  for(const cut of data.cuts){
   if(depth<1.18)continue
-  const x=clamp(cut,-w/2+.166,w/2-.166)
+  const x=rowPost(w,cut)
   box(x,1.54,depth-.187,.334,3.04,.309,mortar)
   wall(x,.46,depth-.019,.323,.83,0,tone,0,.85)
   box(x,2.87,depth-.183,.437,.17,.382,mortar)
  }
+ // Where no surveyed door exists, group the simulated street door
+ // with its own panel. Keep the entire frame inside its cadastral bay.
+ let labelled=false
+ for(const {x,span} of data.business){
+  const i=data.cuts.findIndex(u=>u>x)
+  if(i<1)continue
+  const lo=max(x-span/2,data.cuts[i-1]+.16),hi=min(x+span/2,data.cuts[i]-.16)
+  const mapped=edge.doors.find(d=>d.along>lo&&d.along<hi)
+  if(edge.doors.length&&!mapped)continue
+  const at=mapped?.along??x,width=2*min(at-lo,hi-at)
+  if(width<1.3)continue
+  shopDoor(text,sg,at,width,depth)
+  labelled=true
+ }
  signs(w,front,seed,data.title,data.business,true)
- if(sg.number){
+ if(sg.number&&!labelled){
   if(!data.business.length&&!data.title){
    wall(0,3.29,front,min(1.46,w*.37),.506,0,mortar)
    text(sg.number,0,3.29,front+.009,min(1.35,w*.337),.36,0x3b3b31)
   }
-  const left=-w/2+.17
-  wall(left,2.12,depth-.017,.311,.217,0,0x254a58)
-  text(sg.number,left,2.12,depth-.003,.282,.183,WHITE)
+  const left=-w/2+.17,plate=depth<1.18?.103:depth-.017
+  wall(left,2.12,plate,.311,.217,0,0x254a58)
+  text(sg.number,left,2.12,plate+.014,.282,.183,WHITE)
  }
  if(d>1.01&&/Pagoda|Trengganu|Kreta Ayer|Temple Street|Smith Street|Sago Street|Mosque Street/.test(data.street)){
   for(const s of [-1,1]){
@@ -574,9 +461,52 @@ function garage(edge,sg,h,seed,main,data){
   text('P  '+sg.number,0,h-1.39,.234,3.7,1.23)
  }
 }
+// Limit the entrance to the free strip between the mapped wall and the
+// road. A return wall in an L-shaped block can be closer than the kerb.
+function porchDepth(e,door,width){
+ const end=min(3.04,e.d)
+ for(let d=.58;d<end+.4;d+=.36){
+  const reach=min(end+.11,d)
+  const n=Math.ceil(width/.35)
+  for(let i=0;i<=n;i++){
+   const {x,z}=onWall(e,door+width*(i/n-.5),reach)
+   if(inBlock(x,z,2.7))return max(.18,reach-.49)
+  }
+  if(reach>=end+.11)break
+ }
+ return end
+}
+function portico(edge,sg,door,w,z,roof,col){
+ // Already in the street wall's frame. local() starts a new world frame,
+ // so keep the door offset in wall coordinates for every attached piece.
+ const half=w/2
+ if(roof>z+.5){
+  box(door,2.866,roof*.5,w,.24,roof,mortar,true)
+  for(const side of [-1,1]){
+   const x=door+side*(half-.18)
+   if(edge.doors.some(p=>abs(x-p.along)<.86))continue
+   box(x,1.41,roof-.241,.283,2.82,.28,0xb7bcb6)
+   box(x,.453,roof-.241,.309,.825,.307,col)
+   wall(x,2.559,roof-.095,.28,.172,0,col)
+  }
+  plane(door,.078,roof*.5,w,roof,0xb7b9b4)
+  plane(door,2.725,roof*.71,1.6,.126,0xffecc6,LIT)
+ }
+ if(!sg.number)return
+ const span=sg.street?w:2.18,number=sg.street?span*.338:span
+ const front=roof+.126,left=door-span*.5
+ box(door,3.047,front-.076,span,.888,.146,0x344957,true)
+ wall(door,3.067,front,span-.055,.781,0,0xe8e6d9,LIT)
+ wall(left+number/2,3.067,front+.007,number-.055,.781,0,col)
+ text(sg.number,left+number/2,3.066,front+.027,number-.274,.594)
+ if(sg.street)text(sg.street,door+number/2,3.072,front+.021,span-number-.36,.375,0x233b48)
+}
 function hdbEdge(edge,sg,h,seed,data,main){
  const {w,d}=edge,levels=clamp(round(data.finish?.floors||sg.levels||(h-.75)/3.05),3,54)
- const z=min(d,1.53),col=data.clr||data.finish?.band||swatch[seed%swatch.length]
+ const shops=main&&data.business.length
+ const ww=min(w-.21,5.82),door=clamp(edge.doors[0]?.along||0,(ww-w)*.5,(w-ww)*.5)
+ const roof=main&&!shops?porchDepth(edge,door,ww):d
+ const z=min(roof,1.53),col=data.clr||data.finish?.band||swatch[seed%swatch.length]
  const deck=3.23,side=w*.5
  const n=clamp(round(w/6.5),1,10)
  const breezeway=w>14&&(main?(data.finish?data.finish.era<2:seed%3===0):(edge.u+edge.v<-.3))
@@ -601,12 +531,11 @@ function hdbEdge(edge,sg,h,seed,data,main){
   box(x,(h+deck)*.5,.31,.42,h-deck,.28,col)
   wall(x,(h+deck)*.5,.456,.155,h-deck,0,mortar)
  }
- const shops=main&&data.business.length
  wall(0,1.59,.093,w,3.2,0,WHITE,shops?art.windows[seed%3]:art.deck,.85,n,1)
  plane(0,.065,z/2,w,z,0xb8b9b2)
  for(let j=0;j<=n&&z>.78;j++){
   const x=clamp((j/n-.5)*w,-side+.21,side-.21)
-  if(edge.doors.some(p=>abs(x-p.along)<1.18))continue
+  if(main&&!shops&&abs(x-door)<1.18||edge.doors.some(p=>abs(x-p.along)<1.18))continue
   box(x,1.53,z-.209,.393,3.06,.42,mortar)
   wall(x,.432,z+.009,.395,.756,0,col)
  }
@@ -623,40 +552,24 @@ function hdbEdge(edge,sg,h,seed,data,main){
   }
   return
  }
- if(shops)signs(w,z+.09,seed,'',data.business,false)
- const ww=min(w-.21,5.82),roof=min(3.04,d)
- const door=clamp(edge.doors[0]?.along||0,(ww-w)*.5,(w-ww)*.5)
- if(sg.number&&data.finish){
-  const span=min(2.84,w-.27),at=side-span*.5-.11
-  wall(at,4.66,.494,span,1.32,0,slate)
-  wall(at,4.66,.502,span-.09,1.23,0,col)
-  text(sg.number,at,4.7,.524,span-.26,.856,WHITE)
- }
- if(shops&&sg.number){
-  wall(side-1.64,h*.77,.475,2.8,2.13,0,col)
-  text(sg.number,side-1.64,h*.77,.51,2.5,1.43,WHITE)
- }
- if(shops)return
- local(door,0,0,0,()=>{
- if(roof>z+.5){
-  box(0,2.864,roof*.5,ww,.24,roof,mortar,true)
-  for(let s of [-1,1])box(s*(ww*.5-.16),1.4,roof-.225,.235,2.8,.213,slate)
-  plane(0,.078,roof*.5,ww,roof,0xb7b9b4)
-  plane(0,2.716,roof*.66,1.6,.126,0xffecc6,LIT)
- }
- if(sg.number){
-  const length=sg.street?ww:2.18
-  wall(0,3.04,roof+.123,length,.834,0,mortar)
-  text(sg.number,sg.street?-ww*.314:0,3.036,roof+.147,ww*.291,.615,0x27374a)
-  if(sg.street)text(sg.street,ww*.146,3.05,roof+.146,ww*.59,.399,0x27374a)
-  if(w>9){
-   const at=side-1.68-door
-   wall(at,h*.77,.428,2.92,2.31,0,col)
-   text(sg.number,at,h*.77,.481,2.5,1.58,WHITE)
+ if(shops){
+  signs(w,z+.09,seed,'',data.business,false)
+  if(sg.number&&data.finish){
+   const span=min(2.84,w-.27),at=side-span*.5-.11
+   wall(at,4.66,.494,span,1.32,0,slate)
+   wall(at,4.66,.502,span-.09,1.23,0,col)
+   text(sg.number,at,4.7,.524,span-.26,.856,WHITE)
   }
+ }else{
+  portico(edge,sg,door,ww,z,roof>z+.5?roof:z,col)
+  if(data.finish)entryLobby(text,sg,edge,ww,roof,col)
+  if(w>14&&z>1.46&&abs(-w*.31-door)>5)perennials(-w*.31,.73,min(4.58,w*.22))
  }
- })
- if(w>14&&d>1.46&&abs(-w*.31-door)>4.3)perennials(-w*.31,.73,min(4.58,w*.22))
+ if(sg.number&&(data.finish||w>9)){
+  const at=w>9?side-1.68:0
+  wall(at,h*.77,.475,2.92,2.31,0,col)
+  text(sg.number,at,h*.77,.51,2.5,1.58,WHITE)
+ }
 }
 function lobby(edge,sg,h,seed,data,kind){
  const {w,d}=edge,depth=min(d,kind===2?2.76:1.85),col=data.clr||trims[seed%trims.length]
@@ -747,16 +660,10 @@ function westGable({edges,number,paint,levels,h}){
   })
  }
 }
-export function streetDetails(b){
- const [kind,ht,base]=b,hide=b[7],sg=b.sg||{}
- if(hide||base||ht<39||kind===3&&sg.type!=='parking'||excluded.test(sg.type))return
- let data=premises.get(b)
- if(data===undefined){data=frontage(b)||null;premises.set(b,data)}
- return data
-}
 export function streetFacade(b){
  const [kind,ht,,,,x,z]=b,sg=b.sg||{},data=streetDetails(b)
  if(b[7])return
+ if(parkingDeck(b))return dressParking(b,text)
  const frontage63=pioneerFront(b)
  if(frontage63)westGable(frontage63)
  if(!data)return

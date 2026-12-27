@@ -26,9 +26,12 @@ import {prepareLocals,drawLocal} from './sg-locals.js'
 import {markedAt} from './sg-markings.js'
 import {roadStrip,prepareRoad,infrastructure,edgeIndex} from './sg-road.js'
 import {prepareTunnels,openPortals,tunnelStrip,drawSea,trimTunnels} from './sg-tunnels.js'
-import {prepareStreets,streetFacade} from './sg-streets.js'
+import {prepareStreets,streetFacade,streetText} from './sg-streets.js'
+import {parkingDeck,parkingWall,parkingLining,jurongDeck} from './sg-mscp.js'
 import {drawSGVehicle} from './sg-fleet.js'
 import {xy,cellSize,cell,key,tiles,nearby,db,nearRoad,inside,decimal,inBlock,floorOf} from './sg-net.js'
+import {shopDoor} from './sg-entry.js'
+import {drawBinCentre} from './sg-bin-centres.js'
 import {lowerWalls,lowerRoof,openFloor,trimScenery} from './sg-clearance.js'
 import {model,meshOffsets,box,pole,wall,plane,face,patch,local,WHITE,PI,T,S,C,clamp,blob} from './geo.js'
 import {draw,surface,materials,refreshTexture,streamMeshes,dropMesh,LIT,software,setAltitude} from './render.js'
@@ -305,7 +308,7 @@ function interchange(b,near,cut){
   }
  }
 }
-function arcade(b,cut,near,tex,roof){
+function arcade(b,cut,near,tex,roof,parking){
  const [,ht,lo,a,t]=b,top=ht*.1,bottom=lo*.1,cap=min(top,cut.ceiling)
  if(near&&!bottom)tri(a,t,.009,0xc2c5bc,mats.pave,3.2)
  if(cap===top){
@@ -325,15 +328,26 @@ function arcade(b,cut,near,tex,roof){
    }
   }
  }
- for(const [x,z,u,v,recess] of lowerWalls(a,cut,inside)){
+ for(const [x,z,u,v,recess,row] of lowerWalls(a,cut,inside)){
   const w=hypot(u,v),angle=Math.atan2(v,u),cx=x+u/2,cz=z+v/2
-  if(!recess||!near||cap-bottom<4){
+  if(parking&&recess)parkingLining(cx,cz,w,angle,bottom,cap)
+  else if(parking)parkingWall(b,x,z,u,v,bottom,cap)
+  else if(!recess||!near||cap-bottom<4){
    wall(cx,(cap+bottom)/2,cz,w,cap-bottom,angle,WHITE,tex,.86+.12*u/w-.075*v/w,max(.14,w/12),max(.16,(cap-bottom)/26))
   }else{
    wall(cx,bottom+.39,cz,w,.78,angle,0x838d8d)
    wall(cx,bottom+1.99,cz,w,2.42,angle,WHITE,art.glass,.86,max(.14,w/4.2))
    wall(cx,bottom+3.29,cz,w,.18,angle,0xddbc6a)
    wall(cx,(cap+bottom+3.38)/2,cz,w,cap-bottom-3.38,angle,0x9ba3a0)
+   if(row!=null&&w>=2.1){
+    local(cx,0,cz,angle,()=>{
+     plane(0,.014,.767,w,1.534,0xc7bfaa,mats.pave,w/2.7,.6)
+     shopDoor(streetText,b.sg,0,w-.18,1.24,.014)
+     plane(0,3.175,.462,w,.914,0xe6d9bd)
+     wall(0,3.172,.915,w,.174,0,0xa2afa6)
+    })
+    continue
+   }
    const count=Math.ceil(w/6.4)
    if(w>1)for(let i=0;i<count;i++){
     const k=(i+.5)/count
@@ -395,7 +409,7 @@ function buildings(o,near){
 function building(b,near){
   const [kind,ht,lo,a,t,x,z,hide]=b
   if(hide||b.sg?.name==='892C MSCP'&&abs(x+3402)<5&&abs(z+9600)<6)return
-  if(residence(b,near,tri))return
+  if(drawBinCentre(b,near,streetText)||residence(b,near,tri))return
   const cut=floorOf(b),y=ht*.1,base=cut?cut.ceiling:lo*.1,seed=abs(round(x*.22+z*.29)),glass=kind===2||y>86
   if(!near&&(b.peak??ht)<89)return
   if(b.terminalRoof){
@@ -409,9 +423,11 @@ function building(b,near){
   }
   const idx=glass?seed%5:5+seed%7,tex=facades[idx]
   const roof=glass?0x859da3:kind===3?0x929caa:kind===0&&seed%4===0?0xb57254:0xb7b9b5
+  const parking=parkingDeck(b)
   if(b.tiers)steppedRoof(b,near,cut,seed)
   if(cut){
-   arcade(b,cut,near,tex,roof)
+   arcade(b,cut,near,tex,roof,parking)
+   if(b.jm16&&near)jurongDeck(b,streetText)
    if(base>=y)return
   }
   tri(a,t,y,roof)
@@ -420,11 +436,12 @@ function building(b,near){
    if(len<.02)continue
    const h=(base+y)*.5,w=glass?15:12,shade=.83+.14*l/len-.08*d/len
    const bays=facadeColumns(b,j,i)
-   if(bays)wall(u+l*.5,h-.04,v+d*.5,len,y-base+.08,Math.atan2(d,l),WHITE,medicine[bays],shade)
+   if(parking)parkingWall(b,u,v,l,d,base,y)
+   else if(bays)wall(u+l*.5,h-.04,v+d*.5,len,y-base+.08,Math.atan2(d,l),WHITE,medicine[bays],shade)
    else wall(u+l*.5,h-.04,v+d*.5,len,y-base+.08,Math.atan2(d,l),WHITE,tex,shade,max(.2,len/w),max(.21,(y-base)/(glass?38:26)))
    if(!near)continue
   }
-  if(!b.tiers&&y>=24&&a.length>=8&&inside(a,x,z)){
+  if(!parking&&!b.tiers&&y>=24&&a.length>=8&&inside(a,x,z)){
    box(x,y+.73,z,5,1.53,4.39,0xa9aba5)
    if(near)for(let j=-1;j<2;j++)box(x+3.3*j,y+.29,z+3.29,2.35,.63,1.69,0x95a2a0)
   }

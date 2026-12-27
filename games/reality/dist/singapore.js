@@ -16,6 +16,7 @@ import {applyFare,dropLanding,startTransfer,tickFare} from './sg-hire.js'
 import {taxiLanding} from './sg-landing.js'
 import {stepWipers,wiperMode,wiperModes,runningLights} from './sg-wipers.js'
 import {holdOnReturn} from './sg-connection.js'
+import {inJM16} from './sg-jm16.js'
 import {readSingapore,saveSingapore} from './sg-journey.js'
 import {base as lwn} from './sg-arc.js'
 import {kerb,atKerb,atBay} from './sg-kerbs.js'
@@ -370,6 +371,7 @@ function physics(dt,trafficLimit){
    if(hit==='gate')toast('请在读卡器前停稳，等候抬杆')
    if(hit==='queue')toast('请排队，等前车过闸')
    if(hit==='lane')toast('靠左行驶　·　左侧入场，另一侧离场')
+   if(hit==='direction')toast('绿色 IN 进场，红色 OUT 离场。请倒车换道')
    if(hit==='kerb')toast('接近墙面，请回正或倒车')
   }
   if(hit==='pass'&&$('toast').hidden)toast('机场货运区　·　限制通行，请掉头')
@@ -537,7 +539,7 @@ function camera(aspect,coaches){
   const a=car.h+pan,d=3.85
   return [car.x-S(a)*d,car.elev+2.23-(car.pitch||0)*d,car.z+C(a)*d,a,clamp(.31+tilt,-.1,1),mode,1.37*zoom,.4]
  }
- if(viewMode===2&&(car.parkingAim||car.parked)){
+ if(viewMode===2&&(car.parkingAim||car.parked)&&!inJM16(car.x,car.z,7)){
   const a=car.h+pan,d=5.6
   return [car.x-S(a)*d,12*zoom,car.z+C(a)*d,a,clamp(1.38+tilt,.55,1.53),mode,1.25,.61]
  }
@@ -637,7 +639,7 @@ function inputs(){
    if(panel.open)panel.close()
    foot=null
    Object.assign(car,q,{garage:q.garage,gear:1,elev:q.elev??.073,pitch:0,v:0,steer:0,brake:false,throttle:0})
-   resetCam(manual?2:q.garage?.aim?1:0);stop();save()
+   resetCam(manual?2:q.garage?.aim||q.parkingAim?1:0);stop();save()
   }
  })
  audio=drivingAudio(()=>sound&&!document.hidden&&!background,soundStatus,toast)

@@ -73,13 +73,14 @@ export function mountParking(city,api){
   const blocked=api.blocked()
   $('parkNow').disabled=$('parkManual').disabled=!!blocked
   const lot=selected(),ref=referenceFor(lot)
-  $('parkGate').hidden=!lot.level
+  $('parkGate').hidden=!lot.level&&!lot.approach
   $('parkGate').disabled=!!blocked
-  if(lot.level){
+  if(lot.approach)$('parkGate').textContent='从入口驶入　·　限高 '+ref.height+' m'
+  else if(lot.level){
    const g=garages[lot.source]
    $('parkGate').textContent='从闸口驶入　·　'+lot.level+'　'+(ref.height?'':'模拟')+'限高 '+g.clearance+' m'
   }
-  $('lotSummary').textContent=(lot.level||'模拟地面场')+' · '+(ref.height?'限高 '+ref.height+' 米':'现实净高待核')+'　查看依据'
+  $('lotSummary').textContent=(lot.level||(lot.approach?'模拟一层':'模拟地面场'))+' · '+(ref.height?'限高 '+ref.height+' 米':'现实净高待核')+'　查看依据'
   const gap=!lot.level&&ref.gap!=null?'与地图参照点相距约 '+ref.gap+' 米。':''
   $('lotInfo').textContent=[ref.name+'　'+ref.reviewed,ref.entry,ref.rule,gap+'游戏车位和通行均为模拟，不代表实际空位。'].join('\n')
   $('reverseIn').setAttribute('aria-pressed',!noseIn)
@@ -116,10 +117,11 @@ export function mountParking(city,api){
  }
  $('parkGate').onclick=()=>{
   const lot=selected(),code=slot(lot,chosen)
-  if(api.blocked()||!lot.level)return
+  if(api.blocked()||!lot.level&&!lot.approach)return
   dlg.close()
-  api.move({...entryPose(lot,code),parked:null,parkingAim:code,released:false,parkTime:0},false)
-  api.toast('靠左排队，在闸杆前停稳。抬杆后驶向 '+lot.level+' '+code)
+  const start=lot.approach||entryPose(lot,code)
+  api.move({...start,parked:null,parkingAim:code,released:false,parkTime:0},false)
+  api.toast(lot.approach?'从绿色 IN 驶入，左转找 '+code:'靠左排队，在闸杆前停稳。抬杆后驶向 '+lot.level+' '+code)
   update()
  }
  function action(){

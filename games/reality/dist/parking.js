@@ -1,5 +1,6 @@
 import {parkingDirections} from './sg-garage-walk.js'
 import {decks,deckPose} from './sg-garages.js'
+import {jmLot,jmApproach,inJM16} from './sg-jm16.js'
 // Game lots surveyed against the collision/road layers. These are simulated
 // surface bays, not a directory of real car parks or live vacancy information.
 const data={
@@ -13,7 +14,8 @@ const data={
  ['PGL','榜鹅',9131.016,-6147.126,2.082455],
  ['WDL','兀兰广场附近',-3563.529,-9467.622,1.835107],
  ['SIN','樟宜机场附近',18739.228,-936.42,-1.158535],
- ['BNL','文礼站附近',-12723.27,1405.221,-1.231168]
+ ['BNL','文礼站附近',-12723.27,1405.221,-1.231168],
+ ['JM16','裕廊西 659 · JM16 一层',jmLot.x,jmLot.z,jmLot.h,jmApproach]
  ],
  sz:[
  ['VAN','坂田万科广场附近',-53.338,-27.230,-0.176815],
@@ -26,7 +28,7 @@ const data={
  ]
 }
 export const bayWidth=3.25,bayLength=6.4
-export const lots=Object.fromEntries(Object.entries(data).map(([city,rows])=>[city,rows.map(([id,name,x,z,h])=>({id,name,x,z,h,c:Math.cos(h),s:Math.sin(h)}))]))
+export const lots=Object.fromEntries(Object.entries(data).map(([city,rows])=>[city,rows.map(([id,name,x,z,h,approach])=>({id,name,x,z,h,c:Math.cos(h),s:Math.sin(h),approach}))]))
 export const parkingLots=city=>city==='sg'?[...lots.sg,...decks]:lots[city]
 export function pose(lot,bay,manual=false,noseIn=false){
  const dx=(bay-2)*bayWidth,dz=manual?8.6:0
@@ -37,7 +39,7 @@ export function parkingBeacon(city,car,person){
  if(!person||!car?.parked||car.released)return null
  const lot=parkingLots(city).find(q=>car.parked.startsWith(q.id+'-'))
  if(!lot||locateLot(city,car.x,car.z)?.lot!==lot)return null
- const info={name:lot.name,code:car.parked,level:lot.level||'地面'}
+ const info={name:lot.name,code:car.parked,level:lot.level||(lot.approach?'L1':'地面')}
  // Interior coordinates belong to the store, not to the exterior road map.
  if(person.shop!=null)return {...info,metres:null,arrow:''}
  const via=city==='sg'&&parkingDirections(car,person)
@@ -79,7 +81,8 @@ export function observe(city,car,size,dt,active){
  const q=assess(city,car,size)
  if(!q||!q.fits||car.parked!==q.code)car.parked=null
  if(!q||!car.parkingAim?.startsWith(q.lot.id+'-')){
-  if(!car.garage?.aim||car.parkingAim!==car.garage.aim)car.parkingAim=null
+  const entering=city==='sg'&&car.parkingAim?.startsWith('JM16-')&&inJM16(car.x,car.z,7)
+  if(!entering&&(!car.garage?.aim||car.parkingAim!==car.garage.aim))car.parkingAim=null
  }
  if(!active||!q?.stopped||!q.fits||car.parked||car.released){
   car.parkTime=0

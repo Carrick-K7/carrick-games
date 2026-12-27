@@ -325,13 +325,15 @@ function locate(t,zoom=true){
   name.append(text('small',sub))
  }
  box.replaceChildren(name)
- const canPlan=!t.district&&!route&&!callbacks.route()&&!!db.walk
+ const markerOnly=t.site&&!t.entrance
+ if(markerOnly)name.append(text('small',t.address+' · 暂无安全步行入口'))
+ const canPlan=!markerOnly&&!t.district&&!route&&!callbacks.route()&&!!db.walk
  box.classList.toggle('guide',canPlan)
  if(canPlan){
   box.append(button('驾车路线',()=>makeGuide(t,'car'),'routePick'),
    button('步行路线',()=>makeGuide(t,'foot'),'routePick'))
  }
- if(!t.district)box.append(button(depot(t.id)?'前往 '+(t.publicId||depotAccess[t.id]):restrictedCall(t)?'前往门岗 95131':'前往',()=>go(t)))
+ if(!t.district&&!markerOnly)box.append(button(depot(t.id)?'前往 '+(t.publicId||depotAccess[t.id]):restrictedCall(t)?'前往门岗 95131':'前往',()=>go(t)))
  else box.append(button('收起',()=>{pin=null;box.hidden=true;redraw()}))
  box.hidden=false
  if(t.stand)box.append(button('站台线路',()=>standChooser(t.stand)))
@@ -347,7 +349,7 @@ function locate(t,zoom=true){
   const walk=stationWalks.find(w=>w.id===t.id)
   center.x=walk?(t.x+walk.x)/2:t.x
   center.z=walk?(t.z+walk.z)/2:t.z
-  center.span=walk?Math.max(180,walk.metres*1.45):t.concourse||t.id==='22009'?184:1350
+  center.span=markerOnly?320:walk?Math.max(180,walk.metres*1.45):t.concourse||t.id==='22009'?184:1350
   if(site){
    center.x=(site.entry.x+site.stands[0].x+site.stands.at(-1).x)/3
    center.z=(site.entry.z+site.stands[0].z+site.stands.at(-1).z)/3
@@ -675,7 +677,10 @@ function renderList(){
     // Only resolve the visible page. Keep the source POI for sorting, and
     // use the same reachable kerb for the map pin and route planner.
     const point=streetArrival(t)
-    if(!point)continue
+    if(!point){
+     addRow(t.zh||t.name,t.sub+' · 仅定位',t,()=>locate(t),'','查看')
+     continue
+    }
     t={...t,...point,sub:t.sub+' · '+point.entrance}
    }
    if(t.line){

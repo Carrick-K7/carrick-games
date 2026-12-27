@@ -3,16 +3,22 @@ import {createHash} from 'node:crypto'
 import {lots,pose,slot} from './dist/parking.js'
 import {parkingGuide,referenceFor} from './dist/parking-guide.js'
 const poses=[]
-assert.deepEqual(Object.keys(parkingGuide).sort(),('NUS NTU SEN BAY ECP ORC PGL WDL SIN BNL W57 VAN CLD YMG HUA XUE GYY THS').split(' ').sort())
+assert.deepEqual(Object.keys(parkingGuide).sort(),('NUS NTU SEN BAY ECP ORC PGL WDL SIN BNL JM16 W57 VAN CLD YMG HUA XUE GYY THS').split(' ').sort())
 for(const [city,list]of Object.entries(lots))for(const l of list){
  const row=referenceFor(l)
- assert.equal(row.reviewed,'2026-12-26')
+ assert.equal(row.reviewed,l.id==='JM16'?'2026-12-27':'2026-12-26')
  assert(row.entry.length>6&&row.rule.length>5)
  if(city==='sg'){
   assert(Number.isFinite(row.gap)&&row.gap<420)
   assert(row.point.slice(2).every(id=>/^[nw]\d+$/.test(id)))
  }else{
   assert.equal(row.gap,null);assert.equal(row.height,null)
+ }
+ if(l.id==='JM16'){
+  assert.equal(row.height,2.15)
+  assert(l.approach&&row.rule.includes('仅模拟一层'))
+  assert.deepEqual(row.point.slice(2),['w97801932','w1571989983','w1571989982','w1571989984'])
+  continue // the saved 2.8.0 reference below predates this lot
  }
  for(const i of [1,2,3])for(const m of [false,true])for(const n of [false,true])poses.push([city,slot(l,i),m,n,pose(l,i,m,n)])
 }

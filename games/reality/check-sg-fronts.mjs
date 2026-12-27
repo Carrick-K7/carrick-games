@@ -5,11 +5,12 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {db} from './qa/service-check.mjs'
 import {streetLabel,validFronts} from './dist/sg-property.js'
-import {dry,inBlock,drivingDeck,inside} from './dist/sg-net.js'
+import {openFloor,lowerWalls} from './dist/sg-clearance.js'
+import {dry,inBlock,drivingDeck,inside,nearRoad,nearTraffic,floorOf} from './dist/sg-net.js'
 import {wayOpen,openLanes,routeOptions} from './dist/sg-rights.js'
 const {streetDetails}=await import('./dist/sg-streets.js')
 const {wallCoords,onWall}=await import('./dist/sg-frontage.js')
-const {prepareBusway}=await import('./dist/sg-busway.js')
+const {prepareBusway,coachPath}=await import('./dist/sg-busway.js')
 const {streetArrival,roadArrival}=await import('./dist/sg-arrival.js')
 const {walkStep}=await import('./dist/sg-walk.js')
 prepareBusway()
@@ -76,7 +77,30 @@ for(const p of db.places){
  const q=streetArrival({x:p[3],z:p[4],site})
  if(!q){add('unavailable');continue}
  assert(!inBlock(q.x,q.z)&&dry(q.x,q.z))
- if(b)assert(!inside(b[3],q.x,q.z))
+ assert(!nearTraffic(q.x,q.z)&&!coachPath(q.x,q.z,.22))
+ if(q.entrance==='沿街骑楼'){
+  const cut=floorOf(b),road=nearRoad(q.x,q.z,1,false,0)
+  assert(inside(b[3],q.x,q.z)&&openFloor(cut,q.x,q.z))
+  assert.equal(road.name,site.street||b.sg.street)
+  const match=lowerWalls(b[3],cut,inside).some(([x,z,u,v,,route])=>{
+   if(route!==road.s[0])return false
+   const len=Math.hypot(u,v),e={x:x+u/2,z:z+v/2,u:u/len,v:v/len}
+   const [at,depth]=wallCoords(e,q.x,q.z)
+   if(Math.abs(at)+.7>len/2||depth<.61||depth>.85)return false
+   const foot={...q,y:q.eye}
+   for(const sign of [-1,1])for(let step=0;step<=16;step++){
+    const p=onWall(e,at+sign*Math.min(step,16-step)*.08,depth)
+    assert(walkStep(foot,p.x,p.z)&&!nearTraffic(p.x,p.z)&&!coachPath(p.x,p.z,.22))
+   }
+   return true
+  })
+  assert(match,address)
+  const forward={x:q.x,z:q.z,y:q.eye}
+  for(let step=1;step<=20;step++){
+   const x=q.x+Math.sin(q.h)*step*.12,z=q.z-Math.cos(q.h)*step*.12
+   assert(walkStep(forward,x,z)&&!nearTraffic(x,z,.22)&&!coachPath(x,z,.22),'No clear first steps at '+address)
+  }
+ }else if(b)assert(!inside(b[3],q.x,q.z))
  assert(walkStep({x:q.x,z:q.z,y:q.eye},q.x,q.z))
  add(q.entrance)
 }
@@ -85,6 +109,7 @@ assert(counts.estates>9600&&counts.carparks>780&&counts.panels>1400)
 assert.equal(counts.blocked||0,0,'Interrupted five-foot way')
 assert(counts.split>60&&counts.arcades>1000&&counts.unavailable<200)
 assert(counts['地图入口']>1000&&counts['店面外']>1350)
+assert(counts['沿街骑楼']>250&&counts['同址楼外']>=16&&counts.unavailable<50)
 const cases=['Orchard Road','East Coast Parkway','Boon Lay Way','Nanyang Drive','Cross Street','Marina Coastal Expressway']
 const options=routeOptions({now:Date.UTC(2026,11,28,8)})
 for(const name of cases){

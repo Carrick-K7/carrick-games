@@ -16,6 +16,7 @@ import {passages} from './sg-passages.js'
 import {priorityWays} from './sg-priority.js'
 import {accessTags,accessWays,localLinks,usableWidths,endCaps} from './sg-access-data.js'
 import {groundFloor,bounds,within,openFloor} from './sg-clearance.js'
+import {jmPlan,inJM16} from './sg-jm16.js'
 import {roadProfiles,serviceProfile,lowSpans,tunnelHeight,fineGrade} from './sg-grades.js'
 import {surfaceLink} from './sg-surface.js'
 import {approach} from './sg-kerb-links.js'
@@ -236,6 +237,7 @@ export function indexData([names,roads,signals,runways],blocks,[ground,coast,wat
   b.sg=estates[bi[ix++]]
   if(b.floors)b.sg={...b.sg,levels:b.floors}
   const [x,z]=mid(decimal(b[3]))
+  if(ix-1===1670)jmPlan(b)
   b[5]=x;b[6]=z;b[7]=points.some(([u,v,r])=>Math.abs(u-x)<r&&Math.abs(v-z)<r&&dist(x-u,z-v)<r)
   b.bounds=bounds(b[3])
   if(b.source===4){b[7]=true;continue}
@@ -550,7 +552,7 @@ export function dry(x,z){
  }},3)
  return ground&&!wet
 }
-export const floorOf=b=>groundFloor(b,db.roads,nearby,inside,cellSize)
+export const floorOf=b=>groundFloor(b,db.roads,nearby,inside,cellSize,db.names)
 function insideTier({a,ends},x,z){
  let first=0,ok=false
  for(const end of ends){
@@ -598,7 +600,19 @@ function localRoads(x,z){
  roadCells.set(k,list)
  return list
 }
+// A narrow path can be the closest centreline and still run inside a
+// broader carriageway. Check each strip on the pedestrian's level.
+export function nearTraffic(x,z,margin=.37){
+ for(const [id,a,b,u,v,len,lo,hi]of localRoads(x,z)){
+  const w=db.roads[id]
+  if(w[0]>=7||len<.01)continue
+  const t=clamp((x-a)*u+(z-b)*v,0,len),r=w[1]*.05+margin
+  if((x-a-u*t)**2+(z-b-v*t)**2<r*r&&Math.abs(lo+(hi-lo)*t/len)<2.2)return true
+ }
+ return false
+}
 export function lowRoof(x,z,y,r=0){
+ if(y>-.35&&y<2.15&&inJM16(x,z,Math.min(r,1.32)))return true
  for(const b of db.solids.get(cell(x,z))||[]){
   if(!b.canopy||b.canopy.eave-y>4.81||b.canopy.top-y<.1||!within(b.bounds,x,z)||!inside(b[3],x,z))continue
   const cut=floorOf(b)

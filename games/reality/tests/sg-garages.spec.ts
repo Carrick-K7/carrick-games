@@ -68,3 +68,51 @@ test('a basement bay survives walking, another map and a new tab before release'
   await again.close();
   expect(errors).toEqual([]);
 });
+
+test('Jurong West 659 connects a real entrance to the simulated L1 practice bays', async ({ page }) => {
+  test.setTimeout(165000);
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.clock.install();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await enter(page);
+  await page.keyboard.press('k');
+  await page.locator('#lotList').selectOption('JM16');
+  await page.locator('#lotSummary').click();
+  await expect(page.locator('#lotInfo')).toContainText('仅模拟一层');
+  await expect(page.locator('#parkGate')).toContainText('2.15 m');
+  expect(await page.locator('#lots').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 3000)));
+  try {
+    await page.locator('#parkGate').click();
+    const entry = await sg(page);
+    expect(entry.car.parkingAim).toBe('JM16-02');
+    expect(entry.car.z).toBeCloseTo(1392.33, 0);
+    await page.keyboard.down('w');
+    await page.clock.fastForward(2500);
+    await page.keyboard.up('w');
+    await page.keyboard.down('s');
+    await page.clock.fastForward(2500);
+    await page.keyboard.up('s');
+    const inside = await sg(page);
+    expect(inside.car.z).toBeGreaterThan(1399);
+    expect(inside.car.parkingAim).toBe('JM16-02');
+    expect(inside.car.parked).toBeFalsy();
+  } finally {
+    await page.clock.resume();
+  }
+  await page.keyboard.press('k');
+  await page.locator('#lotList').selectOption('JM16');
+  await page.locator('#parkNow').click();
+  await expect(page.locator('#parkHint')).toContainText('JM16-02');
+  await page.keyboard.press('f');
+  await expect(page.locator('#parkHint')).toContainText('我的车 · L1 JM16-02');
+  await page.reload();
+  await expect(page.locator('#loader')).toBeHidden({ timeout: 65000 });
+  await expect(page.locator('#parkHint')).toContainText('我的车 · L1 JM16-02');
+  await page.keyboard.press('f');
+  await expect(page.locator('#parkHint')).toContainText('已驻车');
+  await page.keyboard.press('k');
+  expect((await sg(page)).car.parked).toBeNull();
+  expect(errors).toEqual([]);
+});
