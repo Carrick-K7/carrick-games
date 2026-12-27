@@ -31,6 +31,7 @@ export type Visit = {
   motion?: HomeMotion
   rise?: number
   delay?: number
+  alreadyDressed?: boolean
   furniture?: { x: number; z: number; a: number; standX: number; standZ: number; floor?: number }
 }
 export type Pocket = { loan: boolean; purchases: number; last: string }
@@ -522,9 +523,8 @@ export class Rooms {
         [0, 0.19],
       ]
     if (!dwelling(l)) path.push([e.x, e.z + 0.18, -pi / 2])
-    const alreadyDressed = v.phase === '进门换鞋'
-    set(v, v.employee ? civic(l.kind) ? '下班离岗' : '打烊离店' : '准备出门', dwelling(l) ? changeSeconds : 0, ...path)
-    if (alreadyDressed) v.time = v.duration
+    if (v.phase === '进门换鞋') v.alreadyDressed = true
+    set(v, v.employee ? civic(l.kind) ? '下班离岗' : '打烊离店' : '准备出门', 0, ...path)
   }
   next(p: Person, v: Visit, m: number, preview = false) {
     const { l, phase } = v

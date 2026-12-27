@@ -7,8 +7,14 @@ import type { Visit } from './venues.ts'
 export const changeSeconds = 1.25
 export function shoesOn(v: Visit) {
   if (v.phase === '进门换鞋') return 2 * (1 - clamp(v.time / changeSeconds))
-  if (v.phase === '准备出门') return 2 * clamp(v.time / changeSeconds)
-  return 0
+  if (v.phase !== '准备出门') return 0
+  // Step into the shoes on the last two strides. A new pause here would
+  // change departure times, traffic at crossings and delivery schedules.
+  if (v.alreadyDressed || !v.path.length) return 2
+  if (v.path.length > 2) return 0
+  const [a, b] = v.path
+  const remaining = Math.hypot(v.x - a[0], v.z - a[1]) + (b ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 0)
+  return 2 * clamp(1 - remaining / 0.68)
 }
 
 // One continuous run, with two landings and eleven wooden treads.

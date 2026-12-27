@@ -333,13 +333,18 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     }
   }
   const worn = v && dwelling(v.l) ? (p.age < 2 ? 0 : shoesOn(v)) : 2
+  // Ease the final strides into the shoe change. At each half-step the
+  // changing foot is in the air, regardless of the incoming walk phase.
+  const blend = moving && worn > 0 && worn < 2 ? smooth(Math.min(worn, 2 - worn) / 0.4) : 0
+  const stride = blend ? lerp(sw, cos(pi * worn), blend) : sw
+  const raise = blend ? lerp(cos(phase), -sin(pi * worn), blend) : cos(phase)
   for (const s of [-1, 1]) {
     const shoe = worn - (s === 1 ? 1 : 0)
-    const changing = shoe > 0 && shoe < 1 ? sin(pi * smooth(shoe)) : 0
+    const changing = !moving && shoe > 0 && shoe < 1 ? sin(pi * smooth(shoe)) : 0
     const swing = s * sw,
-      lift = moving && !motion?.stair ? Math.max(0, cos(phase) * s) : changing
+      lift = moving && !motion?.stair ? Math.max(0, raise * s) : changing
     const z = 0.073 * s
-    let foot = swing * 0.136 + 0.054 * changing, ankle = 0.078 + 0.076 * lift
+    let foot = s * stride * 0.136 + 0.054 * changing, ankle = 0.078 + 0.076 * lift
     let knee = foot * 0.46 + 0.053 * lift + 0.006, kneeH = 0.239 + lift * 0.028
     if (motion?.stair && motion.tread !== undefined) {
       const step = stairFoot(motion.tread, motion.stair, s, height)

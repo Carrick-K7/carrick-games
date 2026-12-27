@@ -157,9 +157,16 @@ function visit(lot, adult) {
         if (v.phase === '进门换鞋') {
           if (!v.still) assert.equal(shoes, 2, context)
           assert(change === 0 || change === -1, context)
-        } else if (v.phase === '准备出门' && v.still) {
+        } else if (v.phase === '准备出门' && !v.floor && !v.motion?.stair && v.path.length <= 2) {
+          if (shoes) assert(v.z > u.front - 1.1, 'shoes before reaching the entrance')
           assert(change === 0 || change === 1, context)
         } else assert.equal(shoes, 0, context)
+        if (change) {
+          const feet = actor.buckets.get(change > 0 ? outsole : sock).mat
+          const offset = change > 0 ? feet.length - 16 : 0
+          const ankle = vertex.setFromMatrixPosition(matrix.fromArray(feet, offset)).applyMatrix4(actor.base.clone().invert())
+          assert(ankle.y > 0.12, 'changed footwear with foot planted ' + context)
+        }
         if (state.last) {
           const prev = state.last
           const turn = p.a - prev.heading
