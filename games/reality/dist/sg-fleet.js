@@ -11,6 +11,7 @@ import {onGround,groundCamera} from './sg-hills.js'
 import {txt,rect} from './paint.js'
 import {prepareCars,drawCar} from './sg-coachwork.js'
 import {personalCar} from './sg-cars.js'
+import {a22FrontRims} from './sg-a22-wheel.js'
 import {drawPedals,wheelAngle,wheelRoll} from './sg-running.js'
 import {coachPlate,coachPlateHeight,coachInset,electricCoach,recovery,fleetSpecs as specifications} from './sg-coaches.js'
 import {doorCount,doorProgress,doorLeaves} from './sg-doors.js'
@@ -48,7 +49,7 @@ function stream(w,h,fn){
   if(materials[id].handle!=null||materials[id].ptr!=null)refreshTexture(id,canvas)
  }}
 }
-function rubber(s,bus){
+function rubber(s,bus,tyreOnly=false){
  const r=bus?.498:.316,w=bus?.142:.097
  const pt=(a,k,x)=>[x*s,r*k*C(a),r*k*S(a)]
  const ring=(x,k,u,j,c,n=24)=>{
@@ -61,6 +62,7 @@ function rubber(s,bus){
  ring(-w*.73,1,w*.73,1,0x191a1d)
  ring(w*.73,1,w,.925,0x292b30)
  ring(w,.925,w,.68,0x191b1f)
+ if(tyreOnly)return
  ring(w,.685,w+.009,.633,chrome)
  ring(w+.009,.633,w-.014,.61,metal)
  ring(w-.014,.61,w-.014,0,0x363941)
@@ -1373,6 +1375,7 @@ export function prepareSGFleet(onBody){
   }
  }
  prepareCoaches()
+ g.a22FrontRims=a22FrontRims(sides,s=>rubber(s,true,true))
  if(onBody){
   onBody('taxi',g.taxi.body)
   onBody('A22',g.bus.body)
@@ -1452,6 +1455,7 @@ export function drawSGVehicle(c,first=false){
  const wheelbase=(m.axles[1]+m.axles.at(-1))*.5-m.axles[0]
  for(let i=0;i<2;i++)for(let j=0;j<m.axles.length;j++){
   const x=sides[i]*m.track,turn=j?0:wheelAngle(steer,wheelbase,x)
-  draw((j===1&&v.driveRims||v.rims)[i],...offset(c,x,m.radius,m.axles[j]),h+turn,wheelRoll(c,x,m.radius,!j))
+  const rims=bus&&c.model==='A22'&&!j?g.a22FrontRims:j===1&&v.driveRims||v.rims
+  draw(rims[i],...offset(c,x,m.radius,m.axles[j]),h+turn,wheelRoll(c,x,m.radius,!j))
  }
 }
