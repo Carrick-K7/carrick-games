@@ -1,98 +1,113 @@
 import * as THREE from 'three';
-import { VillaModelBuilder, villaMaterial } from './villaModel.js';
-import { southHeight, type SurveyPoint } from './villaSouth.js';
+import { type SurveyPoint } from './villaSouth.js';
+import { villaMaterial } from './villaModel.js';
+import { IndexedFittingBuilder } from './villaFittingGeometry.js';
+import { cartConsole, cartSeat, cartShell, cartTyre, clubRack } from './villaBuggyTrim.js';
+import { groundContact } from './villaGroundContact.js';
+import { golfHeight } from './villaGolfCourse.js';
 import type { VillaBuggy } from './villaBuggy.js';
 
+const hubHeight = .223, halfTrack = .552, halfWheelbase = .84;
+
 /** Short two-seat electric cart. Local +Z is the front bumper. */
-function build(parent:THREE.Object3D){
-  const b=new VillaModelBuilder(parent,'villa/golf-cart');
-  const root=b.root;root.userData.animated=true;
-  const enamel=villaMaterial('#165a4c',.26,.24),canvas=villaMaterial('#eadbbd',.73),
-    hide=villaMaterial('#bd7542',.57),iron=villaMaterial('#24302e',.5,.38),
-    hub=villaMaterial('#bfb69c',.28,.7),tyre=villaMaterial('#202526',.92),
-    lamp=new THREE.MeshBasicMaterial({color:0xfff3c9}),tail=villaMaterial('#c7432e',.32,.24),
-    wind=new THREE.MeshStandardMaterial({color:0x96c2be,opacity:.14,transparent:true,depthWrite:false,side:THREE.DoubleSide});
-  b.box(0,.27,0,1.26,.13,2.18,iron);
-  b.box(0,.345,.025,1.20,.04,1.86,tyre);
-  b.box(0,.51,-.48,1.20,.36,.93,enamel,.065);
-  b.box(0,.51,.90,1.24,.37,.43,enamel,.063);
-  b.box(0,.696,.82,1.3,.136,.62,enamel,.075);
-  b.box(0,.765,.63,1.19,.075,.29,iron);
-  b.box(0,.4,1.18,1.25,.104,.086,iron);
-  b.box(0,.537,1.121,.86,.048,.014,hub);
-  b.box(0,.29,-1.17,1.28,.113,.404,iron);
-  b.box(0,.34,-1.36,1.24,.071,.048,hub);
-  b.box(0,1.858,-.02,1.46,.09,2.065,canvas,.059);
-  b.box(0,1.815,-.02,1.433,.04,2.043,enamel);
-  b.geometry(new THREE.BoxGeometry(1.17,.88,.009),wind,[0,1.228,.818],[-.18,0,0]);
+function build(parent: THREE.Object3D) {
+  const b = new IndexedFittingBuilder(parent,'villa/golf-cart');
+  const root = b.root; root.userData.animated = true;
+  const enamel = villaMaterial('#175d50',.243,.17), canvas = villaMaterial('#eddfbd',.72),
+    hide = villaMaterial('#a1633b',.53), iron = villaMaterial('#35413e',.435,.26),
+    hub = villaMaterial('#d6c5a4',.286,.52), tyre = villaMaterial('#25292a',.83),
+    lamp = new THREE.MeshBasicMaterial({color:0xfff3c9}), tail = villaMaterial('#c7432e',.32,.24);
+  const wind = new THREE.MeshStandardMaterial({
+    color: 0x99c8c1, roughness: .16, opacity: .16, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  });
+  const finishes = { enamel, canvas, hide, iron, hub, tyre, lamp, tail };
+  cartShell(b,finishes);
+  cartConsole(b,finishes);
+  b.geometry(new THREE.BoxGeometry(1.17,1.008,.009),wind,[0,1.286,.807],[-.18,0,0]);
+  b.box(0,.786,.897,1.198,.031,.033,iron,0);
   b.box(0,1.142,.834,1.207,.025,.025,iron);
   b.box(0,1.729,.657,.306,.102,.045,iron);
   b.beam([0,1.813,.692],[0,1.726,.68],.019,iron);
   b.box(0,1.73,.632,.28,.078,.01,hub);
-  for(const side of [-1,1]){
-    const sign=side*.586;
-    b.beam([sign,.75,.899],[sign,1.816,.709],.022,iron);
-    b.beam([sign,.48,-.746],[sign,1.816,-.771],.023,iron);
-    b.box(side*.483,.622,1.119,.213,.083,.019,lamp);
-    b.box(side*.52,.56,-.961,.13,.078,.02,tail);
-    b.box(side*.293,.692,-.291,.557,.144,.52,hide,.067);
-    b.box(side*.293,.741,-.281,.531,.079,.488,canvas,.05);
-    b.box(side*.293,.949,-.537,.56,.397,.105,hide,.06);
-    b.box(side*.293,.949,-.497,.5,.33,.048,canvas,.035);
-    b.beam([sign,.681,-.473],[sign,.876,-.35],.018,iron);
-    b.beam([sign,.876,-.35],[sign,.876,-.06],.018,iron);
-    b.beam([sign,.876,-.06],[sign,.656,-.06],.018,iron);
-    b.box(sign,.897,-.204,.06,.037,.325,hide);
-    b.cylinder(side*.471,.814,.618,.06,.048,.026,tyre);
-    // Stitched golf bags and a small fan of irons.
-    const bagX=side*.291,bagZ=-1.14;
-    b.cylinder(bagX,.747,bagZ,.151,.122,.79,side<0?hide:enamel);
-    b.cylinder(bagX,.727,bagZ-.096,.103,.1,.42,canvas);
-    for(const y of [.384,.66,.988,1.139])b.cylinder(bagX,y,bagZ,.158,.154,.042,iron);
-    for(let k=0;k<6;k++){
-      const a=k*Math.PI/3,dx=Math.cos(a),dz=Math.sin(a);
-      const x=bagX+dx*.147,z=bagZ+dz*.14,y=1.29+k*.044;
-      b.beam([bagX+dx*.085,1.09,bagZ+dz*.072],[x,y,z],.009,hub,6);
-      b.geometry(new THREE.BoxGeometry(.082,k===5?.068:.032,.043),k===5?iron:hub,[x-side*.029,y,z],[.15,k*.68,.21]);
-    }
+  for (const side of [-1,1]) {
+    const sign = side*.586;
+    b.beam([sign,.657,.916],[sign,1.816,.709],.022,iron);
+    b.beam([sign,.551,-.747],[sign,1.816,-.771],.023,iron);
+    cartSeat(b,side,finishes);
+    clubRack(b,side,finishes);
   }
-  const wheels:{axle:THREE.Group;front:boolean;rotor:THREE.Group}[]=[];
-  for(const sign of [-1,1])for(const end of [-1,1]){
-    const axle=new THREE.Group();root.add(axle);axle.position.set(sign*.552,.223,end*.84);
-    const r=new VillaModelBuilder(axle,'buggy/tyre');
-    r.cylinder(0,0,0,.223,.223,.182,tyre,[0,0,Math.PI/2],28);
-    r.cylinder(sign*.094,0,0,.132,.132,.02,hub,[0,0,Math.PI/2],22);
-    r.cylinder(sign*.106,0,0,.093,.093,.021,iron,[0,0,Math.PI/2]);
-    for(let j=0;j<5;j++){
-      const a=j*2*Math.PI/5;
-      r.beam([sign*.12,0,0],[sign*.119,.105*Math.sin(a),.105*Math.cos(a)],.014,hub,6);
-    }
-    wheels.push({axle,front:end===1,rotor:r.finish()});
+  const wheels: { axle: THREE.Group; front: boolean; rotor: THREE.Group }[] = [];
+  for (const sign of [-1,1]) for (const end of [-1,1]) {
+    const axle = new THREE.Group(); root.add(axle);
+    axle.position.set(sign*halfTrack,hubHeight,end*halfWheelbase);
+    const r = new IndexedFittingBuilder(axle,'buggy/tyre');
+    cartTyre(r,sign,finishes);
+    wheels.push({ axle, front:end===1, rotor:r.finish() });
   }
-  b.beam([-.322,.614,.595],[-.322,.934,.39],.041,iron);
-  b.box(-.323,.84,.568,.231,.092,.043,tyre);
-  for(let j=-3;j<=3;j++)b.box(-.323+j*.025,.843,.544,.016,.025,.005,j<2?lamp:enamel,0);
-  const column=new THREE.Group();column.position.set(-.322,.952,.379);column.rotation.x=.903;root.add(column);
-  const helm=new VillaModelBuilder(column,'buggy/steering-wheel');
-  helm.geometry(new THREE.TorusGeometry(.161,.015,7,30),iron);
-  helm.cylinder(0,0,0,.049,.045,.041,enamel,[Math.PI/2,0,0]);
-  for(const a of [0,Math.PI,Math.PI*1.5])helm.beam([0,0,0],[.158*Math.cos(a),.158*Math.sin(a),0],.015,hub);
-  const steering=helm.finish();
-  const shade=new THREE.MeshBasicMaterial({color:0x192715,transparent:true,opacity:.28,depthWrite:false});
-  const shadow=new THREE.CircleGeometry(1,32);shadow.scale(.88,1.39,1);
-  b.geometry(shadow,shade,[0,.025,0],[-Math.PI/2,0,0]);
+  const column = new THREE.Group(); column.position.set(-.322,.952,.379);
+  column.rotation.x=.903; root.add(column);
+  const helm = new IndexedFittingBuilder(column,'buggy/steering-wheel');
+  helm.geometry(new THREE.TorusGeometry(.161,.017,9,36),hide);
+  helm.geometry(new THREE.TorusGeometry(.15,.006,6,32),iron,[0,0,-.011]);
+  helm.cylinder(0,0,0,.043,.053,.042,enamel,[Math.PI/2,0,0]);
+  for(const a of [.08,Math.PI-.08,Math.PI*1.5])
+    helm.beam([0,0,0],[.158*Math.cos(a),.158*Math.sin(a),0],.012,hub,8);
+  helm.geometry(new THREE.TorusGeometry(.033,.004,5,20),hub,[0,0,-.022]);
+  const steering = helm.finish();
+  const shade = groundContact(root,'buggy/contact',[[0,-.03,1.028,1.63,.4],
+    ...wheels.map(({axle})=>[axle.position.x,axle.position.z,.238,.332,.73] as const)]);
   b.finish();
-  return {root,update(s:VillaBuggy){
-    root.position.set(s.x,southHeight(s.x,s.z)+.038,s.z);root.rotation.y=s.yaw;
-    for(const r of wheels){if(r.front)r.axle.rotation.y=s.steer;r.rotor.rotation.x=s.travel/.223;}
+  return { root, update(s: VillaBuggy) {
+    if (root.position.x!==s.x || root.position.z!==s.z || root.rotation.y!==s.yaw) {
+      const cos = Math.cos(s.yaw), sin = Math.sin(s.yaw);
+      const contact = wheels.map(({axle}) => {
+        const {x,z} = axle.position;
+        return golfHeight({ x:s.x + cos*x + sin*z, z:s.z - sin*x + cos*z });
+      });
+      // The turf under a tyre can change before the body crosses a mowing
+      // boundary. Each wheel follows its own patch within the suspension.
+      const deck = contact.reduce((a,h) => a+h,0)/contact.length;
+      root.position.set(s.x,deck,s.z); root.rotation.y=s.yaw;
+      for (let i=0; i<wheels.length; i++) wheels[i].axle.position.y = hubHeight+contact[i]-deck;
+      shade.position.y = Math.max(...contact)-deck+.007;
+    }
+    for (const r of wheels) {
+      if (r.front) r.axle.rotation.y=s.steer;
+      r.rotor.rotation.x=s.travel/hubHeight;
+    }
     steering.rotation.z=-s.steer*2;
   }};
 }
-export function createBuggyModel(parent:THREE.Object3D){
-  let cart:ReturnType<typeof build>|undefined;
-  return (s:VillaBuggy|undefined,camera:SurveyPoint)=>{
-    const d=s?.parked?Math.hypot(s.x-camera.x,s.z-camera.z):Infinity;
-    if(!s||!(s.active||(d>=3&&d<150))){if(cart)cart.root.visible=false;return;}
-    cart??=build(parent);cart.root.visible=true;cart.update(s);
+
+type Eye = SurveyPoint & { y?: number; eyeHeight?: number };
+type Target = SurveyPoint & { y: number };
+
+/** Segment/slab test in cart space. Keep the cart in a close side view but
+ * never park the canopy between the golfer's camera and the ball. */
+function blocksView(s: VillaBuggy, eye: Eye, ball?: Target) {
+  const cos = Math.cos(s.yaw), sin = Math.sin(s.yaw);
+  const dx = eye.x-s.x, dz = eye.z-s.z, floor = golfHeight(s);
+  const tx = (ball?.x ?? eye.x)-eye.x, tz = (ball?.z ?? eye.z)-eye.z;
+  const height = (eye.y ?? (floor+1.65)) + (eye.eyeHeight ?? 0);
+  let enter = 0, leave = 1;
+  const clip = (p: number, direction: number, min: number, max: number) => {
+    if (Math.abs(direction)<1e-7) return p>=min && p<=max;
+    const a = (min-p)/direction, b = (max-p)/direction;
+    enter = Math.max(enter, Math.min(a,b)); leave = Math.min(leave, Math.max(a,b));
+    return enter<=leave;
+  };
+  return clip(dx*cos-dz*sin,tx*cos-tz*sin,-.765,.765) &&
+    clip(dx*sin+dz*cos,tx*sin+tz*cos,-1.43,1.29) &&
+    clip(height-floor,(ball?.y ?? height)-height,-.05,1.976);
+}
+
+export function createBuggyModel(parent: THREE.Object3D) {
+  let cart: ReturnType<typeof build>|undefined;
+  return (s: VillaBuggy|undefined, camera: Eye, ball?: Target) => {
+    if (!s || (!s.active && (!s.parked || Math.hypot(s.x-camera.x,s.z-camera.z)>=150 || blocksView(s,camera,ball)))) {
+      if (cart) cart.root.visible=false;
+      return;
+    }
+    cart ??= build(parent);cart.root.visible=true;cart.update(s);
   };
 }

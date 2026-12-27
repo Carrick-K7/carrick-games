@@ -274,6 +274,62 @@ it('the actual raft stays on the water inside the walls and clear of the ladder 
   }
 });
 
+it('keeps the cup, flask and plate planted on the picnic weave for every recipe',()=>{
+  const {state,go,render,root,get,step}=fixture();
+  go('meadow');
+  const cloth=get('gingham'), hamper=get('picnic-hamper');
+  const down=(x:number,z:number,o:THREE.Object3D)=>new THREE.Raycaster(
+    vec(state.spot!.x+x,state.spot!.y+1,state.spot!.z+z),vec(0,-1,0)).intersectObject(o)[0].point.y;
+  const cup=down(.356,-.91,hamper), flask=down(.24,-1.39,hamper);
+  expect(cup-down(.356,-.91,cloth)).toBeCloseTo(.094,2);
+  expect(flask-down(.24,-1.39,cloth)).toBeCloseTo(.373,2);
+  const steam=get('steam');
+  expect(steam.visible).toBe(true);
+  const whiff=centre(steam);
+  expect(whiff.y).toBeGreaterThan(cup);
+  expect(Math.abs(whiff.x-state.spot!.x-.356)).toBeLessThan(.04);
+  step(.17);expect(whiff.distanceTo(centre(steam))).toBeGreaterThan(.0001);
+  for(const dish of ['fish','bread','vegetables','fruit','meals'] as const){
+    state.food=dish;
+    render();
+    const base=down(0,-.825,cloth);
+    expect(bounds(get('serving-plate')).min.y).toBeCloseTo(base,2);
+    expect(bounds(get(dish)).min.y-base).toBeGreaterThan(.015);
+    let draws=0,faces=0;
+    root.traverseVisible(o=>{
+      if(!(o instanceof THREE.Mesh||o instanceof THREE.Points))return;
+      draws++;
+      faces+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;
+    });
+    expect(draws).toBeLessThanOrEqual(10);
+    expect(faces).toBeLessThan(32000);
+  }
+});
+
+it('keeps the side grips and cup clear of the deck and only trails wakes under way',()=>{
+  const {go,render,state,get}=fixture();
+  go('pool');
+  const raft=get('pool-raft');
+  expect(raft.children).toHaveLength(1);
+  const root=raft.parent!;
+  const wakes=root.children.filter(o=>o.name==='leisure-raft-wake');
+  expect(wakes).toHaveLength(2);
+  expect(wakes.every(o=>!o.visible)).toBe(true);
+  const high=(x:number,z:number)=>{
+    const axis=vec(0,-1,0).transformDirection(raft.matrixWorld);
+    const top=raft.localToWorld(vec(x,1,z));
+    return 1-new THREE.Raycaster(top,axis,0,2).intersectObject(raft)[0].distance;
+  };
+  for(const side of [-1,1]){
+    expect(high(side*.44,-.05)).toBeGreaterThan(.27);
+    expect(high(side*.44,-.37)).toBeLessThan(.204);
+  }
+  expect(high(.415,-.53)).toBeGreaterThan(.313);
+  expect(high(-.337,-.907)).toBeGreaterThan(.188);
+  state.raft.vz=-.5;state.clock=.314;render();
+  expect(wakes.every(o=>o.visible)).toBe(true);
+});
+
 it('lazily owns each rig, draws only the current one and reuses it across visits within modest budgets', () => {
   const { root, render, go, step, press, exit, basket } = fixture();
   render();
