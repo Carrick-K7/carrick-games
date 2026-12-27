@@ -1,6 +1,8 @@
+import { poolFront, rowFront } from './houseFront.ts'
+import { poolEaves, rowEaves } from './eaves.ts'
 import { themes } from './quarters.ts'
 import { valleyName, inValley } from './valley.ts'
-import { labels, sign, type Kit, cream, paper, iron, ink, gold } from './kit.ts'
+import { type Kit, cream, iron, ink } from './kit.ts'
 import type { Lot } from './city.ts'
 import { design } from './designs.ts'
 import { pick } from './math.ts'
@@ -25,7 +27,7 @@ export function terraces(k: Kit, l: Lot, r: () => number) {
       front = z + 2.7
     const f = pick([wall, wall, 0xf6e4ca, 0xe7b095, 0xe0d5c4], r)
     const door = theme?.accent ?? pick([0x316774, 0x8c4228, 0x33594c, 0xb66c33], r)
-    k.box(x, h / 2 + 0.1, z, w - 0.025, h - 0.17, 5.4, f, [2, n === 2 ? 3 : 2, storeys, l.seed + j * 13])
+    k.box(x, h / 2 + 0.1, z, w - 0.025, h - 0.17, 5.4, f, [54, n === 2 ? 3 : 2, storeys, l.seed + j * 13])
     if (flat) {
       k.box(x, h + 0.015, z, w, 0.16, 5.56, ink)
       k.box(x, h + 0.16, z, w, 0.24, 5.52, cream)
@@ -59,30 +61,24 @@ export function terraces(k: Kit, l: Lot, r: () => number) {
     const entry = x - w * 0.22 * (j % 2 ? -1 : 1)
     k.box(entry, 0.206, 3.08, 0.98, 0.089, 1.89, 0xeaebd9)
     k.box(entry, 0.282, front + 0.25, 1.27, 0.157, 0.65, 0xd6c7b6)
-    k.box(entry, 0.92, front + 0.032, 0.748, 1.34, 0.135, door)
-    k.box(entry, 1.35, front + 0.113, 0.426, 0.31, 0.029, gold, 3)
-    k.box(entry, 1.69, front + 0.285, 1.29, 0.106, 0.75, tile)
+    rowFront(k, l, j, x, w, front, h, storeys, door, tile)
+    rowEaves(k, x, w, z, h, flat, tile)
     k.box(x + w * 0.23 * (j % 2 ? -1 : 1), 0.45, 3.58, w * 0.48, 0.56, 0.51, 0x507a48, 4)
     if (style !== 0) {
-      k.box(x, h / storeys + 0.02, front + 0.19, w - 0.28, 0.106, 0.62, cream)
-      k.box(x, h / storeys + 0.41, front + 0.47, w - 0.28, 0.071, 0.068, ink)
+      // Leave the same minimum clearance under low gables and over the new porch.
+      const landing = Math.max(1.84, h / storeys)
+      k.box(x, landing + 0.02, front + 0.19, w - 0.28, 0.106, 0.62, cream)
+      k.box(x, landing + 0.41, front + 0.47, w - 0.28, 0.071, 0.068, ink)
       for (let a = 0; a < 5; a++)
-        k.box(x + ((a - 2) * (w - 0.36)) / 4, h / storeys + 0.22, front + 0.47, 0.042, 0.35, 0.047, ink)
+        k.box(x + ((a - 2) * (w - 0.36)) / 4, landing + 0.22, front + 0.47, 0.042, 0.35, 0.047, ink)
     }
-    k.near = true
-    sign(k, entry, 1.35, front + 0.136, 0.642, 0.274, ink, labels.indexOf(String.fromCharCode(65 + j)))
-    k.box(entry + 0.31, 0.82, front + 0.14, 0.065, 0.153, 0.047, cream)
-    k.box(x + w * 0.275 * (j % 2 ? -1 : 1), 0.76, front + 0.042, 0.47, 0.33, 0.15, iron)
-    k.box(x + w * 0.275 * (j % 2 ? -1 : 1), 0.84, front + 0.13, 0.33, 0.041, 0.024, paper)
-    k.box(x + w * 0.275 * (j % 2 ? -1 : 1), 1.48, front + 0.08, 0.17, 0.29, 0.182, gold, 9)
-    k.near = false
   }
   for (const s of [-1, 1]) {
     k.box(4.08 * s, 0.39, 0.04, 0.26, 0.43, 7.9, 0x577f46, 4)
     k.box(4.08 * s, 0.55, 3.9, 0.27, 0.79, 0.28, cream)
   }
   // On a two-unit terrace, keep the trunk off the right-hand doorstep.
-  if (r() > 0.35) tree(k, n === 2 ? 3.66 : 3.17, n === 2 ? 3.12 : 2.89, 2.33, r, 0.2, style === 1)
+  if (r() > 0.35) tree(k, n === 2 ? 3.8 : 3.17, n === 2 ? 3.12 : 2.89, 2.33, r, 0.2, style === 1, undefined, true)
   k.box(0, 0.414, -4.07, 8.3, 0.54, 0.24, 0x759652, 4)
 }
 
@@ -91,7 +87,7 @@ export function courtyard(k: Kit, l: Lot, r: () => number) {
   const wood = pick([0xaa6440, 0xbf7b4c, 0x785747], r)
   const stone = inValley(l) ? themes[valleyName(l)].wall : pick([0xf2e4cc, 0xf4f2e9, 0xb9cbbe], r)
   for (const s of [-1, 1]) {
-    k.box(-0.34, 1.31, -0.68 + s * 2.626, 6.53, 2.2, 0.058, stone, [2, 4, 1, l.seed])
+    k.box(-0.34, 1.31, -0.68 + s * 2.626, 6.53, 2.2, 0.058, stone, [s === 1 ? 54 : 2, 4, 1, l.seed])
     k.box(-0.34 + s * 3.236, 1.31, -0.68, 0.058, 2.2, 5.31, stone, [2, 4, 1, l.seed])
   }
   for (const s of [-1, 1]) {
@@ -105,9 +101,8 @@ export function courtyard(k: Kit, l: Lot, r: () => number) {
   k.box(dx + 0.96, 5.1, -2.28, 0.86, 0.58, 0.77, cream)
   k.box(dx + 0.96, 5.4, -2.28, 0.93, 0.092, 0.84, iron)
   k.box(0.82, 1.26, 2.03, 3.65, 2.01, 0.14, 0x475a58, [1, 4, 1, l.seed])
-  k.box(-1.64, 1.15, 2.03, 1.05, 1.96, 0.19, wood)
-  k.box(-1.66, 1.4, 2.14, 0.16, 1.06, 0.032, 0xffcc87, 3)
-  k.box(-1.67, 2.21, 2.32, 1.68, 0.13, 1.01, wood)
+  poolFront(k, dx, wood)
+  poolEaves(k, l)
   for (let i = 0; i < 5; i++) k.box(-1.67, 0.24, 2.31 + i * 0.408, 1.24, 0.106, 0.32, 0xeae0d2)
   k.box(1.35, 0.24, 3.05, 3.74, 0.16, 1.75, cream)
   k.box(1.35, 0.33, 3.05, 3.43, 0.066, 1.53, 0x4daeb4)
@@ -118,7 +113,6 @@ export function courtyard(k: Kit, l: Lot, r: () => number) {
   k.near = true
   for (let i = 0; i < 8; i++) k.box(dx - 2.14 + i * 0.57, 4.59, 1.61, 0.119, 0.12, 1.05, wood)
   for (let i = 0; i < 5; i++) k.box(-2.4 - i * 0.22, 1.3, 2.03, 0.094, 2.09, 0.164, wood)
-  k.box(-2.43, 1.33, 2.22, 0.174, 0.38, 0.14, gold, 9)
   k.near = false
   tree(k, -3.14, 2.79, 2.84, r, 0.17, l.seed % 4 === 0)
   tree(k, 3.79, -1.8, 2.11, r, 0.16)
