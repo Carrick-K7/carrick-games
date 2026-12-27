@@ -78,6 +78,29 @@ function fixture() {
 }
 
 describe('Villa scene logical cache and live Home/Outdoor integration', () => {
+  it('redraws a change of vessel, serving round or cup for the same leaves', () => {
+    const state=snapshot();
+    state.teaRoom={phase:'idle',leaf:'fenghuang-milanxiang',elapsed:0};
+    const key=()=>villaSceneInputKey(state);
+    const bowl=key();
+    state.teaRoom.gongfu=0;
+    expect(key()).not.toBe(bowl);
+    const small=key();
+    state.teaRoom.largePot=true;
+    expect(key()).not.toBe(small);
+    state.teaRoom.phase='served';
+    const large=key();
+    state.teaRoom.secondRound=true;
+    expect(key()).not.toBe(large);
+    const refill=key();
+    state.teaRoom.gongfu=1;
+    expect(key()).not.toBe(refill);
+    state.teaRoom.phase='drinking';
+    const sipping=key();
+    state.teaRoom.elapsed=.15;
+    expect(key()).toBe(sipping);
+  });
+
   it('retains the world on overlay ownership changes but invalidates it on actual dispensing', () => {
     const feeders = new VillaPetFeeders(null);
     const state = { ...snapshot(), feeders };

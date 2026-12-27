@@ -3,7 +3,9 @@ import { indoorTable } from './villaCabinetmaker.js';
 import { formedTube, vessel } from './villaFittingGeometry.js';
 import { turn, type FurnitureKit } from './villaFurnitureForms.js';
 import { barMaterial, drainingBoat, kilnFinish, TeaBench } from './villaKilnFinish.js';
-import { coupe, teaCloth, thrownCup } from './villaKilnTable.js';
+import { coupe, teaCloth } from './villaKilnTable.js';
+import { createGongfuService } from './villaGongfuService.js';
+import { potDish } from './villaGongfu.js';
 import { teaLeaf, teaSteepSeconds } from './villaTeaCollection.js';
 import { makeTeaDose } from './villaTeaDryLeaves.js';
 import { createTeaRoom, TEA_TABLE as T, VILLA_TEA_ROOM_HOTSPOTS, type TeaRoomState } from './villaTeaRoom.js';
@@ -30,12 +32,12 @@ export function fitTeaTable(k: FurnitureKit) {
   at(T.x,0,T.z,0,()=>{
     at(0,rugBearing,0,0,()=>indoorTable(k,T.width,T.depth,T.top-rugBearing,m.walnut));
     at(.205,T.top,0,0,()=>drainingBoat((g,mat,x=0,y=0,z=0)=>put(g,mat,x,y,z),1.12,.68,13,m.oak,m.dark));
-    // Matching bases under the kettle, lidded bowl, cup and far guest places.
+    // The pot, lid and three small guest cups share these same dishes.
     put(turn([[0,0],[.129,0],[.148,.004],[.153,.015],[.146,.027],[.127,.037],[.045,.037],[0,.029]],18),m.black,kettleRest[0],T.top,kettleRest[2]);
-    coupe(k,bowlRest[0],T.trayTop,bowlRest[2],.125,.0315,'celadon');
-    coupe(k,cupRest[0],T.trayTop,cupRest[2],.079,.0242,'oatmeal');
-    coupe(k,lidRest[0],T.trayTop,lidRest[2],.092,.041,'tenmoku');
-    for (const [x,z] of [[.623,-.143],[.633,.045]]) thrownCup(k,x,T.trayTop,z,.052,.061,'oatmeal',12);
+    coupe(k,bowlRest[0],T.trayTop,bowlRest[2],.125,.0315,'celadon',40);
+    coupe(k,cupRest[0],T.trayTop,cupRest[2],.079,.0242,'tenmoku',36);
+    coupe(k,lidRest[0],T.trayTop,lidRest[2],.092,.041,'tenmoku',32);
+    coupe(k,potDish.x,T.trayTop,potDish.z,potDish.radius,potDish.height,'celadon',36);
     at(-.649,T.top,.370,.10,()=>teaCloth(k,.295,.217,.037));
     // A rectangular handle is pinned into a V-cut bamboo lid tool.
     at(-.670,T.top+.032,.376,.22,()=>put(formedTube([[-.098,0,0,.005],[-.070,.002,.002,.007],
@@ -98,11 +100,26 @@ export function createTeaService(parent: THREE.Object3D) {
   const stroke=sampleTeaDecant(0),sip=sampleTeaSip(0);
   // Only the horizontal receivers are in the fixed batch. Lift the contact
   // with the foot of each vessel before it travels across the tray.
-  const contact = { vessels: new THREE.Vector4(1,1,1,1), scoop: { value: 1 } };
+  const contact = { vessels: new THREE.Vector4(1,1,1,1), guests:new THREE.Vector4(), scoop: { value: 1 } };
+  const gongfu = createGongfuService(parent,TEA_BEARINGS,contact,scoop,steamRibbon());
   const bearing = (y:number, restY:number) => 1-smooth(y-restY,0,.039);
   let lastPhase:TeaRoomState['phase']|undefined,lastLeaf:string|null|undefined,lastElapsed=-1;
   let lastX=NaN,lastY=NaN,lastZ=NaN,lastEye=NaN;
   const update=(state:TeaRoomState=rest,visitor?:Visitor)=>{
+    const traditional=state.gongfu!==undefined||!state.leaf;
+    root.visible=!traditional;
+    gongfu.root.visible=traditional;
+    if(traditional) {
+      lastPhase=undefined;
+      cup.position.set(...cupRest);
+      cup.rotation.set(0,0,0);
+      leaves.mesh.visible=false;
+      liquid.update(rest,0,0,kTip,bTip);
+      gongfu.update(state,visitor);
+      return;
+    }
+    gongfu.release();
+    contact.guests.w=0;
     cup.visible = !state.carried;
     // Picking up a ready cup can leave phase and elapsed unchanged.
     contact.vessels.x = cup.visible ? bearing(cup.position.y,cupRest[1]) : 0;

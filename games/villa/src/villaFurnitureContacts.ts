@@ -3,6 +3,7 @@ import { TEA_DISPLAY as D } from './villaTeaDisplay.js';
 import { TEA_TABLE as T } from './villaTeaRoom.js';
 import { TEA_CADDY } from './villaTeaCaddy.js';
 import { TEA_BEARINGS as B, type createTeaService } from './villaTeaService.js';
+import { cupOffsets, potDish } from './villaGongfu.js';
 
 type Plane = {
   left:number; top:number; cols:number; rows:number;
@@ -62,7 +63,6 @@ export function furnitureContactMap() {
   foot(tea,TEA_CADDY.x,TEA_CADDY.z,.070,.057);
   for (const [rest,r] of [[B.cupRest,.079],[B.bowlRest,.125],[B.lidRest,.092]] as const)
     foot(deck,rest[0]-.205,rest[2],.48*r,.78*r);
-  for (const [x,z] of [[.623,-.143],[.633,.045]]) foot(deck,x-.205,z,.027,.045);
 
   // Tea display faces north (yaw π). The pot's stand and the pot itself
   // affect two different planes, with a clear air gap at the open pitcher.
@@ -151,6 +151,15 @@ function footprint(role:Role) {
         float bowl=1.-smoothstep(${num(.024*B.BOWL)},.097,length(${at(B.bowlRest)}));
         float cover=1.-smoothstep(.074,.104,length(${at(B.lidRest)}));
         access=1.-dot(vec3(cup,bowl,cover),villaTeaFeet.xyz*vec3(.57,.56,.35));
+        if(villaGuests.w>.5) {
+          vec2 dish=${at(B.cupRest)};
+          vec3 distances=vec3(${cupOffsets.map(([x,z])=>'length(dish-vec2('+num(x)+','+num(z)+'))').join(',')});
+          float feet=dot(1.-smoothstep(vec3(.010),vec3(.029),distances),villaGuests.xyz);
+          float clay=1.-smoothstep(.018,.046,length(${at(B.bowlRest)}));
+          float knob=1.-smoothstep(.016,.030,length(${at(B.lidRest)}));
+          float spare=1.-smoothstep(.020,.052,length(q.xz-${coords(T.x+potDish.x,T.z+potDish.z)}));
+          access=1.-.65*feet-.65*clay*villaTeaFeet.y-.53*knob*villaTeaFeet.z-.64*spare;
+        }
       }
       if(abs(q.y-.451)<.006)
         access=1.-.52*(1.-smoothstep(.037,.085,length(q.xz-vec2(-7.,3.68))));`;
@@ -171,12 +180,14 @@ export function bindFurnitureContact(scene:THREE.Scene,m:Material) {
   m.onBeforeCompile=(s,renderer)=>{
     prev(s,renderer);
     s.uniforms.villaTeaFeet={value:input.tea.vessels};
+    s.uniforms.villaGuests={value:input.tea.guests};
     s.uniforms.villaScoop=input.tea.scoop;
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec4 vBearing;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\n vBearing=vec4(position,normal.y);');
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
       varying vec4 vBearing;
       uniform vec4 villaTeaFeet;
+      uniform vec4 villaGuests;
       uniform float villaScoop;`)
       .replace('#include <aomap_fragment>',`
       if(vBearing.w>.12) {

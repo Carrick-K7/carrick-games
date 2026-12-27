@@ -1,5 +1,7 @@
 # Carrick Villa 交接
 
+- 1.39 [潮州工夫茶](assets-sources/GONGFU.md)在主宅一楼茶室，三款乌龙可选圆珠小壶、宽腹大壶或盖碗。核对[窄屏换壶、暂停和续斟](tests/villa-gongfu.local.ts)、[按体积分杯与换壶合盖](tests/villaGongfu.test.ts)、[两壶流口与内腔尺寸](tests/villaGongfuWare.test.ts)、[端杯与重力液面](tests/villaGongfuCarry.test.ts)。保留茶吧、原有十八罐和六大茶类，居民仍关闭。
+
 - 1.38 南区林带与路面的[验收路线](LIFE.md)从主宅南路通往两条赛道和球场。[五种树和沥青](src/villaSouthFinish.ts)复用林地图集与石粒贴图。保留[球场树位](src/villaGolfCourse.ts)和[湿路着色](src/villaWeather.ts)，改动后核对[11,454 株树和 56 段路面](tests/villaSouthFinish.test.ts)，再复测[双赛道计时](tests/villa-circuits.local.ts)及[全场 18 洞](tests/villa-golf.local.ts)。
 
 - 1.37 驾驶席的[验收路线](LIFE.md)覆盖五辆汽车。[握圈和五联表](assets-sources/COCKPIT-FINISHES.md)复用车漆数据纹理和原仪表合批。改材质时检查[皮革与清漆通道](tests/villaCockpitFinishes.test.ts)，改表圈时复算离线剖面，保留[驾驶位](src/villaRoadSight.ts)、转向轴和指针动画。用[收藏车库](tests/villa-garage.local.ts)复测五车开合、内饰选择、行驶互锁与读档。
