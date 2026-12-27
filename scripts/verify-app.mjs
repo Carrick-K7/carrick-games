@@ -3,7 +3,8 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { auditApp } from './application-build.mjs';
-import { ids, target } from './targets.mjs';
+import { archiveForRun } from './release-archive.mjs';
+import { ids, output, target } from './targets.mjs';
 import { strict as assert } from 'node:assert';
 
 async function verifyMedia(names) {
@@ -29,15 +30,24 @@ if (process.argv[2] === '--local-media') {
 
 const app = target(process.argv[2]);
 const receiptFile = `.ci/${app.id}.receipt.json`;
-// Never leave a stale receipt behind when local verification fails.
+const archiveFile = `.ci/${app.id}.tar`;
+// A failed or verification-only job must not expose an old package.
 rmSync(receiptFile, { force: true });
+rmSync(archiveFile, { force: true });
 const bytes = readFileSync('.ci/apps.json');
 const plan = JSON.parse(bytes);
 assert.equal(plan.schema, 3);
 assert.equal(plan.targets.filter((t) => t.id === app.id).length, 1, 'Missing or duplicate target');
 if (process.env.GITHUB_ACTIONS) {
   const { forRun } = await import('./ci-apps.mjs');
-  assert.deepEqual(plan, forRun(process.env, plan.snapshot));
+  const expected = forRun(process.env, plan.snapshot);
+  if (plan.main) {
+    const { intent, ...core } = plan;
+    assert.deepEqual(core, expected);
+    assert.ok(intent, 'Missing release intent');
+    const { validateIntent } = await import('./release-intent.mjs');
+    await validateIntent(plan);
+  } else assert.deepEqual(plan, expected);
   assert.equal(process.env.CG_FULL_RENDER, '1');
 }
 const selected = plan.targets.find((t) => t.id === app.id);
@@ -61,8 +71,10 @@ if (plan.media) {
 }
 checkCheckout();
 const identity = await auditApp(app, plan.revision);
+const archive = await archiveForRun(process.env, plan, identity, output, archiveFile);
 const receipt = {
   ...identity,
+  ...archive,
   protocol: 3,
   generation: selected.generation,
   baseline: selected.baseline,

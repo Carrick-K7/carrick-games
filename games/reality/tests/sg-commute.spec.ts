@@ -32,6 +32,11 @@ test('parked Jazz survives boarding a visible 179, reloading and alighting at th
   await page.reload();
   await expect(page.locator('#loader')).toBeHidden({ timeout: 65000 });
   await expect(page.locator('#task')).toContainText('179');
+  await expect(page.locator('#task')).toContainText('继续搭乘');
+  const held = await snapshot(page);
+  expect(held.b).toMatchObject({ live: true, paused: true, auto: true, stopId: '27251' });
+  expect(held.car).toMatchObject({ open: true, v: 0, runKey: passenger.car.runKey });
+  expect(held.b.parkedCar.parked).toBe('NTU-02');
   await page.locator('#drive').click();
   await expect(page.locator('#parkHint')).toContainText('NTU-02');
   const returned = await snapshot(page);

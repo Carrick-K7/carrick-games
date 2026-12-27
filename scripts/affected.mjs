@@ -102,8 +102,18 @@ function verificationPath(path) {
   return testPath(path)
     || path === 'scripts/ci-apps.mjs'
     || path === 'scripts/ship.mjs'
+    || path === 'scripts/release-intent.mjs'
+    || path === 'scripts/release-archive.mjs'
     || ['scripts/check.mjs', 'scripts/plan.mjs', 'scripts/activation.mjs', 'scripts/verify-app.mjs', 'scripts/application-check.mjs', 'scripts/ci.mjs', 'scripts/ci-browser.mjs', 'scripts/affected.mjs', 'scripts/release-store.mjs'].includes(path)
     || path.startsWith('.github/');
+}
+
+// A completed platform rollout can be newer than the last *runtime*
+// release of the portal. Only ignore these files in that historical diff.
+export function releaseTooling(path) {
+  return (path.startsWith('scripts/') && verificationPath(path)) ||
+    path.startsWith('.github/') || /^tests\/apps\/[^/]+\.test\.mjs$/.test(path) ||
+    path === 'AGENTS.md' || path.startsWith('docs/independent-apps/');
 }
 
 // The plan job runs `node --test tests/release/*.test.mjs` before selection. A PR
