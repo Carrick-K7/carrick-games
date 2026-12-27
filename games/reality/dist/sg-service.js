@@ -1,64 +1,61 @@
+import {garageStep,garageTick} from './sg-garages.js'
+import {servedDoor} from './sg-doors.js'
+import {supportCoach} from './sg-coach-grade.js'
+import {depot,lastPublic} from './sg-depots.js'
 import {docked} from './sg-terminals.js'
 import {cargoZone,cargoService,visitorsEnd,visitorsLimit} from './sg-airline.js'
 import {eastHall,eastU,eastV,westHall,uv,gateX,inConcourse,closeToBL} from './sg-boon.js'
-import {hubZone,db,nearby,nearRoad,track,onTrack,point,distTo,dry,inBlock,busHeight,roadPitch,drivingDeck,lowRoof} from './sg-net.js'
+import {hubDepth,hubZone,db,nearby,nearRoad,onTrack,point,distTo,dry,inBlock,busHeight,roadPitch,drivingDeck,lowRoof} from './sg-net.js'
 import {clamp,C,S} from './geo.js'
 import {personalCar} from './sg-cars.js'
+import {coachLaunch,coachWheelbase,recovery} from './sg-coaches.js'
+import {recordArc} from './sg-running.js'
 import {incline} from './sg-relief.js'
-const id=(x,z)=>Math.round(x*10)+Math.round(z*10)*1e6
-// Discover a reachable fare on the directed road graph around the current cab.
-// Keeping the graph local gives short rides without allocating the island twice.
-export function serviceRoad(c,rand=Math.random){
- const p=nearRoad(c.x,c.z,1,true)||nearRoad(c.x,c.z)
- if(!p||p.d>21)return null
- const g=new Map(),used=new Set()
- function edge(i,j,l,w,a,b){
-  if(!g.has(i))g.set(i,[])
-  g.get(i).push([j,l,w,a,b])
- }
- nearby(c.x,c.z,o=>{
-  for(let [ix] of o.r){
-   if(used.has(ix))continue
-   used.add(ix)
-   const w=db.roads[ix],a=w[5]
-   if(w[0]>5||w[3]&16)continue
-   for(let j=2;j<a.length;j+=2){
-    const i=id(a[j-2],a[j-1]),k=id(a[j],a[j+1])
-    const len=Math.hypot(a[j]-a[j-2],a[j+1]-a[j-1])
-    if(i===k)continue
-    edge(i,k,len,w,j-2,j)
-    if(!(w[3]&1))edge(k,i,len,w,j,j-2)
+import {taxiLanding} from './sg-landing.js'
+import {roadRoute} from './sg-directions.js'
+import {routeOptions,wayOpen,openLanes,offset} from './sg-rights.js'
+// A fare starts and ends beside the left kerb, never at a junction node.
+// Confirm the door sweep first. Search on the directed graph with the
+// same clock and turn rules used by the other simulated road traffic.
+export function serviceRoad(c,rand=Math.random,now){
+ if(!taxiLanding(c)||cargoZone(c.x,c.z))return null
+ const o=routeOptions({mode:'taxi',now,local:false}),goals=[]
+ const src=drivingDeck(c.x,c.z,c.elev-.073,c.h)
+ if(!src)return null
+ const start={...c,road:src.s[0],lane:0}
+ const w=db.roads[start.road],m=S(c.h)*src.s[3]-C(c.h)*src.s[4]>0?1:-1
+ if(!wayOpen(w,m,o)||!(openLanes(w,m,o)&1))return null
+ nearby(c.x,c.z,t=>{
+  for(const [id,x,z,u,v,l,lo,hi]of t.r){
+   const w=db.roads[id]
+   if(l<10||!w[4]||w[0]<2||w[0]>5||w[3]&30||Math.abs(lo)+Math.abs(hi)>.03)continue
+   const X=x+u*l*.5,Z=z+v*l*.5,d=Math.hypot(X-c.x,Z-c.z)
+   if(d<220||d>1590)continue
+   for(const m of [1,-1]){
+    if(!wayOpen(w,m,o)||!(openLanes(w,m,o)&1))continue
+    const a=offset(w,0)*m
+    goals.push({x:X+v*a,z:Z-u*a,h:Math.atan2(m*u,-m*v),elev:.073,road:id,lane:0})
    }
   }
  },7)
- const a=p.w[5]
- let u=0,d=Infinity
- for(let j=0;j<a.length;j+=2){
-  const s=Math.hypot(a[j]-c.x,a[j+1]-c.z)
-  if(s<d){d=s;u=j}
+ // A single random seed, then sample different bearings; a deterministic
+ // random source in a replay must not repeatedly pick one distant street.
+ const seed=rand()
+ let attempts=0,cursor=0
+ while(goals.length&&attempts<32){
+  const j=Math.floor(((seed+.61803398875*cursor++)%1)*goals.length)
+  const end=goals[j]
+  goals[j]=goals.at(-1);goals.pop()
+  const landing=taxiLanding(end)
+  if(!landing)continue
+  attempts++
+  const r=roadRoute(start,end,{mode:'taxi',now:o.now,local:false,radius:2.3,maxMetres:2600})
+  if(!r||r.total<215||r.total>2650)continue
+  const {path,seg,total}=r
+  const drop=db.names[db.roads[end.road][4]]
+  return {path,seg,total,drop,landing,end,at:0,distance:0,cash:4.4,seconds:0,boarding:2.2}
  }
- const start=id(a[u],a[u+1]),queue=[start],via=new Map([[start,null]])
- const group=[]
- for(let i=0;i<queue.length&&queue.length<37000;i++){
-  const fr=queue[i],from=via.get(fr)
-  for(let [to,l,w,j,k]of g.get(fr)||[]){
-   if(via.has(to))continue
-   const x=w[5][k],z=w[5][k+1],distance=(from?.distance||0)+l
-   if(distance>2600)continue
-   const rec={fr,x,z,distance,road:db.names[w[4]],to}
-   via.set(to,rec);queue.push(to)
-   if(distance>240&&w[0]>1&&w[4]&&!(w[3]&14)&&l>14&&Math.hypot(c.x-x,c.z-z)>175)group.push(rec)
-  }
- }
- if(!group.length)return null
- const good=group.filter(o=>o.distance>740&&o.distance<1870)
- const list=good.length>3?good:group
- const drop=list[Math.floor(rand()*list.length)]
- const path=[]
- for(let node=drop;node;node=via.get(node.fr))path.push(node.z,node.x)
- path.push(a[u+1],a[u]);path.reverse()
- const seg=track(path)
- return {path,seg,total:seg.total,drop:drop.road,at:0,distance:0,cash:4.4,seconds:0,boarding:2.2}
+ return null
 }
 // Geometry only. Predicting several future poses must not perform a road
 // and speed-limit search for every point on every approaching service.
@@ -82,7 +79,7 @@ export function chassisPose(trip,at){
  p.z=p.z*.61+(u.z+v.z)*.195
  return p
 }
-export function busPose(trip,at){
+export function busPose(trip,at,model){
  const t=clamp(at,0,trip.total),p=chassisPose(trip,t)
  if(p.limit)return p
  if(eastHall(p)){p.elev=.073;p.limit=12;return p}
@@ -95,6 +92,10 @@ export function busPose(trip,at){
  else{
   const a=Math.max(0,t-3),b=Math.min(trip.total,t+3)
   p.pitch=Math.atan2(busHeight(trip,b)-busHeight(trip,a),b-a)
+  if(r?.w.deck||Math.abs(p.elev-.072)>.005){
+   const q=drivingDeck(p.x,p.z,p.elev-.072,p.h)
+   if(q)supportCoach(p,p.x,p.z,p.h,q,model,true)
+  }
  }
  return p
 }
@@ -102,6 +103,12 @@ import {atBay} from './sg-kerbs.js'
 export function aligned(c,s){
  if(s.stand)return docked(c,s.stand)
  if(s.platform)return atBay(c,s)
+ // The public pin covers multiple Woodlands bays and another road above.
+ if(s.id==='46008'||s.id==='46009'){
+  const {x,z,h}=s.bay,dx=c.x-x,dz=c.z-z
+  return Math.abs(c.elev-hubDepth)<.46&&Math.cos(c.h-h)>.976&&
+   Math.abs(dx*C(h)+dz*S(h))<.79&&Math.abs(dx*S(h)-dz*C(h))<1.4
+ }
  if(s.id==='22009'&&s.berth){
   const [u,v]=uv(c.x,c.z)
   if(s.east)return Math.cos(c.h-s.bay.h)>.984&&Math.abs(u-eastU)<.49&&Math.abs(v-eastV(s.gate))<.49
@@ -147,7 +154,10 @@ export function busTick(c,b,dt,signal,trafficLimit=Infinity,visitor=false){
  if(!b.auto){
   const q=onTrack(seg,c,Math.max(0,b.at-170),Math.min(total,b.at+900))
   if(q&&q.dist<60)b.at=q.d
-  if(Math.abs(c.v)<.13&&c.door>.62&&aligned(c,next)&&Math.abs(b.at-next.d)<65&&b.served!==b.index){
+  if(depot(next.id)&&b.index===list.length-1&&Math.abs(c.v)<.13&&c.door<.07&&Math.abs(b.at-next.d)<8&&distTo(c,next.bay)<8){
+   b.finished=true;b.served=b.index;signal('空车回场完成');return
+  }
+  if(Math.abs(c.v)<.13&&servedDoor(c,next)&&!depot(next.id)&&aligned(c,next)&&Math.abs(b.at-next.d)<65&&b.served!==b.index){
    b.served=b.index;signal(next.name)
   }
   if(b.served===b.index&&c.door<.07){
@@ -156,17 +166,24 @@ export function busTick(c,b,dt,signal,trafficLimit=Infinity,visitor=false){
   }
   return
  }
- if(b.paused){c.v=0;return}
+ if(b.paused){c.v=0;c.throttle=0;c.brake=true;return}
  if(b.plan)b.runTime=(b.runTime||0)+dt
  if(b.wait>0){
+  if(visitor&&lastPublic(next,list[b.index+1])){
+   c.v=0;c.open=true;c.brake=true;b.finished=true;b.wait=0
+   signal('本站为最后下客站，下一段为空车回场',5400);return
+  }
   if(visitor&&visitorsEnd(next,list[b.index+1])){
    c.v=0;c.open=true;c.brake=true;b.finished=true;b.wait=0
    signal(visitorsLimit,5400);return
   }
   b.wait=Math.max(0,b.wait-dt)
-  c.open=next.id!=='44989'&&(b.wait>.85||b.index===list.length-1);c.v=0;c.brake=true
+  c.open=!depot(next.id)&&(b.wait>.85||b.index===list.length-1);c.v=0;c.brake=true
   if(!b.wait){
-   if(b.index===list.length-1){b.finished=true;c.open=true;signal('已到终点站');return}
+   if(b.index===list.length-1){
+    b.finished=true;c.open=!depot(next.id)
+    signal(c.open?'已到终点站':'空车回场完成');return
+   }
    b.index++
   }
   return
@@ -177,8 +194,10 @@ export function busTick(c,b,dt,signal,trafficLimit=Infinity,visitor=false){
   const rem=b.reverseEnd-b.at,speed=Math.min(trafficLimit,1.82,Math.sqrt(2.75*rem),Math.abs(c.v)+1.09*dt)
   const step=rem<.012?rem:Math.min(rem,speed*dt)
   b.at+=step;c.travel-=step;c.brake=speed+.001<Math.abs(c.v)
-  const p=busPose(b,b.at),angle=Math.atan2(S(p.h-c.h),C(p.h-c.h))
-  c.steer+=clamp(Math.atan2(-angle*5.92,Math.max(step,.002))-c.steer,-1.24*dt,1.24*dt)
+  const p=busPose(b,b.at,c.model),angle=Math.atan2(S(p.h-c.h),C(p.h-c.h))
+  const base=coachWheelbase(c.model)
+  recordArc(c,-step,angle,base)
+  c.steer+=clamp(Math.atan2(-angle*base,Math.max(step,.002))-c.steer,-1.24*dt,1.24*dt)
   c.steer=clamp(c.steer,-.59,.59)
   c.v=-speed;c.throttle=c.brake?0:.24
   Object.assign(c,p)
@@ -195,7 +214,8 @@ export function busTick(c,b,dt,signal,trafficLimit=Infinity,visitor=false){
  const left=b.plan?b.plan[b.index]-b.runTime:0
  const pace=left>9?Math.max(3.1,rem/Math.max(1,left-8)):16.6
  const speed=c.limit>0?Math.min(16.65,c.limit/3.6):16.65
- const target=Math.min(trafficLimit,pace,speed,16.45-11.35*bend,Math.sqrt(Math.max(0,3.04*rem)))
+ const target=Math.min(trafficLimit,b.following??Infinity,pace,speed,16.45-11.35*bend,Math.sqrt(Math.max(0,3.04*rem)))
+ b.following=Infinity
  const old=c.v,g=uphill(c)
  const power=clamp(1.47-g,.58,2.24),retard=clamp(2.8+g,1.75,3.7)
  c.v=Math.min(trafficLimit,clamp(target,Math.max(0,c.v-dt*retard),Math.max(0,c.v)+dt*power))
@@ -203,13 +223,15 @@ export function busTick(c,b,dt,signal,trafficLimit=Infinity,visitor=false){
  c.throttle=c.brake?0:target>old?clamp(.8+g*.08,.58,1):clamp(g*.38,0,.58)
  const step=rem<=.035?Math.max(0,rem):Math.max(0,Math.min(c.v*dt,rem))
  b.at+=step;c.travel+=step
- const p=busPose(b,b.at),delta=Math.atan2(S(p.h-c.h),C(p.h-c.h))
- c.steer+=clamp(delta*5.9/Math.max(step,.2)-c.steer,-1.7*dt,1.7*dt)
+ const p=busPose(b,b.at,c.model),delta=Math.atan2(S(p.h-c.h),C(p.h-c.h))
+ const base=coachWheelbase(c.model)
+ recordArc(c,step,delta,base)
+ c.steer+=clamp(Math.atan2(delta*base,Math.max(step,.002))-c.steer,-1.7*dt,1.7*dt)
  c.steer=clamp(c.steer,-.6,.6)
  Object.assign(c,p)
  if(rem-step<1e-6){
-  c.v=0;b.wait=b.plan?Math.max(4.6,Math.min(54,b.plan[b.index]-b.runTime)):4.6;c.open=true;c.steer=0;c.brake=true
-  signal(next.name)
+  c.v=0;c.throttle=0;b.wait=b.plan?Math.max(4.6,Math.min(b.index===1&&depot(list[0].id)?240:54,b.plan[b.index]-b.runTime)):4.6;c.open=!depot(next.id);c.steer=0;c.brake=true
+  if(!depot(next.id))signal(next.name)
  }
 }
 export function distanceStep(c,v,rot,dt){
@@ -217,29 +239,34 @@ export function distanceStep(c,v,rot,dt){
  return [S(a)*v*dt,-C(a)*v*dt]
 }
 export function drive(c,dt,f,steer,braking){
+ if(c.garage)garageTick(c,dt)
  const bus=c.spec==='bus',spec=personalCar(c.spec),sport=spec?.id==='carrera'
- const wheel=spec?.wheel??(bus?5.92:2.7)
+ const wheel=spec?.wheel??(bus?coachWheelbase(c.model):2.7)
  const limit=(spec?.turn??(bus?.59:.54))/(1+(c.v/(bus?10.6:sport?14.8:13.4))**2)
  c.steer+=(steer*limit-c.steer)*(1-Math.exp(-dt*(bus?4.4:sport?9:6.8)))
- const rd=drivingDeck(c.x,c.z,c.elev-.073,c.h,null,c.v<0||!c.v&&f<0),on=!!rd
+ const rd=drivingDeck(c.x,c.z,c.elev-.073,c.h,null,c.v<0||!c.v&&f<0),on=!!rd||!!c.garage
  const brake=braking||f*c.v<-.2||c.door>.01
  c.brake=brake;c.throttle=brake?0:Math.abs(f)
  const g=uphill(c)
  let v=c.v
  if(brake||!f){
-  const drag=braking?9.3:brake?5.8:on?.39+Math.abs(v)*.013:2.1
+  const drag=braking?9.3:brake?5.8:on?.39+Math.abs(v)*.013+recovery(c):2.1
   // Braking at rest holds the car. Releasing the pedal allows a moving
   // vehicle to coast downhill, without reversing when crossing zero.
   v=Math.sign(v)*Math.max(0,Math.abs(v)-(drag+Math.sign(v)*g)*dt)
  }else{
-  const acc=spec?(f<0?2.7:spec.acceleration):bus?1.63:3.41
-  const thrust=f*acc*(1-Math.pow(Math.abs(v)/(spec?.max??(bus?22.2:48)),2))
+  const acc=spec?(f<0?2.7:spec.acceleration):bus?coachLaunch[c.model]??1.63:3.41
+  // The XW50's launch and highway roll-on have different slopes.
+  // Integrating dt/dv = (1 + a*r² + b*r⁴) / (3.41 * (1 - r²)), r=v/50,
+  // fits Toyota's 0–100 and 80–120 km/h times at the same peak speed.
+  const ratio=(v/(spec?.max??(bus?22.2:50)))**2
+  const thrust=f*acc*(1-ratio)/(spec||bus?1:1+.12547*ratio+6.412*ratio*ratio)
   const launch=Math.max(0,1-Math.abs(v)/4)*Math.max(0,Math.sign(f)*g-.85)
   v+=Math.sign(f)*(Math.abs(thrust)+Math.abs(f)*launch-Math.sign(f)*g)*dt
   if(v*f<0&&c.v*f>=0)v=0
  }
  if(!on&&Math.abs(v)>6.7)v-=Math.sign(v)*Math.min(Math.abs(v)-6.7,dt*7)
- v=clamp(v,-5.2,spec?.max??(bus?16.67:49))
+ v=c.garage?clamp(v,-2.35,3.28):clamp(v,-5.2,spec?.max??(bus?16.67:50))
  const rot=Math.tan(c.steer)/wheel*v*dt
  const [dx,dz]=distanceStep(c,v,rot,dt),x=c.x+dx,z=c.z+dz
  if(Math.abs(v)>.001){
@@ -247,25 +274,33 @@ export function drive(c,dt,f,steer,braking){
    c.v=0;c.throttle=0;c.brake=true
    return 'pass'
   }
-  const s=rd?.s
-  const rise=s?(s[7]-s[6])*(dx*s[3]+dz*s[4])/s[5]:0
-  const next=drivingDeck(x,z,c.elev-.073+rise,c.h+rot,s)
-  const road=!!next
-  const y=road?next.elev:0
-  if(bus){
-   const end=v>0?6.04:-6.04
-   // Check the leading edge, so that reversing away remains possible.
-   if(lowRoof(x+S(c.h+rot)*end,z-C(c.h+rot)*end,y,1.29)){
-    c.v=0;c.throttle=0;c.brake=true
-    return 'height'
+  const deck=garageStep(c,x,z,c.h+rot,spec?.W??(bus?1.28:.88),spec?.L??(bus?6.22:2.27))
+  if(deck){
+   if(deck.hit){c.v=0;c.throttle=0;c.brake=true;return deck.hit}
+   c.elev=deck.elev;c.pitch=deck.pitch
+  }else{
+   const s=rd?.s
+   const rise=s?(s[7]-s[6])*(dx*s[3]+dz*s[4])/s[5]:0
+   const next=drivingDeck(x,z,c.elev-.073+rise,c.h+rot,s)
+   const road=!!next
+   const y=road?next.elev:0
+   if(bus){
+    const end=v>0?6.04:-6.04
+    // Check the leading edge, so that reversing away remains possible.
+    if(lowRoof(x+S(c.h+rot)*end,z-C(c.h+rot)*end,y,1.29)){
+     c.v=0;c.throttle=0;c.brake=true
+     return 'height'
+    }
    }
+   const hall=closeToBL(x,z)&&inConcourse(...uv(x,z))
+   const hit=hall||!road&&(c.elev<-.29||!dry(x,z)||inBlock(x,z,y)||Math.abs(c.elev-y)>1.8)
+   if(hit||Math.abs(c.elev-y)>1.8){c.v=0;c.throttle=0;c.brake=true;return}
+   c.elev=.073+y
+   c.pitch=road?roadPitch(next.s,c.h):0
+   if(bus&&road)supportCoach(c,x,z,c.h+rot,next)
   }
-  const hall=closeToBL(x,z)&&inConcourse(...uv(x,z))
-  const hit=hall||!road&&(c.elev<-.29||!dry(x,z)||inBlock(x,z,y)||Math.abs(c.elev-y)>1.8)
-  if(hit||Math.abs(c.elev-y)>1.8){c.v=0;c.brake=true;return}
-  c.elev=.073+y
-  c.pitch=road?roadPitch(next.s,c.h):0
  }
+ recordArc(c,v*dt,rot,wheel)
  c.travel+=v*dt;c.v=v;c.h+=rot;c.x=x;c.z=z
 }
 

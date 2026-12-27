@@ -1,6 +1,63 @@
-# Carrick Reality 交接 · 2026 年 12 月 20 日
+# Carrick Reality 进度交接 · 2026 年 12 月 27 日（新加坡）
 
-## 当前停点
+## 2.9.1 建模试点
+
+独立工作树 `.worktrees/reality-detail`，分支 `codex/reality-detail`，端口 5367，加载本树的 `source .ci/reality.env`。基于 2.9.0 集成代码 `0ccd38b1`。使用下方的线上入口核实发布情况。仍为 76/188 通过，112 项待完成。保留 2.9.0 回放、分区和性能的原始版号。
+
+| 试点 | 采用结果及复查入口 |
+| --- | --- |
+| P2　教学楼 | `08e3e01d`。[南大 27111 对侧](qa/facade/README.md)两面共 29 个模拟开间，Material Maker 离线玻璃明暗，保持 18 个轮廓点、地面、屋顶及站台净空。下一处先核裕廊西 659 停车楼，尚未覆盖所有建筑类别。 |
+| P3　A22 | `90a109d8`。[前轮](qa/wheel-pilot/README.md)在站台距离可见。build123d 截面和孔位映射到网页网格，两前轮各 480 个三角形。每侧 119 个转向输入通过，原车门、后轮、驾驶位和 B9TL 对照不变。螺母细节为投影，不能代替实测尺寸。 |
+| P4　双面站牌 | `c11a7e4a`。[站杆修正](qa/sign-pilot/README.md)覆盖 38 处 76 面，杆顶收到外壳底面。CAD 外壳仅近看有明显差别，实体三角面由 30 增至 808，留在 QA。站台其余造型、护栏及排水仍待逐处核对。 |
+
+复查命令为 `node check-ntu-facade.mjs`、`node check-a22-wheel.mjs`、`node check-sg-signposts.mjs`，均纳入本款测试，不需本机安装制图或 CAD 软件。本机 `.ci/Reality-comparison.html` 包含 24 组对照，已验证 1366 和 390 像素视口。最终机位在 `.ci/final-views/`，覆盖 1280 × 720 的软件 WebGL 和 WASM、179 路驾驶位、南大站外与 A22 站台昼夜画面。未覆盖手机真机。原始试样与截图在各自独立树保留，网页包不加载这些试验文件。
+
+[2.9.1 桌面帧率](qa/materials/README.md)已复核。初稿的后视镜、南大和地下站场相对降幅未达标。采用 `57719cc9` 减少同一视角下重复的 WebGL 调用，保留镜面更新频率。运行 `node check-render-state.mjs` 和 `node qa/materials/profile-audit.mjs detail` 复核。两条渲染路径前后 10 张同机位 PNG 完全相同。RTX 5070、Chrome 159、1080p 五场景各三次，中位帧率 144.9 FPS，最慢 1% 三轮中值最低 65.6 FPS，最大下降 5.5%。
+
+2.9.0 最后三轮完整验证各通过 55 项浏览器测试，均在推送前遇到主线更新，V3 最终返回 `MAIN_ADVANCED`。2.9.1 含上述集成成果，只通过 V3 交付新候选。不要补发 2.9.0。保留独立树的原始记录。
+
+## 2.9.0 集成进度
+
+**里程碑**　[台账](dist/validation/milestones.json) 共 188 项，76 项通过，112 项未通过（6 已修待验、4 已复现、6 资料不足、96 待核）。保留本交接，待全部通过后按 Carrick 的要求处理。仅取消独立玩家盲测、外部关图试驾和私人同日实车计时要求，保留游戏内复跑和公开资料核验。
+
+- 工作树为 `.worktrees/reality-swarm`，分支 `codex/reality-swarm`。根目录加载 `source .ci/reality.env`，本树端口 5320。本节的 `.ci` 是 2.9.0 工作树的本机证据，不随发布包上传。
+- 本轮开始时线上为 2.8.0（`a523a93cb1773142295c7fe56d8bae521223609f`）。接手时查 [current.json](https://games.carrick7.com/reality/current.json)、[目标收据](https://games.carrick7.com/release-state/reality.json) 和 `npm run release:status -- reality` 确认实际版本。文档中的本地复测不作为上线证据。
+- 三个并行树 `reality-vehicles-merge`、`reality-hubs`、`reality-roads` 的车辆、站场和出口工作已分别集成至 `be3875d5`、`9fb623b3`、`0c196cd1` 并在此树继续修正。原工作树和未提交内容保留，接手时先对比差异，勿重复集成。
+
+## 已解除的阻塞
+
+| 范围 | 结果和复核入口 |
+| --- | --- |
+| M014　179 路 | 旧 24 站第 19 站附近 7,654 米夜间互等已解除。还处理了分叉路口、汇流刹车和环岛占位。两种站序各 12 圈，588 次停靠，108,835,672 对邻车检查均通过。[日期和命令](qa/ntu-biology.md) · [当前台账](qa/acceptance.json) |
+| M030　站场 | 129 次停靠中 106 次修正路径、21 次确认站台偏移、2 次空车，待查为零。[分项复核](qa/hubs-offsets.md) · [804 个方向和 369 班车](qa/service-days.md)。另修复淡滨尼地铁 D 口公共换乘区装饰窗侵入步道，58 次停靠、116 趟车和 6,745 个步行样点复测通过。 |
+| M181　走查 | 按最新选道和站场逻辑重跑六次。三款小车各 649,785 个行驶方向、8,118.385 公里，55 个规划区与 332 个分区已对账。[分区口径](qa/area-survey.md)。另核对汤申路引道高程改变的四个转向，禁转及可达关系相同。 |
+| M045–046　标牌 | 216 组出口、432 块牌面，已做几何和遮挡抽查，PIE 8A 等已调整。牌面中心分区与实际驾驶位可读性分别计算。逐牌实景核实仍为零。 |
+| M069　车辆 | [12 款车、63 条参考来源](qa/vehicles-sources.md)。32/36 个尺寸可对照，最大偏差 1.806%。A22、B9TL、双门 A95、K230UB 的车高和部分近照待核。 |
+
+增站前两版保留于 `milestones.html?snapshot=2.7.0` 与 `?snapshot=2.5.0`。当前 179 与 199 两线留存 1,060 张昼夜回放。运营日按公告从 12 月 27 日起区分，个别旧公开表仍未更新。离线短测覆盖两城五次进入、停车读档与 179 起步。90 分钟历史长测对应 2.7.0。M187 的 12 条在线与离线行程仍待逐条复验。
+
+## 路面试点与下一阶段
+
+P1 用 Material Maker 1.8 离线制作一张 256 × 512 沥青颜色贴图。[生产方法及对照](qa/materials/README.md)。原版和试样的 9 组同机位画面、216 帧行驶片段在 `.ci/p1-before`、`.ci/p1-samples`，并排短片 `.ci/p1-comparison.mp4`。驾驶位六个光照与后端组合见 `.ci/p1-cab-new`。M054、M067、M124 和 M184 独立判断，三处材质对照无法覆盖全部街区标线、照明与辨识度。
+
+1. [M124 桌面性能](qa/materials/README.md)通过。五个场景三轮中位均为 144.9 FPS，最慢 1% 三轮中值最低 69.5 FPS。原版有长帧，继续跟踪交通刷新、纹理更新和系统负载。2.9.0 的完整浏览器回归 55 项已通过，后续样件见本文顶部。
+2. P2 后续对应 M057、M059–061、M068。先复核南大 27111 站附近教学楼和裕廊西 659 停车楼的沿街面。现有关联 11,582 栋组屋、9,189 个入口和 11,450 个营业点，仍有 111 个位置缺安全步行落点。保留首层、原始建筑索引、动线、车道净空。
+3. P3 对应 M069。复用 A22 的方法前核实其他车的轮舱、转轴及倒角，再比对直行、转向、靠站、开门。P4 对应 M063 和 M066，复用站棚、护栏、排水沟时逐处核对路缘与坡度。两阶段都不增加网页依赖。
+
+## 新建模工具接入参考
+
+- **位置和单位**　[sg-net.js](dist/sg-net.js) 的 `xy` 使用米，X 向东，Z 向南，Y 向上。X = (经度 − 103.82) × 111290，Z = (1.35 − 纬度) × 110575。车辆零航向朝北，正向量为 (sin h, −cos h)，角度为弧度。原始二进制里的部分坐标和高度按分米存储，先检查加载函数。确认轴向、尺度、模型原点和地面高度后再导入。
+- **建筑**　从 [sg-world.js](dist/sg-world.js) 的分块绘制、[geo.js](dist/geo.js) 的几何接口和 [sg-streets.js](dist/sg-streets.js) 的街面开始。保护建筑分户见 [sg-frontage.js](dist/sg-frontage.js)，地址关联见 [sg-property.js](dist/sg-property.js)，步行落点见 [sg-arrival.js](dist/sg-arrival.js)。保留原轮廓、建筑索引、门点、门牌、地面净空与碰撞关系。先试 New Bridge Road 181 或 Ang Mo Kio Avenue 6 的 729 座。图像仅作视觉参考，颜色、店招外观和部分附属设施仍属模拟。
+- **车辆**　先读集成树的 [sg-fleet.js](dist/sg-fleet.js) 及 sg-coaches、sg-saloon、sg-doors、sg-running。小车见 [sg-cars.js](dist/sg-cars.js) 和 [sg-coachwork.js](dist/sg-coachwork.js)。保留随动轮盘、转向轴、门铰链、驾驶位眼点、镜头、雨刷、转向灯和碰撞包络。可先用 A22 比对打满方向时的前轮、开门后的站台间距与驾驶视野。
+- **验证资源**　[资料与许可](DATA.md)、[门牌及入口核对](qa/address-review.md)、[车型出处](qa/vehicles-sources.md)。按原始来源保留授权和署名。先用 `render-sg.mjs` 在同一机位比较昼夜和雨天，再测真实驾驶、步行、地库切层、开门和车身扫掠。验收时保留旧基准，新增运行依赖须单独确认。
+
+## 恢复开发与交付
+
+先核对机器、路径、`git status -sb`、`git worktree list`、origin、`git ls-remote --symref origin HEAD refs/heads/main`、`git fetch origin main` 与目标差异。保留他人的工作树。按[本款指南](AGENTS.md)复跑，产品台账用 `node verify-milestones.mjs --check` 查看一致性，`--all` 仍应报告未通过项。正式交付在根目录使用 `npm run ship -- reality`，由 V3 同步、重算锁、完整验证、推送并跟踪。若已推送，仅查询状态。避免重发线上版本。
+
+---
+
+## 2.8.0 历史检查点
 
 2.8.0 修改两城手动驾驶输入、挡位和报站，新加坡补齐环顾与公交转向灯。操作见 [驾驶与公交](DATA.md)。历史回放和长测仍为 2.7.0。
 
@@ -16,7 +73,7 @@
 
 所有者已移除独立玩家盲测、外部关地图试驾记录和同日型同时段实车计时的要求。保留游戏内复跑、导航与计时检查。没有外部记录的项目不填实测值。
 
-## 在原工作树继续
+## 原工作树存档
 
 1. 常驻工作树为仓库根下的 `.worktrees/reality`，分支 `codex/reality` 已锁定。每次开发先按 [局部约定](AGENTS.md) 核对机器、路径、状态、工作树、origin 和远端默认分支。运行 `git ls-remote --symref origin HEAD refs/heads/main`，跟踪分支落后就先 fetch。最后一次只读核对的 main 为 `3a9740b49c60a31ef6f91af4c09d72c62d6c9c43`。
 2. 2.7.0 源自本地 2.6.0（`5f507d603459a8ea194d573dacc205c6ab51d9eb`），合入 2.5.1 的门户改动（`f1f70479ae455b5f2a3186517187db0133224c6e`）。独立交付分支为 `codex/reality-ship-270`。保留常驻工作树的本地 AGENTS.md 修改及下列大巴窑草稿。

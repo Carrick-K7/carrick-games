@@ -1,0 +1,162 @@
+{
+ "label": "Nanyang Drive - reflected skylight and shade",
+ "name": "SG_ntu_glass",
+ "type": "graph",
+ "node_position": {
+  "x": 0,
+  "y": 0
+ },
+ "parameters": {},
+ "nodes": [
+  {
+   "name": "clouds",
+   "type": "perlin",
+   "node_position": {
+    "x": -460,
+    "y": -160
+   },
+   "parameters": {
+    "scale_x": 4,
+    "scale_y": 3,
+    "iterations": 5,
+    "persistence": 0.53
+   },
+   "seed_int": 1971,
+   "seed_locked": true
+  },
+  {
+   "name": "trees",
+   "type": "perlin",
+   "node_position": {
+    "x": -460,
+    "y": 40
+   },
+   "parameters": {
+    "scale_x": 14,
+    "scale_y": 8,
+    "iterations": 4,
+    "persistence": 0.56
+   },
+   "seed_int": 8389,
+   "seed_locked": true
+  },
+  {
+   "name": "crown",
+   "type": "perlin",
+   "node_position": {
+    "x": -460,
+    "y": 240
+   },
+   "parameters": {
+    "scale_x": 38,
+    "scale_y": 27,
+    "iterations": 4,
+    "persistence": 0.63
+   },
+   "seed_int": 8332,
+   "seed_locked": true
+  },
+  {
+   "name": "reflection",
+   "type": "shader",
+   "node_position": {
+    "x": -30,
+    "y": 30
+   },
+   "parameters": {},
+   "seed_int": 170,
+   "seed_locked": true,
+   "shader_model": {
+    "name": "Sky and canopy",
+    "global": "",
+    "instance": "",
+    "inputs": [
+     {
+      "name": "clouds",
+      "type": "f",
+      "label": "clouds",
+      "default": "0.5"
+     },
+     {
+      "name": "trees",
+      "type": "f",
+      "label": "trees",
+      "default": "0.5"
+     },
+     {
+      "name": "crown",
+      "type": "f",
+      "label": "crown",
+      "default": "0.5"
+     }
+    ],
+    "parameters": [],
+    "outputs": [
+     {
+      "type": "rgb",
+      "rgb": "$(name_uv)_rgb"
+     }
+    ],
+    "code": [
+     "float $(name_uv)_sky = $clouds($uv);",
+     "float $(name_uv)_mass = $trees($uv);",
+     "float $(name_uv)_leaf = $crown($uv);",
+     "float $(name_uv)_line = 0.69 + 0.44*($(name_uv)_mass-0.5) + 0.23*($(name_uv)_leaf-0.5) + 0.064*sin(15.7*$uv.x);",
+     "float $(name_uv)_haze = smoothstep(0.29,0.75,$(name_uv)_sky);",
+     "float $(name_uv)_glass = 0.65 + 0.3*$(name_uv)_haze - 0.38*$uv.y;",
+     "float $(name_uv)_shade = mix(0.045,0.4,$(name_uv)_leaf) + 0.1*($(name_uv)_mass-0.5);",
+     "float $(name_uv)_d = mix($(name_uv)_glass,$(name_uv)_shade,smoothstep($(name_uv)_line-0.024,$(name_uv)_line+0.015,$uv.y));",
+     "vec3 $(name_uv)_rgb = vec3(clamp($(name_uv)_d,0.0,1.0));"
+    ]
+   }
+  },
+  {
+   "name": "Material",
+   "type": "material",
+   "node_position": {
+    "x": 365,
+    "y": 30
+   },
+   "parameters": {
+    "albedo_color": {
+     "a": 1,
+     "r": 1,
+     "g": 1,
+     "b": 1,
+     "type": "Color"
+    },
+    "size": 9,
+    "roughness": 1,
+    "metallic": 0
+   },
+   "seed_int": 20,
+   "seed_locked": true
+  }
+ ],
+ "connections": [
+  {
+   "from": "clouds",
+   "from_port": 0,
+   "to": "reflection",
+   "to_port": 0
+  },
+  {
+   "from": "trees",
+   "from_port": 0,
+   "to": "reflection",
+   "to_port": 1
+  },
+  {
+   "from": "crown",
+   "from_port": 0,
+   "to": "reflection",
+   "to_port": 2
+  },
+  {
+   "from": "reflection",
+   "from_port": 0,
+   "to": "Material",
+   "to_port": 0
+  }
+ ]
+}

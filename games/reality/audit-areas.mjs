@@ -8,6 +8,9 @@ import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
 import {areaIndex} from './dist/sg-areas.js'
 import {indexData,tiles} from './dist/sg-net.js'
+import {components} from './qa/roads-components.mjs'
+import {routeOptions} from './dist/sg-rights.js'
+import {access,when,proof} from './qa/pavement-survey.mjs'
 import {clipAreas} from './qa/area-clip.mjs'
 
 const dir=process.argv[2]
@@ -18,12 +21,12 @@ const files={},load=f=>{
  return JSON.parse(gunzipSync(bytes))
 }
 const raw=k=>load('sg/'+k+'.bin')
-for(const file of ['sg-deck-data.js','sg-tunnel-data.js','sg-exits.js','sg-nodes.js','sg-net.js']){
+for(const file of [...proof,'sg-directions.js','sg-dispatch.js']){
  files[file]=createHash('sha256').update(readFileSync('dist/'+file)).digest('hex')
 }
 globalThis.document={getElementById(){},createElement:()=>createCanvas(1,1)}
 const {prepareExits,exitTile}=await import('./dist/sg-exits.js')
-const {edgeIndex}=await import('./dist/sg-road.js')
+files['sg-exit-data.js']=createHash('sha256').update(readFileSync('dist/sg-exit-data.js')).digest('hex')
 const {model}=await import('./dist/geo.js')
 const {setCollector}=await import('./dist/render.js')
 const {masks}=await import('./dist/sg-world.js')
@@ -41,7 +44,8 @@ const rows=new Map()
 for(const d of [...districts.areas,{code:'outside',name:'OUTSIDE',area:'OUTSIDE'}]){
  const group=goals.get(d.area)
  if(d.code!=='outside')assert(group?.names.includes(d.name),d.area+' '+d.name)
- rows.set(d.code,{id:group?.id??null,code:d.code,name:d.name,area:d.area,metres:0,checked:0,clear:0,
+ rows.set(d.code,{id:group?.id??null,code:d.code,name:d.name,area:d.area,metres:0,checked:0,clear:0,open:0,through:0,destination:0,driven:0,unblocked:0,
+  circuit:0,roundTrip:0,entryOnly:0,exitOnly:0,unlinked:0,noLane:0,
   entries:0,unknown:0,walk:0,motor:0,ends:0,signs:0,installed:0,verified:0,buildings:0,
   initialEstimated:0,mixed:0,partial:0,underground:0,...Object.fromEntries(kinds.map(k=>[k,0]))})
 }
@@ -54,10 +58,28 @@ for(const [,x,z,,access] of register.entries){
 for(const [,x,z] of register.ends)rowAt(x,z).ends++
 // Compare independent lengths, before splitting into the smaller game
 // mesh sections used for the driving trials.
+const roadState=components(routeOptions({mode:'car',now:when,local:true}))
+const {graph,open,enter,leave,main}=roadState
+function segmentStatus(i){
+ if(!(open[i]||open[i+1]))return 'noLane'
+ if(main[i]||main[i+1])return 'circuit'
+ const to=enter[i]||enter[i+1],from=leave[i]||leave[i+1]
+ return to&&from?'roundTrip':to?'entryOnly':from?'exitOnly':'unlinked'
+}
 for(const [i,w] of db.roads.entries()){
- if(register.roadIds[i]!=='motor')continue
+ const original=register.roadIds[i]==='motor'
+ const {sides,publicWay}=access(w)
+ if(!original&&!sides.length)continue
  const a=w[5]
- for(let j=2;j<a.length;j+=2)split(a[j-2],a[j-1],a[j],a[j+1],(d,len)=>{rows.get(d?.code||'outside').metres+=len})
+ for(let j=2;j<a.length;j+=2)split(a[j-2],a[j-1],a[j],a[j+1],(d,len)=>{
+  const r=rows.get(d?.code||'outside')
+  if(original)r.metres+=len
+  if(!sides.length)return
+  r.open+=len
+  r[segmentStatus(graph.base[i]+j-2)]+=len
+  if(publicWay)r.through+=len
+  else r.destination+=len
+ })
 }
 // The centroid of the largest triangle stays inside concave footprints
 // and clear of courtyards. Assign one outline to just one district.
@@ -88,29 +110,50 @@ for(const [i,b] of db.blocks.entries()){
  if(b.source===3)r.partial++
  r.estimated++
 }
+// Count a directed exit once, at the rendered advance face. Its marker
+// may be in another tile or subzone. Neither the road centreline nor the
+// location of the fork necessarily falls in the sign's subzone.
+const signs=prepareExits(),faces=new Map()
 setCollector(b=>b.clear())
-const signs=prepareExits()
-for(const tile of tiles.values())if(tile.exitSigns?.length){
- tile.labels=[];model(()=>exitTile(tile,edgeIndex(tile)))
-}
+try{
+ for(const tile of tiles.values()){
+  const boards=tile.exitSigns,markers=tile.exitMarkers
+  if(!boards.length&&!markers.length)continue
+  tile.labels=[];model(()=>exitTile(tile))
+  assert.equal(tile.labels.length,boards.length+markers.length)
+  for(const [i,site]of [...boards,...markers].entries()){
+   assert(!faces.has(site))
+   faces.set(site,tile.labels[i])
+  }
+ }
+}finally{setCollector(null)}
+assert.equal(faces.size,2*signs.length)
 for(const s of signs){
- const r=rowAt(s.x,s.z)
- r.signs++;if(s.installed)r.installed++
+ const board=faces.get(s),marker=faces.get(s.marker)
+ assert(board?.advance&&board.ref===s.ref&&board.express===s.code)
+ assert(marker?.exit&&marker.name==='EXIT  '+s.ref)
+ const r=rowAt(board.x,board.z)
+ r.signs++
+ if(s.installed&&s.marker.installed)r.installed++
  // An inferred sign is never evidence for the real sign's legend or location.
 }
-const trials=['e200','carrera','jazz'].map(model=>{
- const data=JSON.parse(readFileSync(join(dir,'pavement-'+model+'.json'),'utf8'))
+const measurements=original=>['e200','carrera','jazz'].map(model=>{
+ const data=JSON.parse(readFileSync(join(dir,(original?'base-':'pavement-')+model+'.json'),'utf8'))
+ assert.equal(data.summary.original,original)
+ assert.equal(data.summary.when,when)
+ for(const f of proof)assert.equal(data.files[f],files[f],f+' changed during driving trials')
  assert.equal(data.summary.model,model);assert.deepEqual(data.issues,[])
  return data
 })
-for(const r of rows.values()){
- const tests=trials.map(v=>v.areas[r.code])
+const trials=measurements(true),openTrials=measurements(false)
+for(const r of rows.values())for(const [batch,field,checked,clear]of [[trials,'metres','checked','clear'],[openTrials,'open','driven','unblocked']]){
+ const tests=batch.map(v=>v.areas[r.code])
  for(const t of tests){
-  assert(Math.abs(r.metres-t.length)<.001,[r.name,r.metres,t.length].join(' '))
+  assert(Math.abs(r[field]-t.length)<.001,[r.name,field,r[field],t.length].join(' '))
   assert(t.checked<=t.length&&t.clear<=t.checked)
  }
- r.checked=Math.min(...tests.map(t=>t.checked))
- r.clear=Math.min(...tests.map(t=>t.clear))
+ r[checked]=Math.min(...tests.map(t=>t.checked))
+ r[clear]=Math.min(...tests.map(t=>t.clear))
 }
 const counts=Object.keys(rows.get('outside')).slice(4)
 function sum(areas){
@@ -125,11 +168,13 @@ const areas=[...goals].map(([area,{id,names}])=>{
  return {id,area,zones:parts.length,...sum(parts)}
 })
 const total=sum([...zones,outside])
-const result={version:JSON.parse(readFileSync('package.json')).version,files,probes:trials.map(d=>d.summary),
+const directions=Object.fromEntries(Object.entries({open,main,enter,leave}).map(([k,a])=>[k,a.reduce((x,y)=>x+y,0)]))
+console.log('original source directions',directions)
+const result={directions,version:JSON.parse(readFileSync('package.json')).version,files,probes:trials.map(d=>d.summary),openProbes:openTrials.map(d=>d.summary),
  total,areas,zones,outside}
 console.log(total,'outside',outside)
-console.log('no open road',zones.filter(r=>!r.metres).map(r=>r.name))
+console.log('no open road',zones.filter(r=>!r.open).map(r=>r.name))
 assert.equal(total.entries,31539);assert.equal(total.ends,2522)
 assert.equal(total.buildings+total.underground,124293);assert.equal(total.initialEstimated,86194)
-assert.equal(total.signs,184);assert.equal(total.installed,178)
+assert.equal(total.signs,216);assert.equal(total.installed,total.signs);assert.equal(total.verified,0)
 writeFileSync(join(dir,'areas.json'),JSON.stringify(result,(k,v)=>typeof v==='number'?+v.toFixed(4):v,1)+'\n')

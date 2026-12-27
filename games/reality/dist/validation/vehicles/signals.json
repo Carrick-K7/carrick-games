@@ -1,0 +1,1355 @@
+{
+ "signals": 5158,
+ "groups": 1729,
+ "group": {
+  "x": 5434.125,
+  "z": -4224.250000000001,
+  "axis": 0.20831849295901878,
+  "offset": 2
+ },
+ "arms": [
+  {
+   "id": 18457,
+   "x": 5445.1,
+   "z": -4242.6,
+   "name": "Sengkang West Road",
+   "h": -3.052344909892575,
+   "release": [
+    {
+     "epoch": 0,
+     "id": 81,
+     "at": 85.9,
+     "gap": 0,
+     "band": true,
+     "started": 90.1
+    },
+    {
+     "epoch": 0,
+     "id": 107,
+     "at": 128.9,
+     "gap": 0,
+     "band": false,
+     "started": 136.1
+    },
+    {
+     "epoch": 0,
+     "id": 121,
+     "at": 167.6,
+     "gap": 0,
+     "band": true,
+     "started": 182.1
+    },
+    {
+     "epoch": 0,
+     "id": 123,
+     "at": 169.95,
+     "gap": 0,
+     "band": false,
+     "started": 182.1
+    },
+    {
+     "epoch": 0,
+     "id": 126,
+     "at": 175.7,
+     "gap": 9.248,
+     "band": false,
+     "started": 182.6
+    },
+    {
+     "epoch": 0,
+     "id": 132,
+     "at": 206.8,
+     "gap": 0,
+     "band": false,
+     "started": 228.1
+    },
+    {
+     "epoch": 0,
+     "id": 138,
+     "at": 221.9,
+     "gap": 9.252,
+     "band": false,
+     "started": 228.6
+    },
+    {
+     "epoch": 0,
+     "id": 151,
+     "at": 266.55,
+     "gap": 0,
+     "band": false,
+     "started": 274.1
+    },
+    {
+     "epoch": 0,
+     "id": 160,
+     "at": 312.2,
+     "gap": 0,
+     "band": true,
+     "started": 320.1
+    },
+    {
+     "epoch": 0,
+     "id": 167,
+     "at": 346.05,
+     "gap": 0,
+     "band": false,
+     "started": 366.1
+    },
+    {
+     "epoch": 0,
+     "id": 186,
+     "at": 457.05,
+     "gap": 0,
+     "band": false,
+     "started": 458.1
+    },
+    {
+     "epoch": 20,
+     "id": 17,
+     "at": 23.45,
+     "gap": 0,
+     "band": true,
+     "started": 44.1
+    },
+    {
+     "epoch": 20,
+     "id": 42,
+     "at": 69,
+     "gap": 0,
+     "band": true,
+     "started": 90.1
+    },
+    {
+     "epoch": 20,
+     "id": 64,
+     "at": 85.75,
+     "gap": 9.246,
+     "band": true,
+     "started": 90.6
+    },
+    {
+     "epoch": 20,
+     "id": 68,
+     "at": 86.55,
+     "gap": 18.499,
+     "band": true,
+     "started": 91.1
+    },
+    {
+     "epoch": 20,
+     "id": 98,
+     "at": 127.55,
+     "gap": 0,
+     "band": true,
+     "started": 136.1
+    },
+    {
+     "epoch": 20,
+     "id": 102,
+     "at": 129.25,
+     "gap": 0,
+     "band": false,
+     "started": 136.1
+    },
+    {
+     "epoch": 20,
+     "id": 132,
+     "at": 178.75,
+     "gap": 0,
+     "band": true,
+     "started": 182.1
+    },
+    {
+     "epoch": 20,
+     "id": 157,
+     "at": 221.05,
+     "gap": 0,
+     "band": true,
+     "started": 228.1
+    },
+    {
+     "epoch": 20,
+     "id": 181,
+     "at": 264.9,
+     "gap": 0,
+     "band": false,
+     "started": 274.1
+    },
+    {
+     "epoch": 20,
+     "id": 193,
+     "at": 295.45,
+     "gap": 0,
+     "band": true,
+     "started": 320.1
+    },
+    {
+     "epoch": 20,
+     "id": 229,
+     "at": 359.25,
+     "gap": 0,
+     "band": false,
+     "started": 366.1
+    },
+    {
+     "epoch": 20,
+     "id": 250,
+     "at": 410.95,
+     "gap": 0,
+     "band": true,
+     "started": 412.1
+    },
+    {
+     "epoch": 31,
+     "id": 24,
+     "at": 40.55,
+     "gap": 0,
+     "band": true,
+     "started": 44.1
+    },
+    {
+     "epoch": 31,
+     "id": 42,
+     "at": 85.2,
+     "gap": 0,
+     "band": false,
+     "started": 90.1
+    },
+    {
+     "epoch": 31,
+     "id": 76,
+     "at": 120.5,
+     "gap": 0,
+     "band": true,
+     "started": 136.1
+    },
+    {
+     "epoch": 31,
+     "id": 72,
+     "at": 123.05,
+     "gap": 9.245,
+     "band": true,
+     "started": 136.65
+    },
+    {
+     "epoch": 31,
+     "id": 86,
+     "at": 126.45,
+     "gap": 18.493,
+     "band": true,
+     "started": 137.15
+    },
+    {
+     "epoch": 31,
+     "id": 93,
+     "at": 127,
+     "gap": 26.477,
+     "band": true,
+     "started": 137.65
+    },
+    {
+     "epoch": 31,
+     "id": 91,
+     "at": 132.2,
+     "gap": 35.73,
+     "band": true,
+     "started": 138.2
+    },
+    {
+     "epoch": 31,
+     "id": 117,
+     "at": 167.65,
+     "gap": 0,
+     "band": true,
+     "started": 182.1
+    },
+    {
+     "epoch": 31,
+     "id": 119,
+     "at": 173.5,
+     "gap": 9.257,
+     "band": true,
+     "started": 182.6
+    },
+    {
+     "epoch": 31,
+     "id": 130,
+     "at": 174.2,
+     "gap": 18.499,
+     "band": true,
+     "started": 183.1
+    },
+    {
+     "epoch": 31,
+     "id": 124,
+     "at": 179,
+     "gap": 27.745,
+     "band": true,
+     "started": 183.65
+    },
+    {
+     "epoch": 31,
+     "id": 134,
+     "at": 179.95,
+     "gap": 36.989,
+     "band": true,
+     "started": 184.15
+    },
+    {
+     "epoch": 31,
+     "id": 145,
+     "at": 203.65,
+     "gap": 0,
+     "band": false,
+     "started": 228.1
+    },
+    {
+     "epoch": 31,
+     "id": 149,
+     "at": 210.3,
+     "gap": 0,
+     "band": true,
+     "started": 228.1
+    },
+    {
+     "epoch": 31,
+     "id": 151,
+     "at": 210.05,
+     "gap": 9.245,
+     "band": false,
+     "started": 228.6
+    },
+    {
+     "epoch": 31,
+     "id": 156,
+     "at": 212.95,
+     "gap": 9.243,
+     "band": true,
+     "started": 228.6
+    },
+    {
+     "epoch": 31,
+     "id": 157,
+     "at": 213.7,
+     "gap": 18.489,
+     "band": false,
+     "started": 229.1
+    },
+    {
+     "epoch": 31,
+     "id": 162,
+     "at": 220.2,
+     "gap": 18.49,
+     "band": true,
+     "started": 229.1
+    },
+    {
+     "epoch": 31,
+     "id": 167,
+     "at": 222.55,
+     "gap": 27.737,
+     "band": false,
+     "started": 229.6
+    },
+    {
+     "epoch": 31,
+     "id": 165,
+     "at": 223.45,
+     "gap": 36.983,
+     "band": false,
+     "started": 230.15
+    },
+    {
+     "epoch": 31,
+     "id": 187,
+     "at": 256.6,
+     "gap": 0,
+     "band": true,
+     "started": 274.1
+    },
+    {
+     "epoch": 31,
+     "id": 188,
+     "at": 260.95,
+     "gap": 0,
+     "band": false,
+     "started": 274.1
+    },
+    {
+     "epoch": 31,
+     "id": 189,
+     "at": 259.1,
+     "gap": 9.248,
+     "band": true,
+     "started": 274.6
+    },
+    {
+     "epoch": 31,
+     "id": 192,
+     "at": 260.1,
+     "gap": 18.494,
+     "band": true,
+     "started": 275.1
+    },
+    {
+     "epoch": 31,
+     "id": 197,
+     "at": 261.75,
+     "gap": 27.74,
+     "band": true,
+     "started": 275.6
+    },
+    {
+     "epoch": 31,
+     "id": 202,
+     "at": 262.55,
+     "gap": 36.997,
+     "band": true,
+     "started": 276.1
+    },
+    {
+     "epoch": 31,
+     "id": 218,
+     "at": 301.45,
+     "gap": 0,
+     "band": true,
+     "started": 320.1
+    },
+    {
+     "epoch": 31,
+     "id": 222,
+     "at": 302.05,
+     "gap": 0,
+     "band": false,
+     "started": 320.1
+    },
+    {
+     "epoch": 31,
+     "id": 230,
+     "at": 313.75,
+     "gap": 9.243,
+     "band": false,
+     "started": 320.6
+    },
+    {
+     "epoch": 31,
+     "id": 237,
+     "at": 314.4,
+     "gap": 18.5,
+     "band": false,
+     "started": 321.1
+    },
+    {
+     "epoch": 31,
+     "id": 253,
+     "at": 346,
+     "gap": 0,
+     "band": true,
+     "started": 366.1
+    },
+    {
+     "epoch": 31,
+     "id": 262,
+     "at": 354.1,
+     "gap": 0,
+     "band": false,
+     "started": 366.1
+    },
+    {
+     "epoch": 31,
+     "id": 264,
+     "at": 357.35,
+     "gap": 9.256,
+     "band": false,
+     "started": 366.6
+    },
+    {
+     "epoch": 31,
+     "id": 273,
+     "at": 359.55,
+     "gap": 9.247,
+     "band": true,
+     "started": 366.6
+    },
+    {
+     "epoch": 31,
+     "id": 268,
+     "at": 358.4,
+     "gap": 18.513,
+     "band": false,
+     "started": 367.1
+    },
+    {
+     "epoch": 31,
+     "id": 275,
+     "at": 361.8,
+     "gap": 18.492,
+     "band": true,
+     "started": 367.1
+    },
+    {
+     "epoch": 31,
+     "id": 279,
+     "at": 363.05,
+     "gap": 27.749,
+     "band": true,
+     "started": 367.6
+    },
+    {
+     "epoch": 31,
+     "id": 281,
+     "at": 365.3,
+     "gap": 35.604,
+     "band": true,
+     "started": 368.1
+    },
+    {
+     "epoch": 31,
+     "id": 299,
+     "at": 397.1,
+     "gap": 0,
+     "band": false,
+     "started": 412.1
+    },
+    {
+     "epoch": 31,
+     "id": 305,
+     "at": 399.4,
+     "gap": 0,
+     "band": true,
+     "started": 412.1
+    },
+    {
+     "epoch": 31,
+     "id": 315,
+     "at": 408.9,
+     "gap": 9.242,
+     "band": true,
+     "started": 412.6
+    },
+    {
+     "epoch": 31,
+     "id": 298,
+     "at": 399.65,
+     "gap": 9.245,
+     "band": false,
+     "started": 412.65
+    },
+    {
+     "epoch": 31,
+     "id": 316,
+     "at": 410.7,
+     "gap": 18.493,
+     "band": true,
+     "started": 413.1
+    },
+    {
+     "epoch": 31,
+     "id": 304,
+     "at": 400.65,
+     "gap": 18.49,
+     "band": false,
+     "started": 413.15
+    },
+    {
+     "epoch": 31,
+     "id": 306,
+     "at": 405.75,
+     "gap": 27.736,
+     "band": false,
+     "started": 413.65
+    },
+    {
+     "epoch": 31,
+     "id": 313,
+     "at": 406.85,
+     "gap": 36.987,
+     "band": false,
+     "started": 414.15
+    },
+    {
+     "epoch": 31,
+     "id": 325,
+     "at": 435,
+     "gap": 0,
+     "band": true,
+     "started": 458.1
+    },
+    {
+     "epoch": 31,
+     "id": 346,
+     "at": 453.4,
+     "gap": 0,
+     "band": false,
+     "started": 458.1
+    },
+    {
+     "epoch": 31,
+     "id": 332,
+     "at": 446.25,
+     "gap": 9.242,
+     "band": true,
+     "started": 458.6
+    },
+    {
+     "epoch": 31,
+     "id": 333,
+     "at": 447.1,
+     "gap": 18.495,
+     "band": true,
+     "started": 459.1
+    },
+    {
+     "epoch": 31,
+     "id": 337,
+     "at": 447.35,
+     "gap": 27.46,
+     "band": true,
+     "started": 459.6
+    },
+    {
+     "epoch": 31,
+     "id": 348,
+     "at": 456.55,
+     "gap": 36.708,
+     "band": true,
+     "started": 460.1
+    }
+   ],
+   "enter": [
+    0,
+    3,
+    127
+   ]
+  },
+  {
+   "id": 18507,
+   "x": 5417.9,
+   "z": -4239.3,
+   "name": "Yio Chu Kang Road",
+   "h": 1.875573202808938,
+   "release": [
+    {
+     "epoch": 0,
+     "id": 17,
+     "at": 1.65,
+     "gap": 0,
+     "band": false,
+     "started": 21.1
+    },
+    {
+     "epoch": 0,
+     "id": 26,
+     "at": 8.9,
+     "gap": 9.239,
+     "band": false,
+     "started": 21.6
+    },
+    {
+     "epoch": 31,
+     "id": 68,
+     "at": 95.75,
+     "gap": 0,
+     "band": true,
+     "started": 113.1
+    },
+    {
+     "epoch": 31,
+     "id": 77,
+     "at": 104.95,
+     "gap": 9.252,
+     "band": true,
+     "started": 113.6
+    },
+    {
+     "epoch": 31,
+     "id": 82,
+     "at": 109.15,
+     "gap": 18.499,
+     "band": true,
+     "started": 114.1
+    },
+    {
+     "epoch": 31,
+     "id": 112,
+     "at": 145.05,
+     "gap": 0,
+     "band": false,
+     "started": 159.1
+    },
+    {
+     "epoch": 31,
+     "id": 116,
+     "at": 150.25,
+     "gap": 0,
+     "band": true,
+     "started": 159.1
+    },
+    {
+     "epoch": 31,
+     "id": 114,
+     "at": 148.25,
+     "gap": 9.247,
+     "band": false,
+     "started": 159.6
+    },
+    {
+     "epoch": 31,
+     "id": 118,
+     "at": 151.7,
+     "gap": 18.496,
+     "band": false,
+     "started": 160.1
+    },
+    {
+     "epoch": 31,
+     "id": 122,
+     "at": 151.7,
+     "gap": 25.046,
+     "band": false,
+     "started": 160.7
+    },
+    {
+     "epoch": 31,
+     "id": 146,
+     "at": 187.15,
+     "gap": 0,
+     "band": false,
+     "started": 205.1
+    },
+    {
+     "epoch": 31,
+     "id": 147,
+     "at": 190.15,
+     "gap": 0,
+     "band": true,
+     "started": 205.1
+    },
+    {
+     "epoch": 31,
+     "id": 217,
+     "at": 277.55,
+     "gap": 0,
+     "band": false,
+     "started": 297.1
+    },
+    {
+     "epoch": 31,
+     "id": 221,
+     "at": 286.1,
+     "gap": 9.243,
+     "band": false,
+     "started": 297.6
+    },
+    {
+     "epoch": 31,
+     "id": 260,
+     "at": 335.25,
+     "gap": 0,
+     "band": false,
+     "started": 343.1
+    },
+    {
+     "epoch": 31,
+     "id": 303,
+     "at": 383.85,
+     "gap": 0,
+     "band": false,
+     "started": 389.1
+    },
+    {
+     "epoch": 31,
+     "id": 323,
+     "at": 416,
+     "gap": 0,
+     "band": true,
+     "started": 435.1
+    },
+    {
+     "epoch": 31,
+     "id": 329,
+     "at": 424.85,
+     "gap": 0,
+     "band": false,
+     "started": 435.1
+    }
+   ],
+   "enter": [
+    0,
+    1,
+    37
+   ]
+  },
+  {
+   "id": 53257,
+   "x": 5449.1,
+   "z": -4210.9,
+   "name": "Yio Chu Kang Road",
+   "h": -1.3410926212616687,
+   "release": [
+    {
+     "epoch": 0,
+     "id": 20,
+     "at": 8.6,
+     "gap": 0,
+     "band": false,
+     "started": 21.1
+    },
+    {
+     "epoch": 0,
+     "id": 28,
+     "at": 11.45,
+     "gap": 9.242,
+     "band": false,
+     "started": 21.6
+    },
+    {
+     "epoch": 0,
+     "id": 51,
+     "at": 55.65,
+     "gap": 0,
+     "band": false,
+     "started": 67.1
+    },
+    {
+     "epoch": 0,
+     "id": 95,
+     "at": 92.4,
+     "gap": 0,
+     "band": false,
+     "started": 113.1
+    },
+    {
+     "epoch": 0,
+     "id": 114,
+     "at": 147.7,
+     "gap": 0,
+     "band": false,
+     "started": 159.1
+    },
+    {
+     "epoch": 0,
+     "id": 117,
+     "at": 158.25,
+     "gap": 9.249,
+     "band": false,
+     "started": 159.6
+    },
+    {
+     "epoch": 0,
+     "id": 130,
+     "at": 187,
+     "gap": 0,
+     "band": false,
+     "started": 205.1
+    },
+    {
+     "epoch": 0,
+     "id": 131,
+     "at": 195.5,
+     "gap": 9.243,
+     "band": false,
+     "started": 205.6
+    },
+    {
+     "epoch": 0,
+     "id": 141,
+     "at": 236.6,
+     "gap": 0,
+     "band": false,
+     "started": 251.1
+    },
+    {
+     "epoch": 20,
+     "id": 36,
+     "at": 20.1,
+     "gap": 0,
+     "band": false,
+     "started": 21.1
+    },
+    {
+     "epoch": 20,
+     "id": 41,
+     "at": 59.5,
+     "gap": 0,
+     "band": false,
+     "started": 67.1
+    },
+    {
+     "epoch": 20,
+     "id": 43,
+     "at": 64.45,
+     "gap": 9.249,
+     "band": false,
+     "started": 67.6
+    },
+    {
+     "epoch": 20,
+     "id": 75,
+     "at": 99,
+     "gap": 0,
+     "band": false,
+     "started": 113.1
+    },
+    {
+     "epoch": 20,
+     "id": 78,
+     "at": 101.65,
+     "gap": 0,
+     "band": true,
+     "started": 113.1
+    },
+    {
+     "epoch": 20,
+     "id": 76,
+     "at": 105.55,
+     "gap": 9.242,
+     "band": false,
+     "started": 113.6
+    },
+    {
+     "epoch": 20,
+     "id": 85,
+     "at": 107.9,
+     "gap": 9.244,
+     "band": true,
+     "started": 113.6
+    },
+    {
+     "epoch": 20,
+     "id": 86,
+     "at": 112.95,
+     "gap": 18.487,
+     "band": true,
+     "started": 114.1
+    },
+    {
+     "epoch": 20,
+     "id": 109,
+     "at": 136.3,
+     "gap": 0,
+     "band": false,
+     "started": 159.1
+    },
+    {
+     "epoch": 20,
+     "id": 111,
+     "at": 143.5,
+     "gap": 9.244,
+     "band": false,
+     "started": 159.6
+    },
+    {
+     "epoch": 20,
+     "id": 113,
+     "at": 146.55,
+     "gap": 18.488,
+     "band": false,
+     "started": 160.1
+    },
+    {
+     "epoch": 20,
+     "id": 114,
+     "at": 147.45,
+     "gap": 27.743,
+     "band": false,
+     "started": 160.6
+    },
+    {
+     "epoch": 20,
+     "id": 115,
+     "at": 149.05,
+     "gap": 37,
+     "band": false,
+     "started": 161.1
+    },
+    {
+     "epoch": 20,
+     "id": 143,
+     "at": 188.35,
+     "gap": 0,
+     "band": false,
+     "started": 205.1
+    },
+    {
+     "epoch": 20,
+     "id": 148,
+     "at": 200.95,
+     "gap": 0,
+     "band": true,
+     "started": 205.1
+    },
+    {
+     "epoch": 20,
+     "id": 169,
+     "at": 236.8,
+     "gap": 0,
+     "band": false,
+     "started": 251.1
+    },
+    {
+     "epoch": 20,
+     "id": 170,
+     "at": 239.15,
+     "gap": 0,
+     "band": true,
+     "started": 251.1
+    },
+    {
+     "epoch": 20,
+     "id": 173,
+     "at": 248.4,
+     "gap": 9.255,
+     "band": true,
+     "started": 251.6
+    },
+    {
+     "epoch": 20,
+     "id": 190,
+     "at": 283.3,
+     "gap": 0,
+     "band": false,
+     "started": 297.1
+    },
+    {
+     "epoch": 20,
+     "id": 215,
+     "at": 326.3,
+     "gap": 0,
+     "band": true,
+     "started": 343.1
+    },
+    {
+     "epoch": 20,
+     "id": 218,
+     "at": 337.4,
+     "gap": 0,
+     "band": false,
+     "started": 343.1
+    },
+    {
+     "epoch": 20,
+     "id": 239,
+     "at": 376.1,
+     "gap": 0,
+     "band": false,
+     "started": 389.1
+    },
+    {
+     "epoch": 20,
+     "id": 240,
+     "at": 387.45,
+     "gap": 9.243,
+     "band": false,
+     "started": 389.6
+    },
+    {
+     "epoch": 20,
+     "id": 255,
+     "at": 423.3,
+     "gap": 0,
+     "band": true,
+     "started": 435.1
+    },
+    {
+     "epoch": 20,
+     "id": 257,
+     "at": 428.5,
+     "gap": 0,
+     "band": false,
+     "started": 435.1
+    },
+    {
+     "epoch": 31,
+     "id": 80,
+     "at": 112.85,
+     "gap": 0,
+     "band": false,
+     "started": 113.1
+    },
+    {
+     "epoch": 31,
+     "id": 108,
+     "at": 141.3,
+     "gap": 0,
+     "band": false,
+     "started": 159.1
+    },
+    {
+     "epoch": 31,
+     "id": 110,
+     "at": 144.75,
+     "gap": 0,
+     "band": true,
+     "started": 159.1
+    },
+    {
+     "epoch": 31,
+     "id": 113,
+     "at": 151.55,
+     "gap": 9.245,
+     "band": false,
+     "started": 159.6
+    },
+    {
+     "epoch": 31,
+     "id": 158,
+     "at": 203.4,
+     "gap": 0,
+     "band": true,
+     "started": 205.1
+    },
+    {
+     "epoch": 31,
+     "id": 183,
+     "at": 231.45,
+     "gap": 0,
+     "band": false,
+     "started": 251.1
+    },
+    {
+     "epoch": 31,
+     "id": 185,
+     "at": 238.65,
+     "gap": 9.244,
+     "band": false,
+     "started": 251.6
+    },
+    {
+     "epoch": 31,
+     "id": 196,
+     "at": 248.75,
+     "gap": 18.495,
+     "band": false,
+     "started": 252.1
+    },
+    {
+     "epoch": 31,
+     "id": 220,
+     "at": 287.2,
+     "gap": 0,
+     "band": true,
+     "started": 297.1
+    },
+    {
+     "epoch": 31,
+     "id": 250,
+     "at": 329.85,
+     "gap": 0,
+     "band": true,
+     "started": 343.1
+    },
+    {
+     "epoch": 31,
+     "id": 252,
+     "at": 334.3,
+     "gap": 9.252,
+     "band": true,
+     "started": 343.6
+    },
+    {
+     "epoch": 31,
+     "id": 289,
+     "at": 368.45,
+     "gap": 0,
+     "band": true,
+     "started": 389.1
+    },
+    {
+     "epoch": 31,
+     "id": 291,
+     "at": 377.6,
+     "gap": 0,
+     "band": false,
+     "started": 389.1
+    },
+    {
+     "epoch": 31,
+     "id": 295,
+     "at": 379.9,
+     "gap": 9.243,
+     "band": true,
+     "started": 389.6
+    },
+    {
+     "epoch": 31,
+     "id": 322,
+     "at": 418.8,
+     "gap": 0,
+     "band": true,
+     "started": 435.1
+    },
+    {
+     "epoch": 31,
+     "id": 357,
+     "at": 461.7,
+     "gap": 0,
+     "band": true,
+     "started": 481.1
+    },
+    {
+     "epoch": 31,
+     "id": 370,
+     "at": 480.55,
+     "gap": 0,
+     "band": false,
+     "started": 481.1
+    },
+    {
+     "epoch": 31,
+     "id": 366,
+     "at": 476.15,
+     "gap": 9.243,
+     "band": true,
+     "started": 481.6
+    },
+    {
+     "epoch": 31,
+     "id": 367,
+     "at": 476.85,
+     "gap": 18.487,
+     "band": true,
+     "started": 482.1
+    }
+   ],
+   "enter": [
+    0,
+    2,
+    134
+   ]
+  },
+  {
+   "id": 53256,
+   "x": 5424.4,
+   "z": -4204.2,
+   "name": "Seletar Road",
+   "h": 0.20749622643517854,
+   "release": [
+    {
+     "epoch": 20,
+     "id": 8,
+     "at": 24.95,
+     "gap": 0,
+     "band": false,
+     "started": 44.1
+    },
+    {
+     "epoch": 20,
+     "id": 20,
+     "at": 22.2,
+     "gap": 0,
+     "band": true,
+     "started": 44.1
+    },
+    {
+     "epoch": 20,
+     "id": 33,
+     "at": 27.8,
+     "gap": 9.234,
+     "band": true,
+     "started": 44.6
+    },
+    {
+     "epoch": 20,
+     "id": 61,
+     "at": 81.65,
+     "gap": 0,
+     "band": false,
+     "started": 90.1
+    },
+    {
+     "epoch": 20,
+     "id": 120,
+     "at": 160.95,
+     "gap": 0,
+     "band": true,
+     "started": 182.1
+    },
+    {
+     "epoch": 20,
+     "id": 175,
+     "at": 253.35,
+     "gap": 0,
+     "band": false,
+     "started": 274.1
+    },
+    {
+     "epoch": 20,
+     "id": 246,
+     "at": 403.3,
+     "gap": 0,
+     "band": true,
+     "started": 412.1
+    },
+    {
+     "epoch": 31,
+     "id": 33,
+     "at": 33.7,
+     "gap": 0,
+     "band": false,
+     "started": 44.1
+    },
+    {
+     "epoch": 31,
+     "id": 174,
+     "at": 206.35,
+     "gap": 0,
+     "band": false,
+     "started": 228.1
+    }
+   ],
+   "enter": [
+    0,
+    0,
+    15
+   ]
+  }
+ ],
+ "dt": 0.05,
+ "scenarios": [
+  [
+   0,
+   18,
+   18
+  ],
+  [
+   20,
+   -31,
+   33
+  ],
+  [
+   31,
+   43,
+   -42
+  ]
+ ],
+ "seconds": 1380,
+ "maxQueue": 37,
+ "pairs": 68,
+ "driver": [
+  {
+   "id": 18457,
+   "red": 19,
+   "travel": 29.182,
+   "speed": 32.343
+  },
+  {
+   "id": 18507,
+   "red": 42,
+   "travel": 29.182,
+   "speed": 32.343
+  },
+  {
+   "id": 53257,
+   "red": 42,
+   "travel": 29.182,
+   "speed": 32.343
+  },
+  {
+   "id": 53256,
+   "red": 19,
+   "travel": 29.182,
+   "speed": 32.343
+  }
+ ]
+}

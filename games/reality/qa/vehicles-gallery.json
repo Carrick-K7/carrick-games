@@ -1,0 +1,358 @@
+{
+  "source": "巴士照片来自 Land Transport Guru，乘用车照片分条注明出处和版本。",
+  "accessed": "2026-12-27",
+  "dateMeaning": "taken 为原图的拍摄日，uploaded 为站点图片存放年月，published 为报道日期，modelYear 为车款年份。未列 taken 的照片原始拍摄日期待核。车型和交叉参照范围见 vehicles-sources.md。",
+  "passengerCars": {
+    "taxi": [
+      {
+        "view": "Comfort 第四代 Prius XW50，SH9545T 的前左、灯组、左侧双门和顶灯",
+        "source": "EurovisionNim / Wikimedia Commons",
+        "taken": "2017-11-26",
+        "url": "https://commons.wikimedia.org/wiki/File:Comfort_Toyota_Prius_4th_Generation.jpg"
+      },
+      {
+        "view": "同代 SMRT 出租车 SHD6335D，左侧腰线、双门及轮拱",
+        "source": "EurovisionNim / Wikimedia Commons",
+        "taken": "2017-11-29",
+        "url": "https://commons.wikimedia.org/wiki/File:2016_Toyota_Prius_%28ZVW50R%29_Hybrid_liftback,_SMRT_taxis_%282017-11-29%29.jpg"
+      },
+      {
+        "view": "同代 XW50 1.8 S 私家车左后，垂直尾灯、掀背分界及左后门",
+        "source": "EurovisionNim / Wikimedia Commons",
+        "taken": "2017-11-26",
+        "url": "https://commons.wikimedia.org/wiki/File:2017_Toyota_Prius_%28XW50%29_1.8S_sedan_%282017-11-26%29_02.jpg"
+      },
+      {
+        "view": "右舵 Prius 1.8 S 私家车的中央仪表、内镜和后排，未核出租车计价器",
+        "source": "Car Guru Singapore",
+        "modelYear": 2021,
+        "url": "https://www.carguru.sg/products/used-car-toyota-prius-hybrid-1-8s-cvt-silver-hatchback-2021-singapore-used-car-toyota-used-car-02"
+      }
+    ],
+    "e200": [
+      {
+        "view": "W214 新加坡发布，外观、侧门线和尾灯",
+        "source": "Sgcarmart",
+        "published": "2024-01-26",
+        "url": "https://www.sgcarmart.com/articles/news/all-new-mercedes-benz-e-class-unveiled-in-singapore-34513"
+      },
+      {
+        "view": "W214 右舵驾驶台、中控、前角、左右门线及车尾。含 AMG Line 和立标车，仅对照共用部件",
+        "source": "CarBuyer / AsiaOne",
+        "published": "2024-02-03",
+        "url": "https://www.asiaone.com/lifestyle/new-e-class-launched-revamped-mercedes-benz-center-singapore"
+      }
+    ],
+    "carrera": [
+      {
+        "view": "911 Carrera 992.2 新加坡发布，车身、门线及尾部",
+        "source": "Robb Report Singapore",
+        "published": "2025-02-13",
+        "url": "https://robbreport.com.sg/2025-porsche-911-carrera/"
+      },
+      {
+        "view": "992.2 车头、选装轮组、右舵驾驶位、挡杆、脚舱、座椅及左门内饰",
+        "source": "Porsche Asia Pacific / CNA Luxury",
+        "published": "2026-12-14",
+        "url": "https://www.channelnewsasia.com/luxury/obsessions/porsche-911-carrera-review-singapore-6684776"
+      }
+    ],
+    "jazz": [
+      {
+        "view": "本地 Jazz Crosstar e:HEV，前右、左侧双门、右后、车顶行李架、右舵仪表与门内板、前后排",
+        "source": "CarBuyer / AsiaOne",
+        "published": "2023-02-27",
+        "url": "https://www.asiaone.com/lifestyle/2023-honda-jazz-crosstar-review-crossed-and-fitter-ever"
+      },
+      {
+        "view": "同代 Jazz Crosstar Hybrid 1.5 X，前后杠、侧裙、门线、仪表台和后排",
+        "source": "Sgcarmart",
+        "published": "2023-03-03",
+        "url": "https://www.sgcarmart.com/articles/car-reviews/honda-jazz-crosstar-hybrid-15-x-a-review-33138"
+      }
+    ]
+  },
+  "models": {
+    "B9TL": [
+      {
+        "view": "无广告车尾与右侧，SG5087E 运行 964 路",
+        "uploaded": "2016-09",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2016/09/5087-964-rear.jpg"
+      },
+      {
+        "view": "正面、车门",
+        "uploaded": "2020-11",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2020/11/7707-51.jpg"
+      },
+      {
+        "view": "右侧",
+        "uploaded": "2021-06",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2021/06/5000-333.jpg"
+      },
+      {
+        "view": "尾部",
+        "uploaded": "2023-09",
+        "url": "https://landtransportguru.net/3763-196-sbst50-2/"
+      },
+      {
+        "view": "下层向司机位",
+        "uploaded": "2025-10",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2025/10/Volvo-B9TL-Wright-Interior-14.jpg"
+      },
+      {
+        "view": "中门",
+        "uploaded": "2025-10",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2025/10/Volvo-B9TL-Wright-Interior-13.jpg"
+      },
+      {
+        "view": "楼梯",
+        "uploaded": "2025-10",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2025/10/Volvo-B9TL-Wright-Interior-11.jpg"
+      }
+    ],
+    "A95": [
+      {
+        "view": "首批驾驶区与 Mobileye 630 小屏",
+        "uploaded": "2018-12",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2018/12/MAN-A95-Euro-6-Interiors-28.jpg"
+      },
+      {
+        "view": "正面、右侧",
+        "uploaded": "2018-05",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2018/05/5921_851e-2.jpg"
+      },
+      {
+        "view": "左侧、车门",
+        "uploaded": "2018-05",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2018/05/5924_851e-1.jpg"
+      },
+      {
+        "view": "车尾",
+        "uploaded": "2018-05",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2018/05/5924_851e-R.jpg"
+      },
+      {
+        "view": "司机位",
+        "uploaded": "2018-05",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2018/05/MAN-A95-Euro-6-Interiors-19.jpg"
+      },
+      {
+        "view": "仪表",
+        "uploaded": "2018-05",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2018/05/MAN-A95-Euro-6-Interiors-20.jpg"
+      }
+    ],
+    "A95-3": [
+      {
+        "view": "正面、右侧",
+        "uploaded": "2021-02",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2021/02/6299_119-1.jpg"
+      },
+      {
+        "view": "左侧",
+        "uploaded": "2021-01",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2021/01/LTA-Euro-6-3-Door-MAN-A95-2.jpg"
+      },
+      {
+        "view": "车尾",
+        "uploaded": "2021-03",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2021/03/6295-518A-2.jpg"
+      },
+      {
+        "view": "第三门",
+        "uploaded": "2021-02",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2021/02/MAN-A95-3-Door-Exterior-1.jpg"
+      },
+      {
+        "view": "司机位",
+        "uploaded": "2021-02",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2021/02/MAN-A95-3-Door-Interior-4.jpg"
+      },
+      {
+        "view": "后楼梯",
+        "uploaded": "2021-02",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2021/02/MAN-A95-3-Door-Interior-9.jpg"
+      }
+    ],
+    "A22": [
+      {
+        "view": "正面、右侧窗线与后舱进风口，SG1842T",
+        "uploaded": "2021-05",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2021/05/1842-GAS.jpg"
+      },
+      {
+        "view": "前右夜间灯光与侧窗，SG1845K 运行 2N 路",
+        "uploaded": "2019-09",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2019/09/1845-2N.jpg"
+      },
+      {
+        "view": "前左上方、双门与车顶空调，SG1753S",
+        "uploaded": "2018-07",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2018/07/1753-991-2.jpg"
+      },
+      {
+        "view": "右舵仪表、方向盘、辅助屏幕与票箱",
+        "uploaded": "2018-05",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2018/05/MAN-A22-Euro-6-Interior-2.jpg"
+      },
+      {
+        "view": "正面、左侧",
+        "uploaded": "2018-05",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2018/05/1750_851e-2.jpg"
+      },
+      {
+        "view": "尾部",
+        "uploaded": "2018-12",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2018/12/1807_167e-B.jpg"
+      },
+      {
+        "view": "司机位",
+        "uploaded": "2018-05",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2018/05/MAN-A22-Euro-6-Interior-1.jpg"
+      },
+      {
+        "view": "车门",
+        "uploaded": "2018-05",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2018/05/MAN-A22-Euro-6-Interior-4.jpg"
+      },
+      {
+        "view": "通道",
+        "uploaded": "2018-05",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2018/05/MAN-A22-Euro-6-Interior-9.jpg"
+      }
+    ],
+    "Citaro": [
+      {
+        "view": "正面、左侧门",
+        "uploaded": "2020-08",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2020/08/1000-24.jpg"
+      },
+      {
+        "view": "正面、右侧",
+        "uploaded": "2016-07",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2016/07/1000_57.jpg"
+      },
+      {
+        "view": "尾部",
+        "uploaded": "2026-07",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2026/07/1000-135-rear.jpg"
+      },
+      {
+        "view": "驾驶位与前门",
+        "uploaded": "2023-06",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2023/06/SBST-Mercedes-Benz-Citaro-Interior-15.jpg"
+      }
+    ],
+    "K230UB": [
+      {
+        "view": "Euro IV 车头与双门侧，SBS8049J 运行 99 路",
+        "uploaded": "2017-06",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2017/06/8049_99.jpg"
+      },
+      {
+        "view": "车顶、空调和右侧窗线，SBS8407J 运行 170X 路",
+        "uploaded": "2019-09",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2019/09/8407-170X.jpg"
+      },
+      {
+        "view": "正面、右侧，SBS8196S 运行 374 路",
+        "uploaded": "2017-03",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2017/03/8196_374.jpg"
+      },
+      {
+        "view": "右侧",
+        "uploaded": "2024-09",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2024/09/8446-194.jpg"
+      },
+      {
+        "view": "尾部、左侧门，SBS8103K 训练车",
+        "uploaded": "2017-02",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2017/02/8103-NIL-rear.jpg"
+      },
+      {
+        "view": "仪表",
+        "uploaded": "2019-06",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2019/06/Scania-K230UB-Dashboard.jpg"
+      },
+      {
+        "view": "后期车门",
+        "uploaded": "2025-10",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2025/10/Scania-K230UB-E5-Interior-1.jpg"
+      }
+    ],
+    "BC12A04": [
+      {
+        "view": "正面、右侧",
+        "uploaded": "2024-10",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2024/10/3106-ebus.jpg"
+      },
+      {
+        "view": "左侧",
+        "uploaded": "2024-10",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2024/10/3110-ebus.jpg"
+      },
+      {
+        "view": "尾部",
+        "uploaded": "2024-10",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2024/10/3106-3110-ebus-rear.jpg"
+      },
+      {
+        "view": "车顶",
+        "uploaded": "2024-12",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2024/12/3102-86-rear.jpg"
+      },
+      {
+        "view": "车门",
+        "uploaded": "2024-12",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2024/12/BYD-BC12A04-Interior-13.jpg"
+      },
+      {
+        "view": "驾驶屏",
+        "uploaded": "2024-12",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2024/12/BYD-BC12A04-Interior-17.jpg"
+      },
+      {
+        "view": "侧视屏",
+        "uploaded": "2024-12",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2024/12/BYD-BC12A04-Interior-18.jpg"
+      }
+    ],
+    "LCK6126EVG": [
+      {
+        "view": "量产车尾与右侧，SG3413K 运行 107 路",
+        "uploaded": "2025-10",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2025/10/3413-107-2.jpg"
+      },
+      {
+        "view": "正面、左侧门",
+        "uploaded": "2025-10",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2025/10/3456_75-1.jpg"
+      },
+      {
+        "view": "右侧",
+        "uploaded": "2025-07",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2025/07/3404_86B-1.jpg"
+      },
+      {
+        "view": "展车尾部",
+        "uploaded": "2024-11",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2024/11/Zhongtong-N12-SITCE-2.jpg"
+      },
+      {
+        "view": "司机位",
+        "uploaded": "2025-11",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2025/11/Zhongtong-N12-LTA-Interior-Oct25-19.jpg"
+      },
+      {
+        "view": "展车仪表",
+        "uploaded": "2024-11",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2024/11/Zhongtong-N12-SITCE-Interior-2.jpg"
+      },
+      {
+        "view": "通道",
+        "uploaded": "2025-11",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2025/11/Zhongtong-N12-LTA-Interior-Oct25-1.jpg"
+      }
+    ]
+  }
+}

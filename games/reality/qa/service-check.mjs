@@ -14,7 +14,10 @@ export const {readSingapore}=await import('../dist/sg-journey.js')
 export const {coachClearance}=await import('./coach-clearance.mjs')
 export const {runLoop}=await import('./loop-driver.mjs')
 const raw=k=>JSON.parse(gunzipSync(readFileSync('dist/sg/'+k+'.bin')))
-export const db=indexData(...['roads','blocks','land','transit','places'].map(raw),masks,raw('streets'),raw('volumes'))
+import {bindFronts} from '../dist/sg-property.js'
+const data=['roads','blocks','land','transit','places'].map(raw)
+data[4]=bindFronts(data[1],data[4],raw('fronts'))
+export const db=indexData(...data,masks,raw('streets'),raw('volumes'))
 db.links=raw('links')
 export function route(no,dir=0){
  const line=db.lines.find(l=>l[0]===no&&l[1]===dir)

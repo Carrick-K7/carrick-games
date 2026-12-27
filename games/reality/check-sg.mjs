@@ -2,6 +2,8 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {indexData,marks,busTrip,parking,point,distTo,nearby,nearRoad,lowRoof} from './dist/sg-net.js'
 import {createCanvas} from '@napi-rs/canvas'
+import {depot} from './dist/sg-depots.js'
+import {departureState} from './dist/sg-dispatch.js'
 import {groundAt} from './dist/sg-relief.js'
 globalThis.document={getElementById(){},createElement:()=>createCanvas(1,1)}
 const {busPose,busTick,drive,serviceRoad}=await import('./dist/sg-service.js')
@@ -9,7 +11,7 @@ import assert from 'node:assert/strict'
 const load=k=>JSON.parse(gunzipSync(readFileSync('dist/sg/'+k+'.bin')))
 const db=indexData(...['roads','blocks','land','transit','places'].map(load),[],load('streets'),load('volumes'))
 db.links=load('links')
-let served=0,domestic=new Set(),pairs=new Set(),n=0,errors=[],outliers=[],berthFar=0,fallback=0,limit=0,max=0
+let emptyStarts=0,emptyReturns=0,served=0,domestic=new Set(),pairs=new Set(),n=0,errors=[],outliers=[],berthFar=0,fallback=0,limit=0,max=0
 // Check the rendered road strips independently of the service's fitted
 // profile. At stacked crossings any surface at the right level is valid.
 function matchesDeck(q){
@@ -67,11 +69,32 @@ for(let l of db.lines){
   }
   const stopState={...b,index:i,at:o.d,auto:false}
   const parked={...busPose(b,o.d),v:0,door:1}
-  busTick(parked,stopState,.03,()=>{})
-  assert.equal(stopState.served,i,b.no+' '+i)
-  parked.door=0;busTick(parked,stopState,.03,()=>{})
-  assert(stopState.index===i+1||stopState.finished)
-  served++
+  const calls=[]
+  busTick(parked,stopState,.03,s=>calls.push(s))
+  if(depot(o.id)){
+   // Depot endpoints are dispatch movements. Opening the passenger
+   // doors must never serve them, even at the exact recorded position.
+   assert.notEqual(stopState.served,i)
+   assert.deepEqual(calls,[])
+   assert(!stopState.finished)
+   if(i===0){
+    const driver=departureState(b,0,false,null)
+    assert(driver.at===0&&driver.index===1&&!depot(b.list[1].id))
+    emptyStarts++
+   }else{
+    assert.equal(i,b.list.length-1)
+    parked.door=0;busTick(parked,stopState,.03,s=>calls.push(s))
+    assert(stopState.finished&&!parked.open)
+    assert.deepEqual(calls,['空车回场完成'])
+    emptyReturns++
+   }
+  }else{
+   assert.equal(stopState.served,i,b.no+' '+i)
+   assert.deepEqual(calls,[o.name])
+   parked.door=0;busTick(parked,stopState,.03,()=>{})
+   assert(stopState.index===i+1||stopState.finished)
+   served++
+  }
   assert(Number.isFinite(o.d+p.x+p.z))
   if(i>0)assert(o.d>=b.list[i-1].d)
   if(r>42&&o.berth)berthFar++
@@ -112,7 +135,9 @@ for(let t of marks){
  assert(flatSpeed>3.09&&flatSpeed<3.74,t.slug+' level-equivalent speed '+flatSpeed)
  if(t.slug==='merlion'||t.slug==='fullerton')assert(grade<-.07&&c.v>4.1,t.slug)
 }
-console.log({n,stops:Object.keys(db.stops).length,served,taxi,errors,fallback,max,outliers:outliers.length,berthFar,review:outliers.length-berthFar,matched:domestic.size,pairs:pairs.size})
+assert.deepEqual([emptyStarts,emptyReturns],[15,11])
+assert.equal(served+emptyStarts+emptyReturns,db.lines.reduce((n,l)=>n+l[3].length,0))
+console.log({n,emptyStarts,emptyReturns,stops:Object.keys(db.stops).length,served,taxi,errors,fallback,max,outliers:outliers.length,berthFar,review:outliers.length-berthFar,matched:domestic.size,pairs:pairs.size})
 assert.equal(new Set(db.lines.map(l=>l.slice(0,2).join('-'))).size,n)
 assert.equal(new Set(db.lines.map(l=>l[0])).size,605)
 assert.equal(n,db.lines.length)

@@ -74,7 +74,7 @@ export function record(name,dir,canvas){
   if(!recording&&round(t/dt)%(40/fps))return limit
   recording=true
   const {v,brake,open,throttle}=car
-  audio.push([v,!!brake,!!open,throttle||0])
+  audio.push([v,!!brake,!!open,throttle||0,car.gear,car.blink,car.flash])
   if(round(t/dt)%(40/fps))return limit
   const c={...car,...vehicle('179'),route:'179',dest:'Boon Lay Int',clock:clock(now),night}
   if(car.open&&served!==b.index){served=b.index;arrival=t}
@@ -85,7 +85,7 @@ export function record(name,dir,canvas){
   const pan=look*dwell-.092,tilt=-.127+(raise+.127)*dwell
   const cam=[...sgEye(c,pan,tilt,.87,mode,aspect),.59]
   batch.push({c,t,pan,tilt,coaches:coaches.map(q=>({...q})),
-   cars:cars?.map(({id,x,elev,z,h,d,brake,pitch})=>({id,x,elev,z,h,d,brake,pitch}))})
+   cars:cars?.map(({id,x,elev,z,h,d,brake,pitch,steer,sweep,frontExtra})=>({id,x,elev,z,h,d,brake,pitch,steer,sweep,frontExtra}))})
   if(at!=null)assert(Math.abs(t-at-1/fps)<.0001)
   at=t
   frames.push([round(t*1000),round(c.travel*100)*.01,id,round(c.x*100)*.01,round(c.z*100)*.01,cam.slice(3,5)])

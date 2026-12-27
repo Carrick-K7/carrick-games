@@ -1,10 +1,13 @@
 // Original Singapore right-hand-drive cars. Local -Z is forward. Body stations
 // specify z, half beam as a fraction of body width, shoulder and centre height.
 // Each section is sampled through the wheel openings, not laid over the tyres.
+import {drawPedals,wheelAngle,wheelRoll} from './sg-running.js'
 import {gearLabel} from './driver.js'
 import {PI,T,S,C,clamp,model,face,patch,wall,box,blob,plane,WHITE} from './geo.js'
 import {LIT,surface} from './render.js'
 import {personalCars} from './sg-cars.js'
+import {drawWindscreen,windscreen} from './sg-glass.js'
+import {drawLights,lamps} from './sg-lamps.js'
 import {rect,txt} from './paint.js'
 
 const metal=0xbecdd4,steel=0x56636d,ink=0x091017,rubber=0x171d23,trim=0x25303a
@@ -138,8 +141,9 @@ function hull(p,rod){
    for(let i=1;i<seam.length;i++)rod(seam[i-1],seam[i],.0045,ink,4)
    if(j){
     const q=section(p,z-.192)
-    blob(s*(q.w+.008),q.y-.071,z-.192,.014,.022,.089,trim,12,5)
-    blob(s*(q.w+.018),q.y-.067,z-.192,.017,.015,.084,hatch?color:metal,12,5)
+    // Follow the beltline as it tapers in towards the side glazing.
+    blob(s*q.w*.984,q.y-.071,z-.192,.011,.022,.089,trim,12,5)
+    blob(s*q.w*.993,q.y-.067,z-.192,.012,.015,.084,hatch?color:metal,12,5)
    }
   }
  }
@@ -466,12 +470,20 @@ function interior(p,art,rod){
  const [x,y,z]=p.eye,w=p.W-.061,h=y-(p.sport?.292:.315),top=p.H-.064
  const near=z-.602,far=p.cabin[0][0],roof=p.glass[0],sport=p.sport
  const fascia=sport?0x292426:p.hatch?0x394d58:0x392e2a
+ const floor=y-.917
+ box(0,floor-.038,z+.529,w*2,.076,2.83,trim)
+ box(0,h-.415,near-.138,w*2,.422,.094,ink)
+ box(x,floor+.006,z-.19,.592,.012,.947,0x41454b)
+ for(let j=-5;j<=5;j++)box(x+.048*j,floor+.015,z-.19,.017,.007,.88,rubber)
+ for(const s of sides)box(s*w,h-.499,z+.298,.086,.289,2.41,trim)
  // Dash cowl and windscreen posts. The view down the bonnet uses the
  // same transverse sections as the exterior mesh.
  box(0,h-.148,(far+near)*.5,2*w,.281,near-far,trim,true)
  box(0,h-.146,near,w*2,.263,.083,fascia)
  box(0,h-.086,near+.044,w*2,.014,.012,p.accent)
  box(0,h-.112,near+.046,w*2,.019,.012,metal)
+ // Keep sky reflections visible through the windscreen in the driver's view.
+ face([-w*.837,top,roof],[w*.837,top,roof],[w,h,far],[-w,h,far],WHITE,art.glaze)
  const zs=profile(p).filter(v=>v<=far)
  zs.push(far)
  const base=section(p,far).y-.019
@@ -522,7 +534,6 @@ function interior(p,art,rod){
  }
  for(const s of sides){
   rod([x+s*.047,h-.062,z-.459],[x+s*.186,h-.073,z-.438],.011,trim)
-  box(x+s*.068,h-.382,z-.59,s>0?.066:.117,.097,.036,rubber)
  }
 }
 function instruments(p,c,art){
@@ -561,7 +572,7 @@ function lacquer(p){
   rect(g,glint,0,0,128,256)
  })
 }
-export function prepareCars(art,rod){
+export function prepareCars(art,rod,onBody){
  for(const spec of personalCars){
   const p={...spec,...styling[spec.id],sport:spec.id==='carrera',hatch:spec.id==='jazz'}
   const plate=(text,bg,fg)=>surface(256,64,g=>{
@@ -573,17 +584,23 @@ export function prepareCars(art,rod){
   p.lacquer=lacquer(p)
   p.bodyMesh=model(()=>{
    hull(p,rod);canopy(p,rod,art.window);ends(p,rod)
-   for(const s of sides)for(const a of p.axles){
-    box(s*(a.track+a.width*.5-.017),a.radius+.038,a.z+.126,.018,.146,.069,p.sport?0xe22015:steel)
-   }
   },roundEnds(p))
+  onBody?.(p.id,p.bodyMesh)
+  // The caliper follows steering lock without spinning with the rotor.
+  p.calipers=p.axles.map(a=>sides.map(s=>model(()=>{
+   box(s*(a.width*.5-.017),.038,.126,.018,.146,.069,p.sport?0xe22015:steel)
+  })))
   p.shadow=model(()=>{
    for(const i of [-1,0,1])plane(0,.009,i*p.L*.55,p.W*3.31,p.L*1.84,WHITE,art.glow)
    for(const a of p.axles)for(const s of sides)plane(s*a.track,.013,a.z,.72,1.18,WHITE,art.glow)
   })
   p.brakes=model(()=>brakeLights(p),roundEnds(p))
+  p.lights=lamps(p.L,p.sport?[.594,.752,-p.L+.134]:[p.hatch?.566:.596,p.hatch?.605:.648,-p.L-.046],
+   [p.hatch?.568:p.sport?.596:.55,p.tail,p.L+.036])
   p.wheels=p.axles.map(a=>sides.map(s=>model(()=>wheel(p,a,s,rod))))
   p.dashboard=model(()=>interior(p,art,rod))
+  p.screen=windscreen(p.W-.061,p.eye[1]-(p.sport?.292:.315),p.cabin[0][0],p.H-.064,p.glass[0],.837,false,art.rain)
+  p.outside=windscreen(p.cabin[0][1],p.cabin[0][3]+.012,p.cabin[0][0],p.H,p.glass[0],.85,false,art.rain)
   p.steering=model(()=>handwheel(p,rod))
   cars.set(p.id,p)
  }
@@ -591,18 +608,24 @@ export function prepareCars(art,rod){
 export function drawCar(c,first,art,offset,draw){
  const p=cars.get(c.spec),h=c.h||0
  const base=mesh=>draw(mesh,c.x,c.elev||0,c.z,h,c.pitch)
+ drawWindscreen(c,first?p.screen:p.outside,first,draw,offset)
+ drawLights(c,p.lights,first,base)
  if(first){
   instruments(p,c,art)
   base(p.dashboard)
   const [x,y,z]=p.eye
-  draw(p.steering,...offset(c,x,y-.333,z-.413),h,(c.pitch||0)-.245,(c.steer||0)*7.1)
+  const column=[x,y-.333,z-.413]
+  drawPedals(c,art.taxi.pedals,column,offset,draw)
+  draw(p.steering,...offset(c,...column),h,(c.pitch||0)-.245,(c.steer||0)*7.1)
   return
  }
  if(!c.studio)base(p.shadow)
  base(p.bodyMesh)
  if(c.brake)base(p.brakes)
  for(const [j,a] of p.axles.entries())for(let i=0;i<2;i++){
-  const pos=offset(c,sides[i]*a.track,a.radius,a.z)
-  draw(p.wheels[j][i],...pos,h+(j?0:c.steer||0),(c.pitch||0)-(c.travel||0)/a.radius)
+  const x=sides[i]*a.track,pos=offset(c,x,a.radius,a.z)
+  const yaw=h+(j?0:wheelAngle(c.steer,p.wheel,x))
+  draw(p.calipers[j][i],...pos,yaw,c.pitch)
+  draw(p.wheels[j][i],...pos,yaw,wheelRoll(c,x,a.radius,!j))
  }
 }

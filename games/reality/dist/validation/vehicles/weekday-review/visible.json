@@ -1,0 +1,321 @@
+{
+ "eye": {
+  "x": -5427.121029888231,
+  "z": 3549.8469226923007,
+  "y": 1.67,
+  "h": 2.3463220799066353
+ },
+ "cam": [
+  -5427.121029888231,
+  1.67,
+  3549.8469226923007,
+  2.3463220799066353,
+  -0.036,
+  0,
+  0.965,
+  0.404
+ ],
+ "w": 704,
+ "h": 396,
+ "samples": [
+  {
+   "name": "arrival-1",
+   "t": 34.2,
+   "around": 7,
+   "visible": [
+    {
+     "route": "154B",
+     "plate": "SBS 3897 B",
+     "pixels": 37993
+    }
+   ]
+  },
+  {
+   "name": "arrival-2",
+   "t": 113.325,
+   "around": 7,
+   "visible": [
+    {
+     "route": "7B",
+     "plate": "SG 4880 F",
+     "pixels": 307
+    },
+    {
+     "route": "184",
+     "plate": "SG 5607 G",
+     "pixels": 1616
+    },
+    {
+     "route": "74",
+     "plate": "SG 8679 M",
+     "pixels": 36203
+    }
+   ]
+  },
+  {
+   "name": "arrival-3",
+   "t": 126.75,
+   "around": 8,
+   "visible": [
+    {
+     "route": "7B",
+     "plate": "SG 4880 F",
+     "pixels": 1676
+    },
+    {
+     "route": "184",
+     "plate": "SG 5607 G",
+     "pixels": 36881
+    }
+   ]
+  },
+  {
+   "name": "arrival-4",
+   "t": 320.225,
+   "around": 6,
+   "visible": [
+    {
+     "route": "154",
+     "plate": "SBS 3047 A",
+     "pixels": 37851
+    },
+    {
+     "route": "154",
+     "plate": "SG 5827 U",
+     "pixels": 1699
+    }
+   ]
+  },
+  {
+   "name": "arrival-5",
+   "t": 336.6,
+   "around": 5,
+   "visible": [
+    {
+     "route": "52",
+     "plate": "SBS 2873 A",
+     "pixels": 50777
+    }
+   ]
+  },
+  {
+   "name": "arrival-6",
+   "t": 633.95,
+   "around": 6,
+   "visible": [
+    {
+     "route": "151",
+     "plate": "SBS 3104 T",
+     "pixels": 50802
+    }
+   ]
+  },
+  {
+   "name": "arrival-7",
+   "t": 761.9,
+   "around": 8,
+   "visible": [
+    {
+     "route": "154B",
+     "plate": "SBS 1167 E",
+     "pixels": 37949
+    },
+    {
+     "route": "154",
+     "plate": "SG 3631 P",
+     "pixels": 54
+    }
+   ]
+  },
+  {
+   "name": "arrival-8",
+   "t": 800.175,
+   "around": 9,
+   "visible": [
+    {
+     "route": "154",
+     "plate": "SG 3631 P",
+     "pixels": 50796
+    }
+   ]
+  },
+  {
+   "name": "arrival-9",
+   "t": 833.325,
+   "around": 8,
+   "visible": [
+    {
+     "route": "7B",
+     "plate": "SG 1971 K",
+     "pixels": 299
+    },
+    {
+     "route": "184",
+     "plate": "SG 2877 K",
+     "pixels": 1592
+    },
+    {
+     "route": "74",
+     "plate": "SBS 5912 B",
+     "pixels": 50682
+    }
+   ]
+  },
+  {
+   "name": "arrival-10",
+   "t": 846.725,
+   "around": 9,
+   "visible": [
+    {
+     "route": "7B",
+     "plate": "SG 1971 K",
+     "pixels": 1561
+    },
+    {
+     "route": "184",
+     "plate": "SG 2877 K",
+     "pixels": 36762
+    },
+    {
+     "route": "165",
+     "plate": "SG 5339 X",
+     "pixels": 275
+    }
+   ]
+  },
+  {
+   "name": "arrival-11",
+   "t": 1056.3,
+   "around": 4,
+   "visible": [
+    {
+     "route": "52",
+     "plate": "SG 3950 Y",
+     "pixels": 50738
+    }
+   ]
+  },
+  {
+   "name": "arrival-12",
+   "t": 1280.175,
+   "around": 6,
+   "visible": [
+    {
+     "route": "154",
+     "plate": "SG 1799 H",
+     "pixels": 37072
+    },
+    {
+     "route": "151",
+     "plate": "SG 2390 P",
+     "pixels": 320
+    },
+    {
+     "route": "156",
+     "plate": "SG 6975 E",
+     "pixels": 106
+    }
+   ]
+  },
+  {
+   "name": "arrival-13",
+   "t": 1294.35,
+   "around": 8,
+   "visible": [
+    {
+     "route": "151",
+     "plate": "SG 2390 P",
+     "pixels": 36144
+    },
+    {
+     "route": "156",
+     "plate": "SG 6975 E",
+     "pixels": 1693
+    }
+   ]
+  },
+  {
+   "name": "arrival-14",
+   "t": 1354.3,
+   "around": 9,
+   "visible": [
+    {
+     "route": "154B",
+     "plate": "SBS 5244 B",
+     "pixels": 38047
+    }
+   ]
+  },
+  {
+   "name": "arrival-15",
+   "t": 1553.65,
+   "around": 5,
+   "visible": [
+    {
+     "route": "184",
+     "plate": "SG 9147 M",
+     "pixels": 1678
+    },
+    {
+     "route": "74",
+     "plate": "SBS 9011 D",
+     "pixels": 50756
+    }
+   ]
+  },
+  {
+   "name": "arrival-16",
+   "t": 1566.725,
+   "around": 6,
+   "visible": [
+    {
+     "route": "184",
+     "plate": "SG 9147 M",
+     "pixels": 36945
+    }
+   ]
+  },
+  {
+   "name": "arrival-17",
+   "t": 1760.15,
+   "around": 6,
+   "visible": [
+    {
+     "route": "154",
+     "plate": "SG 3683 Z",
+     "pixels": 36955
+    }
+   ]
+  },
+  {
+   "name": "arrival-18",
+   "t": 1776.325,
+   "around": 5,
+   "visible": [
+    {
+     "route": "52",
+     "plate": "SG 6337 T",
+     "pixels": 50693
+    }
+   ]
+  },
+  {
+   "name": "largest",
+   "t": 776.675,
+   "around": 10,
+   "visible": []
+  },
+  {
+   "name": "queued",
+   "t": 25.275,
+   "around": 7,
+   "visible": [
+    {
+     "route": "154B",
+     "plate": "SBS 3897 B",
+     "pixels": 814
+    }
+   ]
+  }
+ ]
+}

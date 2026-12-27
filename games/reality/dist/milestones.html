@@ -37,7 +37,7 @@ details article{padding:14px 22px 19px 74px;max-width:930px}article a{font-size:
 <p><span id="recordBuild"></span>画面来自游戏模拟，点位取自实际运行轨迹。开门时间为本次运行记录，车道根据道路中心线推算。</p>
 <a href="./?city=sg&place=boonlay&time=day">从文礼地铁站出发 ↗</a></div></section>
 <div id="summary" class="row"></div>
-<p><a id="previous"></a>　<a id="loop" download></a></p>
+<p><a id="previous"></a>　<a id="lastTrack"></a>　<a id="loop" download></a></p>
 <div class="filters"><input type="search" id="search" placeholder="搜索编号、站名或验收要求" aria-label="搜索里程碑"><select id="phase" aria-label="阶段"><option value="">全部阶段</option></select><select id="filter" aria-label="进度"><option value="">全部状态</option></select></div>
 <p id="count" aria-live="polite"></p><div id="tasks"></div>
 <footer>模拟数据依据 © OpenStreetMap contributors，衍生地理数据以 ODbL 1.0 提供。线路资料来自 LTA、SG Bus Data 及运营商。<br>
@@ -47,15 +47,18 @@ const el=id=>document.getElementById(id),make=(tag,str)=>{const v=document.creat
 const label={stop:'停靠',inside:'弯中',before:'转弯前',after:'转弯后',straight:'沿途'}
 const read=async n=>(await fetch('validation/'+n+'.json')).json()
 try{
-const historical=new URLSearchParams(location.search).get('snapshot')==='2.5.0'
+const snapshot=new URLSearchParams(location.search).get('snapshot')
+const historical=snapshot==='2.5.0',before=snapshot==='2.7.0'
 const manifest=historical?'milestones-2.5.0':'milestones'
-const loop=historical?'loop':'coach-179'
-const track=historical?'record-2.5.0':'record'
-const frameDir=historical?'frames-2.5.0':'frames'
+const loop=historical?'loop':before?'coach-179':'coach-27111'
+const track=historical?'record-2.5.0':before?'record':'record-27111'
+const frameDir=historical?'frames-2.5.0':before?'frames':'frames-27111'
 const [data,record,journey,coverage]=await Promise.all([manifest,track,loop].map(read).concat(historical?[]:[read('areas')]))
 document.querySelector('a[download][href="validation/record.json"]').href='validation/'+track+'.json'
 el('loop').href='validation/'+loop+'.json'
 el('loop').textContent=historical?'下载 2.5.0 版四圈记录':'下载 179 路车流与净空检查'
+el('lastTrack').href=before?'./milestones.html':'./milestones.html?snapshot=2.7.0'
+el('lastTrack').textContent=before?'查看增站后 25 站回放':'查看增站前 24 站回放'
 el('previous').href=historical?'./milestones.html':'./milestones.html?snapshot=2.5.0'
 el('previous').textContent=historical?'返回当前验收清单':'查看 2.5.0 验收快照'
 document.querySelector('a[download][href="validation/milestones.json"]').href='validation/'+manifest+'.json'
@@ -107,7 +110,7 @@ function coverageTable(body,t){
  wrap.className='districts';wrap.tabIndex=0;wrap.setAttribute('role','region')
  wrap.setAttribute('aria-label',t.label+'分区走查')
  table.className='times'
- for(const k of [island?'规划区':'分区','开放道路 km','直段走查','入口点','通行待查','已核牌 / 已建','待查端点','估高比例']){
+ for(const k of [island?'规划区':'分区','原清单 km','原清单走查','含支路 km','限目的地 km','主网循环 km','可进出 km','仅可进 km','仅可出 km','未连通 km','无车道 km','扩展走查','入口点','通行待查','已核牌 / 已建','待查端点','估高比例']){
   const th=make('th',k);th.scope='col';header.append(th)
  }
  const contents=table.createTBody()
@@ -127,10 +130,10 @@ function coverageTable(body,t){
   else name.append(make('span',r.name),make('small',r.code))
   const percent=(n,total)=>total?(100*n/total).toFixed(1)+'%':'无样本'
   for(const v of [r.metres?(r.metres/1000).toFixed(3):'无记录',percent(r.checked,r.metres),
-   r.entries,r.unknown,r.verified+' / '+r.installed,r.ends,percent(r.estimated,r.buildings)])line.insertCell().textContent=v
+   r.open?(r.open/1000).toFixed(3):'无记录',...[r.destination,r.circuit,r.roundTrip,r.entryOnly,r.exitOnly,r.unlinked,r.noLane].map(n=>(n/1000).toFixed(3)),percent(r.driven,r.open),r.entries,r.unknown,r.verified+' / '+r.installed,r.ends,percent(r.estimated,r.buildings)])line.insertCell().textContent=v
  }
  wrap.append(table)
- body.append(wrap,make('small','直段走查只统计三款车都跑过的路段，路口转向和通行权限另核。入口点包括候选地点、站口、车站与停车点。出口牌按实际生成位置分区，只有实景核对后才计入已核。'))
+ body.append(wrap,make('small','原清单保留 2026 年 12 月 19 日的分类。扩展走查按 12 月 21 日中午的模拟小车通行规则，计入支路、目的地通道和孤立路段。只统计三款车全部实跑的直段。主网循环指按车道和转向规则能在公共主路网折返的路段，其他路段按能否从主网到达、返回分列。可进出可能需要在终点调头，现场通行权限另核。入口点包括候选地点、站口、车站与停车点。出口牌按实际生成位置分区，只有实景核对后才计入已核。'))
  const download=make('a','下载 55 个规划区与 332 个分区的原始统计 ↓')
  download.href='validation/areas.json';download.download='areas.json';body.append(download)
 }
@@ -168,7 +171,7 @@ function update(){
    M013:historical?null:[[
     ['ntuMaple','27241 · SPMS 站旁的 Maple'],['ntuGaia','27251 · Gaia'],['ntu4','27261 · Hall 4'],
     ['ntuEW','22529 · Pioneer 站 B 出口'],['ntuBL','Jurong West Central 3 · 右转进站'],['ntuAlight','22009 · 文礼下客道']
-   ],['从 SPMS 驾驶','bus=179&stop=14&ride=0'],['从先驱站 B 口搭乘','bus=179&stop=20']],
+   ],['从 SPMS 驾驶','bus=179&stop=15&ride=0'],['从先驱站 B 口搭乘','bus=179&stop=21']],
    M017:historical?null:[[
     ['tapproach','5 路 · 沿改道驶入'],['taround','靠左停车'],['twalk','从汤申路步道进入'],['tshelter','反向看临时站区']
    ],['前往 51011 候车区','place=51011'],['从上站驾驶 5 路','bus=5&dir=1&stop=18&ride=0']],
@@ -272,7 +275,7 @@ function update(){
    body.append(table,make('small','手动模式由程序控制方向、踏板和车门。'+conditions+'搭乘以公开时长范围的中值安排配速。'),log)
    if(!historical){
     const extra=make('a','查看周五至周一、不同时步的另外八圈车流记录 ↗')
-    extra.href='validation/coach-stress.json';body.append(extra)
+    extra.href=before?'validation/coach-stress.json':'validation/stress-27111.json';body.append(extra)
     const queue=make('a','先驱北路与 PIE 匝道 · 23 组变帧率复测 ↗')
     queue.href='validation/pie-queue.json';body.append(queue)
    }

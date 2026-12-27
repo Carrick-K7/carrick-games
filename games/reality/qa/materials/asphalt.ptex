@@ -1,0 +1,182 @@
+{
+ "label": "SG asphalt",
+ "name": "SG_asphalt",
+ "type": "graph",
+ "node_position": {
+  "x": 0,
+  "y": 0
+ },
+ "parameters": {},
+ "nodes": [
+  {
+   "name": "stones",
+   "type": "noise_white",
+   "node_position": {
+    "x": -520,
+    "y": -400
+   },
+   "parameters": {
+    "size": 9
+   },
+   "seed_int": 1932,
+   "seed_locked": true
+  },
+  {
+   "name": "grit",
+   "type": "noise_white",
+   "node_position": {
+    "x": -520,
+    "y": -150
+   },
+   "parameters": {
+    "size": 8
+   },
+   "seed_int": 367,
+   "seed_locked": true
+  },
+  {
+   "name": "wear",
+   "type": "perlin",
+   "node_position": {
+    "x": -520,
+    "y": 100
+   },
+   "parameters": {
+    "scale_x": 9,
+    "scale_y": 18,
+    "iterations": 5,
+    "persistence": 0.59
+   },
+   "seed_int": 6169,
+   "seed_locked": true
+  },
+  {
+   "name": "streaks",
+   "type": "noise_anisotropic",
+   "node_position": {
+    "x": -520,
+    "y": 350
+   },
+   "parameters": {
+    "scale_x": 32,
+    "scale_y": 6,
+    "smoothness": 0.62,
+    "interpolation": 1
+   },
+   "seed_int": 9342,
+   "seed_locked": true
+  },
+  {
+   "name": "asphalt",
+   "type": "shader",
+   "node_position": {
+    "x": -30,
+    "y": 30
+   },
+   "parameters": {},
+   "seed_int": 170,
+   "seed_locked": true,
+   "shader_model": {
+    "name": "Lane wear",
+    "global": "",
+    "instance": "",
+    "inputs": [
+     {
+      "name": "stones",
+      "type": "f",
+      "label": "stones",
+      "default": "0.5"
+     },
+     {
+      "name": "grit",
+      "type": "f",
+      "label": "grit",
+      "default": "0.5"
+     },
+     {
+      "name": "wear",
+      "type": "f",
+      "label": "wear",
+      "default": "0.5"
+     },
+     {
+      "name": "streaks",
+      "type": "f",
+      "label": "streaks",
+      "default": "0.5"
+     }
+    ],
+    "parameters": [],
+    "outputs": [
+     {
+      "type": "rgb",
+      "rgb": "$(name_uv)_rgb"
+     }
+    ],
+    "code": [
+     "float $(name_uv)_patch = $wear($uv) - 0.5;",
+     "float $(name_uv)_run = $streaks($uv) - 0.5;",
+     "float $(name_uv)_d = abs(abs($uv.x - 0.5 + 0.066 * $(name_uv)_patch) - 0.255);",
+     "float $(name_uv)_track = 1.0 - smoothstep(0.014, 0.136, $(name_uv)_d);",
+     "float $(name_uv)_grain = 31.0 * ($stones($uv) - 0.5) + 14.0 * ($grit($uv) - 0.5);",
+     "float $(name_uv)_shade = 93.5 + 30.0 * $(name_uv)_patch + 10.0 * $(name_uv)_run - $(name_uv)_track * (12.5 + 9.0 * $(name_uv)_run + 12.0 * $(name_uv)_patch);",
+     "vec3 $(name_uv)_rgb = (vec3($(name_uv)_shade + $(name_uv)_grain) + vec3(0.0,4.0,8.0)) / 255.0;"
+    ]
+   }
+  },
+  {
+   "name": "Material",
+   "type": "material",
+   "node_position": {
+    "x": 365,
+    "y": 30
+   },
+   "parameters": {
+    "albedo_color": {
+     "a": 1,
+     "r": 1,
+     "g": 1,
+     "b": 1,
+     "type": "Color"
+    },
+    "size": 9,
+    "roughness": 1,
+    "metallic": 0
+   },
+   "seed_int": 20,
+   "seed_locked": true
+  }
+ ],
+ "connections": [
+  {
+   "from": "stones",
+   "from_port": 0,
+   "to": "asphalt",
+   "to_port": 0
+  },
+  {
+   "from": "grit",
+   "from_port": 0,
+   "to": "asphalt",
+   "to_port": 1
+  },
+  {
+   "from": "wear",
+   "from_port": 0,
+   "to": "asphalt",
+   "to_port": 2
+  },
+  {
+   "from": "streaks",
+   "from_port": 0,
+   "to": "asphalt",
+   "to_port": 3
+  },
+  {
+   "from": "asphalt",
+   "from_port": 0,
+   "to": "Material",
+   "to_port": 0
+  }
+ ]
+}

@@ -1,6 +1,7 @@
 // Singapore neighbourhood traffic. Dimensions in metres, underside at road level.
 // Sections describe the sill, belt and roof separately so arches follow each axle.
 // Reference proportions: local Altis E210, Sienta XP170, Atto 3, H200 and NHR.
+import {wheelAngle,wheelRoll} from './sg-running.js'
 import {PI,T,S,C,WHITE,model,face,patch,box,wall,plane} from './geo.js'
 import {surface,LIT} from './render.js'
 import {onGround} from './sg-hills.js'
@@ -172,27 +173,25 @@ function batchAtlas(batch){
  }
  batch.clear();batch.set(atlas,vertices)
 }
-function wheelPair(p,medium){
- const r=p.r,w=p.W+(medium?.007:-.013),n=medium?8:14
- for(let s of sides){
-  const side=(a,d)=>[s*(w-d),r*C(a),r*S(a)]
-  for(let j=0;j<n;j++){
-   const t=T*j/n,u=T*(j+1)/n
-   face(side(t,0),side(u,0),side(u,.191),side(t,.191),trim,0,.76+.18*C(t))
-   if(!medium)face(side(t,.191),side(u,.191),[s*(w-.191),0,0],null,ink)
-   // Map the complete rotating hub and tyre onto the triangular end cap.
-   const x=s*w
-   face(side(t,0),side(u,0),[x,0,0],null,WHITE,p.rim)
-  }
+function tyreMesh(p,medium,s){
+ const r=p.r,w=.0955,n=medium?8:14
+ const side=(a,d)=>[s*(w-d),r*C(a),r*S(a)]
+ for(let j=0;j<n;j++){
+  const t=T*j/n,u=T*(j+1)/n
+  face(side(t,0),side(u,0),side(u,.191),side(t,.191),trim,0,.76+.18*C(t))
+  if(!medium)face(side(t,.191),side(u,.191),[s*(w-.191),0,0],null,ink)
+  // Map the complete rotating hub and tyre onto the triangular end cap.
+  const x=s*w
+  face(side(t,0),side(u,0),[x,0,0],null,WHITE,p.rim)
  }
 }
 function makeAxles(p,medium=false){
  p.rim=p.truck?STEEL:p.kind==='suv'?SPORT:ALLOY
- return model(()=>wheelPair(p,medium),batch=>{
+ return sides.map(s=>model(()=>tyreMesh(p,medium,s),batch=>{
   const data=batch.get(p.rim)
   for(let i=0;i<data.length;i+=8){data[i+3]=.5+data[i+2]/(2*p.r);data[i+4]=.5-data[i+1]/(2*p.r)}
   batchAtlas(batch)
- })
+ }))
 }
 function interpolate(rows,z){
  let i=1
@@ -567,8 +566,8 @@ function shadow(p){
  for(const s of sides)face([-k,y,s*(n-.283)],[k,y,s*(n-.283)],[k*.76,y,s*n],[-k*.76,y,s*n],0x3b4041)
 }
 function distant(p,color,i,medium){
- // Medium keeps both rotating axles. Past 100 m baked wheels share the body draw.
- const {L,W,H,r,end:e,ax,roof:[a,b,c,d],deck:[f,u,v,m],lorry,truck}=p
+ // Lamps and side mirrors simplify with distance. Axles remain articulated.
+ const {L,W,H,end:e,roof:[a,b,c,d],deck:[f,u,v,m],lorry,truck}=p
  const shell=[[-L,f,W*.83],[a,u,W],[d,v,W],[e,m,W*.893]]
  for(let j=1;j<shell.length;j++){
   const [z,y,w]=shell[j-1],[q,h,k]=shell[j]
@@ -588,7 +587,6 @@ function distant(p,color,i,medium){
    wall(s*.508,p.lampY,-L-.019,.344,truck?.228:.119,PI,WHITE,LAMP)
    wall(s*.548,lorry?.656:p.tailY,L+.02,.32,p.van?.333:.135,0,WHITE,TAIL)
   }else{
-   for(const h of ax)wall(s*(W+.004),r,h,1.74*r,2*r,-s*PI/2,trim)
    wall(s*.502,p.lampY,-L-.02,.366,.121,PI,0xc4dbed)
    wall(s*.543,lorry?.656:p.tailY,L+.021,.336,.111,0,0xcb1f19)
   }
@@ -625,17 +623,19 @@ export function prepareLocals(){
   fleet.push(variants)
  }
 }
-export function drawLocal(id,x,y,z,h,travel,distance,brake=false,night=false,pitch=0){
+export function drawLocal(id,x,y,z,h,travel,distance,brake=false,night=false,pitch=0,pose={travel,pitch}){
  const draw=onGround(x,y,z)
  const k=Math.abs(id|0),kind=mix[k%mix.length],p=classes[kind],colors=fleet[kind]
  const car=colors[((Math.imul(k,2654435761)>>>11)%colors.length)]
  const close=distance<43,rolling=distance<101
  draw(close?car.close:rolling?car.middle:car.far,x,y,z,h,pitch)
- if(rolling){
-  const angle=-travel/p.r,dx=-S(h),dz=C(h),axles=close?p.axles:p.smallAxles
-  for(const a of p.ax){
-   const wheelZ=a*C(pitch)+p.r*S(pitch)
-   draw(axles,x+dx*wheelZ,y+p.r*C(pitch)-a*S(pitch),z+dz*wheelZ,h,angle+pitch)
+ const dx=-S(h),dz=C(h),axles=close?p.axles:p.smallAxles
+ for(const a of p.ax){
+  const wheelZ=a*C(pitch)+p.r*S(pitch)
+  for(let i=0;i<2;i++){
+   const span=sides[i]*(p.W-.0955+(close?-.013:.007))
+   const angle=a<0?wheelAngle(pose.steer,p.ax[1]-p.ax[0],span):0
+   draw(axles[i],x+dx*wheelZ+dz*span,y+p.r*C(pitch)-a*S(pitch),z+dz*wheelZ-dx*span,h+angle,wheelRoll(pose,span,p.r,a<0))
   }
  }
  if(night)draw(p.running,x,y,z,h,pitch)

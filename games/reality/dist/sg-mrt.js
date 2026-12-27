@@ -142,6 +142,12 @@ function setup(row){
  // Use named station building entrances where mapped. Covered stairs at
  // stations straddling a road start at the nearest clear verge, on each side.
  for(const side of both){
+  if(code==='STC'){
+   // B is on the mall link above the street. Put the foot of its
+   // stairs on the public side of the interchange hall (OSM 2402427014).
+   if(side===1)doors.push({u:24.5,v:13.2,side,letter:'B'})
+   continue
+  }
   if(code==='EW27'&&side<0)continue
   const pioneer=code==='EW28'
   const mapped=exits.filter(p=>p[1]*side>0).sort((a,b)=>abs(a[0])-abs(b[0]))
@@ -287,14 +293,20 @@ function entrance(t,{u,v,side},letter){
  const inner=(v+edge*side)*.5, span=abs(v)-edge
  const finish=u+6, start=u-6, h=6.03
  const clr=lrt?0x69a99b:0xd4dbda
- box(finish,h-.25,inner,5.24,.5,span+5.05,concrete,true)
+ // The upper landing begins *after* the final riser. Keep the rail
+ // on its open side and both piers out of the ascending flight.
+ const cut=t.code==='STC'
+ box(finish+(cut?.81:0),h-.25,inner,cut?3.62:5.24,.5,span+5.05,concrete,true)
  box(finish,h+2.45,inner,5.64,.26,span+5.46,metal,true)
  for(const d of both){
   const x=finish+d*2.49
-  box(x,h+.51,inner,.15,1.08,span+4.8,light)
-  wall(x+.09*d,h+.62,inner,span+4.6,.59,-d*PI/2,glazing)
-  for(let j=0;j<span-1;j+=4.5)box(x,h+1.47,v-j*side,.135,2.13,.14,light)
-  box(finish+d*1.69,2.85,v,.74,5.7,1.17,concrete)
+  const trim=cut&&d<0?4.48:0
+  const rail=x+(trim?1.55:0),mid=inner-trim*side/2
+  box(rail,h+.51,mid,.15,1.08,span+4.8-trim,light)
+  wall(rail+.09*d,h+.62,mid,span+4.6-trim,.59,-d*PI/2,glazing)
+  for(let j=trim/2;j<span-1+trim/2;j+=4.5)box(rail,h+1.47,v-j*side,.135,2.13,.14,light)
+  if(cut)box(finish+d*1.07+.74,2.85,v,.74,5.7,1.17,concrete)
+  else box(finish+d*1.69,2.85,v,.74,5.7,1.17,concrete)
   const z=v+d*2
   box(start+d*1.98,1.77,z,.16,3.54,.16,dark)
   slope(start+1,3.5,finish-1,h+2.55,z,.23,clr)
@@ -318,7 +330,10 @@ function entrance(t,{u,v,side},letter){
   const tex=art.letters[letter==='A'?0:1]
   panel(t,start-.36,3.11,v-side*2.4,-side,4.76)
   wall(start+2.63,3.12,v-side*2.47,.91,.68,side>0?PI:0,WHITE,tex)
-  wall(start-2.65,3.03,v-1.75,.76,.57,PI/2,WHITE,tex)
+  if(t.code==='STC'){
+   box(start-2.86,3.03,v-2.53,.19,.67,.86,dark)
+   wall(start-2.97,3.03,v-2.53,.76,.57,PI/2,WHITE,tex)
+  }else wall(start-2.65,3.03,v-1.75,.76,.57,PI/2,WHITE,tex)
   plane(start-1.69,.081,v,3.14,4.67,WHITE,art.tiles,1.5,2.2)
   plane(start-1.77,.09,v,.32,4.38,0xffcd48)
   for(const d of both){
@@ -414,7 +429,7 @@ function concourse(t,near){
    entrance(t,{u:-u,v:-v,side:-side},'A')
   })
   else if(code==='EW28')entrance(t,door,'B')
-  else entrance(t,door)
+  else entrance(t,door,door.letter)
  }
  if(code==='EW27'){
   plane(-5.3,.079,0,22,2*edge+4,WHITE,art.tiles,10,11)

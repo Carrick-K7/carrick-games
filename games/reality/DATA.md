@@ -1,8 +1,20 @@
-# Carrick Reality · 2.8.0
+# Carrick Reality · 2.9.0
 
-2026 年 12 月 20 日
+2026 年 12 月 26 日
 
 从开始页选择深圳坂田或新加坡。方向键切换，回车进入。两张地图共用浏览器标题和入口，各自保存位置、车辆和行程。设置中的「切换地图」返回开始页。未指定城市的旧版分享链接仍进入坂田。新加坡链接支持 `?city=sg&place=nus`、`?city=sg&place=ntu`、`?city=sg&place=sentosa`、`?city=sg&bus=123&stop=10&ride=0`。stop 从零起算，ride=0 为驾驶。打开指定位置或线路后，该城市从新的位置继续。封面为概念图，实际场景由游戏实时渲染。
+
+## 2.9.0 · 新加坡行程与班次
+
+- 地图支持按方向规划车行和步行，保留驾驶控制。[道路、步道和交通限制](qa/roads-sources.md)的开放数据采用 © OpenStreetMap contributors，按 ODbL 1.0 提供。道路、步行路线、通行与转向规则和靠站轨迹在地图的资料说明中可单独下载。站间车道中心、路缘加宽、临时车道和时段内的行驶速度为模拟。
+- [停车场依据](qa/parking.md)按场列出入口、车道、限高和收费来源。K 打开停车面板，展开「查看依据」可区分现实参照和游戏内模拟车位。新加坡停车参照点来自 © OpenStreetMap contributors，按 ODbL 1.0 提供。W57 基本资料取自新加坡建屋局 HDB Carpark Information（Singapore Open Data Licence）。
+- 新加坡新增 Bayfront Plaza 地面场、兀兰 892C 的两个楼层、Waterway Point 地下一层。按 K 可选择从闸口排队入内，沿坡道到车位。按 F 步行至商场，返回原层后可取车。限高和模拟范围见[闸口与楼层](qa/parking.md#290-闸口与楼层)。
+- [南大生物科学学院 27111](qa/ntu-biology.md)依据 SMRT 公告按新加坡运营日期增停。保留历史班次和旧站码，分别验证旧档、新站及区间车。
+- LTA 的 Arrow、LaneMarkings 和 WordMarkings 图层按 Singapore Open Data Licence 引用。匹配 © OpenStreetMap contributors 道路后的[路面标线](qa/roads-sources.md)可在新加坡地图「地图数据与模拟范围」中下载。
+- [盛港](qa/hubs-sengkang.md)把地铁 D 口、轻轨层与街层分开。83 从 B4 续行，83T 终到 A2。
+- [大巴窑](qa/hubs-toa-payoh.md)、[勿洛](qa/hubs-bedok.md)及[武吉巴督](qa/hubs-bukit-batok.md)分别建模。资料包含站码、泊位依据、通行方向及进出站复测。非载客端点保留司机空驶段。旧乘客存档与旧版驾驶存档分开迁移。
+- [时刻、假期、改道、逐班配车和未核差异](qa/service-days.md)覆盖 605 个编号的 804 个境内运营方向。站序以 LTA 公布的 XML 为主，校历只在收录的学期内使用。计划时刻与运行模拟分开。车牌为游戏模拟登记号，班次证据另记真实调配。站点列表、选乘与临近车流使用同一班次记录。
+- [克兰芝环路、武吉宝美环岛和靠站轨迹](qa/service-alignments.md)由道路、站点和实际车身宽度推算。[车辆操控与动力](qa/vehicles-driving.md)、[信号排队](qa/vehicles-signals.md)及[固定站观察](qa/vehicles-weekday.md)各有独立回放。小客车以适用版本为准，Jazz Crosstar 对应零百 9.6 秒。
 
 ## 2.8.0 · 驾驶与公交
 
@@ -96,6 +108,8 @@ node tests/with-browser-lock.mjs node games/reality/qa/endurance.mjs .ci/Carrick
 Contains information from LTA Train Station Exit Point and HDB Property Information accessed on 20 December 2026 from [data.gov.sg](https://data.gov.sg/), made available under the [Singapore Open Data Licence version 1.0](https://data.gov.sg/open-data-licence).
 
 ### 线路与设备复测
+
+2.9.0 集成后的车流结果见[南大增站与旧运营日复测](qa/ntu-biology.md)。两套站序各完成 12 圈。下文的 24 站车速及车身数据对应 2.7.0 历史快照。
 
 - `node check-179.mjs --extended` 增加[八圈时段测试](dist/validation/coach-stress.json)，按游戏新加坡时钟 12 月 18–21 日的工作日、周六、周日复跑，模拟步长为 1/60 至 1/30 秒。标准四圈与扩展八圈合计 288 次停靠。每一步保留同一辆社会车辆与周边巴士的引用，核对下一步的位移，车辆离开模拟范围前消失即失败。先驱北路与 PIE 支路四个信号点共用路口区域，驶入前留出清空路口的空间。信号相位、路口范围与跟车策略均为模拟。
 
@@ -265,7 +279,7 @@ node check-coverage.mjs
 
 - 在基础路网之外增加 479 段允许公交驶入的道路，为避免私家车误入，新增路段不供出租车规划。对 18 个枢纽的 479 次进出站重算路径。这两项分别统计地图要素和公交行程。19 个楼体按通道切开底层，内部设施和净空为估算。站间匹配记录见 sg-bays-audit.json。设置页提供 ODbL 地理数据下载，除原有的 gzip JSON 外，sg-priority.js、sg-passages.js、sg-stations.js 为未混淆的静态数据模块。
 - 结合 [名胜世界交通指南](https://www.rwsentosa.com/en/about/getting-here)、[巴士站资料](https://landtransportguru.net/resorts-world-sentosa-bus-terminal/) 与 [2023 年站台照片](https://commons.wikimedia.org/wiki/File:Resorts_World_Sentosa_bus_stop_12-11-2023.jpg)，按地图线路重做 123 路经过 14519 站的匝道、地下站、出站路段，地下 7.2 米为游戏估算。直接打开 `?city=sg&bus=123&stop=40&time=day` 可体验。重点区间以米记录，格式为线路号、方向、区间。95/0/0 从 905 调到 481，179/0/22 从 905 调到 627，123/0/39 从 2545 调到 2533，123/0/40 由缺失改为 1744，502/0/76 从 60 调到 91，652/0/10 从 2212 调到 1319，854e/0/23 从 3691 调到 3909。按 [854e](https://landtransportguru.net/bus854e/) 和站序沿 PIE 至 Bedok North Road。651 两处保留经过 Blk 749 的路径，旧路线轨迹与站表存在差异。
-- [交通警察驾驶理论手册 B 部分](https://www.police.gov.sg/docs/spf/spf/knowledge-hub/traffic/bt-eng-24126.pdf#page=28) 第 42、43 段用于出口预告牌式样。219 个有号出口节点中，184 处可识别来车与分岔方向，178 处找到可用安装点，含 12 处隧道预告。上游 100、200 或 300 米按游戏道路长度放样。位置、颜色、牌面内容与立牌方式尚未逐处对照街景。补充排水路缘、盲道与公交站。周边车按有向道路行驶，可排队、制动、亮灯。新增车辆参考 Corolla Altis、Sienta、Atto 3、Hiace、Isuzu NHR，车牌为生成数据。信号只约束模拟车流，玩家可自由驾驶。
+- [交通警察驾驶理论手册 B 部分](https://www.police.gov.sg/docs/spf/spf/knowledge-hub/traffic/bt-eng-24126.pdf#page=28) 第 42、43 段用于出口预告牌式样。219 个有号出口节点按来车方向与分流归为 216 组，均安装预告与确认牌，含 14 处隧道预告。预告在分流前 50 至 450 米按游戏道路长度放样，40 处预告和 73 处确认牌参考 LTA 位置。位置、颜色、牌面内容与立牌方式尚未逐处对照街景。补充排水路缘、盲道与公交站。周边车按有向道路行驶，可排队、制动、亮灯。新增车辆参考 Corolla Altis、Sienta、Atto 3、Hiace、Isuzu NHR，车牌为生成数据。信号只约束模拟车流，玩家可自由驾驶。
 - 参照 [LTA 网络图](https://www.lta.gov.sg/content/ltagov/en/map/train.html)、[文礼站出口](https://journey.smrt.com.sg/journey/station_info/boon-lay/exits/) 与 [裕廊坊](https://jurongpoint.com/location)，加入 41 座高架地铁站和 42 座轻轨站、159 组出入口楼梯、文礼至裕廊坊的连廊。补回 21 段轨道地图线，累计单线长度约 38 公里。未建运行列车。楼梯和通道为外观模型。使用 `?city=sg&place=boonlay` 查看。
 - [国大](https://nus.edu.sg/research/)、[中央图书馆](https://www.nus.edu.sg/nuslibraries/spaces/our-libraries/central-library)、[南大 Gaia](https://www.ntu.edu.sg/business/news-events/news/story-detail/welcome-to-gaia) 和 [华裔馆](https://www.ntu.edu.sg/chc/contact-us) 的外观参考校方资料。补充校园入口并调整 95、179 的 12 处候车设施。新加坡河至莱佛士坊包括浮尔顿酒店、One Fullerton、加文纳桥、桥北与河岸部分店屋、大华银行大厦等。参照 [URA 浮尔顿大厦](https://www.ura.gov.sg/conservation/find-a-building/conservation-portal/071-fltbdg/)、[浮尔顿历史建筑群](https://www.fullertonhotels.com/the-fullerton-heritage-singapore/about-us)、[URA 桥梁资料](https://www.ura.gov.sg/conservation/find-a-building/conservation-portal/073-sbrg/)、[UOB](https://www.uob.com.sg/gallery/reachingforthesky.html)。立面、材质和周围植被为程序建模。参考照片没有打包进游戏。
 
@@ -586,3 +600,7 @@ node check-coverage.mjs
 7. 地形参考 [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)，Skadi 数据块 [N22E114](https://s3.amazonaws.com/elevation-tiles-prod/skadi/N22/N22E114.hgt.gz)，取样简化为局部相对高程。
 8. [龙岗政府在线园区外观参考](https://www.lg.gov.cn/xxgk/xwzx/lgyw/bmdt/content/post_10511497.html) 和 [华为科研中心参考](https://www.szadg.com/1331.html)。园区归属参考 OSM 地块 218215502 与 1068798210。外观和标识位置为示意。
 9. 布龙路与坂雪岗大道路口参考 [深圳晚报](https://www.sznews.com/news/content/mb/2026-03/10/content_31970957.htm) 和 [南方+](https://static.nfnews.com/content/202604/13/c12332534.html?enterColumnId=79) 的改造报道和现场图。
+
+## 新加坡建筑、入口与商业地址
+
+`sg/fronts.bin` 使用 © OpenStreetMap contributors（[ODbL](https://www.openstreetmap.org/copyright)，2026-12-16）、[HDB 组屋资料](https://data.gov.sg/datasets/d_17f5382f26140b1fdae0ba2ef6239d2f/view)、[URA 保护建筑边界](https://data.gov.sg/datasets/d_a328030a7344573a34fd92808cb5713c/view)和 [NEA 熟食中心](https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view)。三项政府公开数据受 [Singapore Open Data Licence 1.0](https://data.gov.sg/open-data-licence) 许可。详见源码中的 qa/address-review.md。街景陈设和立面为模拟，店名依据地图快照，营业状态及现场出入口可能变化。

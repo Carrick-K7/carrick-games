@@ -56,18 +56,21 @@ function glazing(){
 function stationHall(t){
  local(origin[0],hubDepth,origin[1],turn,()=>{
   plane(0,.006,-15,430,210,0xd6d2c9,mats.road,58,29)
-  plane(0,6.79,-16,383,168,0x464950)
-  wall(-169,3.34,-27,67,6.88,PI/2,0xb3b7af)
+  // The two main ramps and both return lanes have independent roofs.
+  // Leave their exact openings in the western end of the flat slab.
+  plane(26.75,6.79,-16,329.5,168,0x464950)
+  for(const [a,b]of [[-100,-43],[-32,-6.5],[4,6.5],[17.7,44.5],[55.3,68]])plane(-164.75,6.79,(a+b)/2,53.5,b-a,0x464950)
+  for(const [a,b]of [[-60.5,-43],[-32,-6.5],[4,6.5]])wall(-169,3.34,(a+b)/2,b-a,6.88,PI/2,0xb3b7af)
   wall(189.4,3.34,8,69,6.88,PI/2,0xb3b7af)
-  for(const [x,z,w]of [[-196,2,95],[-193,25,86],[-172,39,50],[-168,60,60],[220,-48,80],[220,-23,80],[220,-61,80],[211,-86,88]]){
+  for(const [x,z,w]of [[-196,4.7,95],[-193,25,86],[-172,39,50],[-168,60,60],[220,-48,80],[220,-23,80],[220,-61,80],[211,-86,88]]){
    wall(x,3.31,z,w,6.92,0,0xb3b7af)
    wall(x,1.78,z-.04,w,.42,0,0x146256)
   }
-  for(const [x,z,w] of [[-151,-55,65],[-151,34,26],[185,8,72],[184,-54,17]]){
+  for(const [x,z,w] of [[-151,-65.25,44.5],[-151,-27.25,9.5],[-151,34,26],[185,8,72],[184,-54,17]]){
    wall(x,3.29,z,w,7.08,PI/2,0xb7b6ae)
    wall(x+Math.sign(x)*-.06,1.78,z,w,.53,PI/2,0x137467)
   }
-  for(const [x,z,w]of [[0,-84,396],[15,61,354],[-153,0,5],[189,27,11]]){
+  for(const [x,z,w]of [[0,-84,396],[15,61,354],[189,27,11]]){
    wall(x,3.25,z,w,7.26,0,0xb3b7af)
    wall(x,1.61,z-Math.sign(z)*.05,w,.54,0,0x295a52)
   }
@@ -131,7 +134,7 @@ function stationHall(t){
     box(u,1.78,glass+side*.21,1.48,2.71,.065,0x8ba7ad)
     box(u,1.45,glass+side*.25,1.48,.099,.04,0xf7f6ec)
     box(x+d*7.62,.68,edge-side*.6,.165,.84,.165,amber)
-    plane(x+d*7.62,.112,z, .167,4.22,amber)
+    plane(x+d*7.62,.086,z, .167,4.22,amber)
    }
    wall(x+side*3.31,4.22,glass+side*.053,6.43,1.61,angle,WHITE,t.bay[id])
    wall(x-side*5.9,5.09,edge+side*.16,4.13,1.13,angle+1.06,WHITE,t.bay[id])
@@ -146,22 +149,22 @@ function stationHall(t){
 }
 function ramps(t,external){
  for(const [id,[from,to]] of woodWays){
-  const w=db.roads[id],a=w[5]
+  const w=db.roads[id],a=w[5],west=id===143627
   let run=0
   for(let j=2;j<a.length;j+=2){
    const x=a[j-2],z=a[j-1],u=a[j]-x,v=a[j+1]-z,len=Math.hypot(u,v)
    const rot=Math.atan2(u,-v)
-   const steps=Math.ceil(len/5)
+   const steps=Math.ceil(len/(west?4:from!==to?2:5))
    for(let k=0;!external&&k<steps;k++){
-    const at=(k+.5)/steps,d=run+at*len,level=hubDepth*(from+(to-from)*d/w[7])
+    const at=(k+.5)/steps,d=run+at*len,level=w.b1Level(d)
     const px=x+u*at,pz=z+v*at
-    const toPos=(s,r,y)=>[x+u*s+v/len*r,y+hubDepth*(from+(to-from)*(run+s*len)/w[7]),z+v*s-u/len*r]
+    const toPos=(s,r,y)=>[x+u*s+v/len*r,y+w.b1Level(run+s*len),z+v*s-u/len*r]
     const strip=(l,r,y,h,col,tex=0)=>face(toPos(k/steps,l,y),toPos(k/steps,r,h),toPos((k+1)/steps,r,h),toPos((k+1)/steps,l,y),col,tex)
     {
      strip(-4.87,4.87,.049,.049,0xe6e1d7,mats.road)
      if(id===143709||id===143617)continue
      for(let s of [-1,1])strip(s*2.72,s*2.85,.076,.076,amber)
-     if(from===to)continue
+     if(from===to&&(!west||!level))continue
      for(let s of [-1,1]){
       strip(s*4.21,s*4.21,-.25,6.48,0xd0cfc4)
       strip(s*4.16,s*4.16,.54,.84,0x16736a)
@@ -176,17 +179,30 @@ function ramps(t,external){
    }
    run+=len
   }
-  if(from===to)continue
-  const end=from?a.length-2:0,next=end?end-2:2
+  if(west){
+   // The open return curve connects at the far end of each straight.
+   // Its pavement is already visible in the exterior world.
+   if(external){portal(a,2,0,true,t,true);portal(a,a.length-4,a.length-2,false,t,true)}
+  }else if(from!==to){
+   const end=from?a.length-2:0
+   portal(a,end,end?end-2:2,from,t)
+  }
+ }
+ function portal(a,end,next,exit,t,open=false){
   const x=a[end],z=a[end+1],rot=Math.atan2(a[next]-x,z-a[next+1])
   local(x,0,z,rot,()=>{
    if(external){
     box(0,6.77,0,10.2,.97,6.9,0x686d70,true)
     for(let s of [-1,1])box(s*4.76,3.3,0,.97,6.65,6.87,0x9a9d97)
-    box(0,3,-3.33,8.61,6.25,.08,0x2b3033)
-    wall(0,5.59,3.49,7.38,1.44,0,WHITE,from?t.out:t.entry)
+    if(!open){
+     // Cast a short shadow under the lintel. A full-height black panel
+     // across the exit used to bisect a coach before the camera changed.
+     plane(0,.058,-1.6,8.38,3.28,0x625f5a)
+     box(0,6.31,-3.33,8.61,.38,.08,0x2b3033)
+    }
+    wall(0,5.59,3.49,7.38,1.44,0,WHITE,exit?t.out:t.entry)
    }else{
-    plane(0,.023,16,15,39,0xf3f2eb,mats.road,3,6)
+    plane(0,.023,19.5,15,39,0xf3f2eb,mats.road,3,6)
     for(const s of [-1,1])box(s*5.11,.57,13,1.1,1.38,29,0xa0a19c)
    }
   })
@@ -198,10 +214,17 @@ export function prepareWoodlands(){
  interior=model(()=>{stationHall(t);ramps(t,false)})
  portals=model(()=>ramps(t,true))
 }
+// The overhang and front axle reach the ramp before the coach centre.
+// Switch to its dedicated road mesh before the tyres meet the flat
+// exterior tile, retaining the ordinary pedestrian and car threshold.
+export function woodInterior(centre){
+ const y=centre.elev??(centre.y-1.67)
+ return woodZone(centre.x,centre.z)&&y<(centre.spec==='bus'?.045:-.13)
+}
 export function drawWoodlands(cam,centre){
  const [x,y,z]=cam
- const inside=centre?(centre.elev??(centre.y-1.67))<-.13:y<-.1
- if(inside&&woodZone(centre?.x??x,centre?.z??z)){draw(interior);return true}
+ const inside=centre?woodInterior(centre):y<-.1&&woodZone(x,z)
+ if(inside){draw(interior);return true}
  if(Math.hypot(x-origin[0],z-origin[1])<840)draw(portals)
  return false
 }

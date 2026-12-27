@@ -13,11 +13,43 @@ let profiles=new WeakMap()
 const sections=new Map([
  ['75/0',['44989',0,'44069',70]],
  ['75/1',['43991',70,'43991',0]],
- ['5/1',['51011',270,'51011',155]],
+ ['5/1',['50051',18,'52071',18]],
+ ['129/1',['50169',18,'52071',18]],
+ ['130/1',['50169',18,'51021',18]],
+ ['851/1',['01112',18,'07531',18,'50051',18,'51021',18]],
  ['21/0',['52049',10,'52119',15]],
- ['48/0',['07551',150,'07551',110]]
+ // Each distinct path from the previous stop protects its turn into
+ // Boon Lay. The 79 continues past B4 rather than finishing there.
+ ['79/0',['22491',12,'22499',12]],
+ ['179A/0',['27261',12,'22009',0]],
+ ['192/1',['22259',12,'22009',0]],
+ ['181/1',['22449',12,'22009',0]],
+ ['241/0',['22509',12,'22009',0]],
+ // The Kranji Loop right turn, the last bend of the return and the
+ // counterflow through Bukit Purmei use the same measured swept width.
+ ['925A/0',['49111',24,'49259',35]],
+ ['925/1',['49251',25,'49119',25]],
+ ['123/0',['14389',28,'14381',45]],
+ ['647/0',['28229',440,'28229',55]],
+ ['174e/0',['06029',52,'06029',48]],
+ ['36/0',['02159',65,'02159',55]],
+ ['676/0',['63059',43,'63059',48,'03501',40,'03501',52]],
+ ['95/0',['18309',50,'18309',50]],
+ ['123/1',['09059',62,'09059',50,'06159',48,'06159',51]],
+ ['169A/0',['46271',62,'46271',64]],
+ ['668/1',['54299',65,'54299',45]],
+ ['960e/1',['46499',70,'46499',75]],
+ ['502/0',['09048',60,'09048',48]],
+ ['32/1',['11379',0,'11189',25]],
+ ['74/0',['11389',35,'11379',0]],
+ ['74/1',['11379',0,'11381',38]],
+ ['502A/0',['22609',0,'22191',37]],
+ ['185/1',['22199',40,'22609',0]],
+ ['48/0',['84299',0,'84431',39,'01541',18,'07531',18]],
+ ['48/1',['84439',40,'84299',0]]
 ])
 
+const woodStop=id=>id==='46008'||id==='46009'
 export function prepareBusway(){
  cells.clear()
  profiles=new WeakMap()
@@ -26,18 +58,30 @@ export function prepareBusway(){
  for(const line of db.lines){
   const section=sections.get(line[0]+'/'+line[1])
   const full=line[0]==='179'||line[0]==='199'
-  if(!section&&!full&&!line[3].some(terminal))continue
+  if(!section&&!full&&!line[3].some(id=>terminal(id)||woodStop(id)))continue
   const trip=busTrip(line)
   if(!trip)continue
   if(full)sample(trip,0,trip.total)
-  if(section){
-   const first=trip.list.find(p=>p.id===section[0]),last=trip.list.find(p=>p.id===section[2])
-   if(first&&last)sample(trip,first.d-section[1],last.d+section[3])
+  for(let i=0;i<(section?.length||0);i+=4){
+   const first=trip.list.find(p=>p.id===section[i]),last=trip.list.find(p=>p.id===section[i+2]&&p.d>=first?.d)
+   if(first&&last)sample(trip,first.d-section[i+1],last.d+section[i+3])
   }
   // Each direction of a loop may have a different entrance. Include a
   // common section once even when many services share the same stand.
   for(let i=1;i<trip.list.length;i++){
    const a=trip.list[i-1],b=trip.list[i]
+   // Protect the approach to each Woodlands portal. Bus bays and
+   // turns in the underground hall do not occupy the street overhead.
+   const leaving=woodStop(a.id)
+   if(leaving||woodStop(b.id)){
+    const grade=trip.wood.find(([start,end])=>leaving?start===a.d:end===b.d)
+    const key='B1/'+a.id+'/'+b.id
+    if(grade&&!sampled.has(key)){
+     sampled.add(key)
+     sample(trip,leaving?grade[1]-16:a.d,leaving?b.d:grade[0]+16,true)
+    }
+    continue
+   }
    if(!a.stand&&!b.stand)continue
    const key=[a.stand?.key||a.id,b.stand?.key||b.id,Math.round(10*(b.d-a.d))].join('-')
    if(sampled.has(key))continue
@@ -46,12 +90,16 @@ export function prepareBusway(){
   }
  }
  prepareShoulders(segments)
- function sample(trip,from,to){
-  const start=max(0,floor(from/100)*100),end=min(trip.total,to)
+ function sample(trip,from,to,exact=false){
+  const start=max(0,exact?from:floor(from/100)*100),end=min(trip.total,to)
+  let tile=start
   for(let next=start;next<end+1.25;next+=1.25){
    const d=min(next,end)
    const p=point(trip.seg,d),ahead=point(trip.seg,d+5.1),back=point(trip.seg,d-4.7)
-   if(d%100===0)nearby(p.x,p.z,t=>{for(const s of t.r)segments.add(s)},1)
+   if(next>=tile){
+    nearby(p.x,p.z,t=>{for(const s of t.r)segments.add(s)},1)
+    tile+=100
+   }
    // The coach is centred on its last stop. Clamping just the forward
    // axle would leave the final metre out of the pier clearance test.
    const half=min(d,trip.total-d,4.9)
@@ -135,7 +183,7 @@ function prepareShoulders(segments){
     // widths are 3.25 and 4.9 m. Taper both verges into the fork.
     const taper=id===11955?1.65*max(0,1-(way[7]-s[8]-a)/34):
      id===105688?1.65*max(0,1-(s[8]+a)/(d>0?28:7)):0
-    offsets[i]=max(taper,d<0?bayWidth(id,cx+shift*u,cz+shift*v,nx,nz,w):0,nanyangFlare(cx,cz,-u*d,-v*d),
+    offsets[i]=max(taper,d<0?bayWidth(id,cx+shift*u,cz+shift*v,nx,nz,w):0,nanyangFlare(cx,cz,-u*d,-v*d,id),
      shoulder(cx+w*nx+shift*u,cz+w*nz+shift*v,nx,nz))
    }
    const side={s,d,w,nx,nz,step,offsets}

@@ -1,3 +1,5 @@
+import {parkingDirections} from './sg-garage-walk.js'
+import {decks,deckPose} from './sg-garages.js'
 // Game lots surveyed against the collision/road layers. These are simulated
 // surface bays, not a directory of real car parks or live vacancy information.
 const data={
@@ -25,24 +27,27 @@ const data={
 }
 export const bayWidth=3.25,bayLength=6.4
 export const lots=Object.fromEntries(Object.entries(data).map(([city,rows])=>[city,rows.map(([id,name,x,z,h])=>({id,name,x,z,h,c:Math.cos(h),s:Math.sin(h)}))]))
+export const parkingLots=city=>city==='sg'?[...lots.sg,...decks]:lots[city]
 export function pose(lot,bay,manual=false,noseIn=false){
  const dx=(bay-2)*bayWidth,dz=manual?8.6:0
- return {x:lot.x+lot.c*dx-lot.s*dz,z:lot.z+lot.s*dx+lot.c*dz,h:lot.h+(noseIn?0:Math.PI)}
+ return {...(lot.level?deckPose(lot):{}),x:lot.x+lot.c*dx-lot.s*dz,z:lot.z+lot.s*dx+lot.c*dz,h:lot.h+(noseIn?0:Math.PI)}
 }
 export function slot(lot,bay){return lot.id+'-0'+bay}
 export function parkingBeacon(city,car,person){
  if(!person||!car?.parked||car.released)return null
- const lot=lots[city].find(q=>car.parked.startsWith(q.id+'-'))
+ const lot=parkingLots(city).find(q=>car.parked.startsWith(q.id+'-'))
  if(!lot||locateLot(city,car.x,car.z)?.lot!==lot)return null
- const info={name:lot.name,code:car.parked,level:'地面'}
+ const info={name:lot.name,code:car.parked,level:lot.level||'地面'}
  // Interior coordinates belong to the store, not to the exterior road map.
  if(person.shop!=null)return {...info,metres:null,arrow:''}
- const dx=car.x-person.x,dz=car.z-person.z
+ const via=city==='sg'&&parkingDirections(car,person)
+ const dx=(via||car).x-person.x,dz=(via||car).z-person.z
+ if(via)info.via=via.label
  const angle=Math.atan2(dx,-dz)-person.h
  return {...info,metres:Math.hypot(dx,dz),arrow:'↑↗→↘↓↙←↖'[(Math.round(angle*4/Math.PI)%8+8)%8]}
 }
 export function locateLot(city,x,z){
- for(const lot of lots[city]){
+ for(const lot of parkingLots(city)){
   const u=x-lot.x,v=z-lot.z
   if(Math.abs(u)>22||Math.abs(v)>22)continue
   const dx=u*lot.c+v*lot.s,dz=v*lot.c-u*lot.s
@@ -53,9 +58,9 @@ export function locateLot(city,x,z){
 // Compute exact projections of the oriented body on both bay axes.
 // Dimensions are half-extents in metres, matching the two vehicle engines.
 export function assess(city,car,size){
- if(Math.abs(car.elev||0)>.35||car.bus||car.spec==='bus')return null
+ if(car.bus||car.spec==='bus')return null
  const q=locateLot(city,car.x,car.z)
- if(!q)return null
+ if(!q||Math.abs((car.elev||0)-(q.lot.floor||0))>.35||q.lot.level&&car.garage?.id!==q.lot.source)return null
  const {lot,dx,dz}=q,delta=car.h-lot.h
  const c=Math.abs(Math.cos(delta)),s=Math.abs(Math.sin(delta))
  const bay=Math.max(1,Math.min(3,2+Math.round(dx/bayWidth)))
@@ -73,7 +78,9 @@ export function assess(city,car,size){
 export function observe(city,car,size,dt,active){
  const q=assess(city,car,size)
  if(!q||!q.fits||car.parked!==q.code)car.parked=null
- if(!q||!car.parkingAim?.startsWith(q.lot.id+'-'))car.parkingAim=null
+ if(!q||!car.parkingAim?.startsWith(q.lot.id+'-')){
+  if(!car.garage?.aim||car.parkingAim!==car.garage.aim)car.parkingAim=null
+ }
  if(!active||!q?.stopped||!q.fits||car.parked||car.released){
   car.parkTime=0
   if(!q?.fits)car.released=false
@@ -86,7 +93,7 @@ export function observe(city,car,size,dt,active){
 }
 export function parkingPins(g,city,project,r=9){
  g.save();g.font='bold '+Math.round(1.37*r)+'px Arial';g.textAlign='center';g.textBaseline='middle'
- for(const t of lots[city]){
+ for(const t of parkingLots(city)){
   const [x,y]=project(t)
   if(x<-r||x>g.canvas.width+r||y<-r||y>g.canvas.height+r)continue
   g.fillStyle='#e7f9ff';g.fillRect(x-r,y-r,r*2,r*2)

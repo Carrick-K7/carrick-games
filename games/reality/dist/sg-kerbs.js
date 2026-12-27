@@ -58,6 +58,9 @@ bind('95029',19019.4,-1246.5,1.97617,0,-6.45,0,'CHANGI  •  TERMINAL 1')
 bind('95159',18020.314,966.905,-2.74833,0,0,0,'AIRPORT BOULEVARD')
 bind('43069',-5817.732,-1432.909,-2.86783,0,0,0,'HILLVIEW  •  EXIT A')
 bind('43061',-5853.802,-1438.4,.20251,0,0,0,'HILLVIEW  •  EXIT B')
+// Separate street queues outside Northpoint City, serving through routes.
+bind('59072',1717.1,-8780,-3.09,0,0,0,'YISHUN AVENUE 2   •   EXIT E')
+bind('59073',1713.4,-8700.4,-3.099,0,0,0,'YISHUN AVENUE 2   •   OPP MRT')
 bind('58549',1133.801,-10240.101,-.53165,0,0,0,'CANBERRA')
 bind('58541',1148.896,-10263.998,2.60565,0,0,0,'CANBERRA')
 bind('48111',-4408.901,-6467.799,2.26301,0,-6.45,0,'MANDAI  •  BIRD PARADISE')
@@ -65,6 +68,12 @@ bind('48131',-3408.898,-6038.098,.96752,0,-6.45,0,'MANDAI  •  SINGAPORE ZOO')
 bind('43159',-6102.499,-1636.8,-3.05778,0,0,0,'HILLVIEW AVENUE')
 export const shelters=[...stops.values()]
 export const kerb=id=>stops.get(id)
+export function activateCampusStop(id){
+ if(stops.has(id))return
+ const [x,z,h,area]=campusBays[id]
+ bind(id,x,z,h,0,0,0,area)
+ shelters.push(stops.get(id))
+}
 export function platformLevel(k,x,z){
  return k.level+.15+((x-k.x)*cos(k.h)+(z-k.z)*sin(k.h))*k.grade
 }

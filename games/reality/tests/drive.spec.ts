@@ -56,7 +56,7 @@ test('both service replays, night frames and acceptance records load under the s
   await expect(page.locator('#M012')).toHaveAttribute('open', '');
   await expect(page.locator('#version')).toContainText(version);
   const snapshot = await (await request.get(base + 'validation/milestones.json')).json();
-  const record = await (await request.get(base + 'validation/record.json')).json();
+  const record = await (await request.get(base + 'validation/record-27111.json')).json();
   await expect(page.locator('#recordBuild')).toContainText('验收快照 ' + snapshot.version + '　' + snapshot.asOf);
   await expect(page.locator('#recordBuild')).toContainText('回放版本 ' + record.version);
   await expect(page.locator('#tasks details')).toHaveCount(188);
@@ -88,7 +88,7 @@ test('both service replays, night frames and acceptance records load under the s
     await expect(card.locator('a[href*="place="]')).toHaveCount(1);
     await expect(card.locator('img').first()).toHaveAttribute('src', /validation\/journey\//);
   }
-  const { runs } = await (await request.get(base + 'validation/coach-179.json')).json();
+  const { runs } = await (await request.get(base + 'validation/coach-27111.json')).json();
   expect(runs).toHaveLength(4);
   const rows = page.locator('#M014 tr');
   await expect(rows).toHaveCount(5);
@@ -97,11 +97,26 @@ test('both service replays, night frames and acceptance records load under the s
     const light = trip.night ? '夜间' : '白天';
     const tenths = Math.round(trip.seconds * 10);
     await expect(rows.nth(i + 1).locator('td').nth(0)).toHaveText(mode + ' · ' + light);
-    await expect(rows.nth(i + 1).locator('td').nth(1)).toHaveText('24');
+    await expect(rows.nth(i + 1).locator('td').nth(1)).toHaveText('25');
     await expect(rows.nth(i + 1).locator('td').nth(2)).toHaveText(
       Math.floor(tenths / 600) + ' 分 ' + (tenths % 600) / 10 + ' 秒');
   }
+  await expect(page.locator('#loop')).toHaveAttribute('href', 'validation/coach-27111.json');
+  await page.locator('#kind').selectOption('stop');
+  await page.locator('#scrub').evaluate((el: HTMLInputElement) => {
+    el.value = '13';
+    el.dispatchEvent(new Event('input'));
+  });
+  await expect(page.locator('#where')).toContainText('27111');
+  await expect(page.locator('#photo')).toHaveAttribute('src', 'validation/frames-27111/179-s13.webp');
+  await expect.poll(() => page.locator('#photo').evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(800);
+  await page.locator('#lastTrack').click();
+  await expect(page.locator('#recordBuild')).toContainText('回放版本 2.7.0');
   await expect(page.locator('#loop')).toHaveAttribute('href', 'validation/coach-179.json');
+  await expect(page.locator('#photo')).toHaveAttribute('src', /^validation\/frames\/179-/);
+  await expect(page.locator('#M014 tr td:nth-child(2)')).toHaveText(['24', '24', '24', '24']);
+  await page.locator('#lastTrack').click();
+  await expect(page.locator('#recordBuild')).toContainText('回放版本 ' + record.version);
   const current = snapshot;
   expect(current.version).toBe(version);
   expect(current.tally['通过']).toBeGreaterThanOrEqual(18);
@@ -131,7 +146,7 @@ test('both service replays, night frames and acceptance records load under the s
   await page.locator('#b').click();
   await expect(page.locator('#title')).toContainText('Nanyang Crescent');
   await page.locator('#light').click();
-  await expect(photo).toHaveAttribute('src', /^validation\/frames\/night-/);
+  await expect(photo).toHaveAttribute('src', /^validation\/frames-27111\/night-/);
   await ready();
   await expect(page.locator('#error')).toBeEmpty();
   const { files } = await (await request.get(base + 'release.json')).json();

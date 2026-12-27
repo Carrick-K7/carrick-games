@@ -1,4 +1,6 @@
-import {parkingBeacon,lots,assess,slot,pose,bayWidth,bayLength} from './parking.js'
+import {referenceFor} from './parking-guide.js'
+import {entryPose,garages} from './sg-garages.js'
+import {parkingBeacon,parkingLots,assess,slot,pose,bayWidth,bayLength} from './parking.js'
 const $=id=>document.getElementById(id)
 const distance=d=>d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km'
 const css=`
@@ -25,6 +27,11 @@ const css=`
 #lots .buttons{grid-template-columns:1fr 1fr}#lots #parkNow{background:#cafa72;color:#112416;font-weight:700}
 #lots #parkNow:hover{background:#dbff99}#lots button:disabled{opacity:.45;cursor:default}
 #lots #lotGuide{font-size:14px;line-height:1.7;margin:18px 0;color:#d9e7ee}
+#lots .location{margin:-6px 0 16px;padding:10px 12px;border:1px solid #84bfd22b;border-radius:12px;background:#0b1922;font-size:13px;line-height:1.5}
+#lots .location summary{cursor:pointer;color:#cee6ed}
+#lots .location div{margin:7px 0 2px;color:#a7c3ce;white-space:pre-line;overflow-wrap:anywhere}
+#lots #parkGate{width:100%;background:#233e4e;color:#dcf7ff;margin-bottom:9px}
+#lots #parkGate[hidden]{display:none}
 #lots .sub{margin:14px 0 0;text-align:center;font-size:12px}
 #parkHint{position:fixed;z-index:5;top:clamp(76px,12vh,122px);left:50%;transform:translateX(-50%);color:white;box-shadow:0 10px 28px #06182240;background:#081923ec;gap:12px;font-size:14px;text-align:left;padding:9px 16px;max-width:94vw;width:max-content;pointer-events:auto;border:1px solid #d4f6ff29}
 #parkHint strong{color:#cbf875;display:block;font-size:15px;margin-bottom:4px}#parkHint small{color:#d8e9ed;font-size:13px}
@@ -54,18 +61,27 @@ export function mountParking(city,api){
  const style=document.createElement('style');style.textContent=css;document.head.append(style)
  const dlg=document.createElement('dialog'),hint=document.createElement('button')
  dlg.id='lots';dlg.setAttribute('aria-label','停车场')
- dlg.innerHTML='<div class="topLine"><i>P</i><b>停车场</b><button id="lotsClose" aria-label="关闭停车场">×</button></div><label for="lotList">选择停车场 · 按直线距离排列</label><select id="lotList"></select><label id="bayLabel">选择车位</label><div id="bays" role="group" aria-labelledby="bayLabel"></div><div class="bearing" role="group" aria-label="入位方向"><button id="reverseIn" aria-pressed="true">倒车入位</button><button id="frontIn" aria-pressed="false">车头入位</button></div><div id="lotGuide"></div><div class="buttons"><button id="parkManual">手动泊车</button><button id="parkNow">一键停放</button></div><div class="sub">模拟地面车位 · 仅限小客车与空载出租车</div>'
+ dlg.innerHTML='<div class="topLine"><i>P</i><b>停车场</b><button id="lotsClose" aria-label="关闭停车场">×</button></div><label for="lotList">选择停车场 · 按直线距离排列</label><select id="lotList"></select><details class="location"><summary id="lotSummary"></summary><div id="lotInfo"></div></details><label id="bayLabel">选择车位</label><div id="bays" role="group" aria-labelledby="bayLabel"></div><div class="bearing" role="group" aria-label="入位方向"><button id="reverseIn" aria-pressed="true">倒车入位</button><button id="frontIn" aria-pressed="false">车头入位</button></div><div id="lotGuide"></div><button id="parkGate" hidden>从闸口驶入</button><div class="buttons"><button id="parkManual">手动泊车</button><button id="parkNow">一键停放</button></div><div class="sub">模拟车位 · 仅限小客车与空载出租车</div>'
  hint.id='parkHint';hint.hidden=true
  hint.innerHTML='<canvas width="188" height="210" aria-label="泊车俯视图"></canvas><span><strong></strong><small></small></span>'
  document.body.append(dlg,hint)
  const list=$('lotList'),guide=$('lotGuide')
  let chosen=2,noseIn=false
- const selected=()=>lots[city].find(l=>l.id===list.value)
+ const selected=()=>parkingLots(city).find(l=>l.id===list.value)
  function pick(n){
   chosen=n
   const blocked=api.blocked()
   $('parkNow').disabled=$('parkManual').disabled=!!blocked
-  const lot=selected()
+  const lot=selected(),ref=referenceFor(lot)
+  $('parkGate').hidden=!lot.level
+  $('parkGate').disabled=!!blocked
+  if(lot.level){
+   const g=garages[lot.source]
+   $('parkGate').textContent='从闸口驶入　·　'+lot.level+'　'+(ref.height?'':'模拟')+'限高 '+g.clearance+' m'
+  }
+  $('lotSummary').textContent=(lot.level||'模拟地面场')+' · '+(ref.height?'限高 '+ref.height+' 米':'现实净高待核')+'　查看依据'
+  const gap=!lot.level&&ref.gap!=null?'与地图参照点相距约 '+ref.gap+' 米。':''
+  $('lotInfo').textContent=[ref.name+'　'+ref.reviewed,ref.entry,ref.rule,gap+'游戏车位和通行均为模拟，不代表实际空位。'].join('\n')
   $('reverseIn').setAttribute('aria-pressed',!noseIn)
   $('frontIn').setAttribute('aria-pressed',noseIn)
   guide.textContent=blocked||'手动泊车从车位前开始。'+(noseIn?'按 W 前进':'降至 R 挡，按 W 倒车')+'，按 S 制动。四角入线并停稳后自动驻车。'
@@ -85,9 +101,9 @@ export function mountParking(city,api){
   if(dlg.open)return
   api.stop()
   const p=api.player(),dist=t=>Math.hypot(p.x-t.x,p.z-t.z)
-  list.replaceChildren(...lots[city].slice().sort((a,b)=>dist(a)-dist(b)).map(t=>new Option(t.name+'　'+distance(dist(t)),t.id)))
-  if(id)list.value=id
+  list.replaceChildren(...parkingLots(city).slice().sort((a,b)=>dist(a)-dist(b)).map(t=>new Option(t.name+'　'+distance(dist(t)),t.id)))
   const active=api.car().parked||api.car().parkingAim
+  if(id||active)list.value=id||active.split('-')[0]
   pick(active?.startsWith(list.value+'-')?Number(active.at(-1)):2)
   dlg.showModal()
  }
@@ -96,6 +112,14 @@ export function mountParking(city,api){
   const lot=selected(),code=slot(lot,chosen)
   dlg.close()
   api.move({...pose(lot,chosen,manual,noseIn),parked:manual?null:code,parkingAim:manual?code:null,released:false,parkTime:0},manual)
+  update()
+ }
+ $('parkGate').onclick=()=>{
+  const lot=selected(),code=slot(lot,chosen)
+  if(api.blocked()||!lot.level)return
+  dlg.close()
+  api.move({...entryPose(lot,code),parked:null,parkingAim:code,released:false,parkTime:0},false)
+  api.toast('靠左排队，在闸杆前停稳。抬杆后驶向 '+lot.level+' '+code)
   update()
  }
  function action(){
@@ -115,8 +139,8 @@ export function mountParking(city,api){
   if(beacon){
    screen.hidden=true
    const {arrow,metres,code,name,level}=beacon
-   const label=metres==null?name:metres<3?'车辆就在身边':arrow+'　直线 '+distance(metres)
-   const head='我的车 · '+level+' '+code,sub=label+'　·　K 返回车内'
+   const label=beacon.via?arrow+'　'+beacon.via:metres==null?name:metres<3?'车辆就在身边':arrow+'　直线 '+distance(metres)
+   const head='我的车 · '+level+' '+code,sub=label+(car.garage?'　·　靠近按 F':'　·　K 返回车内')
    if(title.textContent!==head)title.textContent=head
    if(info.textContent!==sub)info.textContent=sub
    return

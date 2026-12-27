@@ -1,0 +1,1090 @@
+[
+ {
+  "name": "KJE",
+  "dt": 0.025,
+  "duration": 150,
+  "checked": 13120,
+  "minimum": 1.281,
+  "nearest": [
+   172,
+   165,
+   144.775
+  ],
+  "maxStep": 0.394,
+  "maxIdle": 21.425,
+  "stall": [
+   34,
+   16936,
+   48,
+   28.225,
+   35.642,
+   false
+  ],
+  "maxBrake": 5,
+  "maxDelta": 0.125,
+  "hard": [
+   91,
+   80.15,
+   15.718,
+   15.593,
+   62869
+  ],
+  "lanes": [
+   0
+  ],
+  "transitions": 9,
+  "examples": [
+   {
+    "id": 25,
+    "road": 62266,
+    "lane": 0,
+    "out": 24096,
+    "exit": 0,
+    "time": 2.925
+   },
+   {
+    "id": 7,
+    "road": 9027,
+    "lane": 0,
+    "out": 24096,
+    "exit": 1,
+    "time": 4.75
+   },
+   {
+    "id": 17,
+    "road": 62266,
+    "lane": 1,
+    "out": 24096,
+    "exit": 1,
+    "time": 6.325
+   },
+   {
+    "id": 23,
+    "road": 9027,
+    "lane": 0,
+    "out": 24096,
+    "exit": 1,
+    "time": 8.325
+   },
+   {
+    "id": 64,
+    "road": 62266,
+    "lane": 0,
+    "out": 24096,
+    "exit": 0,
+    "time": 56.925
+   },
+   {
+    "id": 97,
+    "road": 62266,
+    "lane": 1,
+    "out": 24096,
+    "exit": 1,
+    "time": 103.175
+   },
+   {
+    "id": 105,
+    "road": 62266,
+    "lane": 1,
+    "out": 24096,
+    "exit": 1,
+    "time": 105
+   },
+   {
+    "id": 172,
+    "road": 62266,
+    "lane": 0,
+    "out": 24096,
+    "exit": 0,
+    "time": 149
+   },
+   {
+    "id": 165,
+    "road": 62266,
+    "lane": 1,
+    "out": 24096,
+    "exit": 1,
+    "time": 149.225
+   }
+  ],
+  "lead": null,
+  "tail": null
+ },
+ {
+  "name": "KJE",
+  "dt": 0.1,
+  "duration": 150,
+  "checked": 2905,
+  "minimum": 1.282,
+  "nearest": [
+   172,
+   165,
+   149.9
+  ],
+  "maxStep": 1.599,
+  "maxIdle": 21.6,
+  "stall": [
+   34,
+   16936,
+   47.9,
+   28.225,
+   35.641,
+   false
+  ],
+  "maxBrake": 6.621,
+  "maxDelta": 0.662,
+  "hard": [
+   34,
+   26.4,
+   0.662,
+   0,
+   16936
+  ],
+  "lanes": [
+   0
+  ],
+  "transitions": 6,
+  "examples": [
+   {
+    "id": 25,
+    "road": 62266,
+    "lane": 0,
+    "out": 24096,
+    "exit": 0,
+    "time": 3
+   },
+   {
+    "id": 7,
+    "road": 9027,
+    "lane": 0,
+    "out": 24096,
+    "exit": 1,
+    "time": 4.8
+   },
+   {
+    "id": 17,
+    "road": 62266,
+    "lane": 1,
+    "out": 24096,
+    "exit": 1,
+    "time": 6.3
+   },
+   {
+    "id": 23,
+    "road": 9027,
+    "lane": 0,
+    "out": 24096,
+    "exit": 1,
+    "time": 8.3
+   },
+   {
+    "id": 165,
+    "road": 62266,
+    "lane": 0,
+    "out": 24096,
+    "exit": 0,
+    "time": 148.9
+   },
+   {
+    "id": 172,
+    "road": 62266,
+    "lane": 1,
+    "out": 24096,
+    "exit": 1,
+    "time": 149.1
+   }
+  ],
+  "lead": null,
+  "tail": null
+ },
+ {
+  "name": "PIE",
+  "dt": 0.025,
+  "duration": 150,
+  "checked": 17830,
+  "minimum": 1.013,
+  "nearest": [
+   33,
+   19,
+   10.875
+  ],
+  "maxStep": 0.597,
+  "maxIdle": 1.15,
+  "stall": [
+   20,
+   73018,
+   5.425,
+   -39.713,
+   -36.062,
+   false
+  ],
+  "maxBrake": 5,
+  "maxDelta": 0.125,
+  "hard": [
+   57,
+   41.4,
+   21.509,
+   21.384,
+   89346
+  ],
+  "lanes": [
+   0
+  ],
+  "transitions": 14,
+  "examples": [
+   {
+    "id": 2,
+    "road": 3923,
+    "lane": 1,
+    "out": 138113,
+    "exit": 1,
+    "time": 3.775
+   },
+   {
+    "id": 29,
+    "road": 3923,
+    "lane": 1,
+    "out": 138113,
+    "exit": 1,
+    "time": 5.6
+   },
+   {
+    "id": 15,
+    "road": 61529,
+    "lane": 0,
+    "out": 138113,
+    "exit": 1,
+    "time": 7.4
+   },
+   {
+    "id": 24,
+    "road": 61529,
+    "lane": 0,
+    "out": 138113,
+    "exit": 1,
+    "time": 13.325
+   },
+   {
+    "id": 31,
+    "road": 3923,
+    "lane": 0,
+    "out": 138113,
+    "exit": 0,
+    "time": 14.025
+   },
+   {
+    "id": 28,
+    "road": 3923,
+    "lane": 1,
+    "out": 138113,
+    "exit": 1,
+    "time": 17.2
+   },
+   {
+    "id": 35,
+    "road": 3923,
+    "lane": 1,
+    "out": 138113,
+    "exit": 1,
+    "time": 18.975
+   },
+   {
+    "id": 48,
+    "road": 3923,
+    "lane": 0,
+    "out": 138113,
+    "exit": 0,
+    "time": 39.225
+   },
+   {
+    "id": 78,
+    "road": 3923,
+    "lane": 0,
+    "out": 138113,
+    "exit": 0,
+    "time": 68.3
+   },
+   {
+    "id": 92,
+    "road": 3923,
+    "lane": 1,
+    "out": 138113,
+    "exit": 1,
+    "time": 78.95
+   }
+  ],
+  "lead": null,
+  "tail": null
+ },
+ {
+  "name": "PIE",
+  "dt": 0.1,
+  "duration": 150,
+  "checked": 4508,
+  "minimum": 1.014,
+  "nearest": [
+   33,
+   19,
+   10.9
+  ],
+  "maxStep": 2.363,
+  "maxIdle": 1.3,
+  "stall": [
+   20,
+   73018,
+   5.4,
+   -39.714,
+   -36.062,
+   false
+  ],
+  "maxBrake": 5,
+  "maxDelta": 0.5,
+  "hard": [
+   166,
+   123.6,
+   20.409,
+   19.909,
+   61599
+  ],
+  "lanes": [
+   0
+  ],
+  "transitions": 10,
+  "examples": [
+   {
+    "id": 2,
+    "road": 3923,
+    "lane": 1,
+    "out": 138113,
+    "exit": 1,
+    "time": 3.8
+   },
+   {
+    "id": 29,
+    "road": 3923,
+    "lane": 1,
+    "out": 138113,
+    "exit": 1,
+    "time": 5.6
+   },
+   {
+    "id": 15,
+    "road": 61529,
+    "lane": 0,
+    "out": 138113,
+    "exit": 1,
+    "time": 7.4
+   },
+   {
+    "id": 24,
+    "road": 61529,
+    "lane": 0,
+    "out": 138113,
+    "exit": 1,
+    "time": 13.1
+   },
+   {
+    "id": 31,
+    "road": 3923,
+    "lane": 0,
+    "out": 138113,
+    "exit": 0,
+    "time": 14
+   },
+   {
+    "id": 28,
+    "road": 3923,
+    "lane": 1,
+    "out": 138113,
+    "exit": 1,
+    "time": 17
+   },
+   {
+    "id": 35,
+    "road": 3923,
+    "lane": 1,
+    "out": 138113,
+    "exit": 1,
+    "time": 18.7
+   },
+   {
+    "id": 48,
+    "road": 3923,
+    "lane": 1,
+    "out": 138113,
+    "exit": 1,
+    "time": 37.4
+   },
+   {
+    "id": 108,
+    "road": 3923,
+    "lane": 0,
+    "out": 138113,
+    "exit": 0,
+    "time": 86.5
+   },
+   {
+    "id": 184,
+    "road": 3923,
+    "lane": 0,
+    "out": 138113,
+    "exit": 0,
+    "time": 140
+   }
+  ],
+  "lead": null,
+  "tail": null
+ },
+ {
+  "name": "Loyang",
+  "dt": 0.025,
+  "duration": 150,
+  "checked": 3358,
+  "minimum": 12.367,
+  "nearest": [
+   37,
+   13,
+   7.925
+  ],
+  "maxStep": 0.464,
+  "maxIdle": 0,
+  "maxBrake": 1.022,
+  "maxDelta": 0.048,
+  "hard": [
+   5,
+   3.55,
+   13.982,
+   13.956,
+   106081
+  ],
+  "lanes": [
+   0,
+   1,
+   2
+  ],
+  "transitions": 6,
+  "examples": [
+   {
+    "id": 5,
+    "road": 50893,
+    "lane": 0,
+    "out": 106081,
+    "exit": 0,
+    "time": 1.275
+   },
+   {
+    "id": 11,
+    "road": 50893,
+    "lane": 2,
+    "out": 106081,
+    "exit": 1,
+    "time": 5.15
+   },
+   {
+    "id": 19,
+    "road": 50893,
+    "lane": 1,
+    "out": 106081,
+    "exit": 1,
+    "time": 6.875
+   },
+   {
+    "id": 17,
+    "road": 50893,
+    "lane": 1,
+    "out": 106081,
+    "exit": 1,
+    "time": 8.6
+   },
+   {
+    "id": 13,
+    "road": 50893,
+    "lane": 0,
+    "out": 106081,
+    "exit": 0,
+    "time": 10.15
+   },
+   {
+    "id": 37,
+    "road": 50893,
+    "lane": 1,
+    "out": 106081,
+    "exit": 1,
+    "time": 12.05
+   }
+  ],
+  "lead": null,
+  "tail": null
+ },
+ {
+  "name": "Loyang",
+  "dt": 0.1,
+  "duration": 150,
+  "checked": 685,
+  "minimum": 12.774,
+  "nearest": [
+   37,
+   13,
+   7.9
+  ],
+  "maxStep": 1.792,
+  "maxIdle": 0,
+  "maxBrake": 0.905,
+  "maxDelta": 0.192,
+  "hard": [
+   5,
+   3.9,
+   14.496,
+   14.406,
+   106081
+  ],
+  "lanes": [
+   0,
+   1,
+   2
+  ],
+  "transitions": 6,
+  "examples": [
+   {
+    "id": 5,
+    "road": 50893,
+    "lane": 0,
+    "out": 106081,
+    "exit": 0,
+    "time": 1.3
+   },
+   {
+    "id": 11,
+    "road": 50893,
+    "lane": 2,
+    "out": 106081,
+    "exit": 1,
+    "time": 5.2
+   },
+   {
+    "id": 19,
+    "road": 50893,
+    "lane": 1,
+    "out": 106081,
+    "exit": 1,
+    "time": 6.9
+   },
+   {
+    "id": 17,
+    "road": 50893,
+    "lane": 1,
+    "out": 106081,
+    "exit": 1,
+    "time": 8.6
+   },
+   {
+    "id": 13,
+    "road": 50893,
+    "lane": 0,
+    "out": 106081,
+    "exit": 0,
+    "time": 10.1
+   },
+   {
+    "id": 37,
+    "road": 50893,
+    "lane": 1,
+    "out": 106081,
+    "exit": 1,
+    "time": 12
+   }
+  ],
+  "lead": null,
+  "tail": null
+ },
+ {
+  "name": "LoyangHold",
+  "dt": 0.025,
+  "duration": 150,
+  "checked": 8013,
+  "minimum": 1.298,
+  "nearest": [
+   17,
+   13,
+   8.65
+  ],
+  "maxStep": 0.466,
+  "maxIdle": 8.05,
+  "stall": [
+   "hold",
+   null,
+   8.025,
+   9.672,
+   -7.288,
+   null
+  ],
+  "maxBrake": 5,
+  "maxDelta": 0.125,
+  "hard": [
+   11,
+   4.025,
+   14.24,
+   14.115,
+   50893
+  ],
+  "lanes": [
+   0,
+   1,
+   2
+  ],
+  "transitions": 6,
+  "examples": [
+   {
+    "id": 5,
+    "road": 50893,
+    "lane": 0,
+    "out": 106081,
+    "exit": 0,
+    "time": 1.275
+   },
+   {
+    "id": 11,
+    "road": 50893,
+    "lane": 2,
+    "out": 106081,
+    "exit": 1,
+    "time": 5.9
+   },
+   {
+    "id": 13,
+    "road": 50893,
+    "lane": 0,
+    "out": 106081,
+    "exit": 0,
+    "time": 10.15
+   },
+   {
+    "id": 19,
+    "road": 50893,
+    "lane": 1,
+    "out": 106081,
+    "exit": 1,
+    "time": 11.775
+   },
+   {
+    "id": 17,
+    "road": 50893,
+    "lane": 1,
+    "out": 106081,
+    "exit": 1,
+    "time": 14.475
+   },
+   {
+    "id": 37,
+    "road": 50893,
+    "lane": 1,
+    "out": 106081,
+    "exit": 1,
+    "time": 16.75
+   }
+  ],
+  "lead": null,
+  "tail": null
+ },
+ {
+  "name": "LoyangHold",
+  "dt": 0.1,
+  "duration": 150,
+  "checked": 2080,
+  "minimum": 1.302,
+  "nearest": [
+   17,
+   13,
+   8.7
+  ],
+  "maxStep": 1.85,
+  "maxIdle": 8.1,
+  "stall": [
+   "hold",
+   null,
+   8,
+   9.671,
+   -7.287,
+   null
+  ],
+  "maxBrake": 5,
+  "maxDelta": 0.5,
+  "hard": [
+   37,
+   9.6,
+   11.392,
+   10.892,
+   50893
+  ],
+  "lanes": [
+   0,
+   1,
+   2
+  ],
+  "transitions": 6,
+  "examples": [
+   {
+    "id": 5,
+    "road": 50893,
+    "lane": 0,
+    "out": 106081,
+    "exit": 0,
+    "time": 1.3
+   },
+   {
+    "id": 11,
+    "road": 50893,
+    "lane": 2,
+    "out": 106081,
+    "exit": 1,
+    "time": 5.8
+   },
+   {
+    "id": 13,
+    "road": 50893,
+    "lane": 0,
+    "out": 106081,
+    "exit": 0,
+    "time": 10.1
+   },
+   {
+    "id": 19,
+    "road": 50893,
+    "lane": 1,
+    "out": 106081,
+    "exit": 1,
+    "time": 11.6
+   },
+   {
+    "id": 17,
+    "road": 50893,
+    "lane": 1,
+    "out": 106081,
+    "exit": 1,
+    "time": 14.3
+   },
+   {
+    "id": 37,
+    "road": 50893,
+    "lane": 1,
+    "out": 106081,
+    "exit": 1,
+    "time": 16.5
+   }
+  ],
+  "lead": null,
+  "tail": null
+ },
+ {
+  "name": "Nanyang",
+  "dt": 0.025,
+  "duration": 150,
+  "checked": 66988,
+  "minimum": 0.923,
+  "nearest": [
+   14,
+   4,
+   8.85
+  ],
+  "maxStep": 0.262,
+  "maxIdle": 47.575,
+  "stall": [
+   56,
+   103510,
+   115.5,
+   -12.46,
+   18.957,
+   false
+  ],
+  "maxBrake": 23.04,
+  "maxDelta": 0.576,
+  "hard": [
+   18,
+   63.125,
+   0.576,
+   0,
+   117618
+  ],
+  "lanes": [],
+  "transitions": 31,
+  "examples": [
+   {
+    "id": 1,
+    "road": 103511,
+    "lane": 0,
+    "out": 16628,
+    "exit": 0,
+    "time": 0.9
+   },
+   {
+    "id": 12,
+    "road": 103511,
+    "lane": 0,
+    "out": 103510,
+    "exit": 0,
+    "time": 6.55
+   },
+   {
+    "id": 4,
+    "road": 103511,
+    "lane": 0,
+    "out": 103510,
+    "exit": 0,
+    "time": 8.875
+   },
+   {
+    "id": 14,
+    "road": 103511,
+    "lane": 0,
+    "out": 16628,
+    "exit": 0,
+    "time": 11.725
+   },
+   {
+    "id": 16,
+    "road": 103511,
+    "lane": 0,
+    "out": 103510,
+    "exit": 0,
+    "time": 21.65
+   },
+   {
+    "id": 9,
+    "road": 103511,
+    "lane": 0,
+    "out": 103510,
+    "exit": 0,
+    "time": 25.5
+   },
+   {
+    "id": 22,
+    "road": 103511,
+    "lane": 0,
+    "out": 16628,
+    "exit": 0,
+    "time": 27.775
+   },
+   {
+    "id": 5,
+    "road": 103511,
+    "lane": 0,
+    "out": 103510,
+    "exit": 0,
+    "time": 32.3
+   },
+   {
+    "id": 34,
+    "road": 103511,
+    "lane": 0,
+    "out": 103510,
+    "exit": 0,
+    "time": 36.125
+   },
+   {
+    "id": 23,
+    "road": 103511,
+    "lane": 0,
+    "out": 16628,
+    "exit": 0,
+    "time": 39.025
+   }
+  ],
+  "lead": null,
+  "tail": null
+ },
+ {
+  "name": "Nanyang",
+  "dt": 0.1,
+  "duration": 150,
+  "checked": 19700,
+  "minimum": 0.925,
+  "nearest": [
+   72,
+   40,
+   123.4
+  ],
+  "maxStep": 1.058,
+  "maxIdle": 51.2,
+  "stall": [
+   72,
+   103510,
+   146.6,
+   -12.461,
+   18.958,
+   false
+  ],
+  "maxBrake": 9.6,
+  "maxDelta": 0.96,
+  "hard": [
+   18,
+   91.1,
+   0.96,
+   0,
+   117618
+  ],
+  "lanes": [
+   0
+  ],
+  "transitions": 31,
+  "examples": [
+   {
+    "id": 1,
+    "road": 103511,
+    "lane": 0,
+    "out": 16628,
+    "exit": 0,
+    "time": 0.9
+   },
+   {
+    "id": 12,
+    "road": 103511,
+    "lane": 0,
+    "out": 103510,
+    "exit": 0,
+    "time": 6.4
+   },
+   {
+    "id": 4,
+    "road": 103511,
+    "lane": 0,
+    "out": 103510,
+    "exit": 0,
+    "time": 8.8
+   },
+   {
+    "id": 14,
+    "road": 103511,
+    "lane": 0,
+    "out": 16628,
+    "exit": 0,
+    "time": 11.7
+   },
+   {
+    "id": 16,
+    "road": 103511,
+    "lane": 0,
+    "out": 103510,
+    "exit": 0,
+    "time": 21.7
+   },
+   {
+    "id": 9,
+    "road": 103511,
+    "lane": 0,
+    "out": 103510,
+    "exit": 0,
+    "time": 25.5
+   },
+   {
+    "id": 22,
+    "road": 103511,
+    "lane": 0,
+    "out": 16628,
+    "exit": 0,
+    "time": 27.8
+   },
+   {
+    "id": 5,
+    "road": 103511,
+    "lane": 0,
+    "out": 103510,
+    "exit": 0,
+    "time": 32.2
+   },
+   {
+    "id": 34,
+    "road": 103511,
+    "lane": 0,
+    "out": 103510,
+    "exit": 0,
+    "time": 36
+   },
+   {
+    "id": 23,
+    "road": 103511,
+    "lane": 0,
+    "out": 16628,
+    "exit": 0,
+    "time": 39
+   }
+  ],
+  "lead": null,
+  "tail": null
+ },
+ {
+  "name": "Thomson",
+  "dt": 0.025,
+  "duration": 16,
+  "checked": 3099,
+  "minimum": 0.663,
+  "nearest": [
+   "5",
+   2,
+   3.05
+  ],
+  "maxStep": 0.269,
+  "maxIdle": 4.675,
+  "stall": [
+   "5",
+   null,
+   4.65,
+   0.001,
+   -0.001,
+   null
+  ],
+  "maxBrake": 12.273,
+  "maxDelta": 0.307,
+  "hard": [
+   "5",
+   14.225,
+   5.994,
+   5.687,
+   null
+  ],
+  "lanes": [],
+  "transitions": 0,
+  "examples": [],
+  "firstMove": 4.75,
+  "merged": 14.475,
+  "lead": 2,
+  "tail": 29
+ },
+ {
+  "name": "Thomson",
+  "dt": 0.1,
+  "duration": 16,
+  "checked": 779,
+  "minimum": 0.666,
+  "nearest": [
+   "5",
+   2,
+   3.1
+  ],
+  "maxStep": 1.082,
+  "maxIdle": 4.7,
+  "stall": [
+   "5",
+   null,
+   4.6,
+   0,
+   0,
+   null
+  ],
+  "maxBrake": 5,
+  "maxDelta": 0.5,
+  "hard": [
+   3,
+   4.4,
+   11.083,
+   10.583,
+   3955
+  ],
+  "lanes": [],
+  "transitions": 0,
+  "examples": [],
+  "firstMove": 4.8,
+  "merged": 14.4,
+  "lead": 2,
+  "tail": 29
+ }
+]

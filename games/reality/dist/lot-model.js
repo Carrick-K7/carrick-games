@@ -1,6 +1,6 @@
 import {model,plane,box,pole} from './geo.js'
 import {draw} from './render.js'
-import {lots,bayWidth as W,bayLength as L} from './parking.js'
+import {parkingLots,bayWidth as W,bayLength as L} from './parking.js'
 let mesh,highlight
 const chalk=0xf9f4db,amber=0xf4bf52,blue=0x1364b9
 function paint(){
@@ -38,10 +38,10 @@ function paint(){
  }
 }
 export function drawLots(city,cam,car,placement){
- for(const lot of lots[city]){
+ for(const lot of parkingLots(city)){
   if((cam[0]-lot.x)**2+(cam[2]-lot.z)**2>310**2)continue
   if(!mesh)mesh=model(paint)
-  const y=city==='sg'?.06:.016
+  const y=city==='sg'?(lot.floor||0)+(lot.level?.079:.06):.016
   const place=placement?placement(lot.x,y,lot.z):draw
   place(mesh,lot.x,y,lot.z,lot.h)
   if(!car?.parkingAim?.startsWith(lot.id+'-'))continue

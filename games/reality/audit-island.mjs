@@ -15,7 +15,14 @@ const dir=process.argv[2]||'dist/validation'
 mkdirSync(dir,{recursive:true})
 const snapshot='2026-12-19',sg='https://github.com/cheeaun/sgbusdata'
 const put=(name,data)=>writeFileSync(dir+'/'+name+'.json.gz',gzipSync(JSON.stringify(data),{level:8}))
-const roadCounts={},access=[],bounds=[],nodes=new Map(),other=new Map(),wayCount=db.roads.length-priorityWays().length
+// Reproduce the 19 December ledger, including the original 2,522
+// candidates and supplementary bus links. Current motor and local access
+// roads are audited separately in qa/roads-inventory.py and check-road-access.
+const historical=db.roads.slice(0,db.accessStart)
+const roadCounts={},access=[],bounds=[],nodes=new Map(),other=new Map(),wayCount=historical.length-priorityWays().length
+assert.equal(wayCount,143584)
+assert.equal(historical.length,144063)
+assert.equal(historical.length+db.roads.filter(w=>w.spur).length,db.roads.length)
 const tag=(x,z)=>Math.round(x*10)+Math.round(z*10)*1e6
 function insert(m,k,n){if(!m.has(k))m.set(k,new Set);m.get(k).add(n)}
 function accessFor(w){
@@ -32,7 +39,7 @@ function node(x,z,h){
  if(!byGrade.has(id))byGrade.set(id,{x,z,h,in:0,out:0,roads:new Set()})
  return byGrade.get(id)
 }
-for(const w of db.roads){
+for(const w of historical){
  const a=w[5],k=accessFor(w)
  const c=roadCounts[k]??={n:0,metres:0}
  c.n++;c.metres+=w[7]
@@ -123,7 +130,7 @@ const counts={snapshot,roadCounts,roadSegments:access.length,major,edges,arcs,gr
  roots:roots.size,directions:keys.size,exactServices:exact.size,given,identified,exceptionRows:dated.length,
  reviewStops:[...remaining.values()].map(r=>[r.id,r.name,r.visits.length,r.peak]).sort((a,b)=>b[2]-a[2]),
  samplesWithModels:[...fullRosters],domesticTerminals:terminals}
-assert.equal(access.length,db.roads.length)
+assert.equal(access.length,historical.length)
 assert.equal(keys.size,804)
 assert.equal(given,626)
 assert.equal(terminals.length,8)

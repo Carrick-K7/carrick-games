@@ -1,19 +1,26 @@
+import {validFronts} from './sg-property.js'
+import {validMarkings} from './sg-marking-schema.js'
+import {yishunBasin} from './sg-yishun.js'
 import {terminalHall,terminalLink} from './sg-terminals.js'
 import {airlineLink,cargoZone} from './sg-airline.js'
-import {coachBends,campusLink} from './sg-ntu-turns.js'
+import {coachBends,campusLink,libraryLink} from './sg-ntu-turns.js'
 import {coveredPlatforms} from './sg-ntu-bays.js'
 import {canopy,canopySolid,linkCanopy} from './sg-canopy.js'
 import {arcMark,platformMark} from './sg-arc.js'
 import {kerb,pioneerStops} from './sg-kerbs.js'
-import {blSpots,passage,boonLink} from './sg-boon.js'
+import {blSpots,passage,boonLink,boonPassage} from './sg-boon.js'
 import {aprons} from './sg-aprons.js'
 import {woodLinks} from './sg-wood-data.js'
+import {woodPath} from './sg-wood-path.js'
 import {passages} from './sg-passages.js'
 import {priorityWays} from './sg-priority.js'
+import {accessTags,accessWays,localLinks,usableWidths,endCaps} from './sg-access-data.js'
 import {groundFloor,bounds,within,openFloor} from './sg-clearance.js'
-import {roadProfiles,serviceProfile,lowSpans,tunnelHeight} from './sg-grades.js'
+import {roadProfiles,serviceProfile,lowSpans,tunnelHeight,fineGrade} from './sg-grades.js'
 import {surfaceLink} from './sg-surface.js'
+import {approach} from './sg-kerb-links.js'
 import {walkways,stairways} from './sg-walk-data.js'
+import {coincident} from './sg-coincident.js'
 import {aliases,interior} from './sg-nodes.js'
 import {decks} from './sg-deck-data.js'
 import {tunnels} from './sg-tunnel-data.js'
@@ -32,7 +39,7 @@ const rwsRamps=new Map([
 export const rwsZone=(x,z)=>x> -38&&x<639&&z>10123&&z<10692
 export const woodZone=(x,z)=>x>-4110&&x<-3440&&z>-9850&&z<-9350
 export const hubZone=(x,z)=>rwsZone(x,z)||woodZone(x,z)
-export const woodWays=new Map([[143619,[0,1]],[143620,[1,0]],[143968,[0,1]],[143615,[1,0]],...[143616,143617,143709,143699,143965,14240,129826].map(i=>[i,[1,1]])])
+export const woodWays=new Map([[143619,[0,1]],[143620,[1,0]],[143968,[0,1]],[143615,[1,0]],...[143616,143617,143709,143699,143965,14240,129826,143989,143990,144054,143627].map(i=>[i,[1,1]])])
 export const xy=(lon,lat)=>[(lon-103.82)*111290,(1.35-lat)*110575]
 // LTA MRT Station Exit, Singapore Open Data Licence, objects 28433 and 28696.
 // https://data.gov.sg/datasets/d_b39d3a0871985372d7e1637193335da5/view
@@ -103,7 +110,16 @@ for(const place of [...blSpots,arcMark,platformMark]){
 function validData(key,data){
  const record=a=>!!a&&typeof a==='object'&&!Array.isArray(a)&&Object.keys(a).length>0
  if(key==='links')return record(data)
+ if(key==='markings')return validMarkings(data)
+ if(key==='fronts')return validFronts(data)
  if(!Array.isArray(data)||!data.length)return false
+ if(key==='walk')return data.length===3&&data.every(Array.isArray)&&data[0].length>0&&
+  data[0].every(r=>Array.isArray(r)&&Number.isSafeInteger(r[0])&&Number.isInteger(r[1])&&r[1]>=0&&r[1]<=4&&
+    Array.isArray(r[2])&&r[2].length>=4&&!(r[2].length%2)&&r[2].every(Number.isSafeInteger)&&
+    (Number.isInteger(r[3])||Array.isArray(r[3])&&r[3].length*2===r[2].length&&r[3].every(Number.isInteger))&&
+    (!r[4]||Array.isArray(r[4])&&!(r[4].length%2)&&r[4].every(Number.isSafeInteger)))&&
+    data[1].every(r=>Array.isArray(r)&&Number.isSafeInteger(r[0])&&Array.isArray(r[1]))&&
+    data[2][0]===null&&data[2].slice(1).every(r=>Array.isArray(r)&&r.every(a=>a.length===3&&a.every(Number.isInteger)))
  if(key==='volumes')return data.every((r,i)=>Array.isArray(r)&&Number.isInteger(r[0])&&r[0]>=0&&
   (!i||r[0]>data[i-1][0])&&r[0]<124293&&Number.isInteger(r[1])&&r[1]>=0&&r[1]<=3200&&
   [1,2,3,4].includes(r[2])&&Number.isInteger(r[3])&&r[3]>=0&&Array.isArray(r[4])&&
@@ -214,6 +230,7 @@ export function indexData([names,roads,signals,runways],blocks,[ground,coast,wat
   // Underground station outlines are retained for source lookup. Their
   // surface exits and bus apron have separate footprints.
   b.passage=b.source===4?null:passages[ix]
+  if(ix===123909&&b.passage?.[0]==='Boon Lay Int')b.passage=boonPassage(b.passage)
   terminalHall(ix,b)
   if(b.passage){b[1]=Math.max(70,b[1]);b[2]=62;b.peak=Math.max(b[1],b.peak??0)}
   b.sg=estates[bi[ix++]]
@@ -257,6 +274,10 @@ export function indexData([names,roads,signals,runways],blocks,[ground,coast,wat
  }
  for(const f of ground){
   const a=decimal(f[1]),[x,z]=mid(a)
+  if(f[0]===5){
+   const above=yishunBasin(a,blocks[88350])
+   if(above)f[3]=above
+  }
   add(x,z,'g',f)
   const tile=tiles.get(cell(x,z))
   // Terrain chunks can be 600 m wide, larger than the 240 m rendering grid.
@@ -331,41 +352,79 @@ export function indexData([names,roads,signals,runways],blocks,[ground,coast,wat
   return len>.01?clamp((x*v-z*u)/Math.max(.1,len+x*u+z*v),-1.55,1.55):0
  }
 
+ // Parking aisles and passenger-service links have their own directed
+ // access checks. Keep the original road indices and ambient road joins.
+ db.accessStart=roads.length
+ for(const [id,area]of localLinks)roads[id].area=area
+ const nameIndex=new Map(names.map((name,i)=>[name,i]))
+ const details=accessTags.map(([speed,f,b,junction,kind,dest,service,walk])=>{
+  const text=[speed,f,b,'','',dest,'','',junction,'',walk,'','','','',0,kind]
+  text.service=service
+  return text
+ })
+ for(const [oid,k,width,n,flags,name,p,tag,area,traffic,alias] of accessWays()){
+  if(name&&!nameIndex.has(name)){nameIndex.set(name,names.length);names.push(name)}
+  for(let j=2;j<p.length;j++)p[j]+=p[j-2]
+  const end=endCaps.get(oid)
+  if(end)p.splice(-2,2,...end)
+  // Width is an OSM value or an estimate. Only narrow estimated
+  // margins where the existing buildings bound the parking aisle.
+  const w=[k,usableWidths.get(oid)??width,n,flags,name?nameIndex.get(name):0,p,0]
+  w.sg=details[tag];w.spur=oid;w.area=area;w.traffic=traffic
+  if(alias)for(let j=0;j<alias.length;j+=2)(w.aliases??={})[alias[j]]=1e12+alias[j+1]
+  roads.push(w)
+ }
  for(const w of roads)decimal(w[5])
  const profiles=roadProfiles(roads,names,joints,junctionKey)
  for(let id=0;id<roads.length;id++){
   let w=roads[id],a=w[5],flags=w[3],total=0
   for(let j=2;j<a.length;j+=2)total+=dist(a[j]-a[j-2],a[j+1]-a[j-1])
   w[7]=total;w[8]=id
-  if(w[4]&&(!db.roadIndex.has(w[4])||total>db.roadIndex.get(w[4])[7]))db.roadIndex.set(w[4],w)
+  if(coincident.has(id))w.duplicateOf=coincident.get(id)
+  if(w.duplicateOf==null&&w[4]&&(!db.roadIndex.has(w[4])||total>db.roadIndex.get(w[4])[7]))db.roadIndex.set(w[4],w)
   const tube=useTunnels&&tunnels.get(id),above=useDecks&&decks.get(id)
   const samples=tube||above
   if(tube)w.tunnel=true
   const profile=profiles.get(w),elevated=!!(profile||samples)
   const depth=woodWays.get(id)??rwsRamps.get(id)
   const underground=depth||(flags&4)&&rwsZone(a[0],a[1])
+  // West of the concourse both ends of 175840095 join B1 links.
+  // Its two 124–133 m straight approaches rise to the open turning loop.
+  const west=id===143627&&[dist(a[2]-a[0],a[3]-a[1]),dist(a.at(-2)-a.at(-4),a.at(-1)-a.at(-3))]
+  const busRamp=woodWays.has(id)&&depth[0]!==depth[1]
   const level=t=>{
+   if(busRamp){
+    // Match both flat decks, including the rear overhang at the portal.
+    const u=clamp(t/total,0,1)
+    return hubDepth*(depth[0]+(depth[1]-depth[0])*u*u*(3-2*u))
+   }
+   if(west){
+    const u=clamp(Math.min(t/west[0],(total-t)/west[1]),0,1)
+    return hubDepth*(1-u*u*(3-2*u))
+   }
    if(!depth)return hubDepth
    const run=t-(depth[2]||0),len=depth[3]||total
    if(depth[4]&&run>len)return depth[4]*clamp((run-len)/(total-len),0,1)
    return hubDepth*(depth[0]+(depth[1]-depth[0])*clamp(run/len,0,1))
   }
-  if(underground)w.b1=true
+  if(underground){w.b1=true;w.b1Level=level}
   let d=0
   for(let j=2;j<a.length;j+=2){
    const x=a[j-2],z=a[j-1],dx=a[j]-x,dz=a[j+1]-z,len=dist(dx,dz)
    if(len<.02)continue
-   const detail=tube&&w[0]===6&&!above&&!profile
-   const n=Math.ceil(len/(detail?3:elevated?13:underground?22:155)),U=dx/len,V=dz/len
+   const detail=tube&&w[0]===6&&!above&&!profile||elevated&&fineGrade(id)
+   const n=Math.ceil(len/(west?4:busRamp?2:detail?3:elevated?13:underground?22:155)),U=dx/len,V=dz/len
    const start=d
    const y=t=>underground?level(t):profile?profile(j/2-1,t-start,len,t,total):0
-   if(elevated)(w.offsets??=[])[j/2-1]=start
+   if(elevated||underground)(w.offsets??=[])[j/2-1]=start
    const m0=j>2?bend(x-a[j-4],z-a[j-3],U,V):0,m1=j+2<a.length?bend(a[j+2]-a[j],a[j+3]-a[j+1],U,V):0
    for(let l=0;l<n;l++){
     const u=x+dx*l/n,v=z+dz*l/n
     const k=w.deck?.length??0
     const height=(j,t)=>samples?samples[j]*.001+(underground?level(t):0):y(t)
     const segment=[id,u,v,U,V,len/n,height(k,d),height(k+1,d+len/n),d,l===0?m0:0,l===n-1?m1:0]
+    // Keep the source stream intact for independent deck replays. The
+    // renderer, physics and route graph all use the canonical way only.
     add(u+dx*.5/n,v+dz*.5/n,'r',segment)
     if(elevated)(w.deck??=[]).push(segment)
     d+=len/n
@@ -414,6 +473,39 @@ export function indexData([names,roads,signals,runways],blocks,[ground,coast,wat
  }
  return db
 }
+// A separate graph for people on foot avoids walking in the centre of a
+// traffic lane. Its coordinates and tile index are only expanded on demand.
+export function indexGuidance(walk,markings){
+ if(walk){
+  const [rows,gates,windows]=walk
+  db.walk={rows,gates:new Map(gates),windows}
+ }
+ if(markings)db.markings=markings
+}
+export function footWays(){
+ const q=db.walk
+ if(!q||q.ways)return q?.ways
+ const open=[8]
+ const ways=[]
+ for(const [osm,kind,p,level,alias,rule]of q.rows){
+  for(let i=2;i<p.length;i++)p[i]+=p[i-2]
+  const id=db.roads.length+ways.length
+  const w=[7,20,1,0,0,decimal(p),0,0,id]
+  w.walk=rule||open;w.osm=osm;w.kind=kind;w.level=level
+  if(alias)for(let i=0;i<alias.length;i+=2)(w.aliases??={})[alias[i]]=1e12+alias[i+1]
+  let last
+  for(let j=2;j<p.length;j+=2){
+   const x=p[j-2],z=p[j-1],u=p[j]-x,v=p[j+1]-z,n=Math.ceil(dist(u,v)/120)
+   for(let k=0;k<n;k++){
+    const t=tiles.get(cell(x+u*(k+.5)/n,z+v*(k+.5)/n))
+    if(t&&last!==t){(t.walkIds??=[]).push(id);last=t}
+   }
+  }
+  ways.push(w)
+ }
+ delete q.rows
+ return q.ways=ways
+}
 export function nearby(x,z,fn,r=1){
  const i=Math.floor(x/cellSize),j=Math.floor(z/cellSize)
  for(let a=i-r;a<=i+r;a++)for(let b=j-r;b<=j+r;b++){
@@ -447,8 +539,8 @@ export function inside(a,x,z){
 }
 export function dry(x,z){
  let ground=false,wet=false
- nearby(x,z,o=>{for(const [id,a,t]of o.g){
-  if(id!==0&&id!==5||id===0&&ground)continue
+ nearby(x,z,o=>{for(const [id,a,t,above]of o.g){
+  if(above||id!==0&&id!==5||id===0&&ground)continue
   for(let i=0;i<t.length;i+=3){
    const j=t[i]*2,k=t[i+1]*2,l=t[i+2]*2
    const cr=(u,v)=>(a[v]-a[u])*(z-a[u+1])-(a[v+1]-a[u+1])*(x-a[u])
@@ -597,7 +689,7 @@ export function drivingDeck(x,z,y,h,previous=null,reverse=false){
  let best=null,cost=Infinity
  for(const s of localRoads(x,z)){
   const w=db.roads[s[0]]
-  if(w[0]===7||underground&&!w.b1)continue
+  if(w.duplicateOf!=null||w[0]===7||underground&&!w.b1)continue
   const dx=x-s[1],dz=z-s[2],along=dx*s[3]+dz*s[4],k=clamp(along,0,s[5])
   const across=dx*s[4]-dz*s[3],end=Math.abs(along-k),radius=w[1]*.05
   if(across*across+end*end>(radius+.35)**2)continue
@@ -622,7 +714,17 @@ export function drivingDeck(x,z,y,h,previous=null,reverse=false){
 export function parking(x,z){
  if(cargoZone(x,z))return null
  let p=nearRoad(x,z,1,true)||nearRoad(x,z,4,true)||nearRoad(x,z,3)||nearRoad(x,z,12,true)
+ // The raw nearest-road scan intentionally retains old source IDs.
+ // Parking must never grant access under an alternate street name.
  if(!p||cargoZone(p.x,p.z))return null
+ if(p.w.duplicateOf!=null){
+  const w=db.roads[p.w.duplicateOf]
+  if(w[3]&16)return null
+  if(w[5][0]===p.w[5].at(-2)&&w[5][1]===p.w[5].at(-1)){
+   p.u=-p.u;p.v=-p.v;p.h=Math.atan2(p.u,-p.v)
+  }
+  p.w=w;p.name=db.names[w[4]]
+ }
  const off=p.w[2]>1?(p.w[1]*.05-p.w[1]*.05/p.w[2]):0
  return {...p,x:p.x+p.v*off,z:p.z-p.u*off}
 }
@@ -683,10 +785,14 @@ export function busHeight(trip,at){
  const {heights,step}=grade,d=at/step,i=Math.min(heights.length-2,Math.floor(d))
  return heights[i]+(heights[i+1]-heights[i])*(d-i)
 }
-export function busTrip(line,links=db.links){
+export function busTrip(line,links=db.links,{library=libraryLink}={}){
  const [no,dir,title,ids,a]=line
  const list=ids.map(worldStop)
- const linked=ids.every((id,i)=>!i||links?.[no+'/'+dir+'/'+(i-1)]||links?.[ids[i-1]+'-'+id])
+ // Event detours retain the original route-specific link numbers on
+ // both sides of the closure, even when one or more stops are skipped.
+ const key=i=>no+'/'+dir+'/'+(line.ordinals?.[i]??i)
+ const linkAt=i=>line.alternate?.start===i?line.alternate.path:links?.[key(i)]||links?.[ids[i]+'-'+ids[i+1]]
+ const linked=ids.every((id,i)=>!i||linkAt(i-1))
  let raw=linked?[]:track(a)
  if(raw.length&&distTo(point(raw,0),list[0])>distTo(point(raw,raw.total),list[0])+90){
   const rev=[];for(let i=a.length-2;i>=0;i-=2)rev.push(a[i],a[i+1]);raw=track(rev)
@@ -694,26 +800,35 @@ export function busTrip(line,links=db.links){
  // A shared OSM alignment is preferred for each pair of stops. If it is
  // disconnected, use the matching portion of the published service shape.
  const direct=list.map((s,i)=>i?distTo(s,list[i-1]):0)
- let total=direct.reduce((x,y)=>x+y,0),cut=0,prev=0,unmatched=0,surfaceFrom=null
- const path=[],anchors=[]
+ let total=direct.reduce((x,y)=>x+y,0),cut=0,prev=0,unmatched=0,surfaceFrom=null,approachFrom=null
+ const path=[],anchors=[],woodLevels=[]
  const append=(x,z)=>{if(!path.length||Math.hypot(path.at(-2)-x,path.at(-1)-z)>.21)path.push(x,z)}
  for(let i=0;i<list.length;i++){
   const stop=list[i]
   cut+=direct[i]
   const next=linked?null:onTrack(raw,stop,Math.min(prev+1,raw.total),raw.total,cut/Math.max(total,1)*raw.total)
   if(i){
-   const shift=woodLinks[no+'/'+dir+'/'+(i-1)]
+   const shift=woodLinks[key(i-1)]
    if(shift&&shift[2])list[i-1].berth='B'+shift[2]
-   let link=shift?.[0]||links?.[no+'/'+dir+'/'+(i-1)]||links?.[list[i-1].id+'-'+stop.id]
+   let link=shift?.[0]||linkAt(i-1)
    if(link&&links===db.links){
     const surface=surfaceLink(ids,i,link)
     if(surface!==link)surfaceFrom??=i===1?0:i
     link=surface
+    if(!line.alternate||line.alternate.start!==i-1){
+     link=approach(links,link,ids,i,linkAt(i-2))
+     if(link!==surface)approachFrom??=i
+    }
+   }
+   if(shift){
+    const path=links===db.links?woodPath(shift,link):null
+    if(path)link=path.link
+    woodLevels[i]=path?.level??shift[1]
    }
    link=boonLink(link,no,list[i-1],stop)
    link=terminalLink(link,links,no,dir,list[i-1],stop,i,list.length-1)
    link=airlineLink(link,list[i-1].id,stop.id)
-   if(link)link=campusLink(link,list[i-1].id,stop.id)
+   if(link)link=campusLink(library(link,list[i-1].id,stop.id),list[i-1].id,stop.id)
    if(link&&(no==='179'||list[i-1].id==='44989'))link=coachBends(link)
    if(link){
     for(let j=0;j<link.length;j+=2)append(link[j]/10,link[j+1]/10)
@@ -749,8 +864,8 @@ export function busTrip(line,links=db.links){
  }
  const wood=[]
  for(let i=1;i<list.length;i++){
-  const w=woodLinks[no+'/'+dir+'/'+(i-1)]
-  if(w)wood.push(w[1]>0?[list[i-1].d,list[i-1].d+w[1]]:[list[i].d+w[1],list[i].d])
+  const d=woodLevels[i]
+  if(d)wood.push(d>0?[list[i-1].d,list[i-1].d+d]:[list[i].d+d,list[i].d])
  }
  let hub=null
  if(no==='123'&&dir===0){
@@ -758,6 +873,6 @@ export function busTrip(line,links=db.links){
   if(stop)hub=[onTrack(seg,{x:538.6,z:10467.9},stop.d-1120,stop.d-200).d,onTrack(seg,{x:615.1,z:10595.7},stop.d+100,stop.d+940).d]
  }
  const reverseEnd=list[0].changeGear?seg[list[0].changeGear-1].end:0
- return {no,dir,title,list,path,seg,total:seg.total,unmatched,hub,wood,reverseEnd,surfaceFrom}
+ return {no,dir,title,list,path,seg,total:seg.total,unmatched,hub,wood,reverseEnd,surfaceFrom,approachFrom,ordinals:line.ordinals,detour:line.detour}
 }
 

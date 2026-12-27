@@ -1,6 +1,11 @@
 import {terminals} from './sg-terminals.js'
+import {batokFinger,batokHall} from './sg-bukit-batok-art.js'
+import {tampinesHall,concourseHall} from './sg-tampines-art.js'
+import {sengkangHall} from './sg-sengkang-art.js'
+import {yishunHall} from './sg-yishun-art.js'
+import {bedokHall} from './sg-bedok-art.js'
 import {cell,db,inside} from './sg-net.js'
-import {plane,local,box,pole,wall,WHITE,PI} from './geo.js'
+import {face,plane,local,box,pole,wall,WHITE,PI} from './geo.js'
 import {rect,txt,mats} from './paint.js'
 import {surface,LIT} from './render.js'
 const signs=new Map()
@@ -29,7 +34,7 @@ export function prepareTerminals(){
    const tex=surface(512,160,g=>{
     g.scale(1,160/156)
     rect(g,'#15272b',0,0,512,156)
-    rect(g,s.arrival?'#c66137':'#096967',0,0,146,156)
+    rect(g,s.zone?'#'+s.zone.toString(16).padStart(6,'0'):s.arrival?'#c66137':'#096967',0,0,146,156)
     txt(g,s.label,73,68,84,'white',138,800)
     txt(g,s.arrival?'ALIGHT':'BOARD',73,133,23,'white',130,800)
     txt(g,t.english,328,29,27,'#cceddd',350,700)
@@ -44,6 +49,16 @@ export function prepareTerminals(){
 function trail(seg,wide){
  const {x,z,h,length:l}=seg
  local(x,0,z,h,()=>{
+  if(seg.street)return
+  if(seg.ramp){
+   const [y,Y]=seg.ramp
+   const ribbon=(a,b,d,color,tex=0)=>face([a,Y+d,-l],[b,Y+d,-l],[b,y+d,0],[a,y+d,0],color,tex,1,2,l/1.5)
+   ribbon(-1.38,1.38,.001,0xe0dfce,mats.pave)
+   ribbon(-.17,.17,.012,line)
+   for(const u of [-.1,0,.1])ribbon(u-.014,u+.014,.015,0xe0a521)
+   plane(0,y+.016,0,1.48,.38,line)
+   return
+  }
   if(wide)plane(0,.123,-l/2,2.76,l+.19,0xe0dfce,mats.pave,2,l/1.5)
   plane(0,.162,-l/2,.34,l+.05,line)
   for(const u of [-.1,0,.1])plane(u,.165,-l/2,.028,l,0xe0a521)
@@ -62,8 +77,21 @@ function endOn(s){
   for(let z=-7.22;z<.88;z+=.49)plane(-2.11,.145,z,.16,.25,0xd49d20)
   // Keep the exit door and tail swing clear of railings. The column
   // and platform number face the driver beyond the nose of the coach.
-  box(-.54,1.91,-8.3,.23,3.83,.24,steel)
-  for(const y of [.34,.68,1.02])box(-.54,y,-8.3,.24,.16,.25,line)
+  if(s.zone){
+   // Cross-aisle wayfinding is kept clear of the front sign. The beam
+   // carries its light, both hangers and a coloured bay identifier.
+   box(-.31,3.08,-8.3,.24,6.16,.25,steel)
+   box(-2.05,3.82,-8.1,4.75,.21,.61,s.zone)
+   box(-.48,5.8,-8.05,7.22,.53,.56,steel)
+   box(-.43,5.83,-2.2,.32,.43,12.1,steel)
+   for(const z of [-6.9,-1.3,3.6]){
+    box(-.43,5.65,z,6.91,.17,.25,white)
+    plane(-.46,5.55,z,3.6,.19,white,LIT)
+   }
+   box(-2.24,3.26,-7.67,2.52,.073,.48,s.zone)
+   for(const z of [-6.96,-.24])plane(-2.85,.151,z,1.86,.11,s.zone)
+  }else box(-.54,1.91,-8.3,.23,3.83,.24,steel)
+  for(const y of [.34,.68,1.02])box(s.zone?-.31:-.54,y,-8.3,.25,.16,.26,line)
   sign(-2.22,2.69,-7.89,3.55,1.07,signs.get(s.key))
   for(const x of [-.54,-3.78])pole(x,3.41,-7.89,.035,.81,steel,6)
   plane(-2.24,3.26,-7.49,2.45,.2,white,LIT)
@@ -81,8 +109,12 @@ function endOn(s){
   for(const d of [-1,1])plane(1.68*d,.063,0,.105,12.65,white)
   plane(0,.063,-6.27,3.43,.16,line)
  })
- const [x,z]=s.at(8.93,1.28)
- local(x,0,z,s.h+PI/2,()=>sign(0,2.68,0,2.23,.68,signs.get(s.key)))
+ const [x,z]=s.zone?s.at(10.46,-1.78):s.at(8.93,1.28)
+ local(x,0,z,s.h+PI/2,()=>{
+  const y=s.zone?3.46:2.68
+  sign(0,y,0,2.23,.68,signs.get(s.key))
+  if(s.zone)for(const d of [-.91,.91])pole(d,4.91,0,.034,2.51,steel,6)
+ })
  const a=s.back
  let step=0
  for(let i=2;i<a.length;i+=2){
@@ -96,9 +128,15 @@ function endOn(s){
  for(const a of s.apron)trail(a,true)
 }
 function platform(s){
+ if(s.id==='43009'&&s.endOn)return batokFinger(s,signs,sign,trail)
  if(s.endOn)return endOn(s)
  local(s.x,0,s.z,s.h,()=>{
   const curb=s.curb??1.86
+  if(s.zone){
+   plane(-.2,.044,0,5.1,16.4,0xdedede,mats.road,1.1,3.6)
+   if(s.arrival)plane(-3.32,.06,.25,3.84,23.47,0xe4e7df,mats.pave,3,14)
+   if(!s.arrival)for(const z of [-4.84,-3.16])plane(-4,.154,z,3.86,.07,s.zone)
+  }
   box(-curb-2.21,.065,-.34,4.42,.13,13.58,0xaeb1a6)
   plane(-curb-2.21,.135,-.34,4.42,13.58,0xe4e7df,mats.pave,3.1,9.6)
   plane(-curb-.31,.143,-.34,.23,13.51,line)
@@ -132,7 +170,7 @@ function platform(s){
    // A lower lit soffit beneath the upper storey, connected to the
    // slab by beams. The number on the leading post faces the driver.
    box(-4.75,5.19,-.34,6.24,.23,13.72,0xcdd7d3)
-   box(-1.58,5.08,-.34,.22,.45,13.79,green)
+   box(-1.58,5.08,-.34,.22,.45,13.79,s.zone||green)
    box(-1.451,4.99,-.34,.05,.066,13.82,line)
    for(const p of [-6.5,-2,1.8,5.68]){
     box(-4.77,5.69,p,6,.89,.34,steel)
@@ -163,6 +201,39 @@ function platform(s){
   for(const d of [-1.24,1.24])pole(d,4.48,0,.039,1.08,steel,6)
  })
  for(const a of s.apron)trail(a,true)
+}
+function toaPayoh(t){
+ // Short covered link between NS19 Exit A and the two wings. No
+ // low cross-aisle furniture along the tactile path toward the A bays.
+ const e=t.entry
+ local(e.x,0,e.z,e.h,()=>{
+  for(const side of [-1,1])box(3.16*side,5.89,-4.54,.31,.52,11.8,steel)
+  for(const d of [0,3.8,7.8]){
+   box(0,5.56,-d,7.2,.31,.61,0xbdcdca)
+   plane(0,5.39,-d,3.76,.22,white,LIT)
+  }
+  for(const d of [-2.46,2.46])pole(d,4.57,-7.8,.044,1.89,steel,6)
+  sign(0,3.47,-7.8,5.78,1.28,signs.get(t.id+'direction'),signs.get(t.id+'exit'))
+ })
+ for(const b of t.unused){
+  const work=b.label!=='A4'
+  local(b.x,0,b.z,b.h,()=>{
+   for(const d of [-1,1]){
+    plane(1.69*d,.063,0,.1,12.65,white)
+    box(1.73*d,1.5,-6.7,.095,3,.1,steel)
+   }
+   sign(0,2.35,-6.7,3.39,.93,signs.get(t.id+(work?'work':'park')))
+   if(work){
+    for(const z of [-6.7,5.43])for(let j=-3;j<=3;j++){
+     box(j*.56,.64,z,.55,1.18,.39,j%2?0xe04823:white)
+     box(j*.56,.79,z,.56,.12,.405,j%2?white:0xe04823)
+    }
+    for(const d of [-2.17,2.17])box(d,.66,-.65,.09,1.16,12.13,0xbac6c8)
+   }else{
+    for(const a of [-.63,.63])plane(0,.065,0,.12,5.96,line,0,1,1,a)
+   }
+  })
+ }
 }
 function jurongEast(t){
  const {x,z,h}=t.face
@@ -344,6 +415,13 @@ export function terminalTile(o){
     box(-1.6,3.68,.15,5.14,.17,6,0x9b453b,true)
    })
   }
+  if(t.id==='43009'&&k===cell(t.face.x,t.face.z))batokHall(t,signs,sign)
+  if(t.id==='75009'&&k===cell(t.face.x,t.face.z))tampinesHall(t,signs,sign)
+  if(t.id==='75019'&&k===cell(t.entry.x,t.entry.z))concourseHall(t,signs,sign)
+  if(t.id==='67009'&&k===cell(t.face.x,t.face.z))sengkangHall(t,signs,sign)
+  if(t.id==='59009'&&k===cell(t.face.x,t.face.z))yishunHall(t,signs,sign)
+  if(t.id==='84009'&&k===cell(t.face.x,t.face.z))bedokHall(t,signs,sign)
+  if(t.id==='52009'&&k===cell(t.face.x,t.face.z))toaPayoh(t)
   if(t.id==='16009'&&k===cell(t.entry.x,t.entry.z))kentRidge(t)
   if(t.id==='53009'&&k===cell(t.face.x,t.face.z))bishan(t)
   if(t.id==='28009'&&k===cell(t.face.x,t.face.z))jurongEast(t)

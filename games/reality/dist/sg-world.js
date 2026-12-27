@@ -1,24 +1,29 @@
+import {signLight} from './sg-weather.js'
+import {runningLights} from './sg-wipers.js'
 import {prepareTerminals,terminalTile} from './sg-terminal-art.js'
-import {terminal} from './sg-terminals.js'
+import {terminal,terminalSignal} from './sg-terminals.js'
 import {arcMask,arcWalk} from './sg-arc.js'
 import {canopyMesh} from './sg-canopy-art.js'
 import {groundAt,hillsNear} from './sg-relief.js'
 import {levelPlot,terrainMesh} from './sg-hills.js'
 import {prepareHalls,isHall,residence,hallTile,prepareSouth,southFront} from './sg-halls.js'
+import {facadeColumns,prepareFacade} from './sg-ntu-facade.js'
 import {prepareFaculties,faculty,academicFrontage,facultyTile,academicPath} from './sg-faculties.js'
 import {prepareArc,drawArc} from './sg-arc-art.js'
 import {kerb} from './sg-kerbs.js'
 import {prepareKerbs,shelter,fuLuShou} from './sg-kerb-art.js'
 import {prepareBL,replaceBLWall,boonHall} from './sg-boon-hall.js'
 import {prepareWoodlands,drawWoodlands} from './sg-woodlands.js'
-import {prepareExits,exitTile,advanceSign,badge} from './sg-exits.js'
+import {prepareExits,exitTile,advanceSign,badge,crownHeight} from './sg-exits.js'
 import {prepareFlow,stepTraffic,signalPhase} from './sg-flow.js'
 import {coachPath} from './sg-busway.js'
 import {prepareHub,drawHub} from './sg-hub.js'
 import {prepareMetro,metroTile} from './sg-mrt.js'
+import {prepareGarages,clearGaragePortal} from './sg-garage-art.js'
 import {prepareCore,coreTile} from './sg-core.js'
 import {prepareUniversity,universityTile,universityMasks,universityStop} from './sg-university.js'
 import {prepareLocals,drawLocal} from './sg-locals.js'
+import {markedAt} from './sg-markings.js'
 import {roadStrip,prepareRoad,infrastructure,edgeIndex} from './sg-road.js'
 import {prepareTunnels,openPortals,tunnelStrip,drawSea,trimTunnels} from './sg-tunnels.js'
 import {prepareStreets,streetFacade} from './sg-streets.js'
@@ -69,11 +74,16 @@ function sgStop(){
   for(const dx of [-.87,.87])box(u+dx,.41,-.45,.08,.5,.35,silver)
   plane(u,2.96,.36,2.14,.091,0xf9ffe6,LIT)
  }
+ // The street and the waiting area see opposite faces of this board.
  wall(0,2.58,1.33,5.15,.64,0,WHITE,art.bus)
+ wall(0,2.58,1.303,5.15,.64,PI,WHITE,art.bus)
  box(4.24,1.54,.7,.09,3.08,.09,0x495965)
  wall(4.24,2.38,.76,.82,.91,0,WHITE,art.stop)
  wall(4.24,1.39,.76,.82,.98,0,WHITE,art.info)
+ wall(4.24,2.38,.64,.82,.91,PI,WHITE,art.stop)
+ wall(4.24,1.39,.64,.82,.98,PI,WHITE,art.info)
  wall(-2.66,1.79,-.82,2.39,1.89,0,WHITE,art.info)
+ wall(-2.66,1.79,-.85,2.39,1.89,PI,WHITE,art.info)
 }
 function signal(j){
  const tint=[0xf92819,0xffb52a,0x43ff91][j]
@@ -115,6 +125,7 @@ function turf(){
   for(let j=0;j<28000;j++)rect(g,rand()>.45?'#355d2432':'#ece6a730',rand()*256,rand()*256,1,rand()*2.3)
  },1)
 }
+let medicine
 export function createWorld(){
  setAltitude(groundAt)
  prepareHalls(db);prepareSouth(db)
@@ -122,6 +133,7 @@ export function createWorld(){
  initPaint(true);nightWindows();prepareBL();prepareCore();prepareUniversity();prepareArc();prepareMetro();prepareHub();prepareWoodlands();prepareLocals();prepareStreets();prepareRoad();prepareExits();prepareKerbs(db)
  art.contact=surface(64,64,g=>{const q=g.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,'#09262077');q.addColorStop(.47,'#122f2259');q.addColorStop(1,'#09302300');rect(g,q,0,0,64,64)},4)
  prepareTerminals()
+ medicine=prepareFacade()
  art.sea=seaTex();art.gr=greenRoof()
  art.bus=label('SINGAPORE   •   BUS STOP','#1e413b','#f3fff0',8,'',2)
  art.stop=label('BUS','#236862','#ffffff',1,'SG',2)
@@ -160,8 +172,9 @@ export function createWorld(){
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128
   const tex=surface(512,128,()=>{},2,1)
   const panel=(w,h)=>model(()=>wall(0,0,0,w,h,0,WHITE,tex))
-  signs.push({canvas,tex,mesh:panel(3.14,.53),tunnel:panel(6.35,.665),advance:panel(5.71,2.9),board:panel(6.84,1.72),bus:panel(5.19,.66),info:panel(.835,1.78),exit:panel(2.27,.75),last:''})
+  signs.push({canvas,tex,mesh:panel(3.14,.53),tunnel:panel(6.35,.665),advance:panel(5.71,2.9),board:panel(6.84,1.72),bus:panel(5.19,.66),info:panel(.835,1.78),exit:panel(2.27,.75),bore:panel(2.27,.585),last:''})
  }
+ prepareGarages()
  prepareTunnels(art.sea)
  for(const [lon,lat,rad,fn]of [[103.8604,1.2856,915,marina],[103.9897,1.36,420,changi],[103.7732,1.30418,410,nus],[103.683,1.345,577,ntu],[103.8177,1.258,1660,sentosa]]){
   const [x,z]=xy(lon,lat)
@@ -184,6 +197,7 @@ function tri(a,t,y,color,tex=0,uv=11){
 }
 function tree(x,z,h,index){
  if(academicPath(x,z))return
+ h=crownHeight(x,z,h)
  const palm=index%7===0,tex=palm?palms[index%2]:trees[index%4]
  const trunk=palm?h*.756:h*.31
  pole(x,trunk*.5-.06,z,palm?.154:.238,trunk+.18,palm?0x836749:0x584c3d,5,.64)
@@ -191,13 +205,13 @@ function tree(x,z,h,index){
  plane(x,.012,z,h*.86,h*.83,WHITE,art.contact)
 }
 function ground(o,near){
- for(const [kind,a,t]of o.g){
+ for(const [kind,a,t,above=0]of o.g){
   if(kind===6){tri(a,t,.003,0xe6e3de,mats.road,6.9);continue}
   const water=kind===5
   if(water){
    for(let j=0;j<t.length;j+=3){
     const u=t[j]*2,v=t[j+1]*2,w=t[j+2]*2
-    const pt=i=>[a[i],.022,a[i+1],a[i]/71,a[i+1]/52]
+    const pt=i=>[a[i],above+.022,a[i+1],a[i]/71,a[i+1]/52]
     patch(pt(u),pt(v),pt(w),pt(w),art.sea)
    }
   }else tri(a,t,[-.047,-.03,-.023,-.014,-.041][kind],kind===0?0xfffff7:kind===1?0x87a6a1:kind===2?0xd8f4d1:kind===3?sand:0xacada5,kind<3?art.turf:0,12.3)
@@ -380,7 +394,7 @@ function buildings(o,near){
 }
 function building(b,near){
   const [kind,ht,lo,a,t,x,z,hide]=b
-  if(hide)return
+  if(hide||b.sg?.name==='892C MSCP'&&abs(x+3402)<5&&abs(z+9600)<6)return
   if(residence(b,near,tri))return
   const cut=floorOf(b),y=ht*.1,base=cut?cut.ceiling:lo*.1,seed=abs(round(x*.22+z*.29)),glass=kind===2||y>86
   if(!near&&(b.peak??ht)<89)return
@@ -405,7 +419,9 @@ function building(b,near){
    const u=a[j],v=a[j+1],l=a[i]-u,d=a[i+1]-v,len=hypot(l,d)
    if(len<.02)continue
    const h=(base+y)*.5,w=glass?15:12,shade=.83+.14*l/len-.08*d/len
-   wall(u+l*.5,h-.04,v+d*.5,len,y-base+.08,Math.atan2(d,l),WHITE,tex,shade,max(.2,len/w),max(.21,(y-base)/(glass?38:26)))
+   const bays=facadeColumns(b,j,i)
+   if(bays)wall(u+l*.5,h-.04,v+d*.5,len,y-base+.08,Math.atan2(d,l),WHITE,medicine[bays],shade)
+   else wall(u+l*.5,h-.04,v+d*.5,len,y-base+.08,Math.atan2(d,l),WHITE,tex,shade,max(.2,len/w),max(.21,(y-base)/(glass?38:26)))
    if(!near)continue
   }
   if(!b.tiers&&y>=24&&a.length>=8&&inside(a,x,z)){
@@ -415,6 +431,7 @@ function building(b,near){
 }
 function roadItems(o,labels,overlaps){
  for(const [x,z]of o.s){
+  for(const head of terminalSignal(x,z))o.lights.push([...head,x,z,0])
   let a=nearRoad(x,z,1)
   if(!a||a.w[0]>5)continue
   const r=a.w[1]*.05+.55
@@ -456,13 +473,13 @@ function roadItems(o,labels,overlaps){
   if(inBlock(u,v)||[-4.7,-2,0,2,4.7].some(t=>overlaps(a.s[0],u+a.u*t,0,v+a.v*t,1.51)))continue
   o.stops.push([u,v,h])
   const services=[...db.stopServices.get(id)||[]].sort((a,b)=>parseInt(a)-parseInt(b))
-  if(services.length)labels.push({x:u+C(h)*4.24-S(h)*.8,z:v+S(h)*4.24+C(h)*.8,y:1.915,h,name:id,info:true,services})
-  if(a.elev<.1)local(a.x,0,a.z,a.h,()=>{
+  if(services.length)labels.push({x:u+C(h)*4.24-S(h)*.8,z:v+S(h)*4.24+C(h)*.8,y:1.915,h,name:id,info:true,services,reverseDepth:.194})
+  if(a.elev<.1&&!markedAt('S',a.x,a.z,6.8))local(a.x,0,a.z,a.h,()=>{
    const side=-sign*(a.w[1]*.05-.23)
    for(let j=-10;j<10;j+=2)plane(side,.079,j,.122,1.27,0xf6c438)
    for(const d of [-1,1])plane(side+sign*1.31,.08,d*10,2.73,.13,0xf6c438)
   })
-  labels.push({x:u-S(h)*1.36,z:v+C(h)*1.36,y:2.58,h,name:id+'  '+n,bus:true})
+  labels.push({x:u-S(h)*1.36,z:v+C(h)*1.36,y:2.58,h,name:id+'  '+n,bus:true,reverseDepth:.09})
  }
 
 }
@@ -500,6 +517,7 @@ function build(o,lod){
    }
    if(b.passage)interchange(b,near,floorOf(b))
    if(!near||b.terminalRoof||b.floor&&b.floor.ceiling>=b[1]*.1)continue
+   if(b.sg?.name==='Waterway Point'||b.sg?.name==='892C MSCP'&&abs(b[5]+3402)<5)continue
    if(b.sg?.name==='Fu Lu Shou Complex')fuLuShou(tree)
    else if(hillsNear(b[5],b[6],80))levelPlot(b[5],b[6],()=>streetFacade(b))
    else streetFacade(b)
@@ -509,6 +527,7 @@ function build(o,lod){
   if(near){roadItems(o,o.labels,overlaps);exitTile(o,overlaps)}
  },batch=>{
   trimScenery(batch,db.roads,overlaps,start)
+  if(Math.abs(o.x-9119)<430&&Math.abs(o.z+6162)<430)clearGaragePortal(batch)
   if(hillsNear(o.x,o.z,max(o.radius||0,cellSize)))terrainMesh(batch)
  })
  cached={mesh,lod,tick};packed.set(o,cached);serial++
@@ -527,10 +546,11 @@ export function visitStreetMeshes(districts,visit){
   for(const s of o.labels)visit(signs[0][signKind(s)],'sign',s.x,s.y+groundAt(s.x,s.z),s.z,s.h)
  }
 }
-const signKind=s=>s.tunnel?'tunnel':s.advance?'advance':s.board?'board':s.info?'info':s.bus?'bus':s.exit?'exit':'mesh'
-function signAt(s,i,x,z){
+const signKind=s=>s.bore?'bore':s.tunnel?'tunnel':s.advance?'advance':s.board?'board':s.info?'info':s.bus?'bus':s.exit?'exit':'mesh'
+function signAt(s,i,cam,lights){
+ const [x,,z]=cam,reflect=signLight(s,cam,lights)
  const slot=signs[i],kind=signKind(s)
- const key=[kind,s.name,s.sub,s.ref,s.exit,s.express,s.distance,s.side,s.fork].join('|')
+ const key=[reflect,kind,s.name,s.sub,s.ref,s.exit,s.express,s.distance,s.side,s.fork].join('|')
  if(slot.last!==key){
   const g=slot.canvas.getContext('2d')
   g.save()
@@ -567,11 +587,13 @@ function signAt(s,i,x,z){
   }else{
    txt(g,s.name,256,66,s.exit?72:s.name.length>23?48:72,'#fff',476)
   }
+  if(reflect<1)rect(g,'rgba(9,20,31,'+(1-reflect)+')',0,0,512,128)
   g.restore();refreshTexture(slot.tex,slot.canvas);slot.last=key
  }
  const back=(z-s.z)*C(s.h)<(x-s.x)*S(s.h)
- if(back&&(s.advance||s.board||s.bus||s.info||s.exit))return
- draw(slot[kind],s.x,s.y+groundAt(s.x,s.z),s.z,s.h+(back?PI:0))
+ if(back&&!s.reverseDepth&&(s.advance||s.board||s.bus||s.info||s.exit))return
+ const depth=back&&s.reverseDepth||0
+ draw(slot[kind],s.x+S(s.h)*depth,s.y+groundAt(s.x,s.z),s.z-C(s.h)*depth,s.h+(back?PI:0))
 }
 export function drawWorld(cam,ratio=1.7,mirror=false,centre=null){
  if(!mirror)visibleLights.length=0
@@ -610,7 +632,8 @@ export function drawWorld(cam,ratio=1.7,mirror=false,centre=null){
  }
  if(!mirror){
   texts.sort((a,b)=>a.distance-b.distance)
-  for(let i=0;i<min(signs.length,texts.length);i++)signAt(texts[i].q,i,x,z)
+  const lamps=centre?.spec&&runningLights(centre)
+  for(let i=0;i<min(signs.length,texts.length);i++)signAt(texts[i].q,i,cam,lamps)
   for(let [o,p] of packed)if(p.tick<tick-45||p.tick<tick-2&&(packed.size>180||hypot(o.x-x,o.z-z)>extent+450)){
    dropMesh(p.mesh);packed.delete(o)
   }
@@ -623,7 +646,7 @@ export function trafficAt(c,time,night=false,obstacles=[],cars=stepTraffic(c,tim
   // Centre distance cannot tell adjacent lanes from an overlap. Depth
   // testing handles occlusion, including a car alongside a double decker.
   if(p.id%12===0){
-   drawSGVehicle({...p,spec:'taxi',travel:p.d,hired:!!(p.id%3),night})
-  }else drawLocal(p.id,p.x,p.elev,p.z,p.h,p.d,d,p.brake,night,p.pitch)
+   drawSGVehicle({...p,spec:'taxi',travel:p.d,hired:!!(Math.floor(p.id/12)%3),night})
+  }else drawLocal(p.id,p.x,p.elev,p.z,p.h,p.d,d,p.brake,night,p.pitch,p)
  }
 }

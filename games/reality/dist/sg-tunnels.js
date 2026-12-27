@@ -2,6 +2,7 @@
 // vehicles are separate layers. They remain visible above an open cut.
 import {db,nearby} from './sg-net.js'
 import {raisedRoofs,tunnelHeight} from './sg-grades.js'
+import {garages,sitePoint} from './sg-garages.js'
 import {shelters} from './sg-kerbs.js'
 import {trimScenery} from './sg-clearance.js'
 import {adjustGeometry,model,plane,face,box,local,clamp,T,C,S,WHITE} from './geo.js'
@@ -36,6 +37,13 @@ function opening(s,w,cap){
 export function prepareTunnels(water){
  sea=water
  portals.cells.clear();wet.clear();seaTiles.clear();platforms.cells.clear()
+ // The Waterway Point ramp descends beneath the mall. Trim both the
+ // planted surface and the horizon mesh around the ramp and stairwell.
+ const mall=garages.PGL
+ for(const [u,v,r,len,lo,hi]of [[0,8.9,4.8,30.4,0,-3.4],[0,37.25,14.09,22.56,-3.4,-3.4]]){
+  const p=sitePoint(mall,u,v)
+  opening([0,p.x,p.z,mall.s,-mall.c,len,lo,hi,0,0,0],r,3.64)
+ }
  for(const {x,z,h,level,grade} of shelters){
   if(level>=0)continue
   // A refuge at the bus doors. Cut the full cross-section of the wall

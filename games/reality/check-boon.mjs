@@ -1,8 +1,18 @@
 import {readFileSync} from 'node:fs';import{gunzipSync} from 'node:zlib'
 import {indexData,busTrip,marks,inBlock,nearRoad,point,dry,inside,track,worldStop,distTo} from './dist/sg-net.js'
 const raw=k=>JSON.parse(gunzipSync(readFileSync('dist/sg/'+k+'.bin')))
-const db=indexData(...['roads','blocks','land','transit','places'].map(raw),[],raw('streets'),raw('volumes'));db.links=raw('links')
-const line=(no,d=0)=>db.lines.find(l=>l[0]==no&&l[1]===d),trip=(no,d=0)=>busTrip(line(no,d)),p=(...x)=>console.log(...x),rd=a=>Number(a.toFixed(1)),r=a=>a.map(rd)
+import {activateBiology,biologyDay} from './dist/sg-biology.js'
+const updated=process.argv.includes('--biology')
+const [root,reference]=process.argv.slice(2).filter(s=>s!=='--biology')
+const expected=reference?JSON.parse(readFileSync(reference)):null
+// Keep the historical 2.7 comparison on its recorded 24-stop alignment.
+// New captures and the 2.9 replay exercise both corrected travel directions.
+const archived=expected?.version==='2.7.0'&&!updated
+const alignment=archived?{library:link=>link}:undefined
+const data=['roads','blocks','land','transit','places'].map(raw),links=raw('links')
+if(updated)activateBiology(data[3],links,biologyDay)
+const db=indexData(...data,[],raw('streets'),raw('volumes'));db.links=links
+const line=(no,d=0)=>db.lines.find(l=>l[0]==no&&l[1]===d),trip=(no,d=0)=>busTrip(line(no,d),db.links,alignment),p=(...x)=>console.log(...x),rd=a=>Number(a.toFixed(1)),r=a=>a.map(rd)
 import assert from 'node:assert/strict'
 import {mkdirSync,writeFileSync,existsSync} from 'node:fs'
 import {createCanvas} from '@napi-rs/canvas'
@@ -14,8 +24,9 @@ global.document={getElementById(){},createElement:()=>createCanvas(1,1)}
 const {busPose,busTick,aligned}=await import('./dist/sg-service.js')
 const official='22009 22501 22511 22521 22451 27301 27321 27281 27291 27311 27061 27211 27221 27231 27241 27251 27261 27329 27309 22459 22529 22519 22509 22009'.split(' ')
 const km=[0,.8,1.1,1.4,1.7,2,2.5,3.3,3.6,3.8,4.1,4.5,4.9,5.4,5.9,6.2,6.6,7.6,8,8.3,8.5,8.8,9.1,9.6]
-const root=process.argv[2],reference=process.argv[3]
-const results={version:JSON.parse(readFileSync('package.json')).version,source:'2026-12-19',scene:'12:00 / 22:00 SGT',roadSnapshot:'2026-12-16T21:21:18Z',units:'m, seconds, radians heading from north',trips:{},errors:[],cameras:{}}
+// SMRT announces the new call but no official inter-stop kilometre.
+if(updated){official.splice(13,0,'27111');km.splice(13,0,null)}
+const results={version:JSON.parse(readFileSync('package.json')).version,source:updated?'2026-12-27':'2026-12-19',scene:'12:00 / 22:00 SGT',roadSnapshot:'2026-12-16T21:21:18Z',units:'m, seconds, radians heading from north',trips:{},errors:[],cameras:{}}
 function fault(message,data){results.errors.push({message,data});if(results.errors.length<4)p(message,data)}
 let steps=0,walks=0
 function walk(path,gate=-1){
@@ -181,7 +192,7 @@ function run(no){
  assert.equal(j,wanted.length)
  const records=stops.concat(frames).sort((a,b)=>a.m-b.m)
  if(reference){
-  const ref=JSON.parse(readFileSync(reference)).trips[no]
+  const ref=expected.trips[no]
   const bad=compare(ref.records,records)
   if(bad)fault('First change in '+no,bad)
  }

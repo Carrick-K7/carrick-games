@@ -248,7 +248,9 @@ export function prepareCore(){
    // Project mapped food outlets onto the waterfront face. A close pair gets
    // just one board, rather than overlapping signs or inventing a floor number.
    tex.terrace=[]
-   for(const [title,,kind,x,z]of db.places){
+   for(const p of b.tenants||[]){
+    if(!p.site?.wall)continue
+    const [title,,kind,x,z]=p
     if(x<3740||x>3821||z<7018||z>7183||!inside(b[3],x,z))continue
     if(!['restaurant','pub','cafe','fast_food'].includes(kind))continue
     const along=(x-3793.5)*.343-(z-7107.9)*.939
@@ -260,7 +262,7 @@ export function prepareCore(){
   // the public ground floors, independently of the custom tower profile.
   let frontage=null
   if(draw===financial||draw===oneFullerton||draw===landTower&&b[1]<1000){
-   frontage=Object.assign(b.slice(),{sg:b.sg})
+   frontage=Object.assign(b.slice(),{sg:b.sg,streetDoors:b.streetDoors,tenants:draw===oneFullerton?undefined:b.tenants})
    if(draw===financial)frontage[1]=towers[name][0]*10
   }
   blockMap.set(b,{draw,frontage})

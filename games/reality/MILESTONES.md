@@ -4,7 +4,7 @@
 
 **最终体验**　在新加坡任选一处现实中对相应交通方式开放的地点，能按真实比例走、开车或乘巴士到达。选错路仍有合法的后续路线，停在正确的一侧，下车能找到入口。熟悉当地的人能认出沿途街区，重开游戏从离开处继续。
 
-[Carrick Reality 2.5.0](https://games.carrick7.com/reality)　·　 2026 年 12 月 19 日。[文礼出发的 179 路](https://games.carrick7.com/reality/?city=sg&bus=179&stop=0&time=day) · [国大 95 路](https://games.carrick7.com/reality/?city=sg&bus=95&stop=0&time=day) · [名胜世界 123 路](https://games.carrick7.com/reality/?city=sg&bus=123&stop=40&time=day)。打开指定线路会更新新加坡存档位置，保留原进度时请从首页进入。
+[Carrick Reality](https://games.carrick7.com/reality)　·　 2026 年 12 月 19 日。[文礼出发的 179 路](https://games.carrick7.com/reality/?city=sg&bus=179&stop=0&time=day) · [国大 95 路](https://games.carrick7.com/reality/?city=sg&bus=95&stop=0&time=day) · [名胜世界 123 路](https://games.carrick7.com/reality/?city=sg&bus=123&stop=40&time=day)。打开指定线路会更新新加坡存档位置，保留原进度时请从首页进入。
 
 [查看逐项验收和 1,052 帧昼夜回放](https://games.carrick7.com/reality/?milestones)　·　[从文礼地铁站步行](https://games.carrick7.com/reality/?city=sg&place=boonlay&time=day)　·　[从 B3 候车线出发](https://games.carrick7.com/reality/?city=sg&place=bl3&time=day)。
 
@@ -12,11 +12,11 @@
 
 ## 从哪一步开始
 
-2026 年 12 月 20 日的 2.7.0 开发进展见[当前逐项清单](dist/validation/milestones.json)。上方链接指向已发布入口。2.5.0 的验收快照和历史画面单独保留。
+2026 年 12 月 26 日的 2.9.0 开发进展见[当前逐项清单](dist/validation/milestones.json)。上方链接指向已发布入口。2.5.0 的验收快照和历史画面单独保留。
 
 **19 个阶段，188 个里程碑。** 优先验收 179 路，再把相同的道路、站台、车型和街景标准用到其他线路。每一项都以能独立复测为完成条件。编号表示建议的工作顺序，多个区域可以同时核对资料。
 
-**两城支持停车。** 在两张地图上按 M 可切换地图或进入停车场，按 K 可直接选场和车位。当前有新加坡 10 处、坂田 7 处模拟地面停车场，共 51 个车位。回归样例用兀兰 WDL-02 和天安云谷附近 CLD-03。真实车库入口、楼层和限制条件继续按 M101–104 复核。
+**两城支持停车。** 在两张地图上按 M 可切换地图或进入停车场，按 K 可直接选场和车位。保留新加坡 10 处、坂田 7 处的 51 个模拟地面车位，另有新加坡 3 处、4 个楼层区域的 12 个车位。见[停车复核](qa/parking.md)。回归样例用兀兰 WDL-02、天安云谷附近 CLD-03 和榜鹅 PGB-02。
 
 | 编号 | 阶段 | 验收后玩家能做什么 |
 | --- | --- | --- |

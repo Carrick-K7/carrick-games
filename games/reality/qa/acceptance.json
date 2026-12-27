@@ -1,6 +1,6 @@
 {
- "snapshot": "2026-12-20",
- "build": "2.8.0",
+ "snapshot": "2026-12-27",
+ "build": "2.9.1",
  "replayBuild": "2.7.0",
  "sources": {
   "baseline": {
@@ -40,10 +40,10 @@
    "url": "dist/validation/junctions.json.gz"
   },
   "decks": {
-   "date": "2026-12-20",
+   "date": "2026-12-19",
    "grade": "推算",
-   "item": "桥梁与车行道交叉、标高、相连坡度计算记录。高度未在现场测量。",
-   "url": "dist/validation/decks.json.gz"
+   "item": "SgWiki • 工作日发车表及单双层配置，未提供四个班次的固定车型",
+   "url": "https://sgwiki.com/wiki/Trunk_Services_160_-_169#Short-Trip_169A"
   },
   "deckProbes": {
    "date": "2026-12-20",
@@ -143,8 +143,8 @@
   },
   "future179": {
    "date": "2026-12-27",
-   "grade": "待生效",
-   "item": "179、179A、179B 计划在 27221 与 27231 之间增设 27111。届时重新核验并迁移旧存档。",
+   "grade": "已核",
+   "item": "SMRT 公告于 12 月 27 日起在 179、179A、179B 增停 27111。",
    "url": "https://www.smrt.com.sg/news-publications/newsroom/service-announcements/bus-services-179,-179a-and-179b-to-serve-additional-bus-stop/"
   },
   "fleet": {
@@ -212,12 +212,6 @@
    "grade": "已核",
    "item": "Tower Transit • 169A 和 169B 的服务时间与起讫站",
    "url": "https://www.towertransit.sg/route/169"
-  },
-  "decks": {
-   "date": "2026-12-19",
-   "grade": "推算",
-   "item": "SgWiki • 工作日发车表及单双层配置，未提供四个班次的固定车型",
-   "url": "https://sgwiki.com/wiki/Trunk_Services_160_-_169#Short-Trip_169A"
   },
   "picA": {
    "date": "2026-12-19",
@@ -470,6 +464,240 @@
    "grade": "模拟",
    "item": "Chromium 选图与两地设置实测。触控输入使用浏览器模拟，设备性能另验。",
    "url": "tests/cities.spec.ts"
+  },
+  "toaDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "大巴窑 52009，站场资料、分台与实际驾驶复核。",
+   "url": "qa/hubs-toa-payoh.md"
+  },
+  "bedokDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "勿洛 84009 地面站厅、出入口与立交。",
+   "url": "qa/hubs-bedok.md"
+  },
+  "batokDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "武吉巴督南厅、满场与双车接续。",
+   "url": "qa/hubs-bukit-batok.md"
+  },
+  "drivesDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "车辆加速、转向、踏板、车轮与动力资料。",
+   "url": "qa/vehicles-driving.md"
+  },
+  "ledgerDec": {
+   "date": "2026-12-26",
+   "grade": "已核",
+   "item": "各运营方向的来源日期、站序、日历、逐班车牌与未核原因。",
+   "url": "dist/validation/service-ledger.json.gz"
+  },
+  "rosterDec": {
+   "date": "2026-12-26",
+   "grade": "已核",
+   "item": "运营日复查表和取数范围。逐班证据、例外日与推算分开。",
+   "url": "qa/service-days.md"
+  },
+  "daysDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "游戏秒逐班回放，含开门时刻和实际行驶里程。",
+   "url": "dist/validation/operating-days.json.gz"
+  },
+  "duty648": {
+   "date": "2026-12-26",
+   "grade": "已核",
+   "item": "City Direct 648 配车表，修订 757953。",
+   "url": "https://sgwiki.com/index.php?title=City_Direct_Services_646_-_649&oldid=757953#City_Direct_648"
+  },
+  "eveDec": {
+   "date": "2026-12-26",
+   "grade": "已核",
+   "item": "LTA 2026 年圣诞节及元旦前夕服务时间调整。",
+   "url": "https://www.lta.gov.sg/content/dam/ltagov/Interactive_map/pdf/XmasNYEve_OpHrAdjustmentPM_20261224.pdf"
+  },
+  "kerbsDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "克兰芝、武吉宝美及其它进站轨迹的地图、路段和复跑。",
+   "url": "qa/service-alignments.md"
+  },
+  "signalsDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "红灯、绿灯、跟车及手动控制。",
+   "url": "qa/vehicles-signals.md"
+  },
+  "visibleDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "克莱门蒂路工作日 30 分钟，含车牌图和车身可见性检查。",
+   "url": "qa/vehicles-weekday.md"
+  },
+  "parkingReview": {
+   "date": "2026-12-26",
+   "grade": "已核",
+   "item": "两城 17 个停车场的入口、通道、净高和收费资料边界，2.8.0 存档对照",
+   "url": "qa/parking.md"
+  },
+  "sengkangDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "盛港 67009 站位、进出口、信号与步行断面。附运营方、公开地理资料和复跑记录。",
+   "url": "qa/hubs-sengkang.md"
+  },
+  "roadInventory": {
+   "date": "2026-12-26",
+   "grade": "已核",
+   "item": "道路、方向、无名编号与独立底图的逐条比对及差异表。",
+   "url": "qa/roads-status.md"
+  },
+  "garageDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "地面、多层、地下四个泊车区的闸口、通道、楼层与停车步行回归。",
+   "url": "qa/parking.md"
+  },
+  "loopOldDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "179 增站前四圈和八个扩展场景的行程、制动、街景与车辆检查。",
+   "url": "qa/179-before-27111.json"
+  },
+  "hireDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "出租车外观和车厢依据，计价器安装位置为模拟。",
+   "url": "qa/vehicles-hire.md"
+  },
+  "surveyDec": {
+   "date": "2026-12-27",
+   "grade": "模拟",
+   "item": "按通行方向重跑六次原始和扩展道路走查，分列连通性、出入口和牌面。",
+   "url": "qa/area-survey.md"
+  },
+  "tampinesDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "淡滨尼与淡滨尼广场的站台分配、车流和步行入口。含公开资料及定位依据。",
+   "url": "qa/hubs-tampines.md"
+  },
+  "sceneRain": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "空间回声、车内与室外降雨、玻璃水滴、湿路面和灯光复测。",
+   "url": "qa/weather.md"
+  },
+  "vFront": {
+   "date": "2026-12-27",
+   "grade": "模拟",
+   "item": "十二款车的照片来源、年款、对比图、驾驶位与网格尺寸",
+   "url": "qa/vehicles-sources.md"
+  },
+  "vDoors": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "站台到车门及车内通路的开度、净距与接驳复测",
+   "url": "qa/vehicles-doors.md"
+  },
+  "vDrive": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "车辆运动与三组电驱声试听记录",
+   "url": "qa/vehicles-driving.md"
+  },
+  "vWeather": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "雨刷视野、仪表与灯光、开关门混音",
+   "url": "qa/vehicles-weather.md"
+  },
+  "vHire": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "出租车上下客侧、车门与计程记录",
+   "url": "qa/vehicles-hire.md"
+  },
+  "yishunDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "义顺商场下方通道、发车口及街侧站的关联与复查",
+   "url": "qa/hubs-yishun.md"
+  },
+  "modesDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "逐路车种、时窗、转向与公交道开口来源和复跑",
+   "url": "qa/roads-sources.md"
+  },
+  "commuteDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "南洋连路停车、先驱站换乘和原车位取车的同档通勤计时",
+   "url": "qa/commute.md"
+  },
+  "biologyDec": {
+   "date": "2026-12-27",
+   "grade": "模拟",
+   "item": "运营商与 LTA 文件差异、增站后存档及两条南大线路日夜回放",
+   "url": "qa/ntu-biology.md"
+  },
+  "sidesDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "支路转弯、环岛和掉头实机轨迹与车身净距",
+   "url": "qa/vehicles-sides.md"
+  },
+  "mergesDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "匝道、车道结束与离站的录像和复查记录",
+   "url": "qa/vehicles-merges.md"
+  },
+  "frontDec": {
+   "date": "2026-12-27",
+   "grade": "模拟",
+   "item": "临街建筑、入口和店面地址的关联核验",
+   "url": "qa/address-review.md"
+  },
+  "hubsDec": {
+   "date": "2026-12-27",
+   "grade": "模拟",
+   "item": "原 129 次停靠判定、行车轨迹和旧档复测",
+   "url": "qa/hubs-offsets.md"
+  },
+  "forkDec": {
+   "date": "2026-12-27",
+   "grade": "模拟",
+   "item": "出口节点、来车方向、安放取舍与牌位。未作逐处实景核对。",
+   "url": "qa/roads-exits.json.gz"
+  },
+  "desktopDec": {
+   "date": "2026-12-27",
+   "grade": "已核",
+   "item": "新加坡沥青、建筑和车辆合并复测及 RTX 5070 逐帧对照",
+   "url": "qa/materials/README.md"
+  },
+  "ntuFacade": {
+   "date": "2026-12-27",
+   "grade": "模拟",
+   "item": "南大 27111 站对侧楼体与街面复核",
+   "url": "qa/facade/README.md"
+  },
+  "ntuSign": {
+   "date": "2026-12-27",
+   "grade": "模拟",
+   "item": "站牌杆顶、文字和候车视距复核",
+   "url": "qa/sign-pilot/README.md"
+  },
+  "wheelPilot": {
+   "date": "2026-12-27",
+   "grade": "模拟",
+   "item": "A22 前轴轮盘建模与转向扫掠",
+   "url": "qa/wheel-pilot/README.md"
   }
  },
  "items": {
@@ -487,8 +715,9 @@
   ],
   "003": [
    "通过",
-   "179 和 199 共 526 个机位，日夜各拍一次，合计 1,052 帧。保存 88 处转弯前、中、后，直路每 100 米和全部站台的位置、方向、高度、光照与时刻。",
-   "node check-boon.mjs dist/validation && RECORD=dist/validation/record.json WEBP=1 WIDTH=512 node render-sg.mjs dist/validation/frames",
+   "增站后复核 179、199 共 530 个机位和 1,060 张日夜画面，含 89 处转弯前中后、每 100 米直路及 52 次停靠。另留两版旧回放。",
+   "node check-boon.mjs '' dist/validation/record-27111.json --biology && node verify-milestones.mjs --check",
+   "biologyDec",
    "game"
   ],
   "004": [
@@ -511,8 +740,9 @@
   ],
   "006": [
    "通过",
-   "两线 49 个站间区间已保留距离、车道推算、开关门时间和截图。相同输入复跑无偏离，注入 8 米偏差能定位首处差异。",
-   "node check-boon.mjs /tmp/cr-check dist/validation/record.json",
+   "两线共 50 个站间区间，逐次记录开关门时间、车道和截图。新旧回放分别核对，故意偏移 8 米可识别首处差异。",
+   "node check-boon.mjs '' dist/validation/record-27111.json --biology",
+   "biologyDec",
    "game"
   ],
   "007": [
@@ -586,12 +816,17 @@
   ],
   "014": [
    "通过",
-   "179 全程 9,598.7 米。昼夜搭乘均为 41 分 34.6 秒，落在公开的 35–48 分钟范围内。手动模式用程序输入油门、制动、转向和车门，白天 29 分 29.4 秒，夜间 30 分 41.4 秒，均短于参考范围。每圈 24 次停靠。按物理步检查动态车辆和跳位，另用 213,272 个姿态检查 142 个分块的车身、镜臂与轮胎净空，未检出冲突。补测八圈覆盖四个模拟日期。12 圈共 288 次停靠，所测车辆未发生跳位、近处消失或车身重叠。 另用 23 组变帧率输入复跑先驱北路与南大，最长连续闭门停车 21.78 秒。",
-   "node check-179.mjs && node check-179.mjs --extended && node check-loop.mjs && node qa/pie-queue.mjs",
-   "route179Dec20",
+   "旧站序 24 站与增站后 25 站各跑 12 圈，累计 108,835,672 对邻车检查。两套标准昼夜搭乘均为 2,494.6 秒，增站后标准手动昼夜 2,270.4 和 2,270.3 秒。未见碰撞、漏站、近车消失或互等超时。时间为游戏模拟。",
+   "node check-179.mjs && node check-179.mjs --extended && node check-179.mjs --biology && node check-179.mjs --biology --extended",
+   "biologyDec",
    "journeyTime",
-   "coach179",
-   "pieQueue"
+   "future179"
+  ],
+  "015": [
+   "通过",
+   "142 东侧 B1 发车、L 下客，143 西侧 A1 倒出与反向进站分开。45 次停靠、90 次实驶和 180 次新旧存档复测通过，覆盖原 19 次偏差。12,825 对车身最小余量 0.919 米。",
+   "node check-toa-payoh.mjs && node check-toa-pie.mjs",
+   "toaDec"
   ],
   "016": [
    "通过",
@@ -648,6 +883,36 @@
    "airpoles",
    "cargo"
   ],
+  "023": [
+   "通过",
+   "66 次停靠覆盖原 6 处偏移。31 次东侧进站、37 次西侧出站，854e 仅下客。132 次进出站和 4,461 个步行位置无碰撞，16 次信号试跑含 8 次红停绿起。",
+   "node check-bedok.mjs && node check-bedok-lights.mjs && node check-bedok-pie.mjs && node check-bedok-exit.mjs",
+   "bedokDec"
+  ],
+  "024": [
+   "通过",
+   "18 条服务、32 次停靠，原 6 次偏差及 64 次实驶复核通过。22 位满场的 242,541 对外廓含后视镜最小余量 0.29 米，另跑 20 次双车跟驶，最小余量 0.41 米。",
+   "node check-batok.mjs && node check-batok-apron.mjs && node check-batok-queue.mjs && node check-batok-bridge.mjs",
+   "batokDec"
+  ],
+  "025": [
+   "通过",
+   "盛港 22 次停靠，原 4 次偏差复核。83 在 B4 续行、83T 在 A2 终到。44 次行驶、44 次旧档恢复和 44 次新档读回通过。D 口接驳、首层候车位和上层净空分开检查，56,114 个姿态未碰撞。",
+   "node check-sengkang.mjs && node check-sengkang-apron.mjs && node check-sengkang-lights.mjs && node check-sengkang-levels.mjs • tests/hubs.spec.ts",
+   "sengkangDec"
+  ],
+  "026": [
+   "通过",
+   "淡滨尼 75009 和 75019 的 60 次停靠包含三个约 48.7 米的原始偏差。120 次行驶、120 份 2.8.0 旧档和 120 次读回通过。194,934 个姿态零接触，375,480 次车轮投影无缺口。40 次穿灯组、96 个方向的步行接驳通过。",
+   "node check-tampines.mjs && node check-tampines-concourse.mjs && node check-tampines-apron.mjs && node check-tampines-link.mjs && node check-tampines-lights.mjs • tests/hubs.spec.ts",
+   "tampinesDec"
+  ],
+  "027": [
+   "通过",
+   "义顺站商场下方 56 次停靠与 112 次驾驶，三处约 80 米偏差分别落到 B3、B3、B7。31 个剖面、236 次过灯、386,394 个轮点、224 份站内新旧存档通过。59072、59073 路边站另测 42 次进出、84 份旧档。",
+   "node check-yishun.mjs && node check-yishun-apron.mjs && node check-yishun-levels.mjs && node check-yishun-lights.mjs && node check-yishun-street.mjs • tests/hubs.spec.ts",
+   "yishunDec"
+  ],
   "028": [
    "通过",
    "44989 为非载客点，75 和 184 路均保留 61.47 米的站表偏移。驾驶从总站向外空驶约 1,863 米，搭乘从 44069 Blk 634 CP 开始。两线末个载客站为 43991。六次驾驶或搭乘、16 次旧行程恢复和 22,634 个车身与行人位置通过检查。",
@@ -665,15 +930,17 @@
    "woodTemp"
   ],
   "030": [
-   "已复现",
-   "原 129 次逐项保留偏移。文礼、两座临时站、Airline Hse、肯特岗与兀兰临时总站共 56 次已修，Gali Batu 两次为非载客点。其余 9 站 71 次待核。兀兰地下站 42 次分台匹配通过回归。",
-   "node audit-island.mjs && node check-woodlands.mjs && node check-gali.mjs && node check-diversions.mjs && node check-cargo.mjs && node check-wood-temp.mjs && node check-kent.mjs",
-   "network",
-   "gali",
-   "diversions",
-   "cargo",
-   "woodTemp",
-   "kent"
+   "通过",
+   "129 次历史偏移逐次对照，106 次路径修正、21 次站台偏移、2 次非载客，待查为零。兀兰原 24 次分台不变。复跑 258 趟和另 82 趟修正路段，核对 220 次旧档及 28 次高程恢复。",
+   "node check-hubs-offsets.mjs && node check-hubs-replay.mjs && node check-hubs-resume.mjs && node check-woodlands.mjs",
+   "hubsDec",
+   "network"
+  ],
+  "031": [
+   "通过",
+   "按原编号逐路列出 161,933 条道路、4,707 个道路名称、84,920 个无名编号。对照 SLA、LTA 和 URA 的方向与端点，保留 460 项底图差异及其归类。复核 38 段重合几何和 90 个通行边界编号。",
+   "node check-road-inventory.mjs && node check-road-identity.mjs",
+   "roadInventory"
   ],
   "032": [
    "通过",
@@ -683,10 +950,10 @@
    "network"
   ],
   "033": [
-   "已复现",
-   "完成五类初筛。服务道路中的限时通行、公交例外和实际门禁待核。",
-   "node audit-island.mjs",
-   "network"
+   "通过",
+   "按车种、方向、时段和门禁核对合法转向与步行路径，另查 98 处公交道虚线开口、196 个转入样本。步道 74,620 条源线拆为 374,835 段。车行导航只做提示，保留手动操作。未标记的临时管制无法由本次快照判定。",
+   "node check-road-access.mjs && node check-road-directions.mjs && node check-road-walk.mjs && node check-road-forks.mjs && node check-road-bus-gaps.mjs • tests/road-guidance.spec.ts",
+   "modesDec"
   ],
   "034": [
    "已复现",
@@ -723,6 +990,24 @@
    "tunnelEquipment",
    "network"
   ],
+  "045": [
+   "已修待验",
+   "256 个出口节点按方向和分支分组。37 个无号节点中，391224424 仍待核对来源。",
+   "node check-road-exits.mjs",
+   "forkDec"
+  ],
+  "046": [
+   "已修待验",
+   "原 52 处有号漏牌中补入 49 处，2 处为相邻同源节点、1 处无实际分流。取舍已登记，逐处影像待核。",
+   "node check-road-exits.mjs && node check-bedok-exit.mjs",
+   "forkDec"
+  ],
+  "057": [
+   "待核",
+   "核实南大 40429 号教学楼两段沿街面、18 角点、屋顶三角面、地面内外碰撞与 27111 站台净空。其余街区转角和门点仍待复核。",
+   "node check-ntu-facade.mjs",
+   "ntuFacade"
+  ],
   "058": [
    "通过",
    "原始 86,194 个估高轮廓全部按道路可见度排序。修正大型商场裙楼与塔楼、37 栋组屋及港湾地下站，750 个估高轮廓取得完整分部数据。地面 124,292 栋中独立实测确认 0 栋，标注高度 2,903 栋，层数换算 35,941 栋，混合来源 42 栋，仍估高 85,406 栋，含 84 栋只补局部。分部覆盖、组屋楼层、原始编号及采样机位均可追溯。",
@@ -733,29 +1018,176 @@
    "ngee",
    "coverage"
   ],
-  "081": [
+  "060": [
    "已修待验",
-   "建档 605 个编号、804 个方向。373 个纯数字编号、232 个带后缀编号，去后缀后为 378 组。缺少有效截止日的记录保留空值。",
-   "node audit-island.mjs",
-   "fleet"
+   "保留 4,790 处保护建筑边界，73 面按保护地块投影分户。初检有 58 处把共用墙当街面。调整后 2,677 段单体连廊可走通，跨楼栋转角和高差待验。",
+   "node check-sg-fronts.mjs",
+   "frontDec"
+  ],
+  "061": [
+   "已修待验",
+   "核对建筑与营业点关联，1,483 处招牌按临街位置投影。排除没有可靠地址或来源的 5,275 条记录，另有 111 个地点没有步行落点。现场招牌安装位置仍待核对。",
+   "node check-sg-fronts.mjs",
+   "frontDec"
+  ],
+  "063": [
+   "待核",
+   "同款双面线路牌 38 处、76 面。修正支杆遮住下方站名，抽看 27111 和 22521 站进站与候车视角。其余造型及全网站台的净空和设施仍待验。",
+   "node check-sg-signposts.mjs && node check-campus.mjs --biology && node check-pioneer.mjs",
+   "ntuSign"
+  ],
+  "067": [
+   "待核",
+   "南大 27111 对侧玻璃与夜窗沿用相同窗格。仅该教学楼两段立面完成日夜对照，其他类别及街区尚未逐项核对。",
+   "node check-ntu-facade.mjs",
+   "ntuFacade"
+  ],
+  "069": [
+   "已修待验",
+   "12 款车共 63 条照片或相册来源。32 项可比尺寸的最大偏差为 1.806%。A22 前轮更新轮盘与孔位，保留转动轴、原胎和包络。A22、B9TL、双门 A95、K230UB 的车高和部分驾驶位近照、拍摄时间待核。",
+   "node qa/vehicles-measure.mjs && node check-sg-coaches.mjs && node check-sg-doors.mjs && node check-a22-wheel.mjs",
+   "vFront",
+   "wheelPilot"
+  ],
+  "070": [
+   "通过",
+   "对照 Wright Eclipse Gemini 2 双层窗带、下沉的前风挡、后部格栅与楼梯位置。站台视角能看到上层侧窗与下层车门。轴距按模型记录，宽度偏差 0.88%，车高留待实车规格补证。",
+   "node qa/vehicles-measure.mjs && node qa/vehicles-views.mjs && node check-sg-coaches.mjs && node check-sg-doors.mjs",
+   "vFront",
+   "vDoors"
+  ],
+  "071": [
+   "通过",
+   "按 Euro VI 首批双门车复核双层前窗、长臂镜、车轴和前门扶手。前门全行程抽取 101 个开度，台阶与通道无门扇阻挡。",
+   "node qa/vehicles-measure.mjs && node qa/vehicles-views.mjs && node check-sg-coaches.mjs && node check-sg-doors.mjs",
+   "vFront",
+   "vDoors"
+  ],
+  "072": [
+   "通过",
+   "三门量产型加长后悬，第三门在后轮之后，另设右后楼梯。逐门操作、联锁和存读档通过，三条乘客路径避开座椅、门扇与楼梯。",
+   "node qa/vehicles-measure.mjs && node qa/vehicles-views.mjs && node check-sg-coaches.mjs && node check-sg-doors.mjs • tests/sg-doors.spec.ts",
+   "vFront",
+   "vDoors"
+  ],
+  "073": [
+   "通过",
+   "A22 车长 12.049 米。对照低地板区、侧窗和车顶设备，在 Pioneer 双向六站复核前、中门完整开口位置，均落在站台内。",
+   "node qa/vehicles-measure.mjs && node qa/vehicles-views.mjs && node check-sg-coaches.mjs && node qa/vehicles-platforms.mjs",
+   "vFront",
+   "vDoors"
+  ],
+  "074": [
+   "通过",
+   "按 O530 C1 改款复核前脸、灯组、轮拱，驾驶位对照双 A 柱、外镜、前门框和雨刷视野。三项可比外形尺寸偏差最大 1.37%。",
+   "node qa/vehicles-measure.mjs && node qa/vehicles-views.mjs && node check-sg-coaches.mjs && node qa/vehicles-displays.mjs && node check-sg-wipers.mjs",
+   "vFront",
+   "vWeather"
+  ],
+  "075": [
+   "通过",
+   "按 Gemilang Euro IV 车身复核前后悬、车头包角、侧窗、双门及后机舱。以同系训练车对照尾部结构，夜间制动与转向组合能辨认。后期批次的门区仅作参考。",
+   "node qa/vehicles-measure.mjs && node qa/vehicles-views.mjs && node check-sg-coaches.mjs && node qa/vehicles-displays.mjs && node check-sg-wipers.mjs",
+   "vFront",
+   "vWeather"
+  ],
+  "076": [
+   "通过",
+   "B12 对照前段高舱、侧导轨、后顶盖、侧视屏和驾驶显示。将起步电机、低速提示、松油门回收三路分开试听，再查雨天与门声混音。声音为本地合成。",
+   "node qa/vehicles-measure.mjs && node qa/vehicles-views.mjs && node check-sg-coaches.mjs • qa/mix-film.mjs --ev-stems • qa/vehicles-cues.mjs",
+   "vFront",
+   "vDrive",
+   "vWeather"
+  ],
+  "077": [
+   "通过",
+   "N12 与 B12 同机位对照。两段低顶舱、两侧格栅、三门后侧板和竖向尾灯可辨。门区、车身和司机位对照量产车，车尾细节参考展车，保留批次局限。",
+   "node qa/vehicles-measure.mjs && node qa/vehicles-views.mjs && node check-sg-coaches.mjs && node qa/vehicles-displays.mjs && node check-sg-wipers.mjs",
+   "vFront",
+   "vWeather"
+  ],
+  "078": [
+   "通过",
+   "八款右舵车复核眼点、外镜或侧视屏、雨刷与门键反馈。前、侧屏随线路和方向变化，后屏随线路号变化。实测 19 道门的独立反馈与转向灯复位。",
+   "node qa/vehicles-displays.mjs && node check-sg-wipers.mjs • tests/sg-wipers.spec.ts • tests/sg-doors.spec.ts",
+   "vFront",
+   "vWeather",
+   "vDoors"
+  ],
+  "079": [
+   "通过",
+   "参考当地 Prius 出租车及同代右舵车厢，复核顶灯、后视镜、后座与模拟计价器。5 条线路接送、1,670 个门边位置，乘客中心与门扇最小距离 0.364 米。拆分上车计时和地图步行路线后，浏览器接客、计费、恢复、下客与空车复位通过。",
+   "node check-sg-landing.mjs && node check-sg-hire.mjs • tests/sg-hire.spec.ts",
+   "hireDec"
+  ],
+  "080": [
+   "通过",
+   "E 200、911、Jazz 以每秒 60 帧模拟零百分别为 7.498、4.099 和 9.597 秒。复核 Prius、八款巴士起步与制停、转弯内外轮和倒车，保留玻璃反射，脚舱无人体。",
+   "node check-sg-performance.mjs && node check-wheel.mjs && node check-sg-coaches.mjs && node qa/vehicles-actions.mjs",
+   "drivesDec"
+  ],
+  "081": [
+   "通过",
+   "605 个编号、804 个方向、26,960 次停靠逐一核对。373 个纯数字、232 个带后缀编号，按数字主号计 378 组。各方向保留源文件摘要、快照有效日、校历和例外，未公告的截止日留空。",
+   "node check-sg-ledger.mjs",
+   "ledgerDec",
+   "rosterDec"
+  ],
+  "082": [
+   "通过",
+   "首批 11 个编号的两个方向均按日型复查，工作日、周末停驶及分别适用的节前规则已测。常规逐班时刻与配车记录一一对应，额外的节前调班单独核算。",
+   "node check-sg-ledger.mjs && node check-sg-duty-day.mjs",
+   "rosterDec",
+   "daysDec"
   ],
   "083": [
-   "资料不足",
-   "648 工作日 07:33 班次可核，缺始发时间与车牌的同日记录。",
-   "检查 46449 的配车记录。",
-   "fleet"
+   "通过",
+   "12 月 19 日修订、26 日核对。46449 Blk 875 工作日 07:33 对应 SMB1553A、MAN A22。反向 19 站，18:15 为 MAN A95，18:30 末班为 MAN A22。七班共 133 次载客停靠。",
+   "node check-sg-ledger.mjs && node check-sg-duty-day.mjs",
+   "duty648",
+   "daysDec"
   ],
   "084": [
    "资料不足",
-   "654 工作日 07:50 的旧配车记录已过期。晚班调配记录也有冲突。",
-   "复查 67649 发车记录。",
-   "fleet"
+   "654 的 07:50 只有单层标记。另发现 18:30 原车已结束调配、18:40 车牌所列时间互相冲突，撤销两班车型认定。",
+   "node check-sg-ledger.mjs",
+   "ledgerDec",
+   "rosterDec"
   ],
   "085": [
    "资料不足",
-   "14e 工作日 07:25 缺同日车型对应资料。",
-   "复查 84211 首班。",
-   "fleet"
+   "14e 去回 31、28 个站点，普通 14 路为 80、75 个。已对照两方向的快线跳站。Blk 403 的 07:25 缺当班车牌或同等调配依据。",
+   "node check-sg-ledger.mjs",
+   "ledgerDec",
+   "rosterDec"
+  ],
+  "086": [
+   "资料不足",
+   "已按同一日型重算。655 的 07:40、07:50 仅记双层，665 的 18:15、18:30 仅记双层或单层，未核到逐班车型。",
+   "node check-sg-ledger.mjs",
+   "ledgerDec",
+   "rosterDec"
+  ],
+  "087": [
+   "资料不足",
+   "656 缺 07:40、18:10、18:25 三班具体车型。679 缺 07:25、07:45、07:55 三班调配。与相邻时刻分别记录。",
+   "node check-sg-ledger.mjs",
+   "ledgerDec",
+   "rosterDec"
+  ],
+  "088": [
+   "资料不足",
+   "已复查并按缺口排序 14 个候选。651、657、661、673、675、677、678、683、963e 各缺 4 班，另 5 个候选各缺 5 至 6 班。",
+   "node check-sg-ledger.mjs",
+   "ledgerDec",
+   "rosterDec"
+  ],
+  "089": [
+   "通过",
+   "960e 三类日型共 105 班、2,415 次停靠，36 班有逐班车型。851e 共 98 班、2,208 次停靠，17 班有逐班车型。分别按发车点、日型、时刻和车辆查证，未把另外 150 班列为已核。",
+   "node check-sg-ledger.mjs && node check-sg-duty-day.mjs",
+   "ledgerDec",
+   "daysDec"
   ],
   "090": [
    "通过",
@@ -767,16 +1199,34 @@
    "decks"
   ],
   "091": [
-   "已复现",
-   "179 常规班次保留首末班及班距。缺精确时刻的班次按模拟处理。",
-   "打开 179、95、123 路线路页。",
-   "route179"
+   "通过",
+   "运营商公告已生效，179、179A、179B 为 25、13、12 站。LTA 的三个路线文件尚未同步。复核 49 次全程及 120 次带日期的区间始发，普通班距推算单列。",
+   "node check-sg-biology.mjs && node check-sg-academic.mjs && node check-sg-board.mjs",
+   "ledgerDec",
+   "rosterDec",
+   "future179",
+   "biologyDec"
+  ],
+  "092": [
+   "通过",
+   "12 月 24、31 日各核 59 条节前调整。周末、公假、跨午夜、学期停驶及到期停用均复测。平安夜乌节路 22 个编号绕行，26 次停靠跳过，逐线存档恢复。",
+   "node check-sg-board.mjs && node check-sg-event.mjs && node check-sg-event-traffic.mjs",
+   "eveDec",
+   "rosterDec"
+  ],
+  "093": [
+   "通过",
+   "地图、进站、选乘和路上巴士按同一个班次标识核对。8,199 个班次、268,674 个站序判断，另测离开后返回、时间切换、绕行、准晚点与同一时刻区间车。",
+   "node check-sg-board.mjs && node check-sg-services.mjs && node check-sg-event-traffic.mjs",
+   "rosterDec",
+   "visibleDec"
   ],
   "094": [
    "资料不足",
-   "626 个时刻样本中仅 197 个关联到逐班车型。尚未按完整运营日签收 30 个编号。",
-   "node check-dispatch.mjs --network",
-   "fleet"
+   "17 个编号的 101 个常规及学期班次通过逐班核对，包括 12 个双向、5 个单向编号。节前调整和缺少逐班车型的压力测试单列。距离 30 个完整编号仍有缺口。",
+   "node check-sg-ledger.mjs && node check-sg-duty-day.mjs",
+   "daysDec",
+   "rosterDec"
   ],
   "095": [
    "通过",
@@ -784,17 +1234,82 @@
    "node check-baseline.mjs && node check-journey.mjs",
    "game"
   ],
+  "096": [
+   "通过",
+   "6 处双向支路、右转让行、环岛和分隔道路掉头。Prius 与 MAN A22 各以两种步长驾驶，支路 24487 转弯的四角最小净距 0.363 米。",
+   "node qa/vehicles-sides.mjs && node qa/vehicles-opposing.mjs",
+   "sidesDec"
+  ],
+  "097": [
+   "通过",
+   "1,729 组信号。四个方向红灯越线为零，合流更新后观察 67 对先后起步。手动驾驶四次均可由玩家自行控制制动。",
+   "node check-sg-signals.mjs && node check-sg-clearance.mjs",
+   "signalsDec"
+  ],
+  "098": [
+   "通过",
+   "六个场景分别以 25 和 100 毫秒步长复跑，检查 KJE 和 PIE 短匝道、Loyang 三并二及占道、南大环岛和 51011 离站。复查 105 秒录像与逐帧间距。施工区域的围挡位置未核。",
+   "node qa/vehicles-merges.mjs && node check-sg-junction.mjs",
+   "mergesDec"
+  ],
+  "099": [
+   "通过",
+   "12 月 21 日工作日 08:00 至 08:30 固定观察 17111，18 班按序到站，附近 63 班、63 个游戏车牌，8 款车型。复测同分钟两班同时到站的排队与间距。",
+   "node check-sg-services.mjs",
+   "visibleDec",
+   "rosterDec"
+  ],
+  "100": [
+   "通过",
+   "8 款巴士在 11 座转换站、Pioneer 六站及文礼到发门复测，1,856 段接驳共 359,523 个点无阻隔。按实际停靠门落脚，复测文礼东厅回车、过街及出租车左后门。",
+   "node qa/vehicles-platforms.mjs && node check-pioneer.mjs && node check-kerbs.mjs • tests/sg-hire.spec.ts",
+   "vDoors",
+   "vHire"
+  ],
+  "101": [
+   "通过",
+   "新加坡 10 场逐场对照入口、支路和运营方资料，坂田 7 场核对候选设施。无法确认处保留模拟提示。2.8.0 原 51 个车位与 204 个姿态完全相同，270 次泊车、120 组恢复、390 像素双城面板通过。",
+   "node check-parking-guide.mjs && node check-parking.mjs && node check-resume.mjs • tests/sg-garages.spec.ts",
+   "parkingReview"
+  ],
   "102": [
    "通过",
    "51 个地面车位共 270 次正向及倒车入位。车身四角投影检查覆盖斜入、跨线、前后悬越界、未停稳和坡面误驻车。斜坡用合成姿态测试。",
    "node check-parking.mjs",
    "game"
   ],
+  "103": [
+   "通过",
+   "地面、首层、二层、地下一层共 12 个新泊位。四种小车 16 次跟车、入闸、倒车、离场，96 个停车姿态通过。复验超高、逆行和公交禁入。16,363 个行人及车辆姿态与固定模型未相交。",
+   "node check-sg-garages.mjs • tests/sg-garages.spec.ts",
+   "parkingReview",
+   "garageDec"
+  ],
   "104": [
-   "已修待验",
-   "两城地面车位新增找车标记，按方向和直线距离指引。店内隐藏跨坐标系距离，K 可回到原车。地面泊位在浏览器实测乌节路 ORC-02 下车步行 4 米、刷新、K 回车及解锁，车位立即可用。再切回坂田，CLD-03 驻车与找车标记保留。多层和地下车库、商场往返的连续实测仍缺。",
-   "node check-resume.mjs && node check-parking.mjs",
-   "game"
+   "通过",
+   "PGB-02 停车后步行上楼至商场，保存、重读并下楼，往返 1,208 个位置、40 级台阶。浏览器在 B1 下车后跨图，再用新标签找回车位，解锁后可重新选位。保留 ORC-02、CLD-03 地面回归。",
+   "node check-sg-garages.mjs && node check-resume.mjs && node check-parking.mjs • tests/sg-garages.spec.ts",
+   "garageDec"
+  ],
+  "105": [
+   "通过",
+   "对照文礼与兀兰站厅、KPE 隧道、两座车库和露天道路。四组首次反射相差至少 11 毫秒，步行时保留环境音，静音实测为零。晴、阵雨、大雨分档存取，日落和夜间复核近光、湿地尾灯反射、路牌亮度及驾驶位雨刷视野。",
+   "node check-sg-weather.mjs && node check-sg-wipers.mjs • qa/space-cues.mjs • tests/sg-weather.spec.ts",
+   "sceneRain"
+  ],
+  "106": [
+   "通过",
+   "周一模拟时钟 08:00 从南洋连路开 Jazz 入位，步行到 27251，等车至 22529，换乘 22521 返回后取回 NTU-02 的原车。两段 179 路共 7,025.638 米，步行 359.635 米，整程 2,051.925 秒。逐段重开同一存档，没有地图跳转或选班快进。",
+   "node check-sg-commute.mjs • tests/sg-commute.spec.ts • tests/sg-garages.spec.ts",
+   "commuteDec"
+  ],
+  "113": [
+   "通过",
+   "925A 按改道图驶经 Kranji Loop 东侧，补上原地折返漏掉的路段。新路径约 9.095 公里、18 站。12 月 26 日周六复查 07:01 MAN A22、07:18 Citaro、07:38 MAN A22，工作日和周六共六班全程通过。",
+   "node check-sg-stop-approach.mjs && node check-sg-duty-day.mjs",
+   "kerbsDec",
+   "daysDec",
+   "rosterDec"
   ],
   "118": [
    "通过",
@@ -829,6 +1344,12 @@
    "startup",
    "recovery"
   ],
+  "124": [
+   "通过",
+   "2.9.1 在 RTX 5070、Chrome 159、1080p 标准画质下复测。市区静止、97 路、双层车后视镜、南大、地下站场中位均为 144.9 FPS，最慢 1% 三轮中值依次为 128.6、139.2、65.6、140.4、129.4 FPS。保留两次完整对照和初稿未过的三项降幅记录。",
+   "node qa/materials/profile-audit.mjs detail",
+   "desktopDec"
+  ],
   "125": [
    "通过",
    "2.7.0 校园离线包在 Chromium 147 中关闭 WebGL 并断网运行 5,547.2 秒。179 路全程 24 站，切换城市 11 次，10 次重进均恢复停放车辆。每城回收后测 6 次，脚本堆加缓冲区为新加坡 351.9 至 353.1 MiB、坂田 186.2 至 186.5 MiB。无页面错误或外部请求。记录列出受测包摘要。",
@@ -837,11 +1358,12 @@
   ],
   "181": [
    "通过",
-   "55 个规划区、332 个分区、边界外单列。当前路网归为开放车行的 4,613.719 公里按分区边界切分，三款车分别走查 271,833 个有向直段。7 个分区无开放车行路记录，另有 5.166 公里位于无海域边界外。31,539 个入口候选中 26,242 个通行方式待查。2,522 个端点未签收。178 块已建出口牌尚无逐块实景验收。仅通过覆盖对账，各区现场复核、转向及权限独立验收。",
-   "node check-areas.mjs && node check-coverage.mjs && node check-pavement.mjs",
+   "55 个规划区、332 个分区和界外记录逐项对账。原清单 4,613.719 公里，当前含目的地通道 8,118.385 公里。三款小车各查 649,785 个行驶方向。高速标牌按预告牌面中心归区，实装 216 组，实景逐牌核实 0。列出入口、端点和估高比例。两个分区无适用小车路段。",
+   "node check-coverage.mjs && node check-areas.mjs && node check-pavement.mjs && node check-road-components.mjs && node check-road-exits.mjs",
+   "surveyDec",
    "subzones",
-   "coverage",
-   "network"
+   "roadInventory",
+   "forkDec"
   ],
   "183": [
    "待核",
@@ -855,6 +1377,13 @@
    "",
    "game"
   ],
+  "185": [
+   "已修待验",
+   "19 个编号的 70 个运营日样本已实跑 369 班和 7,884 次载客开门，含节前的 11 个模拟时刻。150 个压力样本缺当班车证据，30 个完整编号尚未达成。",
+   "node check-sg-duty-day.mjs",
+   "rosterDec",
+   "daysDec"
+  ],
   "187": [
    "已复现",
    "本轮通过两城预览、泊车、双城切换与公交数值回归。12 条行程的在线和离线全流程差异尚待复验。",
@@ -867,5 +1396,6 @@
    "node verify-milestones.mjs",
    "future179"
   ]
- }
+ },
+ "activeReplay": "2.9.0"
 }
