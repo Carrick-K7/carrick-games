@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { stationarySurfaces } from './villaStationarySurfaces.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   createVillaCollection, previewVillaFinish, resetVillaFinish, restoreVillaFinish,
@@ -221,6 +222,10 @@ describe.each(cars)('%s personal finishes', id => {
 // Count actual depth-tested triangle centres. Only the needle of the same
 // dial is allowed to cross its tick. The screen is never drawn over the wheel.
 function blockedInk(root: THREE.Object3D, sheet: THREE.Mesh, eye: THREE.Vector3, light?: THREE.Material) {
+  // Freeze just this steering pose. All triangle centres still see every
+  // potential obstruction and must hit the identical display face first.
+  const sources = new Map<THREE.Object3D, THREE.Mesh>();
+  const fixed = stationarySurfaces(root, sources);
   const g = sheet.geometry, power = sheet.userData.roadReadouts.power;
   const p = g.getAttribute('position'), ray = new THREE.Raycaster(), v = new THREE.Vector3();
   let blocked = 0;
@@ -230,8 +235,8 @@ function blockedInk(root: THREE.Object3D, sheet: THREE.Mesh, eye: THREE.Vector3,
     sheet.localToWorld(point.multiplyScalar(1 / 3));
     ray.set(eye, v.copy(point).sub(eye).normalize());
     ray.far = eye.distanceTo(point) + .002;
-    const hit = ray.intersectObject(root, true).find(h => h.object.visible);
-    if (hit?.object === sheet && hit.faceIndex === (power.start + j) / 3) continue;
+    const hit = ray.intersectObject(fixed, true).find(h => h.object.visible);
+    if (hit && sources.get(hit.object) === sheet && hit.faceIndex === (power.start + j) / 3) continue;
     if (light && j >= 108 && (hit?.object as THREE.Mesh)?.material === light) continue;
     blocked++;
   }

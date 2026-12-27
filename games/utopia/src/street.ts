@@ -26,7 +26,9 @@ import { through, inJunction, arm, isSlip, lead } from './express.ts'
 import { type Simulation, type Car, choices, onExpress } from './simulation.ts'
 import { local, street, room, depth, walkable } from './interiors.ts'
 import { fleet } from './fleet.ts'
-import { Kit, ink, iron } from './kit.ts'
+import type { Kit } from './kit.ts'
+import { instruments, mirror, vents } from './cockpit.ts'
+import { steering } from './runningGear.ts'
 
 export type StreetMode = 'walk' | 'drive' | 'inside'
 const isGreen = (l: Lot) => l.kind === 'park' || l.kind === 'garden'
@@ -753,37 +755,30 @@ export class Street {
 export function cabin(k: Kit, s: Street) {
   const c = s.car!
   k.at(s.x, s.y, s.z, c.a).grade(c.slope)
-  const wheel = 0x243441,
-    tint = 0x4a5a69
-  k.add('round', 0.57, -0.428, 0.156, 0.69, 0.25, 1.36, ink)
-  k.box(0.55, -0.297, 0.16, 0.39, 0.024, 1.32, tint)
-  k.box(0.395, -0.323, 0.156, 0.035, 0.026, 1.26, 0xc3d1c4)
-  k.add('round', 1.056, -0.335, 0.16, 0.608, 0.086, 1.197, c.color)
-  k.box(0.481, -0.227, -0.027, 0.205, 0.104, 0.381, wheel)
-  // The dash gauge follows simulated speed. Two trim strips frame the vents.
-  k.box(0.376, -0.214, -0.025, 0.008, 0.068, 0.304, 0x14242e)
-  for (let n = 0; n < 15; n++) {
-    const on = n < Math.round(c.speed * 1.25)
-    const lit = on ? (n >= 11 ? 0xffac58 : 0x5bd7ce) : 0x37485a
-    k.box(0.369, -0.213, 0.018 * (n - 8), 0.008, n % 5 ? 0.018 : 0.032, 0.011, lit, on ? 3 : 0)
+  const leather = 0x243441, trim = 0x4a5a69
+  k.add('round', .456, -.303, .13, .34, .155, 1.16, leather)
+  k.add('round', .524, -.241, .13, .32, .06, 1.145, trim)
+  k.add('round', .781, -.319, .13, .532, .094, .999, c.color)
+  k.box(.306, -.218, .13, .046, .023, 1.083, trim)
+  k.box(.284, -.212, .13, .006, .005, 1.065, 0xc3d1c4)
+  const bus = c.kind === 2 || c.kind === 11 || c.kind === 13
+  for (const j of [-1, 1]) {
+    const z = .118 + j * .516
+    k.rod(.681, -.274, z, .324, .351, z, .046, leather, 0, 'b')
+    mirror(k, j, .626, z, leather)
+    vents(k, j * .188)
   }
-  for (const z of [-0.328, 0.314, 0.575]) {
-    k.add('round', 0.322, -0.321, z, 0.07, 0.052, 0.174, 0x1a2730)
-    for (let n = 0; n < 4; n++) k.box(0.284, -0.332 + 0.008 * n, z, 0.01, 0.003, 0.141, iron)
-  }
-  k.box(0.394, -0.262, 0.426, 0.024, 0.146, 0.213, ink)
-  k.box(0.38, -0.257, 0.426, 0.01, 0.125, 0.195, 0x17313a)
-  k.box(0.371, -0.259, 0.426, 0.009, 0.014, 0.157, 0x418695, 9)
-  for (let i = 0; i < 3; i++) k.box(0.368, -0.274, 0.37 + i * 0.052, 0.008, 0.078, 0.009, 0x34545f)
-  k.box(0.36, -0.226, 0.423, 0.006, 0.041, 0.009, 0x88dad3, 9)
-  k.add('ring', 0.38, -0.266, 0, 0.314, 0.314, 1.34, wheel, 0, pi / 2, -0.23)
-  k.add('c', 0.38, -0.266, 0, 0.104, 0.069, 0.11, wheel, 0, 0, 0, pi / 2)
-  k.box(0.38, -0.264, 0, 0.036, 0.053, 0.28, wheel)
-  for (let j of [-1, 1]) {
-    const z = 0.15 + j * 0.633
-    k.rod(0.71, -0.352, z, 0.354, 0.396, z, 0.069, wheel, 0, 'b')
-    k.add('round', 0.643, -0.192, z + j * 0.129, 0.086, 0.098, 0.171, wheel)
-    k.box(0.596, -0.19, z + j * 0.129, 0.008, 0.074, 0.145, 0x9bbdcc)
-    k.box(0.59, -0.212, z + j * 0.129, 0.004, 0.029, 0.145, 0x61858e)
+  // The assisted fleet shares the street HUD's speed scale. Match the
+  // accelerator and brake controls even during a parked handover.
+  instruments(k, c.color, c.speed * 7.2, steering(c), Math.max(0, s.w.throttle),
+    s.w.throttle < 0, s.w.cruise, false)
+  // On a bus the right side is the aisle. Otherwise carry the fascia
+  // and ventilation grille across the passenger side.
+  if (!bus) vents(k, .482)
+  k.add('round', .385, -.205, .332, .085, .041, .152, leather, 0, 0, 0, pi / 2)
+  k.box(.364, -.205, .332, .006, .066, .132, 0x182c37)
+  for (let i = 0; i < 5; i++) {
+    const on = i < Math.round(5 * clamp(c.speed / c.limit))
+    k.box(.36, -.205, .286 + i * .023, .004, .01 + .006 * i, .015, on ? 0x67cfcc : trim, on ? 11 : 0)
   }
 }

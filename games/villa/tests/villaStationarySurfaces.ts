@@ -4,7 +4,7 @@ import * as THREE from 'three';
 // once per vertex, retaining every face (including any accidental cover).
 // Float64 preserves Three's ray-intersection coordinates without a second
 // rounding. Live steering, deformation and clearance tests use the car itself.
-export function stationarySurfaces(root: THREE.Object3D) {
+export function stationarySurfaces(root: THREE.Object3D, sources?: Map<THREE.Object3D, THREE.Mesh>) {
   const surfaces = new THREE.Group(), p = new THREE.Vector3();
   root.traverse(part => {
     if (!(part instanceof THREE.Mesh)) return;
@@ -24,6 +24,8 @@ export function stationarySurfaces(root: THREE.Object3D) {
     }
     const mesh = new THREE.Mesh(geometry, part.material);
     mesh.name = part.name;
+    mesh.visible = part.visible;
+    sources?.set(mesh, part);
     mesh.matrixWorld.copy(part.matrixWorld);
     mesh.layers.mask = part.layers.mask;
     surfaces.add(mesh);
