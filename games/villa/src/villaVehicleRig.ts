@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { steeringHands, type Occupancy } from './villaDriverHands.js';
 import { villaTerrainOrientation } from './villaEstateLayout.js';
 import { PLAYER_RADIUS, setVillaColliderNarrowPhase, type VillaCollider } from './villaWorld.js';
 import {
@@ -43,13 +42,13 @@ export interface VillaRoadVehicleRigOptions<TState, TPose extends VillaRoadVehic
   updateContact: () => void;
   brakeLight: THREE.MeshStandardMaterial;
   updateCockpit?: (pose: TPose) => boolean;
-  seedState?: TState & Occupancy & { roadPanels?: VillaRoadPanels };
+  seedState?: TState & { roadPanels?: VillaRoadPanels };
 }
 
 export interface VillaRoadModel<TState> {
   colliders: VillaCollider[];
   panelColliders: VillaCollider[];
-  update(time: number, state: TState & Occupancy & { roadPanels?: VillaRoadPanels }): boolean;
+  update(time: number, state: TState & { roadPanels?: VillaRoadPanels }): boolean;
   readonly doorProgress: number;
   readonly panelProgress: Readonly<Record<VillaRoadPanel, number>>;
   readonly sprungBody: THREE.Group;
@@ -175,8 +174,7 @@ export function bindVillaRoadVehicleRig<TState, TPose extends VillaRoadVehiclePo
     ? ''
     : `${fallbackPose.x}/${fallbackPose.z}/${fallbackPose.yaw}/${THREE.MathUtils.clamp(fallbackPose.steering || 0, -maxSteer, maxSteer) * 4.5}`;
 
-  const hands = steeringHands(wheelRotor,parts.id);
-  const update = (time: number, state: TState & Occupancy & { roadPanels?: VillaRoadPanels }): boolean => {
+  const update = (time: number, state: TState & { roadPanels?: VillaRoadPanels }): boolean => {
     if (!Number.isFinite(time)) return false;
     const candidate = selectPose(state) ?? fallbackPose;
     const pose = Number.isFinite(candidate.x) && Number.isFinite(candidate.z) && Number.isFinite(candidate.yaw)
@@ -191,7 +189,6 @@ export function bindVillaRoadVehicleRig<TState, TPose extends VillaRoadVehiclePo
     root.position.set(pose.x, terrain.y, pose.z);
     root.rotation.set(terrain.pitch, pose.yaw, terrain.roll, terrain.order);
     wheelRotor.rotation.z = wheelAngle;
-    const handChange = hands(state,wheelAngle);
     brakeLight.emissiveIntensity = pose.braking || pose.handbrake ? 1.65 : runningLight;
 
     const cockpitChanged = updateCockpit ? updateCockpit(pose) : false;
@@ -218,7 +215,7 @@ export function bindVillaRoadVehicleRig<TState, TPose extends VillaRoadVehiclePo
 
     sprungBody.updateMatrix();
     const suspension = !previousSpring.equals(sprungBody.matrix);
-    if (!moved && !changed && !suspension) return cockpitChanged || handChange;
+    if (!moved && !changed && !suspension) return cockpitChanged;
     if (suspension) {
       previousSpring.copy(sprungBody.matrix);
       // Keep both the machined wheels and the tyre contact patches in the
