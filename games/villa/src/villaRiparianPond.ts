@@ -144,12 +144,14 @@ export function addRiparianLilies(model: VillaModelBuilder, height: GroundHeight
       if (k) { pad.tri(heart, v, last); pad.tri(last, v, lip); pad.tri(last, lip, outer); }
       last = v; outer = lip;
     }
-    // Lift the blossom through the open cleft on its own stalk from the silt.
+    // Keep the inner cut clear all the way down to the water. The flower has
+    // its own rooted stalk beyond the leaf and opens back towards the lip.
     if ((j === 0 || (j % 2 && age > .25)) && flowers.every(c => Math.hypot(c.x - p.x, c.z - p.z) > .69)) {
-      const centre = add3(top, polar(slit, radius * .60, .019));
+      const size = .054 + radius * .29;
+      const centre = add3(top, polar(slit, .72 * radius + size, .019));
       const x = fx + .058, z = fz + .049;
       stems.stem([collar([x, height(x, z) - .009, z], .004), collar(centre, .003)], 5, 0, 0, true);
-      waterLily(pad, centre, slit, .054 + radius * .29, green.color, flowers.length % 3 !== 2);
+      waterLily(pad, centre, slit, size, green.color, flowers.length % 3 !== 2);
       flowers.push(p);
     }
   }

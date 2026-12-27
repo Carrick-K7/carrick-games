@@ -77,7 +77,8 @@ describe('Villa riparian surface, roots, gravel and tilth', () => {
     };
     const level = VILLA_POND.waterY;
     const stems = plants(0x637c46), leaves = plants(0x87a16e);
-    const batch = all.find(m => (m.material as THREE.MeshStandardMaterial).color?.getHex() === 0x87a16e)!.geometry;
+    const canopy = all.find(m => (m.material as THREE.MeshStandardMaterial).color?.getHex() === 0x87a16e)!;
+    const batch = canopy.geometry;
     const p = batch.getAttribute('position');
     const point = (i: number) => new THREE.Vector3().fromBufferAttribute(p, batch.index?.getX(i) ?? i);
     let faces = 0, inverted = 0;
@@ -118,6 +119,12 @@ describe('Villa riparian surface, roots, gravel and tilth', () => {
       const gaps = angles.map((a, i) => (angles[i + 1] ?? angles[0] + Math.PI * 2) - a);
       expect(Math.max(...gaps)).toBeGreaterThan(.33); // open cleft
       expect(Math.max(...gaps)).toBeLessThan(.55);
+      // Probe the assembled leaf and flower batch from above. An open
+      // outline on the individual blade is insufficient if petals cover it.
+      const i = gaps.indexOf(Math.max(...gaps)), slit = angles[i] + gaps[i] / 2;
+      const x = Math.cos(slit) * .055, z = Math.sin(slit) * .055;
+      expect(hit(canopy, hub.x + x, hub.z + z)).toBeUndefined();
+      expect(hit(canopy, hub.x - x, hub.z - z)!.point.y).toBeGreaterThan(level + .01);
     }
     for (const group of flowers) {
       expect(range(group.map(p => p.y))).toBeGreaterThan(.04);
