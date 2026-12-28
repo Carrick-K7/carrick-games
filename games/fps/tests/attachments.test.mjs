@@ -3,18 +3,18 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {createCanvas} from '@napi-rs/canvas'
 import * as T from '../dist/vendor/three.module.js'
-import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.22.16'
-import {rigs} from '../dist/rigs.js?v=2.22.16'
-import {aimRate,pickAttachment,variantsFor,validMask,sockets,fullMask,customize,readMods,installed,dispersion,support,opticChoices,withSight,sightCode} from '../dist/attachments.js?v=2.22.16'
-import {fitModel,paintGlass,socketPoint} from '../dist/mounts.js?v=2.22.16'
-import {unpack} from '../dist/collection.js?v=2.22.16'
-import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.22.16'
-import {flourish} from '../dist/blade-art.js?v=2.22.16'
-import {Round} from '../dist/sim.js?v=2.22.16'
-import {Tape} from '../dist/tape.js?v=2.22.16'
-import {drawSight} from '../dist/hud.js?v=2.22.16'
-import {knifeTime,secondaries} from '../dist/loadout.js?v=2.22.16'
-import {profile,readProfile} from '../dist/profile.js?v=2.22.16'
+import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.22.20'
+import {rigs} from '../dist/rigs.js?v=2.22.20'
+import {aimRate,pickAttachment,variantsFor,validMask,sockets,fullMask,customize,readMods,installed,dispersion,support,opticChoices,withSight,sightCode} from '../dist/attachments.js?v=2.22.20'
+import {fitModel,paintGlass,socketPoint} from '../dist/mounts.js?v=2.22.20'
+import {unpack} from '../dist/collection.js?v=2.22.20'
+import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.22.20'
+import {flourish} from '../dist/blade-art.js?v=2.22.20'
+import {Round} from '../dist/sim.js?v=2.22.20'
+import {Tape} from '../dist/tape.js?v=2.22.20'
+import {drawSight} from '../dist/hud.js?v=2.22.20'
+import {knifeTime,secondaries} from '../dist/loadout.js?v=2.22.20'
+import {profile,readProfile} from '../dist/profile.js?v=2.22.20'
 
 const m={assets:{}}
 const camera=new T.PerspectiveCamera(59,1.5,.015,4)
@@ -181,6 +181,8 @@ for(const id of galleryItems){
    assert.equal(new Tape(r.config).cfg.mods[id],v)
    r.ads=1;fitModel(model,m,v);poseHands(model,r,new Carriage())
    const mounted=d.accessories.filter(o=>o.userData.socket===1)
+   const hasWindow=['micro','reflex','enclosed','holo'].includes(s.key)
+   assert.equal(d.reflector,hasWindow?mounted[0]:null)
    assert.equal(d.pane,s.key==='vmx'?mounted[0]:null)
    assert.deepEqual(mounted.map(o=>o.name),s.code&1?[s.key]:[])
    if(k.factory)assert.equal(d.parts.factoryLens.visible,s.key==='factory')
@@ -194,6 +196,18 @@ for(const id of galleryItems){
     model.traverseVisible(o=>{if(o.isMesh)meshes.push(o)})
     const probe=y=>new T.Raycaster(new T.Vector3(0,y,0),new T.Vector3(0,0,-1),.023,1.65).intersectObjects(meshes,false)
     assert.equal(probe(0).length,0,'Blocked '+id+' '+s.key+' level '+level)
+    if(hasWindow){
+     glass.clearRect(0,0,600,400)
+     paintGlass(glass,600,400,camera,model)
+     const region=glass.getImageData(220,140,160,120).data
+     assert(region.some((v,i)=>i%4===3&&v>8),'Missing rim '+id+' '+s.key)
+     assert(!glass.getImageData(298,198,4,4).data.some(v=>v>0),'Tinted centre '+id+' '+s.key)
+     glass.clearRect(0,0,600,400)
+     d.reflector.visible=false
+     paintGlass(glass,600,400,camera,model)
+     assert(!glass.getImageData(220,140,160,120).data.some(v=>v>0))
+     d.reflector.visible=true
+    }
     if(s.key==='vmx'){
      assert.equal(r.magnification,1)
      assert.equal(r.scopeMix,0)

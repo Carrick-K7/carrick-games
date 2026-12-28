@@ -246,19 +246,24 @@ export function curtain(width: number, height: number, pleats: number, hand = 0)
   const full = width > 3, count = full ? Math.ceil(pleats * .70) : pleats, knots = [0];
   for (let i = 0; i < count; i++) knots.push(knots[i] + 1 + .22 * Math.sin(i * 2.13 + hand) + .12 * Math.cos(i * 1.38 - hand));
   const cols: number[] = [], phase = new Map<number, number>();
-  for (let i = 0; i < count; i++) for (const t of [0, .20, .44, .72]) {
+  for (let i = 0; i < count; i++) for (let j=0; j<28; j++) {
+    const t=j/28;
     const u = 2 * (knots[i] + t * (knots[i + 1] - knots[i])) / knots[count] - 1; cols.push(u); phase.set(u, i + t);
   }
   cols.push(1); phase.set(1, count);
-  const rows = full ? [-1, -.90, -.20, .48, .88, 1] : [-1, -.973, -.64, -.03, .47, .91, 1];
+  const rows = [-1,-.998,-.995,-.986,-.947,-.943,-.941,-.928,-.925,-.923,
+    -.918,-.888,-.881,-.880,-.877,-.874,-.851,-.78,-.64,-.44,-.23,
+    -.03,.14,.31,.47,.65,.78,.84,.90,.94,.969,.984,.992,1];
   const cloth = sheet(cols, rows, (u, v, under) => {
-    const fall = (1 - v) / 2, p = phase.get(u)!, weight = .72 + .28 * Math.cos(Math.floor(p) * 1.72 + hand);
+    const fall = (1 - v) / 2, p = phase.get(u)!, weight = .72 + .28 * Math.cos(p * 1.72 + hand);
     const wave = 2 * Math.PI * p + .84 * fall * Math.sin(p * 1.72 + hand) + .32 * fall * fall;
     const fullness = full ? .98 : .64 + .35 * fall, pinch = full ? .010 : .048;
-    const hang = Math.cos(wave), swell = (.028 + fall * .045) * (.71 + .29 * weight);
-    const x = u * width * fullness * .5 + pinch * fall * Math.sin(p * 1.67 + hand) + (full ? .036 : .024) * fall * fall * Math.sin(hand);
-    const y = swell * hang + .028 * fall * Math.sin(2.8 * u + hand) + (under ? -.003 : .003);
-    return [x, y, v * height / 2 + fall ** 3 * (.028 * hang + .020 * Math.cos(2.7 * p - hand))];
+    const waist=Math.sin(Math.PI*fall)*Math.sin(2.21*p+hand);
+    const hang = Math.cos(wave-.087*Math.sin(2*wave+.36*fall)+.39*waist);
+    const swell = (.026 + fall * .042) * (.71 + .29 * weight);
+    const x = u * width * fullness * .5 + pinch * .58 * fall * Math.sin(p * 1.67 + hand) + (full ? .036 : .024) * fall * fall * Math.sin(hand);
+    const y = swell * hang + .014 * fall * Math.sin(2.8 * u + hand) + (under ? -.0016 : .0016);
+    return [x, y, v * height / 2 + fall ** 3 * (.013 * hang + .024 * Math.cos(2.7 * p - hand))];
   });
   return measuredSheet(cloth, full ? width * 1.56 : width * 2.8, height).rotateX(-Math.PI / 2);
 }

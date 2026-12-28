@@ -42,7 +42,7 @@ import { cabinetChair, indoorTable, writingDesk } from './villaCabinetmaker.js';
 import { createDomesticPrintAtlas, HOUSE_PRINT, printChart, type PrintTile } from './villaDomesticArt.js';
 import { mountedPrint } from './villaLibrary.js';
 import { VILLA_GALLERY_SHELVES } from './villaLandingLibraryData.js';
-import { bedstead, curtain, sofaFrame, towelRoll } from './villaFurnitureTextiles.js';
+import { bedstead, sofaFrame, towelRoll } from './villaFurnitureTextiles.js';
 import { dress, makeInteriorTextiles, measuredSheet, textileSeatKit } from './villaUpholsteryFinish.js';
 import { casedPillow } from './villaUpholsterySeats.js';
 import type { RugWeave } from './villaUpholsteryLoom.js';
@@ -556,10 +556,6 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     hit(0, 0, 0, 2.84, 1.22, .44);
   });
   artwork(-4.145, 5.65, 5.1, 2.1, 1.2, HOUSE_PRINT.herbarium, -Math.PI / 2);
-  // Soft gathered linen curtains flank the glazing without blocking the balcony door.
-  for (const x of [-11.05, -8.97, -5.72, -2.8]) {
-    put(dress(curtain(.38, 2.77, 4, x), 'flax', '#d2c5af'), sewn, x, 5.13, 8.72);
-  }
   // Guest bed is against the south-west solid wall, far from the gallery door
   // at x=-4,z[-16.5,-13.5] AND clear of the dressing-room opening x[-19,-15].
   bed(VILLA_BEDS[1]); rug(guestSuite.bed.x, 3.617, -11.9, 5.6, 5.3, .028, 'oat');
@@ -578,7 +574,6 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   artwork(-10.5, 5.65, -9.145, 2.7, 1.15, HOUSE_PRINT.glasshouse, Math.PI);
   plant(-23.35, 3.6, -17.1, 1.25); at(-12.8, 3.6, -9.8, 0, () => lamp(true));
   // Narrow gathered panels frame, rather than cover, the north picture window.
-  for (const x of [-21.9, -14.5]) put(dress(curtain(.47, 2.77, 5, x), 'flax', '#b5b6a5'), sewn, x, 5.13, -17.96);
   // Reading hall (阅读厅): every element of the old family room moved here after
   // its walls came down. North half is the library, south half the lounge.
   // Keep the massage-room doorway (x20..23 at z=-9) and both sides of the

@@ -1,3 +1,4 @@
+import { installSurfaceFinish } from './villaSurfaceBounds.js';
 import * as THREE from 'three';
 import { VILLA_FINISH_DATA } from './villaFinishData.js';
 import type { InteriorSwatches, RoomSwatch } from './villaInteriorSurfaces.js';
@@ -48,7 +49,7 @@ export function villaFinishAtlas(ready: () => void, resolve?: (path: string) => 
  * stock and turned ends keep their own finish. The mip chain averages slopes
  * and roughness at exactly the same phase as the colour. */
 export function bindVillaRelief(material: THREE.MeshStandardMaterial) {
-  const key = material.normalMap?.userData.villaRelief as RoomSwatch | 'quarry' | 'bronze' | 'glaze' | undefined;
+  const key = material.normalMap?.userData.villaRelief as RoomSwatch | 'quarry' | 'bronze' | 'glaze' | 'flax' | 'wool' | 'rubber' | undefined;
   if (!key) return;
   const stock = material.userData.villaMillStock;
   const ceiling = material.name === 'inside/chalk-soffit';
@@ -60,11 +61,11 @@ export function bindVillaRelief(material: THREE.MeshStandardMaterial) {
   const bias = ceiling ? .086 : stone ? (material.name === 'inside/honed-mineral-floor' ? .11 : -.048)
     : timber ? stock === 'walnut' ? -.052 : material.name === 'inside/quartered-oak' ? .022 : .055
     : key === 'bronze' ? -(material.userData.villaPolish ?? 0) : 0;
-  const centroid = key==='glaze' || key==='quarry' || key==='bronze'
+  const centroid = key==='flax' || key==='rubber' || key==='wool' || key==='glaze' || key==='quarry' || key==='bronze'
     || material.name === 'inside/waxed-ash' || material.name === 'inside/limed-oak-wall'
     || material.name === 'inside/quartered-oak' || material.name === 'inside/honed-mineral-floor';
   const before = material.onBeforeCompile.bind(material), program = material.customProgramCacheKey();
-  material.onBeforeCompile = (s, renderer) => {
+  installSurfaceFinish(material, (s, renderer) => {
     before(s, renderer);
     if (centroid) useCoveredSample(s);
     s.uniforms.villaFinishBias = { value: bias };
@@ -80,7 +81,7 @@ export function bindVillaRelief(material: THREE.MeshStandardMaterial) {
         #else
           #include <normal_fragment_maps>
         #endif`);
-  };
+  });
   material.customProgramCacheKey = () => program + '|residence-xy-roughness' + (centroid ? '|centroid' : '');
 }
 
@@ -95,9 +96,9 @@ function useCoveredSample(shader:{vertexShader:string;fragmentShader:string}) {
 /** For solid cast edges that do not require packed relief textures. */
 export function coverCastEdges(material:THREE.MeshStandardMaterial) {
   const before=material.onBeforeCompile.bind(material),program=material.customProgramCacheKey();
-  material.onBeforeCompile=(shader,renderer)=>{
+  installSurfaceFinish(material, (shader,renderer)=>{
     before(shader,renderer);
     useCoveredSample(shader);
-  };
+  });
   material.customProgramCacheKey=()=>program+'|cast-centroid';
 }

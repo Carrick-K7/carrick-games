@@ -47,6 +47,36 @@ export function studyViews(){
  return views
 }
 
+export function opticViews(){
+ const views=[]
+ for(const shot of fittingViews()){
+  if(shot.socket!==1||shot.action!=='aim')continue
+  const take=(prefix,action,t,pose=shot.pose)=>views.push({...shot,name:prefix+'-'+shot.optic,action,t,pose})
+  take('carry','',0)
+  take('angle','turn',.302)
+  take('sky','turn',.589,[25,56,28,22,-.14])
+  take('lift','raising',.57)
+  take('centre','aim',1)
+ }
+ return views
+}
+
+// Separate the near hand test from rifle geometry. Compare the long
+// and short glove patterns while the ring is attached, in the palm and
+// leaving the frame. Keep the prop timing identical in both modes.
+export function castViews(){
+ const frames=[]
+ for(const gun of [14,3,11]){
+  for(const t of [.109,.16,.21,.235,.26,.30,.34,.38,.44,.475,.54,.64,.8,.98]){
+   frames.push({name:'pull-'+gun+'-'+t,gun,action:'throw',t,optic:'',pose:[11,198,-7,180,-.08]})
+  }
+  for(const cook of [.034,.1,.5]){
+   frames.push({name:'wait-'+gun+'-'+cook,gun,action:'throw',t:.3,cook,optic:'',pose:[9,-2,9,-17,-.1]})
+  }
+ }
+ return frames
+}
+
 // A unit and its background share the same camera. Alternate with the
 // empty lane so the difference measures visibility against actual cover.
 export function separationViews(){

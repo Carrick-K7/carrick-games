@@ -14,6 +14,8 @@ export function accessories(){
 function build(key,l,profiles,prism){
  const g=new Sculpt('addon_'+key+'_'+l,l),fine=l===2,N=fine?28:14
  g.relief=key==='vmx'?24:6
+ // A radial normal on a flat end produces a false pinwheel reflection.
+ g.flatEnds=['holo','reflex','micro','enclosed','compact','prism','precision','variable'].includes(key)
  const surface=reliefChart(1000,g.relief,fine?1:2)
  const sides=[-1,1],use=(c,m='blued')=>g.use(m,c,surface)
  const box=(c,x,y,z,w,h,d,r=1,a=0,m)=>use(c,m).box(x,y,z,w,h,d,r,[a,0,0])
@@ -43,6 +45,93 @@ function build(key,l,profiles,prism){
   }
   use(c).poly(p,t,null,light)
  }
+ // The opaque magnified sight already has a solid back behind its
+ // objective and ocular. Raise the clear surface from that seat and
+ // turn the normals continuously so a reflection can travel across it.
+ function crystal(y,base,sign,r,colour){
+  const span=fine?48:24
+  const rings=fine?[0,.23,.45,.64,.8,.9,.96,1]:[0,.55,.86,1]
+  const sag=r*.117
+  const points=[],normals=[],light=[],faces=[]
+  const face=(a,b,c)=>faces.push(sign>0?[a,b,c]:[c,b,a])
+  const latitude=(rad,height,energy,slope)=>{
+   const start=points.length
+   for(let j=0;j<(rad?span:1);j++){
+    const a=TAU*j/span
+    points.push([rad*cos(a),y+rad*sin(a),base+sign*height])
+    light.push(energy)
+    normals.push([cos(a)*slope,sin(a)*slope,sign])
+    if(!start)continue
+    const u=start+j,v=start+(j+1)%span
+    if(start===1)face(0,u,v)
+    else{face(u-span,u,v);face(u-span,v,v-span)}
+   }
+  }
+  for(const t of rings)latitude(t*r,.46+(1-t*t)*sag,1.09-.35*t*t-.25*t**10,t*2*sag/r)
+  use(colour,'coating').poly(points,faces,normals,light)
+  // A dark lip separates the glass from the painted shell. Keep the
+  // reverse bevel on the forward lens and a narrow cut beside the seal.
+  const p=[],f=[],power=[]
+  const profile=fine?[[2.3,-.4,.68],[2.3,1.57,.93],[1.86,2.05,1.43],[1.24,2.05,.85],
+    [.76,1.75,.44],[.04,1.75,.57],[-.54,1.12,.39],[-.54,0,.35]]:
+    [[2.3,-.4,.72],[2.3,1.5,1],[1.5,2,1.18],[-.54,1.27,.51],[-.54,0,.36]]
+  for(const [delta,h,level] of profile){
+   const start=p.length
+   for(let j=0;j<span;j++){
+    const a=TAU*j/span,u=start+j,v=start+(j+1)%span
+    p.push([(r+delta)*cos(a),y+(r+delta)*sin(a),base+sign*h])
+    power.push(level)
+    if(start)f.push([u-span,v-span,u],[v-span,v,u])
+   }
+  }
+  use(metal).poly(p,sign>0?f:f.map(t=>t.reverse()),null,power)
+ }
+ // Folded hood with a continuous radiused crown. The arch starts
+ // below the window, with the dark seal visible inside either bevel.
+ function canopy(H,Z,mini){
+  const rx=mini?13.1:21.3,cy=H+(mini?10.6:16.3),n=fine?9:5
+  const half=r=>[[rx+r,mini?10:18],...Array.from({length:n+1},(_,k)=>{
+   const a=k*TAU/(4*n)
+   return [rx+r*cos(a),cy+r*sin(a)]
+  })]
+  const arch=r=>{const side=half(r);return [...side,...side.slice().reverse().map(([x,y])=>[-x,y])]}
+  const old=g.hero
+  g.hero=true
+  const panel=[...arch(mini?7.6:13.9),...arch(mini?5.45:10.82).reverse()]
+  use(mini?0x464748:0x84745a).panel(2,Z,mini?11.75:34.4,panel,mini?.35:.67)
+  g.hero=old
+ }
+ function apron(y,z,w,h){
+  box(0x20262a,0,y,z,w,h,2.3,1)
+  if(key==='enclosed'){
+   box(0x101518,0,y,z+1.4,w-4,h-3,1.1,.5)
+   for(let k=-3;k<=3;k++)box(0x474d50,k*3.3,y,z+2,1.5,h*.48,.72,.31)
+   return
+  }
+  for(const s of sides){
+   const pt=s*(w*.5-3.45),size=w>36?2.08:1.62
+   disk(black,pt,y,z+1,size+.48,1.4,2,fine?16:10)
+   disk(0x5e6262,pt,y,z+1.6,size,.66,2,fine?16:10)
+   if(fine)disk(black,pt,y,z+1.86,size*.62,.45,2,6)
+  }
+  if(key==='micro'){
+   for(let k=-1;k<=1;k++)disk(k?black:0x98714c,5*k,y,z+1.44,1.28,.91,2,10)
+   return
+  }
+  box(black,0,y,z+1.19,w*.51,h*.58,.92,.36)
+  if(key==='holo'){
+   for(let s of sides){
+    box(0x4e5457,s*5,y,z+1.76,8,h*.46,.84,.3)
+    box(pale,s*5,y,z+2.28,3,.54,.4,0)
+   }
+   box(pale,5,y,z+2.28,.54,3,.4,0)
+   return
+  }
+  if(fine)for(let k=-2;k<=2;k++){
+   const colour=k?0x77776e:0xc0a782
+   box(colour,w*k*.068,y,z+1.73,.58,k?h*.18:h*.34,.42,0)
+  }
+ }
  function plate(length,width=33){
   box(dark,0,1,0,width,11,length,2)
   for(const s of sides){
@@ -52,6 +141,63 @@ function build(key,l,profiles,prism){
   if(fine)for(let i=-3;i<=3;i++)box(mid,0,7,i*length/8,width+2,3,6,0)
  }
  const stripe=(x,y,z,w,c=brass)=>{if(fine)for(let j=0;j<3;j++)box(c,x,y,z+j*3,1,w,1.5,.2,.29)}
+ // Directional knurl and stepped top on the cosmetic dial. The
+ // highlights come from the cut flanks instead of individual bars.
+ function dial(x,y,z,r,axis){
+  const s=axis===0?Math.sign(x):1,n=fine?(r>=12?72:56):20
+  const origin=[x,y,z],u=(axis+1)%3,v=(axis+2)%3
+  const points=[],faces=[],light=[]
+  const ring=(rad,h,tone,cut=0)=>{
+   const base=points.length
+   for(let k=0;k<n;k++){
+    const angle=k*TAU/n,notch=fine&&(k%4===0||k%4===3)
+    const radius=rad-(notch?cut:0),p=origin.slice()
+    p[axis]+=s*h;p[u]+=radius*cos(angle);p[v]+=radius*sin(angle)
+    points.push(p);light.push(tone*(notch&&cut?.72:1))
+    const i=base+k,j=base+(k+1)%n
+    if(base)faces.push([i-n,j-n,i],[j-n,j,i])
+   }
+  }
+  const root=key==='micro'?-5.3:-8
+  const rows=fine?[[r-1.2,root,.64],[r,root+1.6,.87],[r,-2,.69],[r-.83,-1.45,.41],
+   [r-.83,-.77,.33],[r+.93,.13,1.3],[r+1.27,.81,1.16,.75],
+   [r+1.27,5.88,.94,.75],[r+.42,6.59,1.27],[r-.85,6.92,.96],
+   [r-1.46,6.92,1.06],[r-2.17,6.1,.51]]:
+   [[r,root,.74],[r,-.75,.65],[r+1,.5,1.03],[r+1,5.7,.84],[r-.3,6.8,1.21],[r-2,6.3,.54]]
+  for(const row of rows)ring(...row)
+  const end=points.length
+  for(let k=0;k<n;k++){
+   const j=(k+1)%n
+   if(k&&k!==n-1)faces.push([0,j,k],[end-n,end-n+k,end-n+j])
+  }
+  use(0x404347).poly(points,s<0?faces.map(f=>f.reverse()):faces,null,light)
+  const cap=origin.slice();cap[axis]+=s*6.5
+  disk(0x282b2d,...cap,r-2.23,.59,axis,fine?32:14)
+  if(fine){
+   cap[axis]+=s*.35
+   const mark=(colour,length,width)=>box(colour,...cap,axis?length:.4,axis?.4:length,width,.06)
+   mark(0x666762,1.33*r,1.88);cap[axis]+=s*.22;mark(0x17191a,1.17*r,1.21)
+   cap[v]+=r-3.83;mark(pale,1.15,2.4)
+  }
+ }
+ function bezel(h,z,r,length){
+  const path=fine?[[r-1,-.57,.52],[r+.6,-.45,1.26],[r+1.1,-.32,.92],
+   [r+1.1,.29,.97],[r+.56,.41,1.27],[r-.95,.48,.64]]:
+   [[r-1,-.55,.8],[r+1,-.35,.98],[r+1,.27,.94],[r-1,.52,1.28]]
+  const n=fine?96:28,p=[],f=[],light=[]
+  for(const [radius,t,l] of path){
+   const start=p.length
+   for(let k=0;k<n;k++){
+    const a=k*TAU/n,j=start+k,next=start+(k+1)%n
+    const cut=fine&&Math.abs(t)<.36&&k%4<=1
+    const rho=radius-(cut?.74:0)
+    p.push([rho*cos(a),h+rho*sin(a),z+t*length])
+    light.push(cut?l*.68:l)
+    if(start)f.push([j-n,next-n,j],[next-n,next,j])
+   }
+  }
+  use(0x3a3e42).poly(p,f,null,light)
+ }
  function cap(x,y,z,r,axis){
   const s=axis===0?Math.sign(x):1
   disk(dark,x,y,z,r,11,axis)
@@ -126,11 +272,12 @@ function build(key,l,profiles,prism){
   box(dark,0,-19,0,37,7,53,fine?1.3:0)
  }else if(key==='micro'){
   plate(84)
-  box(metal,0,15,0,31,19,49,3)
+  box(metal,0,12.8,0,31,14,49,3)
   window(42,0,27,27,5,71,1,dark)
   for(const s of sides)window(42,s*32,28,28,6.2,9,1,mid)
-  window(42,37,26,26,3,2,1,lip)
-  cap(0,71,-4,9,1);cap(-29,42,-4,13,0);cap(28,42,-4,9,0)
+  window(42,37,26,26,3,2,1,0x4e5151)
+  apron(10.8,25,28,8)
+  dial(0,71,-4,9,1);dial(-29,42,-4,13,0);dial(28,42,-4,9,0)
   for(const s of sides)stripe(s*16,14,3,5,honey)
  }else if(key==='holo'||key==='reflex'){
   const mini=key==='reflex',H=mini?30:47,R=mini?19:32,B=mini?16:27,Z=mini?-13:-16
@@ -139,18 +286,24 @@ function build(key,l,profiles,prism){
   window(H,Z,R,B,mini?3:5,mini?10:31,.53,dark)
   window(H,Z+(mini?4:14),R+.6,B+.6,mini?2.3:3,3,.53,mid)
   if(!mini){
-   box(black,0,19,17,46,16,42,3)
+   box(black,0,18.15,17,46,13,42,3)
+   apron(13.5,43.5,44,12)
    for(const s of sides){
-    box(clay,s*30,37,Z,5,44,34,2)
-    bolt(s*33,23,Z)
+    panel(0x6f6454,[[15,-30],[47,-31],[52,-26],[41,-6],[25,1],[16,-4]],3.4,s*34.1,.8)
+    bolt(s*35,25,Z)
     disk(black,s*28,12,20,6,4,0,14);stripe(s*28,14,-24,6)
    }
-   box(clay,0,74,Z,48,4,33)
-  }else for(const s of sides){bolt(s*18,11,-7,2);stripe(s*19,10,4,4)}
+  }else{
+   apron(8.5,22.4,33,8.6)
+   box(0x282e33,0,14.4,12,18,1.41,8,.4)
+   for(const s of sides){bolt(s*19,11,-7,2);stripe(s*19,10,4,4)}
+  }
+  canopy(H,Z,mini)
  }else if(key==='enclosed'){
   plate(45,31)
   box(metal,0,11,0,38,14,44,3)
   window(32,0,20,17,3.4,40,.46,dark)
+  apron(9,22.4,32,9)
   for(const s of sides){
    window(32,s*19,20.6,17.6,3.5,3.6,.46,mid)
    box(metal,s*19,27,0,4,21,35,2)
@@ -169,18 +322,15 @@ function build(key,l,profiles,prism){
   wire(dark,[-56,-52,-34,-28,-12,24,29,48,51].map(z=>[0,45,z]),[21,23,23,19,19,23,25,25,24])
   for(const [z,r,d] of [[-51,24,8],[-32,23,5],[19,24,5],[36,26,14],[49,25,4]]){
    disk(metal,0,45,z,r,d)
-   disk(lip,0,45,z+d/2,r+.15,1)
+   disk(z===49?0x282d31:mid,0,45,z+d/2,r+.15,1)
   }
   for(const s of sides){
    disk(black,0,45,s>0?51:-56,21,3)
-   disk(s>0?0x2b5668:0x613f2e,0,45,s>0?53:-58,18,1,2,N,'coating')
+   crystal(45,s>0?52.5:-57.5,s,18,s>0?0x255263:0x683924)
    bolt(s*15,14,-13,2);stripe(s*15,15,2,6)
   }
-  cap(0,67,-2,10,1);cap(-23,45,-2,13,0);cap(22,45,-2,8,0)
-  if(fine)for(let i=0;i<28;i++){
-   const a=i*TAU/28
-   disk(i%4?mid:black,26*cos(a),45+26*sin(a),36,1,11,2,6)
-  }
+  dial(0,67,-2,10,1);dial(-23,45,-2,13,0);dial(22,45,-2,8,0)
+  bezel(45,36,26,14)
  }else if(key==='prism'||key==='precision'||key==='variable'){
   const short=key==='prism',big=key==='variable',H=short?48:big?52:49
   const A=short?-82:big?-215:-181,B=short?67:big?142:117
@@ -210,15 +360,12 @@ function build(key,l,profiles,prism){
    disk(metal,0,H,z,size,9)
    disk(z===B-34?brass:lip,0,H,z+3,size+.4,1.6)
   }
-  cap(0,H+26,0,short?10:16,1)
-  for(const s of sides)cap(s*25,H,0,short?9:13,0)
-  if(fine)for(let j=0;j<32;j++){
-   let a=j*TAU/32
-   disk(j%4?mid:dark,26*cos(a),H+26*sin(a),B-33,1.2,14,2,6)
-  }
+  dial(0,H+26,0,short?10:16,1)
+  for(const s of sides)dial(s*25,H,0,short?9:13,0)
+  bezel(H,B-33,27,14)
   disk(black,0,H,B,23,6)
-  disk(0x24576b,0,H,B+3.4,19,1.7,2,N,'coating')
-  disk(0x284d55,0,H,A-1,r-4,2.5,2,N,'coating')
+  crystal(H,B+3,1,19,short?0x284a50:big?0x222f4a:0x1d4653)
+  crystal(H,A,-1,r-4,big?0x4f3029:short?0x2a4545:0x292b45)
   if(short)wire(0xb7361f,[[0,H+23,-73],[0,H+28,-51],[0,H+22,-12]],2.6,9,'edge')
  }else if(['pbs','can','shortCan','brake','comp','flash'].includes(key)){
   const L={pbs:167,can:185,shortCan:137,brake:89,comp:51,flash:78}[key],r={pbs:22,can:24,shortCan:17,brake:20,comp:17,flash:23}[key]

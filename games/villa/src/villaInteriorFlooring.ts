@@ -1,3 +1,4 @@
+import { VILLA_FLOOR_GAUGE } from './villaFloorData.js';
 import * as THREE from 'three';
 import { sample01 } from './villaWeatheredFinish.js';
 import { VILLA_ELEVATOR } from './villaElevator.js';
@@ -63,14 +64,23 @@ class LaidCourse {
     const tint=this.trade==='washed'?[1,1.035,1.095]:
       this.trade==='parquet'?(dir[1]>0?[.96,.92,.86]:[.88,.825,.76]):
       wood?[.96,.945,.922]:[1,1,1];
-    const put=(p:Pt,h:number,edge=1)=>{const [x,z]=p;
-      this.pos.push(x,h,z);this.uv.push((x*dir[0]+z*dir[1])/(wood?TIMBER_METRES[0]:1)+grain,(z*dir[0]-x*dir[1])/(wood?TIMBER_METRES[1]:1)+key);
+    const wool=this.trade==='wool', rubber=this.trade==='rubber';
+    const gauge=wool||rubber?VILLA_FLOOR_GAUGE:1;
+    // Match a 64 x 32 mm herringbone exactly across 1.60 m rolls.
+    // Choose a different set of tufts without moving the gold picks.
+    const warp=wool?Math.floor(grain*8)/8:grain;
+    const pick=wool?Math.floor(key*16)/16:key;
+    const put=(p:Pt,h:number,edge=1,dx=0,dz=0)=>{
+      this.pos.push(p[0],h,p[1]);
+      const x=p[0]+dx,z=p[1]+dz;
+      this.uv.push((x*dir[0]+z*dir[1])/(wood?TIMBER_METRES[0]:gauge)+warp,
+                   (z*dir[0]-x*dir[1])/(wood?TIMBER_METRES[1]:gauge)+pick);
       this.color.push(val*tint[0]!*edge,val*tint[1]!*edge,val*tint[2]!*edge);};
     // Polygon is clockwise in XZ for an upward normal. Sides are only placed at
     // real board boundaries, not in the middle of a plank clipped by a slab joint.
     if(span>0){clipped.reverse();poly.reverse();}
-    const bevel = wood ? .00082 : this.trade === 'terrazzo' ? .00135 : 0;
-    const drop = bevel * (wood ? .72 : .57);
+    const bevel = wood ? .00082 : wool ? .00188 : .00135;
+    const drop = bevel * (wood ? .72 : wool ? .65 : .57);
     let crown = clipped;
     if (bevel) {
       const normals = edgeNormals(poly), inset = insetCorners(poly,normals,bevel);
@@ -92,11 +102,30 @@ class LaidCourse {
     for(let i=0;i<clipped.length;i++){
       const a=clipped[i]!,b=clipped[(i+1)%clipped.length]!;
       if((Math.abs(a[0]-b[0])<1e-6 && (Math.abs(a[0]-r[0])<1e-6||Math.abs(a[0]-r[1])<1e-6))||(Math.abs(a[1]-b[1])<1e-6 && (Math.abs(a[1]-r[2])<1e-6||Math.abs(a[1]-r[3])<1e-6)))continue;
-      const low=this.y-(wood?.0032:.0045),e=bevel?.44:.86,shoulder=bevel?.69:1;
-      put(a,this.y-drop,shoulder);put(a,low,e);put(b,low,e);put(a,this.y-drop,shoulder);put(b,low,e);put(b,this.y-drop,shoulder);
+      // Unfold the cut down the outside normal. XZ projection alone
+      // collapses the entire vertical face to a line, making the tangent
+      // basis undefined under a normal map. Don't cross the slab crop.
+      const low=this.y-(wood?.0032:.0045), lip=this.y-drop;
+      const vx=b[0]-a[0],vz=b[1]-a[1],length=Math.hypot(vx,vz);
+      if(length<1e-7)continue;
+      const depth=(lip-low)/length;
+      const foot=(p:Pt)=>put(p,low,.44,-vz*depth,vx*depth);
+      put(a,lip,.69); foot(a); foot(b);
+      put(a,lip,.69); foot(b); put(b,lip,.69);
     }
   }
   region(r:Rect){
+    // On a 1.6 mm open joint the bevel otherwise reveals a red strip
+    // of the oak substrate. Stop the cut on a continuous resilient backing.
+    if(this.trade==='wool'||this.trade==='rubber'){
+      const depth=this.trade==='wool'?.00256:.00218, dye=this.trade==='wool'?.36:.41;
+      for(const i of [0,1,2,0,2,3]){
+        const x=i<2?r[0]:r[1], z=i===0||i===3?r[2]:r[3];
+        this.pos.push(x,this.y-depth,z);
+        this.uv.push(x/VILLA_FLOOR_GAUGE,z/VILLA_FLOOR_GAUGE);
+        this.color.push(dye,dye,dye);
+      }
+    }
     if(this.trade==='parquet'){
       // A true mitred chevron: paired boards meet along the upright spine. 805 mm
       // between spines, 158 mm across the grain, independent timber cut on both sides.

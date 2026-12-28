@@ -2,6 +2,14 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+- 2.22.20 [瞄具护圈与镀膜](MODELING.md#22220八款镜体镜片和遮光)重建用 `sh tools/rebuild.sh addons`，再运行 `node tools/compact.mjs --models` 与 `node tools/resources.mjs`。`node tests/optic-glass.test.mjs` 验证窗口。`surface-study.mjs` 使用 `--optics --lens`，分别附加 `--field`、`--quality=0` 或 `--cpu`。检查 `centre-holo` 和 `carry-compact`，对照 VMX。
+
+- 2.22.19 的[原稿底色](MODELING.md#22219从原稿提取局部底色)与粗糙度由同一次 Blender 采样生成。按[制作说明](tools/props/README.md)导出后用 `sh tools/rebuild.sh kit` 重建。摘要不符时先核对原稿与网格配对。样本属于本地制作输入，发布包只带打包后的顶点色。
+
+- 2.22.18 的[外露棱边](MODELING.md#22218外露棱边与局部磨亮)随 `sh tools/rebuild.sh kit` 烘焙，按[原稿说明](tools/props/README.md)先准备已核准的本地输入。用 `node tests/edge-finish.test.mjs` 检查通道与材质。`surface-study.mjs` 的实机 `exposure.wear` 统计实际使用该属性的绘制。机位以 `turn-8`、`turn-20`、`rest-7` 为重点。
+
+- 2.22.17 的[手套和投掷](MODELING.md#22217指尖虎口和投掷动作)用 `sh tools/rebuild.sh arms`、`node tools/compact.mjs --models` 和 `node tools/resources.mjs` 重建。运行 `node tests/cast-contact.test.mjs`、`node tests/glove-uv.test.mjs` 与原有握持和手腕检查。实机采集用 `--cast --lens`，逐帧看 `pull-14-0.21`、`pull-3-0.235`、`pull-11-0.3` 和 `wait-14-0.1`。
+
 - 2.22.16 [亮暗调校](MODELING.md#22216阴影下的枪身与逆光云层)复查时，使用 `surface-study.mjs` 的 `--light --lens` 与 `--separation --lens`，后者配合 `compare-study.mjs` 的 `--separation`。对照 `shade-1`、`under-rail`、`pair-troop` 和 `pair-line-0`。后加入的部件须验证实际 WebGL 程序已绑定亮度，勿只看初始化。
 
 - 2.22.15 将[首局脚本恢复](MODELING.md#22215让首包模型尽早出现)提前处理。改动静态导入后运行 `node tools/resources.mjs`，再核对 `node tests/module-start.test.mjs`。对公网冷开局需单列首次可选、选择到入场和最后一个模块发起时间。浏览器若持续保留失败的深层依赖，通过“重新连接”刷新当前页，不能自动进场或抓取指针。

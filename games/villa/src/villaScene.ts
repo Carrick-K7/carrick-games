@@ -1,3 +1,6 @@
+import { fixedVillaCurtains } from './villaSideHangings.js';
+import { draperyStock, loadFlax } from './villaDraperyStock.js';
+import { loadFloorFinish } from './villaResilientFloor.js';
 import { loadCeladon } from './villaCeladon.js';
 import { roomFinishes } from './villaRoomLining.js';
 import { ceilingStock } from './villaOpalStock.js';
@@ -340,6 +343,8 @@ export class VillaScene {
   private readonly roomMirrors: ReturnType<typeof installVillaRoomMirrors>;
   private readonly roomSwatches: ReturnType<typeof interiorSwatches>;
   private readonly groundSwatches: ReturnType<typeof courtyardSwatches>;
+  private readonly floorFinish?: ReturnType<typeof loadFloorFinish>[];
+  private readonly flax?: ReturnType<typeof loadFlax>;
   private readonly celadon?: ReturnType<typeof loadCeladon>;
   private readonly bronze?: ReturnType<typeof loadBronze>;
   private readonly quarry?: ReturnType<typeof loadVillaQuarry>;
@@ -543,11 +548,19 @@ export class VillaScene {
     const skywalk=canopyStock(VILLA_GLASS_WALKWAY.deck);
     const glassWalkway=createVillaGlassWalkway(this.scene,skywalk,brush);this.colliders.push(...glassWalkway.colliders);
     if(!this.lowSpec && this.renderer.capabilities.maxTextureSize>=2048 && resolveAsset && typeof createImageBitmap==='function'){
+      this.floorFinish=(['wool','rubber'] as const).map(kind=>
+        loadFloorFinish(kind,rooms.floor[kind],resolveAsset,finishReady));
       this.celadon=loadCeladon(rooms.tile,resolveAsset,finishReady);
       this.bronze=loadBronze(bronze,resolveAsset,finishReady,brushedSurfaces);
     }
     buildGolfGrove(createVillaSouth(this.scene,southCanopy(foliage)),foliage);
     this.furnishings = furnishVilla(this.scene, this.homeModel.addPractical);
+    const weave=this.furnishings.linenWeave;
+    const drapery=draperyStock(weave, !this.lowSpec && this.renderer.capabilities.maxTextureSize>=2048 &&
+      !!resolveAsset && typeof createImageBitmap==='function',brush);
+    fixedVillaCurtains(this.scene,drapery);
+    this.linen=hangVillaCurtains(this.scene,weave,drapery);
+    if(drapery.linen.normalMap && resolveAsset)this.flax=loadFlax(drapery.linen,resolveAsset,finishReady);
     const library = createVillaLandingLibrary(this.scene);
     this.colliders.push(...library.colliders);
     // Resolve the actual paving and tyre contact on the first parked frame.
@@ -621,7 +634,6 @@ export class VillaScene {
     bindVillaHearthReflection(this.scene);
     this.staticView.sealEstateFinishes();
     this.collection=createVillaDecorScene(this.scene,this.surveyedSun.wireReceiver);
-    this.linen=hangVillaCurtains(this.scene,this.furnishings.linenWeave);
     this.handTea=buildCarriedTea(this.scene);
     // Room names belong to the optional floor plan/HUD, never pasted onto the house.
   }
@@ -1078,6 +1090,12 @@ export class VillaScene {
       this.cachedFrame.getContext('2d')!.drawImage(this.renderer.domElement, 0, 0);
       this.cachedAspect=this.camera.aspect; this.resizing=false;
       ctx.drawImage(this.cachedFrame, 0, 0, width, height);
+      // prepare() can paint the measured stage before the host's first fit.
+      // Record only the size of a successfully copied world. The fit still
+      // redraws UI / insets and an actual resize still queues a new camera.
+      if (!this.requestedWidth && !this.requestedHeight) {
+        this.requestedWidth = width; this.requestedHeight = height;
+      }
       this.lastDrawAt = performance.now(); this.cachedTime = time; this.softwareInputFrames = 6; this.inputLeadSpent = false;
     } else ctx.drawImage(this.renderer.domElement, 0, 0, width, height);
     return true;
@@ -1089,6 +1107,8 @@ export class VillaScene {
     this.contactLight?.dispose(); this.contactLight = null;
     this.readback?.dispose(); this.readback=null; this.homeCutKey=null;
     this.roomMirrors?.dispose();this.staticView?.dispose();this.surveyedSun?.dispose();
+    this.floorFinish?.forEach(handle=>handle.dispose());
+    this.flax?.dispose();
     this.celadon?.dispose();
     this.bronze?.dispose();
     this.quarry?.dispose();

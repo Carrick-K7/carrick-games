@@ -1,6 +1,6 @@
-import {collect} from './collection.js?v=2.22.16'
-import {installed,sightCode} from './attachments.js?v=2.22.16'
-import {rigs} from './rigs.js?v=2.22.16'
+import {collect} from './collection.js?v=2.22.20'
+import {installed,sightCode} from './attachments.js?v=2.22.20'
+import {rigs} from './rigs.js?v=2.22.20'
 import * as T from './vendor/three.core.js'
 // Shared sockets for the display model, reload clones and both field LODs.
 const axes={vmx:49,micro:42,holo:47,prism:48,reflex:30,variable:52,precision:49,enclosed:32,compact:45}
@@ -83,7 +83,7 @@ export function fitModel(gun,m,mask){
  d.mask=mask
  const rig=rigs[id],selection=installed(id,mask)
  for(const part of d.accessories||[])part.removeFromParent()
- d.accessories=[];d.legs=null;d.diode=null;d.grip=null;d.pane=null;d.upright=false
+ d.accessories=[];d.legs=null;d.diode=null;d.grip=null;d.pane=null;d.reflector=null;d.upright=false
  d.cy=d.iron;d.L=d.baseLength;d.bore=rig.bore*.001
  d.feedKey=selection.find(o=>o.bit===16)?.key??null
  const replaces=d.feedKey==='drum'||d.feedKey==='belt'
@@ -114,6 +114,7 @@ export function fitModel(gun,m,mask){
   if(bit===1){
    const [y,z]=rig.optic
    let lift=0,scale=1
+   if(optics[key])d.reflector=part
    if(key==='vmx'){
     d.pane=part
     scale=d.small?.76:id===5?1.14:1
@@ -185,7 +186,92 @@ const cut=[...shoulder,...shoulder.slice().reverse().map(([x,y])=>[-x,y])]
 const tilt=.085
 const points=cut.map(()=>new T.Vector3()),eye=new T.Vector3(),matrix=new T.Matrix4()
 const polished=cut.map(()=>new T.Vector3())
+// Clear sight windows live inside the existing hollow frames. The
+// near lip clips the reflection, including when viewed from the rear.
+// The two depths refer to the local rim, not to the camera or HUD.
+const optics={
+ micro:[21.3,21.3,1,-36,37,4,'#346b92','#bc6b41'],
+ holo:[26.5,21.5,.53,-31.5,0,7,'#426f84','#c4885e'],
+ reflex:[15.5,12.5,.53,-18,-7.5,3.4,'#4b6c91','#a44b37'],
+ enclosed:[16.2,13.2,.46,-20.6,20.6,3.3,'#38557a','#996055']
+}
+const aperture=Array.from({length:48},()=>new T.Vector3())
+const centre=new T.Vector3(),east=new T.Vector3(),north=new T.Vector3()
+const project=(p,x,y,z,w,h,camera)=>{
+ p.set(x*.001,y*.001,z*.001).applyMatrix4(matrix)
+ if(p.z>=-camera.near||p.z<=-camera.far)return false
+ p.applyMatrix4(camera.projectionMatrix)
+ p.x=(1+p.x)*w*.5;p.y=(1-p.y)*h*.5
+ return true
+}
+for(const spec of Object.values(optics)){
+ const [rx,ry,power]=spec,s=x=>Math.sign(x)*Math.abs(x)**power
+ spec.push(aperture.map((_,i)=>{
+  const a=i*Math.PI*2/aperture.length
+  return [rx*s(Math.cos(a)),ry*s(Math.sin(a))]
+ }))
+}
+function panePath(c,w,h,camera,mid,z,outline){
+ for(let i=0;i<aperture.length;i++){
+  const [x,y]=outline[i]
+  if(!project(aperture[i],x,mid+y,z,w,h,camera))return false
+ }
+ c.beginPath()
+ for(const p of aperture)c.lineTo(p.x,p.y)
+ c.closePath()
+ return true
+}
+function coatWindow(c,w,h,camera,pane,key,isolated){
+ const [rx,ry,,front,back,recess,cold,warm,outline]=optics[key],mid=axes[key]
+ matrix.copy(pane.matrixWorld).invert()
+ eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(matrix)
+ eye.y-=mid*.001;eye.z-=(front+back)*.0005;eye.normalize()
+ const cos=Math.abs(eye.z)
+ if(cos<.11)return
+ const rim=eye.z>0?back:front,z=rim+(eye.z>0?-recess:recess)
+ matrix.multiplyMatrices(camera.matrixWorldInverse,pane.matrixWorld)
+ if(!project(centre,0,mid,z,w,h,camera)||!project(east,rx,mid,z,w,h,camera)||
+    !project(north,0,mid+ry,z,w,h,camera))return
+ const a=east.x-centre.x,b=east.y-centre.y,d=north.x-centre.x,e=north.y-centre.y
+ const size=Math.abs(a*e-b*d)
+ if(!(size>3&&size<w*h))return
+ const oblique=1-cos,sheen=oblique*oblique
+ const fade=Math.min(1,(cos-.11)*5)
+ c.save()
+ if(isolated)c.globalCompositeOperation='destination-over'
+ if(!panePath(c,w,h,camera,mid,rim,outline)){c.restore();return}
+ c.clip()
+ if(!panePath(c,w,h,camera,mid,z,outline)){c.restore();return}
+ c.clip()
+ // Reflections move across the surface with the observer. Nothing
+ // crosses the central clear zone when the sight is shouldered.
+ c.transform(a,b,d,e,centre.x,centre.y)
+ const shift=.31*eye.x
+ const coat=c.createLinearGradient(shift,-1,0,1)
+ coat.addColorStop(0,warm+'eb')
+ coat.addColorStop(.18,warm+'59')
+ coat.addColorStop(.32,warm+'00')
+ coat.addColorStop(.66,cold+'00')
+ coat.addColorStop(.89,cold+'84')
+ coat.addColorStop(1,cold+'fe')
+ c.fillStyle=coat;c.globalAlpha=fade*(.19+.57*oblique+.17*sheen)
+ c.fillRect(-2,-2,4,4)
+ const edge=c.createRadialGradient(0,0,.42,0,0,1.07)
+ edge.addColorStop(0,cold+'00');edge.addColorStop(.58,cold+'14')
+ edge.addColorStop(.87,cold+'59');edge.addColorStop(1,'#101d2cce')
+ c.fillStyle=edge;c.globalAlpha=fade*(.32+.46*oblique)
+ c.fillRect(-2,-2,4,4)
+ const x=.57+.35*eye.x,y=.81-.35*eye.y
+ const glint=c.createRadialGradient(x,y,0,x,y,.49)
+ glint.addColorStop(0,'#ffefd8');glint.addColorStop(.24,'#c6ecff9c')
+ glint.addColorStop(.73,cold+'2b');glint.addColorStop(1,cold+'00')
+ c.fillStyle=glint;c.globalAlpha=fade*(.18+.48*oblique)
+ c.fillRect(-2,-2,4,4)
+ c.restore()
+}
 export function paintGlass(c,w,h,camera,gun,isolated=false){
+ const frame=gun?.userData.reflector
+ if(gun?.visible&&frame?.visible&&Object.hasOwn(optics,frame.name))return coatWindow(c,w,h,camera,frame,frame.name,isolated)
  const pane=gun?.userData.pane
  if(!pane||!gun.visible||!pane.visible)return
  matrix.copy(pane.matrixWorld).invert()

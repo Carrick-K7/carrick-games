@@ -1,12 +1,12 @@
-import {rigs} from './rigs.js?v=2.22.16'
-import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.22.16'
-import {fitModel,setLegs} from './mounts.js?v=2.22.16'
-import {support} from './attachments.js?v=2.22.16'
-import {inspectDuration} from './inspection.js?v=2.22.16'
-import {skin,poseSkin} from './blade-art.js?v=2.22.16'
-import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.22.16'
+import {rigs} from './rigs.js?v=2.22.20'
+import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.22.20'
+import {fitModel,setLegs} from './mounts.js?v=2.22.20'
+import {support} from './attachments.js?v=2.22.20'
+import {inspectDuration} from './inspection.js?v=2.22.20'
+import {skin,poseSkin} from './blade-art.js?v=2.22.20'
+import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.22.20'
 import * as T from './vendor/three.core.js';
-import {collect} from './collection.js?v=2.22.16';
+import {collect} from './collection.js?v=2.22.20';
 // Material Maker, packed by tools/finish/bake.mjs. A 32×32 roughness
 // channel lives beside this code so a cold load needs no extra requests.
 const oxideTile='ETJEZVZml7ureGZFM0REEjMzQ0RUVXWIiHdmVUVlVkRFVYaIiHiHd3eYiFdVVVVVeEVEVXaYuqqamXlWdYiZmXdmZVZ2mKqaqruaiJiZiHiJd1ZEVIeYmamqmpmpqqqqq3g2MkN1mJmZqaqqqruqyplnRkNUdoh4d3d3d4eId5eqilc0M1R3iKmqmniHiIipmJmJZ1VEVVV1mJqJiHh2iImIZ2ZWRFRVdpi6q7q7q5qIiIiZeDUyNENlh4iIiIiIeFZld2dFZIeIiKm7u8yribuaeGdGEzJkZneIiIiZmamZiWdmVjQyQ0Rld5iqqpqZiJmId2c1Q2V2mMrdzKuaiHeIiIiYaHaHiImZqpqZmXhmh5i6qpmZiZiZmaqrqnlmM1Rmh4mIiGd2Z3eHeHdXNEVldpeJiJmJmHh3d3d3d1Y0U3apqqqqmpmJiIiommhFiXd3d3eHmaqqmnhnh5iamIlnZnd3h5iaqYlnRVWXmpmaeGdVdajL3e68eUZUh6mqd3dmVnWoqru7mnhWZYeIeHZWRUREhqm6qolXRFRmdmZ3VkU0M2SYqqqJZ0VUZnZ3eHeHeHeXqru7mnhWVWaGiJipmolndoiZmXhWVERUdYhEZWZ2Z2aHmIlnRUM0M1RFVXaIqZp4h5iJd0ZDVGV2V0N1d5iJZ5a7q4lnRTNUVTQ='
@@ -32,20 +32,23 @@ function useFinishBand(mat,pixels){
  const middle=q(.5)
  const scale=[middle,1/Math.max(.01,middle-q(.1)),1/Math.max(.01,q(.9)-middle)]
  mat.userData.phase=scale
- mat.defaultAttributeValues={finishBand:[0,0,0]}
- mat.customProgramCacheKey=()=>'finish-band-1'
+ mat.defaultAttributeValues={finishBand:[0,0,0],wear:[0]}
+ mat.customProgramCacheKey=()=>'finish-band-2'
  mat.onBeforeCompile=shader=>{
   shader.uniforms.finishPhase={value:scale}
-  shader.vertexShader='attribute vec3 finishBand;\nvarying vec3 vFinishBand;\n'+
-   shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFinishBand = finishBand;')
-  shader.fragmentShader='uniform vec3 finishPhase;\nvarying vec3 vFinishBand;\n'+
+  shader.vertexShader='attribute vec3 finishBand;\nattribute float wear;\nvarying vec4 vFinishBand;\n'+
+   shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFinishBand = vec4(finishBand,wear);')
+  shader.fragmentShader='uniform vec3 finishPhase;\nvarying vec4 vFinishBand;\n'+
    shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
     if (vFinishBand.y > 0.0) {
      float d = roughnessFactor - finishPhase.x;
      float phase = clamp(d * (d < 0.0 ? finishPhase.y : finishPhase.z), -1.4, 1.4);
      float delta = d < 0.0 ? vFinishBand.y - vFinishBand.x : vFinishBand.z - vFinishBand.y;
      roughnessFactor = clamp(vFinishBand.y + phase * delta, 0.1, 1.0);
-    }`)
+    }
+    // Local loss of finish on raised edges. Keep the calibrated base
+    // response between these small scuffs and on the entire field mesh.
+    roughnessFactor -= max(0.0,roughnessFactor-.20)*vFinishBand.w*.41;`)
  }
 }
 // A role defines the broad response. Preserve the high frequencies of
@@ -116,7 +119,7 @@ function finished(source,role){
  mat.userData.polish=role==='oxide'?.35:source.roughness
  // The calibration anchors to the unmagnified 32-pixel profile. A
  // resampled profile has narrower tails and would exaggerate highlights.
- if(['oxide','blue','grain','mould'].includes(role))useFinishBand(mat,base)
+ if(['oxide','blue','grain','mould'].includes(role)||role==='satin'&&source.name==='blued')useFinishBand(mat,base)
  if(role==='oxide')mat.userData.satin=true
  return set[role]=mat
 }
@@ -530,33 +533,69 @@ function cameraPose(gun,obj,blend){
   obj.quaternion.slerp(rot.identity(),1-blend)
  }
 }
+// Bind both hands in the prop's local space. The two glove patterns
+// use different pivots, but close on the same spot on the moving ring.
+const liftedRing=castPose(cast.pin)
+const wrapYaw=[.412,.528,.581,.552],wrapRoll=[.025,.011,0,-.016]
+const castRotation=new T.Quaternion(),pullRotation=new T.Quaternion(),pullOrigin=new T.Vector3()
+function graspRing(d,amount){
+ const thumb=d.thumb,index=d.digits[0]
+ fingers(d,0)
+ if(d.small){
+  pivot(thumb,-.057,-.102,.020,-.280*amount,-1.301*amount,-.246*amount)
+  pivot(index,-.059,-.078,-.038,.045*amount,-.375*amount,.052*amount)
+  for(let j=1;j<4;j++)pivot(d.digits[j],-.059,-.078-j*.021,-.038,0,-(.636+j*.105)*amount,-.017*j*amount)
+ }else{
+  pivot(thumb,-.080,-.065,.043,.028*amount,-.371*amount,-.178*amount)
+  pivot(index,-.060,-.065,-.045,.104*amount,.231*amount,-.058*amount)
+ }
+}
 function enactCast(gun,r,t){
  const d=gun.userData,k=ramp(t,.004,.217)*(1-ramp(t,.666,cast.duration)),grip=d.right
  gun.position.x-=k*.28;gun.position.y-=k*.56;gun.position.z+=k*.045
  gun.rotation.x-=.54*k;gun.rotation.y-=k*.12;gun.rotation.z+=k*.49
- const [x,y,z,pitch,yaw,roll]=castPose(t)
- const weight=ramp(t,.012,.159)*(1-ramp(t,.789,cast.duration))
- const fly=ramp(t,.437,.573),open=ramp(t,.455,.563)*(1-ramp(t,.728,.961))
- grip.rotation.set(pitch*.7,yaw+.08,roll+.32*fly,'YXZ')
- grip.position.set(x+.004,y+.069-fly*.036,z+.016)
- cameraPose(gun,grip,weight)
- for(const [j,o] of d.gripDigits.entries())
-  pivot(o,.047,-.064-j*.023,-.021,0,-open*(1.23-.08*j),-.065*j*open)
- // The support hand pinches the ring and peels off to the left.
- const pull=ramp(t,.235,cast.pin),withdraw=ramp(t+(r.cook||0),cast.pin,.47)
- const reach=ramp(t,.1,.218)*(1-withdraw)
- d.left.position.set(.021-.198*pull,.025+(d.small?.06:0)+.035*pull,-.337)
- d.left.rotation.set(.14,-.15,.18+.44*pull,'YXZ')
- cameraPose(gun,d.left,reach)
- fingers(d,reach*.37)
- const ball=d.ball
+ const pose=castPose(t),[x,y,z,pitch,yaw,roll]=pose
+ const weight=ramp(t,.012,.114)*(1-ramp(t,.789,cast.duration))
+ const fly=ramp(t,.496,.614),open=ramp(t,.478,.568)*(1-ramp(t,.728,.961))
+ const ball=d.ball,ring=ball.userData.parts.ring
  ball.visible=t>.114&&t<cast.release-1e-7
+ ball.position.set(x,y,z);ball.rotation.set(pitch,yaw,roll,'YXZ')
+ castRotation.copy(ball.quaternion)
+ grip.rotation.set(pitch*(1-.3*fly),yaw+.08*fly,roll+.32*fly,'YXZ')
+ grip.position.set(.0246,.086-.045*fly,.0007+.013*fly).applyQuaternion(castRotation).add(ball.position)
+ cameraPose(gun,grip,weight)
+ const close=weight*(1-open)
+ for(const [j,o] of d.gripDigits.entries())
+  pivot(o,.047,-.064-j*.023,-.021,0,-wrapYaw[j]*close-open*(1.23-.08*j),wrapRoll[j]*close-.065*j*open)
+ pivot(d.press,.041,-.089,.034,.048*close,(d.small?.760:.650)*close+1.05*open,-.021*close)
+ // Once the ring comes clear, the support hand travels independently.
+ // Time spent holding the pose only advances this withdrawal.
+ const pull=ramp(t,.235,cast.pin),withdraw=ramp(t+(r.cook||0),cast.pin,.442)
+ const reach=ramp(t,.071,.203)*(1-ramp(t,.442,.598)),approach=1-ramp(t,.161,.229)
+ const [ax,ay,az,rx,ry,rz]=t<=cast.pin?pose:liftedRing
+ const left=d.left
+ left.rotation.set(rx,ry,rz,'YXZ')
+ pullRotation.copy(left.quaternion)
+ pullOrigin.set(-.21*pull,.058*pull,-.046*pull).applyQuaternion(pullRotation)
+ pullOrigin.x+=ax-.118*withdraw;pullOrigin.y+=ay-.45*withdraw;pullOrigin.z+=az-.011*withdraw
+ if(d.small){
+  left.position.set(-.08494,.12749,.01306)
+  left.rotation.set(-.077,.765,.018,'YXZ')
+ }else{
+  left.position.set(-.06855,.03894,.07368)
+  left.rotation.set(.478,.135,-.065,'YXZ')
+ }
+ left.position.applyQuaternion(pullRotation).add(pullOrigin)
+ left.position.x-=.060*approach;left.position.y+=.023*approach
+ left.quaternion.premultiply(pullRotation)
+ cameraPose(gun,left,reach)
+ graspRing(d,reach*(1-.14*approach))
  if(ball.visible){
-  ball.position.set(x,y,z);ball.rotation.set(pitch,yaw,roll,'YXZ')
+  ring.visible=withdraw<1
+  rev.copy(castRotation).invert()
+  ring.position.copy(pullOrigin).sub(ball.position).applyQuaternion(rev)
+  ring.quaternion.copy(rev).multiply(pullRotation)
   cameraPose(gun,ball,1)
-  const ring=ball.userData.parts.ring
-  ring.visible=t<=cast.pin+1e-7&&withdraw<.16
-  ring.position.set(-.21*pull,.058*pull-.52*withdraw,-.046*pull)
  }
  return k
 }
@@ -641,7 +680,10 @@ function inspectionPose(gun,r,aspect){
 }
 export function poseHands(gun,r,carrier,aspect=1.7,dead=0,impulse=0){
  const ix=r.visualKit,t=r.time,d=gun.userData,small=aspect<1?.68:1
- if(!r.throwTime)for(const o of d.gripDigits){o.position.set(0,0,0);o.rotation.set(0,0,0)}
+ if(!r.throwTime){
+  for(const o of d.gripDigits){o.position.set(0,0,0);o.rotation.set(0,0,0)}
+  for(const o of [d.press,d.thumb]){o.position.set(0,0,0);o.rotation.set(0,0,0)}
+ }
  if(d.melee){
   d.right.position.set(0,0,0);d.right.rotation.set(0,0,0)
   poseSkin(gun,r,carrier,aspect,dead)
