@@ -17,6 +17,7 @@ function digest(bytes){
 }
 export function matchViews(a,b){
  for(const key of ['device','browser','soft','compact','large'])assert.equal(a[key],b[key],key)
+ assert.equal(a.quality??2,b.quality??2,'Quality preset differs')
  assert.equal(!!a.lens,!!b.lens,'Glass and sight layers differ')
  for(const report of [a,b]){
   assert(report.frames.length>0)

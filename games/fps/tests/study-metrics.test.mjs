@@ -17,6 +17,7 @@ for(const key of ['name','size','pose','settle','action','gun','optic','camera',
  mismatch.frames[0][key]=null
  assert.throws(()=>matchViews(original,mismatch))
 }
+assert.throws(()=>matchViews(original,{...revision,quality:0}))
 const x=Uint8Array.of(255,30,127,255,18,23,26,255,10,2,0,255,0,0,0,255),y=x.slice()
 y[0]=245;y[5]=24;y[14]=254
 const stats=comparePixels(x,y,2,2)
