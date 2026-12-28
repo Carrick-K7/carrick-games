@@ -24,7 +24,8 @@ export async function checkHighDensity(page: Page, testInfo: TestInfo) {
   expect(m.canvas).toEqual({ x: 0, y: 0, ...highDensitySize });
   expect(m.info.cameraAspect).toBeCloseTo(16 / 9, 3);
   expect(m.pixels).toBeLessThanOrEqual(8_294_400);
-  expect(m.info.renderWidth * m.info.renderHeight).toBeLessThanOrEqual(4_200_000);
+  expect(typeof m.info.softwareRenderer).toBe('boolean');
+  expect([m.info.renderWidth, m.info.renderHeight]).toEqual(m.info.softwareRenderer ? [640, 360] : [3840, 2160]);
   expect(m.overflow).toBe(false);
 }
 

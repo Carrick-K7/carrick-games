@@ -17,11 +17,47 @@ describe('indoor material construction, not a replacement render',()=>{
     try {
       expect(gs.map(g=>g.trade)).toEqual(['parquet']);
       const spine=-20*.805,x=spine,z=2.15,tex=(u:number,v:number)=>hit(o,[u,.12,v],[0,-1,0],.16)?.uv;
-      expect(tex(x,z)).toBeUndefined();expect(hit(o,[x+.023,.12,z],[0,-1,0],.16)!.point.y).toBe(0);
+      expect(tex(x,z)).toBeUndefined();
+      const centre = hit(o,[x+.023,.12,z],[0,-1,0],.16)!;
+      expect(centre.point.y).toBeCloseTo(0,14); // intersection arithmetic, even on a perfectly flat triangle
+      const pos = gs[0].geometry.getAttribute('position');
+      const {a:ia,b:ib,c:ic} = centre.face!;
+      expect([ia,ib,ic].map(i=>pos.getY(i))).toEqual([0,0,0]);
+      for (const side of [-1,1]) {
+        const shoulder = hit(o,[x+side*.00131,.12,z],[0,-1,0],.16)!;
+        expect(shoulder.point.y).toBeCloseTo(-.0002952,5);
+        expect(shoulder.face!.normal.y).toBeGreaterThan(.8);
+        expect(shoulder.face!.normal.x*side).toBeLessThan(-.5);
+      }
       const du0=tex(x-.035,z+.002)!.x-tex(x-.035,z)!.x, du1=tex(x+.035,z+.002)!.x-tex(x+.035,z)!.x;
       expect(du0*du1).toBeLessThan(0);expect(Math.abs(du1)).toBeCloseTo(.002*Math.SQRT1_2/1.80,6);
       const a=gs[0]!.geometry.getAttribute('color');expect(new Set(Array.from({length:a.count},(_,i)=>a.getX(i))).size).toBeGreaterThan(20);
     } finally{gs.forEach(({geometry})=>geometry.dispose());m.dispose();}
+  });
+  it('keeps cropped boards continuous while rounding only the real arrises',()=>{
+    for (const [cx,z,trade] of [[-16.1,2.15,'parquet'],[-9.5,-6.37,'terrazzo'],[.9,5.17,'plank']] as const) {
+      const material = new THREE.MeshBasicMaterial();
+      const sample=(x:number,w:number)=>{
+        const parts = cutInteriorFloor({x,z,w,d:1},0);
+        expect(parts.map(p=>p.trade)).toEqual([trade]);
+        return new THREE.Mesh(parts[0].geometry,material);
+      };
+      const whole=sample(cx,1.2), left=sample(cx-.3,.6), right=sample(cx+.3,.6);
+      try {
+        for (const sign of [-1,1]) for (let j=-45;j<=45;j++) {
+          const o=[cx+sign*.00016,.12,z+.01*j];
+          const a=hit(whole,o,[0,-1,0],.16), b=hit(sign<0?left:right,o,[0,-1,0],.16);
+          expect(!!a).toBe(!!b);
+          if (a && b) {
+            expect(Math.abs(a.point.y-b.point.y)).toBeLessThan(.000004);
+            expect(a.uv!.distanceTo(b.uv!)).toBeLessThan(.00003);
+          }
+        }
+      } finally {
+        for (const m of [whole,left,right]) m.geometry.dispose();
+        material.dispose();
+      }
+    }
   });
   it('cuts the dry/wet transition into one support, with no second wooden face under a tile or across the east stair opening',()=>{
     const b={x:-10.6,z:-4.6,w:2,d:2},gs=cutInteriorFloor(b,0),mat=new THREE.MeshStandardMaterial(),o=new THREE.Group();
