@@ -47,6 +47,26 @@ export function studyViews(){
  return views
 }
 
+
+// Reproduce the three styles without advancing a real career or changing
+// the trick clock. Include independent draw catches in both lighting zones.
+export function bladeViews(){
+ const views=[]
+ for(const gun of [10,11]){
+  const outside=[11,198,-7,180,-.08],inside=[9,-2,9,-17,-.1]
+  for(let variant=0;variant<3;variant++){
+   for(const t of [.104,.24,.335,.47,.588,.75,.931]){
+    views.push({name:'spin-'+gun+'-'+variant+'-'+t,gun,variant,t,action:'turn',pose:outside})
+   }
+  }
+  for(const t of [.208,.315,.403,.533,.66,.765]){
+   views.push({name:'catch-'+gun+'-'+t,gun,t,action:'draw',pose:outside})
+   views.push({name:'shade-'+gun+'-'+t,gun,t,action:'draw',pose:inside})
+  }
+ }
+ return views
+}
+
 // Matched contact sheet of all 30 non-optical add-on meshes. The same
 // centres, angles and scales are used at both levels, with no auto-fit.
 export function trimViews(){
