@@ -17,6 +17,18 @@ const offline = !revision && (await stat(base)).isFile()
 const url = revision ? 'https://games.carrick7.com/utopia/' : offline ? pathToFileURL(base).href : 'https://localhost/utopia/'
 const lights = { morning: [572, 0], noon: [750, 0], dusk: [1066, 0], rain: [1215, 3] }
 const samples = suite === 'city' ? [...cityViews] : []
+if (suite === 'service') {
+  const scenes = [
+    ['pantry', 'fetch', .47], ['board', 'prep', .79], ['board', 'cut', .62],
+    ['board', 'plate', .51], ['detail', 'brew', .94], ['counter', 'serve', .28],
+    ['tray', 'serve', .51], ['tray', 'serve', .95], ['till', 'serve', .88],
+    ['chairs', 'serve', .98], ['section', 'serve', .96], ['door', 'serve', .93],
+  ]
+  for (const [name, [time, weather]] of [['morning', lights.morning], ['rain', lights.rain]]) {
+    for (const [view, order, phase] of scenes)
+      samples.push({ id: [name, view, order, Math.round(phase * 100)].join('-'), view, order, phase, time, weather })
+  }
+}
 if (suite === 'casting') {
   for (const [name, eye, aim, fov] of [
     ['blade', [1.3, 1.96, 3.61], [2.98, 2.09, 3.31], 32],
