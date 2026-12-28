@@ -1,6 +1,6 @@
 import * as T from './vendor/three.core.js'
-import {PI,lighter,texture} from './geo.js?v=2.22.17'
-import {halls} from './layout.js?v=2.22.17'
+import {PI,lighter,texture} from './geo.js?v=2.22.18'
+import {halls} from './layout.js?v=2.22.18'
 
 // One shared sheet for the four halls. Every face stays in its registered
 // cover envelope, including handles, gauges and the top of the usable deck.

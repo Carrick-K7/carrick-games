@@ -70,6 +70,7 @@ const leafPaths = [[...shadeTree, 'shelter/fixed-leaf-bearing-shoots'], ...['wes
 // furnishings, the garden frame, or the house does NOT get permission to cast by inheritance.
 const pineGroups=['brook-pines','east-pines'];
 export const requiredCasters = [
+  ['linen/overcurtains'], // Fixed dressings only. Draw curtains must stay out of the survey.
   ['villa-landing-library','landing-library/joinery'], ['villa-landing-library','landing-library/editions'],
   ['villa-brook-walk','brook-walk/broken-herbaceous-margin'],
   ...fixedPetSurfaces.filter(s=>!s.glass).map(s=>s.path), // isolated fixed batches; not the shared pet coat/rotor hardware material

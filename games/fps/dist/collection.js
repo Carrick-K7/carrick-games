@@ -1,12 +1,12 @@
-import {fallState} from './fallen.js?v=2.22.17'
-import {deckAt} from './layout.js?v=2.22.17'
-import {bind,characterPose,hanging} from './motion.js?v=2.22.17'
-import {mannequin} from './skin.js?v=2.22.17'
+import {fallState} from './fallen.js?v=2.22.18'
+import {deckAt} from './layout.js?v=2.22.18'
+import {bind,characterPose,hanging} from './motion.js?v=2.22.18'
+import {mannequin} from './skin.js?v=2.22.18'
 export {characterPose}
 import * as T from './vendor/three.core.js';
-import {texImage,texture} from './geo.js?v=2.22.17';
-import {carryFor} from './carry.js?v=2.22.17'
-import {kits,clamp,trace} from './world.js?v=2.22.17';
+import {texImage,texture} from './geo.js?v=2.22.18';
+import {carryFor} from './carry.js?v=2.22.18'
+import {kits,clamp,trace} from './world.js?v=2.22.18';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Undo tools/packing.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.
@@ -213,12 +213,21 @@ export function unpack(raw){
   // Ease out the grain along the stock. Even on a three-way bevel the
   // projection stays within sqrt(3) * 8/7 of the transverse density.
   const along=material==='walnut'?scale*7/8:scale
+  // Studio guns with generated planar charts use a spare byte for
+  // sixteen wear levels. Old archives have zero in this slot.
+  const brushed=density==='axial'&&/^gear\d+_2$/.test(name)
+  let wear
   for(let i=0;i<total;i++){
    const at=base+16*(axial?codes[i]>>>2:i)
    for(let j=0;j<3;j++){
     pos[i*3+j]=view.getInt16(at+j*2,true)/8192
     norm[i*3+j]=view.getInt8(at+6+j)/127
     color[i*3+j]=linearColor[view.getUint8(at+9+j)]
+   }
+   if(brushed){
+    const exposed=view.getUint8(at+12)
+    if(exposed>15)throw Error('Invalid studio wear channel')
+    if(exposed)(wear??=new Uint8Array(total))[i]=17*exposed
    }
    if(axial){
     const axis=codes[i]&3
@@ -235,6 +244,7 @@ export function unpack(raw){
   if(overlay)g.setAttribute('uv1',new T.BufferAttribute(detail,2))
   g.setIndex(new T.BufferAttribute(index,1))
   g.userData.chunks=chunks;g.userData.forge=true
+  if(wear)g.setAttribute('wear',new T.BufferAttribute(wear,1,true))
   if(runs!=null)finishBands(g,total,runs)
   if(density!==undefined&&!axial)boxUV(pos,index,density,uv)
   if(name.startsWith('kestrel')){

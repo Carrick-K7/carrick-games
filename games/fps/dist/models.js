@@ -1,12 +1,12 @@
-import {rigs} from './rigs.js?v=2.22.17'
-import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.22.17'
-import {fitModel,setLegs} from './mounts.js?v=2.22.17'
-import {support} from './attachments.js?v=2.22.17'
-import {inspectDuration} from './inspection.js?v=2.22.17'
-import {skin,poseSkin} from './blade-art.js?v=2.22.17'
-import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.22.17'
+import {rigs} from './rigs.js?v=2.22.18'
+import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.22.18'
+import {fitModel,setLegs} from './mounts.js?v=2.22.18'
+import {support} from './attachments.js?v=2.22.18'
+import {inspectDuration} from './inspection.js?v=2.22.18'
+import {skin,poseSkin} from './blade-art.js?v=2.22.18'
+import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.22.18'
 import * as T from './vendor/three.core.js';
-import {collect} from './collection.js?v=2.22.17';
+import {collect} from './collection.js?v=2.22.18';
 // Material Maker, packed by tools/finish/bake.mjs. A 32×32 roughness
 // channel lives beside this code so a cold load needs no extra requests.
 const oxideTile='ETJEZVZml7ureGZFM0REEjMzQ0RUVXWIiHdmVUVlVkRFVYaIiHiHd3eYiFdVVVVVeEVEVXaYuqqamXlWdYiZmXdmZVZ2mKqaqruaiJiZiHiJd1ZEVIeYmamqmpmpqqqqq3g2MkN1mJmZqaqqqruqyplnRkNUdoh4d3d3d4eId5eqilc0M1R3iKmqmniHiIipmJmJZ1VEVVV1mJqJiHh2iImIZ2ZWRFRVdpi6q7q7q5qIiIiZeDUyNENlh4iIiIiIeFZld2dFZIeIiKm7u8yribuaeGdGEzJkZneIiIiZmamZiWdmVjQyQ0Rld5iqqpqZiJmId2c1Q2V2mMrdzKuaiHeIiIiYaHaHiImZqpqZmXhmh5i6qpmZiZiZmaqrqnlmM1Rmh4mIiGd2Z3eHeHdXNEVldpeJiJmJmHh3d3d3d1Y0U3apqqqqmpmJiIiommhFiXd3d3eHmaqqmnhnh5iamIlnZnd3h5iaqYlnRVWXmpmaeGdVdajL3e68eUZUh6mqd3dmVnWoqru7mnhWZYeIeHZWRUREhqm6qolXRFRmdmZ3VkU0M2SYqqqJZ0VUZnZ3eHeHeHeXqru7mnhWVWaGiJipmolndoiZmXhWVERUdYhEZWZ2Z2aHmIlnRUM0M1RFVXaIqZp4h5iJd0ZDVGV2V0N1d5iJZ5a7q4lnRTNUVTQ='
@@ -32,20 +32,23 @@ function useFinishBand(mat,pixels){
  const middle=q(.5)
  const scale=[middle,1/Math.max(.01,middle-q(.1)),1/Math.max(.01,q(.9)-middle)]
  mat.userData.phase=scale
- mat.defaultAttributeValues={finishBand:[0,0,0]}
- mat.customProgramCacheKey=()=>'finish-band-1'
+ mat.defaultAttributeValues={finishBand:[0,0,0],wear:[0]}
+ mat.customProgramCacheKey=()=>'finish-band-2'
  mat.onBeforeCompile=shader=>{
   shader.uniforms.finishPhase={value:scale}
-  shader.vertexShader='attribute vec3 finishBand;\nvarying vec3 vFinishBand;\n'+
-   shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFinishBand = finishBand;')
-  shader.fragmentShader='uniform vec3 finishPhase;\nvarying vec3 vFinishBand;\n'+
+  shader.vertexShader='attribute vec3 finishBand;\nattribute float wear;\nvarying vec4 vFinishBand;\n'+
+   shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFinishBand = vec4(finishBand,wear);')
+  shader.fragmentShader='uniform vec3 finishPhase;\nvarying vec4 vFinishBand;\n'+
    shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
     if (vFinishBand.y > 0.0) {
      float d = roughnessFactor - finishPhase.x;
      float phase = clamp(d * (d < 0.0 ? finishPhase.y : finishPhase.z), -1.4, 1.4);
      float delta = d < 0.0 ? vFinishBand.y - vFinishBand.x : vFinishBand.z - vFinishBand.y;
      roughnessFactor = clamp(vFinishBand.y + phase * delta, 0.1, 1.0);
-    }`)
+    }
+    // Local loss of finish on raised edges. Keep the calibrated base
+    // response between these small scuffs and on the entire field mesh.
+    roughnessFactor -= max(0.0,roughnessFactor-.20)*vFinishBand.w*.41;`)
  }
 }
 // A role defines the broad response. Preserve the high frequencies of
@@ -116,7 +119,7 @@ function finished(source,role){
  mat.userData.polish=role==='oxide'?.35:source.roughness
  // The calibration anchors to the unmagnified 32-pixel profile. A
  // resampled profile has narrower tails and would exaggerate highlights.
- if(['oxide','blue','grain','mould'].includes(role))useFinishBand(mat,base)
+ if(['oxide','blue','grain','mould'].includes(role)||role==='satin'&&source.name==='blued')useFinishBand(mat,base)
  if(role==='oxide')mat.userData.satin=true
  return set[role]=mat
 }

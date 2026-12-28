@@ -1,3 +1,4 @@
+import { apronLength, apronTop, sideHangings } from '../src/villaSideHangings.js';
 /** Offline, CPU-only transport study. Regenerate from the repository root with
  *   node games/villa/assets-sources/bake-room-field.mjs --write-room-field
  * No scene, renderer, browser, runtime asset loading or random seed/time dependence. */
@@ -72,8 +73,8 @@ export function opticalShell() {
   // gathered linen only flanks the master/guest panes, not their clear centres.
   box(22.60, 1.56, -17.96, 9.10, 2.99, .06, .10);
   box(22.60, 1.948, -17.708, 5.57, 2.264, .082, .78);
-  for (const x of [-11.05, -8.97, -5.72, -2.8]) box(x, 5.13, 8.72, .32, 2.77, .052, .68);
-  for (const x of [-21.9, -14.5]) box(x, 5.13, -17.96, .43, 2.77, .052, .68);
+  for(const {x,z,width} of sideHangings)
+    box(x,apronTop-apronLength/2,z,.82*width,apronLength,.091,.68);
   // Full-height fitted wardrobe backs, tops and gables; not solid boxes over
   // their aisles. These actually receive daylight entering the west window.
   for (const [x, z, width, inward] of [[-21.55, -8.52, 4.10, 1], [-18.8, -.50, 8.50, -1]]) {

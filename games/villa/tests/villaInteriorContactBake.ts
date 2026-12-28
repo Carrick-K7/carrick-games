@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { readFile,writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { fixedVillaCurtains } from '../src/villaSideHangings.js';
+import { draperyStock } from '../src/villaDraperyStock.js';
 import { furnishVilla } from '../src/villaFurnishings.js';
 import { createVillaLandingLibrary } from '../src/villaLandingLibrary.js';
 import { createVillaGaming } from '../src/villaGaming.js';
@@ -17,6 +19,8 @@ const fixedOwners:ReadonlySet<string>=new Set([rootName,'Kitchen/fridge-freezer'
 const indoorPetFittings=new Map(fixedPetSurfaces.filter(s=>s.indoor).map(s=>[s.path[0],s]));
 export function isFixedRoomPart(m:THREE.Mesh){
   if(m instanceof THREE.InstancedMesh || Array.isArray(m.material) || m.material.transparent || m.material.alphaTest || !m.castShadow || m.geometry.userData.villaRigidBatch!==true || !m.parent) return false;
+  if(m.parent instanceof THREE.Scene && m.name==='linen/overcurtains')
+    return m.material.name==='curtains/dressed-flax' && !m.morphTargetInfluences;
   if(m.parent.name==='villa-landing-library')return m.parent.parent instanceof THREE.Scene &&
     (m.name==='landing-library/joinery'||m.name==='landing-library/editions') && !m.morphTargetInfluences;
   const rest=indoorPetFittings.get(m.parent.name);
@@ -29,6 +33,9 @@ export function analyticScene(){
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}});
   try{
     const scene=new THREE.Scene();furnishVilla(scene);createVillaGaming(scene);
+    // Only the six stationary flanks used to belong to the shared furniture mesh.
+    const {panels}=fixedVillaCurtains(scene,draperyStock());
+    if(!isFixedRoomPart(panels))throw Error('Missing stationary linen');
     // Build the actual fixed furniture, not its roofed collision boxes and not
     // six moving actors pretending to be permanent floor occluders.
     const library=createVillaLandingLibrary(scene);

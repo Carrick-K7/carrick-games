@@ -49,7 +49,7 @@ export function villaFinishAtlas(ready: () => void, resolve?: (path: string) => 
  * stock and turned ends keep their own finish. The mip chain averages slopes
  * and roughness at exactly the same phase as the colour. */
 export function bindVillaRelief(material: THREE.MeshStandardMaterial) {
-  const key = material.normalMap?.userData.villaRelief as RoomSwatch | 'quarry' | 'bronze' | 'glaze' | 'wool' | 'rubber' | undefined;
+  const key = material.normalMap?.userData.villaRelief as RoomSwatch | 'quarry' | 'bronze' | 'glaze' | 'flax' | 'wool' | 'rubber' | undefined;
   if (!key) return;
   const stock = material.userData.villaMillStock;
   const ceiling = material.name === 'inside/chalk-soffit';
@@ -61,7 +61,7 @@ export function bindVillaRelief(material: THREE.MeshStandardMaterial) {
   const bias = ceiling ? .086 : stone ? (material.name === 'inside/honed-mineral-floor' ? .11 : -.048)
     : timber ? stock === 'walnut' ? -.052 : material.name === 'inside/quartered-oak' ? .022 : .055
     : key === 'bronze' ? -(material.userData.villaPolish ?? 0) : 0;
-  const centroid = key==='rubber' || key==='wool' || key==='glaze' || key==='quarry' || key==='bronze'
+  const centroid = key==='flax' || key==='rubber' || key==='wool' || key==='glaze' || key==='quarry' || key==='bronze'
     || material.name === 'inside/waxed-ash' || material.name === 'inside/limed-oak-wall'
     || material.name === 'inside/quartered-oak' || material.name === 'inside/honed-mineral-floor';
   const before = material.onBeforeCompile.bind(material), program = material.customProgramCacheKey();
