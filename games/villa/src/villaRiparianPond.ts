@@ -81,7 +81,7 @@ export function addRiparianPond(root: THREE.Object3D) {
     const outside = ((x - pond.x) / pond.radiusX) ** 2 + ((z - pond.z) / pond.radiusZ) ** 2 > 1.001;
     const lawn = villaTerrainGroundHeight(x, z) - .022; return y === undefined ? lawn : outside ? Math.max(y, lawn) : y;
   };
-  return { height, update: finish.update };
+  return { height, surface, update: finish.update };
 }
 
 /** The pads, the petals and the stalks share the two field-plant batches.

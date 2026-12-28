@@ -1,3 +1,5 @@
+import { loadWarpShadow } from './villaWarpShadow.js';
+import { VillaHorizonPrograms } from './villaHorizonPrograms.js';
 import { fixedVillaCurtains } from './villaSideHangings.js';
 import { draperyStock, loadFlax } from './villaDraperyStock.js';
 import { loadFloorFinish } from './villaResilientFloor.js';
@@ -339,6 +341,8 @@ export class VillaScene {
   // Non-null from an explicit Home cut until its first matching destination pixels are installed.
   private homeCutKey: string | null = null;
   private readonly poolFlow=poolCirculation();
+  private readonly horizon = new VillaHorizonPrograms();
+  private readonly pondSurface: THREE.Mesh;
   private readonly updatePond: ReturnType<typeof createVillaEstateModel>['updatePond'];
   private readonly roomMirrors: ReturnType<typeof installVillaRoomMirrors>;
   private readonly roomSwatches: ReturnType<typeof interiorSwatches>;
@@ -348,6 +352,7 @@ export class VillaScene {
   private readonly celadon?: ReturnType<typeof loadCeladon>;
   private readonly bronze?: ReturnType<typeof loadBronze>;
   private readonly quarry?: ReturnType<typeof loadVillaQuarry>;
+  private readonly warpShadow?: ReturnType<typeof loadWarpShadow>;
   private readonly loom?: ReturnType<typeof loadVillaLoom>;
   private readonly radiance?: VillaRoomRadiance;
   private readonly surveyedSun: ReturnType<typeof addSurveyedSun>;
@@ -402,6 +407,7 @@ export class VillaScene {
   };
   private readonly onContextRestored = () => {
     this.contextLost = false; this.renderer.shadowMap.needsUpdate = true;
+    this.horizon?.invalidate();
     const gl = this.renderer.getContext();
     this.contactLight = !this.lowSpec && 'fenceSync' in gl && supportsVillaContactLight(gl) ? new VillaContactLight() : null;
     this.readback = 'fenceSync' in gl ? new VillaFrameReadback(gl) : null;
@@ -580,6 +586,7 @@ export class VillaScene {
     this.snooker = createVillaSnookerModel(this.scene);
     const garden = createVillaGarden(this.scene), estate = createVillaEstateModel(this.scene,foliage);
     this.gardenUpdate=garden.update;
+    this.pondSurface=estate.pondSurface;
     this.updatePond=estate.updatePond;
     this.stream = createVillaStreamModel(this.scene);
     addVillaBrookReaches(this.scene, this.stream.water);
@@ -622,6 +629,8 @@ export class VillaScene {
     bindManagedLawnPhoto(grass); // Estate + fence shoulder only, not the distant plane's cloned material.
     bindRoomSurfaces(this.scene,this.roomSwatches.maps,this.roomSwatches.normalMaps);
     installVillaOrchardLight(this.scene);
+    if (resolveAsset && typeof createImageBitmap === 'function')
+      this.warpShadow = loadWarpShadow(this.furnishings.warpShade, resolveAsset, indoorReady);
     const roomHDR = this.contactLight && this.renderer.capabilities.maxTextureSize >= 4096;
     if (roomHDR && resolveAsset && typeof createImageBitmap === 'function') {
       this.loom = loadVillaLoom(this.furnishings.sewn,resolveAsset,indoorReady);
@@ -632,6 +641,7 @@ export class VillaScene {
     this.roomMirrors=installVillaRoomMirrors(this.scene,indoorReady, resolveAsset);
     this.weather=createVillaWeather(this.scene,this.lowSpec);
     bindVillaHearthReflection(this.scene);
+    if (!this.lowSpec) this.horizon.gallery(this.furnishings.vanity, rooms.floor.wool);
     this.staticView.sealEstateFinishes();
     this.collection=createVillaDecorScene(this.scene,this.surveyedSun.wireReceiver);
     this.handTea=buildCarriedTea(this.scene);
@@ -642,12 +652,21 @@ export class VillaScene {
     const { x, y, z } = camera.position;
     camera.translateZ(-VILLA_VIEW_AXIS_OFFSET); // local -Z is the view axis; no extra state to construct
     try {
-      const render = () => {
+      const submit = () => {
         if (this.staticView) this.staticView.draw(this.renderer,this.scene,camera,slot);
         else this.renderer.render(this.scene,camera); // Renderer-only fixtures do not construct a world.
       };
+      const render = () => {
+        const rig = this.grandJet?.bounds;
+        if (slot === 0 && !this.lowSpec && this.pondSurface)
+          this.horizon.prepare(this.renderer, this.scene, camera, this.groundSwatches.maps.gravel,
+            this.pondSurface, rig?.parts);
+        if (rig && !this.scene.overrideMaterial) rig.draw(camera, submit);
+        else submit();
+      };
       const draw=()=>this.furnishings?.closeStock
-        ? this.furnishings.closeStock.draw(camera,render) : render();
+        ? this.furnishings.closeStock.draw(camera,render,
+            this.renderer.getRenderTarget()?.height??this.renderer.domElement?.height) : render();
       // The security camera owns its output transform. Nested render targets
       // must never redirect into the player's colour/depth pair.
       if (slot === 0 && this.contactLight && !this.renderer.getRenderTarget()) {
@@ -1112,6 +1131,7 @@ export class VillaScene {
     this.celadon?.dispose();
     this.bronze?.dispose();
     this.quarry?.dispose();
+    this.warpShadow?.dispose();
     this.loom?.dispose();
     this.radiance?.dispose();
     this.executiveJet?.dispose();this.jetFootprint?.dispose();this.executiveJet=null;this.jetFootprint=null;this.lastJetState=null;

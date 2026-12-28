@@ -248,8 +248,19 @@ describe('atelier furniture: completed, placed surfaces rather than semantic mar
   });
   it('binds the living rug to separated warp knots and sculpts a crested sling across each pool runner', () => {
     const knotX = -8 + 6.1 * (20.5 / 42 - .5), z = 3.9 - 4.15 / 2 + .040;
-    expect(down(knotX, .083, z, .076)).toBeGreaterThan(.009);
-    expect(down(knotX + .046, .083, z, .076)).toBeUndefined();
+    // Test the actual projected ends. Both profiles share one instance
+    // transform, separate from the stationary woven panel.
+    const warp = scene.getObjectByName('rug/warp')!;
+    const surface = [...staticSurfaces, warp];
+    const inspect = () => {
+      const hit = cast([knotX,.083,z], [0,-1,0], .076, surface)!;
+      expect(hit.object).toBeInstanceOf(THREE.InstancedMesh);
+      expect(hit.instanceId).toBe(20);
+      expect(hit.point.y).toBeGreaterThan(.009);
+      expect(down(knotX + .046, .083, z, .076, surface)).toBeUndefined();
+    };
+    inspect();
+    furniture.closeStock.withFine(inspect);
     for (const id of ['lounger-west', 'lounger-east']) {
       const { origin: o } = villaRelaxSeat(id)!;
       const center = down(o.x, .69, o.z + .18, .55)!, rail = down(o.x + .393, .69, o.z + .18, .55)!;

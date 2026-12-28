@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { atelierRoot as root, readAtelierBuild, sha } from './read-atelier-build.mjs';
-import { cameras, light, salon, travels, travelling, originalViews, downpour, portico, terrace, glazing, ascent, ceiling, lining, softfloor, drape } from './atelier-cameras.mjs';
+import { cameras, light, salon, travels, travelling, originalViews, downpour, portico, terrace, glazing, ascent, ceiling, lining, softfloor, drape, rugs, runner, airfoil } from './atelier-cameras.mjs';
 
 // Multiple studies may share the browser executable. Each gets an
 // independent context, instance, clock, material inventory and output folder.
@@ -27,7 +27,7 @@ async function inspect(args) {
   const [w,h]=pixels.split('x').map(Number), frames=Number(n);
   assert(w>=320 && h>=320 && w<=7680 && h<=4320 && Number.isInteger(frames) && (frames===0||frames>=2));
   const out=join(root,'.ci','atelier',label);
-  const selection=({salon,travels,portico,terrace,glazing,ascent,ceiling,lining,softfloor,drape,downpour,all:originalViews})[ids]??ids.split(',');
+  const selection=({salon,travels,portico,terrace,glazing,ascent,ceiling,lining,softfloor,drape,rugs,runner,airfoil,downpour,all:originalViews})[ids]??ids.split(',');
   for (const id of selection) assert(Object.hasOwn(cameras,id),id);
   const periods=lights.split(',');
   for(const period of periods)assert(Object.hasOwn(light,period),period);
@@ -91,6 +91,10 @@ async function inspect(args) {
     if(scene.quarry){
       decoded.quarry=await scene.quarry.ready;
       if(Object.values(decoded.quarry).some(s=>s!=='decoded'))throw Error('Missing exterior stone');
+    }
+    if(scene.warpShadow){
+      decoded.warpShadow=await scene.warpShadow.ready;
+      if(decoded.warpShadow.shade!=='decoded')throw Error('Missing yarn projection');
     }
     if(scene.loom){
       decoded.loom=await scene.loom.ready;

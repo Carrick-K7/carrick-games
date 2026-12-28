@@ -1,3 +1,4 @@
+import { VillaGearBounds } from './villaHorizonPrograms.js';
 import type { G700Suite } from './villaG700Suite.js';
 import * as THREE from 'three';
 import type { VillaFlightState } from './villaFlight.js';
@@ -116,5 +117,5 @@ export function createVillaGrandJetModel(parent: THREE.Object3D, initial: VillaF
     if (disposed) return; disposed = true; root.removeFromParent(); cabin.dispose();
     hull.geometry.dispose(); moving.geometry.dispose(); panes.geometry.dispose(); finish.dispose(); tint.dispose(); root.clear();
   };
-  return { root, colliders: collisions.colliders, collisionParts: collisions.parts, update, dispose };
+  return { root, bounds: new VillaGearBounds(moving), colliders: collisions.colliders, collisionParts: collisions.parts, update, dispose };
 }

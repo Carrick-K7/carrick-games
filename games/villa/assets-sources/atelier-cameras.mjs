@@ -7,6 +7,9 @@ import { ceilingViews } from './ceiling-views.mjs';
 import { liningViews } from './lining-views.mjs';
 import { softfloorViews } from './softfloor-views.mjs';
 import { drapeViews } from './drape-views.mjs';
+import { rugsViews } from './rugs-views.mjs';
+import { runnerViews } from './runner-views.mjs';
+import { airfoilViews } from './airfoil-views.mjs';
 import { porticoViews } from './portico-views.mjs';
 import { rainStudies } from './weather-views.mjs';
 import { atelierViews } from '../tests/atelier-views.mjs';
@@ -138,6 +141,21 @@ export const drape=Object.keys(drapeViews);
 for(const key of drape){
   if(Object.hasOwn(cameras,key))throw Error('Duplicate camera '+key);
   cameras[key]=drapeViews[key];
+}
+export const rugs=Object.keys(rugsViews);
+for(const key of rugs){
+  if(Object.hasOwn(cameras,key))throw Error('Duplicate camera '+key);
+  cameras[key]=rugsViews[key];
+}
+export const runner=Object.keys(runnerViews);
+for(const key of runner){
+  if(Object.hasOwn(cameras,key))throw Error('Duplicate camera '+key);
+  cameras[key]=runnerViews[key];
+}
+export const airfoil=Object.keys(airfoilViews);
+for(const key of airfoil){
+  if(Object.hasOwn(cameras,key))throw Error('Duplicate camera '+key);
+  cameras[key]=airfoilViews[key];
 }
 export const portico=Object.keys(porticoViews);
 for(const key of portico){
