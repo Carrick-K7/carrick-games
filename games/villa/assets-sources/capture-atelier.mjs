@@ -104,6 +104,48 @@ try {
   },{release,w,h});
   if(windows)assert.equal(meta.software,false,'Expected a hardware driver');
   console.log(meta.gpu,meta.meshes,'meshes',meta.materials.length,'materials');
+  if (process.argv.includes('--recovery')) {
+    assert.equal(meta.software,false);
+    meta.recovery = await page.evaluate(async ({pose,w,h})=>{
+      const owner=window.owner, scene=owner.scene, renderer=scene.renderer, gl=renderer.getContext();
+      const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
+      const ext=gl.getExtension('WEBGL_lose_context');
+      if(!ext||!scene.contactLight)throw Error('The hardware test requires HDR and WEBGL_lose_context');
+      const [x,y,z]=pose.position, [a,b,c]=pose.target;
+      const eye={x,y,z,eyeHeight:0,yaw:Math.atan2(x-a,z-c),pitch:Math.atan2(b-y,Math.hypot(x-a,z-c)),fov:pose.fov};
+      function inspect(width,height) {
+        canvas.width=width; canvas.height=height;
+        for(let i=0;i<3;i++)if(!scene.render(ctx,width,height,1,eye,12,owner.state))throw Error('Missing recovery frame');
+        const {linear,occlusion}=scene.contactLight;
+        if([linear,occlusion].some(t=>t.width!==width||t.height!==height)||renderer.getRenderTarget()||gl.getError()!==gl.NO_ERROR)
+          throw Error('Stale GL resources');
+        const px = ctx.getImageData(0,0,width,height).data;
+        let n=0,sum=0,sq=0;
+        for(let i=0;i<px.length;i+=16){const value=.2126*px[i]+.7152*px[i+1]+.0722*px[i+2];sum+=value;sq+=value*value;n++;}
+        const sigma=Math.sqrt(sq/n-(sum/n)**2);
+        if(!(sigma>10))throw Error('Empty recovery frame');
+        return {width,height,mean:sum/n,sigma,textures:renderer.info.memory.textures};
+      }
+      const previous=scene.contactLight;
+      const start=inspect(w,h), rotated=inspect(h,w), before=inspect(w,h);
+      await new Promise((ok,fail)=>{
+        const timer=setTimeout(()=>fail(Error('Lost context did not restore')),30000);
+        renderer.domElement.addEventListener('webglcontextlost',()=>{
+          if(scene.contactLight||!scene.contextLost)fail(Error('Old targets survived'));
+          setTimeout(()=>ext.restoreContext(),100);
+        },{once:true});
+        renderer.domElement.addEventListener('webglcontextrestored',()=>{clearTimeout(timer);ok()},{once:true});
+        ext.loseContext();
+      });
+      if(previous===scene.contactLight||!scene.contactLight||scene.contextLost)throw Error('Did not replace both buffers');
+      const after=inspect(w,h);
+      if(Math.abs(before.mean-after.mean)>.6 || Math.abs(before.sigma-after.sigma)>.8 ||
+         Math.abs(start.mean-before.mean)>.5 || before.textures!==start.textures)
+        throw Error('Recovery difference '+JSON.stringify({start,rotated,before,after}));
+      return {start,rotated,before,after};
+    },{pose:cameras.sofa,w,h});
+    console.log('HDR restored',meta.recovery);
+  }
   const report={release,entry:manifest.files['entry.js'],width:w,height:h,frames,meta,results,errors};
   const save=()=>writeFile(join(out,'survey.json'),JSON.stringify(report,null,1));
   for (const period of periods)for(const id of selection){

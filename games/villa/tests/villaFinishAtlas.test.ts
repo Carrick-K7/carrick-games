@@ -93,6 +93,9 @@ it('keeps quartered grain registered on floors, cabinets and battens and reserve
   for(const m of mats) {
     const shader = {...THREE.ShaderLib.standard, uniforms:{}} as Parameters<THREE.Material['onBeforeCompile']>[0];
     m.onBeforeCompile(shader,{} as THREE.WebGLRenderer);
+    const floor = m === kit.floor.plank || m === kit.floor.terrazzo;
+    expect(shader.vertexShader.includes('centroid out')).toBe(floor);
+    expect(shader.fragmentShader.includes('centroid in')).toBe(floor);
     expect(m.normalMap!.colorSpace).toBe(THREE.NoColorSpace);
     expect(m.normalMap!.anisotropy).toBe(16);
     if(m.map){
