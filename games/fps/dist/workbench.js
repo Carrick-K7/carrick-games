@@ -1,7 +1,7 @@
-import {ratingNames,weaponRatings} from './ratings.js?v=2.22.18'
-import {hasOptic,loadPlan} from './handling.js?v=2.22.18'
-import {sockets,fullMask,customize,installed,opticChoices,sightCode,withSight,variantsFor,pickAttachment,aimRate} from './attachments.js?v=2.22.18'
-import {kits} from './world.js?v=2.22.18'
+import {ratingNames,weaponRatings} from './ratings.js?v=2.22.19'
+import {hasOptic,loadPlan} from './handling.js?v=2.22.19'
+import {sockets,fullMask,customize,installed,opticChoices,sightCode,withSight,variantsFor,pickAttachment,aimRate} from './attachments.js?v=2.22.19'
+import {kits} from './world.js?v=2.22.19'
 
 // Small engraved side profiles for each slot. The stage uses the actual meshes.
 const outlines=[

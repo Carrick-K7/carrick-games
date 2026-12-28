@@ -2,6 +2,7 @@
 // Read only the output from studio.py. No editor data is served to players.
 import {existsSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
+import {colours} from './pigment.mjs'
 import {Sculpt,rgb} from '../mesh.mjs'
 import {append} from './import.mjs'
 import {rigs} from '../../dist/rigs.js'
@@ -129,12 +130,13 @@ export function studio(id,level,legacy){
  const folder=process.env.FPS_STUDIO||'../../.ci/studio'
  const source=join(folder,id+'-'+level+'.json')
  if(!existsSync(source))throw Error('Missing Blender exterior '+id+'. See tools/props/README.md for the offline extraction step.')
- const rows=JSON.parse(readFileSync(source))
+ const mesh=readFileSync(source),rows=JSON.parse(mesh)
  const record=JSON.parse(readFileSync(join(folder,id+'-source.json')))
  const triangles=rows.reduce((n,row)=>n+row[4].length/3,0)
  if(record.project!==approved[id].project||record.sourceHash!==approved[id].sourceHash||
     triangles!==record[level===1?'field':'detail'])throw Error('Mismatched original '+id+' LOD '+level)
  const reference=JSON.parse(readFileSync(join(folder,id+'-roughness.json')))
+ const paint=colours(id,level,rows,folder,record.sourceHash,mesh)
  for(let [name,j,label,V,I] of rows){
   // Cosmetic markings on the removable QBU optic travel with its housing.
   if(id===16&&name.startsWith('Foregrip_'))j='body'
@@ -144,6 +146,7 @@ export function studio(id,level,legacy){
   // These native groups are detached and reused as optional accessories.
   // Leave those and the optical assembly on their own material path.
   const band=['drum','support','footL','footR','factoryLens'].includes(j)?0:response(m,label,reference)
+  const tone=paint(label,m,j,c,V)
   const project=i=>{
    const b=i*6,x=-V[b+1]*s*.001,z=(a-V[b]*.001)*s
    let y=l+V[b+2]*s*.001
@@ -152,7 +155,7 @@ export function studio(id,level,legacy){
    if(j==='irons')y=Math.min(y,rig.iron-10)
    if(id===17&&name==='Receiver_Upper'&&y>61)y=61+(y-61)*.26
    const uv=level===2?surface([x,y,z]):[0,0]
-   return [x,y,z,-V[b+4]/127,V[b+5]/127,-V[b+3]/127,...uv,...c]
+   return [x,y,z,-V[b+4]/127,V[b+5]/127,-V[b+3]/127,...uv,...tone(i)]
   }
   // The AUG's integral front handle shares a surface with the stock.
   // Separate its visible triangles so replacement grips never overlap it.
