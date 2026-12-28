@@ -20,7 +20,18 @@ export function fitExteriorGlass(root:THREE.Object3D, glass:THREE.MeshStandardMa
   glass.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>', '// One angular field across all fixed lights, not a map pasted into each frame.')
       .replace('#include <opaque_fragment>', `
-        if (vMapUv.x >= 2.5) {
+        if (vMapUv.x < -.5) {
+          // Open-air laminated guards see the same garden on both faces.
+          // The chamfer and exposed edges have a longer green optical path.
+          ${reflectedFieldGLSL}
+          #ifdef VILLA_FACADE_FIELD
+            if(villaLocalClimate.w>.5) gardenLight=villaGardenView(gardenLight,vEstateSun,ray);
+          #endif
+          float cut=1.-step(-1.5,vMapUv.x);
+          vec3 glaze=mix(vec3(.91,.97,.95),vec3(.26,.59,.46),cut);
+          outgoingLight=gardenLight*glaze+totalSpecular*.31+outgoingLight*.084;
+          diffuseColor.a=mix(.092+.59*glancing,.64,cut);
+        } else if (vMapUv.x >= 2.5) {
           bool outside = vMapUv.x < 4.5;
           if (outside) {
             ${reflectedFieldGLSL}
@@ -69,7 +80,7 @@ export function fitExteriorGlass(root:THREE.Object3D, glass:THREE.MeshStandardMa
         }
         #include <opaque_fragment>`);
   };
-  glass.customProgramCacheKey=()=>'villa-insulating-glass-v2';
+  glass.customProgramCacheKey=()=>'villa-insulating-glass-v3';
 }
 
 /** A folded cap over a recessed roof edge. Four straight sides share the actual

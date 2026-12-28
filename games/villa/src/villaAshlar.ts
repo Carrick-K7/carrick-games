@@ -6,13 +6,16 @@ import { STOREY, VILLA_BLOCKS, type VillaBlock } from './villaWorld.js';
 import { VILLA_WEST_WALL as W, VILLA_EAST_WALL as E, VILLA_NORTH_WALL as N,
   VILLA_SOUTH_WALL as S, VILLA_GARAGE_EXTENT as G } from './villaEstateLayout.js';
 
-type Facing={fixed:number, x:boolean, sign:1|-1, start:number, end:number};
+type Facing={fixed:number, x:boolean, sign:1|-1, start:number, end:number, pavilion?:boolean};
 type Point=[number,number,number];
 const fronts:Facing[]=[
   {x:true,fixed:S.inner,sign:1,start:W.inner,end:E.inner},
   {x:true,fixed:N.inner,sign:-1,start:W.inner,end:E.inner-.111},
   {x:false,fixed:W.inner,sign:-1,start:N.inner,end:S.inner},
   {x:false,fixed:E.inner,sign:1,start:G.maxZ+.111,end:S.inner},
+  {x:false,fixed:-1.15,sign:-1,start:-14.3,end:1.25,pavilion:true},
+  {x:false,fixed:3.27,sign:1,start:-14.3,end:1.25,pavilion:true},
+  {x:true,fixed:-14.3,sign:-1,start:-1.15,end:3.27,pavilion:true},
 ];
 const dividers=[.178,.744,1.308,1.872,2.436,3,3.328];
 const seam=.0021, bevel=.0026;
@@ -25,14 +28,14 @@ const sole:Section=[[.109,.004],[.195,.004],[.209,.001],[.214,-.006],
 function panel(v:VillaBlock,f:Facing){
   const center=f.x?v.x:v.z, length=f.x?v.w:v.d;
   const fixed=f.x?v.z:v.x;
-  if(v.material!=='plaster'||v.y>=7||fixed!==f.fixed||(f.x?v.d:v.w)!==.22)return;
+  if(v.material!=='plaster'||(v.y>=7)!==!!f.pavilion||fixed!==f.fixed||(f.x?v.d:v.w)!==.22)return;
   const start=Math.max(f.start,center-length/2),end=Math.min(f.end,center+length/2);
   if(end-start<.01)return;
   const dir=f.x?f.sign:-f.sign;
   const left=dir>0?start:-end,right=dir>0?end:-start;
-  const corner=(u:number)=>f.x?Math.min(Math.abs(u-W.inner),Math.abs(u-E.inner))<1e-5:
+  const corner=(u:number)=>f.pavilion?(Math.abs(u-f.start)<1e-5||f.x&&Math.abs(u-f.end)<1e-5):f.x?Math.min(Math.abs(u-W.inner),Math.abs(u-E.inner))<1e-5:
     Math.min(Math.abs(u-N.inner),Math.abs(u-S.inner))<1e-5;
-  const base=v.y>STOREY?STOREY:0;
+  const base=f.pavilion?STOREY*2:v.y>STOREY?STOREY:0;
   const high=v.y+v.h/2-base;
   return {left,right,base,lo:v.y-v.h/2-base,hi:high<.34?.265:high,
     west:corner(dir*left),east:corner(dir*right)};
