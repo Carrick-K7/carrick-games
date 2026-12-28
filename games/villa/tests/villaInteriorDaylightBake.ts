@@ -1,5 +1,5 @@
 /** Offline, CPU-only transport study. Regenerate from the repository root with
- *   node_modules/.bin/vite-node games/villa/tests/villaInteriorDaylightBake.ts --write-room-field
+ *   node games/villa/assets-sources/bake-room-field.mjs --write-room-field
  * No scene, renderer, browser, runtime asset loading or random seed/time dependence. */
 import { readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -83,9 +83,19 @@ export function opticalShell() {
   }
   const shades = ['living','tea-room','east-lounge','master','guest','reading-hall','study','massage'];
   for (const r of VILLA_HOME_LIGHTS) if (r.id !== 'garden' && r.id !== 'terrace') for (const p of r.fixtures) {
-    const bell = shades.includes(r.id);
-    const width = bell ? .58 : r.id === 'garage' ? 2.45 : r.id === 'snooker' ? 1.9 : r.id.startsWith('gallery') ? .48 : .86;
-    box(p.x, p.y + .028, p.z, width, .06, bell ? width : .23, .45);
+    if(shades.includes(r.id)){
+      // The indoor transport grid uses axis-aligned occluders. Conserve
+      // the projected area of the 708 mm round shade in its equivalent
+      // square, scaled for bedroom and tea-room castings.
+      const size=r.id==='tea-room'?1.13:r.id==='master'||r.id==='guest'?.83:1;
+      const width=Math.sqrt(Math.PI)*.354*size;
+      box(p.x,p.y+.014,p.z,width,.093,width,.45);
+    }else if(r.id==='gallery-0'||r.id==='gallery-1'||r.id==='cinema'){
+      box(p.x,p.y+.014,p.z,.57,.13,.20,.45);
+    }else{
+      const width=r.id==='garage'?2.45:r.id==='snooker'?1.9:r.id==='gym'?1.18:r.id==='gallery-2'?.48:.94;
+      box(p.x,p.y+.006,p.z,width,.10,r.id==='gallery-2'?.23:.268,.45);
+    }
   }
   return boxes;
 }
