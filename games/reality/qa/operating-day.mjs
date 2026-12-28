@@ -3,7 +3,7 @@
 // duty, including weekends, coincident calls and school short starts.
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
-import {gzipSync} from 'node:zlib'
+import {gunzipSync,gzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
 import {db,busPose,busTick,aligned} from './service-check.mjs'
 import {busTrip,distTo} from '../dist/sg-net.js'
@@ -11,11 +11,13 @@ import {departureState,prepareDispatch,fullRosters,timetable,serviceBoard,partia
  runKey,dayMS,dayType} from '../dist/sg-dispatch.js'
 import {datedLine} from '../dist/sg-detour.js'
 import {coachPlate} from '../dist/sg-coaches.js'
+import {installRoadProfiles} from '../dist/sg-grade-cache.js'
 
+installRoadProfiles(db.roads,JSON.parse(gunzipSync(readFileSync('dist/sg/profiles.bin'))))
 prepareDispatch(db)
 const inputs=['sg-service.js','sg-dispatch.js','sg-calendar.js','sg-detour.js','sg-times.js',
  'sg-kerb-links.js','sg-depots.js','sg-net.js','sg-clearance.js','sg-jm16.js','sg-grades.js','sg-coach-grade.js','sg-running.js',
- 'sg-assignments.js','sg-coaches.js','sg/transit.bin','sg/links.bin','validation/service-ledger.json.gz']
+ 'sg-assignments.js','sg-coaches.js','sg-grade-cache.js','sg/profiles.bin','sg/transit.bin','sg/links.bin','validation/service-ledger.json.gz']
 const files=Object.fromEntries(inputs.map(f=>[f,createHash('sha256').update(readFileSync('dist/'+f)).digest('hex')]))
 const out={inputs:files,step:.16,mode:'Scheduled, without ambient traffic, game seconds. Intermediate times simulated.',days:[]}
 const days=[21,26,20].map(d=>Date.UTC(2026,11,d))

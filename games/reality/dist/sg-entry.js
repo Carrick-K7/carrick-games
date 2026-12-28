@@ -4,6 +4,7 @@
 import {wall,plane,box,WHITE} from './geo.js'
 import {surface,materials,LIT} from './render.js'
 import {rect} from './paint.js'
+import {vestibule as liftLobby} from './sg-vestibule.js'
 const {min,abs}=Math
 let lobby,shop,walker
 function polygon(g,c,...p){
@@ -117,11 +118,12 @@ export function shopDoor(text,sg,x,w,depth,ground=.078){
  plane(x,ground+.003,depth*.54,width*.87,depth*.62,0x394140)
  for(const side of [-1,1])plane(x+side*width*.421,ground+.006,depth*.54,.03,depth*.62,0xc8a967)
 }
-export function entryLobby(text,sg,e,w,roof,col){
+export function entryLobby(text,sg,e,w,roof,col,hall){
  if(!sg.number||!e.doors.length||roof<.68)return
  const x=e.doors[0].along,half=min(1.54,e.w/2-abs(x)-.1,(w-.21)*.5)
  if(half<.83)return
- wall(x,1.25,.128,half*2,2.46,0,WHITE,lobby)
+ if(hall)liftLobby(hall)
+ else wall(x,1.25,.128,half*2,2.46,0,WHITE,lobby)
  for(const side of [-1,1]){
   const at=x+side*(half-.047)
   box(at,1.34,.173,.152,2.68,.208,0xe3e1d5)
@@ -129,7 +131,8 @@ export function entryLobby(text,sg,e,w,roof,col){
  }
  box(x,2.535,.21,half*2+.08,.45,.26,col,true)
  plaque(text,sg,x,2.54,.349,half*2-.08,0x234356)
- plane(x,.082,roof/2,half*1.85,roof,0xa3a59e)
+ const start=hall?.threshold||0
+ plane(x,.082,(start+roof)/2,half*1.85,roof-start,0xa3a59e)
  for(let j=-1;j<=1;j++)plane(x+j*.07,.086,roof*.54,.043,roof*.86,0xe7b959)
 }
 export function walkSign(text,sg,x,blade){

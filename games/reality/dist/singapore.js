@@ -36,6 +36,7 @@ import {walkStep} from './sg-walk.js'
 import {mountParking} from './parking-ui.js'
 import {localNow,midnight,minuteAt,hm,vehicle,departureState,timetable,selectedRun,nextRun,dateStr,methodLabel,runKey,prepareDispatch,punctuality} from './sg-dispatch.js'
 import {streetTraffic,drawServices,waitingService,embark,disembark} from './sg-traffic.js'
+import {installRoadProfiles} from './sg-grade-cache.js'
 import {parkedCar} from './sg-connection.js'
 import {init,view,sky,resize,upload,startFrame,staticWorld,finish,software} from './render.js'
 import {districtLight} from './sg-sun.js'
@@ -770,14 +771,16 @@ async function launch(){
  await progress(7,'正在读取道路、海岸与公交站点')
  await init()
  let done=0
- const data=await Promise.all(['roads','blocks','land','transit','places','links','streets','areas','volumes','walk','markings','fronts'].map(async key=>{
-  const value=await readData(key);$('progress').value=10+40*(++done)/12;return value
+ const layers=['roads','blocks','land','transit','places','links','streets','areas','volumes','walk','markings','fronts','profiles']
+ const data=await Promise.all(layers.map(async key=>{
+  const value=await readData(key);$('progress').value=10+40*(++done)/layers.length;return value
  }))
  await progress(50,'正在连接全岛街区与公交线路')
- const fronts=data.pop(),markings=data.pop(),walk=data.pop(),volumes=data.pop(),areas=areaIndex(data.pop()),streets=data.pop(),links=data.pop()
+ const profiles=data.pop(),fronts=data.pop(),markings=data.pop(),walk=data.pop(),volumes=data.pop(),areas=areaIndex(data.pop()),streets=data.pop(),links=data.pop()
  data[4]=bindFronts(data[1],data[4],fronts)
  activateBiology(data[3],links,localNow())
  indexData(...data,masks,streets,volumes);db.links=links;db.areas=areas
+ installRoadProfiles(db.roads,profiles)
  indexGuidance(walk,markings)
  prepareDispatch(db)
  await progress(68,'正在准备地标与车辆')

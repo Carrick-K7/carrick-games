@@ -1,0 +1,200 @@
+{
+ "title": "裕廊西 621 · 门厅与电梯",
+ "caption": "拖动分界查看同机位实机画面。选择「两米横移」后可逐帧核对遮挡与视差。RTX 5070 · Chrome 159 · WebGL。门厅内装为游戏模拟。",
+ "sets": [
+  {
+   "label": "2.10.0",
+   "path": "before"
+  },
+  {
+   "label": "2.11.0",
+   "path": "after"
+  }
+ ],
+ "scenes": [
+  {
+   "id": "right",
+   "label": "斜看信箱",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "right0",
+    "right2"
+   ]
+  },
+  {
+   "id": "axis",
+   "label": "门厅正面",
+   "modes": [
+    "0",
+    "1",
+    "2"
+   ],
+   "names": [
+    "axis0",
+    "axis1",
+    "axis2"
+   ]
+  },
+  {
+   "id": "post",
+   "label": "信箱开口",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "post0",
+    "post2"
+   ]
+  },
+  {
+   "id": "notice",
+   "label": "公告栏",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "notice0",
+    "notice2"
+   ]
+  },
+  {
+   "id": "left",
+   "label": "右墙与门套",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "left0",
+    "left2"
+   ]
+  },
+  {
+   "id": "low",
+   "label": "低机位",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "low0",
+    "low2"
+   ]
+  },
+  {
+   "id": "close",
+   "label": "电梯近景",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "close0",
+    "close2"
+   ]
+  },
+  {
+   "id": "B3",
+   "label": "雨棚下",
+   "modes": [
+    "0",
+    "1",
+    "2"
+   ],
+   "names": [
+    "B30",
+    "B31",
+    "B32"
+   ]
+  },
+  {
+   "id": "B2",
+   "label": "沿街中景",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "B20",
+    "B22"
+   ]
+  },
+  {
+   "id": "B1",
+   "label": "街对面",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "B10",
+    "B12"
+   ]
+  },
+  {
+   "id": "walk",
+   "label": "两米横移",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "walk00-0",
+    "walk00-2",
+    "walk01-0",
+    "walk01-2",
+    "walk02-0",
+    "walk02-2",
+    "walk03-0",
+    "walk03-2",
+    "walk04-0",
+    "walk04-2",
+    "walk05-0",
+    "walk05-2",
+    "walk06-0",
+    "walk06-2",
+    "walk07-0",
+    "walk07-2",
+    "walk08-0",
+    "walk08-2",
+    "walk09-0",
+    "walk09-2",
+    "walk10-0",
+    "walk10-2",
+    "walk11-0",
+    "walk11-2",
+    "walk12-0",
+    "walk12-2",
+    "walk13-0",
+    "walk13-2",
+    "walk14-0",
+    "walk14-2",
+    "walk15-0",
+    "walk15-2",
+    "walk16-0",
+    "walk16-2",
+    "walk17-0",
+    "walk17-2",
+    "walk18-0",
+    "walk18-2",
+    "walk19-0",
+    "walk19-2",
+    "walk20-0",
+    "walk20-2",
+    "walk21-0",
+    "walk21-2",
+    "walk22-0",
+    "walk22-2",
+    "walk23-0",
+    "walk23-2",
+    "walk24-0",
+    "walk24-2"
+   ]
+  }
+ ]
+}

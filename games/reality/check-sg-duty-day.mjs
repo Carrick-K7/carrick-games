@@ -10,7 +10,7 @@ const ledger=read('dist/validation/service-ledger.json.gz')
 const source=read('qa/sg-duties.json.gz')
 const ordinary='647 648 649 667 668 670 676 680 681 684 142A 174e 196e 302A 502A 925A 983M'.split(' ')
 const stress=['960e','851e']
-for(const name of ['sg-net.js','sg-service.js','sg-clearance.js','sg-jm16.js'])assert(Object.hasOwn(result.inputs,name),name)
+for(const name of ['sg-net.js','sg-service.js','sg-clearance.js','sg-jm16.js','sg-grade-cache.js','sg/profiles.bin'])assert(Object.hasOwn(result.inputs,name),name)
 for(const [name,hash] of Object.entries(result.inputs)){
  assert.equal(createHash('sha256').update(readFileSync('dist/'+name)).digest('hex'),hash,'Rerun service-day drives after reviewing '+name)
 }
