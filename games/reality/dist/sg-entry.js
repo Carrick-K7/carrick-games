@@ -105,16 +105,20 @@ function plaque(text,sg,x,y,z,w,colour){
   text(sg.street,dx+span+rest/2,y,z+.018,rest-.106,.167,0x183137)
  }
 }
-export function shopDoor(text,sg,x,w,depth,ground=.078){
+export function shopDoor(text,sg,x,w,depth,ground=.078,display){
  const width=min(1.694,w-.21)
  if(width<1.08)return
- wall(x,1.33,.114,width+.128,2.54,0,0x1b282b)
- wall(x,1.25,.129,width,2.32,0,WHITE,shop)
+ if(display)display(width)
+ else{
+  wall(x,1.33,.114,width+.128,2.54,0,0x1b282b)
+  wall(x,1.25,.129,width,2.32,0,WHITE,shop)
+ }
  const out=min(.191,depth)
- for(let sign of [-1,1])wall(x+sign*(width/2+.03),1.31,out,.065,2.46,0,0xa08865)
+ if(!display)for(let sign of [-1,1])wall(x+sign*(width/2+.03),1.31,out,.065,2.46,0,0xa08865)
  wall(x,2.69,out,min(w,2.19),.506,0,0x26353a)
  if(sg.number)plaque(text,sg,x,2.69,out+.004,min(w-.04,2.12),0x164353)
  plane(x,2.437,(out+.1)/2,width*.66,.063,0xffefc5,LIT)
+ if(display)return
  plane(x,ground+.003,depth*.54,width*.87,depth*.62,0x394140)
  for(const side of [-1,1])plane(x+side*width*.421,ground+.006,depth*.54,.03,depth*.62,0xc8a967)
 }

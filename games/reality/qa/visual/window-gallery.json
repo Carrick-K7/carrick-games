@@ -1,0 +1,174 @@
+{
+ "title": "丹戎巴葛路 78 号 · 骑楼橱窗",
+ "caption": "拖动分界查看门牌、玻璃和店内陈列。选择横移逐帧观察前后遮挡。RTX 5070 · Chrome 159 · WebGL。店内陈设为原创模拟。",
+ "sets": [
+  {
+   "label": "2.11.0",
+   "path": "before"
+  },
+  {
+   "label": "2.12.0",
+   "path": "after"
+  }
+ ],
+ "scenes": [
+  {
+   "id": "brass",
+   "label": "黄铜拉手",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "brass0",
+    "brass2"
+   ]
+  },
+  {
+   "id": "window",
+   "label": "橱窗正面",
+   "modes": [
+    "0",
+    "1",
+    "2"
+   ],
+   "names": [
+    "window0",
+    "window1",
+    "window2"
+   ]
+  },
+  {
+   "id": "display",
+   "label": "展台与木地板",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "display0",
+    "display2"
+   ]
+  },
+  {
+   "id": "rack",
+   "label": "左侧看布料",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "rack0",
+    "rack2"
+   ]
+  },
+  {
+   "id": "menswear",
+   "label": "右侧看西装",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "menswear0",
+    "menswear2"
+   ]
+  },
+  {
+   "id": "portico",
+   "label": "沿街转角",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "portico0",
+    "portico2"
+   ]
+  },
+  {
+   "id": "saved",
+   "label": "骑楼落点",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "saved0",
+    "saved2"
+   ]
+  },
+  {
+   "id": "sign",
+   "label": "抬头看门牌",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "sign0",
+    "sign2"
+   ]
+  },
+  {
+   "id": "arc",
+   "label": "2.16 米横移",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "arc00-0",
+    "arc00-2",
+    "arc01-0",
+    "arc01-2",
+    "arc02-0",
+    "arc02-2",
+    "arc03-0",
+    "arc03-2",
+    "arc04-0",
+    "arc04-2",
+    "arc05-0",
+    "arc05-2",
+    "arc06-0",
+    "arc06-2",
+    "arc07-0",
+    "arc07-2",
+    "arc08-0",
+    "arc08-2",
+    "arc09-0",
+    "arc09-2",
+    "arc10-0",
+    "arc10-2",
+    "arc11-0",
+    "arc11-2",
+    "arc12-0",
+    "arc12-2",
+    "arc13-0",
+    "arc13-2",
+    "arc14-0",
+    "arc14-2",
+    "arc15-0",
+    "arc15-2",
+    "arc16-0",
+    "arc16-2",
+    "arc17-0",
+    "arc17-2",
+    "arc18-0",
+    "arc18-2",
+    "arc19-0",
+    "arc19-2",
+    "arc20-0",
+    "arc20-2",
+    "arc21-0",
+    "arc21-2",
+    "arc22-0",
+    "arc22-2",
+    "arc23-0",
+    "arc23-2",
+    "arc24-0",
+    "arc24-2"
+   ]
+  }
+ ]
+}

@@ -28,6 +28,7 @@ import {roadStrip,prepareRoad,infrastructure,edgeIndex} from './sg-road.js'
 import {prepareTunnels,openPortals,tunnelStrip,drawSea,trimTunnels} from './sg-tunnels.js'
 import {prepareStreets,streetFacade,streetText} from './sg-streets.js'
 import {liftOpening,approachLift} from './sg-vestibule.js'
+import {windowAt,tailorWindow,approachWindow} from './sg-tailor.js'
 import {wallOpening} from './sg-aperture.js'
 import {parkingDeck,parkingWall,parkingLining,jurongDeck} from './sg-mscp.js'
 import {drawSGVehicle} from './sg-fleet.js'
@@ -340,14 +341,21 @@ function arcade(b,cut,near,tex,roof,parking){
    if(hall&&!recess&&wallOpening(hall,x,z,u,v,bottom,cap,tex,shade,us,vs))continue
    wall(cx,(cap+bottom)/2,cz,w,cap-bottom,angle,WHITE,tex,shade,us,vs)
   }else{
-   wall(cx,bottom+.39,cz,w,.78,angle,0x838d8d)
-   wall(cx,bottom+1.99,cz,w,2.42,angle,WHITE,art.glass,.86,max(.14,w/4.2))
+   const shop=windowAt(b,row,w)
+   if(shop)local(cx,0,cz,angle,()=>{
+    wallOpening(shop,-w/2,0,w,0,bottom,bottom+.78,0,1,1,1,true,0x838d8d)
+    wallOpening(shop,-w/2,0,w,0,bottom+.78,bottom+3.2,art.glass,.86,max(.14,w/4.2),1,true)
+   })
+   else{
+    wall(cx,bottom+.39,cz,w,.78,angle,0x838d8d)
+    wall(cx,bottom+1.99,cz,w,2.42,angle,WHITE,art.glass,.86,max(.14,w/4.2))
+   }
    wall(cx,bottom+3.29,cz,w,.18,angle,0xddbc6a)
    wall(cx,(cap+bottom+3.38)/2,cz,w,cap-bottom-3.38,angle,0x9ba3a0)
    if(row!=null&&w>=2.1){
     local(cx,0,cz,angle,()=>{
      plane(0,.014,.767,w,1.534,0xc7bfaa,mats.pave,w/2.7,.6)
-     shopDoor(streetText,b.sg,0,w-.18,1.24,.014)
+     shopDoor(streetText,b.sg,0,w-.18,1.24,.014,shop?tailorWindow:null)
      plane(0,3.175,.462,w,.914,0xe6d9bd)
      wall(0,3.172,.915,w,.174,0,0xa2afa6)
     })
@@ -625,7 +633,7 @@ export function drawWorld(cam,ratio=1.7,mirror=false,centre=null){
  if(!mirror)visibleLights.length=0
  if(drawWoodlands(cam,centre)||drawHub(cam,centre))return
  const [x,y,z,h]=cam,rx=S(h),rz=-C(h)
- if(!mirror)approachLift(x,z)
+ if(!mirror){approachLift(x,z);approachWindow(x,z)}
  const extent=mirror?350:software?(y>85?1380:1030):y>85?2010:1550
  drawSea(x,z)
  layers.length=texts.length=0

@@ -1,7 +1,7 @@
 // A small bank of local lamps lights the inside of the recess. Bake the
 // indirect wash into the same surfaces on both renderers. Coordinates here
 // are in the wall frame, not in the camera frame.
-import {LIT,materials,surface,uploadMaterials,meshCollector} from './render.js'
+import {shade,lightMap} from './sg-interior.js'
 import {rect} from './paint.js'
 import {concreteGrain} from './sg-slab.js'
 import {hairline} from './sg-brushed.js'
@@ -11,34 +11,6 @@ export const floor=.082,back=-2.44,entry=.136,depth=entry-back
 export const lamps=[-.357,-1.179,-2.001]
 const {min,max,abs,exp}=Math
 
-function* shade(g,w,h,paint){
- const im=g.createImageData(w,h),p=im.data
- for(let y=0;y<h;y++){
-  if(y&&(y*w)%4096===0)yield
-  for(let x=0;x<w;x++){
-   const [r,s,b]=paint((x+.5)/w,(y+.5)/h,x,y),i=4*(y*w+x)
-   p[i]=r;p[i+1]=s;p[i+2]=b;p[i+3]=255
-  }
- }
- g.putImageData(im,0,0)
-}
-function* lightMap(w,h,paint){
- // Keep the unfinished canvas private. Other dynamic textures can be
- // added between slices, so append and upload each complete map atomically.
- let day
- for(const night of [false,true]){
-  const c=document.createElement('canvas')
-  c.width=w;c.height=h
-  const stage=paint(c.getContext('2d',{willReadFrequently:true}),night,w,h)
-  if(stage)yield* stage
-  const id=surface(w,h,g=>g.drawImage(c,0,0),2)
-  if(!meshCollector&&(materials[LIT].ptr||materials[LIT].handle))uploadMaterials(id)
-  if(night)materials[day].night=id
-  else day=id
-  yield
- }
- return day
-}
 function field(encoded,w){
  const data=atob(encoded)
  return (i,j)=>{

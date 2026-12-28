@@ -4,7 +4,7 @@
 import {patch,WHITE} from './geo.js'
 import {wallCoords} from './sg-frontage.js'
 
-export function wallOpening(slot,x,z,dx,dz,bottom,top,tex,shade,u,v,local=false){
+export function wallOpening(slot,x,z,dx,dz,bottom,top,tex,shade,u,v,local=false,tint=WHITE){
  const {edge,centre,half,head}=slot
  const [a,d0]=local?[x,0]:wallCoords(edge,x,z)
  const [b,d1]=local?[x+dx,0]:wallCoords(edge,x+dx,z+dz)
@@ -14,7 +14,7 @@ export function wallOpening(slot,x,z,dx,dz,bottom,top,tex,shade,u,v,local=false)
  if(right<=left)return false
  const at=(t,y)=>[x+dx*t,y,z+dz*t,u*t,v*(top-y)/(top-bottom)]
  function strip(l,r,floor){
-  if(l<r&&floor<top)patch(at(l,top),at(r,top),at(r,floor),at(l,floor),tex,WHITE,shade)
+  if(l<r&&floor<top)patch(at(l,top),at(r,top),at(r,floor),at(l,floor),tex,tint,shade)
  }
  strip(0,left,bottom)
  strip(left,right,head)

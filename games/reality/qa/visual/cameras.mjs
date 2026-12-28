@@ -14,7 +14,6 @@ export function cameras(group){
   const bank=JSON.parse(readFileSync(new URL('./'+group+'-poses.json',import.meta.url)))
   for(const [name,cam] of Object.entries(bank))take(name+'-',cam)
  }
- if(group==='street')for(const [name,pose] of Object.entries(street))take(name,aim(...pose))
  if(group==='radar')return Object.fromEntries(Object.entries(cameras('sg')).filter(([,cam])=>cam[5]===0))
  if(group==='lane'){
   const bank=JSON.parse(readFileSync(new URL('./sg-poses.json',import.meta.url)))
@@ -22,6 +21,28 @@ export function cameras(group){
   // opposite grade in the side mirrors. Vehicle positions change by ID.
   for(const stop of [0,11])for(let i=0;i<=16;i++){
    take('lane'+stop+'-'+String(i).padStart(2,'0')+'-',bank['sg-bus-179-s'+stop])
+  }
+ }
+ if(group==='street')for(const [name,pose] of Object.entries(street))take(name,aim(...pose))
+ if(group==='tailor'||group==='arcade'){
+  // 78 Tanjong Pagar Road. The coordinate frame belongs to the road
+  // recess, not to the original footprint wall above the walkway.
+  const x=2648.805149692776,z=7901.158008452043,u=.3040401737931976,v=-.9526592112186824
+  const from=(a,d,y=1.67,height=1.35,to=0,zoom=1.08)=>aim(x+a*u-d*v,z+a*v+d*u,x+to*u,z+to*v,y,height,zoom)
+  if(group==='arcade'){
+   for(let i=0;i<=24;i++){
+    const s=1.08-i*.09
+    take('arc'+String(i).padStart(2,'0')+'-',from(s,1.36,1.67,1.38,s))
+   }
+  }else{
+   take('saved',[2649.7771710428297,1.67,7900.516629090241,-2.832661909666051,0,0,1.062,.65])
+   take('window',from(0,1.79,1.58,1.397,0,1.29),[0,1,2])
+   take('rack',from(-.88,1.61,1.62,1.43,-.15))
+   take('menswear',from(1.09,1.43,1.62,1.42,.19))
+   take('brass',from(.29,.804,1.413,1.16,.04))
+   take('display',from(-.28,.538,1.582,1.248,-.32,1.23))
+   take('portico',from(1.89,1.218,1.67,1.53,.26))
+   take('sign',from(.04,1.531,1.64,2.24,0,1.22))
   }
  }
  if(group==='hall'||group==='slide'){

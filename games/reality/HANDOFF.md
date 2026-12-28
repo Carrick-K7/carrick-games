@@ -1,5 +1,13 @@
 # Carrick Reality 进度交接 · 2026 年 12 月 28 日（新加坡）
 
+## 2.12.0 · 丹戎巴葛路 78 号橱窗
+
+本批以前一版 2.11.0 的提交 `1cf2ca56ada443637540b47d3145616a0bb91b6f` 为基准。复建与验收详见 [V01.2 记录](qa/visual/window.md)、[建模验收索引](qa/visual/PROGRESS.md)和[实机帧率](qa/materials/README.md)。实际版本以 [current.json](https://games.carrick7.com/reality/current.json) 及 [V4 线上状态](https://games.carrick7.com/release-state/reality.json)为准。
+
+骑楼下转向门牌 78，左右走动可看到西装与折布的位置随视角变化。两边实际玻璃门和内外拉手在原外门框以内，后板深 2.46 米。已测网格、遮挡与街面原位置，保留原有商户列表和步行网络。接下来按 V01.3 复核裕廊西 659 上层。产品台账继续独立验收。
+
+2.11.0 的门厅与新加坡高程包见 `e5167ca7`，浏览器恢复用例在 `1922702d` 等待加载完成。最近一轮 V4 的 157 项发布检查、149 个本款检查脚本和 57 项浏览器回归通过。主线在验证期间前进，重试结束返回 `MAIN_ADVANCED`，未推送 2.11.0。正式站仍为 2.10.0 第 6 代。下一次用 V4 验证 2.12.0 累计差异，包括门厅和橱窗，不补发中间版。
+
 ## 2.11.0 · 固定取景与裕廊西 621 门厅
 
 继续使用 `.worktrees/reality-streets`，本轮分支 `codex/reality-models`，端口 5382。实施前核验的[线上 2.10.0](https://github.com/Carrick-K7/carrick-games/actions/runs/52134572656) 为第 6 代，提交 `4de2f0be9f49e7663548274d5773c10fa4a96720`。接手时以本款线上记录和下方 V4 命令为准。开发先对照远端主线，发布与完整验证由干净任务分支上的 V4 统一进行。
