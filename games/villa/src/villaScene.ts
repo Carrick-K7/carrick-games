@@ -4,6 +4,7 @@ import { createSport } from './villaSportsModel.js';
 import { woodlandMaterial } from './villaWoodlandAtlas.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { loadVillaRoomRadiance, type VillaRoomRadiance } from './villaRoomRadiance.js';
 import { alignVillaSunGrid, supportsVillaContactLight, VillaContactLight } from './villaContactLight.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { furnishVilla, type VillaFurnishingState } from './villaFurnishings.js';
@@ -327,6 +328,7 @@ export class VillaScene {
   private readonly roomMirrors: ReturnType<typeof installVillaRoomMirrors>;
   private readonly roomSwatches: ReturnType<typeof interiorSwatches>;
   private readonly groundSwatches: ReturnType<typeof courtyardSwatches>;
+  private readonly radiance?: VillaRoomRadiance;
   private readonly surveyedSun: ReturnType<typeof addSurveyedSun>;
   private readonly sky: THREE.ShaderMaterial;
   private disposed = false;
@@ -564,8 +566,12 @@ export class VillaScene {
     bindManagedLawnPhoto(grass); // Estate + fence shoulder only, not the distant plane's cloned material.
     bindRoomSurfaces(this.scene,this.roomSwatches.maps,this.roomSwatches.normalMaps);
     installVillaOrchardLight(this.scene);
+    const roomHDR = this.contactLight && this.renderer.capabilities.maxTextureSize >= 4096;
+    if (roomHDR && resolveAsset && typeof createImageBitmap === 'function') {
+      this.radiance = loadVillaRoomRadiance(resolveAsset,indoorReady);
+    }
     this.surveyedSun=addSurveyedSun(this.scene, resolveAsset, indoorReady, this.lowSpec, this.homeModel.pathLampLevel,this.homeModel.houseBounce,
-      !this.lowSpec && this.renderer.capabilities.maxTextureSize >= 4096);
+      !this.lowSpec && this.renderer.capabilities.maxTextureSize >= 4096, this.radiance);
     this.roomMirrors=installVillaRoomMirrors(this.scene,indoorReady, resolveAsset);
     this.weather=createVillaWeather(this.scene,this.lowSpec);
     bindVillaHearthReflection(this.scene);
@@ -785,6 +791,7 @@ export class VillaScene {
    * revision for each tiny lighting/rain transition. */
   private updateAtmosphere(home: VillaHomeState): void {
     const a = villaAtmosphere(home); this.roomMirrors?.update(home);
+    this.radiance?.update(home);
     const blend = (color: THREE.Color, day: string, evening: string, night: string, rain: string) => {
       if (a.darkness <= .43) color.set(day).lerp(this.atmosphereColor.set(evening), a.darkness / .43);
       else color.set(evening).lerp(this.atmosphereColor.set(night), a.night);
@@ -1029,6 +1036,7 @@ export class VillaScene {
     this.contactLight?.dispose(); this.contactLight = null;
     this.readback?.dispose(); this.readback=null; this.homeCutKey=null;
     this.roomMirrors?.dispose();this.staticView?.dispose();this.surveyedSun?.dispose();
+    this.radiance?.dispose();
     this.executiveJet?.dispose();this.jetFootprint?.dispose();this.executiveJet=null;this.jetFootprint=null;this.lastJetState=null;
     this.grandJet?.dispose();this.grandJetFootprint?.dispose();this.grandJet=null;this.grandJetFootprint=null;this.lastGrandJetState=null;
     this.renderer.domElement.removeEventListener('webglcontextlost', this.onContextLost);
