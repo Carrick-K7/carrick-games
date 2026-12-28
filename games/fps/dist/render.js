@@ -1,38 +1,33 @@
-import {rollAtlas} from './fleet.js?v=2.22.11'
-import {demolitionArt} from './demolition-art.js?v=2.22.11'
-import {rocketArt} from './rocket-art.js?v=2.22.11'
-import {squadArms} from './squad.js?v=2.22.11'
-import {deathView} from './fallen.js?v=2.22.11'
-import {fitModel,paintGlass} from './mounts.js?v=2.22.11'
-import {kits} from './world.js?v=2.22.11'
-import {createResolutionController} from './resolution-controller.js?v=2.22.11'
-import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.11'
-import {overhang} from './elevation.js?v=2.22.11'
-import {cast,castPose} from './handling.js?v=2.22.11'
-import {Daylight} from './daylight.js?v=2.22.11'
-import {Ruins} from './ruins.js?v=2.22.11'
-import {finish} from './finish.js?v=2.22.11'
-import {roomAt} from './layout.js?v=2.22.11'
-import {Contacts} from './contact.js?v=2.22.11'
-import {createLights} from './relight.js?v=2.22.11'
-import {Raster} from './raster.js?v=2.22.11';
+import {rollAtlas} from './fleet.js?v=2.22.12'
+import {demolitionArt} from './demolition-art.js?v=2.22.12'
+import {rocketArt} from './rocket-art.js?v=2.22.12'
+import {squadArms} from './squad.js?v=2.22.12'
+import {deathView} from './fallen.js?v=2.22.12'
+import {fitModel,paintGlass} from './mounts.js?v=2.22.12'
+import {kits} from './world.js?v=2.22.12'
+import {createResolutionController} from './resolution-controller.js?v=2.22.12'
+import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.12'
+import {cast,castPose} from './handling.js?v=2.22.12'
+import {Daylight,skyBelt,paintProbe} from './daylight.js?v=2.22.12'
+import {Ruins} from './ruins.js?v=2.22.12'
+import {finish} from './finish.js?v=2.22.12'
+import {roomAt} from './layout.js?v=2.22.12'
+import {Contacts} from './contact.js?v=2.22.12'
+import {createLights} from './relight.js?v=2.22.12'
+import {Raster} from './raster.js?v=2.22.12';
 import * as T from './vendor/three.module.js';
-import {clamp,rand,dist} from './world.js?v=2.22.11';
-import {V,PI,paint,glow,flame} from './geo.js?v=2.22.11';
-import {infantry,dress,collect,finishProp} from './collection.js?v=2.22.11';
-import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.11';
-import {terrain} from './port.js?v=2.22.11';
+import {clamp,rand,dist} from './world.js?v=2.22.12';
+import {V,PI,paint,glow,flame} from './geo.js?v=2.22.12';
+import {infantry,dress,collect,finishProp} from './collection.js?v=2.22.12';
+import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.12';
+import {terrain} from './port.js?v=2.22.12';
 
-import {prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.22.11'
+import {prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.22.12'
 export const loadImages=(which='catalog',ids=[],progress)=>prepare(which,ids,progress)
 // A shared prefiltered sky provides directionally consistent reflections on coated and bare surfaces.
 function environment(renderer,art){
  const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=512;
- const ctx=canvas.getContext('2d');
- const ramp=ctx.createLinearGradient(0,0,0,512);
- ramp.addColorStop(0,'#4a6b8b');ramp.addColorStop(.5,'#babfba');ramp.addColorStop(.54,'#4f5254');ramp.addColorStop(1,'#222326')
- ctx.fillStyle=ramp;ctx.fillRect(0,0,1024,512)
- ctx.save();ctx.translate(0,72);ctx.drawImage(art.sky,0,0,512,192);ctx.translate(1024,0);ctx.scale(-1,1);ctx.drawImage(art.sky,0,0,512,192);ctx.restore()
+ paintProbe(canvas.getContext('2d'),skyBelt(art.sky))
  const src=new T.CanvasTexture(canvas);src.colorSpace=T.SRGBColorSpace;
  const baker=new T.PMREMGenerator(renderer),env=baker.fromEquirectangular(src);baker.dispose();src.dispose();return env
 }
@@ -308,10 +303,6 @@ export class Display{
   const bob=carrier.step*(1-r.ads),sway=Math.sin(carrier.phase),walk=Math.cos(carrier.phase*2);
   const ageDown=p.hp<=0?clamp((r.time-p.lastDamage)/.58):0
   const dead=ageDown*ageDown*(3-2*ageDown)
-  this.roof+=((roomAt(r.eyeX,r.eyeZ)>=0?1:overhang(r.eyeX,r.eyeZ,p.y)<Infinity?.72:0)-this.roof)*(1-Math.exp(-dt*5))
-  this.ambient.intensity=1.91-this.roof*.29
-  this.viewKey.intensity=2.8-this.roof*1.31
-  this.vm.environmentIntensity=1.39-this.roof*.25
   this.shake*=Math.exp(-dt*7);
   const v=this.shake*this.cfg.shake;
   const age=t-this.impactT
@@ -534,5 +525,5 @@ export class Display{
  project(x,y,z){
   const v=V(x,y,z).project(this.cam);return [(1+v.x)*innerWidth*.5,(1-v.y)*innerHeight*.5,v.z<1&&v.z>-1]
  }
- reset(){this.diagnostics?.clear();this.resolution.reset();this.contacts.reset();this.ruins.reset();this.roof=0;this.gl.shadowMap.needsUpdate=true;this.lastChip=-1;this.push=0;this.impactT=-10;this.carriage.reset();this.lightfield.flash.length=0;this.streaks=[];this.pendingFire.length=0;this.issued.cases.clear();this.shake=0;for(const o of [...this.sparkList,...this.dust])o.visible=false}
+ reset(){this.diagnostics?.clear();this.resolution.reset();this.contacts.reset();this.ruins.reset();this.roof=0;this.sunBlock=undefined;this.gl.shadowMap.needsUpdate=true;this.lastChip=-1;this.push=0;this.impactT=-10;this.carriage.reset();this.lightfield.flash.length=0;this.streaks=[];this.pendingFire.length=0;this.issued.cases.clear();this.shake=0;for(const o of [...this.sparkList,...this.dust])o.visible=false}
 }
