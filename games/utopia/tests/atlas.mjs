@@ -1,3 +1,4 @@
+import { meshData } from './meshData.mjs'
 // Bake the catalog from the same models as the game, without extra WebGL
 // contexts, readbacks or hundreds of canvases in the player's browser.
 import * as T from 'three'
@@ -81,13 +82,7 @@ function item(id, i) {
     }
     if (!solid.mat.length) continue
     if (!geo[b.kind]) {
-      const flat = g.index ? g.toNonIndexed() : g
-      // CAD solids use normalized Int16 normals and no texture coordinates.
-      // Match the attribute conversion and default UVs of the WebGL renderer.
-      const { position, normal, uv } = flat.attributes
-      const normals = Array.from({ length: normal.count }, (_, i) =>
-        [normal.getX(i), normal.getY(i), normal.getZ(i)]).flat()
-      geo[b.kind] = [Array.from(position.array), normals, uv ? Array.from(uv.array) : Array(2 * position.count).fill(0)]
+      geo[b.kind] = meshData(g)
     }
     packets.push(solid)
   }
