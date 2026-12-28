@@ -60,6 +60,25 @@ test('recover an interrupted render import while the scene and field packs load 
   expect(errors).toEqual([]);
 });
 
+test('a transient lobby failure recovers without a modal or duplicate startup', async ({ page }) => {
+  const requests: string[] = [];
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route(/\/app\.js\?v=/, async route => {
+    requests.push(route.request().url());
+    if (requests.length < 3) await route.abort('connectionreset');
+    else await route.continue();
+  });
+  await page.goto('/fps/');
+  await expect(page.locator('[data-do=play]')).toBeVisible({ timeout: 12000 });
+  await expect(page.locator('#formats button')).toHaveCount(4);
+  await expect(page.locator('#app-recovery')).toHaveCount(0);
+  await expect(page.locator('#startup')).toBeHidden();
+  expect(requests.length).toBe(3);
+  expect(new Set(requests.map(url => url.split('#')[0])).size).toBe(1);
+  expect(errors).toEqual([]);
+});
+
 test('a persistent interruption stops at a usable lobby or a manual reconnect', async ({ page }) => {
   test.setTimeout(50000);
   await page.addInitScript(() => Object.defineProperty(navigator, 'connection', {
@@ -71,6 +90,7 @@ test('a persistent interruption stops at a usable lobby or a manual reconnect', 
   await page.goto('/fps/');
   const reconnect = page.getByRole('button', { name: '重新连接' });
   await expect(reconnect).toBeVisible({ timeout: 12000 });
+  await expect(page.locator('#app-recovery')).toHaveCount(0);
   expect(lobby).toBe(3);
   await page.unroute(entry);
   await page.route(/\/render\.js\?v=/, route => { battle++; return route.abort('connectionreset'); });
@@ -83,6 +103,7 @@ test('a persistent interruption stops at a usable lobby or a manual reconnect', 
   await expect(play).toBeEnabled();
   await expect(play).toBeVisible();
   expect(battle).toBe(3);
+  await expect(page.locator('#app-recovery')).toHaveCount(0);
   const refresh = page.locator('#notice').getByRole('button', { name: '重新连接' });
   await expect(refresh).toBeVisible();
   expect(await page.evaluate(() => document.pointerLockElement === null)).toBe(true);
@@ -281,7 +302,7 @@ test('3G combat sounds play before the full bank and the selected portrait arriv
   try {
     await page.goto('/fps/');
     await page.evaluate(async () => {
-      const src = document.querySelector<HTMLScriptElement>('script[src*="app.js"]')!.src;
+      const src = document.querySelector<HTMLLinkElement>('link[rel="modulepreload"][href^="app.js?"]')!.href;
       const { AudioEngine } = await import(src.replace('app.js?', 'sound.js?'));
       const { fieldCues } = await import(src.replace('app.js?', 'field-cues.js?'));
       const voice = AudioEngine.prototype.voice;
@@ -386,7 +407,7 @@ test('a delayed field portrait replaces the selected gun in place during play', 
   try {
     await page.goto('/fps/');
     await page.evaluate(async () => {
-      const src = document.querySelector<HTMLScriptElement>('script[src*="app.js"]')!.src;
+      const src = document.querySelector<HTMLLinkElement>('link[rel="modulepreload"][href^="app.js?"]')!.href;
       const { Display } = await import(src.replace('app.js?', 'render.js?'));
       const paint = Display.prototype.draw;
       const fieldFrames: Frame[] = [];
@@ -433,7 +454,7 @@ for (const scope of [false, true]) test(`fallen camera, loadout and frozen ${sco
   await page.evaluate(async scoped => {
     // Exercise the real DOM and simulation without depending on bot aim, GPU
     // scheduling or a test-only hook in the shipped game.
-    const src = document.querySelector<HTMLScriptElement>('script[src*="app.js"]')!.src;
+    const src = document.querySelector<HTMLLinkElement>('link[rel="modulepreload"][href^="app.js?"]')!.href;
     const { Round } = await import(src.replace('app.js?', 'sim.js?'));
     const { Display } = await import(src.replace('app.js?', 'render.js?'));
     const paint = Display.prototype.draw;
@@ -529,7 +550,7 @@ test.describe('touch pause', () => {
     await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
     await page.goto('/fps/');
     await page.evaluate(async () => {
-      const src = document.querySelector<HTMLScriptElement>('script[src*="app.js"]')!.src;
+      const src = document.querySelector<HTMLLinkElement>('link[rel="modulepreload"][href^="app.js?"]')!.href;
       const { Display } = await import(src.replace('app.js?', 'render.js?'));
       const { roofs } = await import(src.replace('app.js?', 'roofs.js?'));
       const { Round } = await import(src.replace('app.js?', 'sim.js?'));
@@ -575,7 +596,7 @@ test.describe('field pickup', () => {
     await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
     await page.goto('/fps/');
     await page.evaluate(async () => {
-      const src = document.querySelector<HTMLScriptElement>('script[src*="app.js"]')!.src;
+      const src = document.querySelector<HTMLLinkElement>('link[rel="modulepreload"][href^="app.js?"]')!.href;
       const { Display } = await import(src.replace('app.js?', 'render.js?'));
       const draw = Display.prototype.draw;
       const { Round } = await import(src.replace('app.js?', 'sim.js?'));

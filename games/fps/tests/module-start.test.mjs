@@ -82,5 +82,7 @@ try{
  let calls=0
  await assert.rejects(loadModule('code',async()=>{calls++;throw TypeError('module export is not callable')}))
  assert.equal(calls,1)
+ await assert.rejects(loadModule('value',async()=>{calls++;throw TypeError('cannot read properties of null (reading fetch)')}))
+ assert.equal(calls,2)
 }finally{mock.timers.reset()}
 console.log('Lobby, gallery and scene hints stay scoped. Concurrent imports join, two transport retries, successful reuse and terminal failures passed.')

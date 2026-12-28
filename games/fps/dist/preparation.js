@@ -39,7 +39,7 @@ export function loadModule(key,load){
   for(let n=0;;n++){
    try{return await load(n?'#reconnect-'+n:'')}
    catch(error){
-    if(!(error instanceof TypeError)||!/fetch|network|importing a module|load failed|module script/i.test(error.message))throw error
+    if(!(error instanceof TypeError)||!/(?:dynamically imported module|importing a module script|failed to load module script)|^(?:Load failed|NetworkError when attempting to fetch resource\.?|Failed to fetch)$/i.test(error.message))throw error
     if(n===2)throw Object.assign(new TypeError(error.message,{cause:error}),{transport:true})
     signalRetry(key,n+1)
     await new Promise(done=>setTimeout(done,500*(n+1)))

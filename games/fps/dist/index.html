@@ -11,8 +11,13 @@
 <link rel="modulepreload" href="resources.js?v=2.22.15">
 <link rel="modulepreload" href="stream.js?v=2.22.15">
 <link rel="modulepreload" href="score.js?v=2.22.15">
-<script type="module" async>import {warmWelcome} from './stream.js?v=2.22.15'
-warmWelcome()</script>
+<script type="module" async>
+// The optional audio prefix can overlap lobby loading. The lobby owns
+// connection recovery, including failure of this shared dependency.
+import('./stream.js?v=2.22.15').then(m=>m.warmWelcome(),error=>{
+ if(!(error instanceof TypeError)||!/(?:dynamically imported module|importing a module script|failed to load module script)|^(?:Load failed|NetworkError when attempting to fetch resource\.?|Failed to fetch)$/i.test(error.message))throw error
+})
+</script>
 <link rel="preload" href="art/lobby.webp?v=2.22.15" as="image">
 <link rel="modulepreload" href="app.js?v=2.22.15">
 <link rel="modulepreload" href="world.js?v=2.22.15">
@@ -143,26 +148,31 @@ warmWelcome()</script>
 </div>
 <canvas id="feedbackDemo" hidden width="840" height="540"></canvas>
 <div id="notice" hidden role="status"></div>
-<script type="module" src="app.js?v=2.22.15"></script>
 <script type="module">
-// The entry module is deferred. A failed static dependency can leave the
-// document visible and the lobby inert. Retry the same immutable entry.
+// A failing script element triggers the platform's fatal-error dialog.
+// Keep recoverable transfers in a handled import, and propagate real
+// evaluation errors to the normal recovery page.
 const startup=document.getElementById('startup')
-if(!startup.hidden){
- const entry=document.querySelector('script[type=module][src]').src
- const status=startup.querySelector('span')
- for(let attempt=1;attempt<=2&&!startup.hidden;attempt++){
+const status=startup.querySelector('span')
+const entry=document.querySelector('link[rel="modulepreload"][href^="app.js?"]').href
+for(let n=0;n<=2;n++){
+ if(n){
   status.textContent='正在重新连接作战大厅'
-  await new Promise(done=>setTimeout(done,500*attempt))
-  try{await import(entry+'#reconnect-'+attempt)}catch{}
+  await new Promise(done=>setTimeout(done,500*n))
  }
- if(!startup.hidden){
-  status.textContent='作战大厅连接中断'
-  const retry=document.createElement('button')
-  retry.textContent='重新连接'
-  retry.addEventListener('click',()=>location.reload())
-  status.append(retry)
+ try{
+  await import(n?entry+'#reconnect-'+n:entry)
+  break
+ }catch(error){
+  if(!(error instanceof TypeError)||!/(?:dynamically imported module|importing a module script|failed to load module script)|^(?:Load failed|NetworkError when attempting to fetch resource\.?|Failed to fetch)$/i.test(error.message))throw error
  }
+}
+if(!startup.hidden){
+ status.textContent='作战大厅连接中断'
+ const retry=document.createElement('button')
+ retry.textContent='重新连接'
+ retry.addEventListener('click',()=>location.reload())
+ status.append(retry)
 }
 </script>
 </body>
