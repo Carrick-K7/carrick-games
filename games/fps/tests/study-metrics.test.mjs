@@ -12,7 +12,7 @@ for(const key of ['lens','browser','device','soft','compact','large']){
  const mismatch={...revision,[key]:!revision[key]}
  assert.throws(()=>matchViews(original,mismatch))
 }
-for(const key of ['name','size','pose','settle','action','gun','optic','camera','t','hands','level','mask']){
+for(const key of ['name','size','pose','settle','cook','action','gun','optic','camera','t','hands','level','mask']){
  const mismatch=structuredClone(revision)
  mismatch.frames[0][key]=null
  assert.throws(()=>matchViews(original,mismatch))
