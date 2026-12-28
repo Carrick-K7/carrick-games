@@ -12,6 +12,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 # Identifier, position transform, tessellation deflection and angular tolerance.
 PARTS = {
+    'webPlate': ((1, 2, 3), (680, 920, 104), .035, .16),
+    'webPlateFar': ((1, 2, 3), (680, 920, 104), .86, .54),
     'coneStand': ((1, 3, -2), (1440, 36, 480), .036, .155),
     'coneStandFar': ((1, 3, -2), (1440, 36, 480), .9, .548),
     'espressoShell': ((1, 3, -2), (1554, 352, 976), .024, .145),

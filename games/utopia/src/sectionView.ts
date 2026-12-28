@@ -61,6 +61,7 @@ export class Section {
     signs: uniform<T.Texture | null>(null),
     maple: uniform<T.Texture | null>(null),
     loomSurface: uniform<T.Texture | null>(null),
+    limestone: uniform<T.Texture | null>(null),
     mapleSurface: uniform<T.Texture | null>(null),
   }
   output = {
@@ -302,6 +303,7 @@ export class Section {
     this.u.signs.value = d.u.signs.value
     this.u.maple.value = d.u.maple.value
     this.u.loomSurface.value = d.u.loomSurface.value
+    this.u.limestone.value = d.u.limestone.value
     this.u.mapleSurface.value = d.u.mapleSurface.value
     const width = d.canvas.width,
       height = d.canvas.height

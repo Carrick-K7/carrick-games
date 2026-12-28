@@ -23,7 +23,7 @@ function checkKit(k, inverse, check) {
   return { names, triangles }
 }
 assert.equal(labels[0], '晴屿百货')
-assert.equal(labels.at(-7), '港湾观光线')
+assert.equal(labels[105], '港湾观光线')
 const fronts = new Set()
 for (let design = 0; design < 6; design++) {
   const l = { ...makeLot('tower', 0, 0, 99, 0, 32), design }

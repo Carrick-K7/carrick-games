@@ -29,11 +29,8 @@ def run(name):
  dep=ctx.depth_texture((3072,3072));dep.compare_func='<=';dep.repeat_x=dep.repeat_y=False
  dep.filter=(gl.LINEAR,gl.LINEAR)
  lf=ctx.framebuffer(depth_attachment=dep)
- tex=Image.new('L',(512,128*len(d['labels'])))
- draw=ImageDraw.Draw(tex)
- font=ImageFont.truetype('/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc',77,index=2)
- for i,label in enumerate(d['labels']):
-  draw.text((256,i*128+62),label,255,font=font,anchor='mm',stroke_width=1)
+ from sign_atlas import atlas as sheet
+ tex=sheet(d['labels'])
  signs=ctx.texture(tex.size,1,tex.transpose(Image.Transpose.FLIP_TOP_BOTTOM).tobytes());signs.swizzle='RRRR';signs.build_mipmaps()
  noise=ctx.texture((256,256),1,np.random.default_rng(3201).integers(256,size=65536,dtype='u1').tobytes());noise.build_mipmaps()
  board=json.loads((Path(__file__).resolve().parents[1]/'src'/'maple.json').read_text())
@@ -48,6 +45,10 @@ def run(name):
  yarn=ctx.texture(linen.size,3,linen.tobytes(),alignment=1)
  yarn.build_mipmaps()
  yarn.use(12)
+ rock=Image.open(Path(__file__).resolve().parents[1]/'src'/'limestone.png')
+ stone=ctx.texture(rock.size,3,rock.tobytes(),alignment=1)
+ stone.build_mipmaps()
+ stone.use(13)
  clay=Image.open(Path(__file__).resolve().parents[1]/'src'/'kilnSurface.png')
  kiln=ctx.texture(clay.size,3,clay.tobytes(),alignment=1)
  kiln.build_mipmaps()
@@ -82,6 +83,7 @@ def run(name):
  uniforms['mapleSurface']=9
  uniforms['kilnSurface']=11
  uniforms['loomSurface']=12
+ uniforms['limestone']=13
  for pr in [shadow,mat,back,water,post,blur]:
   for key,val in uniforms.items():
    if key not in pr:continue

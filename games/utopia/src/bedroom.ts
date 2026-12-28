@@ -46,7 +46,7 @@ function piping() {
   g.computeVertexNormals()
   return custom(g)
 }
-const seam = piping()
+export const seam = piping()
 const shade = custom(new T.CylinderGeometry(.32, .5, 1, 14))
 
 // Sweep the same folded cross section across each bed. The turn-back and

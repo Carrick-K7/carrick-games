@@ -1,3 +1,6 @@
+import { elevation as e } from './facadeSurface.ts'
+import { cafeFinish } from './cafeSurface.ts'
+import { finish } from './finishes.ts'
 import { type Kit, cream, gold, ink, paper, sign } from './kit.ts'
 
 const brass = 0xe9b46b,
@@ -7,20 +10,28 @@ const brass = 0xe9b46b,
 
 function luggage(k: Kit, x: number, y: number, z: number, w: number, h: number, leather: number) {
   // Turn the rounded plan upright to soften the four corners of the case.
-  k.add('round', x, y + h / 2, z, w, 0.23, h, leather, 21, 0, Math.PI / 2)
+  k.add('round', x, y + h / 2, z, w, 0.23, h, leather, finish.enamel, 0, Math.PI / 2)
   for (const side of [-1, 1]) {
-    k.box(x + side * w * 0.31, y + h / 2, z, 0.041, h + 0.008, 0.244, bronze)
-    k.box(x + side * w * 0.31, y + h * 0.68, z + 0.128, 0.052, 0.044, 0.016, gold)
+    k.box(x + side * w * 0.31, y + h / 2, z, 0.041, h + 0.008, 0.244, bronze,e.dark)
+    k.box(x + side * w * 0.31, y + h * 0.68, z + 0.128, 0.052, 0.044, 0.016, gold,e.bronze)
     k.box(x + side * 0.072, y + h + 0.032, z, 0.018, 0.064, 0.025, brass)
   }
-  k.box(x, y + h + 0.066, z, 0.16, 0.024, 0.03, bronze)
+  k.box(x, y + h + 0.066, z, 0.16, 0.024, 0.03, bronze,e.dark)
+  // Badge, corner guards and the tongue of each buckle appear on both
+  // the window cases and the corresponding stack in the cutaway.
+  k.box(x,y+h*.698,z+.116,.103,.042,.011,brass,e.bronze)
+  for(const side of [-1,1]){
+    k.box(x+side*w*.31,y+h*.678,z+.138,.023,.022,.005,bronze,e.bronze)
+    for(const corner of [-1,1])
+      k.box(x+side*w*.38,y+h*(corner>0?.884:.116),z+.115,.069,.052,.017,brass,e.bronze)
+  }
 }
 
 function lamp(k: Kit, x: number, y: number, z: number, height: number) {
-  k.cyl(x, y + 0.022, z, 0.245, 0.044, bronze)
-  k.cyl(x, y + height / 2, z, 0.029, height, brass)
+  k.cyl(x, y + 0.022, z, 0.245, 0.044, bronze,e.bronze)
+  k.cyl(x, y + height / 2, z, 0.029, height, brass,e.bronze)
   k.cyl(x, y + height, z, 0.435, 0.26, cream, 3)
-  for (const dy of [-0.13, 0.13]) k.cyl(x, y + height + dy, z, 0.45, 0.018, brass)
+  for (const dy of [-0.13, 0.13]) k.cyl(x, y + height + dy, z, 0.45, 0.018, brass,e.bronze)
 }
 
 // The cutaway repeats the window displays at the same scale, with a central
@@ -65,8 +76,8 @@ function showcase(k: Kit, x: number) {
     } else if (s > 0) lamp(k, px, top, 5.979, outer ? 0.52 : 0.69)
     else {
       const ceramic = outer ? 0x67b5b2 : 0xf7ce86
-      k.ball(px, top + 0.183, 5.99, 0.342, 0.387, 0.342, ceramic, 21)
-      k.cyl(px, top + 0.398, 5.99, 0.135, 0.18, ceramic, 21)
+      k.ball(px, top + 0.183, 5.99, 0.342, 0.387, 0.342, ceramic,cafeFinish.porcelain)
+      k.cyl(px, top + 0.398, 5.99, 0.135, 0.18, ceramic,cafeFinish.porcelain)
       k.cyl(px, top + 0.485, 5.99, 0.16, 0.021, brass)
       for (const lean of [-0.14, 0.045, 0.158]) {
         const end = top + 0.79 - Math.abs(lean)
@@ -81,13 +92,13 @@ function entrance(k: Kit) {
   for (const side of [-1, 1]) {
     // Double doors, narrower sidelights and a continuous transom.
     k.box(side * 0.6, 1.006, 5.827, 1.2, 1.64, 0.61, 0x376a77)
-    k.box(side * 0.373, 0.93, 6.14, 0.715, 1.177, 0.028, 0x346979, [1, 1, 1, 61])
+    k.box(side * 0.373, 0.93, 6.14, 0.715, 1.177, 0.028, 0x346979, [e.flat, 1, 1, 61])
     k.box(side * 0.766, 0.869, 6.15, 0.049, 1.356, 0.08, brass)
-    k.box(side * 0.965, 0.843, 6.14, 0.344, 1.27, 0.026, teal, [1, 1, 1, 61])
+    k.box(side * 0.965, 0.843, 6.14, 0.344, 1.27, 0.026, teal, [e.flat, 1, 1, 61])
     k.box(side * 0.373, 0.295, 6.149, 0.727, 0.136, 0.052, bronze)
     const x = side * 0.108
     for (const y of [0.639, 0.972]) k.box(x, y, 6.174, 0.021, 0.021, 0.09, brass)
-    k.cyl(x, 0.805, 6.222, 0.03, 0.401, gold)
+    k.cyl(x, 0.805, 6.222, 0.03, 0.401, gold,e.bronze)
   }
   k.box(0, 0.863, 6.15, 0.047, 1.346, 0.074, brass)
   k.box(0, 1.533, 6.152, 2.385, 0.058, 0.083, brass)
@@ -110,7 +121,7 @@ export function departmentStore(k: Kit, _r: () => number) {
     k.add('round', 0, y - 0.166, 0, 13.23, 0.062, 12.55, brass)
   }
   // Glazed atrium with a stepped lantern on the left corner.
-  k.add('round', -3.09, 5.423, 4.75, 5.21, 7.114, 3.68, 0x3d8793, [1, 5, 4, 61])
+  k.add('round', -3.09, 5.423, 4.75, 5.21, 7.114, 3.68, 0x3d8793, [e.flat, 5, 4, 61])
   k.add('round', -3.09, 8.995, 4.75, 5.41, 0.163, 3.834, cream)
   k.add('round', -3.09, 9.165, 5.555, 4.425, 0.187, 1.712, teal)
   k.add('round', -3.09, 9.302, 5.555, 4.52, 0.105, 1.81, brass, 15)
@@ -137,6 +148,14 @@ export function departmentStore(k: Kit, _r: () => number) {
     k.box(side * 3.212, 1.785, 6.38, 3.911, 0.047, 0.078, brass)
     for (const x of [1.22, 3.22, 5.245]) k.box(side * x, 1.079, 6.413, 0.066, 1.449, 0.098, brass)
     for (const x of [2.22, 4.22]) showcase(k, side * x)
+  }
+  for(const side of [-1,1]){
+    k.box(side*3.221,1.754,6.392,3.956,.021,.031,0xf3d291,16)
+    k.box(side*3.22,.444,6.392,3.996,.077,.052,0x487589,e.balustrade(3.996,.077))
+    for(const j of [-1,1])
+      k.box(side*3.21+j*.973,1.676,6.39,1.794,.101,.022,0x6894a2,e.balustrade(1.794,.101))
+    k.box(side*.814,1.651,6.177,.612,.094,.042,0x4e8b91,e.balustrade(.612,.094))
+    k.box(side*2.105,1.995,6.25,.629,.051,.26,brass,e.bronze)
   }
   entrance(k)
   k.near = near

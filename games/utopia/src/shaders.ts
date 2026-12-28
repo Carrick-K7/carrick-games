@@ -1,3 +1,6 @@
+import { atlasShader } from './signAtlas.ts'
+import { facadeShader } from './facadeSurface.ts'
+import { curtainShader } from './curtainWall.ts'
 import { goodsShader } from './goodsSurface.ts'
 import { companionShader } from './companionSurface.ts'
 import { homeShader } from './houseSurface.ts'
@@ -91,6 +94,7 @@ varying vec3 P,N,C,Q,F;
 varying vec2 U;
 flat varying vec4 V;
 uniform sampler2D signs;
+${atlasShader}
 ${mapleShader}
 ${cafeSurfaceShader}
 ${finishShader}
@@ -121,6 +125,8 @@ ${portraitShader}
 ${wovenShader}
 ${homeShader}
 ${goodsShader}
+${facadeShader}
+${curtainShader}
 ${companionShader}
 ${porchShader}
 ${kilnShader}
@@ -161,6 +167,13 @@ void main(){
    if(V.z>.5)sty=8.;
  }else if(sty==96.)spec=yardFinish(a,P,Q,U,n,eye,V.y);
  if(sty==95.)spec=exteriorFinish(a,P,Q,n,eye,V.y);
+ if(sty==34.)spec=honedStone(a,n,P,Q,eye,sun,V.yzw,day,wet);
+ if(sty==35.)spec=balconyGlass(a,n,Q,eye,V.yz,day);
+ if(sty==36.){
+   if(V.z==1.)a*=1.-.49*smoothstep(.12,.24,abs(Q.x));
+   if(V.z==2.)spec=sailRibs(a,n,P,U,eye,sun,day,em);
+   else spec=architecturalMetal(a,n,P,eye,sun,V.y,day);
+ }
  if(sty==99.)spec=marketFinish(a,n,P,Q,U,eye,sun,V.yzw,day,fixture);
  if(sty==98.)spec=petFinish(a,n,Q,eye,sun,V.y,day,fixture);
  if(sty==97.)spec=homeFinish(a,n,P,Q,U,eye,sun,V.yzw,day,fixture);
@@ -180,18 +193,21 @@ void main(){
    vec2 p=V.y==0.?U:vec2(Q.x*V.y,(rim?3.12:4.14)+Q.z*V.z*(rim?.16:2.2));
    a=pavingStone(a,p,rim);
  }
- bool curtain=sty==1.||sty==13.;
+ bool roundBay=sty==13.||sty==32.;
+ bool curtain=sty==1.||roundBay||sty==31.||sty==33.;
+ bool facade=(sty>=31.&&sty<=33.)||sty==37.;
+ if(sty==37.)sty=2.;
  // Homes reserve the street-facing ground floor for a real entrance and
  // separate panes. The upper and rear windows still share the wall mesh.
  bool homeWall=sty==54., casement=sty==55.;
  if((curtain||sty==2.||homeWall||casement) && abs(F.y)<.7){
    bool side=abs(F.x)>.7;
-   vec2 st=sty==13.?U:vec2(side?Q.z:Q.x,Q.y)+.5;
+   vec2 st=roundBay?U:vec2(side?Q.z:Q.x,Q.y)+.5;
    vec2 g=st*V.yz;
    vec2 tile=floor(g);
    vec2 f=abs(fract(g)-.5)*2.;
    vec2 df=clamp(fwidth(g)*1.1,.002,.45);
-   float r=hash(tile+vec2(V.w,side&&sty!=13.?12.:0.));
+   float r=hash(tile+vec2(V.w,side&&!roundBay?12.:0.));
    vec2 win=curtain?vec2(.925,.83):vec2(.695,.64);
    vec2 pane=1.-smoothstep(win-df,win+df,f);
    float panel=mix(pane.x*pane.y,win.x*win.y,smoothstep(.22,.75,max(df.x,df.y)));
@@ -245,7 +261,7 @@ void main(){
    // transoms and the indirect ceiling glow merge into a continuous ribbon.
    if(power||lit>.001){
      vec2 uv=fract(g);
-     float face=sty==13.?0.:(side?12.+sign(F.x):sign(F.z));
+     float face=roundBay?0.:(side?12.+sign(F.x):sign(F.z));
      float row=hash(vec2(tile.y+37.,V.w*.029+3.));
      float late=1.-smoothstep(4.35,7.42,hour)+smoothstep(18.84,23.81,hour);
      float closeTime=1.-smoothstep(4.8,7.58,hour)+smoothstep(21.66,24.,hour);
@@ -299,6 +315,10 @@ void main(){
      }
      a=mix(a,curtain&&!wired?paneTint*mix(.67,1.,panel):mix(a,paneTint,panel),ambientNight);
      em+=nightGlow*revealShade*(wired?.08+.94*lit:lit);
+   }
+   if(facade){
+     float localU=roundBay?1.:side?-sign(F.x):sign(F.z);
+     curtainWall(a,spec,em,n,eye,g,win,panel,r,day,localU,V.x==33.||V.x==37.,P.y<2.65);
    }
    amb*=.87+.13*st.y;
  }else if(sty==15.||sty==16.){
@@ -380,7 +400,7 @@ void main(){
  }else if(sty==5.){
    // A single letter needs less atlas width than a full street sign.
    float u=V.w>0.?.5+(U.x-.5)*V.w:U.x;
-   float m=texture2D(signs,vec2(u,1.-(V.y+1.-U.y)/V.z)).a;
+   float m=texture2D(signs,labelUV(V.y,V.z,vec2(u,U.y))).a;
    a=mix(a,vec3(1.,.99,.9),m);
    em=V.w<0.?a*fixture*lit*(.128+.191*m):a*lit*(.72+.4*m);
  }else if(sty==21.){
@@ -483,7 +503,7 @@ void main(){
  ai*=.86+.14*n.y+.046*n.x;
  vec3 key=mix(vec3(.16,.20,.26),mix(vec3(.54,.49,.39),vec3(.81,.4,.17),dusk),day);
  key*=1.-.58*rain;
- if(sty>=93.&&sty<=95.)spec*=.31+.69*sh;
+ if((sty>=93.&&sty<=95.)||sty==34.||sty==36.)spec*=.31+.69*sh;
  vec3 c=a*amb*(ai+key*(max(nl,0.)*(1.-soft)+soft)*(.07+.93*sh))+em+spec;
  if(sty==4.&&V.z>0.) c/=1.+.671*max(0.,max(c.r,c.g)-.92);
  if(sty==12.||sty==79.) c+=a*mix(vec3(.24,.17,.113),vec3(.246,.183,.143)*(1.-.79*sh*max(nl,0.)),day);
