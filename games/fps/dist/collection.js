@@ -1,12 +1,12 @@
-import {fallState} from './fallen.js?v=2.22.18'
-import {deckAt} from './layout.js?v=2.22.18'
-import {bind,characterPose,hanging} from './motion.js?v=2.22.18'
-import {mannequin} from './skin.js?v=2.22.18'
+import {fallState} from './fallen.js?v=2.22.20'
+import {deckAt} from './layout.js?v=2.22.20'
+import {bind,characterPose,hanging} from './motion.js?v=2.22.20'
+import {mannequin} from './skin.js?v=2.22.20'
 export {characterPose}
 import * as T from './vendor/three.core.js';
-import {texImage,texture} from './geo.js?v=2.22.18';
-import {carryFor} from './carry.js?v=2.22.18'
-import {kits,clamp,trace} from './world.js?v=2.22.18';
+import {texImage,texture} from './geo.js?v=2.22.20';
+import {carryFor} from './carry.js?v=2.22.20'
+import {kits,clamp,trace} from './world.js?v=2.22.20';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Undo tools/packing.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.
@@ -260,6 +260,41 @@ export async function decodeModels(buffer){
  if(new Uint8Array(buffer)[0]===31)buffer=await new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
  return unpack(buffer)
 }
+// The existing sky probe supplies both the sharp coating and a much
+// softer secondary reflection. Normal.xy follows the curvature of the
+// baked cap. No additional maps or passes on the sight picture.
+function lensFilm(mat){
+ mat.customProgramCacheKey=()=>'port-lens-film-2'
+ mat.onBeforeCompile=shader=>{
+  const channel='varying vec2 lensRadius;\n'
+  shader.vertexShader=channel+shader.vertexShader.replace('#include <beginnormal_vertex>',`
+   #include <beginnormal_vertex>
+   lensRadius=normal.xy*4.38;`)
+  shader.fragmentShader=channel+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 filmRay=reflect(-normalize(vViewPosition),normal);
+   vec3 filmTone=sqrt(max(vec3(.0),diffuseColor.rgb));
+   float d=length(lensRadius);
+   float edge=smoothstep(.70,.995,d);
+   float seal=smoothstep(.83,.95,d)*(1.0-smoothstep(.951,1.04,d));
+   float band=filmRay.y+.18*filmRay.x+.055*d*d;
+   float arc=1.0-smoothstep(.017,.166,abs(band-.19));
+   float warm=smoothstep(.0,.28,-band-.26)*smoothstep(.24,.8,d);
+   vec3 skyLight=reflectedLight.indirectSpecular;
+   #if defined(USE_ENVMAP) && defined(ENVMAP_TYPE_CUBE_UV)
+    vec3 wing=normalize(vec3(filmRay.xy*1.36,filmRay.z));
+    vec3 sampleRay=envMapRotation*inverseTransformDirection(wing,viewMatrix);
+    skyLight=textureCubeUV(envMap,sampleRay,.056).rgb;
+   #endif
+   outgoingLight*=.42+.34*arc;
+   outgoingLight+=(.033+1.23*filmTone*filmTone)*(.65+.54*arc)*skyLight;
+   outgoingLight+=(.015+.31*filmTone)*vec3(.62,.87,1.15)*arc*arc;
+   outgoingLight+=vec3(.038,.017,.009)*warm*warm;
+   outgoingLight*=1.-.67*edge;
+   float skySheen=1.-smoothstep(.0,.158,length((filmRay.xy-vec2(.22,.131))*vec2(.7,2.4)));
+   outgoingLight+=vec3(.55,.80,1.)*(.033*seal*seal+.15*skySheen*skySheen*(1.-edge));
+   #include <opaque_fragment>`)
+ }
+}
 export function dress(m,art){
  // Separate finishes can share one decoded map and one GPU allocation.
  // Scope this cache to the material set, including its full-size callbacks.
@@ -328,6 +363,9 @@ export function dress(m,art){
  create('edge',null,.34,.64)
  const crystal=create('coating',null,.133,.65)
  crystal.userData.sky=art.sky;crystal.envMapIntensity=1.86
+ const lens=create('lensFilm',null,.105,.79)
+ lens.name='coating';lens.userData.sky=art.sky;lens.envMapIntensity=1.71
+ lensFilm(lens)
  burnish.envMapIntensity=1.22;walnut.envMapIntensity=.89
  create('glass',null,.19,.48)
  create('visor',null,.115,.81);m.visor.envMapIntensity=2.1;m.visor.userData.sky=art.sky
@@ -417,8 +455,10 @@ export function collect(m,key,rig=false){
   if(!rig&&part==='ring'&&key.startsWith('tideBall'))continue
   const shell=material==='blued'&&key.startsWith('addon_vmx_')
   const enamel=material==='shellac'&&key.startsWith('tideBall')
-  const mat=shell?powderCoat(m[material],m.rubber?.normalMap):enamel?castEnamel(m[material]):m[material]
+  const crown=material==='coating'&&/^addon_(compact|prism|precision|variable)_/.test(key)
+  const mat=crown&&m.lensFilm?m.lensFilm:shell?powderCoat(m[material],m.rubber?.normalMap):enamel?castEnamel(m[material]):m[material]
   const mesh=new T.Mesh(g,mat)
+  if(crown)mesh.userData.curvedLens=true
   if(rig&&!parts[part]){const grp=parts[part]=new T.Group();grp.name=part;root.add(grp)}
   const parent=rig?parts[part]:root;parent.add(mesh);mesh.name=part
  }

@@ -47,6 +47,20 @@ export function studyViews(){
  return views
 }
 
+export function opticViews(){
+ const views=[]
+ for(const shot of fittingViews()){
+  if(shot.socket!==1||shot.action!=='aim')continue
+  const take=(prefix,action,t,pose=shot.pose)=>views.push({...shot,name:prefix+'-'+shot.optic,action,t,pose})
+  take('carry','',0)
+  take('angle','turn',.302)
+  take('sky','turn',.589,[25,56,28,22,-.14])
+  take('lift','raising',.57)
+  take('centre','aim',1)
+ }
+ return views
+}
+
 // Separate the near hand test from rifle geometry. Compare the long
 // and short glove patterns while the ring is attached, in the palm and
 // leaving the frame. Keep the prop timing identical in both modes.
