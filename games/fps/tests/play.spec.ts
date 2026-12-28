@@ -27,6 +27,73 @@ test('lobby retains its small cover if the full image fails to decode', async ({
   expect(errors).toEqual([]);
 });
 
+test('recover an interrupted render import while the scene and field packs load in parallel', async ({ page }) => {
+  test.setTimeout(110000);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', {
+    value: { saveData: true, effectiveType: '3g' },
+  }));
+  const requests: string[] = [];
+  page.on('request', request => requests.push(new URL(request.url()).pathname.split('/').pop()!));
+  let interrupted: Route | undefined;
+  const held = /\/render\.js\?v=/;
+  await page.route(held, route => { interrupted = route; }, { times: 1 });
+  await page.goto('/fps/');
+  await expect(page.locator('[data-do=play]')).toBeVisible();
+  expect(requests).not.toContain('render.js');
+  await page.locator('[data-do=play]').click();
+  await expect.poll(() => Boolean(interrupted)).toBe(true);
+  // These imports belong to the renderer. It has yet to send its first byte.
+  await expect.poll(() => requests).toEqual(expect.arrayContaining([
+    'blade-art.js', 'relight.js', 'field-kit.bin', 'three.module.js',
+  ]));
+  await interrupted!.abort('connectionreset');
+  await expect(page.locator('#loading')).toBeHidden({ timeout: 60000 });
+  await expect(page.locator('#matchBar')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: '战斗暂停' })).toBeVisible();
+  expect(requests.filter(file => file === 'render.js')).toHaveLength(2);
+  for (const name of ['field-kit.bin', 'field-units.bin', 'field-surfaces.bin', 'field-gear.bin', 'three.core.js']) {
+    expect(requests.filter(file => file === name)).toHaveLength(1);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('a persistent interruption stops at a usable lobby or a manual reconnect', async ({ page }) => {
+  test.setTimeout(50000);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', {
+    value: { saveData: true, effectiveType: '3g' },
+  }));
+  const entry = /\/app\.js\?v=/;
+  let lobby = 0, battle = 0;
+  await page.route(entry, route => { lobby++; return route.abort('connectionreset'); });
+  await page.goto('/fps/');
+  const reconnect = page.getByRole('button', { name: '重新连接' });
+  await expect(reconnect).toBeVisible({ timeout: 12000 });
+  expect(lobby).toBe(3);
+  await page.unroute(entry);
+  await page.route(/\/render\.js\?v=/, route => { battle++; return route.abort('connectionreset'); });
+  await reconnect.click();
+  const play = page.locator('[data-do=play]');
+  await expect(play).toBeVisible();
+  await play.click();
+  await expect(page.locator('#notice')).toContainText('战场连接中断', { timeout: 12000 });
+  await expect(page.locator('#loading')).toBeHidden();
+  await expect(play).toBeEnabled();
+  await expect(play).toBeVisible();
+  expect(battle).toBe(3);
+  const refresh = page.locator('#notice').getByRole('button', { name: '重新连接' });
+  await expect(refresh).toBeVisible();
+  expect(await page.evaluate(() => document.pointerLockElement === null)).toBe(true);
+  await page.unroute(/\/render\.js\?v=/);
+  await Promise.all([page.waitForEvent('domcontentloaded'), refresh.click()]);
+  await expect(play).toBeVisible();
+  await expect(page.locator('#field')).toBeHidden();
+  expect(await page.evaluate(() => document.pointerLockElement === null)).toBe(true);
+  expect(battle).toBe(3);
+});
+
 async function tapMix(page: Page) {
   // Tap the final mix, downstream of every gain. A play() event alone cannot
   // tell us whether the actual MP3 decoded into audible samples.

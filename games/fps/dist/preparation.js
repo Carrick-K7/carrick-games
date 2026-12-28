@@ -1,6 +1,55 @@
-import {media} from './resources.js?v=2.22.14'
-import {galleryItems} from './world.js?v=2.22.14'
+import {media} from './resources.js?v=2.22.15'
+import {galleryItems} from './world.js?v=2.22.15'
 const cache=new Map(),decoded=new Set(),art={meshes:{}}
+// Hints share the document's native module map with import(). An
+// unavailable hint cannot reject a match. Actual imports decide readiness.
+const queued=new Set()
+export function queueModules(list){
+ if(!globalThis.document?.head)return
+ for(const file of list){
+  if(queued.has(file))continue
+  queued.add(file)
+  const link=document.createElement('link')
+  link.rel='modulepreload'
+  link.href=new URL(file,import.meta.url).href
+  document.head.append(link)
+ }
+}
+// The first interrupted response can be a nested import (Three, skin,
+// lighting, etc). Share pending work with the rack and all model packs.
+// Older browsers retain failed module records for the document lifetime.
+// Independent roots may use a fragment on retry. Fragments never reach
+// the server. Shared modules (in particular Three and the decoder) always
+// have a single identity, including in the gallery.
+const modules=new Map(),recovering=new Map(),connections=new Set()
+export function watchModules(callback){
+ connections.add(callback)
+ callback(Math.max(0,...recovering.values()))
+ return ()=>connections.delete(callback)
+}
+function signalRetry(key,attempt){
+ if(attempt)recovering.set(key,attempt)
+ else if(!recovering.delete(key))return
+ const max=Math.max(0,...recovering.values())
+ for(const update of connections)update(max)
+}
+export function loadModule(key,load){
+ if(modules.has(key))return modules.get(key)
+ const request=async()=>{
+  for(let n=0;;n++){
+   try{return await load(n?'#reconnect-'+n:'')}
+   catch(error){
+    if(!(error instanceof TypeError)||!/fetch|network|importing a module|load failed|module script/i.test(error.message))throw error
+    if(n===2)throw Object.assign(new TypeError(error.message,{cause:error}),{transport:true})
+    signalRetry(key,n+1)
+    await new Promise(done=>setTimeout(done,500*(n+1)))
+   }
+  }
+ }
+ const job=request().finally(()=>signalRetry(key,0)).catch(error=>{modules.delete(key);throw error})
+ modules.set(key,job)
+ return job
+}
 const common=['ripstop','oxide','hide','alloy','sky','grain','patina']
 const landscape=['airframe','pier','operator','recovery','ground','plate','graphite','cement']
 // The lobby's module graph is our first real transfer sample. A nominal
@@ -114,7 +163,7 @@ function mesh(k,required=false){
  const job=once('mesh:'+k,async(signal,progress)=>{
   const [buffer,{decodeModels}]=await Promise.all([
    download(file,signal,progress,required?'high':'auto'),
-   import('./collection.js?v=2.22.14').catch(cause=>{
+   loadModule('decoder',()=>import('./collection.js?v=2.22.15')).catch(cause=>{
     throw Object.assign(Error('模型解码器不可用',{cause}),{permanent:true,decoder:true})
    })
   ])
