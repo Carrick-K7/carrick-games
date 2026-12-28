@@ -118,7 +118,12 @@ export function lightFixture(k:FurnitureKit,tall:boolean,style:HouseLamp='standa
   put(turn([[.028,h-depth*.69],[.035,h-depth*.58],[.024,h-depth*.32],[.026,h-depth*.14]],10),m.brass,0,0,0);
   put(shade(t,b,depth,tall),m.linen,0,h,0);
   put(new THREE.SphereGeometry(tall?.047:.034,9,5),m.lampGlow,0,h-depth*.22,0);
-  for(let i=0;i<3;i++){const a=i*Math.PI*2/3;rail(k,[0,h-depth*.34,0],[Math.cos(a)*b*.94,h-depth*.45,Math.sin(a)*b*.94],.0036,m.brass,4);}
+  // Seat the three struts inside the lower binding hoop.
+  const hoop=b-.006;
+  for(let i=0;i<3;i++){
+    const a=i*Math.PI*2/3;
+    rail(k,[0,h-depth*.34,0],[Math.cos(a)*hoop,h-depth*.5+.006,Math.sin(a)*hoop],.0036,m.brass,4);
+  }
 }
 
 export function vessel(radius: number, h: number, foot = .45, n = radius < .10 ? 14 : radius < .20 ? 18 : 24) {

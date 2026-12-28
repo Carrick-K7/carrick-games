@@ -91,6 +91,10 @@ async function inspect(args) {
       if(!Object.values(decoded[field]).length||Object.values(decoded[field]).some(s=>s!=='decoded'))
         throw Error(field+': '+JSON.stringify(decoded[field]));
     }
+    if(scene.loom){
+      decoded.loom=await scene.loom.ready;
+      if(Object.values(decoded.loom).some(s=>s!=='decoded'))throw Error('Invalid dye or pile sheet');
+    }
     if(scene.radiance){
       decoded.radiance=await scene.radiance.ready;
       if(Object.values(decoded.radiance).some(s=>s!=='decoded'))throw Error(JSON.stringify(scene.radiance.failures));

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { VillaCloseStock } from './villaCloseStock.js';
 import { VillaVisibleRanges } from './villaVisibleRanges.js';
 import { VillaWallVisibility } from './villaWallVisibility.js';
 
@@ -27,9 +28,9 @@ export class VillaStaticView {
   private readonly worldBounds = new THREE.Box3();
   private targetMatrix: THREE.Matrix4 | null = null;
   private readonly wallHides = (local: THREE.Box3) => this.walls!.hidden(this.targetMatrix ? this.worldBounds.copy(local).applyMatrix4(this.targetMatrix) : local);
-  constructor(root: THREE.Object3D, softwareWallCulling = false, private readonly sunLight: THREE.DirectionalLight | null = null) {
+  constructor(root: THREE.Object3D, softwareWallCulling = false, private readonly sunLight: THREE.DirectionalLight | null = null, detail?: VillaCloseStock) {
     this.walls = softwareWallCulling ? new VillaWallVisibility(root) : null;
-    root.traverse(object => {
+    const register = (object:THREE.Object3D) => {
       if (!(object instanceof THREE.Mesh) || !object.frustumCulled || object instanceof THREE.InstancedMesh || object instanceof THREE.SkinnedMesh || object.morphTargetInfluences) return;
       const mats = Array.isArray(object.material) ? object.material : [object.material];
       // A custom shader or displacement map may move vertices beyond authored CPU bounds.
@@ -40,7 +41,11 @@ export class VillaStaticView {
       const positions=p instanceof THREE.BufferAttribute && p.usage===THREE.StaticDrawUsage ? p : null;
       g.computeBoundingBox(); this.candidates.push({mesh:object,source:g,ranges:VillaVisibleRanges.forMesh(object,softwareWallCulling),
         material,hook:material?.onBeforeCompile ?? null,positions,version:positions?.version ?? -1});
-    });
+    };
+    root.traverse(register);
+    // A different cut of the same material needs its own bounds and ranges.
+    // Only one source can match mesh.geometry in a camera pass.
+    detail?.withFine(parts=>parts.forEach(({mesh})=>register(mesh)));
   }
   /** Called once, just after the Estate's position-preserving light, finish and fitted
    * mirror hooks were installed. Never infer future shader safety from a name or cache key. */
