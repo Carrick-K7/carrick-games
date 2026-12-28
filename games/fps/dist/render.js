@@ -1,28 +1,28 @@
-import {rollAtlas} from './fleet.js?v=2.22.15'
-import {demolitionArt} from './demolition-art.js?v=2.22.15'
-import {rocketArt} from './rocket-art.js?v=2.22.15'
-import {squadArms} from './squad.js?v=2.22.15'
-import {deathView} from './fallen.js?v=2.22.15'
-import {fitModel,paintGlass} from './mounts.js?v=2.22.15'
-import {kits} from './world.js?v=2.22.15'
-import {createResolutionController} from './resolution-controller.js?v=2.22.15'
-import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.15'
-import {cast,castPose} from './handling.js?v=2.22.15'
-import {Daylight,skyBelt,paintProbe} from './daylight.js?v=2.22.15'
-import {Ruins} from './ruins.js?v=2.22.15'
-import {finish} from './finish.js?v=2.22.15'
-import {roomAt} from './layout.js?v=2.22.15'
-import {Contacts} from './contact.js?v=2.22.15'
-import {createLights,contactLight,anchorSun,sizeDepth} from './relight.js?v=2.22.15'
-import {Raster} from './raster.js?v=2.22.15';
+import {rollAtlas} from './fleet.js?v=2.22.16'
+import {demolitionArt} from './demolition-art.js?v=2.22.16'
+import {rocketArt} from './rocket-art.js?v=2.22.16'
+import {squadArms} from './squad.js?v=2.22.16'
+import {deathView} from './fallen.js?v=2.22.16'
+import {fitModel,paintGlass} from './mounts.js?v=2.22.16'
+import {kits} from './world.js?v=2.22.16'
+import {createResolutionController} from './resolution-controller.js?v=2.22.16'
+import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.16'
+import {cast,castPose} from './handling.js?v=2.22.16'
+import {Daylight,skyBelt,paintProbe} from './daylight.js?v=2.22.16'
+import {Ruins} from './ruins.js?v=2.22.16'
+import {finish} from './finish.js?v=2.22.16'
+import {roomAt} from './layout.js?v=2.22.16'
+import {Contacts} from './contact.js?v=2.22.16'
+import {createLights,contactLight,anchorSun,sizeDepth} from './relight.js?v=2.22.16'
+import {Raster} from './raster.js?v=2.22.16';
 import * as T from './vendor/three.module.js';
-import {clamp,rand,dist} from './world.js?v=2.22.15';
-import {handShadows,V,PI,paint,glow,flame} from './geo.js?v=2.22.15';
-import {infantry,dress,collect,finishProp} from './collection.js?v=2.22.15';
-import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.15';
-import {terrain} from './port.js?v=2.22.15';
+import {clamp,rand,dist} from './world.js?v=2.22.16';
+import {handShadows,V,PI,paint,glow,flame} from './geo.js?v=2.22.16';
+import {infantry,dress,collect,finishProp} from './collection.js?v=2.22.16';
+import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.16';
+import {terrain} from './port.js?v=2.22.16';
 
-import {prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.22.15'
+import {prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.22.16'
 export const loadImages=(which='catalog',ids=[],progress)=>prepare(which,ids,progress)
 // A shared prefiltered sky provides directionally consistent reflections on coated and bare surfaces.
 function environment(renderer,art){
@@ -191,6 +191,8 @@ export class Display{
   const mask=this.mods[id]||0
   fitModel(gun,this.materials,mask)
   if(!this.soft&&gun.userData.shadowMask!==mask){
+   // A new fitting can introduce materials below an existing rig.
+   for(const group of gun.userData.accessories||[])this.daylight?.include(group)
    handShadows(gun);gun.userData.shadowMask=mask
   }
   return gun

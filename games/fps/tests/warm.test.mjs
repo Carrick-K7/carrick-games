@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import * as T from '../dist/vendor/three.module.js'
-import {Display} from '../dist/render.js?v=2.22.15'
-import {infantry} from '../dist/collection.js?v=2.22.15'
-import {squadArms} from '../dist/squad.js?v=2.22.15'
+import {Display} from '../dist/render.js?v=2.22.16'
+import {infantry} from '../dist/collection.js?v=2.22.16'
+import {squadArms} from '../dist/squad.js?v=2.22.16'
 import {loadArt} from '../tools/framebench.cjs'
 
 const art=await loadArt(),m={assets:art.meshes}
