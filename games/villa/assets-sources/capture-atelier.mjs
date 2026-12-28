@@ -2,13 +2,11 @@
  * fixture updates, in-game hooks or changes to the runtime renderer. */
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
-import { readFile, mkdir, writeFile } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { cameras, light, salon, travels, travelling, originalViews, downpour } from './atelier-cameras.mjs';
+import { atelierRoot as root, readAtelierBuild, sha } from './read-atelier-build.mjs';
+import { cameras, light, salon, travels, travelling, originalViews, downpour, portico } from './atelier-cameras.mjs';
 
-const root=fileURLToPath(new URL('../../../',import.meta.url));
 // Multiple studies may share the browser executable. Each gets an
 // independent context, instance, clock, material inventory and output folder.
 const studies=[[]];
@@ -17,24 +15,7 @@ for(const arg of process.argv.slice(2)) {
   else studies.at(-1).push(arg);
 }
 assert.equal(new Set(studies.map(a=>a[0])).size,studies.length,'Use unique survey labels');
-const sha=data=>createHash('sha256').update(data).digest('hex');
-const dist=join(root,'out');
-const release=JSON.parse(await readFile(join(dist,'villa/current.json')));
-assert.equal(release.id,'villa');
-assert.match(release.revision,/^[0-9a-f]{40}$/);
-assert.match(release.version,/^\d+\.\d+\.\d+$/);
-assert.equal(release.base,'/villa/releases/'+release.version+'/'+release.revision+'/');
-const descriptor=await readFile(join(dist,release.base,'release.json'));
-assert.equal(sha(descriptor),release.digest);
-const manifest=JSON.parse(descriptor);
-for(const key of ['id','schema','base','revision','version','updated'])assert.equal(release[key],manifest[key]);
-const source=new Map();
-for(const [name,digest] of Object.entries(manifest.files)){
-  assert(name.split('/').every(part=>/^[a-zA-Z0-9_.-]+$/.test(part)&&part!=='.'&&part!=='..'));
-  const body=await readFile(join(dist,release.base,name));
-  assert.equal(sha(body),digest,name);
-  source.set(release.base+name,body);
-}
+const {release,manifest,source}=await readAtelierBuild();
 const windows=process.platform==='win32';
 const browser=await chromium.launch(windows?{
   executablePath:process.env.VILLA_CHROME??'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -46,7 +27,7 @@ async function inspect(args) {
   const [w,h]=pixels.split('x').map(Number), frames=Number(n);
   assert(w>=320 && h>=320 && w<=7680 && h<=4320 && Number.isInteger(frames) && (frames===0||frames>=2));
   const out=join(root,'.ci','atelier',label);
-  const selection=({salon,travels,downpour,all:originalViews})[ids]??ids.split(',');
+  const selection=({salon,travels,portico,downpour,all:originalViews})[ids]??ids.split(',');
   for (const id of selection) assert(Object.hasOwn(cameras,id),id);
   const periods=lights.split(',');
   for(const period of periods)assert(Object.hasOwn(light,period),period);
@@ -90,6 +71,10 @@ async function inspect(args) {
       decoded[field]=field==='roomMirrors'?handle.states:states;
       if(!Object.values(decoded[field]).length||Object.values(decoded[field]).some(s=>s!=='decoded'))
         throw Error(field+': '+JSON.stringify(decoded[field]));
+    }
+    if(scene.quarry){
+      decoded.quarry=await scene.quarry.ready;
+      if(Object.values(decoded.quarry).some(s=>s!=='decoded'))throw Error('Missing exterior stone');
     }
     if(scene.loom){
       decoded.loom=await scene.loom.ready;
@@ -191,6 +176,7 @@ async function inspect(args) {
       Object.assign(home,{timeOfDay,darkness,rain,weather:rain?'rain':'clear'});
       for(const k of Object.keys(home.roomLights)){home.roomLights[k]=lamps;home.lightLevels[k]=+lamps;}
       s.curtains.closed.living=settings.closed;s.curtains.phase.living=s.curtains.shade.living=+settings.closed;
+      home.lighting.entryLevel=settings.entry??0;
       s.evening=darkness>.2;s.fireplace=fireplace;home.revision++;
       function draw({position:[x,y,z],target:[tx,ty,tz],fov},t){
         const view={x,y,z,eyeHeight:0,yaw:Math.atan2(x-tx,z-tz),pitch:Math.atan2(ty-y,Math.hypot(x-tx,z-tz)),fov};
