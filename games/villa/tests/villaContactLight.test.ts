@@ -123,3 +123,40 @@ it('moves the shadow camera by integral light-space pixels at each focus cut', (
   }
   sun.dispose();
 });
+
+
+it('resolves road water from the same off-axis HDR eye and restores the ordinary dry pass',()=>{
+  const light=new VillaContactLight();
+  const camera=new THREE.PerspectiveCamera(52,1.78,.04,3200);
+  camera.rotation.set(-.33,.71,-.081,'YXZ');
+  camera.setViewOffset(2048,1280,137,335,1377,796);
+  camera.updateMatrixWorld(true);
+  const up=new THREE.Vector3(0,1,0).transformDirection(camera.matrixWorldInverse);
+  const use:boolean[]=[], pictures:THREE.ShaderMaterial[]=[];
+  const renderer={
+    domElement:{width:1377,height:796},info:{autoReset:true},
+    setRenderTarget(){},
+    render(mesh:THREE.Mesh){
+      const mat=mesh.material as THREE.ShaderMaterial;
+      pictures.push(mat);
+      if(mat.name==='villa/contact-light')use.push(mat.uniforms.wetPass!.value);
+    },
+  } as unknown as THREE.WebGLRenderer;
+  const world=vi.fn();
+  try{
+    const sky={horizon:new THREE.Color(0x909a97),top:new THREE.Color(0x395c79)};
+    light.draw(renderer,camera,world,sky);
+    const wet=pictures[1]!;
+    expect(wet.uniforms.wetHorizon!.value).toEqual(sky.horizon);
+    expect(wet.uniforms.wetZenith!.value).toEqual(sky.top);
+    expect(wet.uniforms.depthView!.value).toBe(pictures[0]!.uniforms.depthView!.value);
+    expect(wet.uniforms.wetUp!.value.distanceTo(up)).toBeLessThan(1e-8);
+    expect(wet.uniforms.wetPass!.value).toBe(false);
+    expect(wet.fragmentShader).toContain('wetResolve(');
+    expect(wet.fragmentShader.indexOf('inLight=wetResolve')).toBeLessThan(wet.fragmentShader.indexOf('<tonemapping_fragment>'));
+    light.draw(renderer,camera,world);
+    expect(use).toEqual([true,false]);
+    expect(pictures).toHaveLength(4);
+    expect(world).toHaveBeenCalledTimes(2);
+  }finally{light.dispose();}
+});

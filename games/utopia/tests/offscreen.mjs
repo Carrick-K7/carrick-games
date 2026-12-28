@@ -1,4 +1,5 @@
-import { roomUniforms, setRoomLights } from '../src/roomLight.ts'
+import { LocalShade } from '../src/localShade.ts'
+import { roomDaylight, roomUniforms, setRoomLights } from '../src/roomLight.ts'
 import { wetProjection } from '../src/wetStreet.ts'
 import { meshData } from './meshData.mjs'
 // Headless geometry / shader regression input. This does not require a browser or DOM.
@@ -91,6 +92,11 @@ function record(name, hour = 15.13) {
   const unit = rig.street?.unit ?? w.rooms.watching?.visit?.unit ?? 0
   const lamps = roomUniforms()
   setRoomLights(lamps, indoor, unit)
+  roomDaylight(lamps, hour*60, [0,.36,.67,1,.18][w.weather])
+  const shade = new LocalShade()
+  shade.resize(2,4096)
+  shade.aim(cam,sun,lamps.roomFrame.value,lamps.roomExtent.value,lamps.roomWindow.value,
+    hour>6&&hour<18 ? 1 : 0,true,!!cam.userData.closedRoom)
   const up = new T.Vector3(), lens = new T.Vector2()
   wetProjection(cam, up, lens)
   const file = process.env.OUTPUT || 'shots'
@@ -102,6 +108,8 @@ function record(name, hour = 15.13) {
       mirrorPV,
       reflectionEye: mirror.position.toArray(),
       wetUp: up.toArray(), wetLens: lens.toArray(),
+      contactParams: shade.params.toArray(), contactPV: shade.projection.toArray(), enclosed: !!cam.userData.closedRoom,
+      roomWindow: lamps.roomWindow.value.toArray(), roomSun: lamps.roomSun.value.toArray(),
       roomFrame: lamps.roomFrame.value.toArray(), roomExtent: lamps.roomExtent.value.toArray(),
       roomBulbs: lamps.roomBulbs.value.flatMap(lamp => lamp.toArray()),
       terrace: indoor ? (w.rooms.light(indoor, unit, w.minutes) ? 2 : 3)

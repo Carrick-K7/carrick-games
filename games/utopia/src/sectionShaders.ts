@@ -42,7 +42,7 @@ float shadeAt(vec3 n){
  for(int j=0;j<12;j++){
   float a=float(j)*2.399963;
   vec2 delta=sqrt(float(j)+.5)*vec2(sin(a),cos(a))*pixelSize*.93;
-  s+=texture(shade,vec3(uv.xy+delta,uv.z-.00034));
+  s+=texture(shade,vec3(uv.xy+delta,uv.z-.000139));
  }
  return s/12.;
 }
@@ -53,11 +53,11 @@ void main(){
  float style=F.x;
  float sun=style==52.&&min(wall.x,wall.y)<-2.6?1.:shadeAt(n);
  float height=P.y-.22;
- vec3 key=normalize(vec3(3.,6.,4.));
+ vec3 key=normalize(-vec3(lightPV[0].z,lightPV[1].z,lightPV[2].z));
  if(style==53.&&dot(F.zw,F.zw)>.5)coat=mapleCoat(P,Q,n,eye,F.zw,day,lamps);
  float lambert=max(dot(n,key),0.);
  float side=dot(n,vec3(-.07,.075,.024));
- float grid=0.;
+ float roomMask=0.;
  if(style==52.){
    vec2 outside=max(-wall-.19,vec2(0.));
    float ring=length(outside);
@@ -109,9 +109,9 @@ void main(){
  float soft=1.-.08*exp(-7.*abs(height))*(1.-abs(n.y));
  c*=soft*(fill+diffuse);
  if(roomExtent.x>0.){
-   // Keep the existing small shadow map for contact under furniture.
+   // Keep the directional shadow map for contact under furniture.
    vec3 night=c*vec3(.321,.424,.538);
-   c=mix(night,c,day)+roomLighting(P,n,albedo,day,lamps)*(.76+.24*sun);
+   c=mix(night,c,day)+roomLighting(P,n,albedo,day,lamps,roomMask)*(.76+.24*sun);
  }else{
    // Illustrative floors have no simulated fixtures or switches.
    vec3 night=c*vec3(.42,.551,.702);
@@ -120,9 +120,14 @@ void main(){
    c=mix(mix(night,warm,lamps),c,day);
    c+=vec3(.041,.022,.007)*downlight*lamps;
  }
- if(style==3.||style==9.||style==10.)c+=C*(.31+.42*(1.-day));
- if(style==5.)c+=.09*C;
+ if(style==3.||style==9.||style==10.){
+   bool fixture=(style==10.&&F.y>0.)||(style==9.&&F.y==1.);
+   c+=C*(.31+.42*(1.-day))*(fixture?lamps:1.);
+ }
+ if(style==5.)c+=.09*C*(F.w<0.?lamps:1.);
  c+=coat;
+ if((style==10.&&F.y>0.)||(style==9.&&F.y==1.)||(style==5.&&F.w<0.))c=fixtureColor(c,C,style);
+ else if(style!=53.)c=roomFinish(c,roomMask,.782);
  if(style==53.&&dot(F.zw,F.zw)>.5)c=mapleHighlight(c*counterContact(Q,n.y),day);
  gl_FragColor=vec4(c,1.);
 }`

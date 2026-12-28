@@ -51,6 +51,7 @@ for (const name of process.argv.slice(2)) {
     span: v.u.span.value.toArray(),
     day: v.u.day.value,
     lamps: v.u.lamps.value,
+    roomWindow: v.u.roomWindow.value.toArray(), roomSun: v.u.roomSun.value.toArray(),
     roomFrame: v.u.roomFrame.value.toArray(),
     roomExtent: v.u.roomExtent.value.toArray(),
     roomBulbs: v.u.roomBulbs.value.flatMap(light => light.toArray()),

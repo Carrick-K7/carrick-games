@@ -6,7 +6,7 @@ import { mkdir, stat, writeFile } from 'node:fs/promises'
 import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-import { cityView, cityViews } from './cityViews.mjs'
+import { cityView, cityViews, walkView } from './cityViews.mjs'
 import { cafeView } from './cafeView.mjs'
 
 const [, , input, output, suite = 'cafe', pixels = '1920'] = process.argv
@@ -17,6 +17,33 @@ const offline = !revision && (await stat(base)).isFile()
 const url = revision ? 'https://games.carrick7.com/utopia/' : offline ? pathToFileURL(base).href : 'https://localhost/utopia/'
 const lights = { morning: [572, 0], noon: [750, 0], dusk: [1066, 0], rain: [1215, 3] }
 const samples = suite === 'city' ? [...cityViews] : []
+if (suite === 'light' || suite === 'lamps') {
+  const byName = key => cityViews.find(v=>v.id.startsWith(key+'-'))
+  for (const [name, [time, weather]] of Object.entries(lights)) {
+    if (suite === 'lamps' && !['morning','rain'].includes(name)) continue
+    for (const [where, shot] of [
+      ['cafe', { view: 'door', phase: 'brew', lot: 19 }],
+      ['counter', { view: 'counter', phase: 'brew', lot: 19 }],
+      ['section', { view: 'section', phase: 'brew', lot: 19 }],
+      ['lounge', { lot: 2057, enter: 1 }],
+      ['home', byName('S02')],
+      ['upstairs', { lot: 2057, cut: [1,1] }],
+      ['shop', byName('S04')],
+    ]) {
+      for (const lamp of [false,true]) samples.push({ ...shot, time, weather, lamp, id: [name,where,lamp?'on':'off'].join('-') })
+    }
+    if (suite === 'light'){
+      for (const key of ['S01','S06','S07','S09','S12','S22']) {
+        const shot=byName(key)
+        samples.push({ ...shot, time, weather, id: [name,shot.id].join('-') })
+      }
+    }
+  }
+}
+if (suite === 'walk') {
+  for(const [track,time,rig] of [['lunch',700,[1.49,.95,.597,.52]],['work',492,[.43,-1.16,.311,.356]]])
+    for(let step=0;step<19;step++) samples.push({track,time,weather:0,step,rig,id:track+'-'+String(step).padStart(2,'0')})
+}
 if (suite === 'service') {
   const scenes = [
     ['pantry', 'fetch', .47], ['board', 'prep', .79], ['board', 'cut', .62],
@@ -146,7 +173,8 @@ try {
       rows.push({ id: s.id, size: [desktop.width, desktop.height] })
       continue
     }
-    const row = await page.evaluate(s.view ? cafeView : cityView, s)
+    const row = await page.evaluate(s.track ? walkView : s.view ? cafeView : cityView, s)
+    if (typeof s.lamp === 'boolean') assert.equal(row.lamp, s.lamp)
     assert.equal(row.time, s.time)
     assert.equal(row.weather, s.weather)
     if (native) assert.deepEqual(row.size, mobile ? [390, 844] : [desktop.width, desktop.height])

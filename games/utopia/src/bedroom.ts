@@ -81,8 +81,8 @@ function bedside(k: Kit, x: number, y: number, z: number, c: number, side: numbe
   const lamp = x + side * .236, center = z + .006
   k.cyl(lamp, y + .016, center, .127, .032, walnut)
   k.cyl(lamp, y + .094, center, .022, .14, gold)
-  k.cyl(lamp, y + .135, center, .158, .017, 0xffc475, lit ? 10 : 0)
-  k.add(shade, lamp, y + .192, center, .162, .111, .162, lit ? 0xffad58 : 0xe8bb80, lit ? 10 : 0)
+  k.cyl(lamp, y + .135, center, .158, .017, 0xffc475, lit ? [10, 3] : 0)
+  k.add(shade, lamp, y + .192, center, .162, .111, .162, lit ? 0xffad58 : 0xe8bb80, lit ? [10, 3] : 0)
   k.cyl(lamp, y + .249, center, .109, .012, honey)
   k.ball(lamp, y + .263, center, .026, .026, .026, gold)
 }

@@ -70,7 +70,7 @@ export function household(
     music = family.some(p => /音乐|爵士|唱|琴|吉他/.test(p.hobby))
   const c = [0x568785, 0xcb755a, 0x537799, 0x80a56e][(l.seed + index) % 4]
   const lit = w.rooms.light(l, u.j, w.minutes),
-    lamp = lit ? 10 : 0
+    lamp = lit ? [10, 3] : 0
   if (section) k.at(-u.x, -1.84 * section.floor, -mid)
   else k.at(l.x, 0, l.z, lotAngle(l))
   const X = (a: number) => u.x + s * a

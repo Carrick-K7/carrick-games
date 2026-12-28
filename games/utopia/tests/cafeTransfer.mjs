@@ -91,3 +91,27 @@ for (let i=1; i<positions.length; i++) {
 }
 assert(maxStep<.035, 'Cup teleports')
 console.log('PASS coffee transfer through the rear opening and skin clearance at three heights', maxStep)
+
+// User time changes rebuild visits. The engine may remain paused for the
+// whole transition, so no step() may be required to place an active worker.
+const { Simulation } = await import('../src/simulation.ts')
+const { sample } = await import('../src/city.ts')
+const world = new Simulation(sample(),572)
+const breakfast = world.breakfast
+world.locked = true
+world.t=0
+world.setTime(572)
+world.step(1.68)
+world.speed=0
+const before = { t:world.t, sold:breakfast.receipt, cold:breakfast.cold, cook:breakfast.cook }
+for (const time of [1066,1215]) {
+  world.setTime(time)
+  const scene=breakfast.scene(world)
+  assert.equal(scene.stage,'brew')
+  assert.equal(scene.worker,breakfast.worker.id)
+  const visit=breakfast.worker.visit, pose=cafePose(scene)
+  assert.equal(visit.phase,'制作咖啡')
+  assert.deepEqual([visit.x,visit.z,visit.a],[pose.x,pose.z,pose.a])
+  assert.deepEqual({t:world.t,sold:breakfast.receipt,cold:breakfast.cold,cook:breakfast.cook},before)
+}
+console.log('PASS paused seek, on-shift cafe worker stays with the in-progress order')

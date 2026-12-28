@@ -1,3 +1,5 @@
+import { isCoffee } from './designs.ts'
+import { cafeFinish } from './cafeSurface.ts'
 import type { InstancedBufferAttribute } from 'three'
 import { type Lot, civic } from './city.ts'
 import { room } from './interiors.ts'
@@ -20,12 +22,15 @@ export class WindowLights {
     if (!room(l)) return build(k, l)
     const start = this.circuits.length, n = unitCount(l)
     for (let unit = 0; unit < n; unit++) this.circuits.push({ lot: l, unit, panes: [] })
-    k.control = ([style, flag], x, y) => {
+    const bar = isCoffee(l)
+    k.control = ([style, flag, , mask], x, y) => {
       if (dwelling(l) && [1, 2, 54, 55].includes(style)) {
         // This is the local centre of the wall or sash, before lot rotation.
         return start + (n === 1 ? 0 : Math.floor(n * (x / 7.66 + .5)))
       }
       if (style === 10 && flag === 1) return start
+      if (bar && ((style === 5 && mask === -1) || (style === 9 && flag === 1) ||
+          (style === 10 && flag === 2) || (style === cafeFinish.display && flag === 1))) return start
       if (civic(l.kind) && style === 1 && y < 2.38) return start
     }
     try {
