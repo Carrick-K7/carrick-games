@@ -29,10 +29,10 @@ const coping: Section = [[-.225,-.094],[-.040,-.094],[.006,-.064],[.112,-.064],[
   [.204,-.049],[.238,-.033],[.238,.075],[.219,.095],[-.225,.095]];
 
 export function createVillaEnvelope(parent: THREE.Object3D, m: VillaSurfaces,
-  quarry=villaQuarryStone(), entry?:VillaEntryGlass, plinth=villaBeddedStone(quarry), frames=satinBronze()) {
+  quarry=villaQuarryStone(), entry?:VillaEntryGlass, plinth=villaBeddedStone(quarry), frames=satinBronze(),
+  interior=roomFinishes()) {
   const shell = new VillaModelBuilder(parent, 'villa-fabric-and-joinery');
   const agedBronze = villaMaterial('#52473f', .43, .58), gasket = villaMaterial('#343736', .87);
-  const interior = roomFinishes();
   const underside = villaMaterial('#ddd2bf', .94); underside.map = m.plaster.map;
   const oiledOak = m.oak.clone(); oiledOak.color.set('#b69472');
   const cutStone = m.stone.clone(); cutStone.color.set('#c4b5a1');
