@@ -985,6 +985,7 @@ export class VillaGame extends BaseGame {
     return {
       cameraAspect: this.scene?.cameraAspect,
       renderWidth: this.scene?.renderer.domElement.width,
+      softwareRenderer: this.scene?.lowSpec,
       renderHeight: this.scene?.renderer.domElement.height,
       paused: this.presentationPaused,
     };

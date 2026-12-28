@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { VILLA_INTERIOR_SWATCHES, VILLA_INTERIOR_SWATCH_NORMALS, VILLA_INTERIOR_NORMAL_SWATCH_META } from './villaInteriorSwatchData.js';
+import { bindVillaRelief } from './villaFinishAtlas.js';
 import { bindMillMaterial } from './villaMillFinish.js';
 import { bindSurfacePolish } from './villaSurfacePolish.js';
 import { bindTerraceCloth, terraceCanvas } from './villaFurnitureFinish.js';
@@ -115,11 +116,20 @@ export function bindRoomSurfaces(scene: THREE.Scene, maps: Record<RoomSwatch, TH
       const k = m.userData.villaInteriorFinish as RoomSwatch, stock = m.userData.villaMillStock;
       if (stock) {
         bindMillMaterial(m, maps[stock === 'limestone' ? 'limestone' : 'oak'], stock, normals?.oak);
+        bindVillaRelief(m);
         continue;
       }
       // Fine matt skim overhead. Wall trowel marks look like water stains
       // when tiled across the whole field of a grazing ceiling.
-      if (m.name === 'inside/chalk-soffit') continue;
+      if (m.name === 'inside/chalk-soffit') {
+        // Fine skim coat. Its pigment is separate from the trowelled walls.
+        if (normals?.plaster.userData.villaRelief) {
+          m.normalMap = normals.plaster;
+          bindVillaRelief(m);
+          m.needsUpdate = true;
+        }
+        continue;
+      }
       if (k && roles.includes(k)) {
         m.map = maps[k];
         bindSurfacePolish(m);
@@ -127,6 +137,7 @@ export function bindRoomSurfaces(scene: THREE.Scene, maps: Record<RoomSwatch, TH
         if (normals) {
           m.normalMap = normals[k];
           m.normalScale.setScalar(m.userData.villaInteriorRelief ?? ROOM_NORMAL_SCALE[k]);
+          bindVillaRelief(m);
         }
         m.needsUpdate = true;
       }
