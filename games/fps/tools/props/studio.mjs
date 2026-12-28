@@ -11,8 +11,8 @@ const alignment={
  14:[22,26,1.07],15:[-48,14,1.11],16:[53,38,1.03],17:[19,10,1.15],
  18:[54,19,1.085],19:[317,15,1.05],20:[61,39,1.02]
 }
-// Artist materials are collapsed into the existing shared shader set. Albedo
-// detail, longitudinal wood grain, wear, metal and glass remain distinct.
+// Keep the shared draw batches. The roughness interval of each original
+// finish travels separately, so e.g. bare steel need not shine like paint.
 function finish(id,label){
  const key=label.replace(/^[^_]+_/,'')
  if(key.includes('Wood'))return ['walnut',id===3?0xb46c40:id===6?0x976043:0xc38854]
@@ -37,6 +37,15 @@ function finish(id,label){
   Trigger:0xb59f74,Safety_Pad:0xada382
  }
  return ['blued',palette[key]||(/Black|Matte/.test(key)?0x2b3136:0x434b54)]
+}
+function response(material,label,reference){
+ // Glass needs transmission. A smoked insert can even bake to pure zero.
+ // Preserve the lens, rubber, smoke and cloth shaders during this pass.
+ if(!['blued','shellac','walnut'].includes(material)||label.endsWith('_Mag_Smoke'))return 0
+ const values=reference[label]
+ if(values?.length!==3||values.some((x,i)=>!Number.isFinite(x)||x<.08||x>1||i&&x<values[i-1]))
+  throw Error('Check Cycles roughness reference for '+label)
+ return values.reduce((n,x)=>n*256+Math.round(x*255),0)
 }
 const surface=([x,y,z])=>[(z+.1*x)*.003,(y+x*.41)*.005]
 function sights(g,id){
@@ -116,15 +125,20 @@ function sights(g,id){
 export function studio(id,level,legacy){
  const g=new Sculpt('gear'+id+'_'+level,level)
  const [a,l,s]=alignment[id],rig=rigs[id]
- const source=join(process.env.FPS_STUDIO||'../../.ci/studio',id+'-'+level+'.json')
+ const folder=process.env.FPS_STUDIO||'../../.ci/studio'
+ const source=join(folder,id+'-'+level+'.json')
  if(!existsSync(source))throw Error('Missing Blender exterior '+id+'. See tools/props/README.md for the offline extraction step.')
  const rows=JSON.parse(readFileSync(source))
+ const reference=JSON.parse(readFileSync(join(folder,id+'-roughness.json')))
  for(let [name,j,label,V,I] of rows){
   // Cosmetic markings on the removable QBU optic travel with its housing.
   if(id===16&&name.startsWith('Foregrip_'))j='body'
   if(id===19&&/^Mark_/.test(name))j='factoryLens'
   if(id===20&&/^Carry/.test(name))j='carry'
   const [m,tint]=finish(id,label),c=rgb(tint)
+  // These native groups are detached and reused as optional accessories.
+  // Leave those and the optical assembly on their own material path.
+  const band=['drum','support','footL','footR','factoryLens'].includes(j)?0:response(m,label,reference)
   const project=i=>{
    const b=i*6,x=-V[b+1]*s*.001,z=(a-V[b]*.001)*s
    let y=l+V[b+2]*s*.001
@@ -145,10 +159,10 @@ export function studio(id,level,legacy){
     if(exposed)handle.push(...tri)
     else fixed.push(...tri)
    }
-   append(g,'handstop',m,handle,project)
+   append(g,'handstop',m,handle,project,band)
    I=fixed
   }
-  append(g,j,m,I,project)
+  append(g,j,m,I,project,band)
  }
  for(const [key,p] of g.parts)if(!p.idx.length)g.parts.delete(key)
  if(id===1)for(const [key,p] of legacy().parts)if(p.j==='pack')g.parts.set(key,p)

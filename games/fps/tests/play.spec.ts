@@ -303,7 +303,11 @@ test('a delayed field portrait replaces the selected gun in place during play', 
   });
   await page.route(/\/art\/portrait14\.bin\?v=/, route => { pending.push(route); });
   type Frame = { step: number; level: number; id: number; count: number; geometry: number[] };
-  const frames = () => page.evaluate(() => (window as typeof window & { fieldFrames: Frame[] }).fieldFrames);
+  // Synchronous page.evaluate polling can sit behind several full software
+  // WebGL frames while the portrait request is being held. Notify the test
+  // on the actual draw transition and keep the last low pose for comparison.
+  let observed: Frame[] = [];
+  await page.exposeFunction('reportFieldFrames', (frames: Frame[]) => { observed = frames; });
   try {
     await page.goto('/fps/');
     await page.evaluate(async () => {
@@ -311,7 +315,7 @@ test('a delayed field portrait replaces the selected gun in place during play', 
       const { Display } = await import(src.replace('app.js?', 'render.js?'));
       const paint = Display.prototype.draw;
       const fieldFrames: Frame[] = [];
-      Object.assign(window, { fieldFrames });
+      const { reportFieldFrames } = window as typeof window & { reportFieldFrames: (poses: Frame[]) => Promise<void> };
       Display.prototype.draw = function (round: { time: number }, dt: number) {
         paint.call(this, round, dt);
         if (fieldFrames.length === 2 || round.time < .15) return;
@@ -320,18 +324,22 @@ test('a delayed field portrait replaces the selected gun in place during play', 
         const pose = { id, level, count, step: round.time, geometry: [iron, baseLength, L] };
         if (fieldFrames[0]?.level === level) fieldFrames[0] = pose;
         // A display refresh can occur twice in one 60 Hz simulation step.
-        else if (!fieldFrames.length || round.time > fieldFrames[0].step) fieldFrames.push(pose);
+        else if (!fieldFrames.length || round.time > fieldFrames[0].step) {
+          fieldFrames.push(pose);
+          void reportFieldFrames(fieldFrames);
+        }
       };
     });
     await page.locator('[data-do=play]').click();
     await expect(page.locator('#loading')).toBeHidden({ timeout: 60000 });
-    await expect.poll(frames, { timeout: 15000 }).toHaveLength(1);
-    expect((await frames())[0]).toMatchObject({ id: 14, level: 1, count: 1 });
+    await expect.poll(() => observed, { timeout: 15000 }).toHaveLength(1);
+    expect(observed[0]).toMatchObject({ id: 14, level: 1, count: 1 });
     expect(pending).toHaveLength(1);
     await pending.shift()!.continue();
-    await expect.poll(frames, { timeout: 30000 }).toHaveLength(2);
+    await expect.poll(() => observed, { timeout: 30000 }).toHaveLength(2);
     await page.keyboard.press('Escape');
-    const [low, high] = await frames();
+    const [low, high] = observed;
+    expect(low).toMatchObject({ id: 14, level: 1, count: 1 });
     expect(high).toMatchObject({ id: 14, level: 2, count: 1, geometry: low.geometry });
     expect(high.step).toBeGreaterThan(low.step);
     expect(portraits).toEqual(['portrait14.bin']);

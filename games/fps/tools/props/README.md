@@ -19,10 +19,20 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
 export FPS_STUDIO="$PWD/../../.ci/studio"
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
   --python tools/props/studio.py -- "$FPS_STUDIO_ROOT" "$FPS_STUDIO"
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
+  --python tools/props/response.py -- "$FPS_STUDIO_ROOT" "$FPS_STUDIO"
 sh tools/rebuild.sh kit recon arms
 node tools/compact.mjs --models
 node tools/resources.mjs
 ```
+
+### 原稿表面采样
+
+在 `studio.py` 导出的外观网格上，由 [response.py](response.py) 重新连接原稿材质。读取前同时核对工程和提取记录的 SHA-256。Cycles 以种子 31、CPU 四次采样将 ROUGHNESS 烘到线性浮点顶角属性。按三角形面积加权，输出每种材质的第 10、50、90 百分位到临时目录里的 `<编号>-roughness.json`。两条 Blender 命令均可在末尾追加相同的编号，只重取指定原稿。该测量用于校准外观，保留游戏自己的颜色、法线、光照和动作。
+
+原稿分区沿用软件绘制区块。导出按连续区块压缩三个 8 位数，忽略清理后消失的区块。解包时绑定归一化的 `finishBand`。WebGL 逐像素、软件预览逐顶点，把 Material Maker 粗糙度纹理的两侧变化分别映射到原稿明暗区间。无分区标记的面保持原响应。镜组、玻璃、可拆脚架与弹鼓、橡胶和布料走各自的材质。P90 的半透明件不使用纯零烘焙值。
+
+通过 `node tests/finish-band.test.mjs` 复查首包、两档网格和分区范围，另运行 `node tests/finish.test.mjs` 与 `node tests/oxide.test.mjs` 核对贴图、原有材质和配件隔离。采样结果和源工程均无需随网页分发。
 
 只重烘配件时，先生成 `FPS_PRISM`，然后运行 `sh tools/rebuild.sh addons`、`node tools/compact.mjs --models` 和 `node tools/resources.mjs`。使用 Windows 版 Blender 时，用 `wslpath -w` 将传入 Blender 的脚本、输入和输出转换成 Windows 路径。另一个系统中使用对应的 Python 和 Blender 安装路径。已在本工作树内导出两份中间数据后，可以从 `sh tools/rebuild.sh` 开始。使用分离的编辑器环境时，可预先用同一后台模式运行 `tools/props/read.py`，将 `--` 后的输出文件路径提供给 `FPS_GLB_DATA`。脚本不保存、修改或执行原工程中的脚本。更新原稿时按实际交付范围复核来源，再更新清单。
 
