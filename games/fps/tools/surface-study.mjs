@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url'
 import {join,extname} from 'node:path'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
-import {opticViews,castViews,separationViews,contactViews,groundViews,fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
+import {trimViews,opticViews,castViews,separationViews,contactViews,groundViews,fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
 
 const [label,...args]=process.argv.slice(2)
 assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]+$/.test(label||''),'Specify a new name for this capture')
@@ -25,7 +25,7 @@ const version=(await readFile(new URL('../VERSION',import.meta.url),'utf8')).tri
 const directory=fileURLToPath(new URL('../../../.ci/fps-study/',import.meta.url))
 const out=join(directory,label)
 const subset=new RegExp(option('views','.*')),keep=new RegExp(option('keep','.*'))
-const views=(args.includes('--optics')?opticViews():args.includes('--cast')?castViews():args.includes('--separation')?separationViews():args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
+const views=(args.includes('--trim')?trimViews():args.includes('--optics')?opticViews():args.includes('--cast')?castViews():args.includes('--separation')?separationViews():args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
 assert(views.length&&new Set(views.map(v=>v.name)).size===views.length)
 await mkdir(directory,{recursive:true})
 await mkdir(out)
@@ -49,7 +49,7 @@ try{
  await page.goto(origin)
  const device=await page.evaluate(async({soft,compact,large,lens,quality,brightness,version,ids})=>{
   const load=name=>import('/'+name+'.js?v='+version)
-  const [{Round},{Display},{prepare,propDetail,propAtlas},{groupIndex},{finishProp},{roofs},{pickAttachment,customize},{cast}]=
+  const [{Round},{Display},{prepare,propDetail,propAtlas},{groupIndex},{collect,finishProp},{roofs},{pickAttachment,customize},{cast}]=
    await Promise.all(['sim','render','preparation','loadout','collection','roofs','attachments','handling'].map(load))
   const drawSight=lens?(await load('hud')).drawSight:null
   const composite=lens?document.createElement('canvas'):null
@@ -108,7 +108,7 @@ try{
   // limit for every performance run and all unflagged captures.
   if(large){view.resize();view.gl.setSize(innerWidth,innerHeight,false)}
   const vehicle={...field.vehicle}
-  window.capture=({name,gun,pose,action,t,cook=0,optic,fitting,socket,settle=5})=>{
+  window.capture=({name,gun,pose,action,t,cook=0,optic,fitting,socket,sample,settle=5})=>{
    const station=action==='case'||action==='disarm',tube=action==='rocket'
    const r=station?(bomb??=new Round({...config,format:2})):field,p=r.p
    seed()
@@ -146,10 +146,44 @@ try{
     const {ladder}=roofs[+(action==='east')]
     Object.assign(p,{x:ladder.x,z:ladder.z+ladder.s*.84,y:t,yaw:ladder.s>0?0:Math.PI,pitch:.16,climb:{ladder,blend:1}})
    }
+   // Isolated close-ups are labelled piece-* and kept separate from
+   // the real inspection and reload poses. Reuse both production passes.
+   const render=view.gl.render
+   let stand
+   if(sample){
+    const [key,cy,cz,size,yaw,pitch]=sample
+    const level=compact||quality===0||soft&&quality<2?1:2
+    const prop=collect(view.materials,'addon_'+key+'_'+level,true)
+    stand=new prop.constructor()
+    stand.add(prop)
+    prop.position.set(0,-cy*.001,-cz*.001)
+    stand.scale.setScalar(326/size)
+    stand.rotation.set(pitch,yaw,0,'XYZ')
+    stand.position.z=-.397
+    view.vm.add(stand)
+    if(!soft){
+     view.daylight.include(stand)
+     stand.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true})
+    }
+    view.gl.render=function(scene,...args){
+     if(scene!==view.vm||!view.held)return render.call(this,scene,...args)
+     const held=view.held
+     held.visible=false
+     try{return render.call(this,scene,...args)}
+     finally{held.visible=true}
+    }
+   }
    for(let i=0;i<settle;i++){
     near=port=finish=wear=curved=depthCalls=depthFaces=0
     view.draw(r,1/60)
    }
+   if(stand){
+    view.gl.render=render
+    view.vm.remove(stand)
+    if(gl&&!near)throw Error('No visible sample '+name)
+   }
+   if(fitting&&!view.held?.userData.accessories?.some(o=>o.name===fitting))
+    throw Error('Wrong fitting '+name)
    if(gl?.isContextLost())throw Error('Context loss '+name)
    if(action==='turn'&&!r.inspection.active||action==='load'&&!r.reload)throw Error('Pose failed '+name)
    const level=view.held?.userData.level
@@ -164,8 +198,8 @@ try{
     composite.width=w;composite.height=h
     const c=composite.getContext('2d')
     c.drawImage(canvas,0,0)
-    if(!station&&!tube&&!p.climb&&!p.ride&&r.scopeMix<.992)view.drawGlass(c,w,h)
-    if(!station&&!p.climb)drawSight(c,w/2,h/2,w,h,r)
+    if(!sample&&!station&&!tube&&!p.climb&&!p.ride&&r.scopeMix<.992)view.drawGlass(c,w,h)
+    if(!sample&&!station&&!p.climb)drawSight(c,w/2,h/2,w,h,r)
     if(action==='aim'&&optic==='vmx'){
      const [red,green,blue]=c.getImageData(w>>1,h>>1,1,1).data
      if(red<green+30||red<blue+55)throw Error('Unlit VMX centre '+name)

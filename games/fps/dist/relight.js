@@ -1,11 +1,11 @@
 // Camera-local light transport for the apron. Red records soft projected
 // silhouettes, green is diffuse firelight, blue is its rippled reflection.
 import * as T from './vendor/three.module.js'
-import {plinth,radiusOf} from './tanks.js?v=2.22.20'
-import {halls,roomAt} from './layout.js?v=2.22.20'
-import {overhang} from './elevation.js?v=2.22.20'
-import {trace} from './world.js?v=2.22.20'
-import {bind} from './motion.js?v=2.22.20'
+import {plinth,radiusOf} from './tanks.js?v=2.22.21'
+import {halls,roomAt} from './layout.js?v=2.22.21'
+import {overhang} from './elevation.js?v=2.22.21'
+import {trace} from './world.js?v=2.22.21'
+import {bind} from './motion.js?v=2.22.21'
 const {hypot,abs,min,max,sin,cos}=Math
 const N=512,S=16,HALF=N/2
 const p=new T.Vector3(),q=new T.Vector3()

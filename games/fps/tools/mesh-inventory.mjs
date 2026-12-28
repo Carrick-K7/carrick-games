@@ -1,6 +1,6 @@
 // Local art provenance and decoded geometry fingerprints. No absolute paths,
 // development host names, source projects or browser code in this report.
-import {readFileSync} from 'node:fs'
+import {readdirSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
 import {pathToFileURL} from 'node:url'
@@ -103,17 +103,17 @@ export async function inventory(){
   }
  }
  const scripts=new Set(['forge.mjs','mesh.mjs','panel-uv.mjs','packing.mjs','bake.cpp','compact.mjs','equipment.mjs',
-  'finish/bake.mjs','props/originals.json','props/studio.py','props/read.py','props/response.py','prism_normals.py'])
+  'edge-finish.mjs','trim.mjs','field_deflate.py','glove-shape.mjs','props/pigment.mjs','props/originals.json','props/studio.py','props/read.py','props/response.py','prism_normals.py'])
  for(const {detail:{source}} of Object.values(models)){
   scripts.add(source.recipe)
   if(source.cad)scripts.add(source.cad)
  }
+ // Include accessory lofts, offline colour calibration and material
+ // sources even when a matching prebuilt atlas was already present.
+ for(const file of readdirSync(new URL('./finish/',import.meta.url),{withFileTypes:true}))
+  if(file.isFile()&&/^[a-z.-]+\.(mjs|ptex)$/.test(file.name))scripts.add('finish/'+file.name)
  for(const file of [...scripts].sort())inputs['tools/'+file]=digest(read('tools/'+file))
- for(const name of ['rigs','mounts','collection','skin','models'])inputs['dist/'+name+'.js']=digest(read('dist/'+name+'.js'))
- for(const name of ['oxide','grain','satin','powder','blue','mould']){
-  const file='tools/finish/'+name+'.ptex'
-  inputs[file]=digest(read(file))
- }
+ for(const name of ['rigs','mounts','collection','skin','models','finish','blade-art','demolition-art','rocket-art'])inputs['dist/'+name+'.js']=digest(read('dist/'+name+'.js'))
  return {schema:1,version:read('VERSION').toString().trim(),
   space:{up:'+Y',forward:'-Z',positionGrid:8192,aircraftScale:4},
   packs,models,inputs,textures:await textures()}
