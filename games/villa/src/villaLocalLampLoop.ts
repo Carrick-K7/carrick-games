@@ -32,3 +32,26 @@ export function villaLocalLampLoop(chunk: string, softwareSurvey = false): strin
 export function villaLocalLampCount(points: IUniform<ArrayLike<unknown>> | undefined): IUniform<number> {
   return { get value() { return points?.value?.length ?? 0; } };
 }
+
+/** The room's six lamp centres describe illuminance several metres from
+ * the diffuser. On its own metal or the plaster ten centimetres above it
+ * the inverse-square point is inside a shade. Bound the incident term as
+ * a finite luminous aperture, with little upward spill behind its plate.
+ * Direct sun, room bounce and the emitting glass remain independent. */
+export function screenNearLamp(chunk:string,ceiling:boolean,shared=false){
+  const call='getPointLightInfo( pointLight, geometryPosition, directLight );';
+  // The dark enamel baffle sees the diffuser on the inside of each
+  // flute. More local return reaches it than the opaque outside shell.
+  const mask=ceiling?
+    'mix(.336*lightGap/(.66+lightGap),1.,smoothstep(.23,2.56,lightGap))':
+    shared?'mix(.42*lightGap/(.49+lightGap),1.,smoothstep(.38,1.69,lightGap))':
+    'mix(.148*lightGap/(.49+lightGap),1.,smoothstep(.38,1.69,lightGap))';
+  // The ground bollards and the roof lantern use the very same black
+  // enamel. Neither lies inside the residential ceiling elevations.
+  const scale=shared?'mix(1.,'+mask+',step(2.9,vEstateSun.y)*step(vEstateSun.y,7.46))':mask;
+  return chunk.split(call).join(call+` {
+    vec3 aperture=pointLight.position-geometryPosition;
+    float lightGap=dot(aperture,aperture);
+    directLight.color*=${scale};
+  }`);
+}

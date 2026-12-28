@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
-import {chart} from '../dist/hud.js?v=2.22.14'
-import {Round} from '../dist/sim.js?v=2.22.14'
-import {firstContact} from '../dist/body.js?v=2.22.14'
-import {footstepAudibility,stepSurface,createFootstepState,planFootsteps} from '../dist/footsteps.js?v=2.22.14'
-import {cues} from '../dist/cues.js?v=2.22.14'
-import {stations} from '../dist/matches.js?v=2.22.14'
-import {longarms,secondaries} from '../dist/loadout.js?v=2.22.14'
+import {chart} from '../dist/hud.js?v=2.22.15'
+import {Round} from '../dist/sim.js?v=2.22.15'
+import {firstContact} from '../dist/body.js?v=2.22.15'
+import {footstepAudibility,stepSurface,createFootstepState,planFootsteps} from '../dist/footsteps.js?v=2.22.15'
+import {cues} from '../dist/cues.js?v=2.22.15'
+import {stations} from '../dist/matches.js?v=2.22.15'
+import {longarms,secondaries} from '../dist/loadout.js?v=2.22.15'
 const labels=(format,full=true,station=null,p={x:0,z:0})=>{
  const printed=[]
  const c=new Proxy({fillText:(s,x,y)=>printed.push({s,x,y})},{get:(a,k)=>a[k]??(()=>{})})

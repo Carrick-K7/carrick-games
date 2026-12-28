@@ -1,23 +1,23 @@
-import {outcome} from './outcome.js?v=2.22.14'
-import {readMods,customize} from './attachments.js?v=2.22.14'
-import {ratingNames,weaponRatings} from './ratings.js?v=2.22.14'
-import {workbench,bindBench} from './workbench.js?v=2.22.14'
-import {modeTiles,serviceRecord} from './deck.js?v=2.22.14'
-import {transfers} from './profile.js?v=2.22.14'
-import {formats,sideName} from './matches.js?v=2.22.14'
-import {tricks} from './tricks.js?v=2.22.14'
-import {Redeploy} from './redeploy.js?v=2.22.14'
-import {Confirmation,confirmationDuration} from './confirmation.js?v=2.22.14'
-import {coast,breakthrough} from './harbour.js?v=2.22.14'
-import {icon,embers,silhouette} from './ui.js?v=2.22.14';
-import {Pace,FrameLoop} from './pace.js?v=2.22.14'
-import {Tape,action as drive} from './tape.js?v=2.22.14'
-import {prepare,compactStart,slowStart,refineField} from './preparation.js?v=2.22.14'
-import {media} from './resources.js?v=2.22.14'
-import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.22.14'
-import {kits,kitSlot,zones,clamp,makePort,mobility} from './world.js?v=2.22.14';
-import {Interface,chart} from './hud.js?v=2.22.14';
-import {AudioEngine} from './sound.js?v=2.22.14';
+import {outcome} from './outcome.js?v=2.22.15'
+import {readMods,customize} from './attachments.js?v=2.22.15'
+import {ratingNames,weaponRatings} from './ratings.js?v=2.22.15'
+import {workbench,bindBench} from './workbench.js?v=2.22.15'
+import {modeTiles,serviceRecord} from './deck.js?v=2.22.15'
+import {transfers} from './profile.js?v=2.22.15'
+import {formats,sideName} from './matches.js?v=2.22.15'
+import {tricks} from './tricks.js?v=2.22.15'
+import {Redeploy} from './redeploy.js?v=2.22.15'
+import {Confirmation,confirmationDuration} from './confirmation.js?v=2.22.15'
+import {coast,breakthrough} from './harbour.js?v=2.22.15'
+import {icon,embers,silhouette} from './ui.js?v=2.22.15';
+import {Pace,FrameLoop} from './pace.js?v=2.22.15'
+import {Tape,action as drive} from './tape.js?v=2.22.15'
+import {prepare,queueModules,loadModule,watchModules,compactStart,slowStart,refineField} from './preparation.js?v=2.22.15'
+import {media,playHints,rackHints} from './resources.js?v=2.22.15'
+import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.22.15'
+import {kits,kitSlot,zones,clamp,makePort,mobility} from './world.js?v=2.22.15';
+import {Interface,chart} from './hud.js?v=2.22.15';
+import {AudioEngine} from './sound.js?v=2.22.15';
 
 const $=id=>document.getElementById(id),touch=matchMedia('(pointer:coarse)').matches;
 function restore(key,defaults){
@@ -129,20 +129,28 @@ const loadStage=document.querySelector('#loading span')
 // The lobby needs neither Three nor the simulation. Start their requests in
 // parallel with the art, reusing native module and per-file caches on play.
 async function battlefield(report){
- const [render,simulation,art]=await Promise.all([
-  import('./render.js?v=2.22.14'),import('./sim.js?v=2.22.14'),prepare(compact?'field':'play',[],report,{opening}),
+ const pending=Promise.all([
+  loadModule('render',fragment=>import('./render.js?v=2.22.15'+fragment)),
+  loadModule('sim',fragment=>import('./sim.js?v=2.22.15'+fragment)),
+  prepare(compact?'field':'play',[],report,{opening}),
   // Avoid a serial round trip through the renderer, then three.module, then core.
-  import('./vendor/three.module.js'),import('./vendor/three.core.js')
+  loadModule('vendor/three.module',()=>import('./vendor/three.module.js')),
+  loadModule('vendor/three.core',()=>import('./vendor/three.core.js'))
  ])
+ queueModules(playHints)
+ const [render,simulation,art]=await pending
  return {Display:render.Display,Round:simulation.Round,art}
 }
 function previewAssets(which,ids){
  // The rack and catalog draw with Raster. Start their shared core now.
  // Only the battlefield needs WebGLRenderer and its shader library.
- return Promise.all([
+ const ready=Promise.all([
   prepare(which,ids,undefined,{deferPortrait:true,compactPreview:compact||which==='catalog'}),
-  import('./showcase.js?v=2.22.14'),import('./vendor/three.core.js')
+  loadModule('showcase',fragment=>import('./showcase.js?v=2.22.15'+fragment)),
+  loadModule('vendor/three.core',()=>import('./vendor/three.core.js'))
  ])
+ queueModules(rackHints)
+ return ready
 }
 let coldPreview=true
 function pendingModel(host,id){
@@ -466,12 +474,17 @@ async function play(source=null){
  $('loading').hidden=false;$('notice').hidden=true;if(!source)lock();
  try{
   await new Promise(f=>requestAnimationFrame(()=>requestAnimationFrame(f)));
+  let progress=loadStage.textContent,reconnect=0
+  const refresh=()=>{loadStage.textContent=reconnect?'正在重连　'+reconnect+' / 2':progress}
+  const stop=watchModules(n=>{reconnect=n;refresh()})
+  let active=true
   const {Display,Round,art}=await battlefield((pending,n,retryFile,kb)=>{
-   if(!starting)return
+   if(!active)return
    const amount=kb?'　'+(kb/1024).toFixed(2)+' MB':''
    const status=pending.length?(n-pending.length)+' / '+n+'　'+pending.join(' · ')+amount:'正在准备画面'
-   loadStage.textContent=retryFile?'正在重试 '+retryFile+'　·　'+status:status
-  })
+   progress=retryFile?'正在重试 '+retryFile+'　·　'+status:status
+   refresh()
+  }).finally(()=>{active=false;stop()})
   if(source)watching=source
   else recording=new Tape({...cfg,seed:Math.floor(Math.random()*4294967296)})
   round=new Round({...cfg,...(watching||recording).cfg},roundEvent);round.replaying=!!watching
@@ -501,7 +514,16 @@ async function play(source=null){
  }catch(e){
   console.error(e);leave()
   const file=e.message?.match(/(?:mesh:|资源不可用 )([a-z0-9-]+)/i)?.[1]
-  note(file?'模型 '+file+' 加载失败，请重试':'战场准备中断，请刷新后重试',5000)
+  if(e.transport||e.cause?.transport){
+   // A blocked dependency may stay in the browser module map. A user
+   // gesture opens a fresh document without launching or locking the view.
+   note('战场连接中断',12000)
+   const retry=document.createElement('button')
+   retry.textContent='重新连接'
+   retry.addEventListener('click',()=>location.reload())
+   $('notice').append(retry)
+  }
+  else note(file?'模型 '+file+' 加载失败，请重试':'战场准备中断，请刷新后重试',5000)
  }finally{starting=false;$('loading').hidden=true}
 }
 document.addEventListener('click',e=>{

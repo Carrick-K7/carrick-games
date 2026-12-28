@@ -120,10 +120,44 @@ export const VILLA_CEILING_DROP = .10;
 /** Depth into the room and drop BELOW the ceiling. A shadow pocket separates
  * the smoked-oak fillet from the plaster scoop. Its feather edge stops short
  * of the installed curtain uplights, which still supply the night wash. */
-const CORNICE_SECTION:Section = [[-.004,-.004],[-.004,.006],[.054,.006],[.054,.066],
-  [.061,.076],[.082,.076],[.090,.069],[.104,.046],[.128,.026],[.162,.014],
-  [.202,.009],[.214,.004],[.214,-.004]];
-const OAK_SECTION:Section = [[-.003,0],[-.003,.101],[.018,.101],[.026,.094],[.026,.012],[.021,0]];
+// Form the ogee from the same section around each mitre. The shoulder
+// changes from convex to hollow without a hard band across the ceiling.
+function scoop(){
+  const out:[number,number][]=[];
+  for(let i=1;i<=22;i++){
+    const t=i/22,u=1-t;
+    out.push([.082*u**3+3*.0955*u*u*t+3*.098*u*t*t+.165*t**3,
+      .076*u**3+3*.076*u*u*t+3*.022*u*t*t+.014*t**3]);
+  }
+  return out;
+}
+const CORNICE_SECTION:Section=[[-.004,-.004],[-.004,.006],[.050,.006],
+  [.052,.0064],[.0534,.0076],[.054,.010],[.054,.062],[.0546,.066],
+  [.0562,.070],[.0585,.0732],[.061,.075],[.065,.0758],[.068,.076],
+  [.075,.076],[.076,.0745],[.078,.0745],[.079,.076],[.082,.076],
+  ...scoop(),[.179,.012],[.185,.0118],[.188,.0121],[.190,.0132],[.192,.0136],
+  [.194,.0135],[.196,.0126],[.198,.0104],[.200,.009],[.207,.0075],
+  [.211,.0065],[.213,.0048],[.214,.002],[.214,-.004]];
+const OAK_SECTION:Section=[[-.003,0],[-.003,.101],[.016,.101],[.018,.1008],[.021,.0998],
+  [.023,.0983],[.025,.096],[.026,.093],[.026,.086],[.024,.084],[.024,.081],[.026,.079],
+  [.026,.074],[.025,.072],[.023,.070],[.022,.068],[.022,.035],[.0225,.033],
+  [.025,.031],[.026,.029],[.026,.026],[.0248,.024],[.0248,.021],[.026,.019],
+  [.026,.012],[.024,.009],[.021,0]];
+
+/** Blend only the matching edge normals of shallow adjoining cuts. Each
+ * milled face has its own six vertices; never interpolate across a flute or
+ * into a cap. Mitres change the lengths of the rays, not the cross-section. */
+function dressCove(g:THREE.BufferGeometry,count:number){
+  const n=g.getAttribute('normal');
+  const original=Array.from({length:count},(_,i)=>new THREE.Vector3().fromBufferAttribute(n,6*i));
+  for(let i=0;i<count;i++){
+    const j=(i+1)%count;
+    const a=original[i]!,b=original[j]!;
+    if(a.dot(b)<.912)continue;
+    const v=a.clone().add(b).normalize();
+    for(const k of [6*i+1,6*i+2,6*i+4,6*j,6*j+3,6*j+5])n.setXYZ(k,v.x,v.y,v.z);
+  }
+}
 export interface VillaWallRun { axis:'x'|'z'; fixed:number; base:number; from:number; to:number }
 
 /** Full-height plaster walls, grouped per line and continued across their own
@@ -216,6 +250,7 @@ function crownRun(b:VillaModelBuilder,m:RoomFinishes,run:VillaWallRun,side:numbe
       const oak=profile===OAK_SECTION;
       const section:Section=profile.map(([d,drop])=>[side*d,-drop]);
       const g=millSection(run.axis,span,section,start&&end?'socketed':'closed');
+      dressCove(g,section.length);
       const p=g.getAttribute('position'),uv=g.getAttribute('uv'),rgb=new Float32Array(p.count*3);
       for(let j=0;j<p.count;j++){
         const d=side*(alongX?p.getZ(j):p.getX(j)),s=alongX?p.getX(j):p.getZ(j);
@@ -223,12 +258,14 @@ function crownRun(b:VillaModelBuilder,m:RoomFinishes,run:VillaWallRun,side:numbe
         if(alongX)p.setX(j,s+cut);else p.setZ(j,s+cut);
         if(oak){
           const shade=.44+.49*THREE.MathUtils.smoothstep(-p.getY(j),.012,.094);
-          uv.setXY(j,(mid+s+cut)/1.8,(d-p.getY(j))/.18);
+          if(j<section.length*6)uv.setXY(j,(mid+s+cut)/1.8,uv.getY(j)*2.5/.18);
           rgb.set([shade,shade*.81,shade*.59],j*3);
         }else{
           // The pocket sees very little sky. The rounded arris catches the
           // diffuse wash and fades back into the untouched central field.
-          const gain=d<.055 ? .31 : d<.062 ? .78 : d<.091 ? 1.12 : d<.128 ? .91 : 1;
+          const gain=.31+.76*THREE.MathUtils.smoothstep(d,.053,.068)
+            -.24*THREE.MathUtils.smoothstep(d,.077,.108)+.17*THREE.MathUtils.smoothstep(d,.108,.191);
+          if(j<section.length*6)uv.setXY(j,(mid+s+cut)/2.5,uv.getY(j));
           rgb.set([tint[0]*gain,tint[1]*gain,tint[2]*gain],j*3);
         }
       }

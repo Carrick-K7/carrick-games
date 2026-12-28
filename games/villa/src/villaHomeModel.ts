@@ -1,3 +1,5 @@
+import type { VillaCloseStock } from './villaCloseStock.js';
+import { VILLA_CEILING_DROP } from './villaRoomLining.js';
 import {VILLA_GARAGE_ALL_BAYS} from './villaEstateLayout.js';
 import * as THREE from 'three';
 import {villaBadmintonRoofAt} from './villaBadmintonLayout.js';
@@ -64,7 +66,7 @@ export function villaRainFloor(x: number, z: number): number {
   return floor;
 }
 /** Logical per-room lamps share six unshadowed light slots, not dozens of expensive lights. */
-export function createVillaHomeModel(parent: THREE.Object3D): VillaHomeModel {
+export function createVillaHomeModel(parent: THREE.Object3D,detail?:VillaCloseStock): VillaHomeModel {
   const root = new THREE.Group(); root.name = 'villa-smart-home'; parent.add(root);
   const materials = new Map<string, THREE.MeshStandardMaterial>();
   const glow = (room: string) => {
@@ -95,10 +97,13 @@ export function createVillaHomeModel(parent: THREE.Object3D): VillaHomeModel {
     const pier = s.kind==='pier', wide = s.kind==='wide', low = s.kind==='entry';
     register(room,s.bulb,'path',s.id,'#ffce9f',pier?19:wide?.85:low?.73:1.8,pier?12:wide?2.65:low?2.6:3.9,pier?36:15);
   }
-  const b = new VillaModelBuilder(root, 'villa-room-light-fixtures');
+  const b = new VillaModelBuilder(root,'villa-room-light-fixtures',detail);
   for(const bay of VILLA_GARAGE_ALL_BAYS)for(const side of [-1,1])
     b.box(bay.x+side*1.65,6.973,bay.z,.084,.018,6.77,glow('garage'),.004);
   const metal = villaMaterial('#504b44', .64, .3), pale = villaMaterial('#d8d3c4', .78);
+  // One stock for the lamp shields, exterior bollards and roof fitting.
+  // Only the two inhabited storeys use the indoor glare cut.
+  metal.userData.villaCoveredLamp='shared';
   for (const room of VILLA_HOME_LIGHTS) for (const [index, p] of room.fixtures.entries()) {
     const light = glow(room.id), marker = new THREE.Object3D();
     const garden = room.id === 'garden' ? VILLA_PATH_LIGHTS[index] : undefined;
@@ -117,8 +122,12 @@ export function createVillaHomeModel(parent: THREE.Object3D): VillaHomeModel {
       register(room,bulb,'ceiling',room.id,bedroom?'#ffcfab':domestic?'#ffd4ac':room.id==='garage'?'#ffe3c3':'#ffe0bc',15,
         room.id==='garage'?17:bedroom?10.4:COMPACT_ENCLOSED_ROOMS.has(room.id)?10.5:14,32);
       if(room.id!=='terrace') {
-        const ceiling = room.id === 'gallery-2' ? 10.48 : room.id === 'garage' ? 7.18 : room.floor * 3.6 + 3.39;
-        makeCeilingFixture(b,room.id,p,ceiling,metal,pale,light);
+        const ceiling = room.id === 'gallery-2' ? 10.50 : room.id === 'garage' ? 7.4055 : room.floor * 3.6 + 3.4 - VILLA_CEILING_DROP;
+        const indoor=room.id!=='gallery-2';
+        if(indoor)light.userData.villaCoveredLamp=true;
+        const fit=(close:boolean)=>makeCeilingFixture(b,room.id,p,ceiling,metal,pale,light,close);
+        if(detail&&room.id!=='gallery-2')detail.model(()=>fit(false),()=>fit(true));
+        else fit(false);
       }
     }
   }
