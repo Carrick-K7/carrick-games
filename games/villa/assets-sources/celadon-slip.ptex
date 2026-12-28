@@ -1,0 +1,76 @@
+{
+  "type": "graph",
+  "name": "VillaCeladonSlip",
+  "label": "Carrick Villa / Celadon slip and fine iron bloom",
+  "node_position": {
+    "x": 0,
+    "y": 0
+  },
+  "parameters": {},
+  "connections": [
+    {
+      "from": "celadon",
+      "from_port": 0,
+      "to": "Material",
+      "to_port": 0
+    }
+  ],
+  "nodes": [
+    {
+      "type": "shader",
+      "name": "celadon",
+      "node_position": {
+        "x": -240,
+        "y": 0
+      },
+      "parameters": {
+        "dip": 0.82
+      },
+      "shader_model": {
+        "name": "Celadon / poured glaze on white stoneware",
+        "global": "",
+        "code": "",
+        "inputs": [],
+        "parameters": [
+          {
+            "name": "dip",
+            "type": "float",
+            "label": "Glaze depth",
+            "min": 0,
+            "max": 1,
+            "default": 0.82,
+            "step": 0.01
+          }
+        ],
+        "instance": "float hash_$name(vec2 p, vec2 n) {\n    p=mod(p,n);\n    vec3 q=fract(vec3(p.x,p.y,p.x)*vec3(.1031,.1030,.0973));\n    q+=dot(q,q.yzx+33.33);\n    return fract((q.x+q.y)*q.z);\n}\nfloat grain_$name(vec2 uv, vec2 n) {\n    vec2 p=floor(uv*n), f=fract(uv*n);\n    f=f*f*f*(f*(f*6.-15.)+10.);\n    return mix(mix(hash_$name(p,n),hash_$name(p+vec2(1.,0.),n),f.x),\n               mix(hash_$name(p+vec2(0.,1.),n),hash_$name(p+vec2(1.),n),f.x),f.y)-.5;\n}\nfloat villa_$name(vec2 uv) {\n    vec2 warp = vec2(grain_$name(uv,vec2(6.,4.)),grain_$name(uv,vec2(7.,9.)));\n    vec2 slip = uv + .026*warp;\n    float streak = grain_$name(slip,vec2(33.,6.))*.20 + grain_$name(slip,vec2(129.,26.))*.079;\n    float depth = grain_$name(slip,vec2(4.,5.))*.38 + grain_$name(slip,vec2(11.,16.))*.236;\n    float flux = grain_$name(uv,vec2(179.,161.))*.171 + grain_$name(uv,vec2(307.,357.))*.138;\n    float mineral = grain_$name(uv,vec2(776.,641.))*.216+grain_$name(uv,vec2(967.,1082.))*.171;\n    float stain = -.235*smoothstep(.24,.33,min(grain_$name(uv,vec2(27.,31.)),grain_$name(uv,vec2(123.,121.))));\n    return clamp(.528+depth+$dip*(streak+flux+mineral+stain),.05,.95);\n}",
+        "outputs": [
+          {
+            "type": "f",
+            "f": "villa_$name($uv)",
+            "shortdesc": "Slip coat density"
+          }
+        ]
+      }
+    },
+    {
+      "type": "material",
+      "name": "Material",
+      "node_position": {
+        "x": 100,
+        "y": 0
+      },
+      "parameters": {
+        "albedo_color": {
+          "type": "Color",
+          "a": 1,
+          "r": 1,
+          "g": 1,
+          "b": 1
+        },
+        "metallic": 0,
+        "roughness": 0.29,
+        "size": 11
+      }
+    }
+  ]
+}

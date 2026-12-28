@@ -1,3 +1,5 @@
+import { loadCeladon } from './villaCeladon.js';
+import { roomFinishes } from './villaRoomLining.js';
 import { ceilingStock } from './villaOpalStock.js';
 import { bindVillaRelief } from './villaFinishAtlas.js';
 import { cabinSteel } from './villaCabinDetail.js';
@@ -338,6 +340,7 @@ export class VillaScene {
   private readonly roomMirrors: ReturnType<typeof installVillaRoomMirrors>;
   private readonly roomSwatches: ReturnType<typeof interiorSwatches>;
   private readonly groundSwatches: ReturnType<typeof courtyardSwatches>;
+  private readonly celadon?: ReturnType<typeof loadCeladon>;
   private readonly bronze?: ReturnType<typeof loadBronze>;
   private readonly quarry?: ReturnType<typeof loadVillaQuarry>;
   private readonly loom?: ReturnType<typeof loadVillaLoom>;
@@ -502,7 +505,8 @@ export class VillaScene {
     const glow = (id: string) => this.homeModel.glow(id);
     const limestone=villaQuarryStone(),bed=villaBeddedStone(limestone),bronze=satinBronze();
     const brushed=cabinSteel(this.lowSpec?null:bronze.normalMap),lift=liftStock();
-    createVillaEnvelope(this.scene, materials,limestone,this.homeModel.portico,bed,bronze);
+    const rooms=roomFinishes();
+    createVillaEnvelope(this.scene,materials,limestone,this.homeModel.portico,bed,bronze,rooms);
     const brushedSurfaces=[brushed] as THREE.MeshStandardMaterial[];
     const brush=(material:THREE.MeshStandardMaterial,depth:number)=>{
       if(this.lowSpec||!bronze.normalMap)return;
@@ -539,6 +543,7 @@ export class VillaScene {
     const skywalk=canopyStock(VILLA_GLASS_WALKWAY.deck);
     const glassWalkway=createVillaGlassWalkway(this.scene,skywalk,brush);this.colliders.push(...glassWalkway.colliders);
     if(!this.lowSpec && this.renderer.capabilities.maxTextureSize>=2048 && resolveAsset && typeof createImageBitmap==='function'){
+      this.celadon=loadCeladon(rooms.tile,resolveAsset,finishReady);
       this.bronze=loadBronze(bronze,resolveAsset,finishReady,brushedSurfaces);
     }
     buildGolfGrove(createVillaSouth(this.scene,southCanopy(foliage)),foliage);
@@ -1084,6 +1089,7 @@ export class VillaScene {
     this.contactLight?.dispose(); this.contactLight = null;
     this.readback?.dispose(); this.readback=null; this.homeCutKey=null;
     this.roomMirrors?.dispose();this.staticView?.dispose();this.surveyedSun?.dispose();
+    this.celadon?.dispose();
     this.bronze?.dispose();
     this.quarry?.dispose();
     this.loom?.dispose();
