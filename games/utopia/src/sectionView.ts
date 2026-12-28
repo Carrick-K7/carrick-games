@@ -1,4 +1,4 @@
-import { roomUniforms, setRoomLights } from './roomLight.ts'
+import { roomDaylight, roomUniforms, setRoomLights } from './roomLight.ts'
 import { cafeMotion, cafeHands } from './cafeArt.ts'
 import * as T from 'three'
 import type { Lot } from './city.ts'
@@ -46,7 +46,8 @@ export class Section {
   cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.05, 96)
   sun = new T.OrthographicCamera(-8, 8, 8, -8, 1, 72)
   scene = new T.Scene()
-  shadow = box(1024)
+  shadow = box(2048)
+  private key = new T.Vector3()
   target = box(1)
   depthMat = new T.MeshBasicMaterial({ colorWrite: false })
   u = {
@@ -56,7 +57,7 @@ export class Section {
     span: uniform(new T.Vector2()),
     shade: uniform(this.shadow.depthTexture),
     lightPV: uniform(new T.Matrix4()),
-    pixelSize: uniform(1 / 1024),
+    pixelSize: uniform(1 / this.shadow.width),
     signs: uniform<T.Texture | null>(null),
     maple: uniform<T.Texture | null>(null),
     mapleSurface: uniform<T.Texture | null>(null),
@@ -195,12 +196,8 @@ export class Section {
       const m = this.size,
         r = 0.64 * Math.hypot(m.width, m.depth) + 0.75
       this.u.span.value.set(m.width, m.depth)
-      this.sun.position.set(12, 24, 16)
-      this.sun.lookAt(0, 0.5, 0)
       Object.assign(this.sun, { left: -r, right: r, bottom: -r, top: r })
       this.sun.updateProjectionMatrix()
-      this.sun.updateMatrixWorld()
-      this.u.lightPV.value.multiplyMatrices(this.sun.projectionMatrix, this.sun.matrixWorldInverse)
       this.shadowDirty = true
       this.builtKey = key
     }
@@ -208,6 +205,23 @@ export class Section {
       c = this.cam
     const day = smooth((sin((w.minutes / 720 - 0.5) * pi) + 0.18) / 0.44)
     this.u.day.value = day * (1 - (w.weather === 3 ? 0.25 : w.weather ? 0.09 : 0))
+    roomDaylight(this.u, w.minutes, [0, .36, .67, 1, .18][w.weather])
+    const local=this.u.roomSun.value
+    if (this.u.roomExtent.value.x>0) {
+      // Let the cutaway follow the real azimuth. Near sunset use a higher
+      // fill direction, otherwise the nearest wall hides the whole floor.
+      const weight=local.w*.86
+      this.key.set(local.x*weight,1+(local.y-1)*weight,local.z*weight+.14*(1-weight))
+        .normalize().multiplyScalar(31)
+      this.key.y+=.5
+    } else this.key.set(12,24,16)
+    if (this.shadowDirty || this.key.distanceToSquared(this.sun.position)>.0001) {
+      this.sun.position.copy(this.key)
+      this.sun.lookAt(0,.5,0)
+      this.sun.updateMatrixWorld()
+      this.u.lightPV.value.multiplyMatrices(this.sun.projectionMatrix,this.sun.matrixWorldInverse)
+      this.shadowDirty=true
+    }
     this.u.lamps.value = light ? 1 : 0
     this.nearLight = light
     const b = this.pitch,

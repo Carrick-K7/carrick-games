@@ -1,4 +1,5 @@
-import { roomUniforms } from './roomLight.ts'
+import { LocalShade } from './localShade.ts'
+import { roomDaylight, roomUniforms } from './roomLight.ts'
 import { wetProjection } from './wetStreet.ts'
 import { mapleSurfaceTexture, mapleTexture } from './maple.ts'
 import { flightAt } from './flights.ts'
@@ -41,7 +42,11 @@ export class Display {
   target = new T.WebGLRenderTarget(1, 1, { depthTexture: depth(1, 1) })
   glow = new T.WebGLRenderTarget(1, 1, { depthBuffer: false })
   reflection = new T.WebGLRenderTarget(1, 1)
+  localShade = new LocalShade()
   u = {
+    contactDepth: uniform(this.localShade.atlas.depthTexture),
+    contactPV: uniform(this.localShade.projection),
+    contactParams: uniform(this.localShade.params),
     subject: uniform(new T.Vector4(0, 0, 0, 0)),
     terrace: uniform(0),
     roomCut: uniform(new T.Vector4()),
@@ -199,6 +204,7 @@ export class Display {
     this.u.refl.value = level > 0 ? 1 : 0
     const tex = [1024, 2048, 4096][level]
     this.shadow.setSize(tex, tex)
+    this.localShade.resize(level, this.r.capabilities.maxTextureSize)
     this.u.px.value = 1 / tex
     this.dirty = true
     this.lastReflection = -1
@@ -222,6 +228,7 @@ export class Display {
     u.hour.value = hr
     u.day.value = day
     u.rain.value = rain
+    roomDaylight(u, minutes, rain)
     u.wet.value = wet
     u.dusk.value = dusk
     u.haze.value
@@ -307,6 +314,7 @@ export class Display {
       this.water.visible = true
       this.weather.visible = true
     }
+    this.localShade.render(this,relight,enclosed)
     const diving = c.position.y < -1 && this.reef?.root.visible
     if (enclosed || diving)
       for (const kit of this.staticKits) kit.root.visible = !!diving && kit === this.reef

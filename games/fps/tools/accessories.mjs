@@ -13,8 +13,8 @@ export function accessories(){
 }
 function build(key,l,profiles,prism){
  const g=new Sculpt('addon_'+key+'_'+l,l),fine=l===2,N=fine?28:14
- if(key==='vmx')g.relief=24
- const surface=g.relief?reliefChart(1000,g.relief,fine?1:2):([x,y,z])=>[(z+.17*x)*.006,(y+x*.37)*.007]
+ g.relief=key==='vmx'?24:6
+ const surface=reliefChart(1000,g.relief,fine?1:2)
  const sides=[-1,1],use=(c,m='blued')=>g.use(m,c,surface)
  const box=(c,x,y,z,w,h,d,r=1,a=0,m)=>use(c,m).box(x,y,z,w,h,d,r,[a,0,0])
  const wire=(c,path,r,n=N,m)=>use(c,m).tube(path,r,n)

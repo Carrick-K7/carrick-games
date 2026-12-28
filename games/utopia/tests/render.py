@@ -66,9 +66,10 @@ def run(name):
  uniforms={'projectionMatrix':d['proj'],'viewMatrix':d['m'],'cameraPosition':d['eye'],'modelMatrix':I,'mirrorPV':I,'inv':inv,'day':day,'hour':float(d['hour']),'dusk':0.,'rain':0.,'wet':0.,'sun':d['sun'],'time':0.,'haze':[.85,.935,.956] if day else [.223,.33,.51],'topSky':[.35,.7,.91] if day else [.055,.098,.24],'lightPV':d['pv'],'px':1./3072,'terrace':2. if d['inside'] else 0.,'subject':[0,0,0,0],'grain':0,'signs':1,'depthMap':2,'reflection':0,'refl':0.,'level':2.,'dof':1.,'street':float(d['fp']),'focus':float(d['focus']),'vista':float(d['focus']),'pixel':[1./W,1./H],'src':3,'zbuf':4,'blurred':5}
  uniforms.update(nearClip=d.get('nearClip',.16),jets=d.get('jets',[0.]*8),mirrorPV=d['mirrorPV'],coast=6,traffic=d['traffic'],reflection=7,refl=1.,capture=0.,time=d['t'],rain=rain,wet=rain,dusk=dusk,topSky=sky,haze=haze)
  # Catalog cells have no active room and no perspective wet road.
- uniforms.update(roomFrame=d.get('roomFrame',[0,0,1,0]), roomExtent=d.get('roomExtent',[0]*4),
+ uniforms.update(roomWindow=d.get('roomWindow',[0]*4),roomSun=d.get('roomSun',[0]*4),roomFrame=d.get('roomFrame',[0,0,1,0]), roomExtent=d.get('roomExtent',[0]*4),
                  roomBulbs=d.get('roomBulbs',[0]*24), wetUp=d.get('wetUp',[0,1,0]),
                  wetLens=d.get('wetLens',[0,0]), terrace=d.get('terrace',uniforms['terrace']))
+ uniforms.update(contactDepth=10,contactPV=d.get('contactPV',I),contactParams=d.get('contactParams',[0]*4))
  uniforms['maple']=8
  uniforms['mapleSurface']=9
  for pr in [shadow,mat,back,water,post,blur]:
@@ -90,6 +91,24 @@ def run(name):
  lf.use();lf.clear();ctx.enable(gl.DEPTH_TEST|gl.CULL_FACE)
  for va,_,cnt,_,stat in packets:
   if stat:va.render(instances=cnt)
+ # Use the same split depth tiles and projection as the game.
+ params=uniforms['contactParams']
+ tile=round(1/params[0]) if params[3] else 1
+ local=ctx.depth_texture((tile*2,tile))
+ local.compare_func=''
+ local.filter=(gl.NEAREST,gl.NEAREST)
+ local.repeat_x=local.repeat_y=False
+ atlas=ctx.framebuffer(depth_attachment=local)
+ atlas.use()
+ atlas.clear()
+ if params[3]:
+  shadow['lightPV'].write(f32(uniforms['contactPV']))
+  for layer in [0,1]:
+   if layer==0 and d.get('enclosed'):continue
+   atlas.viewport=(layer*tile,0,tile,tile)
+   for va,_,cnt,_,stat in packets:
+    if stat==(layer==0):va.render(instances=cnt)
+ local.use(10)
  dep.use(2);coast.use(6)
  if name=='catalog':
   target.use()

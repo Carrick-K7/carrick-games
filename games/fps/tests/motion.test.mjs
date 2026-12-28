@@ -2,12 +2,12 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 import * as T from '../dist/vendor/three.module.js'
-import {unpack} from '../dist/collection.js?v=2.22.6'
-import {hierarchy,characterPose,advanceGait,bind,hanging,strideLength} from '../dist/motion.js?v=2.22.6'
-import {weighted,mannequin} from '../dist/skin.js?v=2.22.6'
-import {Banner} from '../dist/fabric.js?v=2.22.6'
-import {LightField} from '../dist/relight.js?v=2.22.6'
-import {Carriage} from '../dist/models.js?v=2.22.6'
+import {unpack} from '../dist/collection.js?v=2.22.7'
+import {hierarchy,characterPose,advanceGait,bind,hanging,strideLength} from '../dist/motion.js?v=2.22.7'
+import {weighted,mannequin} from '../dist/skin.js?v=2.22.7'
+import {Banner} from '../dist/fabric.js?v=2.22.7'
+import {LightField} from '../dist/relight.js?v=2.22.7'
+import {Carriage} from '../dist/models.js?v=2.22.7'
 const raw=gunzipSync(readFileSync(new URL('../dist/art/recon.bin',import.meta.url)))
 const models={assets:unpack(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength))}
 assert.equal(hierarchy.length,21)

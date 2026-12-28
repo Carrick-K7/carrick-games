@@ -259,8 +259,8 @@ vec3 cafeSurface(inout vec3 base,vec3 p,vec3 q,vec3 n,vec3 eye,vec4 tag,float da
    float pane=1.-smoothstep(.071,.132,abs(q.x+.43*q.y+.21));
    extra+=vec3(.042,.073,.078)*pane*fine;
  }else if(style==70.){
-   base=tillFace(q.xy);
-   extra+=base*(.19+.52*lamps*(1.-day));
+   base=mix(vec3(.068,.099,.117),tillFace(q.xy),lamps);
+   extra+=base*lamps*(.102+.216*(1.-day));
    rough=.19;
  }else if(style==71.){
    base=rosetta(q.xz*2.,tag.y);

@@ -1,7 +1,8 @@
+import {relaxPanel} from './panel-uv.mjs'
 import {imported} from './props/import.mjs'
 import {studio,supplied} from './props/studio.mjs'
 import {portrait} from './portrait.mjs'
-import {Sculpt,reliefChart,PI,TAU,cos,sin,abs,sp,min,max,mix} from './mesh.mjs'
+import {Sculpt,reliefChart,threadChart,PI,TAU,cos,sin,abs,sp,min,max,mix} from './mesh.mjs'
 // Carrick FPS kit: all dimensions are in local sculpt units.
 // Variants share styling, while silhouettes and camera apertures are distinct.
 const pair=[-1,1]
@@ -18,8 +19,8 @@ export function buildProp(id,l=2){
 }
 export function hands(stance,l=2){
  const hi=l===2,small=stance===1,g=new Sculpt('hands'+stance+'_'+l,l)
- const plain=()=>[0,0]
- const fabric=(m=.82)=>g.use('weave',[m,m*.98,m*.925],null,.0022)
+ const canvas=reliefChart(1000,2)
+ const fabric=(m=.82)=>g.use('weave',[m,m*.98,m*.925],canvas)
  // Project the moulded rubber onto each face's dominant plane. Using the
  // same local scale across cuffs, knuckles and fingers anchors the grain
  // to the glove when the individual joints move.
@@ -82,10 +83,15 @@ export function hands(stance,l=2){
    pts.push(p);lights.push(light)
    if(k<K&&j<N)tri.push([a,b,a+1],[a+1,b,b+1])
   }
+  const sheet=relaxPanel(pts,tri,undefined,N)
+  pts.forEach((p,i)=>p.uv=sheet[i])
   g.poly(pts,tri,null,lights)
   if(hi){
-   g.use('cloth',[.88,.852,.79],plain)
-   for(const a of [-2.19,-2.12])g.tube(Array.from({length:K},(_,i)=>surface(a,i/K,.8)[0]),1.2,4)
+   for(const a of [-2.19,-2.12]){
+    const path=Array.from({length:K},(_,i)=>surface(a,i/K,.8)[0])
+    g.use('cloth',[.88,.852,.79],threadChart(path,1.2,1000,4))
+    g.tube(path,1.2,4)
+   }
   }
   g.setPivot(...w,pitch,0,roll)
   // Leather gusset, fabric overlap and a fastened wrist tab.
@@ -215,7 +221,8 @@ export function hands(stance,l=2){
 // A fictional enamelled game prop. One silhouette for both camera layers.
 export function tossedProp(l){
  const hi=l===2,n=hi?32:12,g=new Sculpt('tideBall'+l,l)
- const project=([x,y,z])=>[(x+.51*z)*.01,(y-.23*x)*.013]
+ g.relief=12
+ const project=reliefChart(1000,g.relief)
  const enamel=c=>g.use('shellac',c,project)
  const steel=c=>g.use('edge',c,project)
  const painted=c=>g.use('painted',c,project)
