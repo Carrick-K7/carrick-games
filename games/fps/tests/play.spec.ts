@@ -27,7 +27,7 @@ test('lobby retains its small cover if the full image fails to decode', async ({
   expect(errors).toEqual([]);
 });
 
-test('lobby music reaches the Web Audio output, switches tracks and fades on leaving', async ({ page }) => {
+async function tapMix(page: Page) {
   // Tap the final mix, downstream of every gain. A play() event alone cannot
   // tell us whether the actual MP3 decoded into audible samples.
   await page.addInitScript(() => {
@@ -38,9 +38,10 @@ test('lobby music reaches the Web Audio output, switches tracks and fades on lea
           Reflect.apply(connect, node, [meter]);
           const samples = new Float32Array(meter.fftSize);
           Object.assign(window, {
-            scorePeak() {
+            scoreMix() {
               meter.getFloatTimeDomainData(samples);
-              return samples.reduce((peak, x) => Math.max(peak, Math.abs(x)), 0);
+              const peak = samples.reduce((peak, x) => Math.max(peak, Math.abs(x)), 0);
+              return { peak, time: meter.context.currentTime, span: samples.length / meter.context.sampleRate };
             },
           });
         }
@@ -48,7 +49,14 @@ test('lobby music reaches the Web Audio output, switches tracks and fades on lea
       },
     });
   });
-  const peak = () => page.evaluate(() => (window as typeof window & { scorePeak: () => number }).scorePeak());
+  return () => page.evaluate(() => (window as typeof window & {
+    scoreMix: () => { peak: number, time: number, span: number }
+  }).scoreMix());
+}
+
+test('lobby music reaches the Web Audio output, switches tracks and fades on leaving', async ({ page }) => {
+  const mix = await tapMix(page);
+  const peak = async () => (await mix()).peak;
   const music = page.locator('#scoreName');
   const audible = async (title: string) => {
     await expect(music).toHaveAttribute('aria-pressed', 'true', { timeout: 12000 });
@@ -903,6 +911,7 @@ test('a slow connection gets one short welcome cue, then silence without a full 
 
 test('Next bridges a long wait for the song, continues in time and can stop during a gap', async ({ page }) => {
   test.setTimeout(45000);
+  const mix = await tapMix(page);
   const held: Route[] = [], errors: string[] = [], songs: string[] = [], other: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('request', request => {
@@ -915,17 +924,21 @@ test('Next bridges a long wait for the song, continues in time and can stop duri
   }));
   await page.route(/\/art\/(tide|surge)\.mp3\?v=/, route => { held.push(route); });
   await page.addInitScript(() => {
+    let sequence = 0;
     const play = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args: Parameters<typeof play>) {
       const duration = this.buffer?.duration || 0;
       if (Math.abs(duration - 34.3) < .05 || Math.abs(duration - 108.54) < .05) {
+        const id = ++sequence;
+        let ended = false;
+        this.addEventListener('ended', () => { ended = true; });
         const meter = this.context.createAnalyser();
         this.connect(meter);
         const data = new Float32Array(meter.fftSize);
         Object.assign(window, {
           sampleSong() {
             meter.getFloatTimeDomainData(data);
-            return { offset: args[1] || 0, duration, time: meter.context.currentTime - (args[0] || 0),
+            return { id, ended, offset: args[1] || 0, duration, time: meter.context.currentTime - (args[0] || 0),
               audible: data.some(x => Math.abs(x) > .0002) };
           },
         });
@@ -934,7 +947,7 @@ test('Next bridges a long wait for the song, continues in time and can stop duri
     };
   });
   const sample = () => page.evaluate(() => (window as typeof window & {
-    sampleSong?: () => { offset: number, duration: number, time: number, audible: boolean }
+    sampleSong?: () => { id: number, ended: boolean, offset: number, duration: number, time: number, audible: boolean }
   }).sampleSong?.());
   const warm = page.waitForResponse(/\/art\/intro\.mp3\?v=/);
   await page.goto('/fps/');
@@ -964,13 +977,21 @@ test('Next bridges a long wait for the song, continues in time and can stop duri
   await expect.poll(() => held.length).toBe(2);
   await expect.poll(async () => (await sample())?.offset).toBeCloseTo(22.2, 2);
   await expect.poll(async () => (await sample())?.audible).toBe(true);
+  await expect.poll(async () => (await mix()).peak).toBeGreaterThan(.0002);
+  const last = (await sample())!.id;
   await expect(page.locator('#trackTitle')).toHaveText('破浪');
   await expect(music).toHaveAttribute('aria-busy', 'true', { timeout: 16000 });
   await music.click();
   await held[1].continue();
   await expect(music).toHaveAttribute('aria-busy', 'false');
   await expect(music).toHaveAttribute('aria-pressed', 'false');
-  expect((await sample())!.audible).toBe(false);
+  // The lead disconnects at its end. Its own analyser can still contain
+  // the last samples before the fade. Read a fresh, complete audio window
+  // at the destination after releasing the delayed response.
+  const stopped = await mix();
+  await expect.poll(async () => (await mix()).time).toBeGreaterThan(stopped.time + stopped.span);
+  expect((await mix()).peak).toBeLessThan(.00001);
+  expect(await sample()).toMatchObject({ id: last, ended: true });
   expect(songs).toEqual(['tide.mp3', 'surge.mp3']);
   expect(errors).toEqual([]);
 });

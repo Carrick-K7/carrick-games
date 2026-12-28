@@ -1,5 +1,5 @@
-import {media} from './resources.js?v=2.22.10'
-import {galleryItems} from './world.js?v=2.22.10'
+import {media} from './resources.js?v=2.22.11'
+import {galleryItems} from './world.js?v=2.22.11'
 const cache=new Map(),decoded=new Set(),art={meshes:{}}
 const common=['ripstop','oxide','hide','alloy','sky','grain','patina']
 const landscape=['airframe','pier','operator','recovery','ground','plate','graphite','cement']
@@ -114,7 +114,7 @@ function mesh(k,required=false){
  const job=once('mesh:'+k,async(signal,progress)=>{
   const [buffer,{decodeModels}]=await Promise.all([
    download(file,signal,progress,required?'high':'auto'),
-   import('./collection.js?v=2.22.10').catch(cause=>{
+   import('./collection.js?v=2.22.11').catch(cause=>{
     throw Object.assign(Error('模型解码器不可用',{cause}),{permanent:true,decoder:true})
    })
   ])
