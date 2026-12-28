@@ -1,6 +1,6 @@
 import * as T from './vendor/three.core.js'
-import {texture} from './geo.js?v=2.22.17'
-import {collect} from './collection.js?v=2.22.17'
+import {texture} from './geo.js?v=2.22.18'
+import {collect} from './collection.js?v=2.22.18'
 
 const cast=o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true}
 

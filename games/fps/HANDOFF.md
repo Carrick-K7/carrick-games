@@ -2,6 +2,8 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+- 2.22.18 的[外露棱边](MODELING.md#22218外露棱边与局部磨亮)随 `sh tools/rebuild.sh kit` 烘焙，按[原稿说明](tools/props/README.md)先准备已核准的本地输入。用 `node tests/edge-finish.test.mjs` 检查通道与材质。`surface-study.mjs` 的实机 `exposure.wear` 统计实际使用该属性的绘制。机位以 `turn-8`、`turn-20`、`rest-7` 为重点。
+
 - 2.22.17 的[手套和投掷](MODELING.md#22217指尖虎口和投掷动作)用 `sh tools/rebuild.sh arms`、`node tools/compact.mjs --models` 和 `node tools/resources.mjs` 重建。运行 `node tests/cast-contact.test.mjs`、`node tests/glove-uv.test.mjs` 与原有握持和手腕检查。实机采集用 `--cast --lens`，逐帧看 `pull-14-0.21`、`pull-3-0.235`、`pull-11-0.3` 和 `wait-14-0.1`。
 
 - 2.22.16 [亮暗调校](MODELING.md#22216阴影下的枪身与逆光云层)复查时，使用 `surface-study.mjs` 的 `--light --lens` 与 `--separation --lens`，后者配合 `compare-study.mjs` 的 `--separation`。对照 `shade-1`、`under-rail`、`pair-troop` 和 `pair-line-0`。后加入的部件须验证实际 WebGL 程序已绑定亮度，勿只看初始化。

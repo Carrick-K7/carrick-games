@@ -66,7 +66,7 @@ try{
   view.saveData=true
   // r180 clears renderer.info between shadow and colour rendering.
   // Count near depth submission independently, only in this capture tool.
-  let depthCalls=0,depthFaces=0,near=0,port=0,finish=0
+  let depthCalls=0,depthFaces=0,near=0,port=0,finish=0,wear=0
   const missing=new Set()
   if(gl){
    const submit=view.gl.renderBufferDirect
@@ -82,6 +82,10 @@ try{
      if(args[1]===view.vm)near++
      else port++
      if(uniforms?.finishPhase)finish++
+     if(args[2].attributes.wear){
+      if(!(currentProgram?.getAttributes().wear?.location>=0))missing.add('wear on '+mat.name)
+      wear++
+     }
      return result
     }
     if(target!==view.viewKey.shadow.map)return submit.apply(this,args)
@@ -138,7 +142,7 @@ try{
     Object.assign(p,{x:ladder.x,z:ladder.z+ladder.s*.84,y:t,yaw:ladder.s>0?0:Math.PI,pitch:.16,climb:{ladder,blend:1}})
    }
    for(let i=0;i<settle;i++){
-    near=port=finish=depthCalls=depthFaces=0
+    near=port=finish=wear=depthCalls=depthFaces=0
     view.draw(r,1/60)
    }
    if(gl?.isContextLost())throw Error('Context loss '+name)
@@ -162,7 +166,7 @@ try{
      if(red<green+30||red<blue+55)throw Error('Unlit VMX centre '+name)
     }
    }
-   if(missing.size)throw Error('Missing exposure in '+name+' on '+[...missing])
+   if(missing.size)throw Error('Missing shader input in '+name+' on '+[...missing])
    // Project fixed head-to-boot windows in the actual camera, including
    // views facing back along +Z where the two sides trade places.
    let windows
@@ -181,7 +185,7 @@ try{
      ]
     })
    }
-   return {windows,exposure:gl?{near,port,finish}:null,image:(composite||canvas).toDataURL('image/png').split(',')[1],size:[canvas.width,canvas.height],level,
+   return {windows,exposure:gl?{near,port,finish,wear}:null,image:(composite||canvas).toDataURL('image/png').split(',')[1],size:[canvas.width,canvas.height],level,
     hands:art.meshes.hands0_2===art.meshes.hands0_1?1:2,mask,camera:view.cam.position.toArray(),
     triangles:view.triangles,draws:view.drawCount,depthCalls,depthFaces,
     roofAmount:view.roof,sunBlock:view.sunBlock,lightPosition:view.viewKey.position.toArray(),

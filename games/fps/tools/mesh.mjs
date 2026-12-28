@@ -1,6 +1,7 @@
 // Offline modeler. Cross sections, swept curves and bevels in a Y-up right handed space.
 import * as T from '../dist/vendor/three.module.js'
 import {spawnSync} from 'node:child_process'
+import {edgeWear,burnished} from './edge-finish.mjs'
 import {header,packMeshes} from './packing.mjs'
 import {boxUV} from '../dist/collection.js'
 export const {PI,cos,sin,abs,sqrt,min,max,pow,atan2,hypot}=Math, TAU=2*PI
@@ -316,13 +317,16 @@ export function archive(models,ao=true){
    const native=/^(AK|MN)_/.test(p.m)
    // Preserve source atlases. Tiled relief is reconstructed on the final grid.
    const field=model.l===1&&/^(gear|addon_)/.test(model.name)
+   const wear=edgeWear(model,p,shade,offset)
+   const brushed=wear&&burnished(model,p)
    const density=model.relief??model.reliefByMaterial?.[p.m]
    const planes=chartMode(model.name,p.j,p.m)
    const projected=planes==='axial'||(field&&!native&&!density)
    const n=p.v.length/11,indices=Uint32Array.from(p.idx),pieces=Float32Array.from(p.pieces),verts=Buffer.alloc(n*16)
    for(let i=0;i<n;i++){
     const j=i*11,k=i*16
-    const light=(shade?native?.78+.22*shade[i+offset]:shade[i+offset]:1)*127
+    const occlusion=shade?native?.78+.22*shade[i+offset]:shade[i+offset]:1
+    const light=127*occlusion*(1+(wear?.[i]??0)*(native?.87:.74))
     if(!Number.isFinite(light))throw Error('Invalid baked light on '+model.name+' / '+p.j)
     const green=Math.round(p.v[j+9]*light)
     // The field grid is 1/4096, with normals on a 1/32 grid. Round hue
@@ -333,7 +337,10 @@ export function archive(models,ao=true){
      verts.writeInt8(clip(field?4*Math.round(normal/4):Math.round(normal),-127,127),k+6+a)
      verts.writeUInt8(clip(field?2*(Math.round(green/2)+Math.round((value-green)/2)):value,0,255),k+9+a)
     }
-    if(!projected)for(let a=0;a<2;a++)verts.writeInt16LE(clip(Math.round(p.v[j+6+a]*(native?16384:4096)),-32767,32767),k+12+a*2)
+    // Reprojected studio surfaces have no authored UV pair in the
+    // archive. The low byte carries an independent scuff mask.
+    if(brushed&&planes==='axial')verts.writeUInt8(Math.min(15,Math.round(24*wear[i])),k+12)
+    else if(!projected)for(let a=0;a<2;a++)verts.writeInt16LE(clip(Math.round(p.v[j+6+a]*(native?16384:4096)),-32767,32767),k+12+a*2)
    }
    offset+=n
    const [points,faces,ranges,runs]=cleanSurface(verts,indices,pieces,p.bands,!!density)
