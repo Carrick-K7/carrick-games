@@ -47,6 +47,23 @@ export function studyViews(){
  return views
 }
 
+// A unit and its background share the same camera. Alternate with the
+// empty lane so the difference measures visibility against actual cover.
+export function separationViews(){
+ const scenes=studyViews().filter(f=>f.action==='line')
+ for(const [name,x,z,end] of [
+  ['rail',18,98,115],['south',0,155,135],['mid',0,72,45],
+  ['north',0,-142,-177],['sea',-50,-61,-7],['long',0,-184,-130],
+  ['yard',-20,-145,-104]
+ ]){
+  scenes.push({name,pose:[x,z,x,end,-.7/Math.abs(end-z)],gun:14,action:'line',t:0,optic:''})
+ }
+ return scenes.flatMap(view=>[
+  {...view,name:'empty-'+view.name,action:'',settle:8},
+  {...view,name:'pair-'+view.name,settle:8}
+ ])
+}
+
 // The load moves vertically, independently of the apron atlas. The
 // landing frames use the same elapsed times as Round.crane.
 export function contactViews(){

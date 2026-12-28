@@ -1,7 +1,8 @@
+import { materialImage } from './materialImage.ts'
 import * as T from 'three'
 
 export function kilnTexture(){
-  const map = new T.TextureLoader().load(new URL('./kilnSurface.png',import.meta.url).href)
+  const map = materialImage(new URL('./kilnSurface.png',import.meta.url),2048)
   map.flipY=false
   map.name='roof.clay.R-Nx-Ny'
   map.colorSpace=T.NoColorSpace

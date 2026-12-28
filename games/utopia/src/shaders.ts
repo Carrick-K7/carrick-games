@@ -1,3 +1,4 @@
+import { goodsShader } from './goodsSurface.ts'
 import { companionShader } from './companionSurface.ts'
 import { homeShader } from './houseSurface.ts'
 import { poolShader } from './poolSurface.ts'
@@ -119,6 +120,7 @@ ${roomShader}
 ${portraitShader}
 ${wovenShader}
 ${homeShader}
+${goodsShader}
 ${companionShader}
 ${porchShader}
 ${kilnShader}
@@ -159,6 +161,7 @@ void main(){
    if(V.z>.5)sty=8.;
  }else if(sty==96.)spec=yardFinish(a,P,Q,U,n,eye,V.y);
  if(sty==95.)spec=exteriorFinish(a,P,Q,n,eye,V.y);
+ if(sty==99.)spec=marketFinish(a,n,P,Q,U,eye,sun,V.yzw,day,fixture);
  if(sty==98.)spec=petFinish(a,n,Q,eye,sun,V.y,day,fixture);
  if(sty==97.)spec=homeFinish(a,n,P,Q,U,eye,sun,V.yzw,day,fixture);
  if(sty==93.)spec=firedClay(a,n,P,eye,U,V,sun,day,wet);

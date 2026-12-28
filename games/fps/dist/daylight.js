@@ -1,8 +1,10 @@
-// A bounded curve in display space. Leave pure black and specular white
-// fixed. UI, reticles, shadow maps and the reflection probe are separate.
+// A shared display curve after the linear highlight rolloff. The lowest
+// values retain shadow detail. Black and display white remain fixed.
+// Reticles, overlays, depth maps and the reflection probe are separate.
 export const defaultBrightness=75
 export function daylight(x,strength){
- return x+strength*x*(1-x)*(.8-.5*x)
+ const t=Math.min(1,x/.415),toe=Math.min(1,x/.145)
+ return x+strength*x*(1-x)*(.48+.37*t*t*(3-2*t)-.60*x+.35*(1-toe*toe*(3-2*toe)))
 }
 export class Daylight{
  constructor(view){
@@ -10,24 +12,40 @@ export class Daylight{
   this.strength={value:0}
   this.value=-1
   if(!view.soft){
-   const seen=new Set(),amount=this.strength
+   const seen=new WeakSet(),amount=this.strength
    const tune=material=>{
     if(!material||seen.has(material))return
     seen.add(material)
     const prepare=material.onBeforeCompile,baseKey=material.customProgramCacheKey()
-    material.customProgramCacheKey=()=>baseKey+'-daylight-1'
+    // A single gain preserves the hue of bright metal, clouds and
+    // painted surfaces. Leave unlit signals and additive effects alone.
+    const shoulder=material.isMeshBasicMaterial||material.isSpriteMaterial?'':`
+      float harborPeak=max(max(gl_FragColor.r,gl_FragColor.g),gl_FragColor.b);
+      float over=max(0.,harborPeak-.5);
+      float compressed=over*inversesqrt(1.+4.*over*over);
+      gl_FragColor.rgb*=1.-(over-compressed)/max(.5,harborPeak);
+    `
+    material.customProgramCacheKey=()=>baseKey+'-daylight-2'
     material.onBeforeCompile=function(shader,renderer){
      prepare.call(this,shader,renderer)
      shader.uniforms.portLight=amount
-     shader.fragmentShader='uniform float portLight;\n'+shader.fragmentShader.replace('#include <colorspace_fragment>',`#include <colorspace_fragment>
+     shader.fragmentShader='uniform float portLight;\n'+shader.fragmentShader.replace('#include <colorspace_fragment>',shoulder+`\n      #include <colorspace_fragment>
       vec3 harborRGB = clamp(gl_FragColor.rgb, 0.0, 1.0);
-      gl_FragColor.rgb = harborRGB + portLight * harborRGB * (1.0 - harborRGB) * (0.8 - 0.5 * harborRGB);`)
+      vec3 harborLift = .48 + .37 * smoothstep(0.,.415,harborRGB) - .60 * harborRGB;
+      harborLift += .35 * (1. - smoothstep(0.,.145,harborRGB));
+      gl_FragColor.rgb = harborRGB + portLight * harborRGB * (1.0 - harborRGB) * harborLift;`)
     }
    }
-   for(const scene of [view.s,view.vm])scene.traverse(o=>{
+   // The first rig, high-detail replacements, dropped equipment, and
+   // mission props can be built after the world has been installed.
+   this.include=root=>root.traverse(o=>{
     if(Array.isArray(o.material))o.material.forEach(tune)
     else tune(o.material)
    })
+   for(const scene of [view.s,view.vm]){
+    this.include(scene)
+    scene.addEventListener('childadded',({child})=>this.include(child))
+   }
   }
   this.update()
  }
