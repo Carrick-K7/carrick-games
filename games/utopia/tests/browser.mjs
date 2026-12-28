@@ -316,6 +316,8 @@ try {
       return map === game.section.u.mapleSurface.value && map.image.naturalHeight === 1024 &&
         map.colorSpace === '' && !map.flipY && map.generateMipmaps
     })()`))
+    await p.waitForFunction(() => game.display.u.limestone.value?.image?.naturalHeight === 1024)
+    assert(await ev('game.section.u.limestone.value === game.display.u.limestone.value'))
     assert(await ev('game.section.u.loomSurface.value === game.display.u.loomSurface.value'))
     await btn('cutBack')
   }

@@ -1,3 +1,4 @@
+import { elevation as e } from './facadeSurface.ts'
 import { cream, gold, ink, iron, type Kit } from './kit.ts'
 import { cos, pi, sin, TAU } from './math.ts'
 
@@ -16,7 +17,7 @@ export function lantern(k: Kit, h: number) {
     k.rod(x * 3.02, h + .19, z * 2.59, x * 2.726, h + 1.65, z * 2.35,
       i % 4 ? .076 : .113, i % 4 ? cream : gold, 0, 'b')
     k.rod(x * 2.81, h + 1.76, z * 2.396, x * 1.07, h + 2.59, z * .98,
-      .081, silver, 0, 'b')
+      .081, silver, e.steel, 'b')
   }
   k.near = near
   k.cyl(0, h + 2.66, 0, 1.66, .045, dark)
@@ -31,8 +32,8 @@ export function setback(k: Kit, y: number, width: number, depth: number) {
   k.near = true
   for (const s of sides) {
     for (const offset of [-.15, -.258]) {
-      k.box(0, y + offset, s * (depth / 2 + .172), width + .36, .036, .09, bronze)
-      k.box(s * (width / 2 + .163), y + offset, 0, .068, .036, depth + .335, bronze)
+      k.box(0, y + offset, s * (depth / 2 + .172), width + .36, .036, .09, bronze,e.bronze)
+      k.box(s * (width / 2 + .163), y + offset, 0, .068, .036, depth + .335, bronze,e.bronze)
     }
   }
   k.near = near
@@ -58,7 +59,7 @@ export function skybridge(k: Kit, y: number) {
     k.box(0, y, z, 2.046, .055, .063, silver)
     for (let j = 0; j < 4; j++) {
       const x = (j - 2) * .5, rise = j % 2 ? .726 : -.726
-      k.rod(x, y + rise, z, x + .5, y - rise, z, .079, cream, 0, 'b')
+      k.rod(x, y + rise, z, x + .5, y - rise, z, .079, cream, e.steel, 'b')
     }
   }
   k.near = near
@@ -72,8 +73,8 @@ export function plantRoom(k: Kit, x: number, y: number, z: number, width: number
     k.box(x, y, z + s * (depth / 2 + .006), width * .82, .54, .038, dark)
     k.box(x + s * (width / 2 + .006), y, z, .038, .54, depth * .82, dark)
     for (let j = -2; j <= 2; j++) {
-      k.add('b', x, y + j * .11, z + s * (depth / 2 + .035), width * .81, .039, .081, silver, 0, 0, s * .36)
-      k.add('b', x + s * (width / 2 + .035), y + j * .11, z, .081, .039, depth * .81, silver, 0, 0, 0, -s * .36)
+      k.add('b', x, y + j * .11, z + s * (depth / 2 + .035), width * .81, .039, .081, silver, e.steel, 0, s * .36)
+      k.add('b', x + s * (width / 2 + .035), y + j * .11, z, .081, .039, depth * .81, silver, e.steel, 0, 0, -s * .36)
     }
   }
   k.near = near
@@ -86,7 +87,7 @@ export function sunshade(k: Kit, a: number, width: number, y: number, height: nu
   k.near = true
   for (const s of sides) {
     const x = s * (width / 2 + .074)
-    k.box(x * cos(a), y + height * .43, -x * sin(a), .229, height * .82, .134, silver, 0, a)
+    k.box(x * cos(a), y + height * .43, -x * sin(a), .229, height * .82, .134, silver, e.steel, a)
   }
   k.near = near
 }
@@ -105,7 +106,7 @@ export function roofRail(k: Kit, h: number) {
     const [x, z] = post(i * TAU / count), [X, Z] = post((i + 1) * TAU / count)
     k.box(x, h + .417, z, .068, .598, .068, ink)
     for (const y of [.424, .714])
-      k.rod(x, h + y, z, X, h + y, Z, y > .5 ? .076 : .042, y > .5 ? cream : silver, 0, 'b')
+      k.rod(x, h + y, z, X, h + y, Z, y > .5 ? .076 : .042, y > .5 ? cream : silver, e.steel, 'b')
   }
   k.near = near
 }
@@ -128,11 +129,11 @@ export function plantedRail(k: Kit, side: number, y: number) {
   const near = k.near
   k.near = true
   const x = side * 3.58
-  k.box(x, y + .734, 0, .205, .073, 5.315, cream)
+  k.box(x, y + .734, 0, .205, .073, 5.315, cream,e.steel)
   for (let j = -3; j <= 3; j++)
     k.box(x + side * .092, y + .45, j * .858, .072, .577, .074, bronze)
   for (const s of sides) {
-    k.box(side * 2.77, y + .435, s * 2.573, 1.614, .547, .075, 0x77ada4)
+    k.box(side * 2.77, y + .435, s * 2.573, 1.614, .547, .075, 0x77ada4,e.balustrade(1.614,.547))
     k.box(side * 2.77, y + .732, s * 2.573, 1.61, .073, .127, cream)
     k.box(side * 1.975, y + .45, s * 2.573, .094, .578, .093, bronze)
   }
@@ -143,17 +144,18 @@ export function cooling(k: Kit, y: number) {
   plantRoom(k, -.58, y + .498, 0, 1.53, 1.6)
   const near = k.near
   k.near = true
-  for (const s of sides) {
-    const z = s * .53
-    k.cyl(.81, y + .48, z, .56, .029, dark)
-    for (let j = 0; j < 6; j++) {
-      const a = j * pi / 3
-      k.box(.81 + .151 * cos(a), y + .498, z - .151 * sin(a), .192, .02, .086, iron, 0, a + .36)
-    }
-    k.cyl(.81, y + .516, z, .158, .047, silver)
-    for (const side of sides) k.box(.81 + side * .276, y + .507, z, .026, .102, .292, iron)
-    for (const h of [-.12, 0, .12])
-      k.box(.81, y + .544, z + h, h ? .578 : .64, .024, .026, silver)
-  }
+  for(const side of sides) fanGuard(k,.81,y+.4775,side*.53)
   k.near = near
+}
+
+export function fanGuard(k:Kit,x:number,y:number,z:number){
+  k.cyl(x,y+.0045,z,.56,.009,dark,e.dark)
+  for(let j=0;j<6;j++){
+    const a=j*pi/3
+    k.box(x+.151*cos(a),y+.0205,z-.151*sin(a),.192,.02,.086,iron,e.dark,a+.36)
+  }
+  k.cyl(x,y+.04,z,.158,.047,silver,e.steel)
+  for(const side of sides)k.box(x+side*.276,y+.034,z,.026,.108,.292,iron,e.steel)
+  for(const off of [-.12,0,.12])
+    k.box(x,y+.077,z+off,off?.578:.64,.024,.026,silver,e.steel)
 }

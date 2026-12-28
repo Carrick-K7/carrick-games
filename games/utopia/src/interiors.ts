@@ -246,36 +246,4 @@ export function library(k: Kit, l: Lot) {
   for (let j = -2; j <= 2; j++) k.add('b', j * 1.762, 9.906, -1.34, 1.62, 0.325, 6.97, glass, 0, 0, 0, 0.19)
   for (let s of [-1, 1]) plant(k, s * 5.79, 6.68)
 }
-export function site(k: Kit, l: Lot) {
-  const g = l.growth!,
-    h = (Math.floor(g.progress * 6) * l.h) / 6
-  const accent = g.zone === 'home' ? 0x439d78 : g.zone === 'office' ? 0x507dba : 0xe89437
-  k.add('round', 0, 0.134, 0, 8.48, 0.27, 8.48, 0xdbbf97)
-  for (const j of [-1, 1]) {
-    k.box(0, 0.454, j * 4.09, 8.28, 0.51, 0.106, accent)
-    k.box(j * 4.09, 0.454, 0, 0.108, 0.51, 8.18, accent)
-    for (let u = -4; u < 5; u++) k.box(u, 0.467, j * 4.14, 0.082, 0.644, 0.062, paper)
-  }
-  if (g.progress === 0) {
-    for (const j of [-1, 1]) k.box(0, 0.297, 0, 4, 0.042, 0.32, cream, 0, (pi * j) / 2)
-    return
-  }
-  for (let i = 0; i <= h; i += 1.5) {
-    k.box(0, i + 0.32, 0, 5.64, 0.19, 5.84, 0xdce2dd)
-    for (const x of [-2.59, 0, 2.59])
-      for (const z of [-2.66, 2.66]) k.box(x, i + 0.99, z, 0.189, 1.5, 0.19, iron)
-  }
-  if (h > 1.55) k.box(0, h * 0.5, 0, 5.121, h, 5.337, 0x51968e, [1, 5, Math.ceil(h / 1.5), l.id])
-  const y = h + 4.133
-  for (let x of [3.15, 3.69]) for (let z of [-3.1, -2.55]) k.box(x, y * 0.5, z, 0.095, y, 0.095, 0xee9231)
-  for (let i = 0; i < y - 0.43; i += 0.626) {
-    k.rod(3.15, i, -2.54, 3.69, i + 0.626, -2.54, 0.061, 0xee9231, 0, 'b')
-    k.rod(3.15, i + 0.626, -2.54, 3.69, i, -2.54, 0.061, gold, 0, 'b')
-  }
-  k.box(0.51, y, -2.81, 7.11, 0.349, 0.32, 0xf7ab29)
-  k.box(3.08, y + 0.462, -2.8, 1.14, 0.712, 0.816, cream)
-  k.box(2.84, y + 0.529, -2.8, 0.69, 0.412, 0.834, ink)
-  k.rod(3.36, y + 1.172, -2.81, -2.49, y + 0.11, -2.81, 0.056, iron)
-  k.box(-2.67, y - 1.044, -2.81, 0.046, 2.14, 0.053, ink)
-  k.box(-2.67, y - 2.172, -2.81, 0.284, 0.278, 0.209, gold)
-}
+export { works as site } from './siteWorks.ts'

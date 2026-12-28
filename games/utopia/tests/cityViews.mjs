@@ -41,6 +41,12 @@ export function cityView(s) {
   w.locked = true
   if (w.weather !== s.weather) w.supply.setWeather(w, s.weather)
   w.setTime(s.time)
+  const works = typeof s.progress === 'number'
+  const progress = works ? lot.growth.progress : undefined
+  if (works) {
+    lot.growth.progress = s.progress
+    g.rebuildGrowth()
+  }
   w.t = 3.31
   d.cam.userData.closedRoom = undefined
   const car = w.coupe
@@ -81,7 +87,7 @@ export function cityView(s) {
   } else if (s.cut) {
     g.openSection(lot, ...s.cut)
     if (g.section?.unit !== s.cut[0] || g.section.floor !== s.cut[1]) throw Error('Incorrect room ' + s.id)
-    g.section.zoom = g.section.scale = 1.09
+    g.section.zoom = g.section.scale = s.zone?.[0]??1.09
   } else if (s.follow) {
     const ma = w.people.find(a => a.name === s.follow)
     w.rooms.reset()
@@ -141,6 +147,13 @@ export function cityView(s) {
   ui.tick(true)
   if (s.eye || s.bedRig) delete c.update
   const cam = g.section?.cam ?? c.cam
+  if(s.zone && g.section){
+    // Pan the live cutaway within its normal zoom and pan limits.
+    const [,x,y,z]=s.zone
+    const anchor=cam.position.clone().set(x,y,z).project(cam)
+    g.section.pan(-anchor.x/2,anchor.y/2)
+    g.frame(0)
+  }
   const row = {
     lamp: s.bedRig ? w.rooms.light(lot,c.following.visit.unit,w.minutes) : typeof s.lamp === 'boolean' ? w.rooms.light(lot,unit,w.minutes) : undefined,
     lot: lot?.id, time: w.minutes, weather: w.weather, t: w.t,
@@ -154,6 +167,10 @@ export function cityView(s) {
     ui.refresh()
   }
   if (dog) dog.restore(before)
+  if (works) {
+    lot.growth.progress = progress
+    g.rebuildGrowth()
+  }
   return row
 }
 

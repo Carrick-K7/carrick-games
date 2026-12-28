@@ -1,3 +1,5 @@
+import { atlasShader } from './signAtlas.ts'
+import { facadeShader } from './facadeSurface.ts'
 import { goodsShader } from './goodsSurface.ts'
 import { companionShader } from './companionSurface.ts'
 import { homeShader } from './houseSurface.ts'
@@ -29,6 +31,7 @@ export const roomFrag = `
 precision highp float;
 uniform highp sampler2DShadow shade;
 uniform sampler2D signs;
+${atlasShader}
 ${mapleShader}
 ${cafeSurfaceShader}
 ${finishShader}
@@ -38,6 +41,7 @@ ${portraitShader}
 ${wovenShader}
 ${homeShader}
 ${goodsShader}
+${facadeShader}
 ${companionShader}
 uniform mat4 lightPV;
 uniform float pixelSize,day,lamps;
@@ -77,6 +81,34 @@ void main(){
    bg+=vec3(.08,.108,.098)*exp(-.17*ring);
    bg*=1.-.32*exp(-6.*ring)-.15*exp(-1.8*ring)-.114*(1.-sun)*(1.-smoothstep(1.,2.5,ring));
    gl_FragColor=vec4(bg,1.);return;
+ }
+ if(style==34.){
+   coat=honedStone(c,n,P,Q,eye,key,F.yzw,day,0.);
+   lambert=max(dot(n,key),0.);
+ }
+ if(style==35.)coat=balconyGlass(c,n,Q,eye,F.yz,day);
+ if(style==36.)coat=architecturalMetal(c,n,P,eye,key,F.y,day);
+ if(style==38.){
+   if(F.y<.5){
+     vec2 g=(Q.xz+.5)*vec2(13.,5.);
+     vec2 aa=max(fwidth(g),vec2(.003));
+     vec2 cell=abs(fract(g)-.5);
+     vec2 edge=1.-smoothstep(.388-.28*aa,.46+.66*aa,cell);
+     float keys=mix(edge.x*edge.y,.67,smoothstep(.38,1.42,max(aa.x,aa.y)));
+     c=mix(vec3(.025,.068,.112),vec3(.25,.357,.41),keys);
+     coat+=vec3(.048*keys);
+   }else{
+     vec2 p=Q.xy+.5;
+     vec2 aa=clamp(fwidth(p),vec2(.001),vec2(.104));
+     float bar=floor(p.x*9.);
+     float h=.261+.064*bar+.114*sin(1.97*bar);
+     float bars=1.-smoothstep(.294-aa.x,.327+aa.x,abs(fract(p.x*9.)-.5));
+     bars*=(1.-smoothstep(h-aa.y,h+aa.y,p.y))*smoothstep(.111,.126,p.y);
+     bars*=smoothstep(.052,.089,p.x)*(1.-smoothstep(.911,.95,p.x));
+     c=mix(c,mix(vec3(.451,.807,.792),vec3(1.,.728,.284),step(6.,bar)),bars);
+     c+=.33*(1.-smoothstep(.021,.028,abs(p.y-.875)));
+     coat+=c*.36;
+   }
  }
  if(style==99.){
    coat=marketFinish(c,n,P,Q,U,eye,key,F.yzw,day,lamps);
@@ -119,10 +151,10 @@ void main(){
  if(style==57.) c=quiltColor(c,U);
  if(style==53.) c*=counterMaple(Q,n.y,F.y);
  if(style==5.){
-   float a=texture2D(signs,vec2(U.x,1.-(F.y+1.-U.y)/F.z)).a;
+   float a=texture2D(signs,labelUV(F.y,F.z,U)).a;
    c=mix(c,vec3(1.,.961,.796),a);
  }
- vec3 albedo=(style>=66.&&style<=91.)||(style>=97.&&style<=99.)||(style==50.&&(F.y==74.||F.y==97.))?c:C;
+ vec3 albedo=(style>=34.&&style<=36.)||style==38.||(style>=66.&&style<=91.)||(style>=97.&&style<=99.)||(style==50.&&(F.y==74.||F.y==97.))?c:C;
  float shadow=1.-sun;
  vec3 fill=vec3(.74,.719,.694)+side+vec3(.03,.072,.104)*shadow;
  vec3 diffuse=vec3(1.,.934,.812)*(.36*lambert*sun+.048);
