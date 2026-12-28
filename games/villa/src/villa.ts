@@ -21,7 +21,7 @@ import { VILLA_AQUARIUM, villaRelaxSeat, resolveVillaSeatPosition, villaSeatExit
 import { advanceVillaRace, createVillaRace, VILLA_RACE_MAX_SPEED } from './villaRacing.js';
 import { villaBikeDrive, villaDriverAxes } from './villaHandling.js';
 import { advanceVillaSnooker, createVillaSnooker, shootVillaSnooker } from './villaSnooker.js';
-import { callVillaCompanions, strokeVillaPet, advanceVillaPets, createVillaPets, feedVillaPet, wakeVillaPet, nearestVillaPet, villaPetLabel } from './villaPets.js';
+import { callVillaCompanions, strokeVillaPet, advanceVillaPets, locateVillaPetVisitor, createVillaPets, feedVillaPet, wakeVillaPet, nearestVillaPet, villaPetLabel } from './villaPets.js';
 import { VILLA_FAUCET } from './villaFaucet.js';
 import { VILLA_TEA_BAR } from './villaTeaBar.js';
 import { createVillaUseButton } from './villaUseButton.js';
@@ -1032,7 +1032,13 @@ export class VillaGame extends BaseGame {
     this.scene?.invalidateCameraFrame?.();
     this.state.home.curtainShade=this.state.curtains.shade;
     this.scene?.updateActivities(0, this.state);
-    if(this.scene) placeParkedVehicles(this.scene,this.state,0);
+    if(this.scene){
+      placeParkedVehicles(this.scene,this.state,0);
+      // The first frame exposes a real Use target before a positive-dt
+      // update. Give it the same visitor and obstructions as that update,
+      // without advancing time, daily routines or the automatic feeders.
+      locateVillaPetVisitor(this.state.pets,this.scene.petObstacles??this.scene.colliders,this.groundPosition());
+    }
     this.publishState();
   }
 

@@ -120,15 +120,36 @@ export function registerVillaInteractionTests(extra?: { title: string; check: (p
       expect(current).toEqual({ renderer: 'webgl', running: 'true' });
       mark('running observed');
     });
-    // An unregistered family can pass FontFaceSet.check via system fallback.
-    // Inspect the decoded faces on the actual cold WebKit and Chromium pages.
-    const type = await page.evaluate(() => ({
-      faces: Array.from(document.fonts, f => ({ name: f.family.replace(/["']/g, ''), status: f.status })),
-      resources: performance.getEntriesByType('resource')
-        .filter(r => r.name.endsWith('.woff2')).map(r => new URL(r.name).pathname.split('/').pop()),
-      body: getComputedStyle(document.body).fontFamily,
-      title: getComputedStyle(document.querySelector('.help-heading h2')!).fontFamily,
-    }));
+    // Keep the first-touch evidence in the job log even when WebKit
+    // cannot deliver a screenshot or the second-button wait times out.
+    const witness='Villa native feed ';
+    const observe=(msg:import('@playwright/test').ConsoleMessage)=>{
+      if(msg.type()==='info'&&msg.text().startsWith(witness))console.log(msg.text().slice(0,180));
+    };
+    page.on('console',observe);
+    const type = await page.evaluate(prefix=>{
+      const life=new AbortController();
+      let ends=0;
+      const read=(event:TouchEvent)=>{
+        const c=document.getElementById('gameCanvas')!.dataset;
+        const dog=JSON.parse(c.villaPets??'[]').find((p:{id:string})=>p.id==='dog');
+        console.info(prefix+JSON.stringify({type:event.type,trusted:event.isTrusted,
+          use:event.target instanceof Element&&!!event.target.closest('[data-villa-use]'),
+          dog:c.villaTarget==='pet-dog',fed:dog?.feedCount,cooldown:dog?.cooldown}));
+        if(event.type==='touchcancel'||(event.type==='touchend'&&++ends===2))life.abort();
+      };
+      for(const type of ['touchstart','touchend','touchcancel'] as const)
+        document.addEventListener(type,read,{capture:true,passive:true,signal:life.signal});
+      // An unregistered family can pass FontFaceSet.check via system fallback.
+      // Inspect the decoded faces on the actual cold WebKit and Chromium pages.
+      return {
+        faces: Array.from(document.fonts, f => ({ name: f.family.replace(/["']/g, ''), status: f.status })),
+        resources: performance.getEntriesByType('resource')
+          .filter(r => r.name.endsWith('.woff2')).map(r => new URL(r.name).pathname.split('/').pop()),
+        body: getComputedStyle(document.body).fontFamily,
+        title: getComputedStyle(document.querySelector('.help-heading h2')!).fontFamily,
+      };
+    },witness);
     const loaded = type.faces.filter(f => f.status === 'loaded').map(f => f.name);
     expect(loaded, JSON.stringify(type)).toEqual(expect.arrayContaining(['Villa Display', 'Villa Song', 'Villa Sans', 'Villa Hei', 'Villa Mono']));
     expect(type.body).toMatch(/Villa Sans.*Villa Hei/);
@@ -140,6 +161,7 @@ export function registerVillaInteractionTests(extra?: { title: string; check: (p
       undefined, { polling: 50, timeout: 30_000 });
     expect(await page.evaluate(() => JSON.parse(document.getElementById('gameCanvas')!.dataset.villaPets!).find((p: any) => p.id === 'dog').feedCount)).toBe(1);
     const fed = performance.now();
+    page.off('console',observe);
     if (extra) await test.step(extra.title, () => extra.check(page));
     const leaving = performance.now();
     await installVillaSwitchTarget(page);

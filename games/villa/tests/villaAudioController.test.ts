@@ -289,6 +289,31 @@ describe('seats, tea, pets and small home interactions', () => {
     f.use('E'); expect(pet.feedCount).toBe(1); expect(ids(f.cue)).toEqual([`feed-${pet.kind}`]);
     f.resetCalls(); f.use('native'); expect(pet.feedCount).toBe(1); expect(ids(f.cue)).toEqual(['reject']);
   });
+  it.each([false,true])('honours the first real use control before simulation advances (zero tick %s)',tick=>{
+    const {game,hotspot,native,cue,canvas}=fixture();
+    hotspot.mockRestore(); // Resolve the actual spawn and the naturally present dog.
+    if(tick)game.update(0);
+    game.syncUseButton();game.publishState();
+    expect(game.time).toBe(0);
+    expect(canvas.dataset.villaTarget).toBe('pet-dog');
+    const button=native();
+    expect(button.hidden).toBe(false);
+    const press=(identifier:number)=>{
+      button.emit('touchstart',{changedTouches:[{identifier}]});
+      button.emit('touchend',{changedTouches:[{identifier}]});
+      button.emit('click',{detail:1});
+    };
+    const dog=()=>JSON.parse(canvas.dataset.villaPets).find((p:{id:string})=>p.id==='dog');
+    expect(dog().feedCount).toBe(0);
+    press(9);
+    expect(dog().feedCount).toBe(1);
+    expect(canvas.dataset.villaTarget).toBe('pet-dog');
+    press(10);
+    expect(dog().feedCount).toBe(1);
+    expect(canvas.dataset.villaUseFeedback).toMatch(/full/);
+    expect(ids(cue)).toEqual(['feed-dog','reject']);
+    expect(game.state.pets.time).toBe(0);
+  });
   it('brews, refuses a busy restart, announces ready once, drinks and sets down once', () => {
     const f = fixture(); f.at('tea-bar'); f.use('E'); expect(ids(f.cue)).toEqual(['tea-brew']);
     expect(f.game.state.tea.phase).toBe('brewing'); f.resetCalls(); f.use('native'); expect(ids(f.cue)).toEqual(['busy']);
