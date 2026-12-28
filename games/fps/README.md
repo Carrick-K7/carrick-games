@@ -1,6 +1,6 @@
 # Carrick FPS
 
-当前版本 2.22.20
+当前版本 2.22.22
 
 《Carrick FPS》延续同一张原创东岬港。单人游玩，其他席位由 AI 控制。大厅可选模式、阵营和难度，装备、设置、战绩和回放共用。三个装备栏各自保留选择。角色与阵营不限制配装。
 
@@ -13,6 +13,11 @@ VERSION 是游戏版本的唯一来源。用 `node tools/version.mjs --patch` �
 ## 运行与测试
 
 使用静态 HTTP 服务打开 dist 目录。游戏没有后端依赖，不使用远程素材。使用 Node.js 22 或更高版本执行 `node tools/verify.mjs` 检查资源、模块、回归和测试前后的完整性。安装测试依赖 node-web-audio-api 2.3.0 后运行 `node tools/verify.mjs --mix --report quality.json`，可一并检验离线声音链并记录文件清单。任何 art 二进制或音频资源变更之后应运行 `node tools/resources.mjs`。
+
+## 2.22.21　重建首局模型
+
+- 在本目录运行 `node tools/compact.mjs --models`，再运行 `node tools/resources.mjs`。离线压缩使用 Python 3 和系统 libdeflate。发布样本使用 Ubuntu 的 libdeflate 1.19（MIT），默认加载 `libdeflate.so.0`，也可用 `FPS_LIBDEFLATE` 指定已安装的动态库绝对路径。脚本通过标准库 ctypes 调用，压缩档位为 12。仓库未分发该库，游玩、构建和常规验证均直接使用生成的包。
+- 更改模型后，用 `node tests/mesh-packing.test.mjs` 和 `node tests/compact.test.mjs` 分别核对字节平面及读取结果。用相同工具版本执行 `node tools/compact.mjs --models --check` 和 `node tools/resources.mjs --check` 复查二进制和清单。不同编码器版本可能产生不同的 gzip 字节，不能据此自动更新发布文件。
 
 ## 2.22.2　弱网进场与战斗音效
 

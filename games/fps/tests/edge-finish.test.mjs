@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
 import {loadArt} from '../tools/framebench.cjs'
 import {edgeWear,burnished} from '../tools/edge-finish.mjs'
-import {viewmodel} from '../dist/models.js?v=2.22.20'
-import {paint} from '../dist/geo.js?v=2.22.20'
-import {dress} from '../dist/collection.js?v=2.22.20'
-import {galleryItems} from '../dist/loadout.js?v=2.22.20'
-import {finish} from '../dist/finish.js?v=2.22.20'
+import {viewmodel} from '../dist/models.js?v=2.22.22'
+import {paint} from '../dist/geo.js?v=2.22.22'
+import {dress} from '../dist/collection.js?v=2.22.22'
+import {galleryItems} from '../dist/loadout.js?v=2.22.22'
+import {finish} from '../dist/finish.js?v=2.22.22'
 
 const studio={name:'gear13_2',l:2}
 const sample=(x,y,b=0,u=0)=>[x,y,0,b,0,Math.sqrt(1-b*b),u,.5,.28,.27,.26]

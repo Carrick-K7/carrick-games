@@ -74,7 +74,10 @@ function ranges(src,vertices,indices){
  if(src.length){assert.equal(v,vertices);assert.equal(f,indices)}
  return out
 }
-export function packMeshes(archives,accept=()=>true){
+export function packMeshes(archives,accept){
+ return gzipSync(meshPayload(archives,accept),{level:9,memLevel:6})
+}
+export function meshPayload(archives,accept=()=>true){
  const rows=[],points=[],faces=[],bounds=[]
  for(const src of archives){
   let offset=4+src.readUInt32LE()
@@ -97,5 +100,5 @@ export function packMeshes(archives,accept=()=>true){
  meta[3]|=0xf0
  // These planes alternate between dense normals and long zero runs on
  // either side of a UV seam. Smaller deflate blocks adapt to each field.
- return gzipSync(Buffer.concat([meta,planes(points,16),planes(faces,4),planes(bounds,20)]),{level:9,memLevel:6})
+ return Buffer.concat([meta,planes(points,16),planes(faces,4),planes(bounds,20)])
 }

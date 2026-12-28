@@ -1,5 +1,5 @@
 import * as T from './vendor/three.core.js'
-import {coast} from './harbour.js?v=2.22.20'
+import {coast} from './harbour.js?v=2.22.22'
 
 // Low-frequency reflections share the same quay profile as the backdrop.
 // No additional scene render, depth readback or animation timer.
