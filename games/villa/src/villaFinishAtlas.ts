@@ -48,7 +48,7 @@ export function villaFinishAtlas(ready: () => void, resolve?: (path: string) => 
  * stock and turned ends keep their own finish. The mip chain averages slopes
  * and roughness at exactly the same phase as the colour. */
 export function bindVillaRelief(material: THREE.MeshStandardMaterial) {
-  const key = material.normalMap?.userData.villaRelief as RoomSwatch | 'quarry' | 'bronze' | undefined;
+  const key = material.normalMap?.userData.villaRelief as RoomSwatch | 'quarry' | 'bronze' | 'glaze' | undefined;
   if (!key) return;
   const stock = material.userData.villaMillStock;
   const ceiling = material.name === 'inside/chalk-soffit';
@@ -60,17 +60,13 @@ export function bindVillaRelief(material: THREE.MeshStandardMaterial) {
   const bias = ceiling ? .086 : stone ? (material.name === 'inside/honed-mineral-floor' ? .11 : -.048)
     : timber ? stock === 'walnut' ? -.052 : material.name === 'inside/quartered-oak' ? .022 : .055
     : key === 'bronze' ? -(material.userData.villaPolish ?? 0) : 0;
-  const centroid = key==='quarry' || key==='bronze' || material.name === 'inside/quartered-oak' || material.name === 'inside/honed-mineral-floor';
+  const centroid = key==='glaze' || key==='quarry' || key==='bronze'
+    || material.name === 'inside/waxed-ash' || material.name === 'inside/limed-oak-wall'
+    || material.name === 'inside/quartered-oak' || material.name === 'inside/honed-mineral-floor';
   const before = material.onBeforeCompile.bind(material), program = material.customProgramCacheKey();
   material.onBeforeCompile = (s, renderer) => {
     before(s, renderer);
-    // A bevel can cover a single MSAA sub-sample at an oblique angle. A
-    // centre outside that tiny triangle extrapolates the joint colour and
-    // normal. Ask WebGL 2 for a covered interpolation point on both stages.
-    if (centroid) {
-      s.vertexShader = '#undef varying\n#define varying centroid out\n' + s.vertexShader;
-      s.fragmentShader = '#undef varying\n#define varying centroid in\n' + s.fragmentShader;
-    }
+    if (centroid) useCoveredSample(s);
     s.uniforms.villaFinishBias = { value: bias };
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float villaFinishBias;')
@@ -86,4 +82,22 @@ export function bindVillaRelief(material: THREE.MeshStandardMaterial) {
         #endif`);
   };
   material.customProgramCacheKey = () => program + '|residence-xy-roughness' + (centroid ? '|centroid' : '');
+}
+
+// A bevel can cover only one MSAA sub-sample. The pixel centre may lie
+// beyond a narrow triangle, where extrapolating the colour and normal
+// creates black specks. Keep the varying at a covered position instead.
+function useCoveredSample(shader:{vertexShader:string;fragmentShader:string}) {
+  shader.vertexShader = '#undef varying\n#define varying centroid out\n' + shader.vertexShader;
+  shader.fragmentShader = '#undef varying\n#define varying centroid in\n' + shader.fragmentShader;
+}
+
+/** For solid cast edges that do not require packed relief textures. */
+export function coverCastEdges(material:THREE.MeshStandardMaterial) {
+  const before=material.onBeforeCompile.bind(material),program=material.customProgramCacheKey();
+  material.onBeforeCompile=(shader,renderer)=>{
+    before(shader,renderer);
+    useCoveredSample(shader);
+  };
+  material.customProgramCacheKey=()=>program+'|cast-centroid';
 }

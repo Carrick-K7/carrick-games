@@ -132,12 +132,24 @@ describe('static fit of the ground-floor tea room',()=>{
   it('mounts the switch to plaster instead of suspending it across the south opening',()=>{
     const door=within(bounds(-15.7,.9,-9.25,-14.4,1.37,-8.9)),forward=v(0,0,1);
     expect(hits(v(-15.34,1.13,-9.30),forward,.45,door)).toHaveLength(0);
-    const plate=door.filter(f=>f.finish==='inside/waxed-ash').reduce((b,f)=>b.union(f.box),new THREE.Box3());
+    const plate=door.filter(f=>f.finish==='inside / satin architrave brass').reduce((b,f)=>b.union(f.box),new THREE.Box3());
     expect(plate.max.x-plate.min.x).toBeCloseTo(.086,4);
+    expect(plate.max.y-plate.min.y).toBeCloseTo(.086,4);
+    expect((plate.min.x+plate.max.x)/2).toBeCloseTo(-14.73,5);
+    expect(plate.max.z).toBeCloseTo(-9.1096,5);
     for(const u of [.08,.5,.92])for(const t of [.1,.5,.9]){
       const origin=v(THREE.MathUtils.lerp(plate.min.x,plate.max.x,u),THREE.MathUtils.lerp(plate.min.y,plate.max.y,t),-9.3);
       const along=hits(origin,forward,.45,door),wall=along.find(h=>h.face.finish==='inside/lime-finish');
       expect(wall).toBeDefined();expect(along[0]!.distance).toBeLessThan(wall!.distance-.005);
+      // The middle row passes straight through both horizontal screw
+      // slots at ±36.12 mm. The surrounding ring is still behind them.
+      const surface=t!==.5?'inside / satin architrave brass':
+        u===.5?'inside / ivory porcelain rocker':'inside / plate shadow';
+      expect(along[0]!.face.finish).toBe(surface);
+      if(t===.5&&u!==.5){
+        expect(along[0]!.distance).toBeCloseTo(.19-.00599,5);
+        expect(along.some(h=>h.face.finish==='inside / satin architrave brass')).toBe(true);
+      }
       expect(Math.abs(origin.z+wall!.distance-plate.max.z)).toBeLessThan(.001);
     }
     expect(walk(p(-15.34,-8.5),p(-15.34,-9.7),1.75).z).toBeCloseTo(-9.7,5);

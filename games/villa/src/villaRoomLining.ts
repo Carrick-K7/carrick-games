@@ -1,3 +1,6 @@
+import { fitSwitchPlate,plateStock } from './villaEscutcheon.js';
+import { celadonTile, wetWallPanel } from './villaCeladon.js';
+export { wetWallPanel } from './villaCeladon.js';
 import * as THREE from 'three';
 import { VillaModelBuilder, villaMaterial } from './villaModel.js';
 import { millSection, slabFaces, type Section } from './villaArchitecturalStock.js';
@@ -27,7 +30,7 @@ export function roomFinishes(){
   const floor:Record<FloorTrade,THREE.MeshStandardMaterial>={plank,parquet:plank,washed:plank,terrazzo:stone,wool:everydayMat('wool'),rubber:everydayMat('rubber')};
   return {floor,wall:ordered('lime-finish','#e8e1d6','plaster','#f8f7f3',.88,true),ceiling:ordered('chalk-soffit','#f6ecda','plaster','#f6ecda',.96,true),
     rail:ordered('waxed-ash','#b8a58d','oak','#e3e3da',.66),board:ordered('limed-oak-wall','#a89475','oak','#e6ddd0',.67,true),
-    reveals:villaMaterial('#726b61',.91), tile:villaMaterial('#c5d1c1',.32),ceramicJoint:villaMaterial('#b9b6a7',.91)};
+    reveals:villaMaterial('#726b61',.91), tile:celadonTile(),ceramicJoint:villaMaterial('#b9b6a7',.91)};
 }
 export type RoomFinishes=ReturnType<typeof roomFinishes>;
 /** Room colour travels as a pure vertex tint: no new swatch, no extra byte and
@@ -98,20 +101,6 @@ export function faceInteriorWalls(b:VillaModelBuilder,v:VillaBlock,m:RoomFinishe
     b.geometry(g,m.wall);
   }
   if(outside.length){geometry.clearGroups();geometry.setIndex(outside);b.geometry(geometry,original);}else geometry.dispose();
-}
-/** Full-height ceramic jamb/tile relief: a tiny rolled shoulder and lowered grout bed,
- * instead of an image containing its own fictitious joints or a raised grout wire grid. */
-export function wetWallPanel(w:number,h:number){
-  const xyz:number[]=[],uv:number[]=[],color:number[]=[];const nx=Math.round(w/.24),ny=Math.round(h/.39),pw=w/nx,ph=h/ny;
-  for(let iz=0;iz<ny;iz++)for(let ix=0;ix<nx;ix++){
-    const x=-w/2+ix*pw,y=iz*ph,v=.88+.12*sample01(ix,iz+34), tint=.981+.04*sample01(ix,iz+16),gap=.0017;
-    const rect=(e:number,depth:number)=>[[x+e,y+e,depth],[x+pw-e,y+e,depth],[x+pw-e,y+ph-e,depth],[x+e,y+ph-e,depth]];
-    const a=rect(gap,.002),z=rect(gap+.0028,.0073+.0012*sample01(ix,iz+155));
-    const tri=(u:number[],q:number[],s:number[],f:number)=>{for(const p of [u,q,s]){xyz.push(...p);uv.push(p[0]!,p[1]!);color.push(v*f*tint,v*f,v*f/tint);}};
-    tri(z[0]!,z[1]!,z[2]!,1);tri(z[2]!,z[3]!,z[0]!,1);
-    for(let i=0;i<4;i++){const j=(i+1)%4;tri(a[i]!,a[j]!,z[j]!,.95);tri(a[i]!,z[j]!,z[i]!,.95);}
-  }
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(color,3));g.computeVertexNormals();return g;
 }
 /** The real ceiling build-up: the soffit drops 100 mm below the slab, every
  *  room keeps its own colour, and a moulded cornice closes the junction so the
@@ -314,6 +303,75 @@ const DADO_RUNS: readonly {x:number;y:number;z:number;w:number;h:number;yaw:numb
   {x:2.50, y:3.607, z:-18.078, w:11.00, h:1.20, yaw:0},        // gallery, north wall
   {x:16.00, y:3.607, z:8.878, w:2.00, h:1.15, yaw:Math.PI},    // gallery, south wall
 ];
+/** Planed oak. Develop UVs around the full bead, including the end-grain
+ * faces. Projecting X onto the vertical edge would collapse its slope chart.
+ * The two narrow passes in the profile are a quirk and a round, in metres. */
+function mould(axis:'x'|'y',length:number,section:Section,piece:number,open=false){
+  const g=millSection(axis,length,section,open?'socketed':'closed');
+  dressCove(g,section.length);
+  const uv=g.getAttribute('uv'),p=g.getAttribute('position');
+  const u=sample01(piece,265),v=sample01(piece,8);
+  for(let i=0;i<uv.count;i++){
+    if(i<section.length*6){
+      uv.setXY(i,u+uv.getX(i)*2.5/1.8,v+uv.getY(i)*2.5/.18);
+    }else{
+      uv.setXY(i,u+(axis==='x'?p.getY(i):p.getX(i))/.18,v+p.getZ(i)/.18);
+    }
+  }
+  return g;
+}
+
+const BOLECTION:Section=[
+  [-.003,-.037],[.026,-.037],[.028,-.036],[.029,-.034],[.029,-.0325],[.027,-.0315],
+  [.027,-.030],[.029,-.0285],[.0305,-.027],[.032,-.026],[.035,-.0245],
+  [.038,-.024],[.039,-.024],[.039,-.022],[.0375,-.021],[.0375,-.020],
+  [.0405,-.019],[.042,-.0182],[.0438,-.0164],[.0447,-.0145],[.045,-.0125],
+  [.045,-.009],[.0448,-.007],[.0443,-.005],[.0432,-.003],[.041,-.0013],
+  [.038,-.0004],[.035,0],[-.003,0],
+];
+const PLANTED_BEAD:Section=[[-.013,0],[.013,0],[.013,.019],[.0127,.0205],[.012,.0215],
+  [.0106,.0222],[.009,.0225],[.008,.0223],[.0071,.0216],[.0064,.0216],
+  [.0061,.0229],[.0052,.0244],[.0038,.0258],[.002,.0267],[0,.027],
+  [-.002,.0267],[-.0038,.0258],[-.0052,.0244],[-.0061,.0229],[-.0064,.0216],
+  [-.0071,.0216],[-.008,.0223],[-.009,.0225],[-.0106,.0222],[-.012,.0215],[-.0127,.0205],[-.013,.019]];
+
+/** Cap mitres meet on the diagonal across the entire profile. The moulding
+ * stops at the same wall return even where the plaster extends behind it.
+ * A loose end has a full cap showing end grain, never an open sweep. */
+function capRail(w:number,piece:number,cut:number){
+  const g=mould('x',w+.042,BOLECTION,piece);
+  if(!cut)return g;
+  const p=g.getAttribute('position'),uv=g.getAttribute('uv');
+  for(let j=0;j<p.count;j++){
+    const x=p.getX(j);
+    if(x*cut<=0)continue;
+    const actual=cut-Math.sign(cut)*p.getZ(j);
+    p.setX(j,actual);
+    if(j<BOLECTION.length*6)uv.setX(j,uv.getX(j)+(actual-x)/1.8);
+  }
+  // Both rails already meet. No two coplanar end caps inside the join.
+  const indices:number[]=[];
+  for(let i=0;i<p.count;i+=3){
+    if(i<BOLECTION.length*6||cut*p.getX(i)<0)indices.push(i,i+1,i+2);
+  }
+  g.setIndex(indices);return g;
+}
+
+function reedBoard(width:number,height:number,piece:number){
+  const x=width/2-.0018;
+  const lip:Section=[[x,0],[x,.009],[x-.0003,.0105],[x-.0011,.0118],
+    [x-.0024,.0126],[x-.0036,.0128],[x-.0042,.0132],[x-.0042,.0141],
+    [x-.0046,.0153],[x-.0054,.0161],[x-.0066,.0168],[x-.008,.017]];
+  const g=mould('y',height,[...lip,...[...lip].reverse().map(([a,b])=>[-a,b] as const)],piece,true);
+  const p=g.getAttribute('position'),rgb=new Float32Array(p.count*3);
+  const tone=.85+.14*sample01(piece,77);
+  for(let j=0;j<p.count;j++){
+    const v=tone*(.613+.387*THREE.MathUtils.smoothstep(p.getZ(j),.009,.017));
+    rgb.set([v,v*.99,v*.96],3*j);
+  }
+  g.setAttribute('color',new THREE.BufferAttribute(rgb,3));return g;
+}
+
 /** Three sage mineral fields above the bed dado. The oak beads sit 27 mm
  * proud of the wall, behind the curved headboard and clear of the mirror. */
 function bedWall(b:VillaModelBuilder,m:RoomFinishes){
@@ -325,35 +383,48 @@ function bedWall(b:VillaModelBuilder,m:RoomFinishes){
       const field=millSection('y',height,[[-w,0],[w,0],[w,.012],[w-.008,.018],[-w+.008,.018],[-w,.012]]);
       b.geometry(tintGeometry(field,left===-half?[.42,.465,.36]:[.51,.53,.42]),m.wall,[(left+right)/2,0,0]);
     }
-    const bead:Section=[[-.013,0],[.013,0],[.013,.021],[.008,.027],[-.008,.027],[-.013,.021]];
     for(const x of [-edge,-half,half,edge]){
-      b.geometry(tintGeometry(millSection('y',height,bead),[.78,.62,.48]),m.board,[x,0,0]);
+      b.geometry(tintGeometry(mould('y',height,PLANTED_BEAD,Math.round(x*256)),[.78,.62,.48]),m.board,[x,0,0]);
     }
-    b.geometry(millSection('x',2*edge+.026,[[0,0],[.026,0],[.021,.018],[0,.018]]),m.rail,[0,height/2,0]);
+    b.geometry(mould('x',2*edge+.026,[[0,0],[.024,0],[.0255,.001],[.026,.003],[.026,.006],[.024,.008],[.022,.009],[.022,.013],[.021,.016],[.019,.018],[0,.018]],174),m.rail,[0,height/2,0]);
   });
 }
 /** No wall cells across a window, threshold, hinge sweep or switch. Real lining and
  * rails only at the backs of installed furniture; the eastern empty hall stays empty. */
 export function fitRoomLining(b:VillaModelBuilder,m:RoomFinishes){
-  m.tile.name='inside/celadon-glaze';m.tile.vertexColors=true;
+  const hardware=plateStock();
+  let pour=0;
   const glazed=(x:number,y:number,z:number,yaw:number,w:number,h:number)=>b.at(x,y,z,yaw,()=>{
-    b.box(0,h/2,0,w,h,.008,m.ceramicJoint,0);b.geometry(wetWallPanel(w,h),m.tile,[0,0,.004]);
-    b.geometry(millSection('x',w,[[0,-.008],[.011,-.008],[.014,-.005],[.014,0],[0,0]]),m.rail,[0,h+.007,.001]);
+    // Press the fine joint to 1.75–2.95 mm below the fired faces.
+    // The back remains flush with the original substrate at -4 mm.
+    b.box(0,h/2,.002775,w,h,.01355,m.ceramicJoint,0);
+    // Keep the indexed shoulders per wall for room culling. An expanded
+    // full-house batch would repeat every smooth ring six times.
+    const g=wetWallPanel(w,h,pour++);
+    g.translate(0,0,.004).rotateY(yaw).translate(x,y,z);
+    const mesh=new THREE.Mesh(g,m.tile);
+    mesh.name='bath / fired slip '+pour;
+    mesh.castShadow=true;mesh.receiveShadow=true;b.root.add(mesh);
+    b.geometry(millSection('x',w,[[-.001,-.008],[.010,-.008],[.012,-.00765],[.013,-.007],
+      [.0136,-.006],[.014,-.004],[.014,-.003],[.0138,-.0017],[.0131,-.0008],[.012,0],[-.001,0]]),
+      hardware.bronze,[0,h+.007,.001]);
   });
   glazed(12.5,3.609,-8.883,0,8.75,2.46);glazed(16.885,3.609,-6.71,-Math.PI/2,4.3,2.46);
   // Water-resistant lining also returns to the corner behind the two actual basins.
   glazed(-8.47,3.609,-8.882,0,8.79,1.42);
   // Tongue and groove lower wall, with a planted bolection cap and returned ends.
   // Wood is split into individually cut panels; the gaps see the wall backing.
+  let timber=0;
   const dado=(x:number,y:number,z:number,w:number,h:number,yaw:number)=>b.at(x,y,z,yaw,()=>{
     b.box(0,h/2,-.002,w,h,.010,m.reveals,0);const count=Math.ceil(w/.197),pw=w/count;
     for(let i=0;i<count;i++){
-      const left=-pw/2+.0018,right=pw/2-.0018;
-      const g=millSection('y',h,[[left,0],[right,0],[right,.012],[right-.003,.017],[left+.003,.017],[left,.012]],'socketed'),p=g.getAttribute('position'),uv=g.getAttribute('uv'),rgb=new Float32Array(p.count*3),tone=.85+.14*sample01(i,77);
-      for(let j=0;j<p.count;j++){uv.setXY(j,p.getY(j)/1.8+sample01(i,9),p.getX(j)/.18+sample01(i,5));rgb.set([tone,tone*.99,tone*.96],j*3);}
-      g.setAttribute('color',new THREE.BufferAttribute(rgb,3));b.geometry(g,m.board,[-w/2+(i+.5)*pw,h/2,.002]);
+      b.geometry(reedBoard(pw,h,++timber),m.board,[-w/2+(i+.5)*pw,h/2,.002]);
     }
-    b.geometry(millSection('x',w+.042,[[-.003,-.037],[.028,-.037],[.030,-.030],[.043,-.020],[.045,-.008],[.042,0],[-.003,0]]),m.rail,[0,h+.016,.000]);
+    // West lounge and reading corners meet at the surveyed plaster planes.
+    // Side returns have negative local X toward the corner. South walls
+    // have positive local X there. A zero value leaves both ends capped.
+    const corner=x===-23.63?x+24.088:x===18.25?x-17.122:yaw===Math.PI/2?z-8.878:0;
+    b.geometry(capRail(w,++timber,corner),m.rail,[0,h+.016,0]);
   });
   dado(-18.49,3.607,.123,5.06,1.27,0);       // head of master bed, stopping short of the fitted wardrobe
   bedWall(b,m);
@@ -361,12 +432,11 @@ export function fitRoomLining(b:VillaModelBuilder,m:RoomFinishes){
   for(const run of DADO_RUNS)dado(run.x,run.y,run.z,run.w,run.h,run.yaw);
   // Standard socket/switch faces are 86mm, not switches big enough to live on the floor.
   // Stations are held to solid doorway returns rather than floating by an approximate room centre.
-  const switchFace=(x:number,y:number,z:number,yaw:number)=>b.at(x,y,z,yaw,()=>{
-    b.box(0,0,.002,.086,.086,.007,m.rail,.002);b.box(0,0,.007,.060,.055,.005,m.reveals,0);
-    b.box(0,-.001,.009,.051,.046,.005,m.ceramicJoint,.001);
-  });
-  switchFace(-1.77,1.13,8.882,Math.PI);switchFace(-14.73,1.13,-9.111,Math.PI); // seated on the tea doorway's east plaster return
-  switchFace(-4.12,4.73,4.05,-Math.PI/2);switchFace(23.23,4.73,-8.88,0);
+  const switchFace=(x:number,y:number,z:number,yaw:number)=>b.at(x,y,z,yaw,()=>fitSwitchPlate(b,hardware));
+  // The seated rim overlaps the plaster by 0.4 mm. At the lounge the
+  // 86 mm plate clears the 1.173 m rail by 59 mm at its lower corner.
+  switchFace(-1.77,1.275,8.89,Math.PI);switchFace(-14.73,1.13,-9.11,Math.PI);
+  switchFace(-4.11,4.73,4.05,-Math.PI/2);switchFace(23.23,4.73,-8.89,0);
   // Small tactile return controls on the dry sides only: when the leaves park,
   // the hall visitor sees masonry here, not the finger cups on its other side.
   for (const which of BATH_DOOR_IDS) {
@@ -374,7 +444,7 @@ export function fitRoomLining(b:VillaModelBuilder,m:RoomFinishes){
     b.at(p.x,p.y,p.z,p.outward*Math.PI/2,()=>{
       b.box(0,0,.002,.065,.126,.004,m.reveals,.002);
       b.box(0,0,.007,.050,.096,p.depth-.004,m.ceramicJoint,.003);
-      for(const y of [-.007,.007]) b.box(0,y,p.depth+.0006,.029,.002,.0012,m.rail,.0005);
+      for(const y of [-.007,.007]) b.box(0,y,p.depth+.0006,.029,.002,.0012,hardware.bronze,.0005);
     });
   }
 }
