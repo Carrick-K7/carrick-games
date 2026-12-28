@@ -1,5 +1,5 @@
 import * as T from './vendor/three.core.js'
-import {coast} from './harbour.js?v=2.22.11'
+import {coast} from './harbour.js?v=2.22.12'
 
 // Low-frequency reflections share the same quay profile as the backdrop.
 // No additional scene render, depth readback or animation timer.
@@ -29,7 +29,7 @@ export function tide(sky,normal){
    vec3 n=normalize(vec3(swell.x,1.,swell.y));
    vec3 r=reflect(ray,n);
    float d=distance(cameraPosition,p);
-   vec2 uv=vec2(atan(r.z,r.x)*.31831,.113+clamp(r.y,0.,1.)*.52);
+   vec2 uv=vec2(.5+atan(r.z,r.x)*.15915494,.067+asin(clamp(r.y,0.,1.))*.87217);
    vec3 cloud=texture2D(sky,uv).rgb;
    float slope=max(.05,abs(r.x));
    float reach=(${edge}.0-abs(p.x))/slope;

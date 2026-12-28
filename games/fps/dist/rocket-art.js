@@ -1,6 +1,6 @@
-import {propHands} from './models.js?v=2.22.11'
-import {Pack,V,PI} from './geo.js?v=2.22.11'
-import {clamp} from './world.js?v=2.22.11'
+import {propHands} from './models.js?v=2.22.12'
+import {Pack,V,PI} from './geo.js?v=2.22.12'
+import {clamp} from './world.js?v=2.22.12'
 
 // Instanced scene props share their buffers. In local space forward is -Z.
 function tube(pack,z,r,length,color,material='gear',shape='round'){
