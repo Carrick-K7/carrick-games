@@ -65,6 +65,14 @@ node tools/resources.mjs --check
 
 外壳按最终坐标网格的主法线方向展开，每个场景单位平铺 24 次。在导出时逐个比对还原后的顶点 UV，完全一致才省去重复记录。运行 `node tests/open-optic.test.mjs` 核对轴向、法线、分区包围范围、粗糙度和首包一致性。配套[涂层](../finish/README.md)可以单独重烘。
 
+## 2.22.7 网格和接缝
+
+重烘前在工作树根目录运行 `node games/fps/tools/mesh-corners.mjs > .ci/fps-before-corners.json`。按上文准备本批原稿并完整重建。然后用 `node games/fps/tools/mesh-corners.mjs .ci/fps-before-corners.json` 对照可见面的有序几何、颜色、分区、表面响应和角色权重。它允许移除退化三角形、合并同属性的顶点和重排 UV，适用于外形不变的工作。主动调整造型时保留旧记录，单独复核有意改变的部件。
+
+[整理器](../mesh.mjs)覆盖全部归档。顶点只在原有的裁剪块内共用。接缝两侧仍有各自的纹理坐标。VMX 保持原密度，其他配件每单位重复 6 次，手雷为 12 次。袖面先分离肩盖，沿内侧收口，再用[面片松弛](../panel-uv.mjs)约束长宽。每批用 `node tools/model-audit.mjs --charts` 查看量化后的几何与 UV，运行 `node tests/mesh-surfaces.test.mjs` 复核贴图与蒙皮。
+
+在根目录用 `node tests/with-browser-lock.mjs node games/fps/tools/surface-study.mjs custom --fittings --lens` 单独检查全部配件与 9 个瞄准视角。每组更换输出名，用 `--field` 复核首包，软件模式使用 `--cpu`。镜头参数与截图摘要随各组保存在 `.ci/fps-study/`。
+
 ## 2.21.0 外观
 
 - [镜座](../prism.py)沿用 [VMX](../vmx.py) 的外观浮雕工具，在本游戏的虚拟美术坐标中独立制作。两档的外框、支撑和压板由 build123d 0.15.0 生成。[Blender 网格整理](../prism_normals.py)在 5.2.1 中合并共面，按两档显示精度吸附顶点、重划分、核对封闭性，再按硬边拆分法线。过程不导入场景脚本或第三方模型。临时数据留在工作树的 .ci。构建应用和游戏运行均不需要这两个工具。

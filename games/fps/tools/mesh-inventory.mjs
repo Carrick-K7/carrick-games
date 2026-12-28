@@ -102,7 +102,7 @@ export async function inventory(){
    }
   }
  }
- const scripts=new Set(['forge.mjs','mesh.mjs','packing.mjs','bake.cpp','compact.mjs','equipment.mjs',
+ const scripts=new Set(['forge.mjs','mesh.mjs','panel-uv.mjs','packing.mjs','bake.cpp','compact.mjs','equipment.mjs',
   'finish/bake.mjs','props/originals.json','props/studio.py','props/read.py','props/response.py','prism_normals.py'])
  for(const {detail:{source}} of Object.values(models)){
   scripts.add(source.recipe)

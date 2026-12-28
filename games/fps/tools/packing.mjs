@@ -95,5 +95,7 @@ export function packMeshes(archives,accept=()=>true){
  const meta=header(rows)
  // Planes, colour differences, ZigZag deltas, normal and chunk predictors.
  meta[3]|=0xf0
- return gzipSync(Buffer.concat([meta,planes(points,16),planes(faces,4),planes(bounds,20)]),{level:9})
+ // These planes alternate between dense normals and long zero runs on
+ // either side of a UV seam. Smaller deflate blocks adapt to each field.
+ return gzipSync(Buffer.concat([meta,planes(points,16),planes(faces,4),planes(bounds,20)]),{level:9,memLevel:6})
 }
