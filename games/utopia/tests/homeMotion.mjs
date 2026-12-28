@@ -62,6 +62,7 @@ function render(p, t) {
 
 // The stool and round table in household() share a small gap. Test the
 // moving knees, feet and hands against both sides of it, including on exit.
+let inspected=0
 function checkMeal(p, t, seat, side) {
   let bottom = Infinity
   for (const { mat, kind } of actor.buckets.values()) {
@@ -79,11 +80,26 @@ function checkMeal(p, t, seat, side) {
             if (dx * dx + dz * dz < 0.1095 ** 2) assert.fail(`plate intersection at ${p.id} / ${t}`)
           }
         }
+        // Preserve the three original service areas above. Now also
+        // sample the dish centre, chopsticks and handled cup actually on
+        // the placemat. The setting faces the room on either side.
+        const u=x+.06*side, back=z-.64
+        if(y>.677 && y<.774){
+          inspected++
+          if((u+.056)**2+(back-.054)**2<.135**2 && y<.754)
+            assert.fail('hand in supper at '+[p.id,t,kind])
+          if((u-.19)**2+(back-.096)**2<.07**2)
+            assert.fail('hand in tea at '+[p.id,t,kind])
+          if(y<.695&&Math.abs(u-.102)<.0175&&back>-.052&&back<.177)
+            assert.fail('hand in chopsticks at '+[p.id,t,kind])
+        }
         if (y > 0.678) continue
         if (y < 0.478 && Math.abs(x) < 0.195 && Math.abs(z) < 0.1875)
           assert.fail(`stool intersection at ${p.id} / ${t} / ${kind}`)
         const r2 = (x + 0.06 * side) ** 2 + (z - 0.64) ** 2
-        if (y < 0.6755 && (r2 < 0.0365 ** 2 || (y > 0.5845 && r2 < 0.36 ** 2)))
+        if(y<.318 && r2<.115**2)
+          assert.fail('foot in table base at '+[p.id,t,kind])
+        if (y < 0.6755 && (r2 < 0.039 ** 2 || (y > 0.5845 && r2 < 0.36 ** 2)))
           assert.fail(`table intersection at ${p.id} / ${t} / ${kind}`)
       }
     }
@@ -310,3 +326,6 @@ for (const flight of [false, true]) {
   assert(family.every(p => !p.visit && !p.hidden))
 }
 console.log('PASS dinner, sofa, household rest, loft exit, stair contact and follow camera')
+
+assert(inspected>0)
+console.log('PASS occupied setting and tapered pedestal', inspected)

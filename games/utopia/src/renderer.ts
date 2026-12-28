@@ -1,3 +1,4 @@
+import { upholsteryTexture } from './houseSurface.ts'
 import { kilnTexture } from './kiln.ts'
 import { LocalShade } from './localShade.ts'
 import { roomDaylight, roomUniforms } from './roomLight.ts'
@@ -67,6 +68,7 @@ export class Display {
     maple: uniform(mapleTexture()),
     mapleSurface: uniform(mapleSurfaceTexture()),
     kilnSurface: uniform(kilnTexture()),
+    loomSurface: uniform(upholsteryTexture()),
     coast: uniform(coastTexture()),
     traffic: uniform(vessels(0)),
     jets: uniform([new T.Vector4(), new T.Vector4()]),

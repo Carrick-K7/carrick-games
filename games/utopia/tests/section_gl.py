@@ -39,7 +39,11 @@ def render(name):
  coat=ctx.texture(surface.size,3,surface.tobytes(),alignment=1)
  coat.build_mipmaps()
  coat.use(9)
- d.update({'maple':8,'mapleSurface':9,'signs':1,'shade':2,'src':0,'zbuf':3})
+ linen=Image.open(Path(__file__).resolve().parents[1]/'src'/'loomSurface.png')
+ yarn=ctx.texture(linen.size,3,linen.tobytes(),alignment=1)
+ yarn.build_mipmaps()
+ yarn.use(12)
+ d.update({'maple':8,'mapleSurface':9,'loomSurface':12,'signs':1,'shade':2,'src':0,'zbuf':3})
  for pr in [shadow,mat,post]:
   for key in pr:
    if not isinstance(pr[key],gl.Uniform):continue

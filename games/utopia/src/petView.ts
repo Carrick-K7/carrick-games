@@ -1,4 +1,5 @@
-import { teddy, petBed, petBowl, toyBall, throwPoint } from './companion.ts'
+import { boards, pile } from './rug.ts'
+import { teddy, petBed, petBowl, toyBall, ballRadius, throwPoint } from './companion.ts'
 import { bed, bowl, fetch, play, type Dog } from './pets.ts'
 import { unit } from './units.ts'
 import type { Kit } from './kit.ts'
@@ -19,19 +20,30 @@ export function petScene(k: Kit, dog: Dog, cut?: { cx: number; cz: number }) {
   const pillow = point(bed),
     dish = point(bowl),
     spot = point(dog)
-  const y = 0.261
+  const y = pile(u.w, bed.x, bed.back)
   petBed(k, pillow.x, y, pillow.z, heading(-pi / 2))
   const food = dog.phase === 'food' ? 1 : dog.phase === 'eat' ? 1 - clamp(dog.age / 3.8) : 0
-  petBowl(k, dish.x, 0.236, dish.z, heading(0), food)
+  // The water bowl is towards the front window even in the mirrored unit.
+  petBowl(k, dish.x, boards, dish.z, angle, food)
   if (dog.phase !== 'carry') {
     const start = point({ ...play, back: play.back - 0.225 })
     if (dog.phase === 'ball' || dog.phase === 'pickup') {
       const dest = point(fetch)
       const time = dog.phase === 'ball' ? dog.age / 0.98 : 1
-      const p = throwPoint(start.x, start.z, dest.x, dest.z, y, time)
+      const p = throwPoint(start.x, start.z, dest.x, dest.z, pile(u.w,fetch.x,fetch.back), time)
       toyBall(k, p.x, p.y, p.z, Math.min(time, 1) * 16)
-    } else toyBall(k, start.x, 0.27, start.z)
+    } else toyBall(k, start.x, boards + ballRadius, start.z)
   }
-  const lift = 0.054 * clamp(1 - Math.hypot(dog.back - bed.back, dog.x - bed.x) / 0.32)
-  teddy(k, spot.x, y + lift, spot.z, heading(dog.a), dog.age, dog.action, dog.animation, 0, true)
+  const ca = Math.cos(dog.a), sa = Math.sin(dog.a)
+  const ground = (right:number, back:number) => {
+    const dist = Math.hypot((right-bed.x)/.192,(back-bed.back)/.254)
+    const r = clamp((1.22 - dist) / .56)
+    return pile(u.w,right,back) + .054*r*r*(3-2*r)
+  }
+  const base = ground(dog.x,dog.back)
+  // The paws cross pile, binding, wood and bed at different times.
+  const paw = (x:number,z:number) => ground(
+    dog.x + ca*x + u.mirror*sa*z, dog.back + sa*x - u.mirror*ca*z
+  ) - base
+  teddy(k, spot.x, base, spot.z, heading(dog.a), dog.age, dog.action, dog.animation, 0, true, paw)
 }

@@ -1,3 +1,6 @@
+import { teacup } from './softFurnishing.ts'
+import { furnishing } from './houseSurface.ts'
+import { cafeFinish as glaze } from './cafeSurface.ts'
 import { pillowOffset } from './sleepSupport.ts'
 import * as T from 'three'
 import { type Kit, cream, custom, gold, paper } from './kit.ts'
@@ -44,7 +47,6 @@ function piping() {
   return custom(g)
 }
 const seam = piping()
-const handle = custom(new T.TorusGeometry(.5, .097, 5, 14))
 const shade = custom(new T.CylinderGeometry(.32, .5, 1, 14))
 
 // Sweep the same folded cross section across each bed. The turn-back and
@@ -85,16 +87,13 @@ const [spread, bands] = bedspread()
 
 function bedside(k: Kit, x: number, y: number, z: number, c: number, side: number, lit: boolean, loft: boolean) {
   const mug = x - side * .287
-  k.cyl(mug, y + .005, z, .114, .01, walnut)
-  k.cyl(mug, y + .051, z, .078, .082, cream)
-  k.cyl(mug, y + .092, z, .064, .003, 0x6b3826)
-  k.add(handle, mug + side * .042, y + .056, z, .042, .052, .057, cream)
+  teacup(k,mug,y,z,cream,0x6b3826,.375,side,true)
   k.box(x - side * .088, y + .016, z, .178, .032, .11, c)
   k.box(x - side * .088, y + .016, z + .004, .165, .019, .11, linen)
   if (loft) return
   const lamp = x + side * .236, center = z + .006
   k.cyl(lamp, y + .016, center, .127, .032, walnut)
-  k.cyl(lamp, y + .094, center, .022, .14, gold)
+  k.cyl(lamp, y + .094, center, .022, .14, gold,glaze.brass)
   k.cyl(lamp, y + .135, center, .158, .017, 0xffc475, lit ? [10, 3] : 0)
   k.add(shade, lamp, y + .192, center, .162, .111, .162, lit ? 0xffad58 : 0xe8bb80, lit ? [10, 3] : 0)
   k.cyl(lamp, y + .249, center, .109, .012, honey)
@@ -105,7 +104,7 @@ export function bedFrame(k: Kit, x: number, y: number, z: number, w: number, c: 
   mirror: number, lit: boolean, loft: boolean) {
   for (const side of [-1, 1]) {
     for (const end of [-1, 1])
-      k.add('round', x + side * (w / 2 - .077), y + .057, z + end * .566, .079, .114, .078, walnut)
+      k.add('round', x + side * (w / 2 - .077), y + .057, z + end * .566, .079, .114, .078, walnut,furnishing.upright)
     const panel = x + side * w * .226
     k.add(panelPad, panel, y + .563, z - .656, w * .439, .383, .074, linen)
     for (const a of [-1, 1])
@@ -114,12 +113,12 @@ export function bedFrame(k: Kit, x: number, y: number, z: number, w: number, c: 
     k.add(pillow, center, y + .401, z - pillowOffset, w * .404, .168, .278, paper)
     k.add(seam, center, y + .401, z - pillowOffset, w * .404, .262, .278, c)
   }
-  k.add('round', x, y + .144, z - .013, w - .029, .11, 1.31, walnut)
-  k.add('round', x, y + .182, z, w, .079, 1.317, honey)
+  k.add('round', x, y + .144, z - .013, w - .029, .11, 1.31, walnut,furnishing.drawer)
+  k.add('round', x, y + .182, z, w, .079, 1.317, honey,furnishing.oak)
   k.add('round', x, y + .283, z, w - .012, .158, 1.29, paper)
   k.add('round', x, y + .261, z, w - .006, .018, 1.297, linen)
-  k.add('round', x, y + .438, z - .68, w + .026, .722, .054, oak)
-  k.add('round', x, y + .811, z - .646, w + .042, .037, .148, honey)
+  k.add('round', x, y + .438, z - .68, w + .026, .722, .054, oak,furnishing.upright)
+  k.add('round', x, y + .811, z - .646, w + .042, .037, .148, honey,furnishing.oak)
   bedside(k, x, y + .8295, z - .646, c, mirror, lit, loft)
   k.add(spread, x, y, z, w, 1, 1, c)
   k.add(bands, x, y, z, w, 1, 1, linen)
