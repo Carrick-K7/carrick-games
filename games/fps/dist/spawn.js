@@ -1,5 +1,5 @@
-import {dist,clear,free} from './world.js?v=2.22.8'
-import {deckAt} from './layout.js?v=2.22.8'
+import {dist,clear,free} from './world.js?v=2.22.9'
+import {deckAt} from './layout.js?v=2.22.9'
 
 // All starts stay in surveyed yards. Never use the nearest arbitrary walkable
 // cell, which can wrap around the building into an exposed street.
