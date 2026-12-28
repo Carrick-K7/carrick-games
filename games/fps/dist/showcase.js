@@ -1,20 +1,20 @@
-import {rotateAxles} from './fleet.js?v=2.22.19'
-import {detailFor,refinePreview} from './preparation.js?v=2.22.19'
-import {Inspection,inspectDuration} from './inspection.js?v=2.22.19'
-import {equipment as galleryItems,knifeTime} from './loadout.js?v=2.22.19'
-import {bind,characterPose,hanging,strideLength} from './motion.js?v=2.22.19'
-import {suit} from './squad.js?v=2.22.19'
-import {carryFor} from './carry.js?v=2.22.19'
-import {dress} from './collection.js?v=2.22.19';
+import {rotateAxles} from './fleet.js?v=2.22.20'
+import {detailFor,refinePreview} from './preparation.js?v=2.22.20'
+import {Inspection,inspectDuration} from './inspection.js?v=2.22.20'
+import {equipment as galleryItems,knifeTime} from './loadout.js?v=2.22.20'
+import {bind,characterPose,hanging,strideLength} from './motion.js?v=2.22.20'
+import {suit} from './squad.js?v=2.22.20'
+import {carryFor} from './carry.js?v=2.22.20'
+import {dress} from './collection.js?v=2.22.20';
 import * as T from './vendor/three.core.js';
-import {viewmodel,cycleProp} from './models.js?v=2.22.19';
-import {Raster} from './raster.js?v=2.22.19';
-import {paint} from './geo.js?v=2.22.19';
-import {poseHands,Carriage} from './models.js?v=2.22.19'
-import {cuesForCast,cast,castPose,loadPlan} from './handling.js?v=2.22.19'
-import {drawSight} from './hud.js?v=2.22.19'
-import {fitModel,paintGlass,socketPoint} from './mounts.js?v=2.22.19'
-import {customize} from './attachments.js?v=2.22.19'
+import {viewmodel,cycleProp} from './models.js?v=2.22.20';
+import {Raster} from './raster.js?v=2.22.20';
+import {paint} from './geo.js?v=2.22.20';
+import {poseHands,Carriage} from './models.js?v=2.22.20'
+import {cuesForCast,cast,castPose,loadPlan} from './handling.js?v=2.22.20'
+import {drawSight} from './hud.js?v=2.22.20'
+import {fitModel,paintGlass,socketPoint} from './mounts.js?v=2.22.20'
+import {customize} from './attachments.js?v=2.22.20'
 function aimStage(r,q){
  const {w,h,ctx:c}=r,x=w/2,y=h/2,g=q.visualGun
  c.save();c.globalCompositeOperation='destination-over'
@@ -75,7 +75,7 @@ function studioMaterials(art){
   m=dress(paint(art),art)
   if(art.operator&&art['ak47-base']&&art['mosin-base'])studios.set(art,m)
  }
- m.visor.userData.sky=m.coating.userData.sky=art.sky
+ m.visor.userData.sky=m.coating.userData.sky=m.lensFilm.userData.sky=art.sky
  return m
 }
 // Draw the actual parts from the already decoded accessory pack. A stock
@@ -96,7 +96,8 @@ function thumbnails(parent,m,id,slot){
   camera.position.set(-1,.29,.46).normalize().multiplyScalar(Math.max(size.y+.25*size.x,(size.z+.4*size.x)*.5,.035)*3.6).add(centre)
   camera.lookAt(centre)
   r.setSize(192,96);r.clearDepth();r.render(part,camera)
-  if(key==='vmx')paintGlass(r.ctx,r.w,r.h,camera,{visible:true,userData:{pane:part}},true)
+  part.name=key
+  paintGlass(r.ctx,r.w,r.h,camera,{visible:true,userData:{pane:key==='vmx'?part:null,reflector:part}},true)
   thumbnailMeshes.set(cv,m.assets[asset]);cv.setAttribute('aria-hidden','true')
   button.prepend(cv)
  }
@@ -293,7 +294,7 @@ export function showcase(art,parent,id,sfx,mask=0,refine=false){
     hands=viewmodel(id,m,false,2,mask);hands.visible=shown;scene.add(hands)
    }
   }
-  m.coating.userData.sky=art.sky
+  m.coating.userData.sky=m.lensFilm.userData.sky=art.sky
   refreshPortrait?.()
   locate()
   if(!action)resize(1.72)
@@ -348,9 +349,9 @@ export function showcase(art,parent,id,sfx,mask=0,refine=false){
  return close
 }
 
-import {collect} from './collection.js?v=2.22.19';
-import {helicopter} from './models.js?v=2.22.19';
-import {kits,clamp} from './world.js?v=2.22.19';
+import {collect} from './collection.js?v=2.22.20';
+import {helicopter} from './models.js?v=2.22.20';
+import {kits,clamp} from './world.js?v=2.22.20';
 
 export const catalog=[
  ['突击队员','RECON','步兵',-.55,.083,2.52],
@@ -504,7 +505,7 @@ export function gallery(art,parent,begin=0,mods={}){
     // Reapply the current pose without advancing the clock or resetting orbit.
     setPose(0)
    }
-   m.visor.userData.sky=m.coating.userData.sky=art.sky
+   m.visor.userData.sky=m.coating.userData.sky=m.lensFilm.userData.sky=art.sky
    schedule()
   },true)
   const bounds=n>2?displayBounds(model):new T.Box3().setFromObject(model);bounds.getCenter(center);bounds.getSize(span)

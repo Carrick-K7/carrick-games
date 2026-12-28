@@ -1,9 +1,9 @@
 const dither=[.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5]
-import {onFullSize} from './preparation.js?v=2.22.19'
-import {coast} from './harbour.js?v=2.22.19'
+import {onFullSize} from './preparation.js?v=2.22.20'
+import {coast} from './harbour.js?v=2.22.20'
 const gx=coast.groundX,gz=coast.groundZ,ux=512/gx,uz=1024/gz
 // Portable perspective rasterizer. Consumes the same indexed meshes as the accelerated path.
-import {lightFrame,skyBelt} from './daylight.js?v=2.22.19'
+import {lightFrame,skyBelt} from './daylight.js?v=2.22.20'
 import * as T from './vendor/three.core.js';
 const textures=new WeakMap();
 const skyEdge=[51,83,114]
@@ -242,7 +242,7 @@ export class Raster{
   const forged=!!geo.userData.forge;
   const metal=mat.metalness||0,rough=mat.roughness||.74,glass=mat.name==='glass'||mat.name==='airGlass',glint=mat.name==='lume'?1:mat.name==='unit'?mat.emissiveIntensity:0;
   const red=mat.color.r,green=mat.color.g,blue=mat.color.b;
-  const coating=mat.name==='coating'
+  const coating=mat.name==='coating',curved=coating&&obj.userData.curvedLens
   const mirror=(coating||mat.name==='visor')&&mat.userData.sky?skyPixels(mat.userData.sky):null
   const steel=mat.name==='blued'||mat.name==='edge'||mat.userData.finish==='steel',oil=mat.name==='walnut'||mat.userData.finish==='wood'
   const bright=baked&&mat.name.endsWith('_Bright')
@@ -352,7 +352,17 @@ export class Raster{
       ar[j]=(.072+diffuse+light*(rgb&255)*.0032+ribbon*.092)*fade
       ag[j]=(.105+diffuse+light*((rgb>>>8)&255)*.0041+ribbon*.109)*fade
       ab0[j]=(.13+diffuse+light*((rgb>>>16)&255)*.0048+ribbon*.123)*fade
-      if(coating){
+      if(curved){
+       // A single blue reflection would obscure the difference between
+       // the objective and ocular. Take the tint from the actual lens.
+       const r=Math.sqrt(cc[i]),g=Math.sqrt(cc[i+1]),b=Math.sqrt(cc[i+2])
+       const stripe=Math.max(0,1-Math.abs(elevation+.18*dx-.197)*7.2)
+       const sky=.32*stripe*stripe+.09*stripe
+       const gain=.38+.33*rim
+       ar[j]=ar[j]*(.26+r*1.7)+r*gain+sky*(.31+2*r)
+       ag[j]=ag[j]*(.22+g*1.45)+g*gain+sky*(.39+1.7*g)
+       ab0[j]=ab0[j]*(.18+b*1.66)+b*gain+sky*(.35+2*b)
+      }else if(coating){
        const stripe=Math.max(0,1-Math.abs(elevation+.13*dx-.157)*5.8)
        ar[j]=ar[j]*.51+.062+.154*stripe
        ag[j]=ag[j]*.89+.043+.225*stripe

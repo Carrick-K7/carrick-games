@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.22.19'
-import {roomAt} from '../dist/layout.js?v=2.22.19'
-import {advanceProp} from '../dist/handling.js?v=2.22.19'
-import {trace,clear,free,move} from '../dist/world.js?v=2.22.19'
-import {launch,advanceRockets} from '../dist/armor.js?v=2.22.19'
+import {Round} from '../dist/sim.js?v=2.22.20'
+import {roomAt} from '../dist/layout.js?v=2.22.20'
+import {advanceProp} from '../dist/handling.js?v=2.22.20'
+import {trace,clear,free,move} from '../dist/world.js?v=2.22.20'
+import {launch,advanceRockets} from '../dist/armor.js?v=2.22.20'
 
 for(const format of [0,1,2,3]){
  const events=[]
