@@ -2,6 +2,8 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+- 2.22.15 将[首局脚本恢复](MODELING.md#22215让首包模型尽早出现)提前处理。改动静态导入后运行 `node tools/resources.mjs`，再核对 `node tests/module-start.test.mjs`。对公网冷开局需单列首次可选、选择到入场和最后一个模块发起时间。浏览器若持续保留失败的深层依赖，通过“重新连接”刷新当前页，不能自动进场或抓取指针。
+
 - 2.22.14 复测[地面接触和遮光](MODELING.md#22214地面遮光吊箱与轮胎)时，在 `surface-study.mjs` 的采集名之后加 `--grounds --lens` 或 `--contact --lens`。对照 `drums`、`barrel`、`clearance`、`drop-0.9`，补跑 `--quality=0` 与 `--cpu`。使用 `node tests/ground-shadow.test.mjs` 独立核对遮光图。
 
 - 2.22.13 的[近景投影](MODELING.md#22213手持物接触阴影和分区稳定性)用 `surface-study.mjs --hands --lens` 机位组复查。在命令中把新采集名放在选项前。重点看 `cast-0.26`、`install-0.38`、`flip-11-0.47`、`yaw-0` 及光照分区过渡。近景深度提交单列。2.22.12 在公网检测到 HTTP/2 传输中断导致脚本导入失败，优先复现失败重入和慢网等待。

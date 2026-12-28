@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import * as T from '../dist/vendor/three.core.js'
-import {register,markPort} from '../dist/registry.js?v=2.22.14'
-import {Round} from '../dist/sim.js?v=2.22.14'
+import {register,markPort} from '../dist/registry.js?v=2.22.15'
+import {Round} from '../dist/sim.js?v=2.22.15'
 import {createCanvas} from '@napi-rs/canvas'
-import {makePort,trace,impactSurface,free} from '../dist/world.js?v=2.22.14'
-import {roomAt} from '../dist/layout.js?v=2.22.14'
-import {Pack} from '../dist/geo.js?v=2.22.14'
-import {fitStation} from '../dist/plant.js?v=2.22.14'
+import {makePort,trace,impactSurface,free} from '../dist/world.js?v=2.22.15'
+import {roomAt} from '../dist/layout.js?v=2.22.15'
+import {Pack} from '../dist/geo.js?v=2.22.15'
+import {fitStation} from '../dist/plant.js?v=2.22.15'
 
 const counts=[0,0,0,0],tall=counts.slice()
 let rays=0,tris=0,outside=0
