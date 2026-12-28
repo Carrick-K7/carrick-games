@@ -1,3 +1,4 @@
+import { materialImage } from './materialImage.ts'
 import { surfaceShader } from './surface.ts'
 import * as T from 'three'
 import board from './maple.json' with { type: 'json' }
@@ -17,7 +18,7 @@ export function mapleTexture() {
 // Preserve the previous albedo while the non-colour surface map loads.
 // Use the same first row and channel order as the offline EGL material.
 export function mapleSurfaceTexture() {
-  const texture = new T.TextureLoader().load(new URL('./mapleSurface.png', import.meta.url).href)
+  const texture = materialImage(new URL('./mapleSurface.png', import.meta.url),1024)
   texture.name = 'cafe.019.maple.R-Nx-Ny'
   texture.flipY = false
   texture.colorSpace = T.NoColorSpace

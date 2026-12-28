@@ -1,7 +1,8 @@
+import { materialImage } from './materialImage.ts'
 import * as T from 'three'
 
 export function upholsteryTexture(){
-  const map=new T.TextureLoader().load(new URL('./loomSurface.png',import.meta.url).href)
+  const map=materialImage(new URL('./loomSurface.png',import.meta.url),2048)
   map.name='home.twill.density-Nx-Ny'
   map.colorSpace=T.NoColorSpace
   map.flipY=false

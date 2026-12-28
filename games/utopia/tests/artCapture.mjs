@@ -89,6 +89,44 @@ if(suite==='house' || suite==='fabrics' || suite==='dogs'){
     }
   }
 }
+if(['market','goods','windows'].includes(suite)){
+  const stores=[19,17,18,20,23,27,31,43,54]
+  for(const moment of ['morning','rain']){
+    const [time,weather]=lights[moment]
+    for(const [style,lot] of stores.entries()){
+      const opts={lot,weather,time}
+      const enter={...opts,enter:0,lamp:moment==='rain'}
+      const id=moment+'-'+lot+'-'
+      if(suite==='windows'){
+        samples.push({...opts,id:id+'walkup',eye:[1.692,1.268,5.376],aim:[.755,1.349,2.451],fov:52})
+        samples.push({...opts,id:id+'canvas',eye:[-2.146,2.662,3.986],aim:[-1.558,1.952,2.638],fov:48})
+        continue
+      }
+      const h=[.85,.82,.993,.896,.838,.838,.85,.796,.904][style]
+      samples.push({...enter,id:id+'table',eye:[1.389,1.227,.641],aim:[1.77,h,1.371],fov:41})
+      samples.push({...enter,id:id+'counter',eye:[-.272,1.337,.27],aim:[.327,h+.153,-.806],fov:39})
+      if(suite==='goods')continue
+      samples.push({...enter,id:id+'shelf',eye:[1.27,1.455,-.837],aim:[1.906,1.447,-1.802],fov:56})
+      samples.push({...enter,id:id+'till',eye:[.679,1.22,.524],aim:[-.987,1.079,-.992],fov:53})
+      samples.push({...opts,id:id+'section',cut:[0,0],lamp:moment==='rain'})
+    }
+  }
+}
+if(suite==='merchandise'){
+  for(const moment of ['morning','rain']){
+    const [time,weather]=lights[moment]
+    for(const [lot,name,eye,aim,fov] of [
+      [17,'turns',[2.176,1.063,1.019],[1.875,.749,1.368],34],
+      [18,'tulips',[1.31,1.233,1.022],[1.745,1.062,1.368],36],
+      [20,'pages',[-1.952,1.367,1.054],[-1.739,.721,1.368],44],
+      [23,'peel',[1.477,1.08,1.004],[1.623,.78,1.361],41],
+      [27,'soup',[1.614,1.322,1.088],[1.558,.825,1.361],41],
+      [31,'spout',[2.249,1.087,1.274],[1.77,.835,1.361],38],
+      [43,'stylus',[2.135,.973,1.04],[1.913,.747,1.333],36],
+      [54,'lip',[1.843,.777,.773],[1.75,.887,1.359],37],
+    ])samples.push({id:moment+'-'+name,lot,time,weather,enter:0,lamp:moment==='rain',eye,aim,fov})
+  }
+}
 if (suite==='nursery'){
   for(const moment of ['morning','rain']){
     const [time,weather]=lights[moment]
@@ -256,6 +294,8 @@ try {
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 1200)) })
   const production = new Set()
+  const probe=process.argv.includes('--interrupted')&& !revision && !offline ?
+    (await import('./materialRecovery.mjs')).recoveryProbe() : null
   await page.route('**/*', r => {
     const u = new URL(r.request().url())
     if (revision) {
@@ -272,6 +312,8 @@ try {
     if (offline || u.origin !== 'https://localhost' || !u.pathname.startsWith('/utopia/')) return r.abort()
     const path = resolve(base, u.pathname.slice(8) || 'index.html')
     assert(path.startsWith(base + sep))
+    const map=/\/(mapleSurface|kilnSurface|loomSurface|limestone)-[^/]+\.png$/.exec(u.pathname)
+    if(probe && map)return probe.respond(r,path,map[1])
     return r.fulfill({ path })
   })
   await page.addInitScript(() => {
@@ -322,6 +364,7 @@ try {
     }, finish)
     assert.deepEqual(dimensions, [2048, 1024])
   } else assert.equal(finish, 'original')
+  if(probe)await probe.verify(page)
   const native = process.argv.includes('--native')
   const resize = async () => page.evaluate(full => {
     const d = game.display
