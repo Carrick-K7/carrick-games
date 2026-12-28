@@ -2,6 +2,8 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+- 2.22.8 对照[枪身与图集细节](MODELING.md#2228枪身木纹军服与车身涂层)。`node tools/model-audit.mjs --charts` 的 `surfaces` 记录原色坐标，`relief` 记录平铺细节。原稿 GLB 保留 UV、法线和 ORM。生成枪械、角色与载具后用 `node tests/axial.test.mjs` 核对接缝、印字和蒙皮。
+
 - 2.22.7 的[网格和 UV 对照](MODELING.md#m11网格清理与纹理展开)覆盖 132 个模型、19 个蒙皮分组。更改拓扑前用 `node tools/mesh-corners.mjs` 保存基线。配件单件和瞄准视角用 `surface-study.mjs --fittings --lens`，独立于常规的 114 个机位。
 
 - 2.22.6 增加[模型清单和解码测量](MODELING.md#m10模型来源重建与无损交付)。先留清单再做原稿调整。完整重烘后可用 `sh tools/rebuild.sh --check`、`node tools/compact.mjs --models --check`、`node tools/resources.mjs --check` 只读核对。只在本任务临时目录保留重建输入，复查后清理已确认的重复导出。

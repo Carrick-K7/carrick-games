@@ -1,5 +1,6 @@
 // Metres, Y up, actual vertical FOV in degrees. Named poses are inspection eyes,
 // not spawn points. Do not drag objects for a photo or borrow legacy seat state.
+import { rainStudies } from './weather-views.mjs';
 import { atelierViews } from '../tests/atelier-views.mjs';
 import { exteriorViews } from '../tests/exterior-views.mjs';
 import { interiorViews } from '../tests/interior-inspection-views.mjs';
@@ -82,6 +83,13 @@ for (const [name,x] of [['sedan',32.4],['pickup',38.25],['suv',46.9],['roadster'
 export const cameras = Object.fromEntries(eyes.map(e=>[e.name,e]));
 if (eyes.length<150 || eyes.length!==Object.keys(cameras).length || new Set(eyes.map(e=>e.position+'|'+e.target)).size!==eyes.length)
   throw Error('Incomplete or duplicate camera survey');
+// Keep historical whole-house surveys comparable when adding focused routes.
+export const originalViews=Object.keys(cameras);
+export const downpour=Object.keys(rainStudies);
+for(const key of downpour){
+  if(Object.hasOwn(cameras,key))throw Error('Duplicate camera '+key);
+  cameras[key]=rainStudies[key];
+}
 export const salon = 'drive entry entry-west salon window window-seat curtain pelmet oak oak-close soffit plaster jamb sill sofa chaise saddle stitch throw rug table books hearth brick mantel lamp tank gallery'.split(' ');
 export const travels = 'drive porch entry entry-west salon window window-seat curtain oak soffit sofa chaise saddle stitch throw rug table hearth lamp tank kitchen tea-hall master bath pool garage sedan lawn hangar g700'.split(' ');
 // 36 cm truck across each subject. The target stays fixed, so highlights should travel smoothly.

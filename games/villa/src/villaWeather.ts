@@ -45,6 +45,7 @@ export function createVillaWeather(scene: THREE.Scene, software = false) {
     }
   });
 
+  const wetPass={value:false};
   function bind(material: THREE.MeshStandardMaterial, horizon: THREE.Texture, wetness?: number) {
     const previous = material.onBeforeCompile.bind(material), key = material.customProgramCacheKey();
     const pane = wetness === undefined;
@@ -56,13 +57,16 @@ export function createVillaWeather(scene: THREE.Scene, software = false) {
     material.onBeforeCompile = (shader, renderer) => {
       previous(shader, renderer);
       shader.uniforms.villaWeather = climate;
-      if (!pane) shader.uniforms.villaWetHorizon = { value: horizon };
+      if (!pane){
+        shader.uniforms.villaWetHorizon={value:horizon};
+        shader.uniforms.villaRainScreen=wetPass;
+      }
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>\n${header}\n${prefix}\n`)
         .replace('#include <opaque_fragment>', pane ? villaWetGlassFinish : villaWetRoadReflection);
       if (!pane) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', villaWetRoadSurface);
     };
-    material.customProgramCacheKey = () => `${key}|weather-v1/${software}/${wetness ?? 'pane'}/${material === south}`;
+    material.customProgramCacheKey = () => `${key}|weather-v2/${software}/${wetness ?? 'pane'}/${material === south}`;
     material.needsUpdate = true;
   }
 
@@ -72,6 +76,8 @@ export function createVillaWeather(scene: THREE.Scene, software = false) {
   }
 
   return {
+    beginRoadPass(){return wetPass.value=!software && climate.value.y>.001;},
+    endRoadPass(){wetPass.value=false;},
     update(time: number, home: Weather) {
       const seconds = Number.isFinite(time) ? Math.max(0, time) : 0;
       const rain = saturate(home.rain), dark = saturate(home.darkness);

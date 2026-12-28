@@ -6,7 +6,7 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cameras, light, salon, travels, travelling } from './atelier-cameras.mjs';
+import { cameras, light, salon, travels, travelling, originalViews, downpour } from './atelier-cameras.mjs';
 
 const root=fileURLToPath(new URL('../../../',import.meta.url));
 // Multiple studies may share the browser executable. Each gets an
@@ -46,7 +46,7 @@ async function inspect(args) {
   const [w,h]=pixels.split('x').map(Number), frames=Number(n);
   assert(w>=320 && h>=320 && w<=7680 && h<=4320 && Number.isInteger(frames) && (frames===0||frames>=2));
   const out=join(root,'.ci','atelier',label);
-  const selection=({salon,travels,all:Object.keys(cameras)})[ids]??ids.split(',');
+  const selection=({salon,travels,downpour,all:originalViews})[ids]??ids.split(',');
   for (const id of selection) assert(Object.hasOwn(cameras,id),id);
   const periods=lights.split(',');
   for(const period of periods)assert(Object.hasOwn(light,period),period);
@@ -131,9 +131,10 @@ async function inspect(args) {
     await close();
     return;
   }
-  if (args.includes('--recovery')) {
+  const wetRecovery=args.includes('--wet-recovery');
+  if (args.includes('--recovery')||wetRecovery) {
     assert.equal(meta.software,false);
-    meta.recovery = await page.evaluate(async ({pose,w,h})=>{
+    meta.recovery = await page.evaluate(async ({pose,w,h,wetRecovery})=>{
       const owner=window.owner, scene=owner.scene, renderer=scene.renderer, gl=renderer.getContext();
       const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
       const ext=gl.getExtension('WEBGL_lose_context');
@@ -153,6 +154,10 @@ async function inspect(args) {
         if(!(sigma>10))throw Error('Empty recovery frame');
         return {width,height,mean:sum/n,sigma,textures:renderer.info.memory.textures};
       }
+      if(wetRecovery){
+        Object.assign(owner.state.home,{rain:1,weather:'rain'});
+        owner.state.home.revision++;
+      }
       const previous=scene.contactLight;
       const start=inspect(w,h), rotated=inspect(h,w), before=inspect(w,h);
       await new Promise((ok,fail)=>{
@@ -170,7 +175,7 @@ async function inspect(args) {
          Math.abs(start.mean-before.mean)>.5 || before.textures!==start.textures)
         throw Error('Recovery difference '+JSON.stringify({start,rotated,before,after}));
       return {start,rotated,before,after};
-    },{pose:cameras.sofa,w,h});
+    },{pose:wetRecovery?cameras['shanghai-close']:cameras.sofa,w,h,wetRecovery});
     console.log('HDR restored',meta.recovery);
   }
   const report={release,entry:manifest.files['entry.js'],width:w,height:h,frames,meta,results,errors};

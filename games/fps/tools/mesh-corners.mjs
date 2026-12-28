@@ -10,7 +10,7 @@ import {unpack} from '../dist/collection.js'
 import {galleryItems} from '../dist/loadout.js'
 export function corners(g){
  const ids=g.index.array,p=g.attributes.position.array
- const keys=Object.keys(g.attributes).sort().filter(k=>k!=='uv')
+ const keys=Object.keys(g.attributes).sort().filter(k=>k!=='uv'&&k!=='uv1')
  const streams=keys.map(k=>g.attributes[k])
  const digest=createHash('sha256'),mapped=createHash('sha256')
  digest.update(JSON.stringify(keys.map((k,i)=>[k,streams[i].itemSize,streams[i].normalized])))

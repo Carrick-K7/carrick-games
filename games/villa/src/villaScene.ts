@@ -598,8 +598,15 @@ export class VillaScene {
         ? this.furnishings.closeStock.draw(camera,render) : render();
       // The security camera owns its output transform. Nested render targets
       // must never redirect into the player's colour/depth pair.
-      if (slot === 0 && this.contactLight && !this.renderer.getRenderTarget()) this.contactLight.draw(this.renderer, camera, draw);
-      else draw();
+      if (slot === 0 && this.contactLight && !this.renderer.getRenderTarget()) {
+        const rain=this.weather?.beginRoadPass?.()??false;
+        try {
+          this.contactLight.draw(this.renderer,camera,draw,rain ? {
+            horizon:this.sky.uniforms.horizon.value,top:this.sky.uniforms.top.value,
+          } : undefined);
+        }
+        finally {this.weather?.endRoadPass?.();}
+      } else draw();
     } finally {
       camera.position.set(x, y, z);
       camera.updateMatrixWorld(true);
