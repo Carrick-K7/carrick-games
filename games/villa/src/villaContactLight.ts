@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { VILLA_RAIN_LIGHT } from './villaRainLight.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 
 // Keep the entire directional camera on the same grid of world-space rays
@@ -90,8 +91,11 @@ const finish = /* glsl */`
   uniform sampler2D picture;
   uniform sampler2D contacts;
   uniform vec2 pixel;
+  ${VILLA_RAIN_LIGHT}
   void main() {
-    vec3 inLight = max(texture2D(picture,vUv).rgb, vec3(0.));
+    vec4 original=texture2D(picture,vUv);
+    vec3 inLight = max(original.rgb,vec3(0.));
+    if(wetPass && original.a>1.006)inLight=wetResolve(inLight,min(1.,original.a-1.));
     vec2 centre = texture2D(contacts,vUv).rg;
     if (centre.y<48.) {
       // Bilateral reconstruction in metres. Do not pull darkness across the
@@ -140,6 +144,10 @@ export class VillaContactLight {
   private readonly pixel = new THREE.Vector2();
   private readonly lens = new THREE.Vector4();
   private readonly range = new THREE.Vector2();
+  private readonly horizon = new THREE.Color();
+  private readonly zenith = new THREE.Color();
+  private readonly up = new THREE.Vector3();
+  private readonly wet = {value:false};
   private readonly horizonPass = new THREE.ShaderMaterial({
     name:'villa/near-horizons', uniforms:{
       pixel:{value:this.pixel}, lens:{value:this.lens}, rangeMF:{value:this.range}, depthView:{value:this.depth},
@@ -149,12 +157,15 @@ export class VillaContactLight {
   private readonly finishPass = new THREE.ShaderMaterial({
     name:'villa/contact-light', uniforms:{
       pixel:{value:this.pixel}, picture:{value:this.linear.texture}, contacts:{value:this.occlusion.texture},
+      lens:{value:this.lens}, rangeMF:{value:this.range}, depthView:{value:this.depth},
+      wetHorizon:{value:this.horizon},wetZenith:{value:this.zenith},
+      wetUp:{value:this.up},wetPass:this.wet,
     },
     vertexShader, fragmentShader:finish, depthTest:false, depthWrite:false, blending:THREE.NoBlending,
   });
   private readonly quad = new FullScreenQuad(this.horizonPass);
 
-  draw(renderer: THREE.WebGLRenderer, eye: THREE.PerspectiveCamera, drawScene: () => void) {
+  draw(renderer: THREE.WebGLRenderer, eye: THREE.PerspectiveCamera, drawScene: () => void, rainSky?: { horizon: THREE.Color, top: THREE.Color }) {
     const {width,height} = renderer.domElement;
     this.linear.setSize(width,height);
     this.occlusion.setSize(width,height);
@@ -166,6 +177,12 @@ export class VillaContactLight {
     try {
       renderer.setRenderTarget(this.linear);
       drawScene();
+      this.wet.value=!!rainSky;
+      if(rainSky){
+        this.horizon.copy(rainSky.horizon);
+        this.zenith.copy(rainSky.top);
+        this.up.setFromMatrixColumn(eye.matrixWorldInverse,1).normalize();
+      }
       renderer.info.autoReset=false;
       renderer.setRenderTarget(this.occlusion);
       this.quad.material=this.horizonPass;
@@ -176,6 +193,7 @@ export class VillaContactLight {
     } finally {
       renderer.setRenderTarget(null);
       renderer.info.autoReset=reset;
+      this.wet.value=false;
     }
   }
 

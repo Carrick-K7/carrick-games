@@ -34,7 +34,7 @@ export const villaWetGlassGLSL = `
     return villaBead(bead, vec2(radius, radius * (1.12 + .3*seed.x)), aa);
   }
 
-  void villaWetGlass(inout vec3 light, inout float opacity, vec3 face, vec2 chart, vec3 toEye) {
+  vec3 villaWetGlass(inout vec3 light, inout float opacity, vec3 face, vec2 chart, vec3 toEye) {
     vec3 sight = toEye * mat3(viewMatrix);
     vec3 world = cameraPosition - sight;
     vec3 n = face * mat3(viewMatrix);
@@ -42,7 +42,7 @@ export const villaWetGlassGLSL = `
     // The garage and house share this wall. Neither face gets outdoor rain.
     bool sheltered = abs(world.x - ${garage.minX}) < .04 && world.z < ${garage.maxZ.toFixed(2)}
                      && world.z > ${garage.minZ.toFixed(2)} && world.y < ${garage.roofY};
-    if (sheltered || distanceToGlass >= 12. || abs(n.y) > .1) return;
+    if (sheltered || distanceToGlass >= 12. || abs(n.y) > .1) return vec3(0.);
     bool inner = chart.x > 5.;
     vec2 uv = vec2(chart.x - (inner ? 6. : 3.), chart.y);
     vec2 margin = min(uv, 1. - uv);
@@ -86,12 +86,47 @@ export const villaWetGlassGLSL = `
     light = mix(light, sheen * (1. - .71 * villaWeather.z), .68 * thread * wetness);
     light = mix(light,lens, .93 * bead.x * wetness);
     opacity += (1. - opacity) * wetness * max(.54 * bead.x, .29 * thread);
+    return vec3(bead.yz / max(bead.x,.001),bead.x*wetness);
   }`;
 
 export const villaWetGlassFinish = `
   #ifdef USE_MAP
     if (villaWeather.y > .001 && vMapUv.x > 2.5 && vMapUv.x < 7.5) {
-      villaWetGlass(outgoingLight, diffuseColor.a, normal, vMapUv, vViewPosition);
+      vec3 drop=villaWetGlass(outgoingLight, diffuseColor.a, normal, vMapUv, vViewPosition);
+      #if defined(VILLA_FACADE_FIELD) && !defined(VILLA_SHORT_RAIN)
+        if(drop.z>.005 && villaLocalClimate.w>.5) {
+          // The curved surface is on the garden side of the insulating unit.
+          // From inside we leave the water through its curved boundary. From
+          // outside the same patch is the entry normal. RGB is still linear.
+          bool intoGarden=vMapUv.x>5.;
+          vec3 viewRay=transformDirectionByInverseViewMatrix(-normalize(vViewPosition),viewMatrix);
+          vec3 toRoom=transformNormalByInverseViewMatrix(normal,viewMatrix);
+          vec3 across=abs(toRoom.z)>.5?vec3(1,0,0):vec3(0,0,1);
+          vec3 grad=across*drop.x+vec3(0,drop.y*.83,0);
+          vec3 curved=normalize(toRoom+(intoGarden?-1.:1.)*1.44*grad);
+          vec3 enter=intoGarden?toRoom:curved;
+          vec3 exitFace=intoGarden?curved:toRoom;
+          vec3 inside=refract(viewRay,enter,1./1.333);
+          vec3 through=refract(inside,exitFace,1.333);
+          vec3 flashed=reflect(viewRay,curved);
+          float total=step(dot(through,through),.1);
+          vec3 gardenRay=intoGarden?mix(through,flashed,total):flashed;
+          vec3 roomRay=intoGarden?flashed:mix(through,flashed,total);
+          vec3 anchor=vEstateSun+.42*toRoom*(intoGarden?1.:-1.);
+          vec3 room= villaReflectedRoom(outgoingLight,anchor,roomRay,.066);
+          vec3 garden=villaGardenView(outgoingLight,vEstateSun,gardenRay);
+          float edge=1.-clamp(-dot(inside,exitFace),0.,1.);
+          float f=max(.021+.979*pow(edge,5.),total);
+          vec3 field=intoGarden?mix(garden,room,f):mix(room,garden,f);
+          // Pinpoints and the dark contact line are preserved when sampling
+          // a larger region of scene colour inside the lens.
+          float contour=smoothstep(.68,1.02,length(drop.xy));
+          float point=smoothstep(.25,1.,max(outgoingLight.r,outgoingLight.b));
+          float gain=(.71-.38*contour)*(1.-point*.55);
+          outgoingLight=mix(outgoingLight,field,drop.z*gain);
+          diffuseColor.a+=.21*drop.z*(1.-diffuseColor.a);
+        }
+      #endif
     }
   #endif
   #include <opaque_fragment>`;
