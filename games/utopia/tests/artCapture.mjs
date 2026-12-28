@@ -45,6 +45,77 @@ if (suite === 'frontage' || suite === 'entry') {
       samples.push({id:moment+'-'+id,lot,eye,aim,fov,time,weather})
   }
 }
+if(suite==='house' || suite==='fabrics' || suite==='dogs'){
+  // Cameras inside a real, occupied dwelling. The shots use the same
+  // entry, lamp switch and furnishing path as a visitor walking in.
+  const interiors=[
+    ['sofa',2057,1,[2.002,1.117,.278],[.48,.653,-.389],44],
+    ['welt',2057,1,[1.132,.815,-.116],[.581,.564,-.416],35],
+    ['portraits',2057,1,[1.504,1.32,-.701],[.182,1.331,-.36],37],
+    ['table',2057,1,[1.336,1.254,.873],[.54,.645,1.596],46],
+    ['orange',2057,1,[.968,.958,1.289],[.571,.722,1.666],33],
+    ['lamp',2057,1,[1.971,.971,1.032],[1.91,1.51,.367],39],
+    ['rug',2057,1,[1.508,1.579,.695],[1.88,.251,-.396],54],
+    ['stairs',2057,1,[2.432,1.136,1.691],[3.312,1.056,-.196],56],
+    ['piano',2057,1,[1.467,3.194,-1.867],[1.915,2.677,-2.72],43],
+    ['reading',2057,1,[1.561,2.983,-.276],[.497,2.588,.387],42],
+    ['chest',2057,1,[1.752,1.185,-2.991],[3.356,.92,-2.482],51],
+    ['divider',2057,1,[2.252,1.116,-.74],[1.895,1.047,-1.81],62],
+    ['books',2057,1,[2.608,2.779,-1.909],[3.431,2.64,-2.304],44],
+    ['vinyl',35,0,[.978,1.511,1.617],[1.408,.936,2.203],48],
+    ['screen',22,0,[.272,3.068,-1.944],[-.338,2.728,-2.873],45],
+    ['narrow',24,0,[-2.499,1.28,1.679],[-2.455,1.03,-.571],68],
+  ]
+  const pets=[
+    ['puppy',22,0,[-.463,.743,1.313],[-.183,.484,.592],36],
+    ['dish',22,0,[-1.229,.619,.662],[-.68,.285,.282],30],
+    ['basket',22,0,[.003,.896,-.158],[-.617,.342,-.781],41],
+    ['friend',36,1,[1.101,.644,1.582],[1.726,.498,1.046],36],
+    ['play',47,0,[-1.186,1.013,1.824],[-1.811,.423,1.007],42],
+    ['snack',22,0,[-1.028,.535,.832],[-.563,.397,.282],34,['eat',-.125,1.69,Math.PI,1.38]],
+    ['dream',22,0,[-.175,.743,-.13],[-.613,.388,-.784],37,['sleep',-.27,2.76,-Math.PI/2,1.55]],
+    ['throw',22,0,[.554,.625,-.554],[-.187,.412,-.663],44,['ball',.16,2.567,Math.PI/2,.83]],
+    ['return',22,0,[.165,.567,.12],[-.178,.497,-.523],34,['carry',.16,2.51,-Math.PI/2,.43]],
+    ['paws',22,0,[.213,.371,.331],[-.152,.296,.118],27,['stroll',.16,1.86,-Math.PI/2,.38]],
+    ['tag',22,0,[-.462,.467,1.105],[-.171,.39,.631],34,['rest',.16,1.42,-Math.PI/2,7.32]],
+  ]
+  const lineup=suite==='dogs'?pets:suite==='fabrics'?interiors.slice(0,7):interiors
+  for(const moment of ['morning','rain']){
+    const [time,weather]=lights[moment],lamp=moment==='rain'
+    for(const [key,lot,enter,eye,aim,fov,pet] of lineup)
+      samples.push({id:moment+'-'+key,time,weather,lamp,lot,enter,eye,aim,fov,pet})
+    if(suite==='house')for(const [lot,j,floor] of [[2057,1,0],[2057,1,1],[24,0,0],[35,0,0],[22,0,1]]){
+      samples.push({id:[moment,'cut',lot,j,floor].join('-'),time,weather,lamp,lot,cut:[j,floor]})
+    }
+  }
+}
+if (suite==='nursery'){
+  for(const moment of ['morning','rain']){
+    const [time,weather]=lights[moment]
+    for(const [id,eye,aim,fov] of [
+      ['engine',[-2.508,1.784,-1.847],[-3.148,1.626,-2.089],41],
+      ['blocks',[-2.573,1.856,-2.155],[-3.142,1.669,-2.442],34],
+      ['handle',[-2.301,1.137,-1.928],[-2.94,.938,-2.16],38],
+      ['panel',[-.316,1.32,-.136],[-.763,1.111,-1.197],52],
+      ['loft',[1.103,3.046,-1.916],[1.214,2.372,-2.52],45],
+    ])samples.push({id:moment+'-'+id,time,weather,lamp:moment==='rain',lot:2198,enter:0,eye,aim,fov})
+    samples.push({id:moment+'-family',time,weather,lamp:moment==='rain',lot:2198,cut:[0,0]})
+  }
+}
+if (suite==='supper'){
+  for(const meal of [true,false]){
+    const approach=meal?[1.541,1.107,.951]:[1.954,1.095,-.063]
+    const target=meal?[.524,.715,1.381]:[.571,.825,-.443]
+    for(const t of (meal?[.05,.4,.8,1.1,1.5,1.85,2.1,4.6]:[.05,.4,.8,1.075,1.3,3.2])){
+      samples.push({id:(meal?'stool':'seat')+'-'+Math.round(t*100),supper:[meal,t],lot:2057,
+        time:1095,weather:0,eye:approach,aim:target,fov:meal?58:53})
+    }
+  }
+  samples.push({id:'meal-detail',supper:[true,3],lot:2057,time:1095,weather:0,
+    eye:[1.018,1.027,1.28],aim:[.511,.731,1.623],fov:38})
+  samples.push({id:'back-detail',supper:[false,3],lot:2057,time:1095,weather:0,
+    eye:[1.113,.833,-.962],aim:[.541,.672,-.502],fov:44})
+}
 if (suite === 'yards') {
   const ground = [
     ['scope',2057,[1.981,3.615,3.621],[2.92,2.926,2.49],34],
@@ -212,6 +283,17 @@ try {
   const gpu = await page.evaluate(() => game.gpuName)
   console.log(browser.version(), gpu)
   const finish = process.argv.includes('--uniform') ? 'uniform' : process.argv.includes('--roughness') ? 'roughness' : 'original'
+  if(suite==='nursery'){
+    const home=await page.evaluate(()=>{
+      const w=game.world
+      w.life.meet(w,w.life.featured(w))
+      w.life.advance(w,4)
+      return w.people.find(p=>p.age===0)?.home?.id
+    })
+    assert.equal(home,2198)
+  }
+  const cloth = await page.evaluate(() => !!game.display.u.loomSurface)
+  if (cloth) await page.waitForFunction(() => game.display.u.loomSurface.value.image?.naturalWidth === 2048)
   const clay = await page.evaluate(() => !!game.display.u.kilnSurface)
   if (clay) await page.waitForFunction(() => game.display.u.kilnSurface.value.image?.naturalWidth === 2048)
   const layer = await page.evaluate(() => !!game.display.u.mapleSurface)
@@ -285,6 +367,7 @@ try {
   }
   if (revision) {
     assert([...production].some(path => path.endsWith('.js')), 'No immutable game script')
+    if (cloth) assert([...production].some(path => path.includes('loomSurface-')), 'Missing upholstery')
     if (clay) assert([...production].some(path => path.includes('kilnSurface-')), 'Missing kiln map')
     if (layer) assert([...production].some(path => path.includes('mapleSurface-')), 'Missing maple map')
   }

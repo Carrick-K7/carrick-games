@@ -1,4 +1,5 @@
 import { Vector4 } from 'three'
+import type { Dog } from './pets.ts'
 import type { Lot } from './city.ts'
 import { lotAngle, offset } from './curves.ts'
 import { isCoffee } from './designs.ts'
@@ -10,6 +11,7 @@ import { dwelling, unit } from './units.ts'
 export function roomUniforms() {
   return {
     roomWindow: { value: new Vector4() },
+    petPatch: { value: new Vector4(0,0,0,0) },
     roomSun: { value: new Vector4() },
     roomFrame: { value: new Vector4(0, 0, 1, 0) },
     roomExtent: { value: new Vector4(0, 0, 0, 0) },
@@ -86,4 +88,15 @@ export function roomDaylight(u: ReturnType<typeof roomUniforms>, minutes:number,
   const length = Math.hypot(x,y,z), c = Math.cos(bearing), s = Math.sin(bearing)
   u.roomSun.value.set((c*x-s*z)/length, y/length, (s*x+c*z)/length,
     Math.max(0, Math.min(1, Math.sin(a)*8)) * (1-.94*rain))
+}
+
+// Instance-local contact footprint. Use the unmirrored room coordinates
+// shared by the two views, fading with the real jump and never pooling light
+// in a neighbouring apartment after leaving.
+export function petPatch(patch: Vector4, dog?: Dog | false) {
+  if (!dog) patch.set(0,0,0,0)
+  else {
+    const jump=dog.action==='jump' ? Math.sin(Math.PI*dog.animation) : 0
+    patch.set(dog.x,dog.back,dog.a,1-.79*jump)
+  }
 }

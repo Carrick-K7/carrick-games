@@ -29,7 +29,7 @@ import type { Simulation, Person, Car } from './simulation.ts'
 import { carLength } from './fleet.ts'
 import { move } from './motion.ts'
 import { WindowLights } from './windowLights.ts'
-import { setRoomLights } from './roomLight.ts'
+import { setRoomLights, petPatch } from './roomLight.ts'
 import { atmosphere } from './atmosphere.ts'
 import { Kit } from './kit.ts'
 import { available, check, makeLot, size, plans, type Lot, type Kind } from './city.ts'
@@ -767,7 +767,12 @@ export class Game {
     this.light(w)
     this.windows.update(w)
     this.growthWindows.update(w)
-    if (d.u.roomFrame) setRoomLights(d.u, indoor, street?.unit ?? w.rooms.watching?.visit?.unit ?? 0)
+    if (d.u.roomFrame) {
+      const j=street?.unit ?? w.rooms.watching?.visit?.unit ?? 0
+      setRoomLights(d.u,indoor,j)
+      if (d.u.petPatch) petPatch(d.u.petPatch.value, indoor && !street?.upstairs &&
+        !w.rooms.watching?.visit?.floor ? w.pets.at(indoor,j) : undefined)
+    }
     d.u.terrace.value = indoor
       ? w.rooms.light(indoor, street?.unit ?? w.rooms.watching?.visit?.unit ?? 0, w.minutes)
         ? 2

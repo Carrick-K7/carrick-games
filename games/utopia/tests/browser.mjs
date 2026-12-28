@@ -282,6 +282,7 @@ try {
       return map === game.section.u.mapleSurface.value && map.image.naturalHeight === 1024 &&
         map.colorSpace === '' && !map.flipY && map.generateMipmaps
     })()`))
+    assert(await ev('game.section.u.loomSurface.value === game.display.u.loomSurface.value'))
     await btn('cutBack')
   }
   await p.waitForFunction(() => game.display.u.kilnSurface.value.image?.naturalWidth === 2048)
@@ -345,6 +346,13 @@ try {
   await dog.click()
   await draw()
   assert.equal(await ev('game.section.lot.id'), await ev('game.world.profiles[' + owner + '].home.id'))
+  await p.waitForFunction(() => game.section?.u.loomSurface.value?.image?.naturalWidth === 2048)
+  assert(await ev(`(() => {
+    const map = game.display.u.loomSurface.value
+    return map === game.section.u.loomSurface.value && map.image.naturalHeight === 2048 &&
+      map.colorSpace === '' && !map.flipY && map.generateMipmaps && map.anisotropy >= 8
+  })()`))
+  console.log('PASS same woven texture object, raw channels and mipmaps in both cameras')
   await btn('pet-ball')
   await ev('game.world.step(4)')
   await draw()

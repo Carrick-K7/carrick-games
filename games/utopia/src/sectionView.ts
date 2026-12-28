@@ -1,4 +1,4 @@
-import { roomDaylight, roomUniforms, setRoomLights } from './roomLight.ts'
+import { roomDaylight, roomUniforms, setRoomLights, petPatch } from './roomLight.ts'
 import { cafeMotion, cafeHands } from './cafeArt.ts'
 import * as T from 'three'
 import type { Lot } from './city.ts'
@@ -60,6 +60,7 @@ export class Section {
     pixelSize: uniform(1 / this.shadow.width),
     signs: uniform<T.Texture | null>(null),
     maple: uniform<T.Texture | null>(null),
+    loomSurface: uniform<T.Texture | null>(null),
     mapleSurface: uniform<T.Texture | null>(null),
   }
   output = {
@@ -269,6 +270,7 @@ export class Section {
       this.shadowDirty = true
     }
     const pet = !f && w.pets.at(l, j)
+    petPatch(this.u.petPatch.value,pet)
     if (pet) {
       petScene(this.peopleKit, pet, m)
       this.shadowDirty = true
@@ -299,6 +301,7 @@ export class Section {
       high = d.level === 2
     this.u.signs.value = d.u.signs.value
     this.u.maple.value = d.u.maple.value
+    this.u.loomSurface.value = d.u.loomSurface.value
     this.u.mapleSurface.value = d.u.mapleSurface.value
     const width = d.canvas.width,
       height = d.canvas.height
