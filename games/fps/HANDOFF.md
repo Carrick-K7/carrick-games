@@ -2,6 +2,10 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+- 2.22.11 的[木托与聚合物](tools/finish/README.md#22211木托皮革聚合物与铸壳)由 `stock.mjs` 重建。检视时对照 `turn-6`、`turn-1`、`turn-17`，补看 `throw`、`bench-14` 与手枪套筒。复核分区反光时同时跑 `stock.test.mjs` 和 `finish-band.test.mjs`。正式站开局需单独计时，避免与全量文件核验同时争用带宽。
+
+- 2.22.10 的[衣料与手套](tools/finish/README.md#22210布料与防滑胶)使用三份原创标量场。更改袖筒后用 `node tests/sleeve.test.mjs` 检查双臂接缝。检视与攀梯复核机位用 `turn-6`、`turn-14`、`east-2.07` 和 `west-5.88`，另看 `--fittings --lens` 的镜片叠加。
+
 - 2.22.9 更新[金属材质](tools/finish/README.md#2229金属底色和微表面)。`node tools/finish/inspect.mjs` 核对线性通道和重复边缘。修改贴图后只重烘表面包可用 `node tools/compact.mjs --surfaces`，不转码声音。上版公网慢链路最后一批模块比模型晚到，后续首载核对保留逐请求时间。
 
 - 2.22.8 对照[枪身与图集细节](MODELING.md#2228枪身木纹军服与车身涂层)。`node tools/model-audit.mjs --charts` 的 `surfaces` 记录原色坐标，`relief` 记录平铺细节。原稿 GLB 保留 UV、法线和 ORM。生成枪械、角色与载具后用 `node tests/axial.test.mjs` 核对接缝、印字和蒙皮。

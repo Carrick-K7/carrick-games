@@ -1,12 +1,12 @@
-import {fallState} from './fallen.js?v=2.22.9'
-import {deckAt} from './layout.js?v=2.22.9'
-import {bind,characterPose,hanging} from './motion.js?v=2.22.9'
-import {mannequin} from './skin.js?v=2.22.9'
+import {fallState} from './fallen.js?v=2.22.11'
+import {deckAt} from './layout.js?v=2.22.11'
+import {bind,characterPose,hanging} from './motion.js?v=2.22.11'
+import {mannequin} from './skin.js?v=2.22.11'
 export {characterPose}
 import * as T from './vendor/three.core.js';
-import {texImage,texture} from './geo.js?v=2.22.9';
-import {carryFor} from './carry.js?v=2.22.9'
-import {kits,clamp,trace} from './world.js?v=2.22.9';
+import {texImage,texture} from './geo.js?v=2.22.11';
+import {carryFor} from './carry.js?v=2.22.11'
+import {kits,clamp,trace} from './world.js?v=2.22.11';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Undo tools/packing.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.
@@ -268,15 +268,20 @@ export function dress(m,art){
  create('airframe','airframe',.51,.23,.042)
  create('airGlass','airframe',.24,.31,0,0x9da2a8)
  create('cloth','ripstop',.88,0,.09)
- const twill=texture(512,512,(c,w,h)=>{
+ // Closely packed diagonal twill on the gloves and cuff tabs. Keep
+ // the colour contrast below the raking-light response from the fibres.
+ const twill=texture(1024,1024,(c,w,h)=>{
   const image=c.createImageData(w,h),buf=image.data
+  const sine=Float32Array.from({length:1024},(_,i)=>Math.sin(i*Math.PI*2/1024))
   let rng=4816
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
    const j=(y*w+x)*4
    rng=(Math.imul(rng,1664525)+1013904223)>>>0
    const jitter=(rng>>>24)/255
-   const i=116+Math.sin((y+x)*Math.PI*.25)*10+Math.sin(y*Math.PI*.5)*6+(jitter-.5)*22-
-      Math.max(0,Math.cos(x*Math.PI/16))**26*8+4*Math.sin(y*Math.PI/64)
+   const face=sine[((x+y)*64)&1023]
+   const warp=sine[(x*256+16*y%64)&1023],fill=sine[(y*256+16*x%64)&1023]
+   const dye=2.8*sine[(x*8+y)&1023]+2.1*sine[(y*24-x*3)&1023]+1.6*sine[(x*4-y*9)&1023]
+   const i=116+dye+(jitter-.5)*15+4*face+3*((1+face)*warp+(1-face)*fill)
    buf[j]=i;buf[j+1]=i*.963;buf[j+2]=i*.87;buf[j+3]=255
   }
   c.putImageData(image,0,0)
@@ -292,8 +297,24 @@ export function dress(m,art){
  walnut.userData.long=true
  const burnish=create('blued',art.patina?'patina':null,.348,.59,.011)
  burnish.userData.long=true
- const lacquer=create('shellac',art.patina?'patina':null,.56,.08,.014)
- lacquer.userData.long=true
+ // Tinted moulding has short mottled flecks. Keep the scratches from
+ // the blued parts off the composite, including in the software renderer.
+ const polymer=texture(512,512,(c,w,h)=>{
+  const image=c.createImageData(w,h),buf=image.data
+  let seed=39121
+  const grain=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5
+  const sine=Float32Array.from({length:w},(_,i)=>Math.sin(i*Math.PI*2/w))
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const i=4*(y*w+x)
+   const hue=4.3*sine[(x*7+y*3)&511]*sine[(x*2-y*9)&511]+2.65*sine[(y*13+x*17)&511]
+   const value=196+hue+23*grain()+13*grain()
+   buf[i]=value-1;buf[i+1]=value;buf[i+2]=value+1;buf[i+3]=255
+  }
+  c.putImageData(image,0,0)
+ })
+ polymer.wrapS=polymer.wrapT=T.RepeatWrapping;polymer.anisotropy=4
+ const lacquer=create('shellac',null,.585,.017)
+ lacquer.map=polymer
  create('edge',null,.34,.64)
  const crystal=create('coating',null,.133,.65)
  crystal.userData.sky=art.sky;crystal.envMapIntensity=1.86
@@ -366,13 +387,28 @@ function powderCoat(source,grain){
  coatings.set(source,coating)
  return coating
 }
+// The painted cast shell uses the same fine speckled dye as the
+// composite stock, with a stronger surface relief below its enamel.
+const enamels=new WeakMap()
+function castEnamel(source){
+ if(!enamels.has(source)){
+  const mat=source.clone()
+  mat.normalScale.setScalar(1.08)
+  mat.metalness=.125
+  mat.userData.enamel=true
+  enamels.set(source,mat)
+ }
+ return enamels.get(source)
+}
 export function collect(m,key,rig=false){
  const root=new T.Group();root.name=key;
  const parts={};
  for(const {part,material,g} of m.assets[key]){
   if(!rig&&part==='ring'&&key.startsWith('tideBall'))continue
   const shell=material==='blued'&&key.startsWith('addon_vmx_')
-  const mesh=new T.Mesh(g,shell?powderCoat(m[material],m.rubber?.normalMap):m[material])
+  const enamel=material==='shellac'&&key.startsWith('tideBall')
+  const mat=shell?powderCoat(m[material],m.rubber?.normalMap):enamel?castEnamel(m[material]):m[material]
+  const mesh=new T.Mesh(g,mat)
   if(rig&&!parts[part]){const grp=parts[part]=new T.Group();grp.name=part;root.add(grp)}
   const parent=rig?parts[part]:root;parent.add(mesh);mesh.name=part
  }

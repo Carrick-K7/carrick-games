@@ -25,7 +25,7 @@ interface Site { base: P3; priority: number; direction: number }
  * tree's origin. Thus gaps extend into the canopy, loads hang at different
  * depths, and the shoots at a fork share a rind but not a pose. */
 export function addVillaOrchardTree(b: VillaModelBuilder, species: VillaFruitSpecies, s: number, phase: number, paint: TreePalette,
-  observeFruit?: (first: number, count: number, seat: P3) => void) {
+  observeFruit?: (first: number, count: number, seat: P3) => void, trainSouth=false) {
   const h = habit[species], rand = orchardRandom(0x63a19 + 7937 * orchardSpecies.indexOf(species) + Math.round(phase * 16411));
   const between = (lo: number, hi: number) => lo + (hi - lo) * rand(), sign = () => rand() < .5 ? -1 : 1;
   finishOrchardSurfaces(species, paint.bark, paint.leaf);
@@ -44,12 +44,20 @@ export function addVillaOrchardTree(b: VillaModelBuilder, species: VillaFruitSpe
       polar(a + twist * .86, toe * .64, .055), polar(a + twist, toe * .85, .012), polar(a + twist * .76, toe, -.027)],
       [stem * .36, stem * .40, stem * .46, stem * .30, stem * .16, .009], 9, s, a);
   }
+  // The cherry by the bedroom loggia grows out to the open sky. Redirect
+  // the scaffold and twig joints, then grow the actual buds, leaves and
+  // pendant fruit on those joints. Never shear or crop a finished leaf.
+  function train(p:P3,limit=.18):P3{
+    if(!trainSouth||p[2]>=-limit)return p;
+    const d=-limit-p[2],run=Math.tanh(d/.095)*.095;
+    return [p[0]+Math.sign(p[0])*(d-run)*.28,p[1],-limit-run];
+  }
   const sites: Site[] = [];
   // An older twig carries regularly spaced buds, *not* a tuft glued at its
   // final point. Each live bud has a separate local turn, pitch, roll and age.
   const growth = (base: P3, a: number, extension: number, lift: number, sun: number) => {
-    const d = between(-.35, .35), knee = add3(base, polar(a - d, extension * .48, lift * .49 + between(.017, .073)));
-    const end = add3(base, polar(a + d, extension, lift));
+    const d = between(-.35, .35), knee = train(add3(base, polar(a - d, extension * .48, lift * .49 + between(.017, .073))),.24);
+    const end = train(add3(base, polar(a + d, extension, lift)),.285);
     const twig = [base, knee, end]; young.tone = between(.63, .92);
     young.stem([collar(base, between(.0059, .0094)), collar(knee, .0048), collar(end, 0)], 3, 0, 0, true);
     const count = rand() < .29 ? 4 : 3, hand = sign(), flush = rand() < (species === 'mango' ? .16 : .22) ? between(.41, .89) : between(0, .27);
@@ -76,8 +84,8 @@ export function addVillaOrchardTree(b: VillaModelBuilder, species: VillaFruitSpe
     const leader = (species === 'mango' || species === 'cherry') && (i === 1 || i === 4) ? between(.66, 1.06) : 0;
     const long = h.spread * between(.67, .97) * (1 - (species === 'pear' ? .67 : .36) * u), rise = h.rise * between(.73, 1.15) + u * .20;
     const shoulder = add3(root, polar(a - bend, long * .23, rise * between(.28, .52) + leader * .12));
-    const elbow = add3(root, polar(a + .03, long * .65, rise * between(.60, .83) + leader * .43));
-    const end = add3(add3(root, polar(a + bend, long * (1 - leader * .17), rise + leader)), crownBias), limb = [root, shoulder, elbow, end];
+    const elbow = train(add3(root, polar(a + .03, long * .65, rise * between(.60, .83) + leader * .43)));
+    const end = train(add3(add3(root, polar(a + bend, long * (1 - leader * .17), rise + leader)), crownBias)), limb = [root, shoulder, elbow, end];
     const r = stem * (.61 - .22 * u) * between(.88, 1.05);
     orchardBough(wood, species, limb, [r, r * .77, r * .54, r * .22], 8, s, a);
     const arms = h.years + (rand() < .55 ? 1 : 0), hand = sign(), stock = between(.7, 1.2);
@@ -85,8 +93,8 @@ export function addVillaOrchardTree(b: VillaModelBuilder, species: VillaFruitSpe
       const q = (.50 + j + rand() * .42) / arms, root2 = onBough(limb, q), side = (j % 2 ? 1 : -1) * hand;
       const dir = a + bend * q + side * between(.48, 1.37), reach = stock * between(.37, .67) * (species === 'pear' ? .84 : 1);
       const climb = h.tilt * between(.47, 1.34) + between(-.10, .20) - h.dip * (1 - q) + leader * (j >= arms - 2 ? .37 : .11);
-      const crook = add3(root2, polar(dir + between(-.28, .28), reach * .54, climb * .6 + between(.036, .13)));
-      const tip = add3(root2, polar(dir, reach, climb)), arm = [root2, crook, tip];
+      const crook = train(add3(root2, polar(dir + between(-.28, .28), reach * .54, climb * .6 + between(.036, .13))),.225);
+      const tip = train(add3(root2, polar(dir, reach, climb)),.225), arm = [root2, crook, tip];
       orchardBough(wood, species, arm, [r * between(.34, .47), r * .24, .0062], 5, s, dir);
       const off = sign(), branches = 3 + (rand() < .65 ? 1 : 0);
       for (let k = 0; k < branches; k++) {

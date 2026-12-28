@@ -28,13 +28,25 @@ export function villaQuarryStone(){
   return m;
 }
 
-export function loadVillaQuarry(m:THREE.MeshStandardMaterial,resolve:(path:string)=>string,redraw:()=>void) {
+/** Horizontal stone is a separate receiver for furniture and path lighting.
+ * Share both plates with the wall, never the entry-lantern or contact hooks. */
+export function villaBeddedStone(m:THREE.MeshStandardMaterial) {
+  const bed=m.clone();
+  bed.name='exterior/bedded-stone';
+  bindVillaRelief(bed);
+  return bed;
+}
+
+export function loadVillaQuarry(m:THREE.MeshStandardMaterial,resolve:(path:string)=>string,redraw:()=>void,
+  bed?:THREE.MeshStandardMaterial) {
   const grainMap=m.map,reliefMap=m.normalMap;
   return deliverVillaPlates(VILLA_QUARRY,resolve,({grain,relief})=>{
     if(m.map!==grainMap||m.normalMap!==reliefMap)return false;
+    if(bed&&(bed.map!==grainMap||bed.normalMap!==reliefMap))return false;
     m.map=villaPlate(grain,name+'/bedding',false);
     m.normalMap=villaPlate(relief,name+'/pores',true);
     m.normalMap.userData.villaRelief='quarry';
+    if(bed){bed.map=m.map;bed.normalMap=m.normalMap;}
     grainMap?.dispose();reliefMap?.dispose();
     return true;
   },redraw);

@@ -1,12 +1,12 @@
-import {rigs} from './rigs.js?v=2.22.9'
-import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.22.9'
-import {fitModel,setLegs} from './mounts.js?v=2.22.9'
-import {support} from './attachments.js?v=2.22.9'
-import {inspectDuration} from './inspection.js?v=2.22.9'
-import {skin,poseSkin} from './blade-art.js?v=2.22.9'
-import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.22.9'
+import {rigs} from './rigs.js?v=2.22.11'
+import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.22.11'
+import {fitModel,setLegs} from './mounts.js?v=2.22.11'
+import {support} from './attachments.js?v=2.22.11'
+import {inspectDuration} from './inspection.js?v=2.22.11'
+import {skin,poseSkin} from './blade-art.js?v=2.22.11'
+import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.22.11'
 import * as T from './vendor/three.core.js';
-import {collect} from './collection.js?v=2.22.9';
+import {collect} from './collection.js?v=2.22.11';
 // Material Maker, packed by tools/finish/bake.mjs. A 32×32 roughness
 // channel lives beside this code so a cold load needs no extra requests.
 const oxideTile='ETJEZVZml7ureGZFM0REEjMzQ0RUVXWIiHdmVUVlVkRFVYaIiHiHd3eYiFdVVVVVeEVEVXaYuqqamXlWdYiZmXdmZVZ2mKqaqruaiJiZiHiJd1ZEVIeYmamqmpmpqqqqq3g2MkN1mJmZqaqqqruqyplnRkNUdoh4d3d3d4eId5eqilc0M1R3iKmqmniHiIipmJmJZ1VEVVV1mJqJiHh2iImIZ2ZWRFRVdpi6q7q7q5qIiIiZeDUyNENlh4iIiIiIeFZld2dFZIeIiKm7u8yribuaeGdGEzJkZneIiIiZmamZiWdmVjQyQ0Rld5iqqpqZiJmId2c1Q2V2mMrdzKuaiHeIiIiYaHaHiImZqpqZmXhmh5i6qpmZiZiZmaqrqnlmM1Rmh4mIiGd2Z3eHeHdXNEVldpeJiJmJmHh3d3d3d1Y0U3apqqqqmpmJiIiommhFiXd3d3eHmaqqmnhnh5iamIlnZnd3h5iaqYlnRVWXmpmaeGdVdajL3e68eUZUh6mqd3dmVnWoqru7mnhWZYeIeHZWRUREhqm6qolXRFRmdmZ3VkU0M2SYqqqJZ0VUZnZ3eHeHeHeXqru7mnhWVWaGiJipmolndoiZmXhWVERUdYhEZWZ2Z2aHmIlnRUM0M1RFVXaIqZp4h5iJd0ZDVGV2V0N1d5iJZ5a7q4lnRTNUVTQ='
@@ -48,17 +48,65 @@ function useFinishBand(mat,pixels){
     }`)
  }
 }
+// A role defines the broad response. Preserve the high frequencies of
+// this particular surface, especially pores in oiled wood. Do this once
+// per cached WebGL finish. Raster has no normal layer and uses the base.
+function layered(base,source,lo,hi){
+ const image=source.roughnessMap?.image
+ if(!source.normalMap||!image?.data||image.width!==512||image.height!==512)return base
+ // Clamp a discontinuity between the first and last row to the mean
+ // transition inside the source. Redistribute it symmetrically so the
+ // mean roughness and the unfiltered calibration remain unchanged.
+ const coarse=Float32Array.from({length:1024},(_,i)=>base[4*i+1])
+ for(const step of [1,32]){
+  let seam=0,inside=0
+  const stride=32/step
+  for(let j=0;j<32;j++){
+   const p=j*stride
+   seam+=Math.abs(coarse[p]-coarse[p+31*step])
+   for(let i=p;i<p+31*step;i+=step)inside+=Math.abs(coarse[i]-coarse[i+step])
+  }
+  if(seam*31<=inside)continue
+  const gain=.5*(1-inside/(31*seam))
+  for(let j=0;j<32;j++){
+   const p=j*stride,q=p+31*step,d=(coarse[q]-coarse[p])*gain
+   coarse[p]+=d;coarse[q]-=d
+  }
+ }
+ const n=256,delta=new Float32Array(n*n),data=image.data
+ const coord=Float32Array.from({length:n},(_,i)=>(i+.5)/8-.5)
+ const output=new Uint8Array(n*n*4)
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const i=(y*1024+x*2)*4+1
+  delta[y*n+x]=(data[i]+data[i+4]+data[i+2048]+data[i+2052])*.25
+ }
+ for(let y=0;y<n;y++){
+  const v=coord[y],j=Math.floor(v),t=v-j,row=(j&31)*32,down=((j+1)&31)*32
+  for(let x=0;x<n;x++){
+   const u=coord[x],k=Math.floor(u),s=u-k,left=k&31,right=(k+1)&31
+   const a=coarse[row+left]*(1-s)+coarse[row+right]*s
+   const b=coarse[down+left]*(1-s)+coarse[down+right]*s
+   const i=y*n+x
+   const surround=(delta[((y-3)&255)*n+x]+delta[((y+3)&255)*n+x]+delta[y*n+((x-3)&255)]+delta[y*n+((x+3)&255)])*.25
+   const relief=Math.max(-16,Math.min(16,.74*(delta[i]-surround)))
+   output[4*i+1]=Math.max(lo,Math.min(hi,Math.round(a+(b-a)*t+relief)))
+  }
+ }
+ return output
+}
 function finished(source,role){
  let set=finishCache.get(source)
  if(!set){set={};finishCache.set(source,set)}
  if(set[role])return set[role]
  const [tile,lo,step,roughness]=finishes[role]
- const src=atob(tile),pixels=new Uint8Array(32*32*4)
+ const src=atob(tile),base=new Uint8Array(32*32*4)
  for(let i=0;i<1024;i++){
   const v=(src.charCodeAt(i>>1)>>(4*(i&1)))&15
-  pixels[i*4+1]=lo+step*v
+  base[i*4+1]=lo+step*v
  }
- const map=new T.DataTexture(pixels,32,32)
+ const pixels=layered(base,source,lo,lo+step*15)
+ const size=pixels===base?32:256
+ const map=new T.DataTexture(pixels,size,size)
  map.wrapS=map.wrapT=T.RepeatWrapping
  map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter
  map.generateMipmaps=true;map.needsUpdate=true
@@ -66,7 +114,9 @@ function finished(source,role){
  mat.roughness=roughness;mat.roughnessMap=map
  mat.userData.surface=role
  mat.userData.polish=role==='oxide'?.35:source.roughness
- if(['oxide','blue','grain','mould'].includes(role))useFinishBand(mat,pixels)
+ // The calibration anchors to the unmagnified 32-pixel profile. A
+ // resampled profile has narrower tails and would exaggerate highlights.
+ if(['oxide','blue','grain','mould'].includes(role))useFinishBand(mat,base)
  if(role==='oxide')mat.userData.satin=true
  return set[role]=mat
 }
@@ -117,7 +167,7 @@ export function viewmodel(id,m,showcase=false,level=2,mask=0){
   d.ball=collect(m,'tideBall'+level,true);d.ball.visible=false
   d.ball.traverse(o=>{
    if(!o.isMesh)return
-   if(o.material===m.shellac)o.material=finished(m.shellac,'mould')
+   if(o.material.userData.enamel)o.material=finished(o.material,'mould')
    if(o.material===m.edge)o.material=finished(m.edge,'satin')
   })
   gun.add(d.ball)
@@ -198,7 +248,7 @@ function sleeve(group,wrist,end){
  const mesh=group.children.find(o=>o.material.name==='cloth')
  if(!mesh)return ()=>{}
  const g=mesh.geometry=mesh.geometry.clone()
- const at=g.attributes.position,b=at.array.slice(),n=g.attributes.normal.array
+ const at=g.attributes.position,b=at.array.slice()
  at.setUsage(T.DynamicDrawUsage)
  const A=new T.Vector3(...wrist).multiplyScalar(.001),D=new T.Vector3(...end).multiplyScalar(.001).sub(A).normalize()
  const bend=new Float32Array(b.length/3),flex=new Float32Array(b.length),roll=new Float32Array(b.length),p=new T.Vector3()
@@ -207,7 +257,11 @@ function sleeve(group,wrist,end){
   bend[i/3]=ramp(t,.069,.37)
   const amp=ramp(t,.052,.109)*(1-.64*ramp(t,.28,.44))
   const r1=Math.sin(106*t+20*v.x)*.009*amp,r2=Math.cos(106*t+20*v.x)*.007*amp
-  for(let j=i;j<i+3;j++){flex[j]=r1*n[j];roll[j]=r2*n[j]}
+  // All layers of the sleeve ride the same fold. Opposite sides of a
+  // stitch and duplicated UV boundaries have different shading normals.
+  v.addScaledVector(D,-t).normalize()
+  flex[i]=r1*v.x;flex[i+1]=r1*v.y;flex[i+2]=r1*v.z
+  roll[i]=r2*v.x;roll[i+1]=r2*v.y;roll[i+2]=r2*v.z
  }
  // Keep the cloth rooted below the camera whilst the glove moves independently.
  const shift=new T.Vector3(),finish=new T.Vector3(...end).multiplyScalar(.001)
