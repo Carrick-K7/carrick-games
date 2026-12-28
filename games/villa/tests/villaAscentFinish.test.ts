@@ -87,6 +87,21 @@ it('keeps anti-slip dots subpixel filtered on the walking side only and preserve
   }
 });
 
+// The 408 vertical probes run along two exact x-planes. Exclude triangles whose
+// x bounds miss that plane before using Three's ordinary front/back ray test.
+// Keep the full mesh for the gap, crown and first sample of every section.
+function sliceAtX(mesh:THREE.Mesh,x:number){
+  expect(mesh.matrixWorld.equals(new THREE.Matrix4())).toBe(true);
+  const g=mesh.geometry,p=g.getAttribute('position'),idx=g.index!,indices:number[]=[];
+  for(let i=0;i<idx.count;i+=3){
+    const a=idx.getX(i),b=idx.getX(i+1),c=idx.getX(i+2);
+    const xa=p.getX(a),xb=p.getX(b),xc=p.getX(c);
+    if(Math.min(xa,xb,xc)<=x+.000001&&Math.max(xa,xb,xc)>=x-.000001)indices.push(a,b,c);
+  }
+  const section=new THREE.BufferGeometry().setAttribute('position',p).setIndex(indices);
+  return new THREE.Mesh(section,mesh.material);
+}
+
 it('mills the 16 mm grip below the oak and refines all fastenings without changing a distant eye',()=>{
   const detail=stairStock(),sceneDetail=new VillaCloseStock(),rails=new VillaCloseStock();
   createVillaStairAndGuards(scene,surfaces(),undefined,rails,detail);
@@ -108,6 +123,7 @@ it('mills the 16 mm grip below the oak and refines all fastenings without changi
     }
     for(const u of [.004,.008,.012])expect(height(u)).toBeCloseTo(-.00143,5);
     for(const u of [.002,.006,.010,.014])expect(height(u)).toBeCloseTo(-.0006,5);
+    const sections=[1.20-.11,1.20+.11].map(x=>[arm,grip].map(m=>sliceAtX(m,x)));
     for(const dir of [-1,1])for(const y of [2.825,6.425]){
       const z=dir<0?-5.5:-6.9;
       const down:V=[0,-1,0];
@@ -118,11 +134,14 @@ it('mills the 16 mm grip below the oak and refines all fastenings without changi
       for(const side of [1,-1])for(let i=-18;i<=32;i++){
         const a=i*.005+.00043,axis=y-.30*dir*side*Math.min(a,0);
         const start:V=[1.20-side*.11,axis+.082,z+dir*a];
-        const rise=Math.max(...[arm,grip].map(m=>cast(m,start,down)[0]?.point.y??-Infinity))-axis;
+        const heights=sections[side===1?0:1].map(m=>cast(m,start,down)[0]?.point.y??-Infinity);
+        if(i===-18)expect(heights).toEqual([arm,grip].map(m=>cast(m,start,down)[0]?.point.y??-Infinity));
+        const rise=Math.max(...heights)-axis;
         expect(rise).toBeGreaterThan(.019);
         expect(rise).toBeLessThan(.033);
       }
     }
+    for(const m of sections.flat())m.geometry.dispose();
   });
   sceneDetail.draw(eye(0,125,80),()=>shapes.forEach((m,i)=>expect(m.geometry).toBe(old[i])));
   strip.geometry.dispose();expect(freed).toBe(1);
