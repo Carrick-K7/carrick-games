@@ -1,9 +1,9 @@
 const dither=[.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5]
-import {onFullSize} from './preparation.js?v=2.22.20'
-import {coast} from './harbour.js?v=2.22.20'
+import {onFullSize} from './preparation.js?v=2.22.21'
+import {coast} from './harbour.js?v=2.22.21'
 const gx=coast.groundX,gz=coast.groundZ,ux=512/gx,uz=1024/gz
 // Portable perspective rasterizer. Consumes the same indexed meshes as the accelerated path.
-import {lightFrame,skyBelt} from './daylight.js?v=2.22.20'
+import {lightFrame,skyBelt} from './daylight.js?v=2.22.21'
 import * as T from './vendor/three.core.js';
 const textures=new WeakMap();
 const skyEdge=[51,83,114]
@@ -73,6 +73,29 @@ function satinResponse(geo,mat){
  return values
 }
 const tmp=new T.Matrix4(),MV=new T.Matrix4();
+// The projection can grow a small fitting without making its reflections
+// brighter. Non-uniform scales occur on installed parts as well. Use the
+// inverse transpose only when a rigid transform would distort a normal.
+const normal3=new T.Matrix3(),world4=new T.Matrix4(),view4=new T.Matrix4()
+function stretchRadius(a){
+ // Maximum absolute row sum of AᵀA also bounds a scaled, rotated child.
+ let rigid=true,bound=0
+ for(let j=0;j<=8;j+=4){
+  const x=a[j],y=a[j+1],z=a[j+2]
+  const length=x*x+y*y+z*z
+  let mixed=0
+  for(let k=0;k<=8;k+=4)if(j!==k)
+   mixed+=Math.abs(x*a[k]+y*a[k+1]+z*a[k+2])
+  if(Math.abs(length-1)+mixed>.00001)rigid=false
+  bound=Math.max(bound,length+mixed)
+ }
+ return rigid?0:Math.sqrt(bound)
+}
+function unitScale(x,y,z){
+ const length=x*x+y*y+z*z
+ return length>0?1/Math.sqrt(length):0
+}
+
 const ax=new Float32Array(8192),ay=new Float32Array(8192),az=new Float32Array(8192),au=new Float32Array(8192),av=new Float32Array(8192);
 const ar=new Float32Array(8192),ag=new Float32Array(8192),ab0=new Float32Array(8192);
 const poly=new Int32Array(6),camV=new T.Vector3();
@@ -253,10 +276,14 @@ export class Raster{
   const basis=this.layer&&!this.showroom&&this.viewWorld
   const block=basis?this.sunBlock||0:0
   const key=this.layer?this.viewSun:null,sx=key?key.x:-.397,sy=key?key.y:.534,sz=key?key.z:-.754;
-  const lx=world[0]*sx+world[1]*sy+world[2]*sz,ly=world[4]*sx+world[5]*sy+world[6]*sz,lz=world[8]*sx+world[9]*sy+world[10]*sz;
+  const scaled=forged?stretchRadius(world):0
+  const nw=scaled?world4.setFromMatrix3(normal3.getNormalMatrix(model)).elements:world
+  const nv=scaled?view4.setFromMatrix3(normal3.getNormalMatrix(MV)).elements:m
+  const radius=scaled||1
+  const lx=nw[0]*sx+nw[1]*sy+nw[2]*sz,ly=nw[4]*sx+nw[5]*sy+nw[6]*sz,lz=nw[8]*sx+nw[9]*sy+nw[10]*sz;
   const sideX=Math.sqrt(1+mx*mx),sideY=Math.sqrt(1+my*my)
   for(let ci=0;ci<count;ci+=8){
-   const x=ch?ch[ci]:0,y=ch?ch[ci+1]:0,z=ch?ch[ci+2]:0,rad=ch?ch[ci+3]:4;
+   const x=ch?ch[ci]:0,y=ch?ch[ci+1]:0,z=ch?ch[ci+2]:0,rad=ch?ch[ci+3]*radius:4;
    const depth=-(m[2]*x+m[6]*y+m[10]*z+m[14]);
    if(depth+rad<=near||depth-rad>135)continue;
    if(forged&&depth>7&&rad*f<depth*.94)continue;
@@ -281,9 +308,11 @@ export class Raster{
     au[j]=uv[k*2]*this.sx;av[j]=(1-uv[k*2+1])*this.sy;
     if(high){
      const x=nl[i],y=nl[i+1],z=nl[i+2];
-     const vx=m[0]*x+m[4]*y+m[8]*z,vy=m[1]*x+m[5]*y+m[9]*z,vz=m[2]*x+m[6]*y+m[10]*z;
-     const ny=basis?basis[1]*vx+basis[5]*vy+basis[9]*vz:world[1]*x+world[5]*y+world[9]*z
-     const sun=Math.max(0,x*lx+y*ly+z*lz)*(1-.84*block)
+     const rx=nv[0]*x+nv[4]*y+nv[8]*z,ry=nv[1]*x+nv[5]*y+nv[9]*z,rz=nv[2]*x+nv[6]*y+nv[10]*z
+     const unit=scaled?unitScale(rx,ry,rz):1
+     const vx=rx*unit,vy=ry*unit,vz=rz*unit
+     const ny=basis?basis[1]*vx+basis[5]*vy+basis[9]*vz:(nw[1]*x+nw[5]*y+nw[9]*z)*unit
+     const sun=Math.max(0,x*lx+y*ly+z*lz)*unit*(1-.84*block)
      // Warm key, cool hemisphere, and a view-dependent strip reflection.
      const top=Math.max(0,ny),rim=1-Math.min(1,Math.abs(vz));
      const b=Math.max(0,-.5*vx+.64*vy+.58*vz),b2=b*b,b4=b2*b2;
@@ -401,7 +430,9 @@ export class Raster{
      if(cross>-.18&&(mat.side!==2||cross<.18))continue;
      if(high){this.tri(x0,y0,za,x1,y1,zb,x2,y2,zc,cross,a,b,c,tex,ar[a],ag[a],ab0[a],fog,1);continue}
      const ni=idx[j]*3;
-     const diff=nl[ni]*lx+nl[ni+1]*ly+nl[ni+2]*lz;
+     const x=nl[ni],y=nl[ni+1],z=nl[ni+2]
+     const unit=scaled?unitScale(nw[0]*x+nw[4]*y+nw[8]*z,nw[1]*x+nw[5]*y+nw[9]*z,nw[2]*x+nw[6]*y+nw[10]*z):1
+     const diff=(x*lx+y*ly+z*lz)*unit
      const shine=this.layer?.22+.46*Math.pow(Math.max(0,nl[ni+1]*.74+nl[ni+2]*.53-nl[ni]*.41),6):0;
      const value=isLight?1:geo.userData.forge?(.78+.17*nl[ni+1]+.86*Math.max(0,diff)+shine):(.51+.11*nl[ni+1]+.82*Math.max(0,diff)+shine);
      const rr=Math.sqrt((cc?cc[ni]*red:red)*(value+heat))*fade,gg=Math.sqrt((cc?cc[ni+1]*green:green)*(value+.36*heat))*fade,bb=Math.sqrt((cc?cc[ni+2]*blue:blue)*(value+.065+.049*heat))*fade;

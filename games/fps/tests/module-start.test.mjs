@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {mock} from 'node:test'
-import {queueModules,loadModule,watchModules} from '../dist/preparation.js?v=2.22.20'
-import {playHints,rackHints} from '../dist/resources.js?v=2.22.20'
+import {queueModules,loadModule,watchModules} from '../dist/preparation.js?v=2.22.21'
+import {playHints,rackHints} from '../dist/resources.js?v=2.22.21'
 
 const text=file=>readFileSync(new URL('../dist/'+file,import.meta.url),'utf8')
 const page=text('index.html'),version=page.match(/name="version" content="([^"]+)"/)[1]

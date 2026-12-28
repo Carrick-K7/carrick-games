@@ -3,7 +3,7 @@
 import {readFileSync,writeFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {gunzipSync} from 'node:zlib'
-import {packMeshes,header} from './packing.mjs'
+import {meshPayload,header} from './packing.mjs'
 import {restoreGeometry} from '../dist/collection.js'
 import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
@@ -23,7 +23,12 @@ function geometry(file,archives,accept){
   const raw=gunzipSync(readFileSync(art+name+'.bin'))
   return Buffer.from(restoreGeometry(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength)))
  })
- return [file+'.bin',packMeshes(source,accept)]
+ // The same byte planes and gzip envelope, with a denser offline
+ // deflate pass. Compare the entire stream before accepting its bytes.
+ const payload=meshPayload(source,accept)
+ const packed=execFileSync('python3',['-B','tools/field_deflate.py',String(payload.length)],{input:payload,timeout:60000,maxBuffer:32<<20})
+ assert(gunzipSync(packed).equals(payload),'Field mesh mismatch '+file)
+ return [file+'.bin',packed]
 }
 const openingOnly=process.argv.includes('--opening')
 if(!openingOnly&&!surfaceOnly){
