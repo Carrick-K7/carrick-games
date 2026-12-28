@@ -1,3 +1,5 @@
+import { stile, crossbar, drip, postBox, porchLamp } from './porchKit.ts'
+import { brassPlate, coir, lobbyGlass, verticalMoulding, horizontalMoulding } from './porchSurface.ts'
 import * as T from 'three'
 import { type Kit, cream, custom, ink, labels } from './kit.ts'
 import { finish } from './finishes.ts'
@@ -27,14 +29,14 @@ const panel = moulding()
 function sash(k: Kit, x: number, y: number, z: number, w: number, h: number) {
   const d = z + 0.038, top = y + h / 2, bottom = y - h / 2
   for (const s of [-1, 1]) {
-    k.box(x + s * (w / 2 + 0.018), y, d, 0.064, h + 0.064, 0.084, trim, finish.stile)
-    k.box(x, y + s * (h / 2 + 0.008), d, w, 0.048, 0.078, trim, finish.rail)
+    k.add(stile, x + s * (w / 2 + 0.018), y, d, 0.064, h + 0.064, 0.084, trim, verticalMoulding)
+    k.add(crossbar, x, y + s * (h / 2 + 0.008), d, w, 0.048, 0.078, trim, horizontalMoulding)
   }
   k.box(x, y + h * 0.204, d, w, 0.032, 0.046, rail, finish.enamel)
   k.box(x, y, d, 0.03, h, 0.043, rail, finish.enamel)
   k.box(x, top + 0.049, z + 0.06, w + 0.144, 0.042, 0.136, cream)
   k.box(x, bottom - 0.066, z + 0.046, w + 0.067, 0.058, 0.09, shadow)
-  k.box(x, bottom - 0.045, z + 0.077, w + 0.154, 0.052, 0.168, trim, finish.rail)
+  k.add(drip, x, bottom - 0.045, z + 0.077, w + 0.154, 0.052, 0.168, trim, horizontalMoulding)
 }
 
 // The shader uses the local coordinates of the box, independent of lot
@@ -55,57 +57,52 @@ function pane(k: Kit, x: number, y: number, z: number, w: number, h: number, see
 }
 
 // Downturned shade, fluted base and milky diffuser above a lidded postbox.
-function porchLight(k: Kit, x: number, y: number, z: number) {
-  k.box(x, y + 0.06, z + 0.021, 0.102, 0.193, 0.047, rail, finish.enamel)
-  k.rod(x, y + 0.131, z + 0.034, x, y + 0.131, z + 0.141, 0.044, copper)
-  k.cyl(x, y + 0.109, z + 0.141, 0.085, 0.076, brass)
-  k.add('cone', x, y + 0.121, z + 0.141, 0.207, 0.094, 0.207, rail)
-  k.cyl(x, y + 0.076, z + 0.141, 0.204, 0.018, brass)
-  k.cyl(x, y - 0.014, z + 0.141, 0.13, 0.17, 0xffc277, 16)
-  k.cyl(x, y - 0.103, z + 0.141, 0.154, 0.028, rail)
-  k.cyl(x, y - 0.124, z + 0.141, 0.091, 0.02, brass)
-}
-
-function letterbox(k: Kit, x: number, y: number, z: number, w: number, paint: number) {
-  k.box(x, y, z + 0.063, w, 0.257, 0.137, rail, finish.enamel)
-  k.box(x, y, z + 0.135, w - 0.022, 0.229, 0.023, paint, finish.enamel)
-  k.add('b', x, y + 0.127, z + 0.087, w + 0.037, 0.031, 0.185, brass, finish.enamel, 0, 0.15)
-  k.box(x, y + 0.058, z + 0.15, w * 0.78, 0.038, 0.011, reveal)
-  k.box(x, y + 0.074, z + 0.158, w * 0.81, 0.015, 0.025, brass, finish.enamel)
-  k.ball(x, y - 0.042, z + 0.15, 0.033, 0.033, 0.017, brass)
-}
-
-function frontDoor(k: Kit, x: number, z: number, w: number, bottom: number, top: number, color: number, side: number, index?: number) {
+function frontDoor(k: Kit, x: number, z: number, w: number, bottom: number, top: number, color: number, side: number, lampX: number, lampY: number, index?: number) {
   const near = k.near
   k.near = false
   const y = (bottom + top) / 2, h = top - bottom
   k.box(x, y, z + 0.023, w + 0.08, h + 0.046, 0.062, reveal)
-  k.box(x, y, z + 0.049, w, h, 0.064, color, 56)
+  k.box(x, y, z + 0.049, w, h, 0.064, color, [56, 1, lampX - x, (lampY - y) / h])
+  // Leave a continuous flat strip outside the raised panel for the
+  // larger of the two roses, including a .008 clearance at the shoulder.
+  const hinge = w / 2 - .051
+  const outside = hinge - .043 - .008, inside = w * .022
+  const field = outside - inside
   k.near = true
   for (const s of [-1, 1]) {
     const post = x + s * (w / 2 + 0.056)
-    k.box(post, y, z + 0.061, 0.088, h + 0.104, 0.125, trim, finish.stile)
+    k.add(stile, post, y, z + 0.061, 0.088, h + 0.104, 0.125, trim, verticalMoulding)
     k.box(post, y + 0.061, z + 0.125, 0.039, h - 0.038, 0.022, cream, finish.stile)
     k.box(post, bottom + 0.041, z + 0.064, 0.114, 0.154, 0.14, shadow)
-    const center = x + s * w * 0.209
-    k.box(center, bottom + h * 0.281, z + 0.085, w * 0.374, h * 0.376, 0.018, rail)
-    k.add(panel, center, bottom + h * 0.283, z + 0.105, w * 0.349, h * 0.337, 0.54, color, 56)
-    k.box(center, bottom + h * 0.103, z + 0.104, w * 0.345, 0.013, 0.016, brass, finish.enamel)
+    const center = x + s * (outside + inside) / 2
+    k.box(center, bottom + h * 0.281, z + 0.085, field, h * 0.376, 0.018, rail)
+    k.add(panel, center, bottom + h * 0.283, z + 0.105, field * .933, h * 0.337, 0.54, color, [56, 2, lampX - center, 1.1])
+    k.box(center, bottom + h * 0.103, z + 0.104, field * .921, 0.013, 0.016, brass, finish.enamel)
   }
-  k.box(x, top + 0.038, z + 0.064, w + 0.215, 0.074, 0.153, trim, finish.rail)
+  k.add(crossbar, x, top + 0.038, z + 0.064, w + 0.215, 0.074, 0.153, trim, horizontalMoulding)
   k.box(x, bottom + 0.033, z + 0.086, w - 0.032, 0.04, 0.021, brass, finish.enamel)
   const light = bottom + h * 0.794
   k.box(x, light, z + 0.087, w * 0.825, h * 0.29, 0.022, brass, finish.enamel)
-  k.box(x, light, z + 0.101, w * 0.762, h * 0.257, 0.014, 0x82a8a4, 21)
+  k.box(x, light, z + 0.101, w * 0.762, h * 0.257, 0.014, 0x82a8a4, lobbyGlass)
   for (const s of [-1, 1]) k.box(x + s * w * 0.127, light, z + 0.115, 0.022, h * 0.26, 0.022, color, finish.stile)
   k.box(x, light + h * 0.041, z + 0.115, w * 0.77, 0.023, 0.022, color, finish.rail)
   if (index !== undefined) {
     const plaque = bottom + h * 0.556
-    k.box(x, plaque, z + 0.094, 0.275, 0.169, 0.033, brass, finish.enamel)
+    k.box(x, plaque, z + 0.094, 0.275, 0.169, 0.033, brass, brassPlate)
     const id = labels.indexOf(String.fromCharCode(65 + index))
+    for (const s of [-1,1])
+      k.add('orb', x + s * .101, plaque, z + .113, .013, .013, .009, 0xe2b060, brassPlate)
     k.add('plane', x, plaque, z + 0.112, 0.25, 0.144, 1, ink, [5, id, labels.length, 0.35])
   }
-  doorLever(k, x + side * (w / 2 - 0.061), bottom + h * 0.455, z + 0.081, side)
+  // Put the knuckles on the hinge side and keep the central throw free.
+  for (const t of [.16, .53, .88]) {
+    const px = x - side * (w / 2 + .007), py = bottom + h * t
+    k.add('pole', px, py, z + .088, .02, .109, .02, brass, brassPlate)
+    for (const s of [-1, 1])
+      k.add('pole', px, py + s * .045, z + .088, .023, .008, .023, copper, brassPlate)
+  }
+  const pivot = x + side * hinge, level = bottom + h * .455
+  doorLever(k, pivot, level, z + .081, side, lampX-pivot, lampY-level)
   k.near = near
 }
 
@@ -138,19 +135,19 @@ export function rowFront(k: Kit, l: Lot, j: number, x: number, w: number, z: num
   k.near = true
   frames(k, x, 0.185, z, w - 0.025, h - 0.17, compact ? 2 : 3, floors, 1)
   pane(k, paneX, (top + 0.626) / 2, z, paneW, top - 0.648, l.seed + j * 13)
-  frontDoor(k, entry, z, width, 0.354, top, paint, -s, j)
+  frontDoor(k, entry, z, width, 0.354, top, paint, -s, postX, top - .335, j)
   hood(k, entry, top + 0.161, z, compact ? 1.117 : 1.266, tile)
-  porchLight(k, postX, top - 0.335, z)
-  letterbox(k, postX, 0.837, z, compact ? 0.264 : 0.332, paint)
+  porchLamp(k, postX, top - 0.335, z)
+  postBox(k, postX, 0.837, z, compact ? 0.264 : 0.332, paint)
   k.box(entry, 0.36, z + 0.316, 0.711, 0.016, 0.314, 0xa5774f)
-  k.box(entry, 0.369, z + 0.316, 0.661, 0.01, 0.265, 0xc8a275)
+  k.box(entry, 0.369, z + 0.316, 0.661, 0.01, 0.265, 0xc8a275, coir)
   k.near = near
 }
 
 export function villaFront(k: Kit, l: Lot, w: number, d: number, tile: number) {
   const near = k.near
   const z = d / 2 - 0.45, paint = 0x93533e
-  frontDoor(k, 0, z, 0.98, 0.279, 1.99, paint, 1)
+  frontDoor(k, 0, z, 0.98, 0.279, 1.99, paint, 1, -.817, 1.676)
   k.box(0, 2.189, z + 0.493, 2.31, 0.135, 1.394, tile)
   k.near = true
   frames(k, 0, 0.13, z, w, 3.82, 4, 2, 1)
@@ -165,8 +162,8 @@ export function villaFront(k: Kit, l: Lot, w: number, d: number, tile: number) {
     k.rod(x, 1.744, z + 0.97, x, 2.064, z + 0.628, 0.068, paint)
     pane(k, s * w * 0.327, 1.254, z, w * 0.214, 1.19, l.seed + s)
   }
-  porchLight(k, -0.817, 1.676, z)
-  letterbox(k, -0.817, 0.932, z, 0.326, paint)
+  porchLamp(k, -0.817, 1.676, z)
+  postBox(k, -0.817, 0.932, z, 0.326, paint)
   k.near = near
 }
 
@@ -174,7 +171,7 @@ export function poolFront(k: Kit, upperX: number, wood: number) {
   const near = k.near
   // The lower storey is a hollow shell. The fins and the right-hand
   // glazing project in front of the wall at z=1.975.
-  frontDoor(k, -1.64, 1.975, 0.978, 0.287, 1.984, wood, 1)
+  frontDoor(k, -1.64, 1.975, 0.978, 0.287, 1.984, wood, 1, -2.4, 1.573)
   hood(k, -1.64, 2.223, 1.975, 1.534, wood)
   k.near = true
   frames(k, upperX, 2.495, 1.005, 4.71, 2.11, 3, 1, 0)
@@ -182,7 +179,7 @@ export function poolFront(k: Kit, upperX: number, wood: number) {
     k.box(0.82 + (j - 2) * 3.65 / 4, 1.26, 2.121, 0.044, 2.016, 0.073, rail, finish.enamel)
   k.box(0.82, 1.885, 2.121, 3.68, 0.057, 0.079, wood, finish.rail)
   k.box(0.82, 2.259, 2.127, 3.68, 0.066, 0.087, trim, finish.rail)
-  porchLight(k, -2.4, 1.573, 2.111)
-  letterbox(k, -2.49, 0.869, 2.111, 0.389, wood)
+  porchLamp(k, -2.4, 1.573, 2.111)
+  postBox(k, -2.49, 0.869, 2.111, 0.389, wood)
   k.near = near
 }

@@ -284,6 +284,13 @@ try {
     })()`))
     await btn('cutBack')
   }
+  await p.waitForFunction(() => game.display.u.kilnSurface.value.image?.naturalWidth === 2048)
+  assert(await ev(`(() => {
+    const map = game.display.u.kilnSurface.value
+    return map.image.naturalHeight === 2048 && map.colorSpace === '' && !map.flipY &&
+      map.generateMipmaps && map.anisotropy >= 4
+  })()`))
+  console.log('PASS clay texture data, mipmaps and sampling after reopening the cutaway')
   console.log('PASS coffee shop reuses colour and surface textures when reopening the cutaway')
   await btn('board')
   await nav('tab8')

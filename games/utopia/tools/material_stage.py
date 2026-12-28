@@ -2,6 +2,7 @@
 
 blender --background --factory-startup --python-exit-code 1 \
   --python tools/material_stage.py -- <bake_maple --channels directory> <output>
+Use -- --parts <output> <name> [name ...] to inspect CAD without rendering.
 No images, mesh or .blend intermediates are saved in the source tree.
 """
 import json
@@ -11,7 +12,10 @@ import sys
 import bpy
 from mathutils import Vector
 
-channels, destination = map(Path, sys.argv[sys.argv.index('--') + 1:])
+args = sys.argv[sys.argv.index('--') + 1:]
+channels, destination = map(Path, args[:2])
+if args[0] == '--parts' and (len(args)<3 or len(set(args[2:]))!=len(args[2:])):
+    raise ValueError("Supply one or more distinct part names")
 destination.mkdir(exist_ok=True)
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / 'tools'))
@@ -141,53 +145,63 @@ def maple():
             obj.data.uv_layers.active.data[i].uv = (x / 3.117 + .44, .5 + (y + math.copysign(z - .056, y)) / 1.0192)
 
 
-matte = material('18% grey', (.18,) * 3, .72)
-chrome = material('Polished chrome', (.95,) * 3, .085, 1.)
-ceramic = material('China enamel', linear('f5edda'), .29)
-brass = material('Brushed copper', linear('d49051'), .31, 1.)
-maple()
-block('Plinth', (0, 0, -.46), (3.73, 1.72, .72), material('Fir', linear('164b46'), .44), .035)
-block('Ground', (0, 0, -.88), (40, 40, .12), matte)
-shell, sh = cad('espressoShell', ceramic, (.07, -.08, .177))
-ring, ri = cad('shopBezel', brass, (1.22, .3, .395))
-ring.rotation_euler.z = -math.pi * .393
-ring.scale = (.61,) * 3
-for x, m in [(-1.46, matte), (-.99, chrome)]:
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=64, radius=.22, location=(x, -.46, .22))
-    finish(bpy.context.object, m.name, m)
-    bpy.ops.object.shade_smooth()
-for i, radius in enumerate([.001, .003, .006, .012, .024]):
-    block('Edge %d mm' % round(radius * 1000), (-1.67 + .185*i, .18, .08), (.15, .19, .16), ceramic, radius)
-colors = json.loads((root / 'tools/palette.json').read_text())
-block('Chart', (-.36, .83, .865), (2.33, .073, 1.35), matte)
-for j, (group, row) in enumerate(colors.items()):
-    for i, code in enumerate(row):
-        m = material(group + '-' + code, linear(code), .72)
-        block(m.name, (-1.34 + .28*i, .786, 1.39 - .21*j), (.256, .024, .188), m)
-bpy.ops.object.camera_add(location=(1.78, -6.8, 2.98))
-scene.camera = bpy.context.object
-scene.camera.data.lens = 57
-look(scene.camera, (0, 0, .56))
-bpy.ops.object.light_add(type='AREA', location=(0, 0, 4))
-key = bpy.context.object
-key.data.shape, key.data.size, key.data.size_y = 'RECTANGLE', 2.8, 1.7
-bpy.ops.object.light_add(type='AREA', location=(.25, 2.6, 3))
-rim = bpy.context.object
-rim.data.size = 2.
-look(rim, (0, 0, .35))
-presets = {
-    'morning': ((-3, -3, 3.1), (1, .85, .66), 580, .32),
-    'noon': ((1.2, -1.5, 4.8), (.92, .96, 1), 785, .52),
-    'dusk': ((3.7, -1.6, 1.5), (1, .54, .23), 510, .22),
-    'night': ((-.3, -1.65, 2.5), (1, .69, .45), 168, .065),
-}
-for tag, (position, tint, energy, fill) in presets.items():
-    scene.world.color = (fill*.84, fill*.93, fill)
-    key.location, key.data.color, key.data.energy = position, tint, energy
-    look(key, (0, 0, .15))
-    rim.data.energy = 63 if tag == 'night' else 146
-    scene.render.filepath = str(destination / (tag + '.png'))
-    bpy.ops.render.render(write_still=True)
-report = dict(blender=bpy.app.version_string, devices=[d.name for d in pref.devices if d.use],
-              parts=[sh, ri], colors=colors, presets=presets, samples=scene.cycles.samples)
-(destination / 'measurements.json').write_text(json.dumps(report, indent=2))
+def render_stage():
+    matte = material('18% grey', (.18,) * 3, .72)
+    chrome = material('Polished chrome', (.95,) * 3, .085, 1.)
+    ceramic = material('China enamel', linear('f5edda'), .29)
+    brass = material('Brushed copper', linear('d49051'), .31, 1.)
+    maple()
+    block('Plinth', (0, 0, -.46), (3.73, 1.72, .72), material('Fir', linear('164b46'), .44), .035)
+    block('Ground', (0, 0, -.88), (40, 40, .12), matte)
+    shell, sh = cad('espressoShell', ceramic, (.07, -.08, .177))
+    ring, ri = cad('shopBezel', brass, (1.22, .3, .395))
+    ring.rotation_euler.z = -math.pi * .393
+    ring.scale = (.61,) * 3
+    for x, m in [(-1.46, matte), (-.99, chrome)]:
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=64, radius=.22, location=(x, -.46, .22))
+        finish(bpy.context.object, m.name, m)
+        bpy.ops.object.shade_smooth()
+    for i, radius in enumerate([.001, .003, .006, .012, .024]):
+        block('Edge %d mm' % round(radius * 1000), (-1.67 + .185*i, .18, .08), (.15, .19, .16), ceramic, radius)
+    colors = json.loads((root / 'tools/palette.json').read_text())
+    block('Chart', (-.36, .83, .865), (2.33, .073, 1.35), matte)
+    for j, (group, row) in enumerate(colors.items()):
+        for i, code in enumerate(row):
+            m = material(group + '-' + code, linear(code), .72)
+            block(m.name, (-1.34 + .28*i, .786, 1.39 - .21*j), (.256, .024, .188), m)
+    bpy.ops.object.camera_add(location=(1.78, -6.8, 2.98))
+    scene.camera = bpy.context.object
+    scene.camera.data.lens = 57
+    look(scene.camera, (0, 0, .56))
+    bpy.ops.object.light_add(type='AREA', location=(0, 0, 4))
+    key = bpy.context.object
+    key.data.shape, key.data.size, key.data.size_y = 'RECTANGLE', 2.8, 1.7
+    bpy.ops.object.light_add(type='AREA', location=(.25, 2.6, 3))
+    rim = bpy.context.object
+    rim.data.size = 2.
+    look(rim, (0, 0, .35))
+    presets = {
+        'morning': ((-3, -3, 3.1), (1, .85, .66), 580, .32),
+        'noon': ((1.2, -1.5, 4.8), (.92, .96, 1), 785, .52),
+        'dusk': ((3.7, -1.6, 1.5), (1, .54, .23), 510, .22),
+        'night': ((-.3, -1.65, 2.5), (1, .69, .45), 168, .065),
+    }
+    for tag, (position, tint, energy, fill) in presets.items():
+        scene.world.color = (fill*.84, fill*.93, fill)
+        key.location, key.data.color, key.data.energy = position, tint, energy
+        look(key, (0, 0, .15))
+        rim.data.energy = 63 if tag == 'night' else 146
+        scene.render.filepath = str(destination / (tag + '.png'))
+        bpy.ops.render.render(write_still=True)
+    report = dict(blender=bpy.app.version_string, devices=[d.name for d in pref.devices if d.use],
+                  parts=[sh, ri], colors=colors, presets=presets, samples=scene.cycles.samples)
+    (destination / 'measurements.json').write_text(json.dumps(report, indent=2))
+
+
+if args[0] == '--parts':
+    brass = material('Brushed brass', linear('dfac5b'), .31, 1.)
+    results = [cad(name, brass, (0, 0, 0))[1] for name in args[2:]]
+    report = dict(blender=bpy.app.version_string, parts=results)
+    (destination / 'measurements.json').write_text(json.dumps(report, indent=2))
+else:
+    render_stage()
