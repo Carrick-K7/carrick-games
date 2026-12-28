@@ -24,7 +24,7 @@ def img(base, key):
 def check_camera(a, b, check_subject=False):
     for field in ['id', 'size', 'weather', 'time', 'quality', 'lot', 'stage', 'room', 'lamp', 'worker', 'phase']:
         assert a.get(field) == b.get(field), (a['id'], field, a.get(field), b.get(field))
-    if check_subject or a['id'].startswith(('lunch-', 'work-')):
+    if check_subject or a['id'].startswith(('lunch-', 'work-', 'neighbor-', 'ma-', 'shower-')):
         assert a.get('action')==b.get('action'), a['id']
         assert np.allclose(a.get('workerPose', 0), b.get('workerPose', 0), rtol=0, atol=1.e-6), a['id']
     for field in ['eye', 'rotation', 'projection', 't', 'u']:

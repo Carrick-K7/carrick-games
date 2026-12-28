@@ -1,3 +1,4 @@
+import { wear } from './woven.ts'
 import { BufferGeometry, Float32BufferAttribute } from 'three'
 import { type Kit, custom, cream, ink } from './kit.ts'
 import type { Person } from './simulation.ts'
@@ -75,14 +76,14 @@ export function outerwear(k: Kit, p: Person, jacket: number, cloth: number, acce
     k.add('c', .003, .604 + bob, 0, .25, .055, .287, accent)
     k.add('c', .002, .623 + bob, 0, .249, .011, .289, trim)
     k.add('soft', .118, .608 + bob, .042, .077, .07, .084, accent)
-    k.add('round', .119, .533 + bob, .049, .033, .144, .056, accent, 0, .28, -.11)
-    k.add('round', .13, .554 + bob, .009, .029, .101, .055, accent, 0, .08, .4)
+    k.add('round', .119, .533 + bob, .049, .033, .144, .056, accent, wear.cotton, .28, -.11)
+    k.add('round', .13, .554 + bob, .009, .029, .101, .055, accent, wear.cotton, .08, .4)
     for (const h of [.472, .486]) k.box(.135, h + bob, .056, .004, .007, .055, ivory, 0, .28)
   } else if (jacket === 1 || jacket === 4) {
     // The slim opening and the folded revers are independent colour layers.
     const lining = light ? 0x618da3 : ivory
-    k.add(shirt, 0, bob, 0, 1, 1, 1, lining)
-    k.add(lapels, 0, bob, 0, 1, 1, 1, jacket === 1 ? cloth : edge)
+    k.add(shirt, 0, bob, 0, 1, 1, 1, lining, wear.cotton)
+    k.add(lapels, 0, bob, 0, 1, 1, 1, jacket === 1 ? cloth : edge, wear.twill)
     const button = senior ? brass : light ? ivory : navy
     for (const y of [.434, .494, .554])
       k.add('pole', y < .45 ? .126 : .121, y + bob, 0, .018, .012, .018, button, 0, 0, 0, Math.PI / 2)

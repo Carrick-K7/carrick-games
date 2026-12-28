@@ -1,4 +1,5 @@
-import { Matrix4, Vector3 } from 'three'
+import { wear } from './woven.ts'
+import { BufferGeometry, CatmullRomCurve3, Float32BufferAttribute, Matrix4, Vector3 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { cream, custom, gold, ink, type Kit } from './kit.ts'
 import { pi, sin, cos, smooth } from './math.ts'
@@ -34,29 +35,64 @@ export function pajamas(k: Kit, bob: number, c: number, young: boolean) {
   k.add('pole', 0, .358 + bob, 0, .241, .009, .317, trim)
 }
 
+// Shoulder straps are a continuous strip with a rounded edge. Sweep a
+// flattened section from inside the bag, over the shoulder and down to
+// the stitched anchor on the jacket. The narrow part never faces the neck.
+function webbing(side:number) {
+  const path = new CatmullRomCurve3([
+    [-.15,.074,.09],[-.111,.122,.099],[-.049,.16,.104],[.012,.173,.103],
+    [.075,.141,.1],[.096,.087,.099],[.092,.009,.107],
+    [.091,-.045,.121],[.053,-.075,.147],[-.024,-.081,.157],
+    [-.093,-.082,.128],[-.145,-.087,.103],
+  ].map(([x,y,z])=>new Vector3(x,y,side*z)))
+  const g=new BufferGeometry(), pos=[], uv=[], index=[]
+  const N=56,around=16
+  const out=new Vector3(), across=new Vector3(), point=new Vector3()
+  const rounded=(n:number)=>Math.sign(n)*Math.pow(Math.abs(n),.52)
+  for(let i=0;i<=N;i++){
+    const t=i/N, center=path.getPointAt(t), tangent=path.getTangentAt(t)
+    out.set(-tangent.y,tangent.x,0).normalize()
+    across.crossVectors(tangent,out).normalize()
+    for(let j=0;j<around;j++){
+      const a=2*pi*j/around, width=rounded(sin(a))
+      point.copy(center).addScaledVector(out,.0089*rounded(cos(a))).addScaledVector(across,(.0176-.0098*smooth((t-.52)/.18))*width)
+      pos.push(point.x,point.y,point.z)
+      uv.push(.5+.5*width,t)
+      if(i){
+        const k=i*around+j, next=i*around+(j+1)%around
+        index.push(k-around,next-around,k,next-around,next,k)
+      }
+    }
+  }
+  g.setAttribute('position',new Float32BufferAttribute(pos,3))
+  g.setAttribute('uv',new Float32BufferAttribute(uv,2))
+  g.setIndex(index)
+  g.computeVertexNormals()
+  return custom(g)
+}
+const rightBand=webbing(1), leftBand=webbing(-1)
+
 export function pack(k: Kit, bag: number, accent: number, bob: number, swing: number) {
   const y = .509 + bob, z = .008 * swing
   const travel = bag === 0
   const h = travel ? .26 : .243, w = travel ? .246 : .263
   const flap = travel ? 0x46596c : strap, tab = travel ? accent : 0xb67a48
-  k.add(padded, -.157, y, z, .139, h, w, accent)
-  k.add(padded, -.223, y - .052, z, .043, .113, w * .86, accent)
-  k.add(padded, -.208, y + .052, z, .059, h * .48, w * .938, flap)
+  k.add(padded, -.157, y, z, .139, h, w, accent, wear.jacket)
+  k.add(padded, -.223, y - .052, z, .043, .113, w * .86, accent, wear.jacket)
+  k.add(padded, -.208, y + .052, z, .059, h * .48, w * .938, flap, wear.strap)
   for (const s of [-1, 1]) {
     const u = z + .064 * s
-    k.add(padded, -.246, y - .008, u, .013, .097, .026, tab)
+    k.add(padded, -.246, y - .008, u, .013, .097, .026, tab, wear.strap)
     k.add(padded, -.254, y - .015, u, .008, .023, .033, brass)
     k.box(-.259, y - .013, u, .003, .009, .021, strap)
-    // Thread the strap over the shoulder, keeping the rear handle clear of long hair.
-    k.rod(-.146, y + .091, z + .093 * s, -.012, y + .137, .113 * s, .034, flap, 0, 'pole')
-    k.rod(-.012, y + .137, .113 * s, .092, y + .067, .109 * s, .034, flap, 0, 'pole')
-    k.rod(.092, y + .067, .109 * s, .061, y - .084, .136 * s, .032, flap, 0, 'pole')
-    k.rod(.076, y - .029, .126 * s, .082, y - .011, .123 * s, .038, brass, 0, 'pole')
+    k.add(s>0?rightBand:leftBand,0,y,0,1,1,1,flap,wear.webbing)
+    k.add(padded,.102,y-.021,.116*s,.023,.021,.043,brass,0,-.27*s,0,-.31)
+    k.add(padded,.113,y-.021,.12*s,.006,.008,.032,flap,wear.strap,-.27*s,0,-.31)
   }
   if (travel) {
     k.add('pole', -.163, y + .012, z + .134, .063, .141, .063, 0x629996)
     k.add('pole', -.163, y + .089, z + .134, .048, .02, .048, cream)
-    k.add(padded, -.174, y - .036, z + .128, .091, .105, .082, flap)
+    k.add(padded, -.174, y - .036, z + .128, .091, .105, .082, flap, wear.strap)
   }
 }
 
