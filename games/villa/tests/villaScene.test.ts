@@ -195,6 +195,21 @@ describe('Villa scene logical cache and live Home/Outdoor integration', () => {
     // Lighting/door changes are semantic input, not the six-frame movement-only cache.
     api.beginMovementInput();state.home!.revision++;api.render(ctx,800,500,1,primaryView,.13,state);expect(renderer.render).toHaveBeenCalledTimes(3);
   });
+  it('uses the first successfully copied world on an identical prepare / fit / start, without suppressing state changes',()=>{
+    const {api,h,renderer,state,primaryView}=fixture(),target=canvas().context;
+    let now=0;vi.spyOn(performance,'now').mockImplementation(()=>now);
+    const ctx=target as unknown as CanvasRenderingContext2D;
+    const ticket={pending:false,submit:vi.fn(),dispose:vi.fn()};
+    h.readback=ticket;h.queuedCamera=new THREE.PerspectiveCamera();
+    api.render(ctx,390,844,1,primaryView,0,state);
+    now+=15000;api.setPrimaryAspect(390,844);
+    api.render(ctx,390,844,1,primaryView,0,state);
+    api.render(ctx,390,844,1,primaryView,0,state);
+    expect(renderer.render).toHaveBeenCalledTimes(1);expect(ticket.submit).not.toHaveBeenCalled();
+    expect(target.drawImage).toHaveBeenCalledTimes(3);expect(api.cameraAspect).toBe(390/844);
+    state.home!.revision++;api.render(ctx,390,844,1,primaryView,.02,state);
+    expect(renderer.render).toHaveBeenCalledTimes(2);
+  });
   it('reframes the old bitmap at its original projection during resize, presents the new raster, and cannot accept a superseded size',()=>{
     const {api,h,renderer,state,primaryView}=fixture(),dest=canvas().context,ctx=dest as unknown as CanvasRenderingContext2D;
     let now=100;vi.spyOn(performance,'now').mockImplementation(()=>now);

@@ -1,3 +1,4 @@
+import { finishKeepsBounds } from './villaSurfaceBounds.js';
 import * as THREE from 'three';
 import type { VillaCloseStock } from './villaCloseStock.js';
 import { VillaVisibleRanges } from './villaVisibleRanges.js';
@@ -12,6 +13,7 @@ type Slot = {mesh:THREE.Mesh; source:THREE.BufferGeometry; ranges:VillaVisibleRa
  * map updates, casters inside EITHER the camera frustum OR the sun shadow frustum remain
  * submitted so hardware driving retains range/box culling instead of drawing the whole world. */
 export class VillaStaticView {
+  private cold = true;
   private readonly candidates: Slot[] = [];
   private readonly viewport = new THREE.Vector4();
   private readonly hidden: THREE.Mesh[] = [];
@@ -34,7 +36,8 @@ export class VillaStaticView {
       if (!(object instanceof THREE.Mesh) || !object.frustumCulled || object instanceof THREE.InstancedMesh || object instanceof THREE.SkinnedMesh || object.morphTargetInfluences) return;
       const mats = Array.isArray(object.material) ? object.material : [object.material];
       // A custom shader or displacement map may move vertices beyond authored CPU bounds.
-      if (mats.some(m => m instanceof THREE.ShaderMaterial || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile || m.displacementMap)) return;
+      if (mats.some(m => m instanceof THREE.ShaderMaterial || m.displacementMap ||
+        (softwareWallCulling ? !finishKeepsBounds(m) : m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile))) return;
       const g = object.geometry;
       if (!g.userData.villaRigidBatch || (g.index?.count ?? g.getAttribute('position').count) < 900) return;
       const material = !Array.isArray(object.material) ? object.material : null, p=g.getAttribute('position');
@@ -52,6 +55,24 @@ export class VillaStaticView {
   sealEstateFinishes() {
     for (const item of this.candidates) if (item.material && item.mesh.material === item.material) item.hook = item.material.onBeforeCompile;
   }
+  /** Let the software driver link the first visible set together, before
+   * material-by-material uniform lookups start synchronising the GPU. A
+   * read-only traversal borrows the actual meshes without reparenting them.
+   * Lights belong solely to targetScene. No off-screen world compilation. */
+  private warmEye(renderer: THREE.WebGLRenderer, root: THREE.Scene, camera: THREE.PerspectiveCamera) {
+    if (!this.cold || !this.walls || !renderer.compile || renderer.getRenderTarget?.() !== null || root.overrideMaterial) return;
+    if (root.matrixWorldAutoUpdate) root.updateMatrixWorld();
+    const eye = this.frustum.setFromProjectionMatrix(this.cameraMatrix, camera.coordinateSystem);
+    const visible = new THREE.Group();
+    visible.traverse = visit => root.traverseVisible(object => {
+      if (!(object instanceof THREE.Mesh) || !object.layers.test(camera.layers)) return;
+      if (!Array.isArray(object.material) && !object.material.visible) return;
+      if (!object.frustumCulled || eye.intersectsObject(object)) visit(object);
+    });
+    renderer.compile(visible, camera, root);
+    this.cold = false;
+  }
+
   /** Always restore flags, including on a failed security read/render. For updated sun maps
    * off-camera casters inside the known sun shadow frustum stay submitted; if no sun light
    * was bound (isolated unit fixtures), fall back conservatively to full submission. */
@@ -79,6 +100,10 @@ export class VillaStaticView {
       for (const item of this.candidates) {
         const {mesh,source,ranges}=item;
         if (!mesh.visible || mesh.geometry !== source) continue;
+        // A changed material or new vertex hook no longer carries the
+        // registered bounds guarantee. Let Three submit the original mesh.
+        if (item.material && (mesh.material !== item.material || item.material.onBeforeCompile !== item.hook ||
+          ('displacementMap' in item.material && item.material.displacementMap))) continue;
         mesh.updateWorldMatrix(true,false);
         this.localClip.multiplyMatrices(this.cameraMatrix,mesh.matrixWorld);
         this.frustum.setFromProjectionMatrix(this.localClip,camera.coordinateSystem);
@@ -100,6 +125,7 @@ export class VillaStaticView {
         if (!geometry) { this.hidden.push(mesh); mesh.visible=false; }
         else if(geometry!==source) {this.replaced.push(item);mesh.geometry=geometry;}
       }
+      if (slot === 0 && !shadows.enabled) this.warmEye(renderer, root, camera);
       renderer.render(root,camera);
     } finally {
       for (const item of this.replaced) item.mesh.geometry=item.source;
