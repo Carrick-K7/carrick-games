@@ -15,6 +15,7 @@ import { VILLA_STREAM, villaStreamContains } from './villaStream.js';
 export type VillaPracticalSink = (room: string, position: VillaPosition, kind: 'standing' | 'reading' | 'bedside' | 'pendant') => void;
 export interface VillaHomeModel {
   readonly pathLampLevel: THREE.IUniform<number>;
+  readonly portico: ReturnType<typeof fitVillaHouseOptics>['portico'];
   readonly houseBounce: VillaHouseBounce;
   readonly pathColliders: VillaCollider[];
   readonly addPractical: VillaPracticalSink;
@@ -224,5 +225,5 @@ export function createVillaHomeModel(parent: THREE.Object3D): VillaHomeModel {
     rainGeometry.getAttribute('position').needsUpdate = true;
   };
   root.userData = { roomCount: VILLA_HOME_LIGHTS.length, physicalLightBudget: pool.length, weather: true };
-  return { glow, update, setView, pathLampLevel, houseBounce: optics.houseBounce, addPractical, pathColliders: createVillaPathColliders() };
+  return { glow, update, setView, pathLampLevel, portico:optics.portico, houseBounce: optics.houseBounce, addPractical, pathColliders: createVillaPathColliders() };
 }

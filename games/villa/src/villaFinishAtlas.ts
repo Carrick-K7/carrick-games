@@ -48,7 +48,7 @@ export function villaFinishAtlas(ready: () => void, resolve?: (path: string) => 
  * stock and turned ends keep their own finish. The mip chain averages slopes
  * and roughness at exactly the same phase as the colour. */
 export function bindVillaRelief(material: THREE.MeshStandardMaterial) {
-  const key = material.normalMap?.userData.villaRelief as RoomSwatch | undefined;
+  const key = material.normalMap?.userData.villaRelief as RoomSwatch | 'quarry' | undefined;
   if (!key) return;
   const stock = material.userData.villaMillStock;
   const ceiling = material.name === 'inside/chalk-soffit';
@@ -59,14 +59,14 @@ export function bindVillaRelief(material: THREE.MeshStandardMaterial) {
   // casework sit between an open-pored plank and waxed walnut.
   const bias = ceiling ? .086 : stone ? (material.name === 'inside/honed-mineral-floor' ? .11 : -.048)
     : timber ? stock === 'walnut' ? -.052 : material.name === 'inside/quartered-oak' ? .022 : .055 : 0;
-  const floor = material.name === 'inside/quartered-oak' || material.name === 'inside/honed-mineral-floor';
+  const centroid = key==='quarry' || material.name === 'inside/quartered-oak' || material.name === 'inside/honed-mineral-floor';
   const before = material.onBeforeCompile.bind(material), program = material.customProgramCacheKey();
   material.onBeforeCompile = (s, renderer) => {
     before(s, renderer);
     // A bevel can cover a single MSAA sub-sample at an oblique angle. A
     // centre outside that tiny triangle extrapolates the joint colour and
     // normal. Ask WebGL 2 for a covered interpolation point on both stages.
-    if (floor) {
+    if (centroid) {
       s.vertexShader = '#undef varying\n#define varying centroid out\n' + s.vertexShader;
       s.fragmentShader = '#undef varying\n#define varying centroid in\n' + s.fragmentShader;
     }
@@ -84,5 +84,5 @@ export function bindVillaRelief(material: THREE.MeshStandardMaterial) {
           #include <normal_fragment_maps>
         #endif`);
   };
-  material.customProgramCacheKey = () => program + '|residence-xy-roughness' + (floor ? '|centroid' : '');
+  material.customProgramCacheKey = () => program + '|residence-xy-roughness' + (centroid ? '|centroid' : '');
 }
