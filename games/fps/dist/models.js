@@ -1,12 +1,12 @@
-import {rigs} from './rigs.js?v=2.22.9'
-import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.22.9'
-import {fitModel,setLegs} from './mounts.js?v=2.22.9'
-import {support} from './attachments.js?v=2.22.9'
-import {inspectDuration} from './inspection.js?v=2.22.9'
-import {skin,poseSkin} from './blade-art.js?v=2.22.9'
-import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.22.9'
+import {rigs} from './rigs.js?v=2.22.10'
+import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.22.10'
+import {fitModel,setLegs} from './mounts.js?v=2.22.10'
+import {support} from './attachments.js?v=2.22.10'
+import {inspectDuration} from './inspection.js?v=2.22.10'
+import {skin,poseSkin} from './blade-art.js?v=2.22.10'
+import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.22.10'
 import * as T from './vendor/three.core.js';
-import {collect} from './collection.js?v=2.22.9';
+import {collect} from './collection.js?v=2.22.10';
 // Material Maker, packed by tools/finish/bake.mjs. A 32×32 roughness
 // channel lives beside this code so a cold load needs no extra requests.
 const oxideTile='ETJEZVZml7ureGZFM0REEjMzQ0RUVXWIiHdmVUVlVkRFVYaIiHiHd3eYiFdVVVVVeEVEVXaYuqqamXlWdYiZmXdmZVZ2mKqaqruaiJiZiHiJd1ZEVIeYmamqmpmpqqqqq3g2MkN1mJmZqaqqqruqyplnRkNUdoh4d3d3d4eId5eqilc0M1R3iKmqmniHiIipmJmJZ1VEVVV1mJqJiHh2iImIZ2ZWRFRVdpi6q7q7q5qIiIiZeDUyNENlh4iIiIiIeFZld2dFZIeIiKm7u8yribuaeGdGEzJkZneIiIiZmamZiWdmVjQyQ0Rld5iqqpqZiJmId2c1Q2V2mMrdzKuaiHeIiIiYaHaHiImZqpqZmXhmh5i6qpmZiZiZmaqrqnlmM1Rmh4mIiGd2Z3eHeHdXNEVldpeJiJmJmHh3d3d3d1Y0U3apqqqqmpmJiIiommhFiXd3d3eHmaqqmnhnh5iamIlnZnd3h5iaqYlnRVWXmpmaeGdVdajL3e68eUZUh6mqd3dmVnWoqru7mnhWZYeIeHZWRUREhqm6qolXRFRmdmZ3VkU0M2SYqqqJZ0VUZnZ3eHeHeHeXqru7mnhWVWaGiJipmolndoiZmXhWVERUdYhEZWZ2Z2aHmIlnRUM0M1RFVXaIqZp4h5iJd0ZDVGV2V0N1d5iJZ5a7q4lnRTNUVTQ='
@@ -198,7 +198,7 @@ function sleeve(group,wrist,end){
  const mesh=group.children.find(o=>o.material.name==='cloth')
  if(!mesh)return ()=>{}
  const g=mesh.geometry=mesh.geometry.clone()
- const at=g.attributes.position,b=at.array.slice(),n=g.attributes.normal.array
+ const at=g.attributes.position,b=at.array.slice()
  at.setUsage(T.DynamicDrawUsage)
  const A=new T.Vector3(...wrist).multiplyScalar(.001),D=new T.Vector3(...end).multiplyScalar(.001).sub(A).normalize()
  const bend=new Float32Array(b.length/3),flex=new Float32Array(b.length),roll=new Float32Array(b.length),p=new T.Vector3()
@@ -207,7 +207,11 @@ function sleeve(group,wrist,end){
   bend[i/3]=ramp(t,.069,.37)
   const amp=ramp(t,.052,.109)*(1-.64*ramp(t,.28,.44))
   const r1=Math.sin(106*t+20*v.x)*.009*amp,r2=Math.cos(106*t+20*v.x)*.007*amp
-  for(let j=i;j<i+3;j++){flex[j]=r1*n[j];roll[j]=r2*n[j]}
+  // All layers of the sleeve ride the same fold. Opposite sides of a
+  // stitch and duplicated UV boundaries have different shading normals.
+  v.addScaledVector(D,-t).normalize()
+  flex[i]=r1*v.x;flex[i+1]=r1*v.y;flex[i+2]=r1*v.z
+  roll[i]=r2*v.x;roll[i+1]=r2*v.y;roll[i+2]=r2*v.z
  }
  // Keep the cloth rooted below the camera whilst the glove moves independently.
  const shift=new T.Vector3(),finish=new T.Vector3(...end).multiplyScalar(.001)

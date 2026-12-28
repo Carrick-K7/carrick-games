@@ -2,7 +2,6 @@
 import * as T from '../dist/vendor/three.module.js'
 import {spawnSync} from 'node:child_process'
 import {header,packMeshes} from './packing.mjs'
-import {relaxPanel} from './panel-uv.mjs'
 import {boxUV} from '../dist/collection.js'
 export const {PI,cos,sin,abs,sqrt,min,max,pow,atan2,hypot}=Math, TAU=2*PI
 export const clip=(x,a=0,b=1)=>min(b,max(a,x)),mix=(a,b,t)=>a+t*(b-a),sp=(v,k)=>Math.sign(v)*abs(v)**k;
@@ -32,23 +31,6 @@ export function reliefChart(unitsPerMetre,tilesPerMetre,quantum=1){
   }
  }}
 }
-// The four sides of a thin seam share a mirrored thread. Run the grain
-// along its length and turn it back on the hidden half of the cord.
-// Only the two end caps require separate vertices.
-export function threadChart(points,radius,unitsPerMetre,tilesPerMetre){
- const scale=tilesPerMetre/unitsPerMetre,step=radius*Math.SQRT2*scale
- const length=[0]
- for(let i=1;i<points.length;i++)length.push(length.at(-1)+hypot(...sub(points[i],points[i-1]))*scale)
- const plane=reliefChart(unitsPerMetre,tilesPerMetre)
- return {chart(vertices,triangles){
-  if(vertices.length!==points.length*4)throw Error('Expected four sides per thread')
-  const caps=plane.chart(vertices,triangles)
-  const end=8*(points.length-1)
-  const seed=vertices.map((_,j)=>[step*(2-abs(2-j%4)),length[Math.floor(j/4)]])
-  const thread=relaxPanel(vertices,triangles.slice(0,end),seed)
-  return (face,j)=>face<end?thread[j]:caps(face,j)
- }}
-}
 const faces=(n,k,close)=>{let f=[];for(let i=0;i<k-1;i++)for(let j=0;j<n;j++){let a=i*n+j,b=i*n+(j+1)%n;f.push([a,a+n,b],[b,a+n,b+n])}
  if(close){const h=n*(k-1);for(let i=1;i<n-1;i++)f.push([0,i,i+1],[h,h+i+1,h+i])}
  return f}
@@ -66,7 +48,7 @@ export class Sculpt{
  }
  restore(){this.matrix=null;return this}
  setStyle(o){this.mat=o.mat;this.shade=o.shade;this.project=o.project;this.tile=o.tile;return this}
- poly(points,triangles,normals=null,brightness=null){
+ poly(points,triangles,normals=null,brightness=null,wrap=0){
   const key=this.j+'|'+this.mat;
   if(!this.parts.has(key))this.parts.set(key,{j:this.j,m:this.mat,v:[],idx:[],pieces:[]})
   const dst=this.parts.get(key),start=dst.v.length/11,t0=dst.idx.length;
@@ -81,6 +63,15 @@ export class Sculpt{
    if(!normals)for(const i of [a,b,c])smooth[i]=add(smooth[i],n)
    return n
   });
+  // A cylindrical chart may have two texture coordinates at the same
+  // point. Combine both fans before normalizing the boundary normals.
+  if(wrap){
+   if(normals||points.length%(wrap+1))throw Error('Invalid smooth seam')
+   for(let i=0;i<points.length;i+=wrap+1){
+    if(hypot(...sub(points[i],points[i+wrap]))>1e-5)throw Error('Open seam')
+    smooth[i]=smooth[i+wrap]=add(smooth[i],smooth[i+wrap])
+   }
+  }
   const chart=this.project?.chart?.(points,triangles)
   let cache=new Map()
   for(let i=0;i<triangles.length;i++){

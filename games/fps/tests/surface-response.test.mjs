@@ -40,7 +40,22 @@ for(const image of [tint,metal.response]){
  assert(image.seamV<image.dv*1.2&&image.seamU<image.du*1.2)
  assert(image.clipped<64)
 }
-for(const name of ['wash','etch']){
+const cloth=report.tints.ripstop
+assert.equal(cloth.width,2048)
+assert.equal(cloth.height,2048)
+assert(cloth.mean>75&&cloth.mean<85&&cloth.sd>13&&cloth.sd<18)
+assert(cloth.bands<3&&cloth.clipped===0)
+assert.equal(report.profiles.cloth.source,report.profiles.uniform.source)
+const fibre=['cloth','weave','rubber'].map(k=>report.sources[report.profiles[k].source])
+assert.equal(new Set(fibre).size,3)
+assert.deepEqual(fibre.map(v=>v.size),[512,256,256])
+for(const {height:h} of fibre){
+ assert(h.minZ>.9&&h.rmsX>.045&&h.rmsX<.11&&h.rmsY>.045&&h.rmsY<.11)
+}
+for(const r of [cloth,...fibre.map(f=>f.response)]){
+ assert(r.seamU<1.2*r.du&&r.seamV<1.2*r.dv)
+}
+for(const name of ['wash','etch','lichen','grip','selvedge']){
  const graph=JSON.parse(readFileSync(new URL('../tools/finish/'+name+'.ptex',import.meta.url)))
  assert.equal(graph.nodes.find(n=>n.type==='material').parameters.size,10)
  assert(graph.connections.some(c=>c.to==='Material'&&c.to_port===2))
