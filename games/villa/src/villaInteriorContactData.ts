@@ -1,6 +1,6 @@
 // Fixed floor furniture only. Regenerate with tests/villaInteriorContactBake.ts --write-room-contact.
-// Triangle counts and position fingerprints: [[259570,"599932ae8fdd7818a8a7de36859bac831756815aa23941344560495439a916eb"],[268107,"716f165cf14862fbb5d526e0527fc1dd383e4344c2210e1d4cb39665489f34e9"]]. Raw field: 2810430ebe73e937865482a1cb059555deca0a886bdeeba3ca18b7b4cd3bc3cb.
+// Triangle counts and position fingerprints: [[259570,"599932ae8fdd7818a8a7de36859bac831756815aa23941344560495439a916eb"],[341869,"5dcd5560b73ba2aff5d0ba5964e602f940510a305c62fba9661446c787a5d22a"]]. Raw field: 1252f4a3276f829ac75401a7fc43b395a7577548de0cdf62e7a99db9bfe1ad9c.
 export const VILLA_CONTACT_PATH = 'assets/lighting/interior-contact.bin';
-export const VILLA_CONTACT_BYTES_LENGTH = 203566;
-export const VILLA_CONTACT_ENCODED_SHA256 = 'f0631fc680aae86dafe8f3c527691c722a7e8675268497a2b951e043eaa42ee3';
-export const VILLA_CONTACT_RAW_SHA256 = '2810430ebe73e937865482a1cb059555deca0a886bdeeba3ca18b7b4cd3bc3cb';
+export const VILLA_CONTACT_BYTES_LENGTH = 203584;
+export const VILLA_CONTACT_ENCODED_SHA256 = '17a864e271956026de720bd6b716dd0e08c0946538402ef1c5e9003aa7d08b30';
+export const VILLA_CONTACT_RAW_SHA256 = '1252f4a3276f829ac75401a7fc43b395a7577548de0cdf62e7a99db9bfe1ad9c';

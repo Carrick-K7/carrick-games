@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { atelierRoot as root, readAtelierBuild, sha } from './read-atelier-build.mjs';
-import { cameras, light, salon, travels, travelling, originalViews, downpour, portico, terrace, glazing, ascent, ceiling, lining, softfloor } from './atelier-cameras.mjs';
+import { cameras, light, salon, travels, travelling, originalViews, downpour, portico, terrace, glazing, ascent, ceiling, lining, softfloor, drape } from './atelier-cameras.mjs';
 
 // Multiple studies may share the browser executable. Each gets an
 // independent context, instance, clock, material inventory and output folder.
@@ -27,7 +27,7 @@ async function inspect(args) {
   const [w,h]=pixels.split('x').map(Number), frames=Number(n);
   assert(w>=320 && h>=320 && w<=7680 && h<=4320 && Number.isInteger(frames) && (frames===0||frames>=2));
   const out=join(root,'.ci','atelier',label);
-  const selection=({salon,travels,portico,terrace,glazing,ascent,ceiling,lining,softfloor,downpour,all:originalViews})[ids]??ids.split(',');
+  const selection=({salon,travels,portico,terrace,glazing,ascent,ceiling,lining,softfloor,drape,downpour,all:originalViews})[ids]??ids.split(',');
   for (const id of selection) assert(Object.hasOwn(cameras,id),id);
   const periods=lights.split(',');
   for(const period of periods)assert(Object.hasOwn(light,period),period);
@@ -75,6 +75,10 @@ async function inspect(args) {
     if(scene.floorFinish){
       decoded.floorFinish=await Promise.all(scene.floorFinish.map(p=>p.ready));
       if(decoded.floorFinish.length!==2||decoded.floorFinish.some(d=>Object.values(d).some(s=>s!=='decoded')))throw Error('Missing floor finish');
+    }
+    if(scene.flax){
+      decoded.flax=await scene.flax.ready;
+      if(Object.values(decoded.flax).some(s=>s!=='decoded'))throw Error('Missing linen finish');
     }
     if(scene.celadon){
       decoded.celadon=await scene.celadon.ready;
@@ -179,7 +183,9 @@ async function inspect(args) {
   const save=()=>writeFile(join(out,'survey.json'),JSON.stringify(report,null,1));
   for (const period of periods)for(const id of selection){
     const key=id+'-'+period;
-    const shots=frames?Array.from({length:frames},(_,i)=>travelling(id,i/(frames-1))):[cameras[id]];
+    if(light[period].travel)assert.equal(frames,160,'Curtain travel takes 159 steps at 60 Hz');
+    const shots=frames?Array.from({length:frames},(_,i)=>
+      light[period].travel ? cameras[id] : travelling(id,i/(frames-1))) : [cameras[id]];
     const data=await page.evaluate(async ({shots,settings,w,h,moving})=>{
       const g=window.owner, s=g.state, home=s.home, a=g.scene, r=a.renderer, gl=r.getContext();
       const ctx=document.querySelector('canvas').getContext('2d');
@@ -204,13 +210,25 @@ async function inspect(args) {
         if(Math.hypot(a.camera.position.x-x,a.camera.position.y-y,a.camera.position.z-z)>.0011 || a.camera.fov!==fov)
           throw Error('Wrong eye');
       }
+      // Exactly one 2.65 s traverse. The prescribed phase and eased
+      // fraction follow advanceVillaCurtains at 60 Hz. Hold the eye still.
+      function move(i){
+        if(!settings.travel)return;
+        const phase=settings.travel==='out'?1-i/159:i/159;
+        for(const id of ['living','master','guest']){
+          s.curtains.closed[id]=settings.travel==='in';
+          s.curtains.phase[id]=phase;
+          s.curtains.shade[id]=phase*phase*(3-2*phase);
+        }
+      }
+      move(0);
       // Fixed warm-up includes the shadow invalidation caused by the camera cut.
       draw(shots[0],12);draw(shots[0],12);
       const marks=[], samples=[];
       for (let i=0;i<shots.length;i++) {
         if(moving)await new Promise(resolve=>requestAnimationFrame(resolve));
         marks.push(performance.now());
-        draw(shots[i],12+i/60);
+        move(i);draw(shots[i],12+i/60);
         if(i===shots.length-1){
           const rgb=ctx.getImageData(0,0,w,h).data;
           let dark=0,white=0,Y=0,Y2=0;
