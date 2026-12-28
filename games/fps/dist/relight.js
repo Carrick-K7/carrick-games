@@ -1,10 +1,10 @@
 // Camera-local light transport for the apron. Red records soft projected
 // silhouettes, green is diffuse firelight, blue is its rippled reflection.
 import * as T from './vendor/three.module.js'
-import {halls,roomAt} from './layout.js?v=2.22.12'
-import {overhang} from './elevation.js?v=2.22.12'
-import {trace} from './world.js?v=2.22.12'
-import {bind} from './motion.js?v=2.22.12'
+import {halls,roomAt} from './layout.js?v=2.22.13'
+import {overhang} from './elevation.js?v=2.22.13'
+import {trace} from './world.js?v=2.22.13'
+import {bind} from './motion.js?v=2.22.13'
 const {hypot,abs,min,max,sin,cos}=Math
 const N=512,S=16,HALF=N/2
 const p=new T.Vector3(),q=new T.Vector3()
@@ -152,7 +152,59 @@ export function orientLights(view,inverse){
  if(view.soft){
   view.gl.viewSun=key.normalize()
   view.gl.viewWorld=cam.matrixWorld.elements
+ }else{
+  // Rotate the shadow camera's up axis with the hemisphere. This avoids
+  // flipping the shadow grid when the sun passes near the lens up axis.
+  const lamp=view.viewKey
+  lamp.shadow.camera.up.copy(view.ambient.position)
+  lamp.shadow.intensity=.9-.65*(view.sunBlock||0)
+  key.add(lamp.target.position)
  }
+}
+// Keep static silhouettes on the same shadow texels when the 24 m
+// neighbourhood changes. Snap the anchor in light space, not at eye level.
+const sunward=new T.Vector3(-43,58,-82)
+const across=new T.Vector3(0,1,0).cross(sunward).normalize()
+const above=sunward.clone().cross(across).normalize()
+export function anchorSun(sun,x,z){
+ const sx=Math.round(x/24)*24,sz=Math.round(z/24)*24
+ const target=sun.target.position,{camera,mapSize}=sun.shadow
+ if(sun.userData.snapX===sx&&sun.userData.snapZ===sz&&sun.userData.grid===mapSize.x)return false
+ sun.userData.snapX=sx;sun.userData.snapZ=sz;sun.userData.grid=mapSize.x
+ target.set(sx,0,sz)
+ const dx=(camera.right-camera.left)/mapSize.x,dy=(camera.top-camera.bottom)/mapSize.y
+ const a=target.dot(across),b=target.dot(above)
+ target.addScaledVector(across,Math.round(a/dx)*dx-a).addScaledVector(above,Math.round(b/dy)*dy-b)
+ sun.position.copy(target).add(sunward)
+ return true
+}
+// WebGL render targets keep their initial allocation until explicitly
+// resized. Lowering the preset must also release the old depth buffer.
+export function sizeDepth(key,quality,limit){
+ const sh=key.shadow
+ if(quality===0){
+  sh.map?.dispose()
+  sh.map=null
+  return
+ }
+ const size=min(limit,quality===2?3072:1536)
+ if(sh.mapSize.x===size)return
+ sh.mapSize.set(size,size)
+ sh.map?.setSize(size,size)
+}
+// The player's hands are drawn through a second, stationary lens. Give
+// their moving geometry a depth map in that space, independent of the
+// much larger port projection and its slower refresh cadence.
+export function contactLight(vm,key){
+ const sh=key.shadow
+ const z=key.position.length()
+ key.target.position.set(0,-.15,-.58)
+ vm.add(key.target)
+ key.castShadow=true
+ Object.assign(sh.camera,{left:-1.02,right:1.02,top:1.02,bottom:-1.02,near:z-1.65,far:z+1.65})
+ sh.camera.updateProjectionMatrix()
+ sh.mapSize.set(1536,1536)
+ sh.bias=-.00015;sh.normalBias=.0008
 }
 export function createLights(view){
  const inverse=new T.Quaternion()

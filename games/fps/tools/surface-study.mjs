@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url'
 import {join,extname} from 'node:path'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
-import {fittingViews,lightViews,studyViews} from './study-views.mjs'
+import {fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
 
 const [label,...args]=process.argv.slice(2)
 assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]+$/.test(label||''),'Specify a new name for this capture')
@@ -21,7 +21,7 @@ const version=(await readFile(new URL('../VERSION',import.meta.url),'utf8')).tri
 const directory=fileURLToPath(new URL('../../../.ci/fps-study/',import.meta.url))
 const out=join(directory,label)
 const subset=new RegExp(option('views','.*')),keep=new RegExp(option('keep','.*'))
-const views=(args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():studyViews()).filter(({name})=>subset.test(name))
+const views=(args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
 assert(views.length&&new Set(views.map(v=>v.name)).size===views.length)
 await mkdir(directory,{recursive:true})
 await mkdir(out)
@@ -56,9 +56,24 @@ try{
    {antialias:true,alpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'})
   if(!gl&&!soft)throw Error('No WebGL 2 hardware renderer')
   const config={quality:2,brightness:75,shake:0,fov:66,seed:771,kit:14,format:0,team:0}
-  const r=new Round(config),p=r.p,all=r.units.slice()
-  const view=new Display(canvas,gl,art,r,config)
+  const field=new Round(config),all=field.units.slice()
+  let bomb
+  const view=new Display(canvas,gl,art,field,config)
   view.saveData=true
+  // r180 clears renderer.info between shadow and colour rendering.
+  // Count near depth submission independently, only in this capture tool.
+  let depthCalls=0,depthFaces=0
+  if(gl){
+   const submit=view.gl.renderBufferDirect
+   view.gl.renderBufferDirect=function(...args){
+    const target=this.getRenderTarget()
+    if(!target||target!==view.viewKey.shadow.map)return submit.apply(this,args)
+    const stats=this.info.render,calls=stats.calls,faces=stats.triangles
+    const result=submit.apply(this,args)
+    depthCalls+=stats.calls-calls;depthFaces+=stats.triangles-faces
+    return result
+   }
+  }
   if(!compact&&!soft)for(const id of ids)if(propAtlas(id)){
    if(!await propDetail(id))throw Error('Missing atlas for '+id)
    finishProp(view.materials,art,propAtlas(id))
@@ -66,13 +81,15 @@ try{
   // Explicit oversize inspection only. Keep the normal in-game 1440p
   // limit for every performance run and all unflagged captures.
   if(large){view.resize();view.gl.setSize(innerWidth,innerHeight,false)}
-  const vehicle={...r.vehicle}
+  const vehicle={...field.vehicle}
   window.capture=({name,gun,pose,action,t,optic,fitting,socket,settle=5})=>{
+   const station=action==='case'||action==='disarm',tube=action==='rocket'
+   const r=station?(bomb??=new Round({...config,format:2})):field,p=r.p
    seed()
    view.reset()
    const [x,z,tx,tz,pitch,y=0]=pose
    Object.assign(p,{x,z,y,pitch,yaw:Math.atan2(tx-x,z-tz),climb:null,ride:false,hp:100,moving:0})
-   Object.assign(r,{time:7,units:[p],throwTime:0,reload:0,ads:0,sprint:0,swap:0,channel:0,slot:groupIndex(gun)})
+   Object.assign(r,{time:7,launcher:tube,units:[p],throwTime:0,reload:0,ads:0,sprint:0,swap:0,channel:0,slot:groupIndex(gun)})
    Object.assign(r.vehicle,vehicle)
    r.items[r.slot]=gun
    const mask=fitting?pickAttachment(gun,0,socket,fitting):optic?pickAttachment(gun,0,1,optic):0
@@ -85,6 +102,11 @@ try{
    if(action==='load'){r.supply[r.slot]=0;r.refill();r.reload*=1-t}
    if(action==='aim')r.ads=t
    if(action==='throw')r.throwTime=cast.duration-t
+   if(tube)Object.assign(r,{rounds:1,rpgReady:0,ads:t})
+   if(station){
+    const sent=action==='disarm'
+    Object.assign(r,{operator:p,sent,carrier:p,channel:t*(sent?7:4),pauseLeft:0,contest:false})
+   }
    if(action==='atlas')Object.assign(r.vehicle,{x:tx,z:tz,y:0,yaw:0})
    if(action==='line')for(const team of [0,1])r.units.push({...all[team?16:1],
     x:tx+(team?1:-1)*.92,z:tz,y:0,team,hp:100,yaw:2.8,pitch:0,voice:team?9:16,walk:0,flash:0,moving:0})
@@ -92,18 +114,26 @@ try{
     const {ladder}=roofs[+(action==='east')]
     Object.assign(p,{x:ladder.x,z:ladder.z+ladder.s*.84,y:t,yaw:ladder.s>0?0:Math.PI,pitch:.16,climb:{ladder,blend:1}})
    }
-   for(let i=0;i<settle;i++)view.draw(r,1/60)
+   for(let i=0;i<settle;i++){
+    depthCalls=depthFaces=0
+    view.draw(r,1/60)
+   }
    if(gl?.isContextLost())throw Error('Context loss '+name)
    if(action==='turn'&&!r.inspection.active||action==='load'&&!r.reload)throw Error('Pose failed '+name)
    const level=view.held?.userData.level
-   if(!p.climb&&level!==(compact?1:2))throw Error('Wrong weapon detail '+name+' '+level)
+   if(station||tube){
+    const prop=view.vm.getObjectByName(station?'Demolition case':'Launcher')
+    if(!prop?.visible||view.held)throw Error('Wrong hand prop '+name)
+   }else if(gun===10||gun===11){
+    if(view.held?.userData.id!==gun)throw Error('Wrong knife '+name)
+   }else if(!p.climb&&level!==(compact?1:2))throw Error('Wrong weapon detail '+name+' '+level)
    if(composite){
     const {width:w,height:h}=canvas
     composite.width=w;composite.height=h
     const c=composite.getContext('2d')
     c.drawImage(canvas,0,0)
-    if(!p.climb&&!p.ride&&r.scopeMix<.992)view.drawGlass(c,w,h)
-    if(!p.climb)drawSight(c,w/2,h/2,w,h,r)
+    if(!station&&!tube&&!p.climb&&!p.ride&&r.scopeMix<.992)view.drawGlass(c,w,h)
+    if(!station&&!p.climb)drawSight(c,w/2,h/2,w,h,r)
     if(action==='aim'&&optic==='vmx'){
      const [red,green,blue]=c.getImageData(w>>1,h>>1,1,1).data
      if(red<green+30||red<blue+55)throw Error('Unlit VMX centre '+name)
@@ -111,7 +141,7 @@ try{
    }
    return {image:(composite||canvas).toDataURL('image/png').split(',')[1],size:[canvas.width,canvas.height],level,
     hands:art.meshes.hands0_2===art.meshes.hands0_1?1:2,mask,camera:view.cam.position.toArray(),
-    triangles:view.triangles,draws:view.drawCount,
+    triangles:view.triangles,draws:view.drawCount,depthCalls,depthFaces,
     roofAmount:view.roof,sunBlock:view.sunBlock,lightPosition:view.viewKey.position.toArray(),
     probeRotation:view.vm.environmentRotation.toArray()}
   }
