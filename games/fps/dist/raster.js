@@ -1,9 +1,9 @@
 const dither=[.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5]
-import {onFullSize} from './preparation.js?v=2.22.13'
-import {coast} from './harbour.js?v=2.22.13'
+import {onFullSize} from './preparation.js?v=2.22.14'
+import {coast} from './harbour.js?v=2.22.14'
 const gx=coast.groundX,gz=coast.groundZ,ux=512/gx,uz=1024/gz
 // Portable perspective rasterizer. Consumes the same indexed meshes as the accelerated path.
-import {lightFrame,skyBelt} from './daylight.js?v=2.22.13'
+import {lightFrame,skyBelt} from './daylight.js?v=2.22.14'
 import * as T from './vendor/three.core.js';
 const textures=new WeakMap();
 const skyEdge=[51,83,114]
@@ -182,13 +182,13 @@ export class Raster{
      const puddle=(noise[((px*9.5+133)&511)+(((pz*9.5+261)&511)<<9)]&255)
      const wet=indoors?.066:Math.min(.64,Math.max(0,n*.55+puddle*.45-74)*.012)*(1+cs[x])*.51;
      const reflect=sun[((595-80*vy|0)<<12)+u[x]];
-     let exposure=1,heat=0;
+     let exposure=1-(1-((surface>>>16)&255)/255)*(indoors?.12:.28),heat=0;
      const xx=(px-ox)*16|0,zz=(pz-oz)*16|0;
      if(data&&((xx|zz)>>>0)<512){
       const o=((zz<<9)+xx)*4;
       if(data[o]||data[o+1]){
        const feather=Math.min(1,(256-Math.max(Math.abs(xx-256),Math.abs(zz-256)))*.052);
-       exposure-=data[o]*.00316*feather;
+       exposure=Math.min(exposure,1-data[o]*.00316*feather);
        heat=(data[o+1]*.387+data[o+2]*(.14+1.75*wet)*(texel&255)/89)*feather*(.23+.77*light)
       }
      }

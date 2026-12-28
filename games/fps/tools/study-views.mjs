@@ -47,6 +47,56 @@ export function studyViews(){
  return views
 }
 
+// The load moves vertically, independently of the apron atlas. The
+// landing frames use the same elapsed times as Round.crane.
+export function contactViews(){
+ const views=[]
+ for(const t of [0,.30,.55,.69,.78,.81,.9]){
+  views.push({name:'drop-'+t,pose:[10.35,-4,5.35,-6.65,-.24],gun:14,action:'cargo',t,optic:''})
+ }
+ for(const [name,x,z,tx,tz,pitch] of [
+  ['shell',70,-99,61,-111,-.24],['silo',91,-94,81,-107,-.24],
+  ['courier',28,111,29.4,107,-.3],['axle',26,107.5,30,107.33,-.31],
+  ['treads',-30.4,9,-32.3,14,-.31],['side-rail',7,136,6,133,-.21]
+ ])views.push({name,pose:[x,z,tx,tz,pitch],gun:14,action:'',t:0,optic:''})
+ return views
+}
+
+// Track the feet of structures and their projected shapes separately.
+// A witness can also stand on the bridge while checking the road beyond.
+export function groundViews(){
+ const views=[]
+ const add=(name,x,z,tx,tz,pitch,y=0,action='')=>
+  views.push({name,pose:[x,z,tx,tz,pitch,y],action,t:0,gun:14,optic:'',settle:5})
+ add('drums',-8.5,57,-8,52,-.32)
+ add('barrel',13.8,71,12,67,-.36)
+ add('timber',2.45,47.75,6,50,-.33)
+ add('cast-wall',3.3,63,7,60,-.28)
+ add('stack-west',-28,95,-35,88,-.18)
+ add('stack-east',39,98,35,91,-.16)
+ add('tank-far',-58,-71,-61,-84,-.31)
+ add('tank-edge',-26,-77,-34,-85,-.22)
+ add('tank-base',-57,-94,-62,-96,-.25)
+ add('east-oil',68,-97,59,-111,-.16)
+ add('platform',17.8,138,18,132.5,-.17)
+ add('clearance',22,132.5,22,141.5,-.26)
+ add('overpass',27,134.67,32,145,-.48,5.6)
+ add('station',0,154,0,133,-.165)
+ add('rail-pier',14,147,11,142,-.23)
+ add('cargo',-18,167,-22,159,-.28)
+ add('crane',-3,62,-4.5,56.8,-.27)
+ add('under-hook',10,-2,5,-5,-.34)
+ add('garage',-42,31,-43,26,-.29)
+ add('steps',-30.34,14,-31.4,12,-.41)
+ add('recovery',-6,196,0,196,-.24,0,'atlas')
+ add('parked',-3,34,-2,29,-.24)
+ for(const {x,z,d,id} of halls){
+  add('entrance-'+id,x,z+d/2+2,x,z,-.39)
+  add('apron-'+id,x,z-d/2+3,x,z-d,-.32)
+ }
+ return views
+}
+
 // The extra props are normally hidden during a rifle study. Keep a
 // separate pass so installing a case never contaminates the regular rig.
 export function handViews(){
