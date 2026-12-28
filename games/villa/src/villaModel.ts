@@ -12,9 +12,20 @@ export class VillaModelBuilder {
   readonly root = new THREE.Group();
   readonly colliders: VillaCollider[] = [];
   private frame = new THREE.Matrix4();
+  private separate?: Map<THREE.Material,VillaCloseStock>;
+  // A compact flight and the long exterior balustrades share the builder
+  // and the survey. Their visible refinements have different view bounds.
+  localStock(detail:VillaCloseStock,materials:readonly THREE.Material[]){
+    this.separate??=new Map();
+    for(const material of materials){
+      if(this.batches.has(material)||this.separate.has(material))throw Error('Already milled');
+      this.separate.set(material,detail);
+    }
+  }
+
   private readonly batches = new Map<THREE.Material, THREE.BufferGeometry[]>();
 
-  constructor(parent: THREE.Object3D, name: string, private readonly batchDetail?:VillaCloseStock) { this.root.name = name; parent.add(this.root); }
+  constructor(parent: THREE.Object3D, name: string, protected readonly batchDetail?:VillaCloseStock) { this.root.name = name; parent.add(this.root); }
 
   at(x: number, y: number, z: number, yaw: number, build: () => void) {
     const previous = this.frame;
@@ -29,7 +40,7 @@ export class VillaModelBuilder {
     if (!g.getAttribute('uv')) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count * 2), 2));
     const matrix = new THREE.Matrix4().compose(new THREE.Vector3(...position), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation)), new THREE.Vector3(1, 1, 1));
     g.applyMatrix4(this.frame.clone().multiply(matrix));
-    if(this.batchDetail?.collect(material,g))return;
+    if((this.separate?.get(material)??this.batchDetail)?.collect(material,g))return;
     const list = this.batches.get(material) ?? []; list.push(g); this.batches.set(material, list);
   }
 
@@ -64,7 +75,7 @@ export class VillaModelBuilder {
       if (geometry) {
         geometry.userData.villaRigidBatch = true;
         const mesh = new THREE.Mesh(geometry, material);
-        this.batchDetail?.bind(mesh,material,parts);
+        (this.separate?.get(material)??this.batchDetail)?.bind(mesh,material,parts);
         mesh.name = `${this.root.name}/surface`;
         mesh.castShadow = !material.transparent && !(material instanceof THREE.MeshBasicMaterial);
         mesh.receiveShadow = true; this.root.add(mesh);
@@ -72,6 +83,7 @@ export class VillaModelBuilder {
       parts.forEach(g => g.dispose());
     }
     this.batchDetail?.finish();
+    if(this.separate)for(const detail of new Set(this.separate.values()))detail.finish();
     this.batches.clear();
     return this.root;
   }

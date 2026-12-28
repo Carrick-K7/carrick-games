@@ -58,7 +58,8 @@ export function bindVillaRelief(material: THREE.MeshStandardMaterial) {
   // A honed floor is less reflective than a polished basin top. The grip and
   // casework sit between an open-pored plank and waxed walnut.
   const bias = ceiling ? .086 : stone ? (material.name === 'inside/honed-mineral-floor' ? .11 : -.048)
-    : timber ? stock === 'walnut' ? -.052 : material.name === 'inside/quartered-oak' ? .022 : .055 : 0;
+    : timber ? stock === 'walnut' ? -.052 : material.name === 'inside/quartered-oak' ? .022 : .055
+    : key === 'bronze' ? -(material.userData.villaPolish ?? 0) : 0;
   const centroid = key==='quarry' || key==='bronze' || material.name === 'inside/quartered-oak' || material.name === 'inside/honed-mineral-floor';
   const before = material.onBeforeCompile.bind(material), program = material.customProgramCacheKey();
   material.onBeforeCompile = (s, renderer) => {

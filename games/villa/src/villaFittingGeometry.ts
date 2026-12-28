@@ -20,6 +20,7 @@ export class IndexedFittingBuilder extends VillaModelBuilder {
     if (!g.index) g.setIndex(new THREE.BufferAttribute(Uint32Array.from({ length: count }, (_, i) => i), 1));
     const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot)).setPosition(...pos);
     g.applyMatrix4(m.premultiply(this.transform));
+    if(this.batchDetail?.collect(mat,g))return;
     const parts = this.byMaterial.get(mat); if (parts) parts.push(g); else this.byMaterial.set(mat, [g]);
   }
   override finish() {
@@ -30,8 +31,10 @@ export class IndexedFittingBuilder extends VillaModelBuilder {
       g.computeBoundingBox();
       const mesh = new THREE.Mesh(g, material); mesh.name = `${this.root.name}/surface`;
       mesh.castShadow = !material.transparent && !(material instanceof THREE.MeshBasicMaterial); mesh.receiveShadow = true; this.root.add(mesh);
+      this.batchDetail?.bind(mesh,material,parts);
       parts.forEach(part => part.dispose());
     }
+    this.batchDetail?.finish();
     this.byMaterial.clear(); return this.root;
   }
 }
