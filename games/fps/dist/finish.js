@@ -41,10 +41,18 @@ export function finish(m){
   ['walnut',{walnut:.32}],
   ['grain',{soft:.54,rubber:.32,shellac:.34}]]){
   const [normal,rough]=micro(type)
+  // Keep the painted atlas on UV0. A separate texture transform samples
+  // textile and coat relief on the surface charts without re-uploading pixels.
+  let relief,patina
   for(const [key,gain] of Object.entries(items)){
    const mat=m[key]
    mat.bumpMap=null;mat.normalMap=normal;mat.normalScale.setScalar(gain)
    mat.roughnessMap=rough;mat.roughness=Math.min(1,mat.roughness*1.07)
+   if(key==='rescue'||key==='airframe'||key==='uniform'){
+    relief??=normal.clone();patina??=rough.clone()
+    relief.channel=patina.channel=1
+    mat.normalMap=relief;mat.roughnessMap=patina
+   }
    mat.needsUpdate=true
   }
  }

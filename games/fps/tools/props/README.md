@@ -65,6 +65,14 @@ node tools/resources.mjs --check
 
 外壳按最终坐标网格的主法线方向展开，每个场景单位平铺 24 次。在导出时逐个比对还原后的顶点 UV，完全一致才省去重复记录。运行 `node tests/open-optic.test.mjs` 核对轴向、法线、分区包围范围、粗糙度和首包一致性。配套[涂层](../finish/README.md)可以单独重烘。
 
+## 2.22.8 图集与平铺层
+
+归档记录的第八项可为固定重复密度，或使用 `axial` 与 `overlay`。前者由量化坐标重建纹理，后者同时保留原稿 UV。最终坐标网格的主平面决定每个三角形的投影方向，沿长轴的纹路在上表面与侧面保持一致。每个绘制块内，只有遇到不同投影方向才需要复制顶点。颜色、法线、表面响应和原有 UV 同时复制。坐标展开前不传输重复点。为保持木纹走向，枪托纵向密度为横向的 7/8。
+
+模型的主图集照旧用 UV0。军服、装甲车、厢式车的车厢与直升机蒙皮另用 UV1 采样法线和粗糙度。军服在绑定与变形中保留两套坐标。载具涂装上的文字和窗框仍按原稿定位。两份 GLB 的独立原稿图集覆盖法线和 ORM，不混入平铺层。软件渲染使用主坐标。
+
+对照 `node tools/model-audit.mjs --charts` 的 `surfaces` 和 `relief`。前者始终读取主通道，后者优先读取 UV1。核对单色、玻璃和原稿 GLB 时要结合材质实际使用的贴图。用 `node tests/axial.test.mjs` 和 `node tests/mesh-surfaces.test.mjs` 分别检查纵向材质与装备、手部、织物。新预览先输出到临时目录复查轮廓，再选入 `dist/art`。
+
 ## 2.22.7 网格和接缝
 
 重烘前在工作树根目录运行 `node games/fps/tools/mesh-corners.mjs > .ci/fps-before-corners.json`。按上文准备本批原稿并完整重建。然后用 `node games/fps/tools/mesh-corners.mjs .ci/fps-before-corners.json` 对照可见面的有序几何、颜色、分区、表面响应和角色权重。它允许移除退化三角形、合并同属性的顶点和重排 UV，适用于外形不变的工作。主动调整造型时保留旧记录，单独复核有意改变的部件。

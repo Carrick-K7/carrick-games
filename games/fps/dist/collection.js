@@ -1,12 +1,12 @@
-import {fallState} from './fallen.js?v=2.22.7'
-import {deckAt} from './layout.js?v=2.22.7'
-import {bind,characterPose,hanging} from './motion.js?v=2.22.7'
-import {mannequin} from './skin.js?v=2.22.7'
+import {fallState} from './fallen.js?v=2.22.8'
+import {deckAt} from './layout.js?v=2.22.8'
+import {bind,characterPose,hanging} from './motion.js?v=2.22.8'
+import {mannequin} from './skin.js?v=2.22.8'
 export {characterPose}
 import * as T from './vendor/three.core.js';
-import {texImage,texture} from './geo.js?v=2.22.7';
-import {carryFor} from './carry.js?v=2.22.7'
-import {kits,clamp,trace} from './world.js?v=2.22.7';
+import {texImage,texture} from './geo.js?v=2.22.8';
+import {carryFor} from './carry.js?v=2.22.8'
+import {kits,clamp,trace} from './world.js?v=2.22.8';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Undo tools/packing.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.
@@ -135,6 +135,58 @@ export function boxUV(pos,indices,density,uv){
   }
  }
 }
+// Separate a seam only when two faces sharing the very same packed vertex
+// need different projections. Choose the plane on the final position grid,
+// never from a smoothed normal. Every retained face has stretch <= sqrt(3).
+// Keep longitudinal lines along +Z on both a side wall and the top surface.
+export function axialCharts(view,base,count,index,chunks){
+ if(index.length%3||chunks.length%8)throw Error('Invalid chart spans')
+ const planes=new Uint8Array(index.length/3),bits=new Uint8Array(count)
+ for(let j=0;j<index.length;j+=3){
+  const a=index[j],b=index[j+1],c=index[j+2]
+  if(a>=count||b>=count||c>=count)throw Error('Invalid chart vertex')
+  const i=base+a*16,k=base+b*16,t=base+c*16
+  const x=view.getInt16(i,true),y=view.getInt16(i+2,true),z=view.getInt16(i+4,true)
+  const u=view.getInt16(k,true)-x,v=view.getInt16(k+2,true)-y,w=view.getInt16(k+4,true)-z
+  const r=view.getInt16(t,true)-x,s=view.getInt16(t+2,true)-y,l=view.getInt16(t+4,true)-z
+  const nx=Math.abs(v*l-w*s),ny=Math.abs(w*r-u*l),nz=Math.abs(u*s-v*r)
+  if(!nx&&!ny&&!nz)throw Error('Empty chart face')
+  const axis=nx>ny&&nx>nz?0:ny>nz?1:2
+  const bit=1<<axis
+  planes[j/3]=axis
+  bits[a]|=bit;bits[b]|=bit;bits[c]|=bit
+ }
+ const codes=new Uint32Array(count*3),remap=new Uint32Array(count*3)
+ let old=0,n=0,cursor=0
+ for(let k=0;k<chunks.length;k+=8){
+  const first=chunks[k+4],end=first+chunks[k+5],last=cursor+chunks[k+7],start=n
+  if(first!==old||cursor!==chunks[k+6]||end>count||last>index.length||
+     !Number.isInteger(end)||end<=old||last<=cursor||last%3)throw Error('Invalid chart chunk')
+  for(let i=old;i<end;i++){
+   const mask=bits[i]
+   if(!mask)throw Error('Orphan chart vertex')
+   for(let axis=0;axis<3;axis++)if(mask&(1<<axis)){
+    codes[n]=i*4+axis
+    remap[i*3+axis]=n++
+   }
+  }
+  chunks[k+4]=start;chunks[k+5]=n-start
+  for(let i=cursor;i<last;i++){
+   const v=index[i]
+   if(v<first||v>=end)throw Error('Chart crosses chunk')
+   index[i]=remap[v*3+planes[Math.floor(i/3)]]
+  }
+  old=end;cursor=last
+ }
+ if(old!==count||cursor!==index.length)throw Error('Incomplete chart chunks')
+ return codes.subarray(0,n)
+}
+function chartScale(name,material){
+ if(name.startsWith('gear'))return 5
+ if(material==='uniform')return 4
+ // Flight positions use a quarter-scale grid in the archive.
+ return (name.startsWith('kestrel')?4:1)*(material==='rubber'?3:2)
+}
 export function unpack(raw){
  raw=restoreGeometry(raw)
  const view=new DataView(raw);
@@ -144,24 +196,47 @@ export function unpack(raw){
  for(const [name,part,material,count,n,cl,runs,density] of meta){
   const tile=/^(AK|MN)_/.test(material)?16384:4096
   const projected=!density&&tile===4096&&/^(gear|addon_).*_1$/.test(name)
-  const g=new T.BufferGeometry(),pos=new Float32Array(count*3),uv=new Float32Array(count*2),norm=new Float32Array(count*3),color=new Float32Array(count*3);
-  for(let i=0;i<count;i++,offset+=16){
+  const base=offset
+  offset+=count*16
+  let index=new Uint32Array(raw,offset,n);offset+=n*4
+  let chunks=new Float32Array(raw,offset,cl);offset+=cl*4
+  const overlay=density==='overlay',axial=density==='axial'||overlay
+  let codes
+  if(axial){
+   index=index.slice();chunks=chunks.slice()
+   codes=axialCharts(view,base,count,index,chunks)
+  }
+  const total=axial?codes.length:count,g=new T.BufferGeometry()
+  const pos=new Float32Array(total*3),uv=new Float32Array(total*2),norm=new Float32Array(total*3),color=new Float32Array(total*3)
+  const detail=overlay?new Float32Array(total*2):uv
+  const scale=axial?chartScale(name,material):0
+  // Ease out the grain along the stock. Even on a three-way bevel the
+  // projection stays within sqrt(3) * 8/7 of the transverse density.
+  const along=material==='walnut'?scale*7/8:scale
+  for(let i=0;i<total;i++){
+   const at=base+16*(axial?codes[i]>>>2:i)
    for(let j=0;j<3;j++){
-    pos[i*3+j]=view.getInt16(offset+j*2,true)/8192;
-    norm[i*3+j]=view.getInt8(offset+6+j)/127;
-    color[i*3+j]=linearColor[view.getUint8(offset+9+j)]
+    pos[i*3+j]=view.getInt16(at+j*2,true)/8192
+    norm[i*3+j]=view.getInt8(at+6+j)/127
+    color[i*3+j]=linearColor[view.getUint8(at+9+j)]
+   }
+   if(axial){
+    const axis=codes[i]&3
+    detail[i*2]=pos[3*i+(axis===2?0:2)]*along
+    detail[i*2+1]=(axis===1?-pos[3*i]:pos[3*i+1])*scale
    }
    if(projected){
     const x=pos[i*3],y=pos[i*3+1],z=pos[i*3+2],wood=material==='walnut'
     uv[i*2]=(z+.14*x)*(wood?1.85:3)
     uv[i*2+1]=(y+.4*x)*(wood?4:5)
-   }else for(let j=0;j<2;j++)uv[i*2+j]=view.getInt16(offset+12+j*2,true)/tile
+   }else if(!axial||overlay)for(let j=0;j<2;j++)uv[i*2+j]=view.getInt16(at+12+j*2,true)/tile
   }
   for(const [key,data,stride] of [['position',pos,3],['normal',norm,3],['color',color,3],['uv',uv,2]])g.setAttribute(key,new T.BufferAttribute(data,stride))
-  g.setIndex(new T.BufferAttribute(new Uint32Array(raw,offset,n),1));offset+=n*4
-  g.userData.chunks=new Float32Array(raw,offset,cl);offset+=cl*4;g.userData.forge=true;
-  if(runs!=null)finishBands(g,count,runs)
-  if(density!==undefined)boxUV(pos,g.index.array,density,uv)
+  if(overlay)g.setAttribute('uv1',new T.BufferAttribute(detail,2))
+  g.setIndex(new T.BufferAttribute(index,1))
+  g.userData.chunks=chunks;g.userData.forge=true
+  if(runs!=null)finishBands(g,total,runs)
+  if(density!==undefined&&!axial)boxUV(pos,index,density,uv)
   if(name.startsWith('kestrel')){
    for(let i=0;i<pos.length;i++)pos[i]*=4;
    for(let i=0;i<cl;i+=8)for(let j=0;j<4;j++)g.userData.chunks[i+j]*=4

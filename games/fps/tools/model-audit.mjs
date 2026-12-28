@@ -65,6 +65,7 @@ if(process.argv.includes('--charts')){
  report.charts=Object.fromEntries(Object.entries(meshes).map(([name,rows])=>{
   const groups=Map.groupBy(rows,r=>r.material)
   return [name,{archive:archives[name],joints:[...new Set(rows.map(r=>r.part))],
+   relief:Object.fromEntries([...groups].map(([key,items])=>[key,chartAudit(items,true)])),
    surfaces:Object.fromEntries([...groups].map(([key,items])=>[key,chartAudit(items)]))}]
  }))
 }
