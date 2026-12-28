@@ -4,6 +4,7 @@ import { createSport } from './villaSportsModel.js';
 import { woodlandMaterial } from './villaWoodlandAtlas.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { loadVillaLoom } from './villaLoomFinish.js';
 import { loadVillaRoomRadiance, type VillaRoomRadiance } from './villaRoomRadiance.js';
 import { alignVillaSunGrid, supportsVillaContactLight, VillaContactLight } from './villaContactLight.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -328,6 +329,7 @@ export class VillaScene {
   private readonly roomMirrors: ReturnType<typeof installVillaRoomMirrors>;
   private readonly roomSwatches: ReturnType<typeof interiorSwatches>;
   private readonly groundSwatches: ReturnType<typeof courtyardSwatches>;
+  private readonly loom?: ReturnType<typeof loadVillaLoom>;
   private readonly radiance?: VillaRoomRadiance;
   private readonly surveyedSun: ReturnType<typeof addSurveyedSun>;
   private readonly sky: THREE.ShaderMaterial;
@@ -559,8 +561,9 @@ export class VillaScene {
     // Rig setup is now complete: re-index only immutable, nondeforming source arrays.
     // Bounding/range preparation must see the final uploaded attributes and triangle stream.
     indexVillaRigidSurfaces(this.scene);
+    this.furnishings.closeStock.withFine(()=>indexVillaRigidSurfaces(this.scene));
     this.exhibition=createVillaCollectionModel(this.scene);
-    this.staticView = new VillaStaticView(this.scene, this.lowSpec, this.sun);
+    this.staticView = new VillaStaticView(this.scene, this.lowSpec, this.sun,this.furnishings.closeStock);
     // Fragment-only sunlight sampling is installed after conservative static range classification.
     // It never moves a vertex or changes the bounds used for primary and security views.
     bindManagedLawnPhoto(grass); // Estate + fence shoulder only, not the distant plane's cloned material.
@@ -568,6 +571,7 @@ export class VillaScene {
     installVillaOrchardLight(this.scene);
     const roomHDR = this.contactLight && this.renderer.capabilities.maxTextureSize >= 4096;
     if (roomHDR && resolveAsset && typeof createImageBitmap === 'function') {
+      this.loom = loadVillaLoom(this.furnishings.sewn,resolveAsset,indoorReady);
       this.radiance = loadVillaRoomRadiance(resolveAsset,indoorReady);
     }
     this.surveyedSun=addSurveyedSun(this.scene, resolveAsset, indoorReady, this.lowSpec, this.homeModel.pathLampLevel,this.homeModel.houseBounce,
@@ -586,10 +590,12 @@ export class VillaScene {
     const { x, y, z } = camera.position;
     camera.translateZ(-VILLA_VIEW_AXIS_OFFSET); // local -Z is the view axis; no extra state to construct
     try {
-      const draw = () => {
+      const render = () => {
         if (this.staticView) this.staticView.draw(this.renderer,this.scene,camera,slot);
         else this.renderer.render(this.scene,camera); // Renderer-only fixtures do not construct a world.
       };
+      const draw=()=>this.furnishings?.closeStock
+        ? this.furnishings.closeStock.draw(camera,render) : render();
       // The security camera owns its output transform. Nested render targets
       // must never redirect into the player's colour/depth pair.
       if (slot === 0 && this.contactLight && !this.renderer.getRenderTarget()) this.contactLight.draw(this.renderer, camera, draw);
@@ -1036,6 +1042,7 @@ export class VillaScene {
     this.contactLight?.dispose(); this.contactLight = null;
     this.readback?.dispose(); this.readback=null; this.homeCutKey=null;
     this.roomMirrors?.dispose();this.staticView?.dispose();this.surveyedSun?.dispose();
+    this.loom?.dispose();
     this.radiance?.dispose();
     this.executiveJet?.dispose();this.jetFootprint?.dispose();this.executiveJet=null;this.jetFootprint=null;this.lastJetState=null;
     this.grandJet?.dispose();this.grandJetFootprint?.dispose();this.grandJet=null;this.grandJetFootprint=null;this.lastGrandJetState=null;

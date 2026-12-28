@@ -2,7 +2,7 @@ import { rugCartoons } from './villaUpholsteryCartoons.js';
 
 export type RugWeave = 'madder' | 'reed' | 'indigo' | 'oat';
 export const rugWeaves: readonly RugWeave[] = ['madder', 'reed', 'indigo', 'oat'];
-const yarns = [
+export const yarns = [
   [0xa66b55, 0xb27d63, 0xc3a788, 0x606c68, 0x899281, 0xd7c4a3],
   [0xa6a792, 0x8f957d, 0xc3bba0, 0x747c69, 0xa57d6a, 0xd5cbb0],
   [0x68747b, 0x838a89, 0xb1a08b, 0x565f63, 0xac8672, 0xd2c5ae],
