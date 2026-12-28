@@ -1,8 +1,11 @@
+import {relaxPanel} from './panel-uv.mjs'
 import {Vector3 as V} from '../dist/vendor/three.module.js'
-import {Sculpt,PI,TAU,cos,sin,clip,max,min,abs,vec,sp} from './mesh.mjs'
+import {Sculpt,reliefChart,PI,TAU,cos,sin,clip,max,min,abs,vec,sp} from './mesh.mjs'
 const soot=0x282621,web=0x494738,pale=0x867e67,ink=0x1e211e,trim=0x5a5649
 const size=.001957
 const plain=()=>[0,0]
+const relief=4,grip=reliefChart(1/size,relief)
+const textile=reliefChart(1/size,2)
 function wearer(g,part='main',side=1,light=1.18){
  g.use('uniform',[light,light,light],([x,y,z],n)=>{
   let h=932-y,k=abs(n[0])>abs(n[2])*1.26
@@ -31,14 +34,15 @@ function wearer(g,part='main',side=1,light=1.18){
  return g
 }
 function finish(g){
+ g.reliefByMaterial={rubber:relief,painted:relief}
  for(let p of g.parts.values()){
   for(let i=0;i<p.v.length;i+=11)for(let j=0;j<3;j++)p.v[i+j]*=size
   for(let i=0;i<p.pieces.length;i+=8)for(let j=0;j<4;j++)p.pieces[i+j]*=size
  }
  return g
 }
-// Follow the full length of the sleeve with one texture chart. The UV
-// seam sits on its inside edge, away from the visible shoulder panel.
+// Separate the shoulder cap at a sewn edge. Follow the remaining length
+// in one chart, with the open seam on the inside of the sleeve.
 function tailored(g,s,shoulder,elbow,hand){
  const hi=g.l===2,xyz=([x,y,z])=>new V(x,932-y,z)
  const B=xyz(elbow),A=xyz(shoulder).lerp(B,-.20),C=xyz(hand),K=hi?42:17,N=hi?22:10
@@ -65,26 +69,49 @@ function tailored(g,s,shoulder,elbow,hand){
   return c.clone().addScaledVector(u,d*cos(angle)).addScaledVector(b,d*.96*sin(angle)).addScaledVector(a,1.6*sin(angle*2+t*7)).toArray()
  }
  g.joint('upper'+s)
- g.use('cloth',[.97,.975,.98],p=>p.uv)
- const pts=[],tri=[],lights=[]
+ // Seed from the slant height and mean circumference of adjacent rings.
+ // The end of the cuff tapers quickly. Bound the initial step there.
+ const cap=Math.max(1,Math.round(K*.064))
+ const pts=[],tri=[],lights=[],along=[0]
+ for(let k=1;k<=K;k++){
+  const a=frames[k-1],b=frames[k]
+  const height=Math.hypot(b.length-a.length,b.r-a.r)
+  along.push(along.at(-1)+Math.min(.147,height/(TAU*.5*(a.r+b.r))))
+ }
+ g.use('cloth',[.97,.975,.98],{chart(points){
+  const {c,u,b}=frames[0]
+  const flat=points.map(p=>{
+   const v=new V(...p).sub(c)
+   return [v.dot(u)*.0026,v.dot(b)*.0026]
+  })
+  const cut=2*N*cap
+  const top=relaxPanel(points,tri.slice(0,cut),flat)
+  const sleeve=relaxPanel(points,tri.slice(cut),points.map(p=>p.uv.map(z=>z*.72)))
+  return (face,j)=>face<cut?top[j]:sleeve[j]
+ }})
  for(let k=0;k<=K;k++)for(let i=0;i<=N;i++){
   const a=i*TAU/N-PI,p=surf(k,a),b=pts.length,c=b+N+1
-  p.uv=[i/N,frames[k].length*.0036]
+  p.uv=[i/N,along[k]-along[cap]]
   pts.push(p);lights.push(.97+.063*sin(90*k/K+cos(a*3)))
   if(i<N&&k<K)tri.push([b,c,b+1],[b+1,c,c+1])
  }
  g.poly(pts,tri,null,lights)
  if(hi){
-  g.use('cloth',0x9a927f,plain)
-  for(const a of [-.93,1.49])g.tube(frames.slice(2,-4).map((_,j)=>surf(j+2,a,.48)),1.03,4)
+  for(const a of [-.93,1.49]){
+   const path=frames.slice(2,-4).map((_,j)=>surf(j+2,a,.48))
+   g.use('cloth',0x9a927f,textile)
+   g.tube(path,1.03,4)
+  }
   g.use('cloth',0xe2d8c9,p=>p.uv)
   const inset=[],faces=[]
   for(let k=16;k<=24;k++)for(let j=0;j<5;j++){
    const a=.065+.26*(j-2),p=surf(k,a,2.1),t=inset.length
-   p.uv=[.12*j,.04*(k-16)]
+   p.uv=[.032*j,.03*(k-16)]
    inset.push(p)
    if(j<4&&k<24)faces.push([t,t+5,t+1],[t+1,t+5,t+6])
   }
+  const fabric=relaxPanel(inset,faces)
+  inset.forEach((p,i)=>p.uv=fabric[i])
   g.poly(inset,faces)
   // A flexible pad follows the sleeve curve, clear of the identity tape.
   const shield=[],quads=[],value=[]
@@ -92,31 +119,33 @@ function tailored(g,s,shoulder,elbow,hand){
    const h=(k-16)/9,w=(j-3)/3,span=.57-.17*abs(2*h-1)**4
    const bevel=(1-Math.pow(w,4))*sin(Math.PI*h)
    const p=surf(k,.065+span*w,3.1+bevel*4.3),idx=shield.length
-   p.uv=[j/8,h*.5];shield.push(p);value.push(.79+.21*bevel)
+   p.uv=[j*.024,h*.245];shield.push(p);value.push(.79+.21*bevel)
    if(j<6&&k<25)quads.push([idx,idx+7,idx+1],[idx+1,idx+7,idx+8])
   }
   g.use('soft',[.73,.75,.71],p=>p.uv)
+  const patch=relaxPanel(shield,quads)
+  shield.forEach((p,i)=>p.uv=patch[i])
   g.poly(shield,quads,null,value)
-  g.use('soft',[1.23,1.22,1.15],plain)
+  g.use('soft',[1.23,1.22,1.15],textile)
   for(const edge of [0,6])g.tube(Array.from({length:10},(_,j)=>shield[edge+j*7]),1.15,5)
  }
  g.joint('elbow'+s)
  const cuff=(t,r,width,shade)=>{
-  g.use('rubber',shade,plain)
+  g.use('rubber',shade,grip)
   const {c,a}=frames[Math.round(K*t)]
   g.pin(c.clone().addScaledVector(a,-width).toArray(),c.clone().addScaledVector(a,width).toArray(),r,hi?20:9)
  }
  cuff(.9,29,11,0x393830);cuff(.94,27,6,0x282823)
  if(hi){
-  g.use('rubber',0x696452,plain)
+  g.use('rubber',0x696452,grip)
   const edge=frames[Math.round(K*.9)].c;g.box(edge.x+s*25,edge.y,edge.z,7,19,23,2)
  }
  g.joint('upper'+s)
  const c=frames[Math.round(K*.23)].c
  g.setPivot(c.x,c.y,c.z,.556,0,s*.11)
- g.use('cloth',0xa9a18e,null,.003)
+ g.use('cloth',0xa9a18e,textile)
  g.box(s*38,0,0,14,64,53,hi?5:0)
- g.use('soft',[1.26,1.28,1.17],null,.0026)
+ g.use('soft',[1.26,1.28,1.17],textile)
  g.box(s*46,0,0,5,33,44,hi?2:0)
  g.use('unit',0xffffff,plain)
  for(let i=-1;i<=1;i++)g.box(s*49,0,i*7,2,20,3.6,0,[.48,0,0])
@@ -140,19 +169,19 @@ function harness(g,s){
    return [x+u,y+(v-level)*dy,z+(v-level)*dz]
   })
  }
- g.use('weave',[1.18,1.13,1.01],null,.003)
+ g.use('weave',[1.18,1.13,1.01],textile)
  strap(12,5,0)
- g.use('rubber',0x464434,plain)
+ g.use('rubber',0x464434,grip)
  strap(7,1.7,5)
  if(!hi)return
- g.use('rubber',0x252820,plain)
+ g.use('rubber',0x252820,grip)
  g.box(s*56,932-182,-79,21,14,6,1.3,[.52,0,s*-.11])
  // Folded end and a short keeper above the buckle.
- g.use('weave',[.93,.95,.92],null,.004)
+ g.use('weave',[.93,.95,.92],textile)
  g.box(s*59,932-166,-66,16,18,5,1,[.67,0,-s*.11])
- g.use('rubber',0x424436,plain)
+ g.use('rubber',0x424436,grip)
  g.box(s*58,932-168,-68,26,6,5,1,[.65,0,-s*.11])
- g.use('rubber',0x847963,plain)
+ g.use('rubber',0x847963,grip)
  for(const off of [-4.5,3])g.box(s*56,932-182+off,-82+off*.49,18,2.8,3,0,[.52,0,s*-.11])
  for(const u of [-1,1]){
   g.box(s*56+u*8,932-182,-82,2.8,13,3,0,[.52,0,s*-.11])
@@ -165,11 +194,11 @@ function gloves(g,s,[x,h,z]){
  // Cup the fore-end with the palm, with the thumb and fingertips on opposing sides.
  if(s<0){x+=2;h-=5}
  g.joint('hand'+s)
- g.use('weave',[.59,.579,.55],null,.0027)
+ g.use('weave',[.59,.579,.55],textile)
  if(s===1)g.pod(x+4,932-h,z,18,27,28,hi?12:7,hi?7:4,.73)
  else g.pod(x-5,932-h,z,18,22,34,hi?12:7,hi?7:4,.73)
  const finger=points=>g.tube(points.map(([dx,dh,dz])=>[x+dx,932-h-dh,z+dz]),points.length===5?[6.7,6.2,5.8,5.2,4]:[6.7,6.2,5.8,4],hi?7:4)
- g.use('weave',[.68,.655,.612],null,.0027)
+ g.use('weave',[.68,.655,.612],textile)
  if(s===1)finger([[3,-7,21],[-11,-17,17],[-23,-25,8],[-21,-28,-7]])
  else finger([[-10,0,17],[-8,-12,7],[-6,-22,-8],[-3,-27,-21]])
  if(!hi)return
@@ -182,7 +211,7 @@ function gloves(g,s,[x,h,z]){
    finger([[-2,14,k],[16,10,k-1],[26,-5,k-1],[25,-18,k-3],[22,-29+j*1.5,k-4]])
   }
  }
- g.use('rubber',0x373631,plain)
+ g.use('rubber',0x373631,grip)
  for(let j=0;j<4;j++){
   if(s===1)g.pod(x+19,932-h+17-j*11.2,z-10,5,4.3,10,8,4,.67)
   else g.pod(x-21,932-h-3,z-19+j*12,5,10,4.8,8,4,.67)
@@ -227,7 +256,7 @@ function boots(g,s){
  garment(g,mid?top:top.filter((_,i)=>i!==1&&i!==5),hi?24:8,.74)
  // The sole uses the same last as the upper. Both feet meet the ground
  // on the tread, with a shallow arch just ahead of the heel.
- const rubber=c=>g.use('rubber',c,plain)
+ const rubber=c=>g.use('rubber',c,grip)
  if(mid)rubber(0x292821)
  g.loft([[1,x,-36,33,74],[hi?12:15,x,-36,35,75],[18,x,-36,34.3,74.9]],hi?20:mid?12:8,.69,
   (a,k)=>[1,k===0?6.3*Math.exp(-((sin(a)-.31)**2)/.038):0,k===2?1.3:1])
@@ -262,7 +291,7 @@ function boots(g,s){
 // The brow, socket, nose and upper lids follow one facial surface. Form the
 // eyelids around the sclera so a profile never exposes the back of an eye.
 function face(g){
- const hi=g.l===2,paint=c=>g.use('painted',c,plain)
+ const hi=g.l===2,paint=c=>g.use('painted',c,grip)
  const bell=x=>Math.exp(-x*x)
  const orbit=(x,h)=>bell((abs(x)-16.5)/10)*bell((h-70)/5.8)
  const depth=(x,h)=>{
@@ -339,8 +368,8 @@ function face(g){
 
 function headgear(g){
  const hi=g.l===2,mid=g.l>0,N=hi?36:mid?16:10
- const cloth=(v=1)=>g.use('weave',[v,v*.98,v*.84],null,.004)
- const solid=c=>g.use('rubber',c,plain)
+ const cloth=(v=1)=>g.use('weave',[v,v*.98,v*.84],textile)
+ const solid=c=>g.use('rubber',c,grip)
  const pipe=(points,r,n=hi?6:4)=>g.tube(points.map(([x,h,z])=>[x,932-h,z]),r,n)
  const shell=(rows,n=N,power=1,f)=>g.loft(rows.slice().reverse().map(([h,...p])=>[932-h,...p]),n,power,f)
  const arc=(fn,n=N)=>Array.from({length:n+1},(_,j)=>fn(TAU*j/n))
@@ -435,8 +464,8 @@ export function buildTrooper(l){
  const ring=(rows,n=N,k=1,fn)=>g.loft(rows.slice().reverse().map(([py,x,z,w,d,e])=>[932-py,x,z,w,d,e]),n,k,fn);
  const box=(x,y,z,w,h,d,r=0,rot)=>g.box(x,932-y,z,w,h,d,hi?r:0,rot);
  const pipe=(a,r,n=hi?8:5)=>g.tube(a.map(([x,y,z])=>[x,932-y,z]),r,n)
- const solid=(c)=>g.use('rubber',c,plain)
- const cloth=(c)=>g.use('cloth',c,null,.005)
+ const solid=(c)=>g.use('rubber',c,grip)
+ const cloth=(c)=>g.use('cloth',c,textile)
  const fold=(a,j,row)=>[1+.039*sin(a*3+j*2)+.041*sin(a*2-j*3.49),3.2*cos(a*2+row[0]*.17),.97+.07*cos(a*3+j*1.9)]
  g.joint('chest')
  wearer(g)
@@ -473,7 +502,7 @@ export function buildTrooper(l){
   }
   for(const s of [-1,1]){
    g.joint('strap'+s)
-   g.use('weave',[1.09,1.02,.88],null,.003)
+   g.use('weave',[1.09,1.02,.88],textile)
    const loop=hi?11:5
    const strip=(x,d,thick)=>{
     let rows=Array.from({length:loop},(_,i)=>{
@@ -526,7 +555,7 @@ export function buildTrooper(l){
  if(mid){
   ring([[395,0,2,99,66],[400,0,1,105,69],[421,0,3,106,73],[430,0,1,98,68]],N,.72)
   for(let s of [-1,1]){
-   g.use('weave',[1.18,1.13,1.01],null,.003)
+   g.use('weave',[1.18,1.13,1.01],textile)
    box(95*s,410,4,34,63,51,7,[0,.19*s,-.18*s]);box(104*s,328,0,31,56,68,6)
    if(hi){
     solid(web)
@@ -612,7 +641,7 @@ export function buildTrooper(l){
   }
   if(mid)gloves(g,s,hand)
   else{
-   g.use('rubber',0x312f28,plain)
+   g.use('rubber',0x312f28,grip)
    g.pod(hand[0],932-hand[1],hand[2],21,25,31,6,4,.83)
   }
  }
@@ -635,7 +664,7 @@ export function horizon(){
   g.joint('thigh'+s);wearer(g,'thigh',s);section([[430,x,0,49,55],[535,x,0,55,59],[666,x,-6,40,42]],5)
   g.joint('shin'+s);wearer(g,'shin',s);section([[626,x,0,40,41],[742,x,1,43,42],[846,x,0,30,32]],5)
   g.joint('foot'+s);wearer(g,'boot',s);section([[813,x,0,26,32],[885,x,-22,32,58],[930,x,-30,37,74]],5)
-  g.use('cloth',0xd6d3ca,null,.005)
+  g.use('cloth',0xd6d3ca,textile)
   const shoulder=[s*101,741,0],elbow=s>0?[147,616,-90]:[-127,608,-88]
   const hand=s>0?[55,683,-164]:[25,692,-279]
   g.joint('upper'+s);g.pin(shoulder,elbow,44,6)

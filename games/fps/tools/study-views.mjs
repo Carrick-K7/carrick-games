@@ -1,6 +1,7 @@
 // Keep these view definitions in game coordinates. The first 27 reproduce
 // the field-surface review for 2.22.2. None of them write reference images.
 import {halls} from '../dist/layout.js'
+import {sockets,variantsFor} from '../dist/attachments.js'
 import {galleryItems} from '../dist/loadout.js'
 
 export function studyViews(){
@@ -43,5 +44,23 @@ export function studyViews(){
  add('side',[5,191,0,196,-.095],14,'atlas')
  add('roof-west',[-39,18,-5,0,-.24,6])
  add('roof-east',[39,2,4,-9,-.22,6])
+ return views
+}
+
+// Put every catalogue option on one compatible production rig. Keep this
+// independent of the original 114 cameras so historical pairs still match.
+export function fittingViews(){
+ const available=new Map(),views=[]
+ const pose=[-20,54,-20,44,.048]
+ for(const gun of new Set([14,13,0,5,7,9,...galleryItems]))for(const {bit} of sockets[gun]){
+  for(const {key} of variantsFor(gun,bit)){
+   if(key==='iron'||key==='factory'||available.has(key))continue
+   available.set(key,gun)
+   const base={pose,gun,optic:bit===1?key:'',fitting:key,socket:bit}
+   const load=bit===16
+   views.push({...base,name:'fit-'+key,action:load?'load':'turn',t:load?.53:.436})
+   if(bit===1)views.push({...base,name:'aim-'+key,action:'aim',t:.97})
+  }
+ }
  return views
 }

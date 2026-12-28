@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url'
 import {join,extname} from 'node:path'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
-import {studyViews} from './study-views.mjs'
+import {fittingViews,studyViews} from './study-views.mjs'
 
 const [label,...args]=process.argv.slice(2)
 assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]+$/.test(label||''),'Specify a new name for this capture')
@@ -21,7 +21,7 @@ const version=(await readFile(new URL('../VERSION',import.meta.url),'utf8')).tri
 const directory=fileURLToPath(new URL('../../../.ci/fps-study/',import.meta.url))
 const out=join(directory,label)
 const subset=new RegExp(option('views','.*')),keep=new RegExp(option('keep','.*'))
-const views=studyViews().filter(({name})=>subset.test(name))
+const views=(args.includes('--fittings')?fittingViews():studyViews()).filter(({name})=>subset.test(name))
 assert(views.length&&new Set(views.map(v=>v.name)).size===views.length)
 await mkdir(directory,{recursive:true})
 await mkdir(out)
@@ -67,7 +67,7 @@ try{
   // limit for every performance run and all unflagged captures.
   if(large){view.resize();view.gl.setSize(innerWidth,innerHeight,false)}
   const vehicle={...r.vehicle}
-  window.capture=({name,gun,pose,action,t,optic})=>{
+  window.capture=({name,gun,pose,action,t,optic,fitting,socket})=>{
    seed()
    view.reset()
    const [x,z,tx,tz,pitch,y=0]=pose
@@ -75,7 +75,8 @@ try{
    Object.assign(r,{time:7,units:[p],throwTime:0,reload:0,ads:0,sprint:0,swap:0,channel:0,slot:groupIndex(gun)})
    Object.assign(r.vehicle,vehicle)
    r.items[r.slot]=gun
-   const mask=optic?pickAttachment(gun,0,1,optic):0
+   const mask=fitting?pickAttachment(gun,0,socket,fitting):optic?pickAttachment(gun,0,1,optic):0
+   if(fitting&&!mask)throw Error('Missing fitting '+name)
    r.mods[gun]=mask
    r.arsenal[gun]=customize(gun,mask)
    r.supply[r.slot]=r.gun.mag

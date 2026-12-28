@@ -2,6 +2,7 @@
 import * as T from '../dist/vendor/three.module.js'
 import {spawnSync} from 'node:child_process'
 import {header,packMeshes} from './packing.mjs'
+import {relaxPanel} from './panel-uv.mjs'
 import {boxUV} from '../dist/collection.js'
 export const {PI,cos,sin,abs,sqrt,min,max,pow,atan2,hypot}=Math, TAU=2*PI
 export const clip=(x,a=0,b=1)=>min(b,max(a,x)),mix=(a,b,t)=>a+t*(b-a),sp=(v,k)=>Math.sign(v)*abs(v)**k;
@@ -29,6 +30,23 @@ export function reliefChart(unitsPerMetre,tilesPerMetre,quantum=1){
    if(max(abs(u),abs(v))>32767)throw Error('Relief UV outside archive range')
    return [u/4096,v/4096]
   }
+ }}
+}
+// The four sides of a thin seam share a mirrored thread. Run the grain
+// along its length and turn it back on the hidden half of the cord.
+// Only the two end caps require separate vertices.
+export function threadChart(points,radius,unitsPerMetre,tilesPerMetre){
+ const scale=tilesPerMetre/unitsPerMetre,step=radius*Math.SQRT2*scale
+ const length=[0]
+ for(let i=1;i<points.length;i++)length.push(length.at(-1)+hypot(...sub(points[i],points[i-1]))*scale)
+ const plane=reliefChart(unitsPerMetre,tilesPerMetre)
+ return {chart(vertices,triangles){
+  if(vertices.length!==points.length*4)throw Error('Expected four sides per thread')
+  const caps=plane.chart(vertices,triangles)
+  const end=8*(points.length-1)
+  const seed=vertices.map((_,j)=>[step*(2-abs(2-j%4)),length[Math.floor(j/4)]])
+  const thread=relaxPanel(vertices,triangles.slice(0,end),seed)
+  return (face,j)=>face<end?thread[j]:caps(face,j)
  }}
 }
 const faces=(n,k,close)=>{let f=[];for(let i=0;i<k-1;i++)for(let j=0;j<n;j++){let a=i*n+j,b=i*n+(j+1)%n;f.push([a,a+n,b],[b,a+n,b+n])}
@@ -217,7 +235,7 @@ export class Sculpt{
 // The packed vertex grid can collapse a tiny bevel or weld points on a
 // cap. Work after AO so surviving positions, tint, normals and seams keep
 // exactly their baked values. Never weld across a software culling chunk.
-export function cleanSurface(verts,indices,pieces,bands){
+export function cleanSurface(verts,indices,pieces,bands,cluster=false){
  const points=Buffer.allocUnsafe(verts.length),faces=[],ranges=[],runs=[]
  const seen=new Uint8Array(verts.length/16),remap=new Uint32Array(seen.length)
  let count=0
@@ -235,8 +253,20 @@ export function cleanSurface(verts,indices,pieces,bands){
    faces.push(a,b,c)
   }
   if(faces.length===index)continue
-  const ids=new Map()
-  for(let i=first;i<last;i++)if(seen[i]){
+  // Store the two sides of a projected seam next to each other. Their
+  // positions, normals and colours will then have zero deltas. Distinct UVs
+  // still own distinct vertices, and face and chunk order remain intact.
+  const ids=new Map(),order=[]
+  if(cluster){
+   const groups=new Map()
+   for(let i=first;i<last;i++)if(seen[i]){
+    const key=verts.toString('latin1',16*i,16*i+12)
+    if(!groups.has(key))groups.set(key,[])
+    groups.get(key).push(i)
+   }
+   for(const group of groups.values())order.push(...group)
+  }else for(let i=first;i<last;i++)if(seen[i])order.push(i)
+  for(const i of order){
    const key=verts.toString('latin1',16*i,16*i+16)
    if(!ids.has(key)){
     verts.copy(points,count*16,i*16,i*16+16)
@@ -289,7 +319,8 @@ export function archive(models,ao=true){
    // Field receivers and accessories share a global patina projection.
    // Generate it at unpack time. Native UV islands and portraits stay intact.
    const field=model.l===1&&/^(gear|addon_)/.test(model.name)
-   const projected=field&&!native&&!model.relief
+   const density=model.relief??model.reliefByMaterial?.[p.m]
+   const projected=field&&!native&&!density
    const n=p.v.length/11,indices=Uint32Array.from(p.idx),pieces=Float32Array.from(p.pieces),verts=Buffer.alloc(n*16)
    for(let i=0;i<n;i++){
     const j=i*11,k=i*16
@@ -307,16 +338,15 @@ export function archive(models,ao=true){
     if(!projected)for(let a=0;a<2;a++)verts.writeInt16LE(clip(Math.round(p.v[j+6+a]*(native?16384:4096)),-32767,32767),k+12+a*2)
    }
    offset+=n
-   const clean=/^(gear|hands)\d+_|^addon_vmx_/.test(model.name)
-   const [points,faces,ranges,runs]=clean?cleanSurface(verts,indices,pieces,p.bands):[verts,indices,pieces]
+   const [points,faces,ranges,runs]=cleanSurface(verts,indices,pieces,p.bands,!!density)
    count+=points.length/16-n
    nt+=(faces.length-indices.length)/3
    if(!faces.length)continue
    const row=[model.name,p.j,p.m,points.length/16,faces.length,ranges.length]
-   if(runs?.length||model.relief)row.push(runs?.length?runs:null)
-   if(model.relief){
-    compactCharts(points,faces,model.relief)
-    row.push(model.relief)
+   if(runs?.length||density)row.push(runs?.length?runs:null)
+   if(density){
+    compactCharts(points,faces,density)
+    row.push(density)
    }
    descriptor.push(row)
    data.push(points,Buffer.from(faces.buffer),Buffer.from(ranges.buffer))
