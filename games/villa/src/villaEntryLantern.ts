@@ -1,3 +1,4 @@
+import { installSurfaceFinish } from './villaSurfaceBounds.js';
 import * as THREE from 'three';
 import { millSection, turnSection, type Section } from './villaArchitecturalStock.js';
 import { VillaModelBuilder } from './villaModel.js';
@@ -50,7 +51,7 @@ export function fitVillaLanterns(b:VillaModelBuilder,metal:THREE.MeshStandardMat
   // The same sensor drives the flat canopy lens. Only the upright tubes
   // scatter through reeds. Leave a distinct contact line inside each ferrule.
   const glass=optics.opal, base=glass.onBeforeCompile.bind(glass),glassProgram=glass.customProgramCacheKey();
-  glass.onBeforeCompile=(shader,renderer)=>{
+  installSurfaceFinish(glass, (shader,renderer)=>{
     base(shader,renderer);
     shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`
       #include <emissivemap_fragment>
@@ -64,13 +65,13 @@ export function fitVillaLanterns(b:VillaModelBuilder,metal:THREE.MeshStandardMat
         float eye=max(.0,dot(normal,normalize(vViewPosition)));
         totalEmissiveRadiance*=endFade*(.28+.41*profile)*(.49+.51*eye);
       }`);
-  };
+  });
   glass.customProgramCacheKey=()=>glassProgram+'|porch-opal';
   // Integrate the finite height of the wall light over the nearest face.
   // Only the stone next to it gets this short-range contribution. The
   // original entry point light continues to illuminate the walk.
   const old=stone.onBeforeCompile.bind(stone),key=stone.customProgramCacheKey();
-  stone.onBeforeCompile=(s,r)=>{
+  installSurfaceFinish(stone, (s,r)=>{
     old(s,r);
     s.uniforms.villaEntryFlux=optics.flux;
     s.fragmentShader=s.fragmentShader.replace('#include <common>',
@@ -92,6 +93,6 @@ export function fitVillaLanterns(b:VillaModelBuilder,metal:THREE.MeshStandardMat
          outgoingLight+=villaEntryFlux*diffuseColor.rgb*lambert*roll*lip*.014*(gain.x+gain.y)/d2;
        }
        #include <opaque_fragment>`);
-  };
+  });
   stone.customProgramCacheKey=()=>key+'|entry-lanterns';
 }

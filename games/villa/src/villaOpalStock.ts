@@ -1,3 +1,4 @@
+import { installSurfaceFinish } from './villaSurfaceBounds.js';
 import * as THREE from 'three';
 import { VillaCloseStock } from './villaCloseStock.js';
 import { opalMeridians } from './villaOpalData.js';
@@ -84,7 +85,7 @@ export function opaline(m:THREE.Material){
   if(installed.has(m))return;
   installed.add(m);
   const key=m.customProgramCacheKey(),prior=m.onBeforeCompile.bind(m);
-  m.onBeforeCompile=(s,r)=>{
+  installSurfaceFinish(m, (s,r)=>{
     prior(s,r);
     s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
       varying vec2 vLensCut;`).replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -109,7 +110,7 @@ export function opaline(m:THREE.Material){
           diffuseColor.rgb*=1.+grain-.25*edge;
           totalEmissiveRadiance*=vec3(1.,.993,.975)*(1.17+grain-.54*edge-.25*skirt*skirt);
         }`);
-  };
+  });
   m.customProgramCacheKey=()=>key+'|opal-rib-1';
 }
 

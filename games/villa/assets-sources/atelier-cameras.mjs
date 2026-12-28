@@ -5,6 +5,7 @@ import { sashViews } from './sash-views.mjs';
 import { ascentViews } from './ascent-views.mjs';
 import { ceilingViews } from './ceiling-views.mjs';
 import { liningViews } from './lining-views.mjs';
+import { softfloorViews } from './softfloor-views.mjs';
 import { porticoViews } from './portico-views.mjs';
 import { rainStudies } from './weather-views.mjs';
 import { atelierViews } from '../tests/atelier-views.mjs';
@@ -17,6 +18,12 @@ export const light = Object.fromEntries([
   ['drawn',720],['rain',720,true],['wet-night',1275,true],['raking',1050,false,false],
 ].map(([key,minute,rain=false,lamps=true])=>[key,{minute,rain:+rain,lamps,
   darkness:villaClockDarkness(minute),timeOfDay:villaClockScene(minute),fireplace:key==='fire',closed:key==='drawn'}]));
+
+// Retain the historic living-room-only 'drawn' study. The new textile
+// studies set a measured openness at each of the three owners' windows.
+for(const [key,shade] of [['pinch',.43],['closed',1],['bedtime',1]]){
+  light[key]={...light[key==='bedtime'?'night':'day'],closed:shade===1,drapes:shade};
+}
 
 const eyes = [];
 function eye(name, x,y,z, tx,ty,tz, fov=64) {
@@ -120,6 +127,11 @@ export const lining=Object.keys(liningViews);
 for(const key of lining){
   if(Object.hasOwn(cameras,key))throw Error('Duplicate camera '+key);
   cameras[key]=liningViews[key];
+}
+export const softfloor=Object.keys(softfloorViews);
+for(const key of softfloor){
+  if(Object.hasOwn(cameras,key))throw Error('Duplicate camera '+key);
+  cameras[key]=softfloorViews[key];
 }
 export const portico=Object.keys(porticoViews);
 for(const key of portico){
