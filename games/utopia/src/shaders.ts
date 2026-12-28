@@ -1,3 +1,5 @@
+import { wovenShader } from './woven.ts'
+import { portraitShader } from './portraitSurface.ts'
 import { localShadeShader } from './localShade.ts'
 import { cafeSurfaceShader } from './cafeSurface.ts'
 import { finishShader } from './finishes.ts'
@@ -109,6 +111,8 @@ float jetShade(vec4 f){
 uniform float terrace,capture;
 ${wetStreetShader}
 ${roomShader}
+${portraitShader}
+${wovenShader}
 ${localShadeShader}
 void main(){
  if(capture>.5 && P.y<-.873)discard;
@@ -137,6 +141,8 @@ void main(){
  if(sty>=63.&&sty<=65.)a=finishSurface(a,Q,U,n,eye,sun,V.xy);
  float fixture=wired?(power?1.:0.):(terrace<2.5?1.:0.);
  if(sty>=66.&&sty<=78.)spec=cafeSurface(a,P,Q,n,eye,vec4(sty,V.yzw),day,fixture);
+ if(sty>=79.&&sty<=82.)spec=portraitFinish(a,Q,n,eye,sun,V,day,fixture);
+ if(sty>=83.&&sty<=91.)spec=garmentFinish(a,Q,U,n,eye,sun,sty,day,fixture);
  if(sty==57.) a=quiltColor(a,U);
  if(sty==58.||sty==59.){
    bool rim=sty==59.;
@@ -428,7 +434,7 @@ void main(){
  key*=1.-.58*rain;
  vec3 c=a*amb*(ai+key*(max(nl,0.)*(1.-soft)+soft)*(.07+.93*sh))+em+spec;
  if(sty==4.&&V.z>0.) c/=1.+.671*max(0.,max(c.r,c.g)-.92);
- if(sty==12.) c+=a*mix(vec3(.24,.17,.113),vec3(.246,.183,.143)*(1.-.79*sh*max(nl,0.)),day);
+ if(sty==12.||sty==79.) c+=a*mix(vec3(.24,.17,.113),vec3(.246,.183,.143)*(1.-.79*sh*max(nl,0.)),day);
  float roomMask=0.;
  if(terrace>1.5){
   if(roomExtent.x>0.)c+=roomLighting(P,n,a,day,terrace<2.5?1.:0.,roomMask);

@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import * as T from '../dist/vendor/three.module.js'
-import {axialCharts,unpack} from '../dist/collection.js?v=2.22.8'
-import {galleryItems} from '../dist/loadout.js?v=2.22.8'
-import {finish} from '../dist/finish.js?v=2.22.8'
-import {weighted} from '../dist/skin.js?v=2.22.8'
+import {axialCharts,unpack} from '../dist/collection.js?v=2.22.10'
+import {galleryItems} from '../dist/loadout.js?v=2.22.10'
+import {finish} from '../dist/finish.js?v=2.22.10'
+import {weighted} from '../dist/skin.js?v=2.22.10'
 import {chartAudit} from '../tools/chart-audit.mjs'
 
 // Three perpendicular faces, each corner lies in two or three charts.
@@ -29,7 +29,8 @@ finish(palette)
 for(const maps of ['normalMap','roughnessMap']){
  for(const [k,m] of Object.entries(palette))assert.equal(m[maps].channel,['uniform','rescue','airframe'].includes(k)?1:0,k)
  assert.equal(palette.rescue[maps].source,palette.metal[maps].source)
- assert.equal(palette.uniform[maps].source,palette.weave[maps].source)
+ assert.equal(palette.uniform[maps].source,palette.cloth[maps].source)
+ assert.notEqual(palette.uniform[maps].source,palette.weave[maps].source)
 }
 const read=name=>unpack(Uint8Array.from(gunzipSync(readFileSync(new URL('../dist/art/'+name+'.bin',import.meta.url)))).buffer)
 const guns=new Set()

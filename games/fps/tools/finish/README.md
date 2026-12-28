@@ -1,4 +1,55 @@
-# 武器表面
+# 武器与装备表面
+
+## 2.22.10　布料与防滑胶
+
+[迷彩色块](lichen.ptex)、[织物纤维](selvedge.ptex)和[模压细粒](grip.ptex)由本游戏原创的 Material Maker 1.8 节点图生成。使用固定种子和离线标量场，不引入第三方照片、在线服务或运行时依赖。
+
+沿用下节的临时目录和 1024 像素导出命令，将循环名单换成 `lichen selvedge grip`。在两个独立目录各导出一次，检查各自的 `*_orm.png` 后从游戏目录执行下列命令。保留原始节点图，临时目录中的重复通道可在核对摘要后清理。
+
+```bash
+node tools/finish/textile.mjs "$out" --write
+node tools/finish/textile.mjs "$second" --check
+node tools/finish/inspect.mjs
+sh tools/rebuild.sh arms
+node tools/compact.mjs --models
+node tools/compact.mjs --surfaces
+node tools/resources.mjs
+node tests/sleeve.test.mjs
+node tests/surface-response.test.mjs
+```
+
+- [通道处理](channels.mjs)与金属共用。用绿色线性通道恢复周期性标量场，先插值再分离六种颜料。[印花](textile.mjs)把不规则色块、细纱和防撕裂加固线分开处理，2048 × 2048 的 sRGB 底图保留低对比织纹，供两条渲染路径共用。防滑胶与织物各保留一块 64 × 64 的四位数据。
+- [着色](../../dist/finish.js)分别生成 512² 衣料、256² 织带和 256² 包胶的法线与粗糙度。军服图集沿用原色并在独立的第二套 UV 上采样织纹。第一人称纱线底色在[材质装配](../../dist/collection.js)时生成。手套、袖口、士兵、手雷和使用包胶细节的镜座均需复看。
+- 只有修改[袖筒](../equipment.mjs)时需要重烘手臂和首包模型。两条折边与布面共享顶点，展开边界合并两侧法线，折叠时按距腕轴的方向移动。用 [UV 检查](../../tests/mesh-surfaces.test.mjs)和[动作检查](../../tests/sleeve.test.mjs)分别验证变形前的展开和变形后的闭合。预览与资源清单复核同下节。
+
+## 2.22.9　金属底色和微表面
+
+[细粒层](etch.ptex)与[抛光层](wash.ptex)是本游戏原创的 Material Maker 1.8 节点图，使用固定种子，不读取照片或外部贴图。工具只在离线制作时使用。明暗随环境变化，主贴图不烘入灯光。独立 GLB 的颜色、法线和 ORM 继续配套使用。
+
+从游戏目录运行以下命令。用新建的临时目录保存两个独立导出。只读核对使用 `--check`。确定要更新美术时用 `--write` 重建 `patina.webp` 和 `finish.js` 里的两个数据块，然后运行 `node tools/compact.mjs --surfaces`、`node tools/previews.mjs`、`node tools/resources.mjs`，复查预览后选入相符的文件并再次核对清单。
+
+```bash
+out=$(mktemp -d)
+dest=$(wslpath -w "$out")
+for name in etch wash
+do
+  src=$(wslpath -w "$PWD/tools/finish/$name.ptex")
+  (
+    cd '/mnt/d/Program Files/Material Maker' || exit 1
+    ./material_maker.exe --export-material --target 'Godot/Godot 4 Standard' --size 1024 -o "$dest" "$src"
+  )
+done
+node tools/finish/blacken.mjs "$out" --check
+node tools/compact.mjs --surfaces --check
+node tools/finish/inspect.mjs
+node tests/surface-response.test.mjs
+```
+
+1. [生成器](blacken.mjs)读取两张 1024 × 1024 的绿色线性通道。输出 2048 × 1024 的不透明 sRGB 底色。先生成可平铺的底层和定向短划痕，写入同一帧 VP8 数据。只保留单帧容器，避免附加配置块改变游戏的长度校验。
+2. 两组线性数据先做面积平均，再以 4 位存入 128 × 128 和 64 × 64 的采样表。DataTexture 在垂直方向与普通图片坐标相反，读取时反转行序。[生成法线时](../../dist/finish.js)对两端循环求差，抛光层只作用于粗糙度。原有部件的粗糙度分位数和 VMX 外壳继续按各自方案处理。
+3. [检查工具](inspect.mjs)按材质名输出颜色统计、重复边缘、法线长度与方向、线性通道、粗糙度分位数和源数据摘要。再次运行前保留原版数据。确认两次独立导出重建一致后可清理本批临时图，不删除制作图、原稿、清单或验收证据。
+
+## 部件粗糙度
 
 本项目用 Material Maker 1.8 制作以下节点图。仅烘焙线性粗糙度，图中的噪声全部由固定种子生成，没有引入外部贴图。现有颜色、法线、木纹方向和活动件沿用原稿。
 

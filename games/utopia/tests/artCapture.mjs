@@ -40,6 +40,50 @@ if (suite === 'light' || suite === 'lamps') {
     }
   }
 }
+if (suite === 'portrait') {
+  for (const [id,rig,fov] of [
+    ['front',[.76,.16,.83,.829],36], ['side',[.262,.812,.754,.794],35],
+    ['coat',[.673,-.461,.615,.519],31], ['back',[-.714,.6,.794,.657],39],
+    ['shoes',[.451,.545,.164,.123],25],
+  ]) samples.push({id:'ma-'+id,track:'portrait',rig,fov,time:700,weather:0,step:0})
+}
+if (suite === 'showers') {
+  for (const [person,time] of [[44,700],[7,492],[38,492]]) {
+    for(const [key,rig,fov] of [
+      ['carry',[1.807,-1.11,1.682,.863],49], ['silk',[-.495,1.341,2.211,1.271],45],
+      ['below',[1.139,.674,1.017,1.287],47], ['grip',[.676,.666,.63,.556],35],
+    ]) samples.push({id:'shower-'+person+'-'+key,person,time,track:'showers',rig,fov,weather:3,step:0})
+  }
+}
+if (suite === 'neighbors') {
+  const rows=[
+    [19,700,.977],[44,700,1.011],[9,700,.964],[23,700,.96],[45,700,1.036],[2,700,1.023],[5,700,.981],[405,492,.95],
+    [108,492,.96],[57,492,.983],[38,492,.98],[4,492,.957],[7,492,1.03],[24,492,.984],
+  ]
+  for(const [person,time,h] of rows) {
+    for (const [key,front,side,aim,fov] of [['face',.81,.294,.828,36],['outfit',1.18,-.54,.596,47]]) {
+      const id='neighbor-'+person+'-'+key, rig=[front,side,aim*h+.046,aim*h]
+      samples.push({id,rig,track:'portrait',person,time,step:0,fov,weather:0})
+    }
+  }
+}
+if (suite === 'bedtime') {
+  for(const step of [.21,.51,.82,1.02,1.17,1.29,1.42,1.54,1.68,1.76,1.81,1.87,1.93,1.97,2.02,2.07]) {
+    samples.push({id:'settling-'+Math.round(100*step),time:1365,weather:0,follow:'马雨桐',lot:2057,tuck:step,bedLamp:true,
+      bedRig:[1.91,1.29,.648,.598,-.062,52]})
+  }
+}
+if (suite === 'sleep' || suite === 'portrait') {
+  for (const [id,bedRig] of [
+    ['foot',[.81,.946,.749,.538,-.086,46]],
+    ['side',[.89,.736,-.371,.615,-.316,35]],
+    ['face',[.482,1.189,-.189,.704,-.397,41]],
+    ['loft',[.439,1.32,.525,.512,-.096,51]],
+  ]) for(const bedLamp of [false,true]) {
+    samples.push({id:'rest-'+id+(bedLamp?'-on':'-off'),follow:'马雨桐',lot:2057,time:1365,weather:0,bedRig,bedLamp})
+  }
+  samples.push(cityViews.find(v=>v.id==='S05-bed'))
+}
 if (suite === 'walk') {
   for(const [track,time,rig] of [['lunch',700,[1.49,.95,.597,.52]],['work',492,[.43,-1.16,.311,.356]]])
     for(let step=0;step<19;step++) samples.push({track,time,weather:0,step,rig,id:track+'-'+String(step).padStart(2,'0')})
@@ -175,6 +219,7 @@ try {
     }
     const row = await page.evaluate(s.track ? walkView : s.view ? cafeView : cityView, s)
     if (typeof s.lamp === 'boolean') assert.equal(row.lamp, s.lamp)
+    if (s.bedRig) assert.equal(row.lamp,s.bedLamp)
     assert.equal(row.time, s.time)
     assert.equal(row.weather, s.weather)
     if (native) assert.deepEqual(row.size, mobile ? [390, 844] : [desktop.width, desktop.height])

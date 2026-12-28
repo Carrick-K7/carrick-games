@@ -1,3 +1,4 @@
+import { wear } from './woven.ts'
 import { cafeArm, type CafeHands } from './cafeArt.ts'
 import { head } from './portrait.ts'
 import { outerwear } from './wardrobe.ts'
@@ -12,6 +13,7 @@ import { grip, umbrella } from './parasol.ts'
 import { sin, cos, pi, rand, lerp, smooth } from './math.ts'
 import type { Person } from './simulation.ts'
 import { asleep, cushionTop, headRatio, homeToy, schoolBag, stature } from './childhood.ts'
+import { pillowTilt, bedOrigin } from './sleepSupport.ts'
 import { blanket } from './quilt.ts'
 import { shoesOn, stair, stairY } from './homeMotion.ts'
 import { drawFoot, wool } from './footwear.ts'
@@ -36,6 +38,13 @@ const coat = custom(
     14,
   ),
 )
+// Rounded shoulder and elbow caps blend into the sleeve. Keep the
+// narrow cuff clear of the separate watch band and bent forearm.
+const sleeve=custom(new T.LatheGeometry([
+  [0,-.98],[.179,-.945],[.321,-.865],[.451,-.741],[.5,-.634],[.53,-.505],
+  [.54,-.339],[.525,-.211],[.51,-.056],[.507,.094],[.493,.251],[.48,.394],
+  [.474,.486],[.446,.593],[.368,.704],[.218,.812],[0,.863],
+].map(([x,y])=>new T.Vector2(x,y)),24))
 const scale = new T.Vector3(),
   frame = new T.Matrix4(),
   translate = new T.Matrix4()
@@ -135,10 +144,11 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
   if (lie && v) {
     // Sit at the edge, bring the feet onto the duvet, then recline around
     // the hips. The final head position stays over the same pillow in each mirror.
-    const angle = p.a - v.a, pitch = (pi / 2 - 0.19) * lie
+    const ratio = headRatio(p.age), tilt = pillowTilt(height, ratio)
+    const angle = p.a - v.a, pitch = (pi / 2 - tilt) * lie
     const turn = Math.atan2(sin(-pi / 2 - v.a), cos(-pi / 2 - v.a)) * smooth((lie - 0.13) / 0.54)
-    const feet = (0.51 * height - (1 - growth) * 0.19) * lie
-    const y = duvet + liftOver + (lerp(0.057, 0.060 + 0.39 * sin(0.19), lie) - 0.39 * cos(pitch) + 0.013 * sin(pi * lie)) * height
+    const feet = bedOrigin(height, ratio, tilt) * lie
+    const y = duvet + liftOver + (lerp(0.057, 0.060 + 0.39 * sin(tilt), lie) - 0.39 * cos(pitch) + 0.013 * sin(pi * lie)) * height
     k.at(p.x + feet * sin(angle), y, p.z + feet * cos(angle), p.a + turn).grade(pitch)
   } else k.at(p.x + p.ox, baseY, p.z + p.oz, p.a)
   k.base.scale(scale.set(height, height, height))
@@ -173,7 +183,7 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     reading = near && !wet && !young && !hands && ready && v?.phase === '在家阅读',
     breath = reading ? sin(time * 1.55 + p.id) : 0,
     bookY = bob + 0.058 + 0.006 * breath + (table ? 0.11 : 0)
-  k.add(coat, 0, 0.526 + bob, 0, 0.252, 0.34, 0.331, cloth)
+  k.add(coat, 0, 0.526 + bob, 0, 0.252, 0.34, 0.331, cloth, near ? wear.jacket : 0)
   k.cyl(0.012 + 0.042 * lie, 0.696 + bob, 0, 0.124, 0.122, skin, 12)
   if (young || lie) {
     frame.copy(k.base)
@@ -203,11 +213,13 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
   else {
     k.ball(0.022, y, 0, 0.338, 0.362, 0.37, skin, 12)
     k.ball(-0.016, y + 0.103, 0, 0.405, 0.215, 0.405, hair)
-    k.ball(-0.106, y + 0.017, 0, 0.223, 0.292, 0.377, hair)
+    const resting = asleepNow && lie > .8
+    k.ball(resting ? -.091 : -.106, y + .017, 0, resting ? .209 : .223, .292, .377, hair)
     if ((look.style === 3 && !night && (young || p.farm === undefined || !!v)) || (school && !p.visit))
       k.ball(0.074, y + 0.124, 0, 0.431, 0.148, 0.428, school ? 0xffcd4d : accent)
     if (!night && [1, 4, 6].includes(look.style)) k.ball(-0.143, y + 0.15, 0, 0.192, 0.174, 0.166, hair)
-    for (const s of [-1, 1]) k.ball(0.179, y - 0.009, 0.069 * s, 0.021, 0.043, 0.031, pupil)
+    for (const s of [-1, 1])
+      k.ball(.179, y - .009, .069 * s, .021, resting ? .008 : .043, resting ? .038 : .031, pupil)
   }
   if (reading) {
     k.base.copy(frame).multiply(translate.makeTranslation(0.05, 0, 0))
@@ -303,13 +315,13 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
       kneeH = lerp(0.239, table ? 0.377 : 0.386, tuck) + 0.4 * heels
     }
     // Change one foot at the top of its lift while the other stays planted.
-    k.rod(0, 0.39 + bob, z, knee, kneeH, z, asleepNow || homeSeat ? 0.099 : 0.114, pants)
-    k.ball(knee, kneeH, z, 0.114, 0.102, 0.114, pants)
+    k.rod(0, 0.39 + bob, z, knee, kneeH, z, asleepNow || homeSeat ? 0.099 : 0.114, pants, near ? wear.twill : 0)
+    k.ball(knee, kneeH, z, 0.114, 0.102, 0.114, pants, near ? wear.twill : 0)
     // Split the shin at the hem. A vertical cuff over a tilted trouser leg
     // breaks through the fabric on both the walk and the change of shoes.
     const hemX = lerp(foot, knee, 0.22), hemY = lerp(ankle, kneeH, 0.22)
-    k.rod(knee, kneeH, z, hemX, hemY, z, 0.107, pants)
-    k.rod(hemX, hemY, z, foot, ankle, z, 0.102, wool)
+    k.rod(knee, kneeH, z, hemX, hemY, z, 0.107, pants, near ? wear.twill : 0)
+    k.rod(hemX, hemY, z, foot, ankle, z, 0.102, wool, near ? wear.cotton : 0)
     drawFoot(k, foot, ankle, z, pitch, shoe >= 0.5, shoes, near)
     if(hands) {cafeArm(k,hands,s,skin,cloth); continue}
     if (!young && !moving && !wet && !p.visit && hobbyHands(k, p, s, bob, time, cloth, skin, near)) continue
@@ -358,10 +370,14 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
       handY = 0.58 + 0.066 * sin(time * 4 + s) + bob
     }
     const shoulder = s * (tucked ? .125 : 0.151 - 0.023 * lie)
-    k.ball(0, 0.595 + bob, shoulder, 0.119, 0.133, 0.115, cloth)
-    k.rod(0, 0.601 + bob, shoulder - s * .002, elbow, elbowY, elbowZ, 0.107, cloth)
-    k.ball(elbow, elbowY, elbowZ, 0.107, 0.108, 0.107, cloth)
-    k.rod(elbow, elbowY, elbowZ, hand, handY, armZ, 0.093, jacket === 2 ? skin : cloth)
+    if(near && !hold && !reading && !motion?.brace && !check && reach<.001) {
+      k.rod(0, .601+bob, shoulder-s*.002, elbow, elbowY, elbowZ, .109, cloth, wear.cotton, sleeve)
+    } else {
+      k.ball(0, .595+bob, shoulder, .119, .133, .115, cloth, near ? wear.cotton : 0)
+      k.rod(0, .601+bob, shoulder-s*.002, elbow, elbowY, elbowZ, .107, cloth, near ? wear.cotton : 0)
+      k.ball(elbow, elbowY, elbowZ, .107, .108, .107, cloth, near ? wear.cotton : 0)
+    }
+    k.rod(elbow, elbowY, elbowZ, hand, handY, armZ, 0.093, jacket === 2 ? skin : cloth, jacket === 2 ? 12 : near ? wear.cotton : 0)
     if (near) {
       handShape(k, hand, handY, armZ, s, skin, hold || !!reading, hold ? 1 : Math.max(s < 0 ? check : 0, reach))
       if (watch && s < 0) wristwatch(k, hand, handY, armZ, elbow, elbowY, elbowZ, check)
