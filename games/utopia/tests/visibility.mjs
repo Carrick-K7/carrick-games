@@ -1,5 +1,6 @@
 // Renderers share these instanced meshes across shadow, reflection and city passes.
 // Check cached visibility against the same Three.js frustum used by WebGLRenderer.
+import { referenceBounds } from './boundsReference.mjs'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { Kit } from '../src/kit.ts'
@@ -53,14 +54,15 @@ function compare() {
     const frustum = new T.Frustum().setFromProjectionMatrix(pv)
     let shown = 0,
       hidden = 0
-    for (const { mesh, mat } of set.buckets.values()) {
+    for (const part of set.buckets.values()) {
+      const {mesh, mat} = part
       if (!mat.length) {
         assert(!mesh.visible)
         continue
       }
       assert.equal(mesh.frustumCulled, false)
       assert(!mesh.layers.isEnabled(0))
-      const visible = frustum.intersectsObject(mesh)
+      const visible = frustum.intersectsObject(mesh) && frustum.intersectsBox(referenceBounds(part))
       assert.equal(camera.layers.test(mesh.layers), visible, 'visibility for layer ' + (i + 1))
       if (visible) shown++
       else hidden++

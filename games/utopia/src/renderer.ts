@@ -1,3 +1,4 @@
+import { nearestShop } from './shopWalls.ts'
 import { upholsteryTexture } from './houseSurface.ts'
 import { kilnTexture } from './kiln.ts'
 import { LocalShade } from './localShade.ts'
@@ -323,7 +324,8 @@ export class Display {
     if (enclosed || diving)
       for (const kit of this.staticKits) kit.root.visible = !!diving && kit === this.reef
     this.weather.visible = this.water.visible = !enclosed && !diving
-    for (const kit of this.staticKits) if (kit.root.visible) kit.clip(c, 1)
+    const wall = nearestShop(c, this.staticKits, u.subject.value.w)
+    for (const kit of this.staticKits) if (kit.root.visible) kit.clip(c, 1, wall)
     r.setRenderTarget(this.target)
     r.render(this.scene, c)
     if (enclosed || diving)

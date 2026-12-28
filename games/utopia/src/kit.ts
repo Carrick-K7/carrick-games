@@ -1,3 +1,5 @@
+import type { ShopWalls } from './shopWalls.ts'
+import { rigidBounds } from './tileBounds.ts'
 import { ShopOpening } from './shopOpening.ts'
 import { MapBatch } from './mapBatch.ts'
 import { boulder } from './outcrop.ts'
@@ -123,6 +125,8 @@ export function land(pts: number[][]) {
   )
 }
 type Bucket = {
+  bounds?: T.Box3
+  windBounds?: T.Box3
   shops?: Set<ShopOpening> | null
   kind: string
   mat: number[]
@@ -190,6 +194,8 @@ export class Kit {
   // Only occupied buildings need a mapping, never the moving actors.
   control?: (fx: number[], x: number, y: number) => number | undefined
   root = new T.Group()
+  readonly walls: ShopWalls[] = []
+  private previousWall?: ShopWalls
   private openings:ShopOpening[]=[]
   private shop?:ShopOpening
   enterShop(width:number,depth:number,height:number){
@@ -228,6 +234,8 @@ export class Kit {
     this.batch?.dispose()
     this.batch = undefined
     this.observer = this.dynamic ? eye : undefined
+    this.walls.length = 0
+    this.previousWall = undefined
     this.openings.length=0
     this.leaveShop()
     for (const b of this.buckets.values()) {
@@ -436,6 +444,12 @@ export class Kit {
       }
       if (!this.dynamic) {
         m.computeBoundingSphere()
+        b.bounds = this.chunk && !effects.has(b.kind)
+          ? rigidBounds(m, b.fx, [b.full, b.reduced, b.skyline, b.overview], b.bounds)
+          : undefined
+        b.windBounds = this.chunk && !effects.has(b.kind) && !b.bounds
+          ? rigidBounds(m, b.fx, [b.full, b.reduced, b.skyline, b.overview], b.windBounds, true)
+          : undefined
         if (b.near || b.levels || b.reduced || b.overview) {
           const s = m.boundingSphere!
           this.mapAltitude = Math.max(this.mapAltitude, s.center.y + s.radius + mapDistance)
@@ -445,11 +459,12 @@ export class Kit {
   }
   // Static instances have world-space bounding spheres. Cache the exact
   // frustum result per camera. The near/far detail policy still runs separately.
-  clip(camera: T.Camera, layer: number) {
+  clip(camera: T.Camera, layer: number, wall?: ShopWalls) {
     if (this.dynamic) return
     const pv = this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     const last = this.views.get(layer)
-    if (last?.equals(pv)) return
+    if (last?.equals(pv) && (layer !== 1 || this.previousWall === wall)) return
+    if (layer === 1) this.previousWall = wall
     if (last) last.copy(pv)
     else this.views.set(layer, pv.clone())
     this.frustum.setFromProjectionMatrix(pv)
@@ -461,6 +476,11 @@ export class Kit {
       mesh.frustumCulled = false
       mesh.layers.disable(0)
       let seen=this.frustum.intersectsSphere(mesh.boundingSphere)
+      if (seen && b.bounds) seen = this.frustum.intersectsBox(b.bounds)
+      if (seen && layer === 1 && wall) {
+        const volume = b.bounds ?? b.windBounds
+        if (volume && wall.hides(volume)) seen = false
+      }
       if(seen && layer===1 && b.shops){
         seen=false
         for(const shop of b.shops)if(shop.visible){seen=true;break}
