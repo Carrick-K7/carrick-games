@@ -1,6 +1,6 @@
-import {collect} from './collection.js?v=2.22.4'
-import {installed,sightCode} from './attachments.js?v=2.22.4'
-import {rigs} from './rigs.js?v=2.22.4'
+import {collect} from './collection.js?v=2.22.5'
+import {installed,sightCode} from './attachments.js?v=2.22.5'
+import {rigs} from './rigs.js?v=2.22.5'
 import * as T from './vendor/three.core.js'
 // Shared sockets for the display model, reload clones and both field LODs.
 const axes={vmx:49,micro:42,holo:47,prism:48,reflex:30,variable:52,precision:49,enclosed:32,compact:45}
@@ -176,22 +176,37 @@ export function fitModel(gun,m,mask){
 }
 // Only the clamps are opaque. Project the cut, slightly tilted pane at
 // canvas resolution so the polished edge stays smooth on the field LOD too.
-const cut=[[-23,17],[-37,31],[-37,58],[-37,61],[-31,68],[-24,69],
- [24,69],[31,68],[37,61],[37,58],[37,31],[23,17]]
+const shoulder=[[-23,17],[-37,31]]
+for(let i=0;i<=8;i++){
+ const a=i*Math.PI/16
+ shoulder.push([-26-11*Math.cos(a),58+11*Math.sin(a)])
+}
+const cut=[...shoulder,...shoulder.slice().reverse().map(([x,y])=>[-x,y])]
 const tilt=.085
 const points=cut.map(()=>new T.Vector3()),eye=new T.Vector3(),matrix=new T.Matrix4()
+const polished=cut.map(()=>new T.Vector3())
 export function paintGlass(c,w,h,camera,gun,isolated=false){
  const pane=gun?.userData.pane
  if(!pane||!gun.visible||!pane.visible)return
  matrix.copy(pane.matrixWorld).invert()
  eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(matrix)
  eye.y-=axes.vmx*.001;eye.z+=(16+(axes.vmx-31)*tilt)*.001;eye.normalize()
- const side=Math.min(1,Math.hypot(eye.x,eye.y-tilt*eye.z)*1.65)
- const fade=Math.min(1,Math.abs(eye.z+tilt*eye.y)*7)
+ const cosine=Math.min(1,Math.abs(eye.z+tilt*eye.y)/Math.sqrt(1+tilt*tilt))
+ const side=Math.sqrt(1-cosine*cosine),fresnel=(1-cosine)**3
+ const fade=Math.min(1,cosine*7)
  matrix.multiplyMatrices(camera.matrixWorldInverse,pane.matrixWorld)
  for(let i=0;i<cut.length;i++){
   const [x,y]=cut[i],p=points[i]
-  p.set(x*.001,y*.001,(-16-(y-31)*tilt)*.001).applyMatrix4(matrix)
+  p.set(x*.001,y*.001,(-16-(y-31)*tilt)*.001)
+  if(i>=2&&i<cut.length-2){
+   const back=polished[i].copy(p)
+   back.z+=eye.z<0?.00115:-.00115
+   back.applyMatrix4(matrix)
+   if(back.z>=-camera.near)return
+   back.applyMatrix4(camera.projectionMatrix)
+   back.x=(1+back.x)*w/2;back.y=(1-back.y)*h/2
+  }
+  p.applyMatrix4(matrix)
   if(p.z>=-camera.near)return
   p.applyMatrix4(camera.projectionMatrix)
   p.x=(1+p.x)*w/2;p.y=(1-p.y)*h/2
@@ -211,27 +226,36 @@ export function paintGlass(c,w,h,camera,gun,isolated=false){
  // The coating reflects most strongly at grazing angles. Head-on the
  // clear band covers the reticle and leaves contrast on the target intact.
  const film=c.createLinearGradient(tx,ty,bx,by)
- film.addColorStop(0,'#19152dde');film.addColorStop(.18,'#352c6784')
- film.addColorStop(.33,'#56479400');film.addColorStop(.64,'#9663bd00')
- film.addColorStop(.86,'#914e7175');film.addColorStop(1,'#ffc079bf')
- c.globalAlpha=fade*(.13+side*.71);c.fillStyle=film;c.fill()
- const shift=eye.x*.36,dx=d.x-b.x,dy=d.y-b.y
+ film.addColorStop(0,'#122538db');film.addColorStop(.16,'#254e6896')
+ film.addColorStop(.31,'#56859400');film.addColorStop(.66,'#56355400')
+ film.addColorStop(.87,'#8c525775');film.addColorStop(1,'#e29a58ba')
+ c.globalAlpha=fade*(.14+side*.48+fresnel*.32);c.fillStyle=film;c.fill()
+ const shift=eye.x*.22,dx=d.x-b.x,dy=d.y-b.y
  const gleam=c.createLinearGradient(b.x+shift*dx,b.y+shift*dy,d.x+shift*dx,d.y+shift*dy)
- gleam.addColorStop(0,'#ffac84b0');gleam.addColorStop(.23,'#b05c9d48')
- gleam.addColorStop(.4,'#60448000');gleam.addColorStop(.6,'#60448000')
- gleam.addColorStop(.82,'#8e8fee55');gleam.addColorStop(1,'#9192f7a5')
- c.globalAlpha=fade*(.16+.62*side*side);c.fillStyle=gleam;c.fill()
+ gleam.addColorStop(0,'#ffd19fb0');gleam.addColorStop(.19,'#b5685448')
+ gleam.addColorStop(.37,'#60448000');gleam.addColorStop(.63,'#60448000')
+ gleam.addColorStop(.85,'#8abaed50');gleam.addColorStop(1,'#9ac4dda5')
+ c.globalAlpha=fade*(.10+.46*side*side+.24*fresnel);c.fillStyle=gleam;c.fill()
+ // A second projected edge gives the exposed glass real thickness when
+ // rotated. Do not draw an outline or a flash through the central aperture.
+ if(side>.08){
+  c.beginPath()
+  for(let i=2;i<points.length-2;i++)c.lineTo(points[i].x,points[i].y)
+  for(let i=polished.length-3;i>=2;i--)c.lineTo(polished[i].x,polished[i].y)
+  c.closePath()
+  c.globalAlpha=fade*(.19+.44*side);c.fillStyle='#223b43';c.fill()
+ }
  // Only the unmounted upper edge catches a narrow white highlight.
  c.beginPath()
  for(let i=2;i<points.length-2;i++)c.lineTo(points[i].x,points[i].y)
  const glint=c.createLinearGradient(b.x,b.y,d.x,d.y)
  glint.addColorStop(0,'#ffdcab');glint.addColorStop(.17,'#d5eaff85')
- glint.addColorStop(.53,'#93b7e41e');glint.addColorStop(.92,'#e1f9ff')
+ glint.addColorStop(.48+.17*eye.x,'#93b7e433');glint.addColorStop(.92,'#e1f9ff')
  glint.addColorStop(1,'#90b7de90')
  c.lineWidth=Math.max(1,size*.021);c.lineJoin='round'
- c.globalAlpha=fade*(.09+side*.26);c.strokeStyle='#251931';c.stroke()
+ c.globalAlpha=fade*(.12+side*.31);c.strokeStyle='#162833';c.stroke()
  c.lineWidth=Math.max(.75,size*.009)
- c.globalAlpha=fade*(.39+side*.54);c.strokeStyle=glint;c.stroke()
+ c.globalAlpha=fade*(.46+side*.45);c.strokeStyle=glint;c.stroke()
  c.restore()
 }
 const hinge=new T.Vector3()

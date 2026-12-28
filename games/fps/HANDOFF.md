@@ -2,6 +2,8 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+- 2.22.5 重新制作了无框 VMX。重建配件前先按[制作记录](tools/props/README.md#vmx-外壳)导出 `FPS_PRISM` 和 `FPS_VMX`。镜片和准星叠加的实战对照用 `surface-study.mjs --lens`，保留原档和首包的画面。
+
 - 2.22.4 支持枪身分区粗糙度。重建 `kit` 时在 [studio.py](tools/props/studio.py) 之后运行 [response.py](tools/props/response.py)，使用同一份原稿与输出目录。两份 GLB 继续使用各自的 ORM。
 
 - 2.22.3 开始对照 114 个固定机位。第一批修复了双手包胶的 UV，保留既有材质与接触点。重建用 `sh tools/rebuild.sh arms`、`node tools/compact.mjs --models` 和 `node tools/resources.mjs`，验收入口见 [M9](MODELING.md#m9实战质感基准和单项样片)。

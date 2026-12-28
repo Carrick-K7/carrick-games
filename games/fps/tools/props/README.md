@@ -13,6 +13,11 @@
 ```sh
 export BUILD123D_PYTHON=/root/.local/share/venvs/build123d/bin/python
 export FPS_PRISM="$PWD/../../.ci/prism.json"
+export FPS_VMX="$PWD/../../.ci/vmx.json"
+mkdir -p "$PWD/../../.ci"
+PYTHONDONTWRITEBYTECODE=1 "$BUILD123D_PYTHON" tools/vmx.py "$PWD/../../.ci/vmx-cad.json"
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
+  --python tools/prism_normals.py -- "$PWD/../../.ci/vmx-cad.json" "$FPS_VMX"
 PYTHONDONTWRITEBYTECODE=1 "$BUILD123D_PYTHON" tools/prism.py "$PWD/../../.ci/prism-cad.json"
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
   --python tools/prism_normals.py -- "$PWD/../../.ci/prism-cad.json" "$FPS_PRISM"
@@ -38,6 +43,12 @@ node tools/resources.mjs
 
 `dist/rigs.js` 记录镜头轴线，`tools/props/studio.mjs` 处理游戏坐标、材质和可动组件。镜头和动作共用两档模型。首局低细节贴图投影由客户端还原，原始图集保留纹理坐标。近景与首局模型使用相同的可逆压缩。可通过 `tests/imported.test.mjs`、`tests/assets.test.mjs`、`tests/attachments.test.mjs`、`tests/arsenal.test.mjs` 和 `tests/compact.test.mjs` 检查贴图、几何、配装、回放及加载预算。
 
+
+## VMX 外壳
+
+2.22.5 起 [VMX](../vmx.py) 和 [棱镜座](../prism.py) 共用 Blender 的[曲面整理](../prism_normals.py)。只替换这两件时，生成上面的两份 JSON 后运行 `sh tools/rebuild.sh addons`、`node tools/compact.mjs --models`、`node tools/resources.mjs`。保留两种精度与右手坐标系，镜像支撑同时翻转位置、法线与绕序。玻璃轮廓和反射由 [mounts.js](../../dist/mounts.js) 单独绘制。
+
+外壳按最终坐标网格的主法线方向展开，每个场景单位平铺 24 次。在导出时逐个比对还原后的顶点 UV，完全一致才省去重复记录。运行 `node tests/open-optic.test.mjs` 核对轴向、法线、分区包围范围、粗糙度和首包一致性。配套[涂层](../finish/README.md)可以单独重烘。
 
 ## 2.21.0 外观
 

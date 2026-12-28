@@ -13,6 +13,7 @@ import {studyViews} from './study-views.mjs'
 const [label,...args]=process.argv.slice(2)
 assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]+$/.test(label||''),'Specify a new name for this capture')
 const option=(name,def)=>args.find(a=>a.startsWith('--'+name+'='))?.split('=').slice(1).join('=')??def
+const lens=args.includes('--lens')
 const soft=args.includes('--cpu'),compact=args.includes('--field'),large=args.includes('--4k')
 assert(!large||!soft,'4K capture is only for inspecting GPU detail')
 const root=fileURLToPath(new URL('../dist/',import.meta.url))
@@ -42,10 +43,12 @@ try{
   return route.fulfill({path:join(root,url.pathname.slice(1)),contentType:mime[extname(url.pathname)]||'application/octet-stream'})
  })
  await page.goto(origin)
- const device=await page.evaluate(async({soft,compact,large,version,ids})=>{
+ const device=await page.evaluate(async({soft,compact,large,lens,version,ids})=>{
   const load=name=>import('/'+name+'.js?v='+version)
   const [{Round},{Display},{prepare,propDetail,propAtlas},{groupIndex},{finishProp},{roofs},{pickAttachment,customize},{cast}]=
    await Promise.all(['sim','render','preparation','loadout','collection','roofs','attachments','handling'].map(load))
+  const drawSight=lens?(await load('hud')).drawSight:null
+  const composite=lens?document.createElement('canvas'):null
   const seed=()=>{let x=537224;Math.random=()=>((x=Math.imul(x,1664525)+1013904223>>>0)/4294967296)}
   seed()
   const art=await prepare(compact?'field':'catalog',ids)
@@ -93,14 +96,26 @@ try{
    if(action==='turn'&&!r.inspection.active||action==='load'&&!r.reload)throw Error('Pose failed '+name)
    const level=view.held?.userData.level
    if(!p.climb&&level!==(compact?1:2))throw Error('Wrong weapon detail '+name+' '+level)
-   return {image:canvas.toDataURL('image/png').split(',')[1],size:[canvas.width,canvas.height],level,
+   if(composite){
+    const {width:w,height:h}=canvas
+    composite.width=w;composite.height=h
+    const c=composite.getContext('2d')
+    c.drawImage(canvas,0,0)
+    if(!p.climb&&!p.ride&&r.scopeMix<.992)view.drawGlass(c,w,h)
+    if(!p.climb)drawSight(c,w/2,h/2,w,h,r)
+    if(action==='aim'&&optic==='vmx'){
+     const [red,green,blue]=c.getImageData(w>>1,h>>1,1,1).data
+     if(red<green+30||red<blue+55)throw Error('Unlit VMX centre '+name)
+    }
+   }
+   return {image:(composite||canvas).toDataURL('image/png').split(',')[1],size:[canvas.width,canvas.height],level,
     hands:art.meshes.hands0_2===art.meshes.hands0_1?1:2,mask,camera:view.cam.position.toArray(),
     triangles:view.triangles,draws:view.drawCount}
   }
   const ext=gl?.getExtension('WEBGL_debug_renderer_info')
   return gl?(ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'WebGL 2'):'Raster'
- },{soft,compact,large,version,ids:[...new Set(views.map(v=>v.gun))]})
- const report={version,device,browser:browser.version(),soft,compact,large,frames:[]}
+ },{soft,compact,large,lens,version,ids:[...new Set(views.map(v=>v.gun))]})
+ const report={version,device,browser:browser.version(),soft,compact,large,lens,frames:[]}
  console.log(label,version,device,views.length,'views')
  for(const v of views){
   const {image,...meta}=await page.evaluate(v=>window.capture(v),v)

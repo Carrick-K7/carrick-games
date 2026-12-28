@@ -4,6 +4,7 @@ import {writeFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {gzipSync} from 'node:zlib'
 import {packMeshes} from './packing.mjs'
+import {boxUV} from '../dist/collection.js'
 export const {PI,cos,sin,abs,sqrt,min,max,pow,atan2,hypot}=Math, TAU=2*PI
 export const clip=(x,a=0,b=1)=>min(b,max(a,x)),mix=(a,b,t)=>a+t*(b-a),sp=(v,k)=>Math.sign(v)*abs(v)**k;
 export const rgb=(c)=>Array.isArray(c)?c:[(c>>16&255)/255,(c>>8&255)/255,(c&255)/255]
@@ -18,11 +19,11 @@ const basis=(n)=>abs(n[0])>abs(n[1])&&abs(n[0])>abs(n[2])?0:abs(n[1])>abs(n[2])?
 // snapping to the archive grid. Even the last triangle at a rounded pole
 // then has UV area if it has spatial area. Integer UV steps keep the
 // worst-case stretch at sqrt(3) and preserve density across adjacent parts.
-export function reliefChart(unitsPerMetre,tilesPerMetre){
+export function reliefChart(unitsPerMetre,tilesPerMetre,quantum=1){
  const step=tilesPerMetre/2
- if(!Number.isInteger(step)||step<1)throw Error('Relief must align to the 4096 UV grid')
+ if(!Number.isInteger(step)||step<1||![1,2].includes(quantum))throw Error('Relief must align to the 4096 UV grid')
  return {chart(points,faces){
-  const grid=points.map(p=>p.map(x=>Math.round(x/unitsPerMetre*8192)))
+  const grid=points.map(p=>p.map(x=>Math.round(x/unitsPerMetre*8192/quantum)*quantum))
   const axes=faces.map(([a,b,c])=>basis(cross(sub(grid[b],grid[a]),sub(grid[c],grid[a]))))
   return (face,j)=>{
    const axis=axes[face],p=grid[j]
@@ -257,6 +258,18 @@ export function cleanSurface(verts,indices,pieces,bands){
  }
  return [points.subarray(0,count*16),Uint32Array.from(faces),Float32Array.from(ranges),runs]
 }
+// Omit UVs only after restoring every coordinate losslessly from the
+// archive grid. Keep split vertices until after this check.
+function compactCharts(points,faces,density){
+ const n=points.length/16,pos=new Float32Array(n*3),uv=new Float32Array(n*2)
+ for(let i=0;i<n;i++)for(let j=0;j<3;j++)pos[i*3+j]=points.readInt16LE(16*i+2*j)/8192
+ boxUV(pos,faces,density,uv)
+ for(let i=0;i<n;i++){
+  for(let j=0;j<2;j++)if(uv[i*2+j]!==points.readInt16LE(16*i+12+2*j)/4096)
+   throw Error('UV chart does not survive reconstruction at vertex '+i)
+  points.writeUInt32LE(0,16*i+12)
+ }
+}
 export function archive(models,output,ao=true){
  const descriptor=[],data=[];let sum=0;
  for(const model of models){
@@ -277,7 +290,7 @@ export function archive(models,output,ao=true){
    // Field receivers and accessories share a global patina projection.
    // Generate it at unpack time. Native UV islands and portraits stay intact.
    const field=model.l===1&&/^(gear|addon_)/.test(model.name)
-   const projected=field&&!native
+   const projected=field&&!native&&!model.relief
    const n=p.v.length/11,indices=Uint32Array.from(p.idx),pieces=Float32Array.from(p.pieces),verts=Buffer.alloc(n*16)
    for(let i=0;i<n;i++){
     const j=i*11,k=i*16
@@ -294,12 +307,17 @@ export function archive(models,output,ao=true){
     if(!projected)for(let a=0;a<2;a++)verts.writeInt16LE(clip(Math.round(p.v[j+6+a]*(native?16384:4096)),-32767,32767),k+12+a*2)
    }
    offset+=n
-   const [points,faces,ranges,runs]=/^(gear|hands)\d+_/.test(model.name)?cleanSurface(verts,indices,pieces,p.bands):[verts,indices,pieces]
+   const clean=/^(gear|hands)\d+_|^addon_vmx_/.test(model.name)
+   const [points,faces,ranges,runs]=clean?cleanSurface(verts,indices,pieces,p.bands):[verts,indices,pieces]
    count+=points.length/16-n
    nt+=(faces.length-indices.length)/3
    if(!faces.length)continue
    const row=[model.name,p.j,p.m,points.length/16,faces.length,ranges.length]
-   if(runs?.length)row.push(runs)
+   if(runs?.length||model.relief)row.push(runs?.length?runs:null)
+   if(model.relief){
+    compactCharts(points,faces,model.relief)
+    row.push(model.relief)
+   }
    descriptor.push(row)
    data.push(points,Buffer.from(faces.buffer),Buffer.from(ranges.buffer))
   }
