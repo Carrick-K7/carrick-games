@@ -1,9 +1,9 @@
 // Metrics on decoded GPU/CPU mesh data. Include hidden faces, but weigh
 // projection distortion by surface area, never by triangle count.
-export function chartAudit(records){
+export function chartAudit(records,detail=false){
  let vertices=0,triangles=0,collapsed=0,unmapped=0,area=0,stretched=0,uvArea=0,worst=0
  for(const {g} of records){
-  const idx=g.index.array,pos=g.attributes.position.array,uv=g.attributes.uv.array
+  const idx=g.index.array,pos=g.attributes.position.array,uv=(detail&&g.attributes.uv1||g.attributes.uv).array
   vertices+=pos.length/3
   for(let i=0;i<idx.length;i+=3){
    const a=idx[i],b=idx[i+1],c=idx[i+2]

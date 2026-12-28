@@ -298,6 +298,13 @@ function compactCharts(points,faces,density){
   points.writeUInt32LE(0,16*i+12)
  }
 }
+function chartMode(model,part,material){
+ if(model.startsWith('gear'))return /^(AK|MN)_/.test(material)?null:'axial'
+ if(['uniform','rescue','airframe'].includes(material))return 'overlay'
+ if(/^courier/.test(model)&&part==='coachwork'&&material==='painted')return 'overlay'
+ if(/^(atlas|kestrel|stranded|courier|salvage)/.test(model)&&
+    ['painted','rubber','edge','metal','silver'].includes(material))return 'axial'
+}
 export function archive(models,ao=true){
  const descriptor=[],data=[]
  for(const model of models){
@@ -316,11 +323,11 @@ export function archive(models,ao=true){
   let offset=0;
   for(const p of parts){
    const native=/^(AK|MN)_/.test(p.m)
-   // Field receivers and accessories share a global patina projection.
-   // Generate it at unpack time. Native UV islands and portraits stay intact.
+   // Preserve source atlases. Tiled relief is reconstructed on the final grid.
    const field=model.l===1&&/^(gear|addon_)/.test(model.name)
    const density=model.relief??model.reliefByMaterial?.[p.m]
-   const projected=field&&!native&&!density
+   const planes=chartMode(model.name,p.j,p.m)
+   const projected=planes==='axial'||(field&&!native&&!density)
    const n=p.v.length/11,indices=Uint32Array.from(p.idx),pieces=Float32Array.from(p.pieces),verts=Buffer.alloc(n*16)
    for(let i=0;i<n;i++){
     const j=i*11,k=i*16
@@ -343,7 +350,11 @@ export function archive(models,ao=true){
    nt+=(faces.length-indices.length)/3
    if(!faces.length)continue
    const row=[model.name,p.j,p.m,points.length/16,faces.length,ranges.length]
-   if(runs?.length||density)row.push(runs?.length?runs:null)
+   if(runs?.length||density||planes)row.push(runs?.length?runs:null)
+   if(planes){
+    if(density)throw Error('Duplicate chart mode')
+    row.push(planes)
+   }
    if(density){
     compactCharts(points,faces,density)
     row.push(density)
