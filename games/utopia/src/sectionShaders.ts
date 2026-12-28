@@ -1,3 +1,4 @@
+import { cafeSurfaceShader } from './cafeSurface.ts'
 import { finishShader } from './finishes.ts'
 import { roomShader } from './roomShader.ts'
 import { quiltMaterial } from './quilt.ts'
@@ -24,6 +25,7 @@ precision highp float;
 uniform highp sampler2DShadow shade;
 uniform sampler2D signs;
 ${mapleShader}
+${cafeSurfaceShader}
 ${finishShader}
 ${quiltMaterial}
 ${roomShader}
@@ -66,7 +68,9 @@ void main(){
    bg*=1.-.32*exp(-6.*ring)-.15*exp(-1.8*ring)-.114*(1.-sun)*(1.-smoothstep(1.,2.5,ring));
    gl_FragColor=vec4(bg,1.);return;
  }
- if(style==50.){
+ if(style==50.&&F.y==74.){
+   coat=cafeSurface(c,P,Q,n,eye,vec4(74.,0.,F.zw),day,lamps);
+ }else if(style==50.){
    vec2 planks=P.xz*vec2(.654,3.65);
    planks.x+=floor(planks.y)*.367;
    vec2 f=fract(planks);
@@ -91,12 +95,14 @@ void main(){
    gl_FragColor=vec4(c,1.);return;
  }
  if(style>=63.&&style<=65.)c=finishSurface(c,Q,U,n,key,key,F.xy);
+ if(style>=66.&&style<=78.)coat=cafeSurface(c,P,Q,n,eye,F,day,lamps);
  if(style==57.) c=quiltColor(c,U);
  if(style==53.) c*=counterMaple(Q,n.y,F.y);
  if(style==5.){
    float a=texture2D(signs,vec2(U.x,1.-(F.y+1.-U.y)/F.z)).a;
    c=mix(c,vec3(1.,.961,.796),a);
  }
+ vec3 albedo=(style>=66.&&style<=78.)||(style==50.&&F.y==74.)?c:C;
  float shadow=1.-sun;
  vec3 fill=vec3(.74,.719,.694)+side+vec3(.03,.072,.104)*shadow;
  vec3 diffuse=vec3(1.,.934,.812)*(.36*lambert*sun+.048);
@@ -105,7 +111,7 @@ void main(){
  if(roomExtent.x>0.){
    // Keep the existing small shadow map for contact under furniture.
    vec3 night=c*vec3(.321,.424,.538);
-   c=mix(night,c,day)+roomLighting(P,n,C,day,lamps)*(.76+.24*sun);
+   c=mix(night,c,day)+roomLighting(P,n,albedo,day,lamps)*(.76+.24*sun);
  }else{
    // Illustrative floors have no simulated fixtures or switches.
    vec3 night=c*vec3(.42,.551,.702);
@@ -116,7 +122,8 @@ void main(){
  }
  if(style==3.||style==9.||style==10.)c+=C*(.31+.42*(1.-day));
  if(style==5.)c+=.09*C;
- if(style==53.&&dot(F.zw,F.zw)>.5)c=mapleHighlight(c+coat,day);
+ c+=coat;
+ if(style==53.&&dot(F.zw,F.zw)>.5)c=mapleHighlight(c*counterContact(Q,n.y),day);
  gl_FragColor=vec4(c,1.);
 }`
 export const roomScreen = `

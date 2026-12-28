@@ -100,9 +100,12 @@ export const mapCanopies = new Map<string, string>([
 const mapDistance = 480
 export const fineFoliage = new Set<string>()
 export const forestGroups = new Set<string>()
-export function custom(g: T.BufferGeometry) {
+type InstanceEffect = (parent: T.ShaderMaterial) => T.ShaderMaterial
+const effects = new Map<string, InstanceEffect>()
+export function custom(g: T.BufferGeometry, effect?: InstanceEffect) {
   const k = 'shape' + id++
   shapes[k] = g
+  if (effect) effects.set(k, effect)
   return k
 }
 export function land(pts: number[][]) {
@@ -384,7 +387,7 @@ export class Kit {
           b.skyline = variant(horizonCanopies.get(b.kind))
           b.overview = variant(mapCanopies.get(b.kind))
         }
-        b.mesh = new T.InstancedMesh(g, this.material, b.cap)
+        b.mesh = new T.InstancedMesh(g, effects.get(b.kind)?.(this.material) ?? this.material, b.cap)
         if (this.dynamic) b.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
         b.mesh.frustumCulled = !this.dynamic
         b.mesh.matrixAutoUpdate = false
