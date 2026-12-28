@@ -1,3 +1,7 @@
+import { animal } from './companionSurface.ts'
+import { furnishing } from './houseSurface.ts'
+import { cafeFinish as glaze } from './cafeSurface.ts'
+import { lathe } from './pottery.ts'
 import { barkDuration } from './pets.ts'
 import * as T from 'three'
 import { Kit, custom, cream, gold } from './kit.ts'
@@ -58,23 +62,24 @@ function fleece(n: number, waves: number) {
     dy.crossVectors(v, dx)
     coat(a.copy(v).add(dx)).sub(coat(b.copy(v).sub(dx)))
     coat(c.copy(v).add(dy)).sub(coat(d.copy(v).sub(dy)))
-    a.cross(c).normalize().lerp(v, 0.29).normalize()
+    a.cross(c).normalize().lerp(v, 0.43).normalize()
     coat(v)
     p.setXYZ(i, v.x, v.y, v.z)
     normal.setXYZ(i, a.x, a.y, a.z)
   }
   return custom(g)
 }
-const wool = fleece(31, 17.9),
-  tousled = fleece(16, 9.6)
+const wool = fleece(58, 17.9),
+  tousled = fleece(32, 9.6)
+const fluff = fleece(16, 5.8)
 const thread = custom(new T.TorusGeometry(0.5, 0.031, 6, 36))
 
 // A small stitched ball, also used verbatim between the dog's jaws.
 export const ballRadius = 0.034
 function ball(k: Kit, t: number) {
-  k.ball(0, 0, 0, 0.068, 0.068, 0.068, 0xf37843)
+  k.ball(0, 0, 0, 0.068, 0.068, 0.068, 0xf37843, furnishing.rug(.064,.064))
   for (const s of sides) {
-    k.add(thread, 0, 0, s * 0.013, 0.0635, 0.0635, 0.055, cream, 0, 0, 0, t)
+    k.add(thread, 0, 0, s * 0.013, 0.0635, 0.0635, 0.055, cream, furnishing.edge, 0, 0, t)
   }
   k.add(pom, 0.033 * cos(t), 0.033 * sin(t), 0, 0.01, 0.01, 0.011, 0xffca72)
 }
@@ -103,6 +108,7 @@ export function throwPoint(x: number, z: number, tx: number, tz: number, y: numb
   return { x: x + f * (tx - x), y: y + ballRadius + h, z: z + f * (tz - z) }
 }
 
+type RestHeight = (x: number, z: number) => number
 // Rear legs bend forward at the stifle and back at the hock. During stance
 // feet travel exactly the inverse of the dog's forward motion.
 function leg(
@@ -119,6 +125,7 @@ function leg(
   leap: number,
   jumpArc: number,
   detail: boolean,
+  ground?: RestHeight,
 ) {
   const baseZ = (fore ? 0.043 : 0.046) * s
   let x = hipX + (fore ? 0.011 : -0.011),
@@ -144,6 +151,7 @@ function leg(
     y += (fore ? 0.042 : 0.017) * jumpArc
     pawTilt = (fore ? -0.46 : -0.83) * jumpArc
   }
+  if (ground) y += ground(x + 0.005, z)
   const dx = x - hipX,
     dy = y - hipY
   const kneeX = hipX + dx * 0.47 + (fore ? -0.014 : 0.031)
@@ -160,7 +168,7 @@ function leg(
     Math.hypot(kneeX - hipX, kneeY - hipY) + 0.047,
     thigh * 1.06,
     apricot,
-    0,
+    animal.tuft,
     0,
     0,
     Math.atan2(kneeX - hipX, hipY - kneeY),
@@ -175,23 +183,23 @@ function leg(
     Math.hypot(x - kneeX, y - kneeY) + 0.034,
     0.049,
     biscuit,
-    0,
+    animal.tuft,
     0,
     0,
     Math.atan2(x - kneeX, kneeY - y),
   )
-  k.add(detail ? tousled : 'orb', x + 0.005, y + 0.003, z, 0.067, 0.043, 0.051, honey, 0, 0, 0, pawTilt)
+  k.add(detail ? tousled : 'orb', x + 0.005, y + 0.003, z, 0.067, 0.043, 0.051, honey, animal.tuft, 0, 0, pawTilt)
   if (detail)
     for (let j = -1; j <= 1; j++) {
       k.add(
-        pom,
+        fluff,
         x + 0.027 - 0.003 * j * j,
         y + 0.022 * sin(pawTilt) - 0.002,
         z + j * 0.012,
         0.024,
         0.025,
         0.017,
-        milk,
+        0xf5c690,animal.tuft,
       )
     }
 }
@@ -206,21 +214,21 @@ function tail(k: Kit, t: number, x: number, y: number, excitement: number, sleep
     bendZ = tipZ * 0.44
   k.rod(x, y, 0, bendX, bendY, bendZ, 0.027, apricot)
   k.rod(bendX, bendY, bendZ, tipX, tipY, tipZ, 0.028, apricot)
-  k.add(pom, bendX, bendY, bendZ, 0.033, 0.033, 0.033, biscuit)
-  k.add(detail ? tousled : 'orb', tipX, tipY, tipZ, 0.068, 0.075, 0.067, honey, 0, wag, 0.32 * wag)
+  k.add(pom, bendX, bendY, bendZ, 0.033, 0.033, 0.033, biscuit, animal.tuft)
+  k.add(detail ? tousled : 'orb', tipX, tipY, tipZ, 0.068, 0.075, 0.067, honey, animal.tuft, wag, 0.32 * wag)
   if (detail)
     for (let j = 0; j < 7; j++) {
       const a = (TAU * j) / 7
       k.add(
-        pom,
+        fluff,
         tipX + 0.023 * cos(a),
         tipY + 0.016 * sin(3 * a),
         tipZ + 0.024 * sin(a),
         0.028,
         0.039,
         0.027,
-        j % 3 ? honey : milk,
-        0,
+        j % 3 ? honey : 0xf8c78c,
+        animal.tuft,
         a,
         0,
         -0.54,
@@ -241,16 +249,16 @@ function face(
 ) {
   const coat = detail ? wool : 'orb',
     curl = detail ? tousled : 'orb'
-  k.add(coat, -0.005, 0.006, 0, 0.165, 0.158, 0.164, biscuit)
-  k.add(curl, 0.009, 0.053, 0, 0.138, 0.076, 0.141, honey)
+  k.add(coat, -0.005, 0.006, 0, 0.165, 0.158, 0.164, biscuit, animal.curl)
+  k.add(curl, 0.009, 0.053, 0, 0.138, 0.076, 0.141, honey, animal.tuft)
   for (const s of sides) {
     // Pendulous ears lag the body with a slight asymmetry at every bound.
     const swing = flop + 0.05 * sin(4.6 * t + s * 0.82)
     const ex = -0.027 - 0.033 * sin(swing)
     const ey = 0.027 - 0.042 * cos(swing)
     const ez = (0.077 + 0.022 * Math.abs(swing)) * s
-    k.add(curl, -0.019, 0.026, 0.068 * s, 0.079, 0.085, 0.055, ear)
-    k.add(coat, ex, ey, ez, 0.093, 0.128, 0.062, ear, 0, -0.05 * s, -0.22 * s, -swing)
+    k.add(curl, -0.019, 0.026, 0.068 * s, 0.079, 0.085, 0.055, ear, animal.tuft)
+    k.add(coat, ex, ey, ez, 0.093, 0.128, 0.062, ear, animal.curl, -0.05 * s, -0.22 * s, -swing)
     k.add(
       curl,
       ex + 0.011,
@@ -260,7 +268,7 @@ function face(
       0.092,
       0.058,
       0xc47540,
-      0,
+      animal.tuft,
       0.18 * s,
       -0.22 * s,
       -swing,
@@ -271,7 +279,7 @@ function face(
         const q = 0.034 * cos(angle),
           r = 0.041 * sin(angle)
         k.add(
-          pom,
+          fluff,
           ex + 0.006 + q * cos(swing) + r * sin(swing),
           ey - 0.009 + r * cos(swing) - q * sin(swing),
           ez + 0.013 * s,
@@ -279,7 +287,7 @@ function face(
           0.046,
           0.033,
           j % 3 ? 0xc47540 : ear,
-          0,
+          animal.tuft,
           0.1 * s,
           -0.25 * s,
           -swing + 0.22 * sin(6 * angle),
@@ -297,7 +305,7 @@ function face(
           0.042,
           0.036,
           j % 2 ? honey : biscuit,
-          0,
+          animal.tuft,
           0.34 * s,
           0.24 * s,
           -0.27,
@@ -308,8 +316,8 @@ function face(
       z = 0.033 * s
     k.add(pom, 0.059, 0.002, z, 0.028, 0.029, 0.031, chestnut, 0, 0.14 * s)
     if (open > 0.13) {
-      k.ball(0.066, 0.003, z, 0.024, 0.028 * open, 0.026, coffee)
-      k.ball(0.071, 0.004, z - 0.001 * s, 0.022, 0.023 * open, 0.023, black)
+      k.ball(0.066, 0.003, z, 0.024, 0.028 * open, 0.026, coffee, animal.eye)
+      k.ball(0.071, 0.004, z - 0.001 * s, 0.022, 0.023 * open, 0.023, black, animal.eye)
       k.ball(0.0804, 0.008 * open, z - 0.0045, 0.0066, 0.0076 * open, 0.0073, 0xfffbed, 10)
       if (detail) k.add(pom, 0.081, 0.0004, z + 0.004, 0.0033, 0.003 * open, 0.0034, 0xbdcbde)
     }
@@ -318,11 +326,11 @@ function face(
       k.add(pom, 0.076, 0.004, z, 0.0038, 0.004, 0.024, coffee, 0, 0.2 * s)
       k.add(pom, 0.074, 0.002, z + 0.011 * s, 0.003, 0.0032, 0.009, coffee, 0, 0.21 * s, 0.47 * s)
     }
-    k.add(curl, 0.061, 0.023, z + 0.002 * s, 0.024, 0.014, 0.032, honey, 0, 0.26 * s, 0.15 * s)
-    k.add(curl, 0.056, -0.023, s * 0.043, 0.049, 0.046, 0.049, honey)
+    k.add(curl, 0.061, 0.023, z + 0.002 * s, 0.024, 0.014, 0.032, honey, animal.tuft, 0.26 * s, 0.15 * s)
+    k.add(curl, 0.056, -0.023, s * 0.043, 0.049, 0.046, 0.049, honey, animal.tuft)
   }
   const jawY = -0.041 - 0.016 * mouth
-  k.add(curl, 0.066, jawY, 0, 0.058, 0.027, 0.061, honey)
+  k.add(curl, 0.066, jawY, 0, 0.058, 0.027, 0.061, honey, animal.tuft)
   k.ball(0.081, -0.034 - 0.008 * mouth, 0, 0.041, 0.009 + 0.027 * mouth, 0.054, coffee)
   if (carry) {
     frame.copy(k.base)
@@ -347,7 +355,7 @@ function face(
       )
   }
   for (const s of sides) {
-    k.add(curl, 0.079, -0.019, 0.017 * s, 0.053, 0.045, 0.053, milk)
+    k.add(curl, 0.079, -0.019, 0.017 * s, 0.053, 0.045, 0.053, milk, animal.tuft)
     if (detail)
       for (let j = 0; j < 3; j++) {
         k.add(
@@ -363,8 +371,8 @@ function face(
       }
   }
   // A rounded triangular nose with nostrils, wet glint and short philtrum.
-  k.ball(0.103, -0.009, 0, 0.025, 0.019, 0.034, nose)
-  k.add(pom, 0.106, -0.014, 0, 0.015, 0.018, 0.021, nose)
+  k.ball(0.103, -0.009, 0, 0.025, 0.019, 0.034, nose, animal.nose)
+  k.add(pom, 0.106, -0.014, 0, 0.015, 0.018, 0.021, nose, animal.nose)
   k.add(pom, 0.114, -0.005, 0, 0.005, 0.004, 0.014, 0x918189)
   for (const s of sides) k.add(pom, 0.113, -0.009, s * 0.008, 0.004, 0.006, 0.007, black)
   if (detail) k.rod(0.105, -0.019, 0, 0.104, -0.031, 0, 0.0026, coffee, 0, 'pole')
@@ -391,6 +399,7 @@ export function teddy(
   phase?: number,
   look = 0,
   detail = true,
+  ground?: RestHeight,
 ) {
   const walking = action === 'walk',
     carry = action === 'carry',
@@ -433,14 +442,15 @@ export function teddy(
         leap,
         arc,
         detail,
+        ground,
       )
     }
   const centreX = (hipX + shoulderX) * 0.5,
     centreY = (hipY + shoulderY) * 0.5
-  k.add(coat, centreX, centreY, 0, 0.248, 0.132 + breath, 0.132, apricot, 0, 0, 0, rise)
-  k.add(curl, hipX, hipY, 0, 0.136, 0.126, 0.139, apricot)
-  k.add(curl, shoulderX, shoulderY, 0, 0.131, 0.134, 0.136, biscuit)
-  k.add(curl, shoulderX + 0.033, shoulderY - 0.011, 0, 0.078, 0.107, 0.103, honey, 0, 0, 0, -0.31)
+  k.add(coat, centreX, centreY, 0, 0.248, 0.132 + breath, 0.132, apricot, animal.curl, 0, 0, rise)
+  k.add(curl, hipX, hipY, 0, 0.136, 0.126, 0.139, apricot, animal.tuft)
+  k.add(curl, shoulderX, shoulderY, 0, 0.131, 0.134, 0.136, biscuit, animal.tuft)
+  k.add(curl, shoulderX + 0.033, shoulderY - 0.011, 0, 0.078, 0.107, 0.103, honey, animal.tuft, 0, 0, -0.31)
   tail(k, t, hipX - 0.042, hipY + (sleeping ? 0.012 : 0.027), alert, sleeping, detail)
 
   const headX = sleeping ? 0.116 : eating ? 0.14 : sitting ? 0.063 : 0.105 + 0.009 * arc
@@ -451,9 +461,9 @@ export function teddy(
       : shoulderY + (sitting ? 0.083 : 0.075) + 0.009 * woof + 0.006 * arc + 0.003 * sin(t * 3.3)
   const neckX = (shoulderX + headX) * 0.5,
     neckY = (shoulderY + headY) * 0.5
-  k.add(curl, neckX, neckY, 0, 0.114, 0.137, 0.117, honey)
+  k.add(curl, neckX, neckY, 0, 0.114, 0.137, 0.117, honey, animal.tuft)
   const collarPitch = Math.atan2(shoulderX - headX, headY - shoulderY)
-  k.add('c', neckX, neckY, 0, 0.136, 0.021, 0.136, sea, 0, 0, 0, collarPitch)
+  k.add('c', neckX, neckY, 0, 0.136, 0.021, 0.136, sea, furnishing.edge, 0, 0, collarPitch)
   k.add(
     'c',
     neckX - 0.008 * sin(collarPitch),
@@ -471,7 +481,10 @@ export function teddy(
   if (!sleeping && !eating) {
     const cx = neckX + 0.067 * cos(collarPitch),
       cy = neckY + 0.067 * sin(collarPitch)
-    k.add('c', cx, cy - 0.011, 0, 0.031, 0.007, 0.031, gold, 0, 0, 0, pi * 0.5)
+    k.add('disc',cx,cy-.011,0,.031,.007,.031,gold,animal.tag,0,0,pi*.5)
+    k.add(thread,cx+.0035,cy-.011,0,.028,.028,.028,cream,animal.tag,pi*.5)
+    k.add(thread,cx,cy+.006,0,.012,.012,.032,gold,animal.tag)
+    k.add(pom,cx+.004,cy,0,.003,.004,.004,chestnut)
     k.add(pom, cx + 0.003, cy - 0.012, 0, 0.004, 0.011, 0.012, chestnut)
     for (let j = -1; j <= 1; j++)
       k.add(pom, cx + 0.004, cy - 0.004 - j * j * 0.002, j * 0.006, 0.003, 0.004, 0.004, chestnut)
@@ -535,9 +548,9 @@ function cushionRim() {
 const bolster = cushionRim()
 export function petBed(k: Kit, x: number, y: number, z: number, a = 0) {
   k.at(x, y, z, a)
-  k.add('disc', 0, 0.024, 0, 0.585, 0.045, 0.446, darkSea)
-  k.ball(0, 0.034, 0, 0.564, 0.042, 0.421, 0xf8d49b)
-  k.add(bolster, 0, 0, 0, 1, 1, 1, sea)
+  k.add('disc', 0, 0.02325, 0, 0.585, 0.0465, 0.446, darkSea,furnishing.seat(.585,.446))
+  k.ball(0, 0.034, 0, 0.564, 0.042, 0.421, 0xf8d49b,furnishing.seat(.564,.421))
+  k.add(bolster, 0, 0, 0, 1, 1, 1, sea, furnishing.seat(1,1))
   k.add(thread, 0, 0.041, 0, 0.567, 0.431, 0.118, 0x64bcb1, 0, 0, -pi * 0.5)
   for (let j = 0; j < 56; j++) {
     const angle = (TAU * j) / 56,
@@ -560,36 +573,21 @@ export function petBed(k: Kit, x: number, y: number, z: number, a = 0) {
   k.at()
 }
 
-const ceramic = custom(
-  new T.LatheGeometry(
-    [
-      [0, 0.006],
-      [0.061, 0.006],
-      [0.068, 0.007],
-      [0.071, 0.012],
-      [0.069, 0.028],
-      [0.066, 0.044],
-      [0.063, 0.048],
-      [0.058, 0.048],
-      [0.055, 0.046],
-      [0.053, 0.026],
-      [0.046, 0.017],
-      [0.032, 0.014],
-      [0, 0.014],
-    ].map(([r, h]) => new T.Vector2(r, h)),
-    38,
-  ),
-)
+const ceramic=lathe([
+  [0,.006],[.061,.006],[.068,.007],[.071,.012],[.069,.028],[.066,.044],
+  [.064,.047],[.062,.048],[.058,.048],[.055,.046],[.053,.026],[.046,.017],
+  [.032,.014],[0,.014],
+],48)
 
 // Coordinates mark the food bowl. Its matching water dish is to local +Z.
 export function petBowl(k: Kit, x: number, y: number, z: number, a = 0, food = 1) {
   const r = rand(17565)
   food = clamp(food)
   k.at(x, y, z, a)
-  k.add('round', 0, 0.004, 0.0825, 0.197, 0.008, 0.362, 0xddae75)
-  k.add('round', 0, 0.008, 0.0825, 0.182, 0.004, 0.347, 0xf4cc97)
+  k.add('round', 0, 0.004, 0.0825, 0.197, 0.008, 0.362, 0xddae75,furnishing.rug(.197,.362))
+  k.add('round', 0, 0.008, 0.0825, 0.182, 0.004, 0.347, 0xf4cc97,furnishing.rug(.182,.347))
   for (const d of [0, 0.165]) {
-    k.add(ceramic, 0, 0.004, d, 1, 1, 1, d ? sea : 0xe77d55)
+    k.add(ceramic, 0, 0.004, d, 1, 1, 1, d ? sea : 0xe77d55,glaze.porcelain)
     k.add(thread, 0, 0.05, d, 0.123, 0.123, 0.071, cream, 0, 0, pi * 0.5)
     k.cyl(0, 0.021, d, 0.092, 0.009, cream)
     for (const s of sides) {
@@ -598,7 +596,7 @@ export function petBowl(k: Kit, x: number, y: number, z: number, a = 0, food = 1
         k.add(pom, 0.068 * s, 0.036 - j * j * 0.003, d + 0.009 * j, 0.005, 0.007, 0.007, cream)
     }
   }
-  k.cyl(0, 0.033, 0.165, 0.106, 0.018, 0x79bfcc)
+  k.cyl(0, 0.033, 0.165, 0.106, 0.018, 0x79bfcc,animal.water)
   k.add(thread, 0.013, 0.042, 0.171, 0.038, 0.039, 0.017, 0xb0ede4, 0, 0, pi * 0.5)
   k.add(pom, -0.021, 0.042, 0.141, 0.03, 0.002, 0.009, 0xe2fcf3, 0, 0.61)
   if (food > 0) {

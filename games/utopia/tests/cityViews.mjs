@@ -46,8 +46,35 @@ export function cityView(s) {
   const car = w.coupe
   const snapshot = s.drive && { ...car }
   const unit = s.cut?.[0] ?? s.enter ?? 0
+  const dog = s.pet && w.pets.at(lot,unit)
+  const before = dog && dog.snapshot()
+  if (s.pet) {
+    if (!dog) throw Error('Missing resident dog ' + s.id)
+    const [phase,x,back,a,age] = s.pet
+    dog.restore({...before,phase,x,back,a,age,gait:2.29})
+  }
   if (typeof s.lamp === 'boolean' && w.rooms.light(lot, unit, w.minutes) !== s.lamp) w.rooms.switch(lot, unit, w.minutes)
-  if (s.enter !== undefined) {
+  if(s.supper){
+    const ma=w.people.find(p=>p.name==='马雨桐')
+    w.rooms.reset()
+    Object.assign(ma,{at:lot,hidden:true,speed:0,work:null,visit:undefined})
+    c.focus(ma)
+    w.rooms.enter(ma,1095)
+    let reached=false
+    const [meal,t]=s.supper
+    for(let i=0;i<1320;i++){
+      w.rooms.advance(ma,.05,1095)
+      c.update(.05,w)
+      const v=ma.visit
+      if(v?.l===lot && v.still && v.furniture && v.seated && !v.rise &&
+         (meal ? v.phase==='在家用餐' && v.seat===0 : v.seat>0) &&
+         v.time>=t-.0001 && v.time<t+.0501) {
+        reached=true
+        break
+      }
+    }
+    if(!reached)throw Error('Missing real seat pose '+s.id+' '+ma.visit?.phase+' '+ma.visit?.time)
+  } else if (s.enter !== undefined) {
     const visitor = c.explore(w)
     visitor.arrive(lot,unit)
     if (visitor.building !== lot || visitor.unit !== unit) throw Error('Could not enter selected unit')
@@ -89,7 +116,8 @@ export function cityView(s) {
     Object.assign(car, { owned: true, active: true, cockpit: true, bay: -1, steer: .14, x: -106, y: .108, z: -74.56, a: 0, slope: 0, speed: 5.47 })
     c.explore(w).pilot()
     ui.refresh()
-  } else if (s.eye) {
+  }
+  if(s.eye) {
     const a = lot ? (lot.axis ?? 0) + lot.turn * Math.PI / 2 : 0
     const cs = Math.cos(a), sn = Math.sin(a)
     const point = ([x, y, z]) => lot ? [lot.x + x * cs + z * sn, y, lot.z + z * cs - x * sn] : [x, y, z]
@@ -105,7 +133,7 @@ export function cityView(s) {
       c.now.d = Math.hypot(...p.map((x, i) => x - q[i]))
     }
   } else if (s.goal) Object.assign(c.goal, s.goal)
-  else c.fly(s.fly)
+  else if(s.fly!==undefined) c.fly(s.fly)
   d.dirty = true
   d.lastReflection = -1
   if (!s.follow) c.update(0, w, true)
@@ -116,7 +144,7 @@ export function cityView(s) {
   const row = {
     lamp: s.bedRig ? w.rooms.light(lot,c.following.visit.unit,w.minutes) : typeof s.lamp === 'boolean' ? w.rooms.light(lot,unit,w.minutes) : undefined,
     lot: lot?.id, time: w.minutes, weather: w.weather, t: w.t,
-    u: s.tuck ? c.following.visit.motion.time : undefined, stage: c.following?.visit?.phase, room: g.section && [g.section.unit, g.section.floor],
+    u: s.supper ? c.following.visit.time : s.tuck ? c.following.visit.motion.time : undefined, stage: c.following?.visit?.phase, room: g.section && [g.section.unit, g.section.floor],
     eye: cam.position.toArray(), rotation: cam.quaternion.toArray(), projection: cam.projectionMatrix.toArray(),
     size: [g.canvas.width, g.canvas.height], quality: d.level, calls: d.calls, triangles: d.triangles,
   }
@@ -125,6 +153,7 @@ export function cityView(s) {
     Object.assign(car, snapshot)
     ui.refresh()
   }
+  if (dog) dog.restore(before)
   return row
 }
 

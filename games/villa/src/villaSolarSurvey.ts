@@ -1,3 +1,4 @@
+import { filterVillaMetalLight } from './villaMetalOptics.js';
 import * as THREE from 'three';
 import { createIndoorContacts, createNeutralIndoorContacts, VILLA_RUG_CONTACT_GLSL, VILLA_FLOOR_CONTACT_GLSL } from './villaInteriorContacts.js';
 import type { VillaRoomRadiance } from './villaRoomRadiance.js';
@@ -114,6 +115,7 @@ export function addSurveyedSun(
     if (seen.has(mat) || (!(mat instanceof THREE.MeshStandardMaterial) && !(mat instanceof THREE.MeshLambertMaterial) && !(mat instanceof THREE.MeshPhongMaterial))) return;
     seen.add(mat);
     const original = mat.onBeforeCompile, prev = original.bind(mat), key = mat.customProgramCacheKey();
+    const hairline = !!mat.userData.villaMilledShadow && !softwareSurvey;
     const pathReceiver = !!pathLampLevel && receivesVillaPathLight(mat);
     const localRadiance = radiance && mat instanceof THREE.MeshStandardMaterial &&
       (mat.roughness < .87 || mat.roughnessMap || mat.normalMap || mat.metalness > 0) ? radiance : null;
@@ -165,9 +167,10 @@ export function addSurveyedSun(
       }
       #endif
       #include <lights_fragment_end>`);
+      if(hairline)shader.fragmentShader=filterVillaMetalLight(shader.fragmentShader);
     };
     allowVillaWallLighting(mat, original);
-    mat.customProgramCacheKey = () => key + '|estate-sun-and-room-field-v4|local-lamp-loop-v1' + (softwareSurvey?'|unshadowed-visible-v1':'') + (pathReceiver?'|path-irradiance-v1':'') + (houseBounce?'|house-bounce-v1':'') + (localRadiance?'|measured-room-v1':'') + (facade?'|measured-garden-v1':'') + (fineContacts?'|fine-contact-v1':'') + (rugs?'|wool-contact-v1':'') + (chalk?'|chalk-v1':'');
+    mat.customProgramCacheKey = () => key + '|estate-sun-and-room-field-v4|local-lamp-loop-v1' + (softwareSurvey?'|unshadowed-visible-v1':'') + (pathReceiver?'|path-irradiance-v1':'') + (houseBounce?'|house-bounce-v1':'') + (localRadiance?'|measured-room-v1':'') + (facade?'|measured-garden-v1':'') + (fineContacts?'|fine-contact-v1':'') + (rugs?'|wool-contact-v1':'') + (chalk?'|chalk-v1':'') + (hairline?'|hairline-v1':'');
     mat.needsUpdate = true;
   };
   root.traverse(object => {

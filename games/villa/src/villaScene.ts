@@ -28,6 +28,7 @@ import { createVillaBrookWalk } from './villaBrookWalk.js';
 import { createVillaPastureBlooms } from './villaPastureBlooms.js';
 import { createVillaLandingLibrary } from './villaLandingLibrary.js';
 import { VILLA_ESTATE_BOUNDS } from './villaEstateLayout.js';
+import { satinBronze, loadBronze } from './villaDrawnBronze.js';
 import { villaBeddedStone, villaQuarryStone, loadVillaQuarry } from './villaQuarryFinish.js';
 import { createVillaEnvelope } from './villaEnvelope.js';
 import { villaGuardStock } from './villaTerraceGuard.js';
@@ -331,6 +332,7 @@ export class VillaScene {
   private readonly roomMirrors: ReturnType<typeof installVillaRoomMirrors>;
   private readonly roomSwatches: ReturnType<typeof interiorSwatches>;
   private readonly groundSwatches: ReturnType<typeof courtyardSwatches>;
+  private readonly bronze?: ReturnType<typeof loadBronze>;
   private readonly quarry?: ReturnType<typeof loadVillaQuarry>;
   private readonly loom?: ReturnType<typeof loadVillaLoom>;
   private readonly radiance?: VillaRoomRadiance;
@@ -491,8 +493,11 @@ export class VillaScene {
     };
     this.homeModel = createVillaHomeModel(this.scene);
     const glow = (id: string) => this.homeModel.glow(id);
-    const limestone=villaQuarryStone(),bed=villaBeddedStone(limestone);
-    createVillaEnvelope(this.scene, materials,limestone,this.homeModel.portico,bed);
+    const limestone=villaQuarryStone(),bed=villaBeddedStone(limestone),bronze=satinBronze();
+    createVillaEnvelope(this.scene, materials,limestone,this.homeModel.portico,bed,bronze);
+    if(!this.lowSpec && this.renderer.capabilities.maxTextureSize>=2048 && resolveAsset && typeof createImageBitmap==='function'){
+      this.bronze=loadBronze(bronze,resolveAsset,finishReady);
+    }
     if(!this.lowSpec && this.renderer.capabilities.maxTextureSize>=4096 && resolveAsset && typeof createImageBitmap==='function'){
       this.quarry=loadVillaQuarry(limestone,resolveAsset,finishReady,bed);
     }
@@ -1058,6 +1063,7 @@ export class VillaScene {
     this.contactLight?.dispose(); this.contactLight = null;
     this.readback?.dispose(); this.readback=null; this.homeCutKey=null;
     this.roomMirrors?.dispose();this.staticView?.dispose();this.surveyedSun?.dispose();
+    this.bronze?.dispose();
     this.quarry?.dispose();
     this.loom?.dispose();
     this.radiance?.dispose();

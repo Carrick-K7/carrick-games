@@ -20,9 +20,15 @@ function plane(ids: number[]=front, vertices=[-2,-2,0, 2,-2,0, -2,2,0, 2,2,0]) {
 /** Independent check against Three's actual source triangles, not their bounding planes. */
 function allCornerRaysHit(eye: THREE.Vector3, box: THREE.Box3, object: THREE.Object3D) {
   object.updateWorldMatrix(true,true);
+  // Ask for an actual hit on each ray. Once the ray meets a triangle,
+  // a second intersection with fine trim behind it cannot affect the proof.
+  const meshes:THREE.Mesh[]=[];
+  object.traverse(o=>{if(o instanceof THREE.Mesh)meshes.push(o);});
+  meshes.sort((a,b)=>a.geometry.getAttribute('position').count-b.geometry.getAttribute('position').count);
   for(const x of [box.min.x,box.max.x]) for(const y of [box.min.y,box.max.y]) for(const z of [box.min.z,box.max.z]) {
     const ray=point(x,y,z).sub(eye), distance=ray.length();
-    if(!new THREE.Raycaster(eye,ray.normalize(),0,distance-.001).intersectObject(object,true).length) return false;
+    const probe=new THREE.Raycaster(eye,ray.normalize(),0,distance-.001);
+    if(!meshes.some(mesh=>probe.intersectObject(mesh,false).length>0))return false;
   }
   return true;
 }

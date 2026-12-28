@@ -52,7 +52,7 @@ export interface VillaPet extends VillaPosition, VillaPetLife {
 export interface VillaPetsState {
   pets: VillaPet[];
   company?: VillaCompanionVisit;
-  /** Latest ground-level visitor position; feeding requires advance() to supply it. */
+  /** Ground-level visitor shared by first input and subsequent simulation steps. */
   visitor: VillaPosition | null;
   /** Live, read-only scene/car boxes. Never include this model's own drivingColliders. */
   colliders: readonly VillaCollider[];
@@ -472,18 +472,23 @@ function move(pet: VillaPet, state: VillaPetsState, dt: number, pace?: number): 
     if (!bird && !visiting) { pet.mode = 'idle'; pet.timer = 0.5 + random(pet) * 0.7; }
   }
 }
+export interface VillaPetWeather { raining: boolean }
+export function locateVillaPetVisitor(state:VillaPetsState,colliders:readonly VillaCollider[],
+  visitor?:VillaPosition,driving=false){
+  state.colliders = colliders;
+  state.visitor = visitor && !driving && [visitor.x, visitor.y, visitor.z].every(Number.isFinite) ? { ...visitor } : null;
+}
+
 /**
  * Seconds, deterministic for identical calls. Invalid/nonpositive dt is ignored.
  * At most two seconds are simulated per call (suspended tabs discard backlog),
  * in <=1/30s swept steps. Cars must stop before overlapping pets: a collider
  * inserted on top of a pet causes it to wait, never an arbitrary escape teleport.
  */
-export interface VillaPetWeather { raining: boolean }
 export function advanceVillaPets(state: VillaPetsState, dt: number, colliders: readonly VillaCollider[], visitor?: VillaPosition, weather?: VillaPetWeather,
   clock?: VillaLifeMoment, feeder?: VillaPetFeedingPort, company?: VillaCompanionOptions): void {
   if (!Number.isFinite(dt) || dt <= 0) return;
-  state.colliders = colliders;
-  state.visitor = visitor && !company?.driving && [visitor.x, visitor.y, visitor.z].every(Number.isFinite) ? { ...visitor } : null;
+  locateVillaPetVisitor(state,colliders,visitor,company?.driving);
   const raining = !!weather?.raining;
   if (raining !== state.raining) {
     state.raining = raining;

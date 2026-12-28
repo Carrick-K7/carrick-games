@@ -7,7 +7,10 @@ import { millSection, slabFaces, type Section } from './villaArchitecturalStock.
 import { fitTerraceDrains, lineLoggia, paveTerrace } from './villaTerraceStone.js';
 import { faceInteriorWalls, fitCeiling, fitRoomLining, putInteriorFloor, roomFinishes, tintGeometry } from './villaRoomLining.js';
 import { dressTimber, exteriorTimber, stoneTint, sample01 } from './villaWeatheredFinish.js';
-import { exteriorPane, fitExteriorGlass, flashedRoof } from './villaExteriorBuildEnvelope.js';
+import { casePassage, fitFixedLight } from './villaOpeningStock.js';
+import { satinBronze } from './villaDrawnBronze.js';
+import { tagMillMaterial } from './villaMillFinish.js';
+import { fitExteriorGlass, flashedRoof } from './villaExteriorBuildEnvelope.js';
 import { VILLA_BLOCKS, VILLA_OPENING_SCHEDULE, VILLA_SKIRTING_SPANS, type VillaMaterial, type VillaWallSpan } from './villaWorld.js';
 import { VILLA_WEST_WALL as W, VILLA_EAST_WALL as E, VILLA_NORTH_WALL as N, VILLA_SOUTH_WALL as S, VILLA_GARAGE_EXTENT as G } from './villaEstateLayout.js';
 
@@ -20,30 +23,20 @@ function atSpan(b: VillaModelBuilder, s: VillaWallSpan, build: () => void) {
   const mid = (s.from + s.to) / 2;
   b.at(s.axis === 'x' ? mid : s.fixed, s.base, s.axis === 'z' ? mid : s.fixed, facadeFacing(s), build);
 }
-// The pressure cap and two continuous gasket grooves are the same extrusion,
-// seen from the garden AND from a chair behind the glass. They enclose the cut glass edge.
-const mullion: Section = [[-.027,-.064],[.027,-.064],[.027,-.049],[.018,-.043],[.018,-.027],[.025,-.027],[.025,-.014],[.011,-.014],
-  [.011,.014],[.025,.014],[.025,.027],[.018,.027],[.018,.044],[.029,.049],[.029,.061],[.021,.068],[-.021,.068],[-.029,.061],
-  [-.029,.049],[-.018,.044],[-.018,.027],[-.025,.027],[-.025,.014],[-.011,.014],[-.011,-.014],[-.025,-.014],[-.025,-.027],[-.018,-.027],[-.018,-.043],[-.027,-.049]];
-const sill: Section = [[-.165,-.026],[-.155,-.033],[-.12,-.033],[-.12,-.021],[-.108,-.021],[-.108,-.033],
-  [.105,-.033],[.105,-.020],[.115,-.020],[.115,-.034],[.167,-.034],[.175,-.022],[.175,.002],[.143,.012],[.025,.022],[-.156,.022],[-.165,.017]];
-// A jamb is a single rebated piece of joinery, not a wood stripe over a doorway.
-const jamb: Section = [[0,-.132],[.012,-.14],[.046,-.14],[.052,-.13],[.052,-.109],[.048,-.099],[.048,.098],[.054,.104],
-  [.054,.131],[.045,.14],[.012,.14],[0,.129],[0,.076],[.009,.069],[.009,.052],[0,.046]];
 const baseboard: Section = [[0,0],[.016,0],[.016,.070],[.013,.075],[.013,.08],[.006,.086],[0,.086]];
 const stoneCourse: Section = [[0,0],[.039,0],[.039,.152],[.034,.163],[.021,.177],[0,.177]];
 const coping: Section = [[-.225,-.094],[-.040,-.094],[.006,-.064],[.112,-.064],[.112,-.046],[.131,-.046],[.131,-.064],[.177,-.064],
   [.204,-.049],[.238,-.033],[.238,.075],[.219,.095],[-.225,.095]];
 
 export function createVillaEnvelope(parent: THREE.Object3D, m: VillaSurfaces,
-  quarry=villaQuarryStone(), entry?:VillaEntryGlass, plinth=villaBeddedStone(quarry)) {
+  quarry=villaQuarryStone(), entry?:VillaEntryGlass, plinth=villaBeddedStone(quarry), frames=satinBronze()) {
   const shell = new VillaModelBuilder(parent, 'villa-fabric-and-joinery');
   const agedBronze = villaMaterial('#52473f', .43, .58), gasket = villaMaterial('#343736', .87);
   const interior = roomFinishes();
   const underside = villaMaterial('#ddd2bf', .94); underside.map = m.plaster.map;
   const oiledOak = m.oak.clone(); oiledOak.color.set('#b69472');
   const cutStone = m.stone.clone(); cutStone.color.set('#c4b5a1');
-  const cedar=exteriorTimber(m); fitExteriorGlass(parent,m.glass);
+  const cedar=exteriorTimber(m); fitExteriorGlass(parent,m.glass,true);
   const ash = m.oak.clone(); ash.color.set('#d9c7ae');
   for (const v of VILLA_BLOCKS) {
     if (v.assembly === 'opening' || v.assembly === 'fin') continue;
@@ -79,37 +72,13 @@ export function createVillaEnvelope(parent: THREE.Object3D, m: VillaSurfaces,
       shell.geometry(slabFaces(v.x,v.y,v.z,v.w,v.h,v.d), m[v.material]);
     }
   }
-  for (const s of VILLA_OPENING_SCHEDULE) atSpan(shell,s,() => {
-    const length = s.to - s.from, half = length / 2;
-    if (s.door) {
-      for (const side of [-1,1]) {
-        const shape: Section = jamb.map(([w,d]) => [side * w,d]);
-        shell.geometry(millSection('y',3.04,shape), oiledOak,[side*half,1.52,0]);
-      }
-      shell.geometry(millSection('x',length,jamb.map(([w,d])=>[d,w*1.48])),oiledOak,[0,2.96,0]);
-      if(outerSpan(s)) shell.geometry(millSection('x',length,[[-.13,-.006],[.215,-.006],[.215,.002],[.098,.012],[-.105,.012],[-.13,.002]]),agedBronze,[0,0,0]);
-      return;
-    }
-    const n = Math.ceil(length/1.65), step = length/n;
-    shell.geometry(millSection('x',length+.045,sill),cutStone,[0,.300,0]);
-    // Fixed lights are individually let into their glazing channels, not a thick transparent box
-    // extending invisibly through every mullion. The crown, web and glazing beads enclose each edge.
-    for (let i=0;i<n;i++) shell.geometry(exteriorPane(step-.034,2.622,.035),m.glass,[-half+(i+.5)*step,1.648,0]);
-    for (let i=0;i<=n;i++){
-      const intermediate=i>0&&i<n;
-      // Hidden tag ends are *inside* both crossing pressure caps. Terminate
-      // at the cap centre planes instead of triangulating a complex blind rebate.
-      shell.geometry(millSection('y',intermediate?2.624:2.655,mullion,intermediate?'socketed':'closed'),agedBronze,[-half+i*step,intermediate?1.651:1.65,0]);
-    }
-    for (const y of [.339,2.963]) shell.geometry(millSection('x',length,mullion.map(([w,d])=>[d,w])),agedBronze,[0,y,0]);
-    // One clearstory partition in each long bank breaks the grid without blocking the view.
-    // A junction of two shallow cap rails, not another pane layered over the first.
-    if (n >= 4) shell.geometry(millSection('x',step-.056,mullion.map(([w,d])=>[d,w*.73])),agedBronze,[half-step/2,2.426,0]);
-    for (const side of [-1,1]) {
-      // Interior and exterior head reveal: a recessed dark seal underneath a thin timber return.
-      shell.geometry(millSection('x',length,[[-.030,-.017],[.029,-.017],[.037,-.010],[.037,.013],[-.030,.013]]),oiledOak,[0,2.997,side*.085]);
-      shell.geometry(millSection('x',length,[[-.005,-.009],[.005,-.009],[.005,.009],[-.005,.009]]),gasket,[0,2.985,side*.047]);
-    }
+  const wood=tagMillMaterial(m.oak.clone(),'walnut');
+  wood.name='openings/oiled-walnut';
+  const windows={metal:frames,stone:quarry,gasket,glass:m.glass,timber:wood};
+  for (const [i,s] of VILLA_OPENING_SCHEDULE.entries()) atSpan(shell,s,()=>{
+    const length=s.to-s.from,seed=1013*i+17;
+    if(s.door)casePassage(shell,length,outerSpan(s),seed,windows);
+    else fitFixedLight(shell,length,seed,windows);
   });
   for (const s of VILLA_SKIRTING_SPANS) atSpan(shell,s,() => {
     const exterior = outerSpan(s), length = s.to-s.from;

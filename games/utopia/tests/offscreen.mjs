@@ -1,5 +1,5 @@
 import { LocalShade } from '../src/localShade.ts'
-import { roomDaylight, roomUniforms, setRoomLights } from '../src/roomLight.ts'
+import { roomDaylight, roomUniforms, setRoomLights, petPatch } from '../src/roomLight.ts'
 import { wetProjection } from '../src/wetStreet.ts'
 import { meshData } from './meshData.mjs'
 // Headless geometry / shader regression input. This does not require a browser or DOM.
@@ -92,6 +92,8 @@ function record(name, hour = 15.13) {
   const unit = rig.street?.unit ?? w.rooms.watching?.visit?.unit ?? 0
   const lamps = roomUniforms()
   setRoomLights(lamps, indoor, unit)
+  petPatch(lamps.petPatch.value, indoor && !rig.street?.upstairs && !w.rooms.watching?.visit?.floor
+    ? w.pets.at(indoor,unit) : undefined)
   roomDaylight(lamps, hour*60, [0,.36,.67,1,.18][w.weather])
   const shade = new LocalShade()
   shade.resize(2,4096)
@@ -109,6 +111,7 @@ function record(name, hour = 15.13) {
       reflectionEye: mirror.position.toArray(),
       wetUp: up.toArray(), wetLens: lens.toArray(),
       contactParams: shade.params.toArray(), contactPV: shade.projection.toArray(), enclosed: !!cam.userData.closedRoom,
+      petPatch: lamps.petPatch.value.toArray(),
       roomWindow: lamps.roomWindow.value.toArray(), roomSun: lamps.roomSun.value.toArray(),
       roomFrame: lamps.roomFrame.value.toArray(), roomExtent: lamps.roomExtent.value.toArray(),
       roomBulbs: lamps.roomBulbs.value.flatMap(lamp => lamp.toArray()),
