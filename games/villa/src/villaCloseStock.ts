@@ -55,6 +55,14 @@ export class VillaCloseStock {
     this.fine.delete(material);
     for(const part of parts)part.dispose();
     if(!near)throw Error('Mismatched local stock attributes');
+    this.variant(mesh,near);
+  }
+
+  /** A single instanced solid can change its section without touching
+   * the instance transforms, including a pressed key's current travel. */
+  variant(mesh:THREE.Mesh,near:THREE.BufferGeometry){
+    if(mesh.geometry===near||this.variants.some(v=>v.mesh===mesh))throw Error('Duplicate profile');
+    near.computeBoundingBox();
     near.computeBoundingSphere();
     near.userData.villaRigidBatch=true;
     const distant=mesh.geometry;

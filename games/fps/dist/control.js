@@ -1,6 +1,6 @@
-import {halls} from './layout.js?v=2.22.12'
-import {galleries} from './gallery.js?v=2.22.12'
-import {dist,clamp} from './world.js?v=2.22.12'
+import {halls} from './layout.js?v=2.22.13'
+import {galleries} from './gallery.js?v=2.22.13'
+import {dist,clamp} from './world.js?v=2.22.13'
 
 // All three objectives are live at once. Immutable surveyed positions are
 // separate from match state, including for a replay inside the same scene.

@@ -1,28 +1,28 @@
-import {rollAtlas} from './fleet.js?v=2.22.12'
-import {demolitionArt} from './demolition-art.js?v=2.22.12'
-import {rocketArt} from './rocket-art.js?v=2.22.12'
-import {squadArms} from './squad.js?v=2.22.12'
-import {deathView} from './fallen.js?v=2.22.12'
-import {fitModel,paintGlass} from './mounts.js?v=2.22.12'
-import {kits} from './world.js?v=2.22.12'
-import {createResolutionController} from './resolution-controller.js?v=2.22.12'
-import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.12'
-import {cast,castPose} from './handling.js?v=2.22.12'
-import {Daylight,skyBelt,paintProbe} from './daylight.js?v=2.22.12'
-import {Ruins} from './ruins.js?v=2.22.12'
-import {finish} from './finish.js?v=2.22.12'
-import {roomAt} from './layout.js?v=2.22.12'
-import {Contacts} from './contact.js?v=2.22.12'
-import {createLights} from './relight.js?v=2.22.12'
-import {Raster} from './raster.js?v=2.22.12';
+import {rollAtlas} from './fleet.js?v=2.22.13'
+import {demolitionArt} from './demolition-art.js?v=2.22.13'
+import {rocketArt} from './rocket-art.js?v=2.22.13'
+import {squadArms} from './squad.js?v=2.22.13'
+import {deathView} from './fallen.js?v=2.22.13'
+import {fitModel,paintGlass} from './mounts.js?v=2.22.13'
+import {kits} from './world.js?v=2.22.13'
+import {createResolutionController} from './resolution-controller.js?v=2.22.13'
+import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.13'
+import {cast,castPose} from './handling.js?v=2.22.13'
+import {Daylight,skyBelt,paintProbe} from './daylight.js?v=2.22.13'
+import {Ruins} from './ruins.js?v=2.22.13'
+import {finish} from './finish.js?v=2.22.13'
+import {roomAt} from './layout.js?v=2.22.13'
+import {Contacts} from './contact.js?v=2.22.13'
+import {createLights,contactLight,anchorSun,sizeDepth} from './relight.js?v=2.22.13'
+import {Raster} from './raster.js?v=2.22.13';
 import * as T from './vendor/three.module.js';
-import {clamp,rand,dist} from './world.js?v=2.22.12';
-import {V,PI,paint,glow,flame} from './geo.js?v=2.22.12';
-import {infantry,dress,collect,finishProp} from './collection.js?v=2.22.12';
-import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.12';
-import {terrain} from './port.js?v=2.22.12';
+import {clamp,rand,dist} from './world.js?v=2.22.13';
+import {handShadows,V,PI,paint,glow,flame} from './geo.js?v=2.22.13';
+import {infantry,dress,collect,finishProp} from './collection.js?v=2.22.13';
+import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.13';
+import {terrain} from './port.js?v=2.22.13';
 
-import {prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.22.12'
+import {prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.22.13'
 export const loadImages=(which='catalog',ids=[],progress)=>prepare(which,ids,progress)
 // A shared prefiltered sky provides directionally consistent reflections on coated and bare surfaces.
 function environment(renderer,art){
@@ -93,9 +93,10 @@ export class Display{
    this.s.environmentIntensity=.79;this.vm.environmentIntensity=1.29;
   }
   this.sun=lights(this.s);this.s.add(this.sun.target);this.viewKey=lights(this.vm);this.sun.castShadow=true;
+  if(!this.soft)contactLight(this.vm,this.viewKey)
   const sh=this.sun.shadow;Object.assign(sh.camera,{left:-82,right:82,top:107,bottom:-107,near:1,far:239});sh.camera.updateProjectionMatrix();
   sh.mapSize.set(2048,2048);sh.normalBias=.055;sh.bias=-.00026;
-  this.gl.shadowMap.type=T.PCFShadowMap;this.gl.shadowMap.autoUpdate=false;
+  this.gl.shadowMap.type=T.PCFSoftShadowMap;this.gl.shadowMap.autoUpdate=false;
   this.materials=dress(paint(art),art)
   this.loot=[]
   if(!this.soft)finish(this.materials)
@@ -187,7 +188,11 @@ export class Display{
    gun.visible=false;this.vm.add(gun);this.guns.set(key,gun)
   }
   const gun=this.guns.get(key)
-  fitModel(gun,this.materials,this.mods[id]||0)
+  const mask=this.mods[id]||0
+  fitModel(gun,this.materials,mask)
+  if(!this.soft&&gun.userData.shadowMask!==mask){
+   handShadows(gun);gun.userData.shadowMask=mask
+  }
   return gun
  }
  groundGear(r){
@@ -220,7 +225,10 @@ export class Display{
  }
  resize(){
   const q=this.cfg.quality,gl=this.gl;
-  if(this.quality!==q){this.resolution.reset();this.quality=q;gl.shadowMap.enabled=q!==0;gl.shadowMap.needsUpdate=true;this.stamp=this.n=0;this.dynamic=q===0?.68:q===2?1.26:this.soft?.676:.94}
+  if(this.quality!==q){
+   if(!this.soft&&this.viewKey)sizeDepth(this.viewKey,q,gl.capabilities.maxTextureSize)
+   this.resolution.reset();this.quality=q;gl.shadowMap.enabled=q!==0;gl.shadowMap.needsUpdate=true;this.stamp=this.n=0;this.dynamic=q===0?.68:q===2?1.26:this.soft?.676:.94
+  }
   const scale=Math.min(this.soft?Math.min((q===2?1152:q===0?560:920)*Math.min(1,this.dynamic*1.44)/Math.max(1,innerWidth),1):this.dynamic,Math.sqrt((q===2?2560*1440:1810000)/(innerWidth*innerHeight)));
   if(this.w!==innerWidth||this.h!==innerHeight||this.scale!==scale){
    this.w=innerWidth;this.h=innerHeight;this.scale=scale;
@@ -293,12 +301,7 @@ export class Display{
   this.mods=r.mods;this.resize();this.daylight.update();this.frame++;
   this.prepareShaders(r.blade,r.format===0)
   const cam=this.cam,p=r.p,t=r.time,scope=r.visualGun.scope;
-  if(!this.soft){
-   const sx=Math.round(p.x/24)*24,sz=Math.round(p.z/24)*24
-   if(this.sun.target.position.x!==sx||this.sun.target.position.z!==sz){
-    this.sun.target.position.set(sx,0,sz);this.sun.position.set(sx-43,58,sz-82);this.gl.shadowMap.needsUpdate=true
-   }
-  }
+  if(!this.soft&&anchorSun(this.sun,p.x,p.z))this.gl.shadowMap.needsUpdate=true
   const carrier=this.carriage;carrier.advance(r,dt)
   const bob=carrier.step*(1-r.ads),sway=Math.sin(carrier.phase),walk=Math.cos(carrier.phase*2);
   const ageDown=p.hp<=0?clamp((r.time-p.lastDamage)/.58):0
@@ -485,6 +488,8 @@ export class Display{
   this.gl.clear();this.gl.render(this.s,cam);
   const stats=this.gl.info?.render
   this.drawCount=stats?.calls||0;this.triangles=stats?.triangles||0
+  // Refresh only after the world pass has consumed its own update flag.
+  if(inHand&&!this.soft&&this.quality>0)this.gl.shadowMap.needsUpdate=true
   if(prop){
    this.gl.clearDepth();this.gl.render(this.vm,this.lens)
    this.drawCount+=stats?.calls||0;this.triangles+=stats?.triangles||0
