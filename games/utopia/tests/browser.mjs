@@ -276,9 +276,15 @@ try {
     await draw()
     assert.equal(await ev('game.section.lot.id'), 19)
     assert(await ev('game.display.u.maple.value.isDataTexture && game.section.u.maple.value === game.display.u.maple.value'))
+    await p.waitForFunction(() => game.display.u.mapleSurface.value.image?.naturalWidth === 2048)
+    assert(await ev(`(() => {
+      const map = game.display.u.mapleSurface.value
+      return map === game.section.u.mapleSurface.value && map.image.naturalHeight === 1024 &&
+        map.colorSpace === '' && !map.flipY && map.generateMipmaps
+    })()`))
     await btn('cutBack')
   }
-  console.log('PASS coffee shop reuses the display wood texture when reopening the cutaway')
+  console.log('PASS coffee shop reuses colour and surface textures when reopening the cutaway')
   await btn('board')
   await nav('tab8')
   await nav('shift0')

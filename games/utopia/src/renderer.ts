@@ -1,6 +1,6 @@
 import { roomUniforms } from './roomLight.ts'
 import { wetProjection } from './wetStreet.ts'
-import { mapleTexture } from './maple.ts'
+import { mapleSurfaceTexture, mapleTexture } from './maple.ts'
 import { flightAt } from './flights.ts'
 import * as T from 'three'
 import * as shader from './shaders.ts'
@@ -59,6 +59,7 @@ export class Display {
     grain: uniform(noise()),
     signs: uniform(signs()),
     maple: uniform(mapleTexture()),
+    mapleSurface: uniform(mapleSurfaceTexture()),
     coast: uniform(coastTexture()),
     traffic: uniform(vessels(0)),
     jets: uniform([new T.Vector4(), new T.Vector4()]),

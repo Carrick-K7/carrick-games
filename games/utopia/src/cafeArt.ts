@@ -168,7 +168,9 @@ export function cafeArt(k:Kit,rear=true,section=false,lot?: number) {
   staffPlatform(k, bar, walnut)
   k.add('round',-.916,.476,-.88,3.78,.526,.531,jade)
   k.add('round',-.916,.743,-.88,3.901,.051,.613,walnut)
-  k.add('round',-.916,.794,-.88,3.943,.052,.637,0xffe0b4,lot === 19 ? [53, .42] : 0)
+  // Local X in the horizontal plane. Zero is reserved for bare wood.
+  const axis = k.base.elements
+  k.add('round',-.916,.794,-.88,3.943,.052,.637,0xffe0b4,lot === 19 ? [53, .42, axis[0], axis[2]] : 0)
   for(let i=0;i<39;i++) {
     const x=-2.732+i*.095
     k.add('round',x,.487,-.606,.047,.379,.031,i%3?0x327e70:0x418775)

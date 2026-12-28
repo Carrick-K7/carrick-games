@@ -1,4 +1,5 @@
 import * as T from 'three'
+import reduced from './shopBezelFar.json' with { type: 'json' }
 import bezel from './shopBezel.json' with { type: 'json' }
 import { type Kit, custom, cream, distantCanopies, forestGroups, labels, sign } from './kit.ts'
 import { finish } from './finishes.ts'
@@ -35,10 +36,12 @@ distantCanopies.set(awning, canvas(2))
 
 // The same drilled brass frame carries nine different enamel inserts.
 // CAD is in tenths of a millimetre. The two holes face along the local X axis.
-export const medallion = custom(new T.BufferGeometry()
+const brassFrame = (bezel: typeof reduced) => custom(new T.BufferGeometry()
   .setAttribute('position', new T.Float32BufferAttribute(bezel.position.map(x => x / 20000), 3))
   .setAttribute('normal', new T.Int16BufferAttribute(bezel.normal, 3, true))
   .setIndex(bezel.index))
+export const medallion = brassFrame(bezel)
+distantCanopies.set(medallion, brassFrame(reduced))
 
 // Reliefs face both directions along the pavement. Use one local XY drawing
 // plane so the handles, leaf and musical note read from either approach.

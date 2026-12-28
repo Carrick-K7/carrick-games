@@ -3,10 +3,7 @@
 Dimensions in mm. The front is -Y in CAD and +Z in Kit. Kit's instance
 scales a unit box to (0.777, 0.176, 0.488) using 2000 mm per city unit.
 """
-import json
-from math import sqrt
-from pathlib import Path
-
+from cad_mesh import write_part
 from build123d import Axis, Box, Plane, Pos, RectangleRounded, SlotOverall, fillet, loft
 
 WIDTH, DEPTH, HEIGHT = 1554, 976, 352
@@ -41,31 +38,5 @@ def casting():
     return body
 
 
-def export():
-    points, faces, normals, _ = casting().tessellate_with_uvs(0.1, 0.64, atlas_packing=False)
-    # Weld only identical position/normal pairs. Preserve creases at the vents.
-    unique = {}
-    indices = []
-    for face in faces:
-        tri = []
-        for i in face:
-            x, y, z = points[i]
-            xyz = tuple(round(v, 6) for v in (x / WIDTH, z / HEIGHT, -y / DEPTH))
-            nx, ny, nz = normals[i]
-            # Compensate for the nonuniform instance scale in the vertex shader.
-            normal = nx * WIDTH, nz * HEIGHT, -ny * DEPTH
-            length = sqrt(sum(v * v for v in normal))
-            key = xyz + tuple(round(v * 32767 / length) for v in normal)
-            tri.append(unique.setdefault(key, len(unique)))
-        if len(set(tri)) == 3:
-            indices.extend(tri)
-
-    data = dict(position=[v for p in unique for v in p[:3]],
-                normal=[v for p in unique for v in p[3:]], index=indices)
-    dest = Path(__file__).resolve().parents[1] / "src" / "espressoShell.json"
-    dest.write_text(json.dumps(data, separators=(",", ":")) + "\n", encoding="utf-8")
-    print(f"{dest.name}: {len(unique)} vertices, {len(indices)//3} triangles")
-
-
 if __name__ == "__main__":
-    export()
+    write_part("espressoShell", casting())

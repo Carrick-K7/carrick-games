@@ -307,6 +307,7 @@ void main(){
    a*=counterMaple(vec3(Q.y*.61,0.,Q.x),1.,.206);
  }else if(sty==53.){
    a*=counterMaple(Q,n.y,V.y);
+   if(dot(V.zw,V.zw)>.5)spec=mapleCoat(P,Q,n,eye,V.zw,day,terrace<2.5?1.:0.);
  }else if(sty==60.){
    ${outcropShader}
  }else if(sty==23.||sty==61.||sty==62.){
@@ -421,6 +422,7 @@ void main(){
   c+=a*vec3(.235,.194,.123)*bounce*lit*(.81+.19*max(0.,n.y));
  }
  c=mix(c,c*vec3(.76,.83,.92),rain*.45);
+ if(sty==53.&&dot(V.zw,V.zw)>.5)c=mapleHighlight(c,day);
  // Traffic leaves the playable world before its next dispatch. Ordered transparency
  // works with opaque instances and removes the distant silhouette progressively.
  // Outbound aircraft pass above the new north shore before fading at sea.

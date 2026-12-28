@@ -52,4 +52,21 @@ for (const section of [undefined, { rear: true, left: true, right: false }]) {
     assert.equal(styled, id === 19 ? 1 : 0)
   }
 }
-console.log('PASS maple texture, countertop dimensions, shared draw and shop scope in both views')
+
+// The polished lobe follows a relocated shop. A bare table with the same
+// wood code carries a zero basis and must not pick up the reflection.
+for (const angle of [0, Math.PI / 2, Math.PI, 3 * Math.PI / 2, -.45]) {
+  const k = new Kit(null).at(40, 0, -99, angle)
+  const lot = { ...makeLot('shop', 40, -99, 19), design: 0 }
+  roomFront(k, lot, 6.4, 2.59, 0xac5341)
+  let count = 0
+  for (const b of k.buckets.values()) for (let i = 0; i < b.fx.length; i += 4) {
+    if (b.fx[i] !== 53) continue
+    const dx = b.fx[i + 2], dz = b.fx[i + 3]
+    assert(Math.abs(dx - Math.cos(angle)) < 1e-6 && Math.abs(dz + Math.sin(angle)) < 1e-6)
+    assert(Math.abs(b.mat[i * 4] / size.x - dx) < 1e-6 && Math.abs(b.mat[i * 4 + 2] / size.x - dz) < 1e-6)
+    count++
+  }
+  assert.equal(count, 1)
+}
+console.log('PASS maple texture, countertop dimensions, shared draw, shop scope and five light orientations')
