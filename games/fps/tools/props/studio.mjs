@@ -5,6 +5,7 @@ import {join} from 'node:path'
 import {Sculpt,rgb} from '../mesh.mjs'
 import {append} from './import.mjs'
 import {rigs} from '../../dist/rigs.js'
+const approved=JSON.parse(readFileSync(new URL('originals.json',import.meta.url)))
 
 const alignment={
  1:[328,24,1.03],3:[-114,20,1.085],6:[-192,32,1],13:[41,21,1.09],
@@ -129,6 +130,10 @@ export function studio(id,level,legacy){
  const source=join(folder,id+'-'+level+'.json')
  if(!existsSync(source))throw Error('Missing Blender exterior '+id+'. See tools/props/README.md for the offline extraction step.')
  const rows=JSON.parse(readFileSync(source))
+ const record=JSON.parse(readFileSync(join(folder,id+'-source.json')))
+ const triangles=rows.reduce((n,row)=>n+row[4].length/3,0)
+ if(record.project!==approved[id].project||record.sourceHash!==approved[id].sourceHash||
+    triangles!==record[level===1?'field':'detail'])throw Error('Mismatched original '+id+' LOD '+level)
  const reference=JSON.parse(readFileSync(join(folder,id+'-roughness.json')))
  for(let [name,j,label,V,I] of rows){
   // Cosmetic markings on the removable QBU optic travel with its housing.

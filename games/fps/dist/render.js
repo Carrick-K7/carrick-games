@@ -1,29 +1,29 @@
-import {rollAtlas} from './fleet.js?v=2.22.5'
-import {demolitionArt} from './demolition-art.js?v=2.22.5'
-import {rocketArt} from './rocket-art.js?v=2.22.5'
-import {squadArms} from './squad.js?v=2.22.5'
-import {deathView} from './fallen.js?v=2.22.5'
-import {fitModel,paintGlass} from './mounts.js?v=2.22.5'
-import {kits} from './world.js?v=2.22.5'
-import {createResolutionController} from './resolution-controller.js?v=2.22.5'
-import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.5'
-import {overhang} from './elevation.js?v=2.22.5'
-import {cast,castPose} from './handling.js?v=2.22.5'
-import {Daylight} from './daylight.js?v=2.22.5'
-import {Ruins} from './ruins.js?v=2.22.5'
-import {finish} from './finish.js?v=2.22.5'
-import {roomAt} from './layout.js?v=2.22.5'
-import {Contacts} from './contact.js?v=2.22.5'
-import {createLights} from './relight.js?v=2.22.5'
-import {Raster} from './raster.js?v=2.22.5';
+import {rollAtlas} from './fleet.js?v=2.22.6'
+import {demolitionArt} from './demolition-art.js?v=2.22.6'
+import {rocketArt} from './rocket-art.js?v=2.22.6'
+import {squadArms} from './squad.js?v=2.22.6'
+import {deathView} from './fallen.js?v=2.22.6'
+import {fitModel,paintGlass} from './mounts.js?v=2.22.6'
+import {kits} from './world.js?v=2.22.6'
+import {createResolutionController} from './resolution-controller.js?v=2.22.6'
+import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.6'
+import {overhang} from './elevation.js?v=2.22.6'
+import {cast,castPose} from './handling.js?v=2.22.6'
+import {Daylight} from './daylight.js?v=2.22.6'
+import {Ruins} from './ruins.js?v=2.22.6'
+import {finish} from './finish.js?v=2.22.6'
+import {roomAt} from './layout.js?v=2.22.6'
+import {Contacts} from './contact.js?v=2.22.6'
+import {createLights} from './relight.js?v=2.22.6'
+import {Raster} from './raster.js?v=2.22.6';
 import * as T from './vendor/three.module.js';
-import {clamp,rand,dist} from './world.js?v=2.22.5';
-import {V,PI,paint,glow,flame} from './geo.js?v=2.22.5';
-import {infantry,dress,collect,finishProp} from './collection.js?v=2.22.5';
-import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.5';
-import {terrain} from './port.js?v=2.22.5';
+import {clamp,rand,dist} from './world.js?v=2.22.6';
+import {V,PI,paint,glow,flame} from './geo.js?v=2.22.6';
+import {infantry,dress,collect,finishProp} from './collection.js?v=2.22.6';
+import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.6';
+import {terrain} from './port.js?v=2.22.6';
 
-import {prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.22.5'
+import {prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.22.6'
 export const loadImages=(which='catalog',ids=[],progress)=>prepare(which,ids,progress)
 // A shared prefiltered sky provides directionally consistent reflections on coated and bare surfaces.
 function environment(renderer,art){

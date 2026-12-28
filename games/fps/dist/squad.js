@@ -1,11 +1,11 @@
 import * as T from './vendor/three.core.js'
-import {Pack,V} from './geo.js?v=2.22.5'
-import {viewmodel} from './models.js?v=2.22.5'
-import {mannequin} from './skin.js?v=2.22.5'
-import {collect} from './collection.js?v=2.22.5'
-import {kits} from './world.js?v=2.22.5'
-import {ports,poseMechanism} from './feed.js?v=2.22.5'
-import {carryFor,feedOffset,serviceLoad} from './carry.js?v=2.22.5'
+import {Pack,V} from './geo.js?v=2.22.6'
+import {viewmodel} from './models.js?v=2.22.6'
+import {mannequin} from './skin.js?v=2.22.6'
+import {collect} from './collection.js?v=2.22.6'
+import {kits} from './world.js?v=2.22.6'
+import {ports,poseMechanism} from './feed.js?v=2.22.6'
+import {carryFor,feedOffset,serviceLoad} from './carry.js?v=2.22.6'
 
 // Stock equipment always comes from the same field assets as dropped guns.
 // Only a first-person selection can trigger a high-resolution download.

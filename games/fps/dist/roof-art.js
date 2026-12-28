@@ -1,4 +1,4 @@
-import {roofs,treads,roofPanels} from './roofs.js?v=2.22.5'
+import {roofs,treads,roofPanels} from './roofs.js?v=2.22.6'
 const frame=0x344951,shadow=0x16262d,aluminium=0xa9b9b8,safety=0xf0b546,light=0xffedc7
 // Galvanized wall ladder, with standoffs clear of the shutter and a
 // through exit. Local +Z is the street side on both warehouses.
