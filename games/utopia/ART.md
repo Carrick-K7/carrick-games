@@ -123,3 +123,19 @@ blender --background --factory-startup --python-exit-code 1 --python tools/mater
 ~~~
 
 - 核对输出与 src 中拟交付的两个 JSON 和 PNG，再用 Blender 读入 src 资产。[门锁](tests/lockwork.mjs)、[屋瓦](tests/roofTiles.mjs)和[泳池与陈设](tests/courtyard.mjs)随单元测试执行。实机组 frontage 含早晨、黄昏、雨夜共 54 帧，entry 取其中 14 帧，yards 另取 45 帧。
+
+## 室内木作、织物和宠物
+
+- [斜纹布](tools/loom.ptex)由本作原创，使用 Material Maker 1.8 的 Blender 模板输出 4096² 灰阶母版。640 × 576 毫米的一块布有 320 × 288 个纱线周期，方向交替构成人字纹。[打包脚本](tools/bake_loom.py)以毫米计算高度，从循环边缘的双向中心差分恢复斜率。导出高精度密度、高度、粗糙度图和法线预览，网页仅携带 [loomSurface.png](src/loomSurface.png) 一张 2048² 线性数据图。
+- R 为以 128 为中心、比例 384 的相对密度，G、B 为 128 加 198 倍切线法线的两个分量。按实际宽深或宽高分配织纹，坐面、侧面、靠背与地毯分别对应不同方向。考虑屏幕导数逐渐移除亚像素纤维。剖视与步行共享纹理和 [着色函数](src/houseSurface.ts)，片元使用第 12 号纹理单元。木地板以房间局部坐标排版，楼梯口两侧保留同一组板缝。柜门纹理顺立柱延伸。
+- [软包](src/softFurnishing.ts)表面在平面内也有采样点。两枚纽扣的压痕叠加到圆角曲面上，法线按形变的逆转置变换。坐垫中央保留 0.555 高度。包边使用封闭曲线。瓷杯沿用海风咖啡的杯身和把手，按杯型和容量调整比例后放在各自的杯碟或软木垫上。木作、隔扇、灯具、电唱机、玩具和花器由 [joinery.ts](src/joinery.ts) 装配。屏幕里的海湾夕阳由着色器绘制。
+- [地板与毯面](src/rug.ts)供两种室内视图共享。木板表面高度 0.2315，外沿 0.253，绒面 0.260。四脚分别采样局部支撑高度。狗窝、碗垫和绣球也按摆放面落地。[毛发](src/companion.ts)从三维位移的连续球面求导，眼睛、鼻尖、颈牌、水面与卷毛使用不同高光。家具接触位置随房间旋转、楼层和镜像变换，宠物投影随跳跃变淡并在离开后清空。
+- 坐垫、门板和宠物均为本项目程序化造型。无第三方贴图、外部请求或新增运行依赖。生成和比对母版时使用独立的输出目录。用 Windows 路径从 Material Maker 安装目录运行第一行，第二行在本游戏目录下使用已带 NumPy 和 Pillow 的 Python，最后逐字节核对。生成目录内保留素材核验所需的摘要，完成复核后清理多通道中间图。
+
+~~~sh
+material_maker.exe --export-material -t Blender --size 4096 -o "$OUT" "$LOOM"
+python3 tools/bake_loom.py "$OUT/loom_albedo.png" "$OUT/loomSurface.png" --channels "$OUT/channels"
+cmp "$OUT/loomSurface.png" src/loomSurface.png
+~~~
+
+- [织纹还原](tests/loom.mjs)、[逐户装配](tests/furnishings.mjs)、[脚掌接触](tests/pawContact.mjs)与[落座检查](tests/homeMotion.mjs)加入单测。实机按 `house`、`supper`、`dogs`、`nursery` 复拍。用餐与沙发取自马雨桐真实入户后的连续过渡，宠物近景含按既有动作指定姿势的诊断帧。儿童家庭用示范城结识与跨季流程生成，机位在 2198 号。所有取景都在隔离测试档案内。

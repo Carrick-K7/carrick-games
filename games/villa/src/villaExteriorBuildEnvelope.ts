@@ -14,7 +14,7 @@ export function exteriorPane(w:number,h:number,depth:number) {
   }
   return g;
 }
-export function fitExteriorGlass(root:THREE.Object3D, glass:THREE.MeshStandardMaterial) {
+export function fitExteriorGlass(root:THREE.Object3D, glass:THREE.MeshStandardMaterial, sealed=false) {
   glass.userData.villaFacadeField=true;
   glass.map=gardenReflection(root); glass.side=THREE.FrontSide; glass.depthWrite=false;
   glass.onBeforeCompile=shader=>{
@@ -73,14 +73,16 @@ export function fitExteriorGlass(root:THREE.Object3D, glass:THREE.MeshStandardMa
           if (vMapUv.x < 7.5) {
             vec2 p=vec2(vMapUv.x-(outside?3.:6.),vMapUv.y);
             vec2 edge=min(p,vec2(1.)-p);
-            float gasket=1.-smoothstep(.012,.017,min(edge.x,edge.y*1.65));
+            // Physical compression seals cover most of the former dark
+            // perimeter. Keep the much narrower embedded warm edge only.
+            float gasket=1.-smoothstep(${sealed?'.005,.010':'.012,.017'},min(edge.x,edge.y*1.65));
             outgoingLight=mix(outgoingLight,outgoingLight*vec3(.19,.26,.22),gasket);
             diffuseColor.a=mix(diffuseColor.a,.79,gasket);
           }
         }
         #include <opaque_fragment>`);
   };
-  glass.customProgramCacheKey=()=>'villa-insulating-glass-v3';
+  glass.customProgramCacheKey=()=>sealed?'villa-insulating-glass-v4':'villa-insulating-glass-v3';
 }
 
 /** A folded cap over a recessed roof edge. Four straight sides share the actual

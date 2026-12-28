@@ -1,3 +1,5 @@
+import { companionShader } from './companionSurface.ts'
+import { homeShader } from './houseSurface.ts'
 import { wovenShader } from './woven.ts'
 import { portraitShader } from './portraitSurface.ts'
 import { cafeSurfaceShader } from './cafeSurface.ts'
@@ -33,6 +35,8 @@ ${quiltMaterial}
 ${roomShader}
 ${portraitShader}
 ${wovenShader}
+${homeShader}
+${companionShader}
 uniform mat4 lightPV;
 uniform float pixelSize,day,lamps;
 uniform vec2 span;
@@ -72,7 +76,11 @@ void main(){
    bg*=1.-.32*exp(-6.*ring)-.15*exp(-1.8*ring)-.114*(1.-sun)*(1.-smoothstep(1.,2.5,ring));
    gl_FragColor=vec4(bg,1.);return;
  }
- if(style==50.&&F.y==74.){
+ if(style==98.)coat=petFinish(c,n,Q,eye,key,F.y,day,lamps);
+ if(style==97.||(style==50.&&F.y==97.)){
+   coat=homeFinish(c,n,P,Q,U,eye,key,style==50.?vec3(0.):F.yzw,day,lamps);
+   lambert=max(dot(n,key),0.);
+ }else if(style==50.&&F.y==74.){
    coat=cafeSurface(c,P,Q,n,eye,vec4(74.,0.,F.zw),day,lamps);
  }else if(style==50.){
    vec2 planks=P.xz*vec2(.654,3.65);
@@ -108,7 +116,7 @@ void main(){
    float a=texture2D(signs,vec2(U.x,1.-(F.y+1.-U.y)/F.z)).a;
    c=mix(c,vec3(1.,.961,.796),a);
  }
- vec3 albedo=(style>=66.&&style<=91.)||(style==50.&&F.y==74.)?c:C;
+ vec3 albedo=(style>=66.&&style<=91.)||style==97.||style==98.||(style==50.&&(F.y==74.||F.y==97.))?c:C;
  float shadow=1.-sun;
  vec3 fill=vec3(.74,.719,.694)+side+vec3(.03,.072,.104)*shadow;
  vec3 diffuse=vec3(1.,.934,.812)*(.36*lambert*sun+.048);

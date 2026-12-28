@@ -44,6 +44,10 @@ def run(name):
  coat=ctx.texture(surface.size,3,surface.tobytes(),alignment=1)
  coat.build_mipmaps()
  coat.use(9)
+ linen=Image.open(Path(__file__).resolve().parents[1]/'src'/'loomSurface.png')
+ yarn=ctx.texture(linen.size,3,linen.tobytes(),alignment=1)
+ yarn.build_mipmaps()
+ yarn.use(12)
  clay=Image.open(Path(__file__).resolve().parents[1]/'src'/'kilnSurface.png')
  kiln=ctx.texture(clay.size,3,clay.tobytes(),alignment=1)
  kiln.build_mipmaps()
@@ -70,13 +74,14 @@ def run(name):
  uniforms={'projectionMatrix':d['proj'],'viewMatrix':d['m'],'cameraPosition':d['eye'],'modelMatrix':I,'mirrorPV':I,'inv':inv,'day':day,'hour':float(d['hour']),'dusk':0.,'rain':0.,'wet':0.,'sun':d['sun'],'time':0.,'haze':[.85,.935,.956] if day else [.223,.33,.51],'topSky':[.35,.7,.91] if day else [.055,.098,.24],'lightPV':d['pv'],'px':1./3072,'terrace':2. if d['inside'] else 0.,'subject':[0,0,0,0],'grain':0,'signs':1,'depthMap':2,'reflection':0,'refl':0.,'level':2.,'dof':1.,'street':float(d['fp']),'focus':float(d['focus']),'vista':float(d['focus']),'pixel':[1./W,1./H],'src':3,'zbuf':4,'blurred':5}
  uniforms.update(nearClip=d.get('nearClip',.16),jets=d.get('jets',[0.]*8),mirrorPV=d['mirrorPV'],coast=6,traffic=d['traffic'],reflection=7,refl=1.,capture=0.,time=d['t'],rain=rain,wet=rain,dusk=dusk,topSky=sky,haze=haze)
  # Catalog cells have no active room and no perspective wet road.
- uniforms.update(roomWindow=d.get('roomWindow',[0]*4),roomSun=d.get('roomSun',[0]*4),roomFrame=d.get('roomFrame',[0,0,1,0]), roomExtent=d.get('roomExtent',[0]*4),
+ uniforms.update(petPatch=d['petPatch'],roomWindow=d.get('roomWindow',[0]*4),roomSun=d.get('roomSun',[0]*4),roomFrame=d.get('roomFrame',[0,0,1,0]), roomExtent=d.get('roomExtent',[0]*4),
                  roomBulbs=d.get('roomBulbs',[0]*24), wetUp=d.get('wetUp',[0,1,0]),
                  wetLens=d.get('wetLens',[0,0]), terrace=d.get('terrace',uniforms['terrace']))
  uniforms.update(contactDepth=10,contactPV=d.get('contactPV',I),contactParams=d.get('contactParams',[0]*4))
  uniforms['maple']=8
  uniforms['mapleSurface']=9
  uniforms['kilnSurface']=11
+ uniforms['loomSurface']=12
  for pr in [shadow,mat,back,water,post,blur]:
   for key,val in uniforms.items():
    if key not in pr:continue
