@@ -1,12 +1,12 @@
-import {fallState} from './fallen.js?v=2.22.20'
-import {deckAt} from './layout.js?v=2.22.20'
-import {bind,characterPose,hanging} from './motion.js?v=2.22.20'
-import {mannequin} from './skin.js?v=2.22.20'
+import {fallState} from './fallen.js?v=2.22.22'
+import {deckAt} from './layout.js?v=2.22.22'
+import {bind,characterPose,hanging} from './motion.js?v=2.22.22'
+import {mannequin} from './skin.js?v=2.22.22'
 export {characterPose}
 import * as T from './vendor/three.core.js';
-import {texImage,texture} from './geo.js?v=2.22.20';
-import {carryFor} from './carry.js?v=2.22.20'
-import {kits,clamp,trace} from './world.js?v=2.22.20';
+import {texImage,texture} from './geo.js?v=2.22.22';
+import {carryFor} from './carry.js?v=2.22.22'
+import {kits,clamp,trace} from './world.js?v=2.22.22';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Undo tools/packing.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.
@@ -448,6 +448,22 @@ function castEnamel(source){
  }
  return enamels.get(source)
 }
+
+// Smooth dyed leather on slings and cases. Keep the hide's relief and
+// roughness, with the existing fine noise for the dye. The larger grain
+// in the glove photo would overwhelm a small strap, especially in Raster.
+const straps=new WeakMap()
+function binding(soft,dye){
+ if(!straps.has(soft)){
+  const mat=soft.clone()
+  mat.map=dye
+  mat.color.setRGB(.068,.06,.054)
+  mat.normalScale.multiplyScalar(.79)
+  mat.userData.binding=true
+  straps.set(soft,mat)
+ }
+ return straps.get(soft)
+}
 export function collect(m,key,rig=false){
  const root=new T.Group();root.name=key;
  const parts={};
@@ -456,7 +472,8 @@ export function collect(m,key,rig=false){
   const shell=material==='blued'&&key.startsWith('addon_vmx_')
   const enamel=material==='shellac'&&key.startsWith('tideBall')
   const crown=material==='coating'&&/^addon_(compact|prism|precision|variable)_/.test(key)
-  const mat=crown&&m.lensFilm?m.lensFilm:shell?powderCoat(m[material],m.rubber?.normalMap):enamel?castEnamel(m[material]):m[material]
+  const strap=material==='soft'&&key.startsWith('addon_')&&m.shellac?.map
+  const mat=strap?binding(m.soft,m.shellac.map):crown&&m.lensFilm?m.lensFilm:shell?powderCoat(m[material],m.rubber?.normalMap):enamel?castEnamel(m[material]):m[material]
   const mesh=new T.Mesh(g,mat)
   if(crown)mesh.userData.curvedLens=true
   if(rig&&!parts[part]){const grp=parts[part]=new T.Group();grp.name=part;root.add(grp)}

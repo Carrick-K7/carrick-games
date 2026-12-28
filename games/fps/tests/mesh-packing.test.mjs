@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {readFileSync} from 'node:fs'
-import {header,packMeshes} from '../tools/packing.mjs'
-import {restoreGeometry} from '../dist/collection.js?v=2.22.20'
+import {header,packMeshes,meshPayload} from '../tools/packing.mjs'
+import {restoreGeometry} from '../dist/collection.js?v=2.22.22'
 
 function decode(bytes){
  return Buffer.from(restoreGeometry(Uint8Array.from(bytes).buffer))
@@ -53,6 +53,7 @@ assert(decode(legacy).equals(Buffer.concat([original,point,Buffer.alloc(12),rang
 for(const id of ['kit','recon','atlas','flight','arms','addons','field-gear','field-kit','field-units']){
  const z=gunzipSync(readFileSync(new URL('../dist/art/'+id+'.bin',import.meta.url)))
  assert.equal(z[3],0xf0,id)
+ if(id.startsWith('field-'))assert(z.equals(meshPayload([decode(z)])),id+' plane data')
  assert(decode(z).equals(decode(gunzipSync(packMeshes([decode(z)])))),id)
 }
 console.log('Predictive normals, signed extremes, exact bounds and legacy byte planes verified.')

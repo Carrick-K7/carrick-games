@@ -47,6 +47,67 @@ export function studyViews(){
  return views
 }
 
+
+// Reproduce the three styles without advancing a real career or changing
+// the trick clock. Include independent draw catches in both lighting zones.
+export function bladeViews(){
+ const views=[]
+ for(const gun of [10,11]){
+  const outside=[11,198,-7,180,-.08],inside=[9,-2,9,-17,-.1]
+  for(let variant=0;variant<3;variant++){
+   for(const t of [.104,.24,.335,.47,.588,.75,.931]){
+    views.push({name:'spin-'+gun+'-'+variant+'-'+t,gun,variant,t,action:'turn',pose:outside})
+   }
+  }
+  for(const t of [.208,.315,.403,.533,.66,.765]){
+   views.push({name:'catch-'+gun+'-'+t,gun,t,action:'draw',pose:outside})
+   views.push({name:'shade-'+gun+'-'+t,gun,t,action:'draw',pose:inside})
+  }
+ }
+ return views
+}
+
+// Matched contact sheet of all 30 non-optical add-on meshes. The same
+// centres, angles and scales are used at both levels, with no auto-fit.
+export function trimViews(){
+ const frames=[],pose=[-20,54,-20,44,.048]
+ const stage=(key,y,z,size,azimuth=2.21,tilt=.24)=>{
+  frames.push({name:'piece-'+key,pose,gun:14,action:'piece',t:0,sample:[key,y,z,size,azimuth,tilt]})
+ }
+ for(const [key,len] of Object.entries({can:185,shortCan:137,pbs:167,brake:89,comp:51,flash:84}))stage(key,0,-len/2,len+44,2.18,.31)
+ stage('grip',-27,0,141)
+ stage('vertical',-45,0,133)
+ stage('wrap',0,0,157)
+ stage('tape',-2,0,142)
+ stage('pod',-91,0,270)
+ stage('beam',2,-5,114)
+ stage('greenBeam',2,-4,88)
+ stage('miniBeam',2,-4,86)
+ stage('pad',0,0,172,.64,-.26)
+ stage('cheek',-6,0,128)
+ stage('extended',-28,0,116)
+ stage('curve',-28,0,116)
+ stage('belt',0,0,301)
+ stage('drum',9,0,318,1.14)
+ stage('pull',-13,0,83,.88,-.39)
+ stage('ranger',-13,0,99,.88,-.41)
+ stage('loops',0,0,174)
+ stage('pouch',0,0,174)
+ stage('chargerCase',0,0,84)
+ stage('strip',0,30,102,.65)
+ stage('enbloc',0,16,91,1.03)
+ stage('link',0,-4,66)
+ stage('cartridge',0,-4,64)
+ stage('case',0,0,46,.89,-.29)
+ for(const item of fittingViews()){
+  if(item.socket===1)continue
+  frames.push({...item,name:'mounted-'+item.fitting,action:'turn',t:.344})
+  if(item.socket===16)frames.push({...item,name:'incoming-'+item.fitting,action:'load',t:.68})
+ }
+ for(const t of [.35,.58])frames.push({name:'bent-'+t,pose,gun:0,action:'load',t,fitting:'extended',socket:16})
+ return frames
+}
+
 export function opticViews(){
  const views=[]
  for(const shot of fittingViews()){
