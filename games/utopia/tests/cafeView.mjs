@@ -3,7 +3,7 @@
 // One page can cycle through all five views. Use the same order for both builds.
 // No renderer overrides. The game clock is locked, but game.frame(dt) still
 // animates the order. Capture the returned pose before advancing the clock.
-export function cafeView({ view = 'counter', phase = 'brew', order, time = 572, weather = 0 } = {}) {
+export function cafeView({ view = 'counter', phase = 'brew', order, lamp, time = 572, weather = 0 } = {}) {
   const { game: g, ui } = window
   if (!g?.first) throw Error('Wait for window.game?.first in ?qa=1')
   if (!['counter', 'detail', 'door', 'section', 'aerial', 'board', 'tray', 'till', 'pantry', 'chairs'].includes(view)) throw Error('Unknown cafe view')
@@ -44,7 +44,11 @@ export function cafeView({ view = 'counter', phase = 'brew', order, time = 572, 
   }
 
   if (w.weather !== weather) w.supply.setWeather(w, weather)
-  if (w.minutes !== time) w.setTime(time)
+  // Sample only solar time here. setTime() reassigns shifts and can
+  // send the worker to open the shop while the cup remains at the brewer.
+  // The separate paused-clock simulation test exercises a real time jump.
+  w.minutes = time
+  if (typeof lamp === 'boolean' && w.rooms.light(shop, 0, w.minutes) !== lamp) w.rooms.switch(shop, 0, w.minutes)
   if (view === 'section') {
     g.openSection(shop, 0, 0)
     g.section.zoom = g.section.scale = 1.36
@@ -82,7 +86,8 @@ export function cafeView({ view = 'counter', phase = 'brew', order, time = 572, 
   ui.tick(true)
   const cam = g.section?.cam ?? c.cam
   return {
-    view, phase, lot: shop.id, time: w.minutes, weather: w.weather, t: w.t,
+    workerPose: b.worker?.visit && [b.worker.visit.x, b.worker.visit.z, b.worker.visit.a],
+    lamp: typeof lamp === 'boolean' ? w.rooms.light(shop, 0, w.minutes) : undefined, view, phase, lot: shop.id, time: w.minutes, weather: w.weather, t: w.t,
     stage: b.scene(w).stage, u: b.scene(w).u, worker: b.scene(w).worker, action: b.worker?.action,
     eye: cam.position.toArray(), rotation: cam.quaternion.toArray(), projection: cam.projectionMatrix.toArray(),
     size: [g.canvas.width, g.canvas.height], quality: d.level, calls: d.calls, triangles: d.triangles,

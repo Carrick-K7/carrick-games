@@ -1,3 +1,4 @@
+import { isCoffee } from '../src/designs.ts'
 import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
 import { Kit } from '../src/kit.ts'
@@ -40,7 +41,15 @@ for (const c of lights.circuits) {
     continue
   }
   if (!dwelling(l)) {
-    assert(panes.length >= 2 && panes.every(p => p.style === 10))
+    if (isCoffee(l)) {
+      const count = id => panes.filter(p => p.style === id).length
+      assert.equal(count(10), 6) // Five pendants and the interior cooler strip
+      assert.equal(count(70), 1)
+      assert.equal(count(5), 1)
+      assert.equal(count(9), 11)
+      assert.equal(panes.length, 19)
+      for (const p of panes) if (p.style === 5) assert.equal(p.target.getW(p.index), -1)
+    } else assert(panes.length >= 2 && panes.every(p => p.style === 10))
     continue
   }
   const u = unit(l, j)

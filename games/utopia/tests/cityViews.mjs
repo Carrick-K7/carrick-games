@@ -45,7 +45,13 @@ export function cityView(s) {
   d.cam.userData.closedRoom = undefined
   const car = w.coupe
   const snapshot = s.drive && { ...car }
-  if (s.cut) {
+  const unit = s.cut?.[0] ?? s.enter ?? 0
+  if (typeof s.lamp === 'boolean' && w.rooms.light(lot, unit, w.minutes) !== s.lamp) w.rooms.switch(lot, unit, w.minutes)
+  if (s.enter !== undefined) {
+    const visitor = c.explore(w)
+    visitor.arrive(lot,unit)
+    if (visitor.building !== lot || visitor.unit !== unit) throw Error('Could not enter selected unit')
+  } else if (s.cut) {
     g.openSection(lot, ...s.cut)
     if (g.section?.unit !== s.cut[0] || g.section.floor !== s.cut[1]) throw Error('Incorrect room ' + s.id)
     g.section.zoom = g.section.scale = 1.09
@@ -89,6 +95,7 @@ export function cityView(s) {
   if (s.eye) delete c.update
   const cam = g.section?.cam ?? c.cam
   const row = {
+    lamp: typeof s.lamp === 'boolean' ? w.rooms.light(lot,unit,w.minutes) : undefined,
     lot: lot?.id, time: w.minutes, weather: w.weather, t: w.t,
     stage: c.following?.visit?.phase, room: g.section && [g.section.unit, g.section.floor],
     eye: cam.position.toArray(), rotation: cam.quaternion.toArray(), projection: cam.projectionMatrix.toArray(),
@@ -100,4 +107,50 @@ export function cityView(s) {
     ui.refresh()
   }
   return row
+}
+
+// Two uninterrupted walking passes. Keep the street clock fixed while the
+// game advances the actual route, gait, shadow cache and traffic at 30 Hz.
+export function walkView(s) {
+  const g=window.game, w=g.world, c=g.camera, d=g.display, cam=d.cam
+  const p=w.people.find(a=>a.name==='马雨桐')
+  if (s.step===0) {
+    c.stop()
+    g.mode('browse')
+    if (!window.ui.hidden) window.ui.action('hide')
+    w.locked=true
+    w.speed=1
+    if(w.weather!==s.weather) w.supply.setWeather(w,s.weather)
+    w.setTime(s.time)
+    w.t=3.31
+    d.lastReflection=-1
+    d.dirty=true
+  }
+  const original=c.update
+  c.update=()=>{
+    const x=p.x+p.ox,z=p.z+p.oz
+    const co=Math.cos(p.a),si=Math.sin(p.a)
+    const [front,side,h,aim]=s.rig
+    cam.position.set(x+co*front+si*side,p.y+h,z-si*front+co*side)
+    cam.lookAt(x,p.y+aim,z)
+    cam.near=.046
+    cam.fov=38
+    cam.updateProjectionMatrix()
+    cam.updateMatrixWorld()
+    c.now.d=Math.hypot(front,side,h-aim)
+  }
+  try {
+    for(let j=0;j<(s.step?6:1);j++) g.frame(1/30)
+  } finally {
+    c.update=original
+  }
+  if(p.hidden || p.speed<=0)throw Error('Expected a walking resident at '+s.id)
+  window.ui.tick(true)
+  return {
+    time:w.minutes,weather:w.weather,t:w.t,worker:p.id,stage:p.action,
+    workerPose:[p.x+p.ox,p.y,p.z+p.oz,p.a,p.walk],
+    eye:cam.position.toArray(),rotation:cam.quaternion.toArray(),projection:cam.projectionMatrix.toArray(),
+    size:[g.canvas.width,g.canvas.height],quality:d.level,calls:d.calls,triangles:d.triangles,
+    staticPasses:d.localShade?.staticPasses,
+  }
 }

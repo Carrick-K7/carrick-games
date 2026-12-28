@@ -21,7 +21,8 @@ def render(name):
  output=ctx.simple_framebuffer((W,H),4)
  zbuf=ctx.depth_texture((W,H));zbuf.compare_func=''
  target=ctx.framebuffer([vis],zbuf)
- dep=ctx.depth_texture((1024,1024));dep.compare_func='<=';dep.repeat_x=dep.repeat_y=False
+ resolution=round(1/d['pixelSize'])
+ dep=ctx.depth_texture((resolution,resolution));dep.compare_func='<=';dep.repeat_x=dep.repeat_y=False
  dep.filter=(gl.LINEAR,gl.LINEAR)
  lf=ctx.framebuffer(depth_attachment=dep)
  tex=Image.new('L',(512,128*len(d['labels'])))

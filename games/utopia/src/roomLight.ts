@@ -9,6 +9,8 @@ import { dwelling, unit } from './units.ts'
 
 export function roomUniforms() {
   return {
+    roomWindow: { value: new Vector4() },
+    roomSun: { value: new Vector4() },
     roomFrame: { value: new Vector4(0, 0, 1, 0) },
     roomExtent: { value: new Vector4(0, 0, 0, 0) },
     roomBulbs: { value: Array.from({ length: bulbLimit }, () => new Vector4(0, 0, 0, 0)) },
@@ -26,6 +28,8 @@ export function setRoomLights(
   if (!l || !room(l)) {
     if (extent.x) {
       extent.set(0, 0, 0, 0)
+      uniforms.roomWindow.value.set(0, 0, 0, 0)
+      uniforms.roomSun.value.set(0, 0, 0, 0)
       for (const light of bulbs) light.set(0, 0, 0, 0)
     }
     return
@@ -37,9 +41,13 @@ export function setRoomLights(
   frame.set(center.x, center.z, Math.cos(angle), Math.sin(angle))
   extent.set(m.width / 2, m.depth / 2, home ? (section ? 2.1 : 3.9) : m.height + .12,
     home && !sectionFloor ? m.depth / 2 - 3.506 : 0)
+  // Type, offset of the solid door, section floor and lot bearing.
+  const u = unit(l, j)
+  uniforms.roomWindow.value.set(home ? 1 : l.kind === 'shop' || l.kind === 'library' ? 2 : 3,
+    home ? u.entry - u.x : 0, sectionFloor ?? -1, lotAngle(l))
   let i = 0
   if (home) {
-    const u = unit(l, j), half = m.width / 2, f = m.depth / 2
+    const half = m.width / 2, f = m.depth / 2
     // The ceiling is cut away in section views, but the pool of light remains.
     if (!sectionFloor) {
       bulbs[i++].set(0, 1.433, f - 1.75, 2.61)
@@ -65,4 +73,17 @@ export function setRoomLights(
     bulbs[i++].set(-.9, m.height - .13, -.82, 2.89)
   }
   for (; i < bulbs.length; i++) bulbs[i].set(0, 0, 0, 0)
+}
+
+
+// Both views see the same sun, transformed to room coordinates even if
+// the cutaway itself is drawn in the unrotated building frame.
+export function roomDaylight(u: ReturnType<typeof roomUniforms>, minutes:number, rain:number) {
+  if (u.roomWindow.value.x===0) return
+  const a = (minutes/60 - 6) * Math.PI / 12, bearing = u.roomWindow.value.w
+  const x = Math.cos(a), y = Math.max(.18, 1.4 * Math.sin(a) + .22)
+  const z = Math.sin(a + .83) * .52 + .55
+  const length = Math.hypot(x,y,z), c = Math.cos(bearing), s = Math.sin(bearing)
+  u.roomSun.value.set((c*x-s*z)/length, y/length, (s*x+c*z)/length,
+    Math.max(0, Math.min(1, Math.sin(a)*8)) * (1-.94*rain))
 }

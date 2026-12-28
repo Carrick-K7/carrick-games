@@ -5,7 +5,7 @@ import { finish } from './finishes.ts'
 import * as T from 'three'
 import { bar, staffPlatform } from './civicInside.ts'
 import shell from './espressoShell.json' with { type: 'json' }
-import { Kit, custom, labels, sign, cream, paper, iron, gold } from './kit.ts'
+import { Kit, custom, labels, cream, paper, iron, gold } from './kit.ts'
 import { clamp, cos, lerp, pi, sin, smooth } from './math.ts'
 
 export type CafeState = {
@@ -140,9 +140,10 @@ function wall(k:Kit) {
     k.box(-1.933+i*.327,.493+j*.159,-2.029,.32,.152,.033,[0x95b7a6,0xa6c7b6,0xaccab5][(i+2*j*j)%3],[glaze.tile,1.91*i+5.21*j])
   k.add('round',-.47,1.86,-2.006,2.32,.607,.095,copper,glaze.brass)
   k.box(-.47,1.86,-1.95,2.269,.547,.04,jade,glaze.paint)
-  sign(k,-.47,1.86,-1.928,2.17,.519,jade,labels.indexOf('海风咖啡'))
+  // Negative width marks the indoor fascia. Street signs keep their own lighting.
+  k.add('plane',-.47,1.86,-1.928,2.17,.519,1,jade,[5,labels.indexOf('海风咖啡'),labels.length,-1])
   for(const s of sides) {
-    k.ball(-.47+1.062*s,1.86,-1.92,.04,.04,.023,gold,9)
+    k.ball(-.47+1.062*s,1.86,-1.92,.04,.04,.023,gold,[9,1])
     k.box(-.47+.946*s,2.257,-2,.036,.207,.064,copper)
   }
   for(const y of [1.433,1.927]) {
@@ -154,7 +155,7 @@ function wall(k:Kit) {
       k.rod(x,y-.234,-1.983,x,y-.032,-1.714,.023,copper,glaze.brass)
       k.ball(x,y-.254,-1.967,.016,.016,.009,iron,glaze.nickel)
     }
-    k.box(1.8,y-.035,-1.725,1.83,.022,.034,0xffc887,9)
+    k.box(1.8,y-.035,-1.725,1.83,.022,.034,0xffc887,[9,1])
     for(let i=0;i<6;i++) {
       const x=1.071+i*.291
       if(i===5 && y>1.8) fern(k,x,y+.034,-1.843)
@@ -189,7 +190,7 @@ function refrigerator(k:Kit) {
     k.add(coolerRail,cabinet+s*.397,.934,-1.859,1,1,1,0xd9e3dc,glaze.paint)
     k.box(cabinet+s*.367,.889,-1.638,.016,1.072,.022,0x2d534f,glaze.paint)
     k.box(cabinet+s*.388,.889,-1.646,.019,1.068,.021,iron,glaze.brushed)
-    k.box(cabinet+s*.347,.932,-1.968,.023,1.26,.023,0xffecc5,9)
+    k.box(cabinet+s*.347,.932,-1.968,.023,1.26,.023,0xffecc5,[9,1])
   }
   for(const h of [.346,.591,.833,1.133,1.395]) {
     k.box(cabinet,h,-1.831,.749,.023,.341,china)
@@ -197,11 +198,11 @@ function refrigerator(k:Kit) {
   }
   k.add('round',cabinet,.281,-1.863,.855,.136,.445,jade,glaze.paint)
   k.add('round',cabinet,1.532,-1.863,.855,.279,.445,jade,glaze.paint)
-  k.box(cabinet,1.401,-1.668,.709,.022,.048,0xe0ffff,10)
+  k.box(cabinet,1.401,-1.668,.709,.022,.048,0xe0ffff,[10,2])
   k.box(cabinet,1.546,-1.63,.338,.117,.035,black,glaze.paint)
   for(const j of sides) k.add('disc',cabinet+.143*j,1.546,-1.611,.013,.006,.013,copper,glaze.brass,0,pi/2)
   k.box(cabinet,1.664,-1.638,.78,.011,.011,copper,glaze.brass)
-  for(let i=0;i<3;i++) k.box(cabinet-.085+i*.086,1.546,-1.61,.052,.022,.011,mint,9)
+  for(let i=0;i<3;i++) k.box(cabinet-.085+i*.086,1.546,-1.61,.052,.022,.011,mint,[9,1])
   for(let i=0;i<4;i++) k.box(cabinet+.234+i*.032,1.546,-1.63,.015,.095,.018,black)
   for(const s of sides) k.box(cabinet+s*.32,.278,-1.633,.107,.036,.012,black)
 }
@@ -246,7 +247,7 @@ function espresso(k:Kit, lot?: number) {
     k.ball(x,y,-.671,.012,.012,.004,copper,glaze.brass)
     k.ball(x,y,-.669,.004,.004,.002,0x533523)
     k.add(gaugeFace,x+.06,top+.444,-.682,.031,.031,.008,0x795235,glaze.brass)
-    k.ball(x+.06,top+.444,-.678,.022,.022,.015,mint,9)
+    k.ball(x+.06,top+.444,-.678,.022,.022,.015,mint,[9,1])
   }
   for(let i=0;i<3;i++) {
     const x=.001+.209*i
@@ -260,7 +261,7 @@ function espresso(k:Kit, lot?: number) {
   k.box(.812,.929,-.885,.063,.206,.071,black,glaze.paint)
   k.add(screen,.812,1.045,-.877,1,1,1,jade,glaze.paint,0,-.236)
   k.add('b',.812,1.043,-.857,.27,.177,.008,0x193638,glaze.brass,0,-.236)
-  k.add('b',.812,1.046,-.851,.248,.151,.005,black,glaze.display,0,-.236)
+  k.add('b',.812,1.046,-.851,.248,.151,.005,black,[glaze.display,1],0,-.236)
 }
 export function cafeArt(k:Kit,rear=true,section=false,lot?: number) {
   // All coordinates are room-local, preserved across the 3D and cutaway renderers.
