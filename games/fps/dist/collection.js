@@ -1,12 +1,12 @@
-import {fallState} from './fallen.js?v=2.22.10'
-import {deckAt} from './layout.js?v=2.22.10'
-import {bind,characterPose,hanging} from './motion.js?v=2.22.10'
-import {mannequin} from './skin.js?v=2.22.10'
+import {fallState} from './fallen.js?v=2.22.11'
+import {deckAt} from './layout.js?v=2.22.11'
+import {bind,characterPose,hanging} from './motion.js?v=2.22.11'
+import {mannequin} from './skin.js?v=2.22.11'
 export {characterPose}
 import * as T from './vendor/three.core.js';
-import {texImage,texture} from './geo.js?v=2.22.10';
-import {carryFor} from './carry.js?v=2.22.10'
-import {kits,clamp,trace} from './world.js?v=2.22.10';
+import {texImage,texture} from './geo.js?v=2.22.11';
+import {carryFor} from './carry.js?v=2.22.11'
+import {kits,clamp,trace} from './world.js?v=2.22.11';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Undo tools/packing.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.
@@ -297,8 +297,24 @@ export function dress(m,art){
  walnut.userData.long=true
  const burnish=create('blued',art.patina?'patina':null,.348,.59,.011)
  burnish.userData.long=true
- const lacquer=create('shellac',art.patina?'patina':null,.56,.08,.014)
- lacquer.userData.long=true
+ // Tinted moulding has short mottled flecks. Keep the scratches from
+ // the blued parts off the composite, including in the software renderer.
+ const polymer=texture(512,512,(c,w,h)=>{
+  const image=c.createImageData(w,h),buf=image.data
+  let seed=39121
+  const grain=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5
+  const sine=Float32Array.from({length:w},(_,i)=>Math.sin(i*Math.PI*2/w))
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const i=4*(y*w+x)
+   const hue=4.3*sine[(x*7+y*3)&511]*sine[(x*2-y*9)&511]+2.65*sine[(y*13+x*17)&511]
+   const value=196+hue+23*grain()+13*grain()
+   buf[i]=value-1;buf[i+1]=value;buf[i+2]=value+1;buf[i+3]=255
+  }
+  c.putImageData(image,0,0)
+ })
+ polymer.wrapS=polymer.wrapT=T.RepeatWrapping;polymer.anisotropy=4
+ const lacquer=create('shellac',null,.585,.017)
+ lacquer.map=polymer
  create('edge',null,.34,.64)
  const crystal=create('coating',null,.133,.65)
  crystal.userData.sky=art.sky;crystal.envMapIntensity=1.86
@@ -371,13 +387,28 @@ function powderCoat(source,grain){
  coatings.set(source,coating)
  return coating
 }
+// The painted cast shell uses the same fine speckled dye as the
+// composite stock, with a stronger surface relief below its enamel.
+const enamels=new WeakMap()
+function castEnamel(source){
+ if(!enamels.has(source)){
+  const mat=source.clone()
+  mat.normalScale.setScalar(1.08)
+  mat.metalness=.125
+  mat.userData.enamel=true
+  enamels.set(source,mat)
+ }
+ return enamels.get(source)
+}
 export function collect(m,key,rig=false){
  const root=new T.Group();root.name=key;
  const parts={};
  for(const {part,material,g} of m.assets[key]){
   if(!rig&&part==='ring'&&key.startsWith('tideBall'))continue
   const shell=material==='blued'&&key.startsWith('addon_vmx_')
-  const mesh=new T.Mesh(g,shell?powderCoat(m[material],m.rubber?.normalMap):m[material])
+  const enamel=material==='shellac'&&key.startsWith('tideBall')
+  const mat=shell?powderCoat(m[material],m.rubber?.normalMap):enamel?castEnamel(m[material]):m[material]
+  const mesh=new T.Mesh(g,mat)
   if(rig&&!parts[part]){const grp=parts[part]=new T.Group();grp.name=part;root.add(grp)}
   const parent=rig?parts[part]:root;parent.add(mesh);mesh.name=part
  }
