@@ -1,3 +1,6 @@
+import { poolShader } from './poolSurface.ts'
+import { kilnShader } from './kiln.ts'
+import { porchShader } from './porchSurface.ts'
 import { wovenShader } from './woven.ts'
 import { portraitShader } from './portraitSurface.ts'
 import { localShadeShader } from './localShade.ts'
@@ -113,6 +116,9 @@ ${wetStreetShader}
 ${roomShader}
 ${portraitShader}
 ${wovenShader}
+${porchShader}
+${kilnShader}
+${poolShader}
 ${localShadeShader}
 void main(){
  if(capture>.5 && P.y<-.873)discard;
@@ -142,6 +148,22 @@ void main(){
  float fixture=wired?(power?1.:0.):(terrace<2.5?1.:0.);
  if(sty>=66.&&sty<=78.)spec=cafeSurface(a,P,Q,n,eye,vec4(sty,V.yzw),day,fixture);
  if(sty>=79.&&sty<=82.)spec=portraitFinish(a,Q,n,eye,sun,V,day,fixture);
+ if(sty==94.&&F.y>.5)spec=swimWater(a,n,eye,Q.xz,V.yz);
+ if(sty==96.&&V.y==5.){
+   float r=length(Q.xz);
+   a*=1.-.287*(1.-smoothstep(.065,.485,r));
+   if(V.z>.5)sty=8.;
+ }else if(sty==96.)spec=yardFinish(a,P,Q,U,n,eye,V.y);
+ if(sty==95.)spec=exteriorFinish(a,P,Q,n,eye,V.y);
+ if(sty==93.)spec=firedClay(a,n,P,eye,U,V,sun,day,wet);
+ if(sty==92.){
+   if(V.y==5.)a=finishSurface(a,Q,U,n,eye,sun,vec2(63.,V.z));
+   spec=entryFinish(a,Q,n,eye,sun,day,V.y,em);
+   if(V.y==0.&&V.w>0.){
+     float bounce=.128/(.61+dot(V.zw,V.zw));
+     em+=lit*a*vec3(1.,.844,.571)*bounce;
+   }
+ }
  if(sty>=83.&&sty<=91.)spec=garmentFinish(a,Q,U,n,eye,sun,sty,day,fixture);
  if(sty==57.) a=quiltColor(a,U);
  if(sty==58.||sty==59.){
@@ -182,20 +204,33 @@ void main(){
    if(curtain)a=mix(a*.69,glass,panel);else a=mix(a,glass,panel);
    // Within the window, let the curtains recede behind the glass as the
    // viewer walks past. Fade out the folds before they become subpixel.
-   float drape=0.;
+   float drape=0., revealShade=1.;
    if((homeWall||casement||(wired&&!curtain))&&panel>.0){
      vec2 uv=(fract(g)-.5)/(casement?vec2(1.):win)+.5;
      float detail=1.-smoothstep(.018,.125,df.x);
-     float dx=uv.x+.064*dot(eye,vec3(n.z,0.,-n.x));
-     float edge=min(dx,1.-dx);
-     float arc=uv.y-.29;
-     float draw=.081+.158*r+.16*arc*arc;
-     float fold=cos((edge-.45*draw)*110.);
-     drape=detail*(1.-smoothstep(draw-.008,draw+.008,edge));
-     vec3 linen=vec3(.808,.775,.718)*(.84+.12*fold+.075*uv.y);
-     vec3 roomGlass=mix(vec3(.157,.263,.30),vec3(.38,.56,.62),uv.y);
-     roomGlass+=.032*step(.45,ref.y);
-     a=mix(a,mix(roomGlass,linen,.81*drape),panel*detail*day);
+     if(homeWall||casement){
+       // Orient the viewing ray in the pane's frame, including a rotated
+       // lot and the reverse face of the same building.
+       float axis=side?-sign(F.x):sign(F.z);
+       vec2 glance=-vec2(axis*dot(eye,vec3(n.z,0.,-n.x)),eye.y)/max(.21,dot(n,eye));
+       float shade, fabric;
+       vec3 room=homePane(uv,ref,glance,df,r,lit,fabric,shade);
+       drape=fabric*detail;
+       revealShade=mix(1.,shade,detail);
+       a=mix(a,room,panel*detail);
+       spec*=mix(1.,.71*revealShade,detail);
+     }else{
+       float dx=uv.x+.064*dot(eye,vec3(n.z,0.,-n.x));
+       float edge=min(dx,1.-dx);
+       float arc=uv.y-.29;
+       float draw=.081+.158*r+.16*arc*arc;
+       float fold=cos((edge-.45*draw)*110.);
+       drape=detail*(1.-smoothstep(draw-.008,draw+.008,edge));
+       vec3 linen=vec3(.808,.775,.718)*(.84+.12*fold+.075*uv.y);
+       vec3 roomGlass=mix(vec3(.157,.263,.30),vec3(.38,.56,.62),uv.y);
+       roomGlass+=.032*step(.45,ref.y);
+       a=mix(a,mix(roomGlass,linen,.81*drape),panel*detail*day);
+     }
    }
    // Each office suite shares its light and closing time. At a distance the
    // transoms and the indirect ceiling glow merge into a continuous ribbon.
@@ -254,7 +289,7 @@ void main(){
        nightGlow=vec3(1.,.765,.529)*panel*mix(wall*(.5+.5*mullion),.49,farView)*(.061+.94*on)*(1.-.43*drape);
      }
      a=mix(a,curtain&&!wired?paneTint*mix(.67,1.,panel):mix(a,paneTint,panel),ambientNight);
-     em+=nightGlow*(wired?.08+.94*lit:lit);
+     em+=nightGlow*revealShade*(wired?.08+.94*lit:lit);
    }
    amb*=.87+.13*st.y;
  }else if(sty==15.||sty==16.){
@@ -319,6 +354,13 @@ void main(){
  }else if(sty==56.){
    // Painted timber, with the grain running along the door stiles.
    a*=counterMaple(vec3(Q.y*.61,0.,Q.x),1.,.206);
+   if(V.y>0.){
+     vec2 delta=V.zw-Q.xy*(V.y==1.?vec2(.8,1.):vec2(.29,.34));
+     float lamp=exp(-dot(delta,delta)*1.69);
+     em+=lit*lamp*a*vec3(.364,.274,.179);
+     float gleam=clamp(dot(n,normalize(eye+vec3(.3,.85,.2))),0.,1.);
+     spec+=vec3(.068,.077,.081)*pow(gleam,24.)*day;
+   }
  }else if(sty==53.){
    a*=counterMaple(Q,n.y,V.y);
    if(dot(V.zw,V.zw)>.5)spec=mapleCoat(P,Q,n,eye,V.zw,day,terrace<2.5?1.:0.);
@@ -432,6 +474,7 @@ void main(){
  ai*=.86+.14*n.y+.046*n.x;
  vec3 key=mix(vec3(.16,.20,.26),mix(vec3(.54,.49,.39),vec3(.81,.4,.17),dusk),day);
  key*=1.-.58*rain;
+ if(sty>=93.&&sty<=95.)spec*=.31+.69*sh;
  vec3 c=a*amb*(ai+key*(max(nl,0.)*(1.-soft)+soft)*(.07+.93*sh))+em+spec;
  if(sty==4.&&V.z>0.) c/=1.+.671*max(0.,max(c.r,c.g)-.92);
  if(sty==12.||sty==79.) c+=a*mix(vec3(.24,.17,.113),vec3(.246,.183,.143)*(1.-.79*sh*max(nl,0.)),day);

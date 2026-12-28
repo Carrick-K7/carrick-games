@@ -14,6 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PARTS = {
     'espressoShell': ((1, 3, -2), (1554, 352, 976), .024, .145),
     'shopBezel': ((-3, 2, 1), None, .024, .145),
+    'keyPlate': ((1, 2, 3), (146, 146, 24), .018, .132),
+    'keyPlateFar': ((1, 2, 3), (146, 146, 24), .8, .571),
     'shopBezelFar': ((-3, 2, 1), None, 2., .56),
 }
 
