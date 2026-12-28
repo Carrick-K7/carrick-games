@@ -1,8 +1,10 @@
+import { sittingRoomCards } from './villaSeatCharts.js';
+import type { SeatFitting } from './villaSeatCording.js';
 import * as THREE from 'three';
 import { bent, board, casting, loft, oval, rectRing, sheet, type FurnitureKit, type Point, type Ring } from './villaFurnitureForms.js';
 import { dress, measuredSheet, type ClothCut } from './villaUpholsteryFinish.js';
 import { bedLayer } from './villaBeddingDrape.js';
-import { casedPillow, chaiseThrow, tailoredPad } from './villaUpholsterySeats.js';
+import { casedPillow, chaiseThrow, setBackrest, tailoredPad } from './villaUpholsterySeats.js';
 
 /** Cut along the selvage. Top and underside are mapped in the same X/Z cloth
  * coordinates, while the narrow boxing strip is unwrapped along its own seam.
@@ -127,11 +129,13 @@ function timberSettee(k: FurnitureKit, w: number, outdoor: boolean) {
   }
   put(board(w - .114, .095, .064, .038), wood, 0, 1.164, .507);
 }
-export function sofaFrame(k: FurnitureKit, w: number, fabric: THREE.Material, chaise: boolean, n: number, style: SofaStyle, sewn: THREE.Material, site: string) {
+export function sofaFrame(k: FurnitureKit, w: number, fabric: THREE.Material, chaise: boolean, n: number, style: SofaStyle, sewn: THREE.Material, site: string, trim?:SeatFitting) {
   const { put, m } = k, cinema = style === 'cinema', outdoor = style === 'terrace';
+  const cards = sittingRoomCards(site);
   const cut: ClothCut = cinema ? 'hide' : fabric === m.sage || fabric === m.terra ? 'velvet' : 'flax';
   const dye = cinema ? '#926346' : fabric === m.sage ? '#788575' : fabric === m.terra ? '#a16b55' : site === 'sofa-living' ? '#d8bea0' : '#cbcbc0';
   function covered(g: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) {
+    trim?.pin(g,cut,dye,x,y,z,rx,ry,rz);
     // The underside of a cushion overhangs the deck. Carry this contact into
     // the inner arm and the chaise extension using the existing batch colours.
     if (!g.hasAttribute('color')) {
@@ -145,7 +149,10 @@ export function sofaFrame(k: FurnitureKit, w: number, fabric: THREE.Material, ch
       }
       g.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
     }
-    put(dress(g, cut, dye), sewn, x, y, z, rx, ry, rz);
+    const part = dress(g, cut, dye);
+    if (g.userData.upholsteryCord) cards(part,'pad');
+    if (g.userData.villaLooseCushion) cards(part,'case');
+    put(part, sewn, x, y, z, rx, ry, rz);
   }
   if (outdoor || style === 'reading') timberSettee(k, w, outdoor);
   else {
@@ -177,16 +184,19 @@ export function sofaFrame(k: FurnitureKit, w: number, fabric: THREE.Material, ch
     }
     const lean = [.65, -.90, .27, -.43][i % 4];
     const wear = site === 'sofa-living' ? [.21, .16, .32, .29][i % 4] : cinema ? .26 : site.includes('guest') ? .18 : .28;
-    const pad = tailoredPad(pitch - .017, length, .235, long ? 'chaise' : 'seat', wear, lean);
+    const pad = tailoredPad(pitch - .0215, length, .235, long ? 'chaise' : 'seat', wear, lean);
     const foldedWool = long ? chaiseThrow(pitch, pad) : null;
     covered(pad, x, .559, long ? -.66 : -.12);
-    covered(tailoredPad(pitch - (cinema ? .041 : .013), cinema ? .68 : .647, cinema ? .251 : .219, cinema ? 'reclining' : 'back', wear, lean),
+    const span = pitch - (cinema ? .041 : .035);
+    const back = tailoredPad(span, cinema ? .68 : .647, cinema ? .251 : .219, cinema ? 'reclining' : 'back', wear, lean);
+    covered(setBackrest(back,span,long,lean,cinema),
       x + lean * .005, .930 + .009 * lean, (cinema ? .384 : .300) + .007 * lean, -1.31 + lean * .041, lean * .019, lean * .029);
     if (cinema) {
       // A small leather head roll follows the recline and projects above the
       // aisle-side shell. No loose throw cushions in the theatre.
-      covered(casedPillow(pitch * .81, .207, .151, 'lumbar', i === 1), x, 1.168 + lean * .007, .306, -1.29 + lean * .032);
-    } else if (foldedWool) put(dress(foldedWool, 'throw', '#f6f0de', true), sewn, x, .559, -.66);
+      const against = [.2177, .1893, .2095][i] ?? .215;
+      covered(casedPillow(pitch * .81, .207, .151, 'lumbar', i === 1), x, 1.168 + lean * .007, against, -1.29 + lean * .032);
+    } else if (foldedWool) put(cards(dress(foldedWool, 'throw', '#f6f0de', true),'throw'), sewn, x, .559, -.66);
   }
   const offset = w > 1.65 ? w / 2 - .61 : .15;
   if (outdoor) {
@@ -196,11 +206,17 @@ export function sofaFrame(k: FurnitureKit, w: number, fabric: THREE.Material, ch
     const green = site === 'sofa-living', lumbar = style === 'reading' || green;
     if (green) {
       const accent = casedPillow(.504, .495, .263, 'lumbar', true);
-      put(dress(accent, 'velvet', '#ae664b'), sewn, -offset + .008, .933, -.017, -1.134, -.137, .097);
+      put(cards(dress(accent, 'velvet', '#ae664b'),'case'), sewn, -offset + .008, .9228, -.0228, -1.134, -.137, .097);
     }
-    put(dress(casedPillow(lumbar ? .65 : .54, lumbar ? .358 : .474, .218, 'lumbar', true), green || style === 'reading' ? 'twill' : 'velvet',
-      green ? '#faf7ed' : style === 'reading' ? '#a3775f' : '#9d746b', green), sewn, green ? offset - .07 : -offset,
-      green ? .876 : lumbar ? .807 : .857, green ? -.034 : .101, -1.13, green ? .13 : -.10, green ? -.12 : .16);
+    // Settle each case against the local crown and leaned cushion. The 2 mm
+    // stand-off is measured on the two triangulated faces (villaSeatCording).
+    const [height, depth] = green ? [.8719, -.0295] :
+      site === 'sofa-master' ? [.9221, -.0039] :
+      site === 'sofa-library-bay' ? [.8496, .0144] :
+      style === 'reading' ? [.8557, .0127] : [.9225, -.0113];
+    put(cards(dress(casedPillow(green ? .65 : lumbar ? .347 : .54, lumbar ? .358 : .474, style === 'reading' ? .177 : .218, 'lumbar', true), green || style === 'reading' ? 'twill' : 'velvet',
+      green ? '#faf7ed' : style === 'reading' ? '#a3775f' : '#9d746b', green),'case'), sewn, green ? offset - .07 : style === 'reading' ? -.271 : -offset,
+      height, depth, -1.13, green ? .13 : -.10, green ? -.12 : .16);
   }
 }
 
