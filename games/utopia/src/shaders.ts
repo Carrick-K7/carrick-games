@@ -1,3 +1,4 @@
+import { cafeSurfaceShader } from './cafeSurface.ts'
 import { finishShader } from './finishes.ts'
 import { roomShader } from './roomShader.ts'
 import { wetPostShader, wetStreetShader } from './wetStreet.ts'
@@ -82,6 +83,7 @@ varying vec2 U;
 flat varying vec4 V;
 uniform sampler2D signs;
 ${mapleShader}
+${cafeSurfaceShader}
 ${finishShader}
 ${quiltMaterial}
 ${pavingShader}
@@ -131,6 +133,7 @@ void main(){
  vec3 a=C, em=vec3(0.),spec=vec3(0.);
  float amb=1.,soft=0.;
  if(sty>=63.&&sty<=65.)a=finishSurface(a,Q,U,n,eye,sun,V.xy);
+ if(sty>=66.&&sty<=78.)spec=cafeSurface(a,P,Q,n,eye,V,day,terrace<2.5?1.:0.);
  if(sty==57.) a=quiltColor(a,U);
  if(sty==58.||sty==59.){
    bool rim=sty==59.;
@@ -422,7 +425,7 @@ void main(){
   c+=a*vec3(.235,.194,.123)*bounce*lit*(.81+.19*max(0.,n.y));
  }
  c=mix(c,c*vec3(.76,.83,.92),rain*.45);
- if(sty==53.&&dot(V.zw,V.zw)>.5)c=mapleHighlight(c,day);
+ if(sty==53.&&dot(V.zw,V.zw)>.5)c=mapleHighlight(c*counterContact(Q,n.y),day);
  // Traffic leaves the playable world before its next dispatch. Ordered transparency
  // works with opaque instances and removes the distant silhouette progressively.
  // Outbound aircraft pass above the new north shore before fading at sea.

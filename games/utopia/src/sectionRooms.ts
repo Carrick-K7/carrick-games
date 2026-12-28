@@ -1,3 +1,4 @@
+import { cafeFinish } from './cafeSurface.ts'
 import { Kit, cream, gold, ink, iron, labels, paper, sign } from './kit.ts'
 import { finish } from './finishes.ts'
 import { civicInside } from './civicInside.ts'
@@ -361,7 +362,9 @@ export function furnish(
   k.add('round', 0, -0.203, 0, W + 0.369, 0.18, D + 0.369, 0x245657)
   k.add('round', 0, -0.062, 0, W + 0.404, 0.122, D + 0.404, oak)
   k.add('round', 0, 0.108, 0, W + 0.376, 0.218, D + 0.376, cream)
-  k.box(0, 0.212, 0, W, 0.012, D, home ? 0xe4b483 : lib ? 0xd29963 : 0xe5bc91, 50)
+  const cafe = l.kind === 'shop' && !design(l)
+  k.box(0, 0.212, 0, W, 0.012, D, home ? 0xe4b483 : lib ? 0xd29963 : cafe ? 0xdcaa6d : 0xe5bc91,
+    cafe ? [50, cafeFinish.floor, W, D] : 50)
   for (let i = 0; i < 4; i++) {
     const full = face(i),
       h = full ? H : 0.185,
