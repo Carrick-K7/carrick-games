@@ -47,6 +47,24 @@ export function studyViews(){
  return views
 }
 
+// The extra props are normally hidden during a rifle study. Keep a
+// separate pass so installing a case never contaminates the regular rig.
+export function handViews(){
+ const views=[]
+ const apron=[11,198,-7,180,-.08],hall=[9,-2,9,-17,-.1]
+ const add=(name,gun,action,t,pose=apron)=>views.push({name,gun,action,t,optic:'',pose})
+ for(const id of [10,11]){
+  add('blade-'+id,id,'',0)
+  for(const t of [.07,.24,.47,.78])add('flip-'+id+'-'+t,id,'turn',t)
+ }
+ for(const t of [.08,.21,.26,.30,.38,.475,.6,.79])add('cast-'+t,14,'throw',t)
+ for(const t of [0,.5,1])add('tube-'+t,14,'rocket',t)
+ for(const t of [.15,.38,.67,.89])add('install-'+t,14,'case',t,hall)
+ for(const t of [.3,.56,.82])add('remove-'+t,14,'disarm',t,hall)
+ for(const id of [0,5,14,19])add('grasp-'+id,id,'load',.45)
+ return views
+}
+
 // Same pose across eight compass points, then interiors, vertical changes
 // and the two sides of the elevated walkway. Let room adaptation settle.
 // All cameras use the production render path and the same deterministic seed.

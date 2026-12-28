@@ -1,6 +1,6 @@
-import {propHands} from './models.js?v=2.22.12'
-import {Pack,V,PI} from './geo.js?v=2.22.12'
-import {clamp} from './world.js?v=2.22.12'
+import {propHands} from './models.js?v=2.22.13'
+import {handShadows,Pack,V,PI} from './geo.js?v=2.22.13'
+import {clamp} from './world.js?v=2.22.13'
 
 // Instanced scene props share their buffers. In local space forward is -Z.
 function tube(pack,z,r,length,color,material='gear',shape='round'){
@@ -84,6 +84,7 @@ export function rocketArt(view){
    hands.left.rotation.x=-.13
    hands.release(.03)
    held.add(hands.root)
+   if(!view.soft)handShadows(held)
   }
   hands.flex(held,drop*.6+r.recoil*.45)
  }
