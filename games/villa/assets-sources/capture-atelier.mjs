@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { atelierRoot as root, readAtelierBuild, sha } from './read-atelier-build.mjs';
-import { cameras, light, salon, travels, travelling, originalViews, downpour, portico, terrace, glazing, ascent, ceiling, lining } from './atelier-cameras.mjs';
+import { cameras, light, salon, travels, travelling, originalViews, downpour, portico, terrace, glazing, ascent, ceiling, lining, softfloor } from './atelier-cameras.mjs';
 
 // Multiple studies may share the browser executable. Each gets an
 // independent context, instance, clock, material inventory and output folder.
@@ -27,7 +27,7 @@ async function inspect(args) {
   const [w,h]=pixels.split('x').map(Number), frames=Number(n);
   assert(w>=320 && h>=320 && w<=7680 && h<=4320 && Number.isInteger(frames) && (frames===0||frames>=2));
   const out=join(root,'.ci','atelier',label);
-  const selection=({salon,travels,portico,terrace,glazing,ascent,ceiling,lining,downpour,all:originalViews})[ids]??ids.split(',');
+  const selection=({salon,travels,portico,terrace,glazing,ascent,ceiling,lining,softfloor,downpour,all:originalViews})[ids]??ids.split(',');
   for (const id of selection) assert(Object.hasOwn(cameras,id),id);
   const periods=lights.split(',');
   for(const period of periods)assert(Object.hasOwn(light,period),period);
@@ -71,6 +71,10 @@ async function inspect(args) {
       decoded[field]=field==='roomMirrors'?handle.states:states;
       if(!Object.values(decoded[field]).length||Object.values(decoded[field]).some(s=>s!=='decoded'))
         throw Error(field+': '+JSON.stringify(decoded[field]));
+    }
+    if(scene.floorFinish){
+      decoded.floorFinish=await Promise.all(scene.floorFinish.map(p=>p.ready));
+      if(decoded.floorFinish.length!==2||decoded.floorFinish.some(d=>Object.values(d).some(s=>s!=='decoded')))throw Error('Missing floor finish');
     }
     if(scene.celadon){
       decoded.celadon=await scene.celadon.ready;
@@ -183,7 +187,12 @@ async function inspect(args) {
       Object.assign(home.clock,{mode:'custom',minute,customMinute:minute,remainder:0,resync:false});
       Object.assign(home,{timeOfDay,darkness,rain,weather:rain?'rain':'clear'});
       for(const k of Object.keys(home.roomLights)){home.roomLights[k]=lamps;home.lightLevels[k]=+lamps;}
-      s.curtains.closed.living=settings.closed;s.curtains.phase.living=s.curtains.shade.living=+settings.closed;
+      for(const room of ['living','master','guest']){
+        const shade=settings.drapes??(room==='living'?+settings.closed:0);
+        s.curtains.closed[room]=shade>0;
+        s.curtains.phase[room]=shade===.43?0.45319663285579515:shade;
+        s.curtains.shade[room]=shade;
+      }
       home.lighting.entryLevel=settings.entry??0;
       s.evening=darkness>.2;s.fireplace=fireplace;home.revision++;
       function draw({position:[x,y,z],target:[tx,ty,tz],fov},t){

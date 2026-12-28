@@ -6,7 +6,8 @@ import { VillaModelBuilder, villaMaterial } from './villaModel.js';
 import { millSection, slabFaces, type Section } from './villaArchitecturalStock.js';
 import { cutInteriorFloor, type FloorTrade } from './villaInteriorFlooring.js';
 import { insideOccupiedFabric } from './villaMillFinish.js';
-import { finishTexture, sample01 } from './villaWeatheredFinish.js';
+import { floorFinish } from './villaResilientFloor.js';
+import { sample01 } from './villaWeatheredFinish.js';
 import { STOREY, VILLA_BLOCKS, VILLA_OPENING_SCHEDULE, VILLA_ROOMS, villaRoomAt, type VillaBlock } from './villaWorld.js';
 import { BATH_DOOR_IDS, bathHallPlate } from './villaBathDoorLayout.js';
 import { VILLA_BEDROOM_LAYOUT } from './villaBedroomLayout.js';
@@ -15,19 +16,9 @@ import { VILLA_EAST_WALL } from './villaEstateLayout.js';
 function ordered(name:string,pigment:string,role:'oak'|'limestone'|'plaster',tint:string,r:number,vertex=false){
   const m=villaMaterial(pigment,r);m.name='inside/'+name;m.userData.villaInteriorFinish=role;m.userData.villaInteriorSwatchTint=tint;m.vertexColors=vertex;return m;
 }
-function everydayMat(kind:'wool'|'rubber'){
-  const wool=kind==='wool',s=128,u=new Uint8Array(s*s*4);
-  for(let y=0;y<s;y++)for(let x=0;x<s;x++){
-    const yarn=wool?((x>>1)%2===((y>>1)%2)?.90:1.07):1;
-    const grit=sample01(x,y),n=(wool?.79+.39*grit:grit>.92?1.77:.83+.29*grit)*yarn;
-    const c=wool?[78,82,78]:[83,87,82];const i=(y*s+x)*4;u.set([n*c[0]!,n*c[1]!,n*c[2]!,255],i);
-  }
-  const m=villaMaterial('#ffffff',.99);m.name='inside/'+(wool?'cinema-loop-pile':'fitness-rubber');m.vertexColors=true;
-  m.map=finishTexture(m.name,s,s,u);m.map.repeat.setScalar(wool?10:6);return m;
-}
 export function roomFinishes(){
   const plank=ordered('quartered-oak','white','oak','#f3e9de',.61,true),stone=ordered('honed-mineral-floor','#f1e5cf','limestone','#f3f0e8',.71,true);
-  const floor:Record<FloorTrade,THREE.MeshStandardMaterial>={plank,parquet:plank,washed:plank,terrazzo:stone,wool:everydayMat('wool'),rubber:everydayMat('rubber')};
+  const floor:Record<FloorTrade,THREE.MeshStandardMaterial>={plank,parquet:plank,washed:plank,terrazzo:stone,wool:floorFinish('wool'),rubber:floorFinish('rubber')};
   return {floor,wall:ordered('lime-finish','#e8e1d6','plaster','#f8f7f3',.88,true),ceiling:ordered('chalk-soffit','#f6ecda','plaster','#f6ecda',.96,true),
     rail:ordered('waxed-ash','#b8a58d','oak','#e3e3da',.66),board:ordered('limed-oak-wall','#a89475','oak','#e6ddd0',.67,true),
     reveals:villaMaterial('#726b61',.91), tile:celadonTile(),ceramicJoint:villaMaterial('#b9b6a7',.91)};

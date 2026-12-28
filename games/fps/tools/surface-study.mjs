@@ -8,12 +8,14 @@ import {fileURLToPath} from 'node:url'
 import {join,extname} from 'node:path'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
-import {contactViews,groundViews,fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
+import {separationViews,contactViews,groundViews,fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
 
 const [label,...args]=process.argv.slice(2)
 assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]+$/.test(label||''),'Specify a new name for this capture')
 const option=(name,def)=>args.find(a=>a.startsWith('--'+name+'='))?.split('=').slice(1).join('=')??def
 const lens=args.includes('--lens')
+const brightness=Number(option('brightness',75))
+assert(Number.isInteger(brightness)&&brightness>=0&&brightness<=100)
 const soft=args.includes('--cpu'),compact=args.includes('--field'),large=args.includes('--4k')
 const quality=Number(option('quality',2))
 assert([0,1,2].includes(quality))
@@ -23,7 +25,7 @@ const version=(await readFile(new URL('../VERSION',import.meta.url),'utf8')).tri
 const directory=fileURLToPath(new URL('../../../.ci/fps-study/',import.meta.url))
 const out=join(directory,label)
 const subset=new RegExp(option('views','.*')),keep=new RegExp(option('keep','.*'))
-const views=(args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
+const views=(args.includes('--separation')?separationViews():args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
 assert(views.length&&new Set(views.map(v=>v.name)).size===views.length)
 await mkdir(directory,{recursive:true})
 await mkdir(out)
@@ -45,7 +47,7 @@ try{
   return route.fulfill({path:join(root,url.pathname.slice(1)),contentType:mime[extname(url.pathname)]||'application/octet-stream'})
  })
  await page.goto(origin)
- const device=await page.evaluate(async({soft,compact,large,lens,quality,version,ids})=>{
+ const device=await page.evaluate(async({soft,compact,large,lens,quality,brightness,version,ids})=>{
   const load=name=>import('/'+name+'.js?v='+version)
   const [{Round},{Display},{prepare,propDetail,propAtlas},{groupIndex},{finishProp},{roofs},{pickAttachment,customize},{cast}]=
    await Promise.all(['sim','render','preparation','loadout','collection','roofs','attachments','handling'].map(load))
@@ -57,19 +59,32 @@ try{
   const canvas=document.querySelector('canvas'),gl=soft?null:canvas.getContext('webgl2',
    {antialias:quality!==0,alpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'})
   if(!gl&&!soft)throw Error('No WebGL 2 hardware renderer')
-  const config={quality,brightness:75,shake:0,fov:66,seed:771,kit:14,format:0,team:0}
+  const config={quality,brightness,shake:0,fov:66,seed:771,kit:14,format:0,team:0}
   const field=new Round(config),all=field.units.slice()
   let bomb
   const view=new Display(canvas,gl,art,field,config)
   view.saveData=true
   // r180 clears renderer.info between shadow and colour rendering.
   // Count near depth submission independently, only in this capture tool.
-  let depthCalls=0,depthFaces=0
+  let depthCalls=0,depthFaces=0,near=0,port=0,finish=0
+  const missing=new Set()
   if(gl){
    const submit=view.gl.renderBufferDirect
    view.gl.renderBufferDirect=function(...args){
     const target=this.getRenderTarget()
-    if(!target||target!==view.viewKey.shadow.map)return submit.apply(this,args)
+    if(!target){
+     // Verify the shader that actually ran. The initial scene traversal
+     // cannot see a later high-detail replacement, blade, or fitting.
+     const result=submit.apply(this,args),mat=args[3]
+     const {currentProgram,uniforms}=this.properties.get(mat)
+     if(!currentProgram?.getUniforms().map.portLight||uniforms?.portLight!==view.daylight.strength)
+      missing.add(mat.name||mat.type)
+     if(args[1]===view.vm)near++
+     else port++
+     if(uniforms?.finishPhase)finish++
+     return result
+    }
+    if(target!==view.viewKey.shadow.map)return submit.apply(this,args)
     const stats=this.info.render,calls=stats.calls,faces=stats.triangles
     const result=submit.apply(this,args)
     depthCalls+=stats.calls-calls;depthFaces+=stats.triangles-faces
@@ -123,7 +138,7 @@ try{
     Object.assign(p,{x:ladder.x,z:ladder.z+ladder.s*.84,y:t,yaw:ladder.s>0?0:Math.PI,pitch:.16,climb:{ladder,blend:1}})
    }
    for(let i=0;i<settle;i++){
-    depthCalls=depthFaces=0
+    near=port=finish=depthCalls=depthFaces=0
     view.draw(r,1/60)
    }
    if(gl?.isContextLost())throw Error('Context loss '+name)
@@ -147,7 +162,26 @@ try{
      if(red<green+30||red<blue+55)throw Error('Unlit VMX centre '+name)
     }
    }
-   return {image:(composite||canvas).toDataURL('image/png').split(',')[1],size:[canvas.width,canvas.height],level,
+   if(missing.size)throw Error('Missing exposure in '+name+' on '+[...missing])
+   // Project fixed head-to-boot windows in the actual camera, including
+   // views facing back along +Z where the two sides trade places.
+   let windows
+   if(action==='line'){
+    const [w,h]=[canvas.width,canvas.height]
+    windows=[-.92,.92].map(offset=>{
+     const points=[]
+     for(const u of [-.50,.50])for(const v of [.16,1.90]){
+      const q=view.cam.position.clone().set(tx+offset+u,v,tz).project(view.cam)
+      points.push([(q.x+1)*.5*w,(1-q.y)*.5*h])
+     }
+     const xs=points.map(v=>v[0]),ys=points.map(v=>v[1])
+     return [
+      Math.max(0,Math.floor(Math.min(...xs))),Math.max(0,Math.floor(Math.min(...ys))),
+      Math.min(w,Math.ceil(Math.max(...xs))),Math.min(h,Math.ceil(Math.max(...ys)))
+     ]
+    })
+   }
+   return {windows,exposure:gl?{near,port,finish}:null,image:(composite||canvas).toDataURL('image/png').split(',')[1],size:[canvas.width,canvas.height],level,
     hands:art.meshes.hands0_2===art.meshes.hands0_1?1:2,mask,camera:view.cam.position.toArray(),
     triangles:view.triangles,draws:view.drawCount,depthCalls,depthFaces,
     roofAmount:view.roof,sunBlock:view.sunBlock,lightPosition:view.viewKey.position.toArray(),
@@ -155,8 +189,8 @@ try{
   }
   const ext=gl?.getExtension('WEBGL_debug_renderer_info')
   return gl?(ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'WebGL 2'):'Raster'
- },{soft,compact,large,lens,quality,version,ids:[...new Set(views.map(v=>v.gun))]})
- const report={version,device,browser:browser.version(),soft,compact,large,lens,quality,frames:[]}
+ },{soft,compact,large,lens,quality,brightness,version,ids:[...new Set(views.map(v=>v.gun))]})
+ const report={version,device,browser:browser.version(),soft,compact,large,lens,quality,brightness,frames:[]}
  console.log(label,version,device,views.length,'views')
  for(const v of views){
   const {image,...meta}=await page.evaluate(v=>window.capture(v),v)
