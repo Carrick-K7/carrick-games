@@ -1,0 +1,76 @@
+{
+  "type": "graph",
+  "name": "VillaBurnishedLime",
+  "label": "Carrick Villa / Trowelled lime and fine skim",
+  "node_position": {
+    "x": 0,
+    "y": 0
+  },
+  "parameters": {},
+  "connections": [
+    {
+      "from": "plaster",
+      "from_port": 0,
+      "to": "Material",
+      "to_port": 0
+    }
+  ],
+  "nodes": [
+    {
+      "type": "shader",
+      "name": "plaster",
+      "node_position": {
+        "x": -240,
+        "y": 0
+      },
+      "parameters": {
+        "depth": 0.83
+      },
+      "shader_model": {
+        "name": "Pressed lime / veils, float marks and fine calcite",
+        "global": "",
+        "code": "",
+        "inputs": [],
+        "parameters": [
+          {
+            "name": "depth",
+            "type": "float",
+            "label": "Float pressure",
+            "min": 0,
+            "max": 1,
+            "default": 0.74,
+            "step": 0.01
+          }
+        ],
+        "instance": "float hash_$name(vec2 p, vec2 n) {\n    p=mod(p,n);\n    vec3 q=fract(vec3(p.x,p.y,p.x)*vec3(.1031,.1030,.0973));\n    q+=dot(q,q.yzx+33.33);\n    return fract((q.x+q.y)*q.z);\n}\nfloat grain_$name(vec2 uv, vec2 n) {\n    vec2 p=floor(uv*n), f=fract(uv*n);\n    f=f*f*f*(f*(f*6.-15.)+10.);\n    return mix(mix(hash_$name(p,n),hash_$name(p+vec2(1.,0.),n),f.x),\n               mix(hash_$name(p+vec2(0.,1.),n),hash_$name(p+vec2(1.),n),f.x),f.y)-.5;\n}\nfloat villa_$name(vec2 uv) {\n    float slow=grain_$name(uv,vec2(3.,4.));\n    float skin=grain_$name(uv,vec2(8.,11.));\n    vec2 t=uv+vec2(.042*slow+.013*skin,.026*slow+.011*skin);\n    float pass=grain_$name(t,vec2(6.,27.))*.26+grain_$name(t,vec2(19.,7.))*.22;\n    float edge=pow(max(0.,1.-abs(.09+pass)*9.),2.)*.043;\n    float lime=.22*grain_$name(t,vec2(36.,62.))+.18*grain_$name(t,vec2(104.))+.135*grain_$name(uv,vec2(266.,370.));\n    float tooth=.172*grain_$name(uv,vec2(717.))+.095*grain_$name(uv,vec2(1147.));\n    return clamp(.49+$depth*(.25*slow+.19*skin+pass+edge+lime+tooth),.04,.96);\n}",
+        "outputs": [
+          {
+            "type": "f",
+            "f": "villa_$name($uv)",
+            "shortdesc": "Mineral profile"
+          }
+        ]
+      }
+    },
+    {
+      "type": "material",
+      "name": "Material",
+      "node_position": {
+        "x": 100,
+        "y": 0
+      },
+      "parameters": {
+        "albedo_color": {
+          "type": "Color",
+          "a": 1,
+          "r": 1,
+          "g": 1,
+          "b": 1
+        },
+        "metallic": 0,
+        "roughness": 0.83,
+        "size": 11
+      }
+    }
+  ]
+}

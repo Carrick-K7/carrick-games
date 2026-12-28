@@ -49,6 +49,7 @@ export function bindMillMaterial(m:THREE.MeshStandardMaterial,swatch:THREE.Textu
   const prev=m.onBeforeCompile.bind(m), key=m.customProgramCacheKey();
   const wood = kind !== 'limestone';
   const raised = wood && !!relief;
+  const continuous = raised && relief.userData.villaRelief === 'oak';
   if(raised){
     m.normalMap=relief;
     const scale=kind==='walnut'?.32:.69;
@@ -63,6 +64,7 @@ export function bindMillMaterial(m:THREE.MeshStandardMaterial,swatch:THREE.Textu
           float endGrain=step(16.,uv1.y);
           vMill=vec4(uv1-vec2(8.,32.*endGrain),1.92,endGrain);
         } else vMill=vec4(uv,uv1);
+        ${continuous?'if(vMill.z>=0. && vMill.w<.5)vMill.y*=.25;':''}
         ${raised?'#ifdef USE_NORMALMAP\n vNormalMapUv=vMill.xy;\n #endif':''}`);
     const timber = `
       if(vMill.w>.5) {
@@ -98,5 +100,5 @@ export function bindMillMaterial(m:THREE.MeshStandardMaterial,swatch:THREE.Textu
       if(vMill.z>=0. && vMill.w<.5) {
         #include <normal_fragment_maps>
       }`);
-  };m.customProgramCacheKey=()=>key+'|domestic-workpiece-v2-'+(wood?'timber':'stone')+(raised?'-relief':'');m.needsUpdate=true;
+  };m.customProgramCacheKey=()=>key+'|domestic-workpiece-v2-'+(wood?'timber':'stone')+(raised?'-relief':'')+(continuous?'-broad':'');m.needsUpdate=true;
 }

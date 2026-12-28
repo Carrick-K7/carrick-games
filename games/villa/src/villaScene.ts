@@ -1,3 +1,4 @@
+import { MAX_CANVAS_BACKING_PIXELS } from '@carrick/game-sdk/render';
 import { SPORTS, SPORT_PROFILES, type SportId } from './villaSports.js';
 import { createSport } from './villaSportsModel.js';
 import { woodlandMaterial } from './villaWoodlandAtlas.js';
@@ -68,6 +69,7 @@ import { createVillaFenceBankGeometry } from './villaFenceBank.js';
 import { courtyardSwatches, dressSurveyedHardscape } from './villaSoilFinishes.js';
 import { installVillaRoomMirrors } from './villaInteriorMirror.js';
 import {insideOccupiedFabric} from './villaMillFinish.js';
+import { villaFinishAtlas } from './villaFinishAtlas.js';
 import { interiorSwatches, bindRoomSurfaces } from './villaInteriorSurfaces.js';
 import { addSurveyedSun } from './villaSolarSurvey.js';
 import { installVillaOrchardLight } from './villaOrchardSurface.js';
@@ -204,12 +206,12 @@ function texture(kind: 'oak' | 'stone' | 'plaster'): THREE.CanvasTexture {
 
 /** WebGL target size: actual viewport aspect, capped so fullscreen stays in budget. */
 export function villaRendererSize(width: number, height: number, pixelRatio: number, lowSpec: boolean) {
-  const scale = lowSpec ? 0.55 : Math.min(1.5, pixelRatio);
+  const scale = lowSpec ? 0.55 : Math.min(2, pixelRatio);
   let w = Math.round(width * scale), h = Math.round(height * scale);
   // A fractional scale alone still rasterises millions of pixels at large desktop sizes.
   // Budget only the offscreen world on positively identified software GL, not the HUD,
   // camera, geometry or the hardware path. 640×360 is the 16:9 software ceiling.
-  const MAX_RENDER_PIXELS = lowSpec ? 230_400 : 4_200_000;
+  const MAX_RENDER_PIXELS = lowSpec ? 230_400 : MAX_CANVAS_BACKING_PIXELS;
   if (w * h > MAX_RENDER_PIXELS) {
     const shrink = Math.sqrt(MAX_RENDER_PIXELS / (w * h));
     w = Math.max(2, Math.floor(w * shrink)); h = Math.max(2, Math.floor(h * shrink));
@@ -457,7 +459,10 @@ export class VillaScene {
     // The pale fallback and each commissioned surface depict the SAME room and
     // camera. Let the next ordinary refresh pick them up; five sequential mirror
     // decodes must not each cancel Home or force a synchronous GL readback.
-    const indoorReady=()=>{this.securityKey='';this.backdropKey='';};this.roomSwatches=interiorSwatches(indoorReady, resolveAsset,{normals:!this.lowSpec});
+    const indoorReady=()=>{this.securityKey='';this.backdropKey='';};
+    this.roomSwatches = !this.lowSpec && this.renderer.capabilities.maxTextureSize >= 4096
+      ? villaFinishAtlas(indoorReady, resolveAsset)
+      : interiorSwatches(indoorReady, resolveAsset, { normals: !this.lowSpec });
     const exteriorTimber=new THREE.MeshStandardMaterial({map:this.groundSwatches.maps.timber,roughness:.93,vertexColors:true});exteriorTimber.name='weathered-garden-joinery';
     const oak = texture('oak'), stone = texture('stone'), plaster = texture('plaster');
     const materials: Record<VillaMaterial, THREE.MeshStandardMaterial> & {exteriorTimber:THREE.MeshStandardMaterial} = {
@@ -1022,7 +1027,11 @@ export class VillaScene {
     });
     materials.forEach(m => { Object.values(m).forEach(value => { if (value instanceof THREE.Texture) textures.add(value); }); m.dispose(); });
     if (this.groundSwatches){for(const t of Object.values(this.groundSwatches.maps))textures.delete(t);this.groundSwatches.dispose();}
-    if (this.roomSwatches){for(const t of Object.values(this.roomSwatches.maps))textures.delete(t);this.roomSwatches.dispose();}
+    if (this.roomSwatches) {
+      for (const t of Object.values(this.roomSwatches.maps)) textures.delete(t);
+      for (const t of Object.values(this.roomSwatches.normalMaps ?? {})) textures.delete(t);
+      this.roomSwatches.dispose();
+    }
     textures.forEach(t => t.dispose()); geometries.forEach(g => g.dispose());
     this.environment.dispose();
     this.securityTarget?.dispose(); this.securityTarget = null;

@@ -1,0 +1,166 @@
+/** Offline eyes on a real, locally built Villa. No server, image overrides,
+ * fixture updates, in-game hooks or changes to the runtime renderer. */
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import { readFile, mkdir, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { cameras, light, salon, travels, travelling } from './atelier-cameras.mjs';
+
+const root=fileURLToPath(new URL('../../../',import.meta.url));
+const [label,ids='salon',lights='day',pixels='1920x1080',n='0']=process.argv.slice(2);
+assert.match(label??'',/^[a-z0-9-]+$/);
+const [w,h]=pixels.split('x').map(Number), frames=Number(n);
+assert(w>=320 && h>=320 && w<=7680 && h<=4320 && Number.isInteger(frames) && (frames===0||frames>=2));
+const out=join(root,'.ci','atelier',label);
+const sha=data=>createHash('sha256').update(data).digest('hex');
+const dist=join(root,'out');
+const release=JSON.parse(await readFile(join(dist,'villa/current.json')));
+assert.equal(release.id,'villa');
+assert.match(release.revision,/^[0-9a-f]{40}$/);
+assert.match(release.version,/^\d+\.\d+\.\d+$/);
+assert.equal(release.base,'/villa/releases/'+release.version+'/'+release.revision+'/');
+const descriptor=await readFile(join(dist,release.base,'release.json'));
+assert.equal(sha(descriptor),release.digest);
+const manifest=JSON.parse(descriptor);
+for(const key of ['id','schema','base','revision','version','updated'])assert.equal(release[key],manifest[key]);
+const source=new Map();
+for(const [name,digest] of Object.entries(manifest.files)){
+  assert(name.split('/').every(part=>/^[a-zA-Z0-9_.-]+$/.test(part)&&part!=='.'&&part!=='..'));
+  const body=await readFile(join(dist,release.base,name));
+  assert.equal(sha(body),digest,name);
+  source.set(release.base+name,body);
+}
+const selection=({salon,travels,all:Object.keys(cameras)})[ids]??ids.split(',');
+for (const id of selection) assert(Object.hasOwn(cameras,id),id);
+const periods=lights.split(',');
+for(const period of periods)assert(Object.hasOwn(light,period),period);
+await mkdir(out,{recursive:true});
+const windows=process.platform==='win32';
+const browser=await chromium.launch(windows?{
+  executablePath:process.env.VILLA_CHROME??'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  args:['--enable-gpu','--use-angle=d3d11','--force-high-performance-gpu']
+}:{args:['--enable-unsafe-swiftshader']});
+const results=[], errors=[];
+try {
+  const page=await browser.newPage({viewport:{width:w,height:h},deviceScaleFactor:1,timezoneId:'Asia/Shanghai'});
+  page.on('pageerror',e=>errors.push(String(e)));
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+  await page.route('**/*',route=>{
+    const url=new URL(route.request().url()), path=url.pathname;
+    if(url.origin==='http://127.0.0.1'){
+      if(path==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><canvas></canvas>'});
+      const body=source.get(path);
+      if(body)return route.fulfill({body,contentType:({js:'text/javascript',webp:'image/webp',woff2:'font/woff2',json:'application/json'})[path.split('.').pop()]??'application/octet-stream'});
+    }
+    errors.push('Unlisted request: '+path);
+    return route.abort();
+  });
+  await page.clock.setFixedTime(new Date('2026-12-26T16:00:00+08:00'));
+  await page.goto('http://127.0.0.1/');
+  const meta=await page.evaluate(async ({release,w,h})=>{
+    let seed=71579;
+    Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    const abi=await import(release.base+'entry.js');
+    if(abi.version!==release.version||abi.id!=='villa'||abi.apiVersion!==1)throw Error('ABI changed');
+    const canvas=document.querySelector('canvas');
+    canvas.width=w;canvas.height=h;
+    const game=window.owner=new abi.VillaGame({canvas,logicalWidth:w,logicalHeight:h,
+      isDarkTheme:()=>false,isZhLang:()=>true,isPixelMode:()=>false,getRecord:()=>null,
+      reportScore(){},requestShellRender(){},assetUrl:p=>release.base+p});
+    await game.prepare();
+    const scene=game.scene, renderer=scene.renderer, gl=renderer.getContext();
+    if(game.running||!(gl instanceof WebGL2RenderingContext))throw Error('Need a stopped, prepared Villa instance');
+    const decoded={};
+    for(const field of ['groundSwatches','roomSwatches','surveyedSun','roomMirrors']){
+      const handle=scene[field], states=await handle.ready;
+      decoded[field]=field==='roomMirrors'?handle.states:states;
+      if(!Object.values(decoded[field]).length||Object.values(decoded[field]).some(s=>s!=='decoded'))
+        throw Error(field+': '+JSON.stringify(decoded[field]));
+    }
+    const materials=new Map(), geometry=new Set(), roots=new Map();
+    let meshes=0;
+    for(const top of scene.scene.children){
+      const region={meshes:0,triangles:0,casters:0,receivers:0};
+      top.traverse(o=>{
+        if(!o.isMesh)return;
+        meshes++;geometry.add(o.geometry);
+        region.meshes++;region.casters+=+o.castShadow;region.receivers+=+o.receiveShadow;
+        region.triangles+=Math.trunc((o.geometry.index??o.geometry.attributes.position).count/3)*(o.isInstancedMesh?o.count:1);
+        for(const m of [o.material].flat()){
+          if(!materials.has(m))materials.set(m,{name:m.name||o.name,role:m.userData.villaInteriorFinish??m.userData.villaMillStock,
+            type:m.type,roughness:m.roughness,metalness:m.metalness,colour:m.color?.getHexString(),count:0,
+            maps:Object.fromEntries(['map','normalMap','roughnessMap','metalnessMap','aoMap','envMap'].filter(k=>m[k]).map(k=>{
+              const t=m[k];return [k,[t.name,t.image?.width,t.image?.height,t.colorSpace]];
+            }))});
+          materials.get(m).count++;
+        }
+      });
+      if(region.meshes)roots.set(roots.size+'/'+top.name,region);
+    }
+    return {gpu:gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),
+      software:scene.lowSpec,browser:navigator.userAgent,decoded,meshes,geometries:geometry.size,materials:[...materials.values()],roots:Object.fromEntries(roots)};
+  },{release,w,h});
+  if(windows)assert.equal(meta.software,false,'Expected a hardware driver');
+  console.log(meta.gpu,meta.meshes,'meshes',meta.materials.length,'materials');
+  const report={release,entry:manifest.files['entry.js'],width:w,height:h,frames,meta,results,errors};
+  const save=()=>writeFile(join(out,'survey.json'),JSON.stringify(report,null,1));
+  for (const period of periods)for(const id of selection){
+    const key=id+'-'+period;
+    const shots=frames?Array.from({length:frames},(_,i)=>travelling(id,i/(frames-1))):[cameras[id]];
+    const data=await page.evaluate(async ({shots,settings,w,h,moving})=>{
+      const g=window.owner, s=g.state, home=s.home, a=g.scene, r=a.renderer, gl=r.getContext();
+      const ctx=document.querySelector('canvas').getContext('2d');
+      const {minute,lamps,darkness,timeOfDay,rain,fireplace}=settings;
+      Object.assign(home.clock,{mode:'custom',minute,customMinute:minute,remainder:0,resync:false});
+      Object.assign(home,{timeOfDay,darkness,rain,weather:rain?'rain':'clear'});
+      for(const k of Object.keys(home.roomLights)){home.roomLights[k]=lamps;home.lightLevels[k]=+lamps;}
+      s.curtains.closed.living=settings.closed;s.curtains.phase.living=s.curtains.shade.living=+settings.closed;
+      s.evening=darkness>.2;s.fireplace=fireplace;home.revision++;
+      function draw({position:[x,y,z],target:[tx,ty,tz],fov},t){
+        const view={x,y,z,eyeHeight:0,yaw:Math.atan2(x-tx,z-tz),pitch:Math.atan2(ty-y,Math.hypot(x-tx,z-tz)),fov};
+        if(a.lowSpec)a.invalidateCameraFrame();
+        const prior=r.info.render.frame;
+        if(!a.render(ctx,w,h,1,view,t,s)||r.info.render.frame<=prior||gl.isContextLost()||gl.getError()!==gl.NO_ERROR)
+          throw Error('Expected a successful fresh WebGL draw');
+        if(Math.hypot(a.camera.position.x-x,a.camera.position.y-y,a.camera.position.z-z)>.0011 || a.camera.fov!==fov)
+          throw Error('Wrong eye');
+      }
+      // Fixed warm-up includes the shadow invalidation caused by the camera cut.
+      draw(shots[0],12);draw(shots[0],12);
+      const marks=[], samples=[];
+      for (let i=0;i<shots.length;i++) {
+        if(moving)await new Promise(resolve=>requestAnimationFrame(resolve));
+        marks.push(performance.now());
+        draw(shots[i],12+i/60);
+        if(i===shots.length-1){
+          const rgb=ctx.getImageData(0,0,w,h).data;
+          let dark=0,white=0,Y=0,Y2=0;
+          for(let j=0;j<rgb.length;j+=4){
+            const l=.2126*rgb[j]+.7152*rgb[j+1]+.0722*rgb[j+2];
+            dark+=+(l<3);white+=+(l>252);Y+=l;Y2+=l*l;
+          }
+          const n=w*h;
+          if(Y2/n-(Y/n)**2<3)throw Error('Flat frame: '+shots[i].name);
+          samples.push({index:i,mean:Y/n,sigma:Math.sqrt(Y2/n-(Y/n)**2),black:dark/n,white:white/n});
+        }
+      }
+      return {width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,render:{...r.info.render},textures:r.info.memory.textures,
+        samples,intervals:marks.slice(1).map((t,i)=>t-marks[i]),png:ctx.canvas.toDataURL().split(',')[1]};
+    },{shots,settings:light[period],w,h,moving:!!frames});
+    assert.deepEqual(errors,[]);
+    const png=Buffer.from(data.png,'base64');
+    delete data.png;
+    results.push({key,eye:cameras[id],light:light[period],...data,sha256:sha(png)});
+    await writeFile(join(out,key+'.png'),png);
+    if(results.length%20===0)await save();
+    console.log(key,data.width,data.height,Math.round(data.samples[0].mean),data.render.calls);
+  }
+  await page.evaluate(()=>window.owner.destroy());
+  await save();
+  assert.deepEqual(errors,[]);
+} finally {
+  if(errors.length)console.error(errors);
+  await browser.close();
+}
