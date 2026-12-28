@@ -107,7 +107,8 @@ export function createVillaGarden(parent: THREE.Object3D): { colliders: VillaCol
     b.collide(x, 0, z, .5 * s, 2.9 * s, .5 * s);
     b.at(x, floor, z, 0, () => {
       const bearing = addVillaOrchardTree(b, species, s, index * 2.399, { bark, wood, stalk: green, leaf: leaves[species], fruit: fruits[species] },
-        (first, count, seat) => b.fruit(index, fruits[species], first, count, [x + seat[0] * s, floor + seat[1] * s, z + seat[2] * s]));
+        (first, count, seat) => b.fruit(index, fruits[species], first, count, [x + seat[0] * s, floor + seat[1] * s, z + seat[2] * s]),
+        species==='cherry' && x===-8 && z===12.5);
       marker('fruit-tree', species, x, floor, z, { scale: s, ...VILLA_FRUIT_SPECIES[species], ...bearing });
     });
   });

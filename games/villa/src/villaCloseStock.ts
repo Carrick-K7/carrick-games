@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 type Geometry = THREE.BufferGeometry;
-type Variant = { mesh: THREE.Mesh; distant: Geometry; near: Geometry };
+type Variant = { mesh: THREE.Mesh; distant: Geometry; near: Geometry; sites?:readonly THREE.Box3[] };
 
 /** Build the visible version of a small group of fixed details twice. Both
  * go through the same material charts and transforms. For the near draw the
@@ -15,6 +15,18 @@ export class VillaCloseStock {
   private readonly variants: Variant[] = [];
   private readonly applied: Variant[] = [];
   private readonly centre = new THREE.Vector3(-8.6,1.1,4.7);
+
+  constructor(private readonly sites?:readonly THREE.Box3[]){}
+
+  /** Register an independently milled batch before indexing the scene. */
+  include(other:VillaCloseStock){
+    if(this===other||this.applied.length||other.applied.length)throw Error('Active stock');
+    other.finish();
+    for(const item of other.variants){
+      if(this.variants.some(v=>v.mesh===item.mesh))throw Error('Duplicate stock');
+      this.variants.push(item);
+    }
+  }
 
   model(distant:()=>void, near:()=>void) {
     if(this.phase!=='fixed')throw Error('Nested local detail');
@@ -51,7 +63,7 @@ export class VillaCloseStock {
       near.dispose();
     };
     distant.addEventListener('dispose',release);
-    this.variants.push({mesh,distant,near});
+    this.variants.push({mesh,distant,near,sites:this.sites});
   }
 
   finish(){
@@ -62,17 +74,19 @@ export class VillaCloseStock {
    * change the field point. Small prop outlines differ by less than a pixel
    * at the boundary. Always restore stock for surveys, disposal and picking. */
   draw(camera:THREE.PerspectiveCamera, render:()=>void) {
-    const distance=camera.position.distanceTo(this.centre);
-    if(distance>Math.max(19,15*camera.getFocalLength()/19)||this.applied.length){
-      render(); return;
-    }
-    this.withFine(render);
+    this.withFine(render,camera);
   }
 
-  withFine(render:(items:readonly Variant[])=>void) {
+  withFine(render:(items:readonly Variant[])=>void,camera?:THREE.PerspectiveCamera) {
     if(this.applied.length){render(this.applied);return;}
     try {
+      const limit=camera?Math.max(19,15*camera.getFocalLength()/19):Infinity;
       for(const variant of this.variants) {
+        if(camera){
+          const sites=variant.sites;
+          if(sites?!sites.some(s=>s.distanceToPoint(camera.position)<=limit):
+            camera.position.distanceTo(this.centre)>limit)continue;
+        }
         if(variant.mesh.geometry!==variant.distant)continue;
         this.applied.push(variant);
         variant.mesh.geometry=variant.near;

@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { villaQuarryStone } from './villaQuarryFinish.js';
+import { villaQuarryStone, villaBeddedStone } from './villaQuarryFinish.js';
 import { faceVillaStone } from './villaAshlar.js';
 import { fitVillaLanterns, type VillaEntryGlass } from './villaEntryLantern.js';
 import { VillaModelBuilder, villaMaterial } from './villaModel.js';
 import { millSection, slabFaces, type Section } from './villaArchitecturalStock.js';
-import { courseSurface } from './villaFloorFinish.js';
+import { fitTerraceDrains, lineLoggia, paveTerrace } from './villaTerraceStone.js';
 import { faceInteriorWalls, fitCeiling, fitRoomLining, putInteriorFloor, roomFinishes, tintGeometry } from './villaRoomLining.js';
-import { dressedCourses, dressTimber, exteriorTimber, stoneTint, sample01 } from './villaWeatheredFinish.js';
+import { dressTimber, exteriorTimber, stoneTint, sample01 } from './villaWeatheredFinish.js';
 import { exteriorPane, fitExteriorGlass, flashedRoof } from './villaExteriorBuildEnvelope.js';
 import { VILLA_BLOCKS, VILLA_OPENING_SCHEDULE, VILLA_SKIRTING_SPANS, type VillaMaterial, type VillaWallSpan } from './villaWorld.js';
 import { VILLA_WEST_WALL as W, VILLA_EAST_WALL as E, VILLA_NORTH_WALL as N, VILLA_SOUTH_WALL as S, VILLA_GARAGE_EXTENT as G } from './villaEstateLayout.js';
@@ -36,14 +36,13 @@ const coping: Section = [[-.225,-.094],[-.040,-.094],[.006,-.064],[.112,-.064],[
   [.204,-.049],[.238,-.033],[.238,.075],[.219,.095],[-.225,.095]];
 
 export function createVillaEnvelope(parent: THREE.Object3D, m: VillaSurfaces,
-  quarry=villaQuarryStone(), entry?:VillaEntryGlass) {
+  quarry=villaQuarryStone(), entry?:VillaEntryGlass, plinth=villaBeddedStone(quarry)) {
   const shell = new VillaModelBuilder(parent, 'villa-fabric-and-joinery');
   const agedBronze = villaMaterial('#52473f', .43, .58), gasket = villaMaterial('#343736', .87);
   const interior = roomFinishes();
   const underside = villaMaterial('#ddd2bf', .94); underside.map = m.plaster.map;
   const oiledOak = m.oak.clone(); oiledOak.color.set('#b69472');
   const cutStone = m.stone.clone(); cutStone.color.set('#c4b5a1');
-  const plinth=m.stone.clone(); plinth.vertexColors=true; plinth.roughness=.92; plinth.name='exterior/bedded-stone';
   const cedar=exteriorTimber(m); fitExteriorGlass(parent,m.glass);
   const ash = m.oak.clone(); ash.color.set('#d9c7ae');
   for (const v of VILLA_BLOCKS) {
@@ -58,15 +57,20 @@ export function createVillaEnvelope(parent: THREE.Object3D, m: VillaSurfaces,
         shell.geometry(tintGeometry(soffit,[1,1,1]),interior.ceiling);
       }else shell.geometry(soffit,underside);
       if(timber) putInteriorFloor(shell,v,top,interior);
-      else {
-        const length=1.48,pitch=.78;
-        const flags=courseSurface(v.x,top,v.z,v.w,v.d,length,pitch,.007,.005);
-        shell.geometry(dressedCourses(flags,length,pitch,top),plinth);
-      }
+      else paveTerrace(shell,v,top,plinth);
     } else if (v.assembly === 'fascia') {
       const alongX = v.w > v.d, outside = alongX ? v.z > 0 : v.x > 0;
       const yaw = alongX ? (outside ? 0 : Math.PI) : (outside ? Math.PI / 2 : -Math.PI / 2);
-      shell.at(v.x,v.y,v.z,yaw,() => shell.geometry(millSection('x',Math.max(v.w,v.d),coping),cutStone));
+      // The four perimeter members meet on the diagonal, including the
+      // outer 238 mm of drip, instead of stopping at the wall intersection.
+      const g=millSection('x',Math.max(v.w,v.d),coping,'socketed');
+      const p=g.getAttribute('position'),uv=g.getAttribute('uv');
+      for(let j=0;j<p.count;j++){
+        p.setX(j,p.getX(j)+Math.sign(p.getX(j))*p.getZ(j));
+        uv.setXY(j,p.getX(j)/2.56,uv.getY(j)*2.5/1.28);
+      }
+      g.computeVertexNormals();
+      shell.at(v.x,v.y,v.z,yaw,() => shell.geometry(stoneTint(g,47,()=>1.09),quarry));
     } else if(v.material==='roof') {
       flashedRoof(shell,v.x,v.y,v.z,v.w,v.h,v.d,m.roof,agedBronze);
     } else if(v.material==='plaster' && v.y<7.16){
@@ -116,10 +120,24 @@ export function createVillaEnvelope(parent: THREE.Object3D, m: VillaSurfaces,
         const count=Math.ceil(length/1.28), step=length/count;
         for(let i=0;i<count;i++) {
           const at=-length/2+(i+.5)*step, g=millSection('x',Math.max(.005,step-.006),stoneCourse,'bedded'), p=g.getAttribute('position');
-          const onHouse=s.base<7.2&&(s.axis==='x'?(s.fixed===S.inner||s.fixed===N.inner):
+          const onHouse=s.base>=7.2||(s.axis==='x'?(s.fixed===S.inner||s.fixed===N.inner):
             s.fixed===W.inner||s.fixed===E.inner&&s.from>=G.maxZ);
           const piece=i+Math.round(s.from*17+s.fixed*23);
           if(onHouse){
+            // At a masonry corner carry the two bevels to the same
+            // mitre. Recess only ordinary joints, not the open arris.
+            const corners=s.base>=7.2?(s.axis==='x'?[-1.15,3.27]:[-14.3]):
+              s.axis==='x'?(s.fixed===N.inner?[W.inner]:[W.inner,E.inner]):
+              s.fixed===E.inner?[S.inner]:[N.inner,S.inner];
+            const along=s.axis==='x'?Math.cos(facadeFacing(s)):-Math.sin(facadeFacing(s));
+            for(let j=0;j<p.count;j++){
+              const u=p.getX(j)+at;
+              if(Math.abs(u)<length/2-.0031)continue;
+              const end=(s.from+s.to)/2+along*Math.sign(u)*length/2;
+              if(corners.some(v=>Math.abs(end-v)<.0001))
+                p.setX(j,Math.sign(u)*(length/2+.11+p.getZ(j))-at);
+            }
+            g.computeVertexNormals();
             const uv=g.getAttribute('uv');
             for(let k=0;k<uv.count;k++)uv.setXY(k,uv.getX(k)*2.5/2.56+sample01(piece,52),
               uv.getY(k)*2.5/1.28+sample01(piece,184));
@@ -179,6 +197,8 @@ export function createVillaEnvelope(parent: THREE.Object3D, m: VillaSurfaces,
     const x=19.40+i*.52;
     shell.geometry(millSection('z',6.55,[[-.031,0],[.031,0],[.031,-.065],[.022,-.078],[-.02,-.078],[-.031,-.066]]),ash,[x,6.893,-5.02]);
   }
+  lineLoggia(shell,cedar,gasket);
+  fitTerraceDrains(shell,quarry,agedBronze,gasket);
   faceVillaStone(shell,quarry);
   fitVillaLanterns(shell,agedBronze,entry??{
     opal:villaMaterial('#e9dfca',.66),flux:{value:new THREE.Color(0)},
