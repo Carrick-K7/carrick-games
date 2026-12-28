@@ -17,7 +17,7 @@ import type { VillaCollider } from './villaWorld.js';
 
 /** Fixed geometry; only the pond's surface normal field advances. No base lawn,
  * old garden, garage shell or fence. Scene traversal owns every resource. */
-export function createVillaEstateModel(parent: THREE.Object3D, foliage?: THREE.MeshStandardMaterial): { colliders: VillaCollider[]; updatePond: (elapsedSeconds: number, rain?: number) => void } {
+export function createVillaEstateModel(parent: THREE.Object3D, foliage?: THREE.MeshStandardMaterial): { colliders: VillaCollider[]; pondSurface: THREE.Mesh; updatePond: (elapsedSeconds: number, rain?: number) => void } {
   const root = new THREE.Group(); root.name = 'villa-estate-additions'; root.userData = { static: true, terrainSampled: true }; parent.add(root);
   const model = new FieldModelBuilder(root, 'estate-landscape'), soil = cultivatedSoil();
   const timber = villaMaterial(0x907451, .87), leaf = villaMaterial(0x637c46, .97), cabbage = villaMaterial(0x87a16e, .96);
@@ -122,5 +122,5 @@ export function createVillaEstateModel(parent: THREE.Object3D, foliage?: THREE.M
   // geometry, and both hand their trunk and bench colliders to the walker.
   const pavilion = createVillaStreamPavilion(root);
   const treeRing = createVillaEstateTreeRing(root,foliage);
-  return { colliders: [...model.colliders, ...workshop, ...structure.colliders, ...pavilion.colliders, ...treeRing.colliders], updatePond: pond.update };
+  return { colliders: [...model.colliders, ...workshop, ...structure.colliders, ...pavilion.colliders, ...treeRing.colliders], pondSurface: pond.surface, updatePond: pond.update };
 }

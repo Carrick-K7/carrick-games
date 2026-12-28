@@ -13,7 +13,7 @@ export { VILLA_MASTER_VANITY, VILLA_MASTER_MIRROR, VILLA_MASTER_STOOL } from './
 export const VILLA_VANITY_ACCESSORIES = ['brush-cup', 'lipstick', 'compact', 'perfume-bottle', 'jewelry-tray'] as const;
 
 /** Scene-owned joinery; controller owns pure wardrobe state, no DOM or render targets. */
-export function createVillaBedroom(parent: THREE.Object3D): { colliders: VillaCollider[]; update(state?: VillaWardrobeState, lightOn?: boolean): boolean } {
+export function createVillaBedroom(parent: THREE.Object3D): { vanity: THREE.Mesh; colliders: VillaCollider[]; update(state?: VillaWardrobeState, lightOn?: boolean): boolean } {
   const b = new FittedCaseBuilder(parent, 'Villa master bedroom');
   const oak = fittedVeneer('#b69771', 0xfff1dd), shadowOak = fittedVeneer('#786047', 0x9b806a);
   const linen = wovenCloth('#e4ddca', 'oxford'), sage = villaMaterial('#98a18a', .80);
@@ -169,7 +169,9 @@ export function createVillaBedroom(parent: THREE.Object3D): { colliders: VillaCo
   seatMarker.position.set(seat.seat.x, seat.seat.y, seat.seat.z); seatMarker.userData = { ...seat, modelOrigin: seat.origin }; b.root.add(seatMarker);
   b.finish();
   b.root.userData.bedroom = { wardrobeBays: w.bays, wardrobeDoors: 10, dressingTable: true, mirror: true, accessories: [...VILLA_VANITY_ACCESSORIES] };
-  return { colliders: b.colliders, update(state, lightOn = true) {
+  const vanity = b.root.getObjectByProperty('material', crystal);
+  if (!(vanity instanceof THREE.Mesh)) throw Error('Missing cut crystal');
+  return { vanity, colliders: b.colliders, update(state, lightOn = true) {
     glow.emissiveIntensity = lightOn ? 0.65 : 0;
     return wardrobe.update(state, lightOn);
   } };
