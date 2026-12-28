@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { VILLA_INDOOR_CONTACT_GRID as g } from './villaInteriorContactGrid.js';
+import { VILLA_INDOOR_CONTACT_GRID as g, VILLA_INDOOR_FINE_GRID } from './villaInteriorContactGrid.js';
 import { VILLA_BEDROOM_LAYOUT } from './villaBedroomLayout.js';
 import { VILLA_LIVING_SOFA as sofa } from './villaLivingLayout.js';
 
-// The 8 cm room survey resolves the frame, but misses the edge of a 6 cm
-// turned foot. Recover the short contact on the wool at the floor plane.
+// Both projections start above the rug to keep the pile out of the occluders.
+// At the very foot, restore this short missing contact directly on the wool.
 const bedCentre = ({bed}: typeof VILLA_BEDROOM_LAYOUT[keyof typeof VILLA_BEDROOM_LAYOUT]) =>
   `vec3(${bed.x},${bed.z},${(bed.width / 2).toFixed(3)})`;
 const cushionPitch = (sofa.width - .50) / sofa.cushions;
@@ -36,14 +36,15 @@ export function createNeutralIndoorContacts(): THREE.DataTexture {
   return map;
 }
 
-export function createIndoorContacts(unpack: (src: Uint8Array, expected: number) => Uint8Array, packed: Uint8Array): THREE.DataTexture {
-  const size = g.w * g.h, field = unpack(packed, size * 4), pixels = new Uint8Array(field.length);
+export function createIndoorContacts(unpack: (src: Uint8Array, expected: number) => Uint8Array, packed: Uint8Array, fine = false): THREE.DataTexture {
+  const grid = fine ? VILLA_INDOOR_FINE_GRID : g;
+  const size = grid.w * grid.h, field = unpack(packed, size * 4), pixels = new Uint8Array(field.length);
   for (let f = 0; f < 2; f++) for (let i = 0; i < size; i++) {
     pixels[2 * (f * size + i)] = field[(f * 2) * size + i]!;
     pixels[2 * (f * size + i) + 1] = field[(f * 2 + 1) * size + i]!;
   }
-  const map = new THREE.DataTexture(pixels, g.w, g.h * 2, THREE.RGFormat);
-  map.name = 'villa/fixed-floor-irradiance-and-sun';
+  const map = new THREE.DataTexture(pixels, grid.w, grid.h * 2, THREE.RGFormat);
+  map.name = fine ? 'villa/fine-floor-irradiance-and-sun' : 'villa/fixed-floor-irradiance-and-sun';
   map.minFilter = map.magFilter = THREE.LinearFilter;
   map.generateMipmaps = false;
   map.needsUpdate = true;

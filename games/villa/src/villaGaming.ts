@@ -80,8 +80,17 @@ export function createVillaAnimeFigureDisplay(parent: THREE.Object3D, sharedLigh
     const material = villaMaterial(hex, key === 'brass' ? 0.4 : 0.65, key === 'brass' ? 0.5 : 0);
     material.name = `anime-display-${key}`; return [key, material];
   })) as Record<keyof typeof palette, THREE.MeshStandardMaterial>;
-  const glass = new THREE.MeshPhysicalMaterial({ color: '#d6faff', transparent: true, opacity: 0.13, roughness: 0.07, metalness: 0.04, depthWrite: false, side: THREE.DoubleSide });
+  // Each sliding panel is a closed 6 mm solid. Blend only the entrance
+  // surface: compositing both walls over an HDR shelf washes out the objects.
+  const glass = new THREE.MeshPhysicalMaterial({ color: '#d6faff', transparent: true, opacity: .057,
+    roughness: .07, metalness: 0, depthWrite: false, side: THREE.FrontSide });
   glass.name = 'anime-display-glass';
+  glass.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      float grazing = 1. - clamp(abs(dot(normal, geometryViewDir)), 0., 1.);
+      diffuseColor.a = mix(diffuseColor.a, .57, pow(grazing, 5.));
+      #include <opaque_fragment>`);
+  };
   const light = sharedLight ?? new THREE.MeshStandardMaterial({ color: '#ffe4b2', emissive: '#ffc575', emissiveIntensity: 0.8 });
   const { walnut, ink, cream, skin, blush, brass } = materials;
   type Ring = { y: number; x?: number; z?: number; rx: number; rz: number; pleat?: number; lift?: number };
