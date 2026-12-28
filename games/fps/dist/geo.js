@@ -1,5 +1,5 @@
 import * as T from './vendor/three.core.js';
-import {onFullSize} from './preparation.js?v=2.22.12'
+import {onFullSize} from './preparation.js?v=2.22.15'
 const primitives={
  cube:new T.BoxGeometry(),plane:new T.PlaneGeometry(),ball:new T.SphereGeometry(.5,10,7),smooth:new T.SphereGeometry(.5,16,10),
  wheel:new T.TorusGeometry(.45,.05,6,20),cyl:new T.CylinderGeometry(.5,.5,1,12),round:new T.CylinderGeometry(.5,.5,1,24),silo:new T.CylinderGeometry(.5,.5,1,72),cone:new T.CylinderGeometry(.38,.5,1,10),rock:new T.DodecahedronGeometry(.5,0)
@@ -85,6 +85,18 @@ export function texture(w,h,draw){
  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
  draw(canvas.getContext('2d'),w,h);
  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;return tex
+}
+// Set flags only on the equipped instance. Materials and geometry are
+// shared with the showroom, drops and other soldiers. The lens, LEDs and
+// reticle remain unobstructed, including between two moving clamps.
+export function handShadows(root){
+ root.traverse(o=>{
+  if(!o.isMesh)return
+  const m=o.material
+  const solid=!m.transparent&&m.depthWrite!==false&&!m.isMeshBasicMaterial&&
+   !['glass','airGlass','coating','lume','mark'].includes(m.name)
+  o.castShadow=o.receiveShadow=solid
+ })
 }
 const asImage=image=>image
 export function texImage(image,prepare=asImage){

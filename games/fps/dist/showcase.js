@@ -1,20 +1,20 @@
-import {rotateAxles} from './fleet.js?v=2.22.12'
-import {detailFor,refinePreview} from './preparation.js?v=2.22.12'
-import {Inspection,inspectDuration} from './inspection.js?v=2.22.12'
-import {equipment as galleryItems,knifeTime} from './loadout.js?v=2.22.12'
-import {bind,characterPose,hanging,strideLength} from './motion.js?v=2.22.12'
-import {suit} from './squad.js?v=2.22.12'
-import {carryFor} from './carry.js?v=2.22.12'
-import {dress} from './collection.js?v=2.22.12';
+import {rotateAxles} from './fleet.js?v=2.22.15'
+import {detailFor,refinePreview} from './preparation.js?v=2.22.15'
+import {Inspection,inspectDuration} from './inspection.js?v=2.22.15'
+import {equipment as galleryItems,knifeTime} from './loadout.js?v=2.22.15'
+import {bind,characterPose,hanging,strideLength} from './motion.js?v=2.22.15'
+import {suit} from './squad.js?v=2.22.15'
+import {carryFor} from './carry.js?v=2.22.15'
+import {dress} from './collection.js?v=2.22.15';
 import * as T from './vendor/three.core.js';
-import {viewmodel,cycleProp} from './models.js?v=2.22.12';
-import {Raster} from './raster.js?v=2.22.12';
-import {paint} from './geo.js?v=2.22.12';
-import {poseHands,Carriage} from './models.js?v=2.22.12'
-import {cuesForCast,cast,castPose,loadPlan} from './handling.js?v=2.22.12'
-import {drawSight} from './hud.js?v=2.22.12'
-import {fitModel,paintGlass,socketPoint} from './mounts.js?v=2.22.12'
-import {customize} from './attachments.js?v=2.22.12'
+import {viewmodel,cycleProp} from './models.js?v=2.22.15';
+import {Raster} from './raster.js?v=2.22.15';
+import {paint} from './geo.js?v=2.22.15';
+import {poseHands,Carriage} from './models.js?v=2.22.15'
+import {cuesForCast,cast,castPose,loadPlan} from './handling.js?v=2.22.15'
+import {drawSight} from './hud.js?v=2.22.15'
+import {fitModel,paintGlass,socketPoint} from './mounts.js?v=2.22.15'
+import {customize} from './attachments.js?v=2.22.15'
 function aimStage(r,q){
  const {w,h,ctx:c}=r,x=w/2,y=h/2,g=q.visualGun
  c.save();c.globalCompositeOperation='destination-over'
@@ -348,9 +348,9 @@ export function showcase(art,parent,id,sfx,mask=0,refine=false){
  return close
 }
 
-import {collect} from './collection.js?v=2.22.12';
-import {helicopter} from './models.js?v=2.22.12';
-import {kits,clamp} from './world.js?v=2.22.12';
+import {collect} from './collection.js?v=2.22.15';
+import {helicopter} from './models.js?v=2.22.15';
+import {kits,clamp} from './world.js?v=2.22.15';
 
 export const catalog=[
  ['突击队员','RECON','步兵',-.55,.083,2.52],

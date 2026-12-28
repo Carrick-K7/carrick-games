@@ -1,10 +1,11 @@
 // Camera-local light transport for the apron. Red records soft projected
 // silhouettes, green is diffuse firelight, blue is its rippled reflection.
 import * as T from './vendor/three.module.js'
-import {halls,roomAt} from './layout.js?v=2.22.12'
-import {overhang} from './elevation.js?v=2.22.12'
-import {trace} from './world.js?v=2.22.12'
-import {bind} from './motion.js?v=2.22.12'
+import {plinth,radiusOf} from './tanks.js?v=2.22.15'
+import {halls,roomAt} from './layout.js?v=2.22.15'
+import {overhang} from './elevation.js?v=2.22.15'
+import {trace} from './world.js?v=2.22.15'
+import {bind} from './motion.js?v=2.22.15'
 const {hypot,abs,min,max,sin,cos}=Math
 const N=512,S=16,HALF=N/2
 const p=new T.Vector3(),q=new T.Vector3()
@@ -35,6 +36,7 @@ export class LightField{
   this.x=Math.round((a.x+sin(a.yaw)*6)*S)/S-N/(2*S)
   this.z=Math.round((a.z-cos(a.yaw)*6)*S)/S-N/(2*S)
   this.offset.set(this.x,this.z);this.data.fill(0);this.sources.length=0
+  if(r.load)this.loadContact(r.load)
   for(const fire of fires){
    const {x,z}=fire,t=r.time
    const f=.91+.14*sin(t*12+x)+.09*sin(t*26+z)+.077*sin(t*6.2)
@@ -69,6 +71,27 @@ export class LightField{
     const i=(b*N+a)*4,bounce=I*(1-r2)*(1-r2),along=(u*dx+v*dz),cross=(u*dz-v*dx)
     data[i+1]=min(255,data[i+1]+bounce*207/(1+5*r2))
     if(along>0)data[i+2]=min(255,data[i+2]+bounce*255/(1+cross*cross*.052))
+   }
+  }
+ }
+ // The suspended load moves after the ground map has been built. Broaden
+ // the occlusion in proportion to its clearance, then seat the steel rim.
+ loadContact(b){
+  const x0=(b.minX-this.x)*S,x1=(b.maxX-this.x)*S
+  const z0=(b.minZ-this.z)*S,z1=(b.maxZ-this.z)*S
+  const feather=(.24+b.y*.57)*S
+  const left=max(0,Math.floor(x0-feather)),right=min(N,x1+feather)
+  const back=min(N,z1+feather)
+  if(left>=right||back<=0||z0-feather>=N)return
+  const strength=182/(1+1.05*b.y)
+  for(let z=max(0,Math.floor(z0-feather));z<back;z++){
+   const dz=max(0,z0-z-.5,z+.5-z1)
+   for(let x=left;x<right;x++){
+    const dx=max(0,x0-x-.5,x+.5-x1)
+    const k=4*(z*N+x)
+    const t=max(0,1-Math.sqrt(dx*dx+dz*dz)/feather)
+    const shade=strength*t*t*(3-2*t)
+    if(shade>this.data[k])this.data[k]=shade
    }
   }
  }
@@ -152,7 +175,59 @@ export function orientLights(view,inverse){
  if(view.soft){
   view.gl.viewSun=key.normalize()
   view.gl.viewWorld=cam.matrixWorld.elements
+ }else{
+  // Rotate the shadow camera's up axis with the hemisphere. This avoids
+  // flipping the shadow grid when the sun passes near the lens up axis.
+  const lamp=view.viewKey
+  lamp.shadow.camera.up.copy(view.ambient.position)
+  lamp.shadow.intensity=.9-.65*(view.sunBlock||0)
+  key.add(lamp.target.position)
  }
+}
+// Keep static silhouettes on the same shadow texels when the 24 m
+// neighbourhood changes. Snap the anchor in light space, not at eye level.
+const sunward=new T.Vector3(-43,58,-82)
+const across=new T.Vector3(0,1,0).cross(sunward).normalize()
+const above=sunward.clone().cross(across).normalize()
+export function anchorSun(sun,x,z){
+ const sx=Math.round(x/24)*24,sz=Math.round(z/24)*24
+ const target=sun.target.position,{camera,mapSize}=sun.shadow
+ if(sun.userData.snapX===sx&&sun.userData.snapZ===sz&&sun.userData.grid===mapSize.x)return false
+ sun.userData.snapX=sx;sun.userData.snapZ=sz;sun.userData.grid=mapSize.x
+ target.set(sx,0,sz)
+ const dx=(camera.right-camera.left)/mapSize.x,dy=(camera.top-camera.bottom)/mapSize.y
+ const a=target.dot(across),b=target.dot(above)
+ target.addScaledVector(across,Math.round(a/dx)*dx-a).addScaledVector(above,Math.round(b/dy)*dy-b)
+ sun.position.copy(target).add(sunward)
+ return true
+}
+// WebGL render targets keep their initial allocation until explicitly
+// resized. Lowering the preset must also release the old depth buffer.
+export function sizeDepth(key,quality,limit){
+ const sh=key.shadow
+ if(quality===0){
+  sh.map?.dispose()
+  sh.map=null
+  return
+ }
+ const size=min(limit,quality===2?3072:1536)
+ if(sh.mapSize.x===size)return
+ sh.mapSize.set(size,size)
+ sh.map?.setSize(size,size)
+}
+// The player's hands are drawn through a second, stationary lens. Give
+// their moving geometry a depth map in that space, independent of the
+// much larger port projection and its slower refresh cadence.
+export function contactLight(vm,key){
+ const sh=key.shadow
+ const z=key.position.length()
+ key.target.position.set(0,-.15,-.58)
+ vm.add(key.target)
+ key.castShadow=true
+ Object.assign(sh.camera,{left:-1.02,right:1.02,top:1.02,bottom:-1.02,near:z-1.65,far:z+1.65})
+ sh.camera.updateProjectionMatrix()
+ sh.mapSize.set(1536,1536)
+ sh.bias=-.00015;sh.normalBias=.0008
 }
 export function createLights(view){
  const inverse=new T.Quaternion()
@@ -186,4 +261,122 @@ export function createLights(view){
    if(view.quality>0&&view.frame%(view.quality===2?2:5)===0)view.gl.shadowMap.needsUpdate=true
   }
  }
+}
+
+// The ground is a custom material. Separate ambient occlusion (red), dry
+// interior (green / red) and sun access (blue). Far geometry, economy mode
+// and the CPU all share the same light direction and the same silhouettes.
+const sx=-sunward.x/sunward.y,sz=-sunward.z/sunward.y
+const angle=Math.atan2(sz,sx),tau=2*Math.PI
+function cylinder(ctx,x,z,r,low,high){
+ // Tangents to the two projected circles. Wind clockwise like ctx.rect
+ // so intersecting shadows never punch a hole in a neighbour.
+ const a=angle-Math.PI/2,b=a+Math.PI
+ ctx.moveTo(x+sx*high+r*cos(a),z+sz*high+r*sin(a))
+ ctx.arc(x+sx*high,z+sz*high,r,a,b)
+ ctx.arc(x+sx*low,z+sz*low,r,b,a+tau)
+ ctx.closePath()
+}
+function slab(ctx,b,low,high){
+ const {minX:x,minZ:z,maxX:u,maxZ:v}=b
+ const x0=sx*low,z0=sz*low,x1=sx*high,z1=sz*high
+ ctx.moveTo(x+x0,z+z0)
+ ctx.lineTo(u+x0,z+z0)
+ ctx.lineTo(u+x1,z+z1)
+ ctx.lineTo(u+x1,v+z1)
+ ctx.lineTo(x+x1,v+z1)
+ ctx.lineTo(x+x0,v+z0)
+ ctx.closePath()
+}
+// Project the four feet and the four sloped top corners, then use their
+// convex boundary. A stair envelope should end at the last riser.
+function stairShadow(ctx,b){
+ const corners=[]
+ for(const x of [b.minX,b.maxX])for(const z of [b.minZ,b.maxZ]){
+  const h=b.top-abs(b.incline)*.5-b.incline*(b.transverse?x-b.x:z-b.z)
+  corners.push([x+sx*b.y,z+sz*b.y],[x+sx*h,z+sz*h])
+ }
+ corners.sort(([x,z],[u,v])=>x-u||z-v)
+ const hull=[]
+ for(const list of [corners,corners.slice().reverse()]){
+  const start=hull.length
+  for(const p of list){
+   while(hull.length>=start+2){
+    const a=hull[hull.length-2],b=hull[hull.length-1]
+    if((b[0]-a[0])*(p[1]-a[1])>(b[1]-a[1])*(p[0]-a[0]))break
+    hull.pop()
+   }
+   hull.push(p)
+  }
+  hull.pop()
+ }
+ ctx.moveTo(...hull[0])
+ for(let i=1;i<hull.length;i++)ctx.lineTo(...hull[i])
+ ctx.closePath()
+}
+export function groundSun(ctx,boxes){
+ // Only the blue channel changes. One union for all floors of a stack.
+ ctx.globalCompositeOperation='lighten'
+ ctx.fillStyle='#0000ff'
+ ctx.save()
+ ctx.resetTransform()
+ ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height)
+ ctx.restore()
+ ctx.beginPath()
+ for(const b of boxes){
+  if(b.dead||b.type==='freight')continue
+  if(b.type==='tank'){
+   slab(ctx,b,b.y,b.y+plinth)
+   cylinder(ctx,b.x,b.z,radiusOf(b),b.y+plinth,b.top)
+  }else if(b.type==='drum'){
+   cylinder(ctx,b.x,b.z,b.w*.49,b.y,b.top)
+  }else if(b.incline)stairShadow(ctx,b)
+  else slab(ctx,b,b.y,b.top)
+ }
+ ctx.globalCompositeOperation='multiply'
+ ctx.fillStyle='#ffff00'
+ ctx.fill()
+ ctx.globalCompositeOperation='source-over'
+}
+export function groundContact(ctx,boxes,scale){
+ // Stamp one shared contact mask. Adjacent stair risers and paired door
+ // jambs shouldn't multiply their occlusion at coincident edges.
+ ctx.save()
+ ctx.globalCompositeOperation='multiply'
+ ctx.shadowBlur=1.12*scale;ctx.shadowColor='#25374ac2';ctx.fillStyle='#464c58'
+ ctx.beginPath()
+ for(const b of boxes){
+  if(b.y||b.dead||b.type==='freight')continue
+  if(b.type==='drum'){
+   ctx.moveTo(b.x+b.w*.48,b.z)
+   ctx.arc(b.x,b.z,b.w*.48,0,tau)
+  }else if(b.type==='car'){
+   // Running gear from tools/courier.mjs. The box sits above the road.
+   const cross=b.w>b.d
+   for(const u of [-.966,.966])for(const v of [-1.694,1.694]){
+    const w=cross?.42:.31,d=cross?.31:.42
+    ctx.rect(b.x+(cross?v:u)-w/2,b.z+(cross?u:v)-d/2,w,d)
+   }
+   ctx.rect(b.x-(cross?2.35:.86),b.z-(cross?.86:2.35),cross?4.7:1.72,cross?1.72:4.7)
+  }else if(b.type==='wagon'){
+   ctx.rect(b.x-1.42,b.z-5.515,2.84,11.03)
+   for(const u of [-1.74,1.74])for(const v of [-3.87,3.87])for(const p of [-.79,.79])
+    ctx.rect(b.x+u-.11,b.z+v+p-.16,.22,.32)
+  }else ctx.rect(b.minX,b.minZ,b.w,b.d)
+ }
+ ctx.fill()
+ // A tight crevice under the rim and a wider soft skirt above it.
+ ctx.shadowBlur=.24*scale;ctx.shadowColor='#06101afe';ctx.fillStyle='#818a91'
+ ctx.fill()
+ ctx.shadowBlur=0
+ ctx.fillStyle='#53687e46'
+ ctx.beginPath()
+ for(const b of boxes){
+  if(!b.y||b.dead)continue
+  if(b.underside||b.type==='bridge'||b.type==='gallery'||b.type==='ceiling'&&!('area' in b)){
+   ctx.rect(b.minX,b.minZ,b.w,b.d)
+  }
+ }
+ ctx.fill()
+ ctx.restore()
 }

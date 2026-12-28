@@ -8,20 +8,22 @@ import {fileURLToPath} from 'node:url'
 import {join,extname} from 'node:path'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
-import {fittingViews,lightViews,studyViews} from './study-views.mjs'
+import {contactViews,groundViews,fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
 
 const [label,...args]=process.argv.slice(2)
 assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]+$/.test(label||''),'Specify a new name for this capture')
 const option=(name,def)=>args.find(a=>a.startsWith('--'+name+'='))?.split('=').slice(1).join('=')??def
 const lens=args.includes('--lens')
 const soft=args.includes('--cpu'),compact=args.includes('--field'),large=args.includes('--4k')
-assert(!large||!soft,'4K capture is only for inspecting GPU detail')
+const quality=Number(option('quality',2))
+assert([0,1,2].includes(quality))
+assert(!large||!soft&&quality===2,'4K capture is only for inspecting GPU detail')
 const root=fileURLToPath(new URL('../dist/',import.meta.url))
 const version=(await readFile(new URL('../VERSION',import.meta.url),'utf8')).trim()
 const directory=fileURLToPath(new URL('../../../.ci/fps-study/',import.meta.url))
 const out=join(directory,label)
 const subset=new RegExp(option('views','.*')),keep=new RegExp(option('keep','.*'))
-const views=(args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():studyViews()).filter(({name})=>subset.test(name))
+const views=(args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
 assert(views.length&&new Set(views.map(v=>v.name)).size===views.length)
 await mkdir(directory,{recursive:true})
 await mkdir(out)
@@ -34,7 +36,7 @@ try{
  const page=await browser.newPage({viewport:{width:large?3840:2560,height:large?2160:1440},deviceScaleFactor:1,serviceWorkers:'block'})
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
- page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,500))})
+ page.on('console',m=>{if(m.type()==='error'||/X4000:|uninitialized variable/i.test(m.text()))errors.push(m.text().slice(0,500))})
  await page.route('**/*',async route=>{
   const url=new URL(route.request().url())
   if(url.origin!==origin)return route.abort()
@@ -43,7 +45,7 @@ try{
   return route.fulfill({path:join(root,url.pathname.slice(1)),contentType:mime[extname(url.pathname)]||'application/octet-stream'})
  })
  await page.goto(origin)
- const device=await page.evaluate(async({soft,compact,large,lens,version,ids})=>{
+ const device=await page.evaluate(async({soft,compact,large,lens,quality,version,ids})=>{
   const load=name=>import('/'+name+'.js?v='+version)
   const [{Round},{Display},{prepare,propDetail,propAtlas},{groupIndex},{finishProp},{roofs},{pickAttachment,customize},{cast}]=
    await Promise.all(['sim','render','preparation','loadout','collection','roofs','attachments','handling'].map(load))
@@ -53,12 +55,27 @@ try{
   seed()
   const art=await prepare(compact?'field':'catalog',ids)
   const canvas=document.querySelector('canvas'),gl=soft?null:canvas.getContext('webgl2',
-   {antialias:true,alpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'})
+   {antialias:quality!==0,alpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'})
   if(!gl&&!soft)throw Error('No WebGL 2 hardware renderer')
-  const config={quality:2,brightness:75,shake:0,fov:66,seed:771,kit:14,format:0,team:0}
-  const r=new Round(config),p=r.p,all=r.units.slice()
-  const view=new Display(canvas,gl,art,r,config)
+  const config={quality,brightness:75,shake:0,fov:66,seed:771,kit:14,format:0,team:0}
+  const field=new Round(config),all=field.units.slice()
+  let bomb
+  const view=new Display(canvas,gl,art,field,config)
   view.saveData=true
+  // r180 clears renderer.info between shadow and colour rendering.
+  // Count near depth submission independently, only in this capture tool.
+  let depthCalls=0,depthFaces=0
+  if(gl){
+   const submit=view.gl.renderBufferDirect
+   view.gl.renderBufferDirect=function(...args){
+    const target=this.getRenderTarget()
+    if(!target||target!==view.viewKey.shadow.map)return submit.apply(this,args)
+    const stats=this.info.render,calls=stats.calls,faces=stats.triangles
+    const result=submit.apply(this,args)
+    depthCalls+=stats.calls-calls;depthFaces+=stats.triangles-faces
+    return result
+   }
+  }
   if(!compact&&!soft)for(const id of ids)if(propAtlas(id)){
    if(!await propDetail(id))throw Error('Missing atlas for '+id)
    finishProp(view.materials,art,propAtlas(id))
@@ -66,13 +83,15 @@ try{
   // Explicit oversize inspection only. Keep the normal in-game 1440p
   // limit for every performance run and all unflagged captures.
   if(large){view.resize();view.gl.setSize(innerWidth,innerHeight,false)}
-  const vehicle={...r.vehicle}
+  const vehicle={...field.vehicle}
   window.capture=({name,gun,pose,action,t,optic,fitting,socket,settle=5})=>{
+   const station=action==='case'||action==='disarm',tube=action==='rocket'
+   const r=station?(bomb??=new Round({...config,format:2})):field,p=r.p
    seed()
    view.reset()
    const [x,z,tx,tz,pitch,y=0]=pose
    Object.assign(p,{x,z,y,pitch,yaw:Math.atan2(tx-x,z-tz),climb:null,ride:false,hp:100,moving:0})
-   Object.assign(r,{time:7,units:[p],throwTime:0,reload:0,ads:0,sprint:0,swap:0,channel:0,slot:groupIndex(gun)})
+   Object.assign(r,{time:7,launcher:tube,units:[p],throwTime:0,reload:0,ads:0,sprint:0,swap:0,channel:0,slot:groupIndex(gun)})
    Object.assign(r.vehicle,vehicle)
    r.items[r.slot]=gun
    const mask=fitting?pickAttachment(gun,0,socket,fitting):optic?pickAttachment(gun,0,1,optic):0
@@ -81,10 +100,21 @@ try{
    r.arsenal[gun]=customize(gun,mask)
    r.supply[r.slot]=r.gun.mag
    r.inspection.stop();r.inspection.counts=[]
+   if(action==='cargo'){
+    r.fallAt=r.time-t
+    const load=r.load,y=Math.max(0,3.68-5.63*t*t)
+    Object.assign(load,{y,top:y+load.h,falling:y>0&&t>0,settled:y===0})
+    view.gl.shadowMap.needsUpdate=true
+   }
    if(action==='turn'){r.inspect();r.inspection.time=r.inspection.duration*t}
    if(action==='load'){r.supply[r.slot]=0;r.refill();r.reload*=1-t}
    if(action==='aim')r.ads=t
    if(action==='throw')r.throwTime=cast.duration-t
+   if(tube)Object.assign(r,{rounds:1,rpgReady:0,ads:t})
+   if(station){
+    const sent=action==='disarm'
+    Object.assign(r,{operator:p,sent,carrier:p,channel:t*(sent?7:4),pauseLeft:0,contest:false})
+   }
    if(action==='atlas')Object.assign(r.vehicle,{x:tx,z:tz,y:0,yaw:0})
    if(action==='line')for(const team of [0,1])r.units.push({...all[team?16:1],
     x:tx+(team?1:-1)*.92,z:tz,y:0,team,hp:100,yaw:2.8,pitch:0,voice:team?9:16,walk:0,flash:0,moving:0})
@@ -92,18 +122,26 @@ try{
     const {ladder}=roofs[+(action==='east')]
     Object.assign(p,{x:ladder.x,z:ladder.z+ladder.s*.84,y:t,yaw:ladder.s>0?0:Math.PI,pitch:.16,climb:{ladder,blend:1}})
    }
-   for(let i=0;i<settle;i++)view.draw(r,1/60)
+   for(let i=0;i<settle;i++){
+    depthCalls=depthFaces=0
+    view.draw(r,1/60)
+   }
    if(gl?.isContextLost())throw Error('Context loss '+name)
    if(action==='turn'&&!r.inspection.active||action==='load'&&!r.reload)throw Error('Pose failed '+name)
    const level=view.held?.userData.level
-   if(!p.climb&&level!==(compact?1:2))throw Error('Wrong weapon detail '+name+' '+level)
+   if(station||tube){
+    const prop=view.vm.getObjectByName(station?'Demolition case':'Launcher')
+    if(!prop?.visible||view.held)throw Error('Wrong hand prop '+name)
+   }else if(gun===10||gun===11){
+    if(view.held?.userData.id!==gun)throw Error('Wrong knife '+name)
+   }else if(!p.climb&&level!==(compact||quality===0||soft&&quality<2?1:2))throw Error('Wrong weapon detail '+name+' '+level)
    if(composite){
     const {width:w,height:h}=canvas
     composite.width=w;composite.height=h
     const c=composite.getContext('2d')
     c.drawImage(canvas,0,0)
-    if(!p.climb&&!p.ride&&r.scopeMix<.992)view.drawGlass(c,w,h)
-    if(!p.climb)drawSight(c,w/2,h/2,w,h,r)
+    if(!station&&!tube&&!p.climb&&!p.ride&&r.scopeMix<.992)view.drawGlass(c,w,h)
+    if(!station&&!p.climb)drawSight(c,w/2,h/2,w,h,r)
     if(action==='aim'&&optic==='vmx'){
      const [red,green,blue]=c.getImageData(w>>1,h>>1,1,1).data
      if(red<green+30||red<blue+55)throw Error('Unlit VMX centre '+name)
@@ -111,19 +149,19 @@ try{
    }
    return {image:(composite||canvas).toDataURL('image/png').split(',')[1],size:[canvas.width,canvas.height],level,
     hands:art.meshes.hands0_2===art.meshes.hands0_1?1:2,mask,camera:view.cam.position.toArray(),
-    triangles:view.triangles,draws:view.drawCount,
+    triangles:view.triangles,draws:view.drawCount,depthCalls,depthFaces,
     roofAmount:view.roof,sunBlock:view.sunBlock,lightPosition:view.viewKey.position.toArray(),
     probeRotation:view.vm.environmentRotation.toArray()}
   }
   const ext=gl?.getExtension('WEBGL_debug_renderer_info')
   return gl?(ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'WebGL 2'):'Raster'
- },{soft,compact,large,lens,version,ids:[...new Set(views.map(v=>v.gun))]})
- const report={version,device,browser:browser.version(),soft,compact,large,lens,frames:[]}
+ },{soft,compact,large,lens,quality,version,ids:[...new Set(views.map(v=>v.gun))]})
+ const report={version,device,browser:browser.version(),soft,compact,large,lens,quality,frames:[]}
  console.log(label,version,device,views.length,'views')
  for(const v of views){
   const {image,...meta}=await page.evaluate(v=>window.capture(v),v)
   const data=Buffer.from(image,'base64')
-  if(!soft)assert.deepEqual(meta.size,large?[3840,2160]:[2560,1440])
+  if(!soft)assert.deepEqual(meta.size,large?[3840,2160]:[[1741,979],[1794,1009],[2560,1440]][quality])
   assert.equal(meta.hands,compact?1:2)
   assert.deepEqual(errors,[])
   if(keep.test(v.name))await writeFile(join(out,v.name+'.png'),data)

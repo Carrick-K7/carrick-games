@@ -1,3 +1,9 @@
+import { ceilingStock } from './villaOpalStock.js';
+import { bindVillaRelief } from './villaFinishAtlas.js';
+import { cabinSteel } from './villaCabinDetail.js';
+import { liftStock } from './villaLiftTurnery.js';
+import { canopyStock } from './villaGalleryStock.js';
+import { stairStock } from './villaStairCarving.js';
 import { MAX_CANVAS_BACKING_PIXELS } from '@carrick/game-sdk/render';
 import { SPORTS, SPORT_PROFILES, type SportId } from './villaSports.js';
 import { createSport } from './villaSportsModel.js';
@@ -49,7 +55,7 @@ import type {VillaGrandJetVisit} from './villaGrandJetVisit.js';
 import {createVillaAlpineRetreat} from './villaAlpineRetreat.js';
 import {createVillaBadminton, VILLA_BADMINTON_COLLIDERS} from './villaBadminton.js';
 import {createVillaBadmintonModel} from './villaBadmintonModel.js';
-import {createVillaGlassWalkway} from './villaGlassWalkway.js';
+import {createVillaGlassWalkway,VILLA_GLASS_WALKWAY} from './villaGlassWalkway.js';
 import { addVillaRegionalGround, addVillaRollingDowns } from './villaRollingDowns.js';
 import { addVillaAirportApproach } from './villaAirportApproach.js';
 import { villaAirportRoadbedNear } from './villaAirportApproachLayout.js';
@@ -491,18 +497,25 @@ export class VillaScene {
       bronze: new THREE.MeshStandardMaterial({ color: 0x554a3c, roughness: 0.42, metalness: 0.42 }),
       roof: new THREE.MeshStandardMaterial({ color: 0xa99b83, roughness: 0.8 }),
     };
-    this.homeModel = createVillaHomeModel(this.scene);
+    const overhead=ceilingStock();
+    this.homeModel = createVillaHomeModel(this.scene,overhead);
     const glow = (id: string) => this.homeModel.glow(id);
     const limestone=villaQuarryStone(),bed=villaBeddedStone(limestone),bronze=satinBronze();
+    const brushed=cabinSteel(this.lowSpec?null:bronze.normalMap),lift=liftStock();
     createVillaEnvelope(this.scene, materials,limestone,this.homeModel.portico,bed,bronze);
-    if(!this.lowSpec && this.renderer.capabilities.maxTextureSize>=2048 && resolveAsset && typeof createImageBitmap==='function'){
-      this.bronze=loadBronze(bronze,resolveAsset,finishReady);
-    }
+    const brushedSurfaces=[brushed] as THREE.MeshStandardMaterial[];
+    const brush=(material:THREE.MeshStandardMaterial,depth:number)=>{
+      if(this.lowSpec||!bronze.normalMap)return;
+      material.normalMap=bronze.normalMap;
+      material.userData.villaInteriorRelief=depth;
+      bindVillaRelief(material);
+      brushedSurfaces.push(material);
+    };
     if(!this.lowSpec && this.renderer.capabilities.maxTextureSize>=4096 && resolveAsset && typeof createImageBitmap==='function'){
       this.quarry=loadVillaQuarry(limestone,resolveAsset,finishReady,bed);
     }
-    const rails=villaGuardStock();
-    createVillaStairAndGuards(this.scene, materials, glow, rails);
+    const rails=villaGuardStock(),steps=stairStock();
+    createVillaStairAndGuards(this.scene, materials, glow, rails,steps,brush);
     this.colliders = [...VILLA_WALL_COLLIDERS, ...VILLA_RAILS, ...createVillaPergola(this.scene, materials, glow('terrace'))];
     const poolFinishes=createVillaPoolFinishMaps();
     createVillaPoolside(this.scene,materials,poolFinishes.tile,poolFinishes.ripple,glow('garden'),this.poolFlow);
@@ -523,7 +536,11 @@ export class VillaScene {
     this.retreat=createVillaAlpineRetreat(this.scene);this.colliders.push(...this.retreat.colliders);
     this.badmintonHall=createVillaBadmintonModel(this.scene);this.colliders.push(...VILLA_BADMINTON_COLLIDERS);
     // The covered glass walk from the north door to the hall's porch.
-    const glassWalkway=createVillaGlassWalkway(this.scene);this.colliders.push(...glassWalkway.colliders);
+    const skywalk=canopyStock(VILLA_GLASS_WALKWAY.deck);
+    const glassWalkway=createVillaGlassWalkway(this.scene,skywalk,brush);this.colliders.push(...glassWalkway.colliders);
+    if(!this.lowSpec && this.renderer.capabilities.maxTextureSize>=2048 && resolveAsset && typeof createImageBitmap==='function'){
+      this.bronze=loadBronze(bronze,resolveAsset,finishReady,brushedSurfaces);
+    }
     buildGolfGrove(createVillaSouth(this.scene,southCanopy(foliage)),foliage);
     this.furnishings = furnishVilla(this.scene, this.homeModel.addPractical);
     const library = createVillaLandingLibrary(this.scene);
@@ -541,7 +558,7 @@ export class VillaScene {
     const sportColliders=SPORTS.flatMap(id=>this.sports[id].colliders);
     this.scooter = createVillaScooterModel(this.scene);
     this.gaming = createVillaGaming(this.scene);
-    this.elevator = createVillaElevatorModel(this.scene);
+    this.elevator = createVillaElevatorModel(this.scene,brushed,lift);
     this.snooker = createVillaSnookerModel(this.scene);
     const garden = createVillaGarden(this.scene), estate = createVillaEstateModel(this.scene,foliage);
     this.gardenUpdate=garden.update;
@@ -574,6 +591,10 @@ export class VillaScene {
     // Rig setup is now complete: re-index only immutable, nondeforming source arrays.
     // Bounding/range preparation must see the final uploaded attributes and triangle stream.
     this.furnishings.closeStock.include(rails);
+    this.furnishings.closeStock.include(steps);
+    this.furnishings.closeStock.include(skywalk);
+    this.furnishings.closeStock.include(lift);
+    this.furnishings.closeStock.include(overhead);
     indexVillaRigidSurfaces(this.scene);
     this.furnishings.closeStock.withFine(()=>indexVillaRigidSurfaces(this.scene));
     this.exhibition=createVillaCollectionModel(this.scene);

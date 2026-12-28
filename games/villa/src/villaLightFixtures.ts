@@ -1,3 +1,4 @@
+import { turnDiffuser,plateCeiling,glareShield,opaline,prismaticBatten } from './villaOpalStock.js';
 import * as THREE from 'three';
 import { VillaModelBuilder, villaMaterial } from './villaModel.js';
 import { millSection, turnSection } from './villaArchitecturalStock.js';
@@ -46,11 +47,12 @@ export function makeShieldedPathLight(b: VillaModelBuilder, s: VillaPathLight, m
 const lampFinishes=new WeakMap<VillaModelBuilder,{satin:THREE.MeshStandardMaterial;enamel:THREE.MeshStandardMaterial}>();
 function finishes(b:VillaModelBuilder) {
   let f=lampFinishes.get(b);if(!f){f={satin:villaMaterial('#b5a084',.40,.48),enamel:villaMaterial('#e5dfd1',.32,.06)};
+    f.satin.userData.villaCoveredLamp=f.enamel.userData.villaCoveredLamp=true;
     f.satin.name='indoor light / spun satin';f.enamel.name='indoor light / fired enamel';lampFinishes.set(b,f);}return f;
 }
 /** Different joinery for a domestic room, gallery, or utility luminaire; the luminous face
  * still belongs to precisely the same room switch and the original six shared lighting slots. */
-export function makeCeilingFixture(b:VillaModelBuilder,room:string,p:{x:number;y:number;z:number},ceiling:number,metal:Mat,porcelain:Mat,opal:Mat) {
+export function makeCeilingFixture(b:VillaModelBuilder,room:string,p:{x:number;y:number;z:number},ceiling:number,metal:Mat,porcelain:Mat,opal:Mat,close=false) {
   const height=ceiling-p.y;
   // Both wire ends are buried in opaque ferrules. Keep its silhouette, not
   // dozens of invisible discs across all the room fittings.
@@ -58,6 +60,12 @@ export function makeCeilingFixture(b:VillaModelBuilder,room:string,p:{x:number;y
   b.at(p.x,p.y,p.z,0,()=>{
     if(['living','tea-room','east-lounge','master','guest','reading-hall','study','massage'].includes(room)) {
       const {satin,enamel}=finishes(b), s=room==='tea-room'?1.13:room==='guest'||room==='master'?.83:1;
+      if(close){
+        opaline(opal);
+        turnDiffuser(b,s,height,{satin,enamel,metal,opal});
+        plateCeiling(b,s,height,{satin,enamel,metal,opal});
+        return;
+      }
       const spin=(profile:[number,number][],mat:Mat,n:number)=>b.geometry(spinOptic(profile.map(([r,y])=>[r*s,y]),n),mat);
       // Two opal bowls share the room circuit. The dark collar and rolled
       // lip use the existing metal batches. See assets-sources/prepare_villa_opal.py.
@@ -75,6 +83,7 @@ export function makeCeilingFixture(b:VillaModelBuilder,room:string,p:{x:number;y
       spin([[.0055,height-.038],[.040,height-.034],[.090,height-.021],[.091,height-.007],[.085,height]],enamel,14);
     } else if(room!=='gallery-2' && (room.startsWith('gallery')||room==='cinema')) {
       const {satin,enamel}=finishes(b);
+      if(close){glareShield(b,height,{satin,enamel,metal,opal});return;}
       // Twin deep-regressed downlights. The annular baffles expose the lenses
       // head-on and cut them off at grazing angles, like a real glare shield.
       b.geometry(millSection('x',.570,[[-.087,.018],[-.092,.024],[-.081,.070],[.081,.070],[.092,.024],[.087,.018]]),satin);
@@ -87,6 +96,11 @@ export function makeCeilingFixture(b:VillaModelBuilder,room:string,p:{x:number;y
       }
     } else if(room!=='gallery-2') {
       const {satin,enamel}=finishes(b), w=room==='garage'?2.45:room==='snooker'?1.90:room==='gym'?1.18:.94;
+      if(close){
+        opaline(opal);
+        prismaticBatten(b,w,height,{satin,enamel,metal,opal},room==='garage');
+        return;
+      }
       // Tool-rolled batten with a ribbed opal trough, returned flange and
       // captive end caps. Both edges of the lens actually enter the flange.
       const channel:[number,number][]=[[-.124,-.018],[-.134,-.007],[-.125,.034],[-.099,.056],[.099,.056],[.125,.034],[.134,-.007],

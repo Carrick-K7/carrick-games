@@ -108,6 +108,9 @@ async function measure(browser,url,id){
   },{format:tape.cfg.format,team,kit:14,secondary:9,quality:software?1:2,mute:true,music:0,volume:0,fps:1})
   const landing=await p.goto(url)
   assert.equal(landing.status(),200)
+  // A deferred import may still be resolving after the document loads.
+  // Start the replay from the same ready lobby that a player can use.
+  await p.waitForFunction(()=>window.probe?.mode==='home'&&document.getElementById('startup').hidden)
   const ready=await p.evaluate(record,tape)
   console.log(name,ready,'ms to field')
   const progress=full&&setInterval(()=>{

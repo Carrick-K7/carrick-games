@@ -1,3 +1,5 @@
+import { gripAggregate } from './villaStairCarving.js';
+import type { VillaCloseStock } from './villaCloseStock.js';
 import * as THREE from 'three';
 import { millSection, type Section } from './villaArchitecturalStock.js';
 import type { VillaSurfaces } from './villaEnvelope.js';
@@ -17,6 +19,11 @@ export function villaStairFinishes(m: VillaSurfaces) {
   // The envelope's glass map encodes *exterior* reflections. A laminated
   // interior guard transmits the actual room; never stamp that map on it.
   const pane = m.glass.clone(); pane.name = 'stair/low-iron safety glass'; pane.map = null; pane.opacity = .065; pane.depthWrite = false;
+  const saddles=finish('brushed saddle','#ae8961',.275,.866);
+  saddles.userData.villaMilledShadow=true;
+  saddles.userData.villaPolish=.135;
+  const posts=finish('satin mushroom bronze','#998572',.36,.618);
+  posts.userData.villaMilledShadow=true;
   return {
     hand: swatch(m.oak, 'oiled grip', 'oak', '#dec5ac', .53),
     nose: swatch(m.oak, 'end lipping', 'oak', '#ead4b9', .60),
@@ -24,7 +31,7 @@ export function villaStairFinishes(m: VillaSurfaces) {
     soffit: swatch(m.plaster, 'lime soffit', 'plaster', '#fff9ef', .96),
     cheek: finish('folded edge', '#d6cfc2', .86), riser: finish('putty riser', '#c6b9a5', .88),
     insert: finish('mineral grip insert', '#887865', .93),
-    posts: finish('satin mushroom bronze', '#897967', .60, .30), saddles: finish('brushed saddle', '#aa9275', .49, .52), pane,
+    posts,saddles,pane,
   };
 }
 type Finishes = ReturnType<typeof villaStairFinishes>;
@@ -40,7 +47,7 @@ function millOak(g: THREE.BufferGeometry, piece: number, across=0) {
   return g;
 }
 
-function fitFlight(b: VillaModelBuilder, r: VillaRamp, flight: number, m: Finishes) {
+function fitFlight(b: VillaModelBuilder, r: VillaRamp, flight: number, m: Finishes,detail?:VillaCloseStock) {
   const width = r.maxX-r.minX, length = Math.abs(r.endZ-r.startZ), rise = r.top-r.bottom;
   const pitch = length/J.steps, step = rise/J.steps, dir = Math.sign(r.endZ-r.startZ);
   const rake = (s: number) => rise*s/length;
@@ -80,7 +87,9 @@ function fitFlight(b: VillaModelBuilder, r: VillaRamp, flight: number, m: Finish
       // 0.6 mm shy of the wood. The 60 mm end blocks are not cut through.
       const a=J.insertFromNose, e=a+J.insertWidth, inner=width-2*J.insertEndMargin;
       stock([[lip,-t],[heel,-t],[heel,0],[e,0],[e,-.003],[a,-.003],[a,0],[lip,0]],m.tread,inner,0,true);
-      stock([[a,-.003],[e,-.003],[e-.001,-.0006],[a+.001,-.0006]],m.insert,inner);
+      const strip=()=>stock([[a,-.003],[e,-.003],[e-.001,-.0006],[a+.001,-.0006]],m.insert,inner);
+      if(detail)detail.model(strip,()=>stock(gripAggregate(a,e-a),m.insert,inner));
+      else strip();
       for (const side of [-1,1]) stock([[lip,-t],[heel,-t],[heel,0],[lip,0]],m.tread,J.insertEndMargin,side*(width-J.insertEndMargin)/2,true);
     }
 
@@ -153,9 +162,9 @@ function fitTurn(b: VillaModelBuilder, flights: readonly VillaRamp[], m: Finishe
   }
 }
 
-export function fitVillaStairBody(b: VillaModelBuilder, m: Finishes) {
-  for (const [i,r] of VILLA_RAMPS.entries()) fitFlight(b,r,i,m);
-  for (const [i,r] of VILLA_NORTH_RAMPS.entries()) fitFlight(b,r,100+i,m);
+export function fitVillaStairBody(b: VillaModelBuilder, m: Finishes, detail?:VillaCloseStock) {
+  for (const [i,r] of VILLA_RAMPS.entries()) fitFlight(b,r,i,m,detail);
+  for (const [i,r] of VILLA_NORTH_RAMPS.entries()) fitFlight(b,r,100+i,m,detail);
   // Every half-landing is built once, with all four flights that bear on it:
   // the pair that arrives from the south and the pair that leaves to the north.
   const landings = new Map<number, VillaRamp[]>();
