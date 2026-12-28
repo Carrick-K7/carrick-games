@@ -26,7 +26,8 @@ export const VILLA_HOME_LIGHTS: readonly VillaHomeLight[] = [
   { id: 'cinema', name: 'Home cinema', zh: '影音室', floor: 0, fixtures: [{ x: 22.6, y: 3.1, z: -13.6 }] },
   { id: 'east-lounge', name: 'Living & media lounge', zh: '起居厅', floor: 0, fixtures: [{ x: 22.6, y: 3.1, z: -4.5 }, { x: 22.6, y: 3.1, z: 5 }] },
   { id: 'garage', name: 'Garage & workshop', zh: '车库工坊', floor: 0, fixtures: VILLA_GARAGE_ALL_BAYS.map(b=>({x:b.x,y:7.04,z:b.z})) },
-  { id: 'gallery-0', name: 'Ground floor hall', zh: '一楼走廊', floor: 0, fixtures: [{ x: 0, y: 3.14, z: 5.8 }, { x: 0, y: 3.14, z: -8.0 }, { x: 0, y: 3.14, z: -15.5 }] },
+  // The two centre fittings land on the west slab, clear of the open north flight.
+  { id: 'gallery-0', name: 'Ground floor hall', zh: '一楼走廊', floor: 0, fixtures: [{ x: 0, y: 3.14, z: 5.8 }, { x: -1.32, y: 3.14, z: -8.0 }, { x: 0, y: 3.14, z: -15.5 }] },
   { id: 'master', name: 'Primary bedroom', zh: '主卧', floor: 1, fixtures: [{ x: -19.5, y: 6.72, z: 3 }, { x: -9.3, y: 6.72, z: 4.8 }] },
   // Swapped west wing: the guest bedroom now owns the north strip, the dressing
   // room and ensuite share the band south of it.
@@ -37,7 +38,7 @@ export const VILLA_HOME_LIGHTS: readonly VillaHomeLight[] = [
   { id: 'study', name: 'Study & library', zh: '书房', floor: 1, fixtures: [{ x: 12.5, y: 6.72, z: -13.6 }] },
   { id: 'massage', name: 'Massage room', zh: '按摩室', floor: 1, fixtures: [{ x: 22.6, y: 6.72, z: -13.6 }] },
   { id: 'reading-hall', name: 'Reading hall', zh: '阅读厅', floor: 1, fixtures: [{ x: 22.6, y: 6.72, z: -6.5 }, { x: 22.6, y: 6.72, z: .5 }, { x: 22.6, y: 6.72, z: 6.5 }] },
-  { id: 'gallery-1', name: 'Upstairs hall', zh: '二楼走廊', floor: 1, fixtures: [{ x: 0, y: 6.74, z: 5.8 }, { x: 0, y: 6.74, z: -8.0 }, { x: 6.8, y: 6.74, z: -14 }, { x: 8, y: 6.74, z: 6 }, { x: 14, y: 6.74, z: 6 }] },
+  { id: 'gallery-1', name: 'Upstairs hall', zh: '二楼走廊', floor: 1, fixtures: [{ x: 0, y: 6.74, z: 5.8 }, { x: -1.32, y: 6.74, z: -8.0 }, { x: 6.8, y: 6.74, z: -14 }, { x: 8, y: 6.74, z: 6 }, { x: 14, y: 6.74, z: 6 }] },
   { id: 'gallery-2', name: 'Roof access', zh: '天台楼梯间', floor: 2, fixtures: [{ x: 1.06, y: 10.32, z: -2.4 }] },
   { id: 'terrace', name: 'Roof terrace', zh: '天台', floor: 2, fixtures: [{ x: -6.8, y: 9.5, z: 4.2 }] },
   { id: 'garden', name: 'Garden path lights', zh: '庭院路灯', floor: 0, fixtures: VILLA_PATH_LIGHTS.map(site => site.bulb) },

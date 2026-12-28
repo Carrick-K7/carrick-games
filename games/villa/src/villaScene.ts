@@ -1,3 +1,4 @@
+import { ceilingStock } from './villaOpalStock.js';
 import { bindVillaRelief } from './villaFinishAtlas.js';
 import { cabinSteel } from './villaCabinDetail.js';
 import { liftStock } from './villaLiftTurnery.js';
@@ -496,7 +497,8 @@ export class VillaScene {
       bronze: new THREE.MeshStandardMaterial({ color: 0x554a3c, roughness: 0.42, metalness: 0.42 }),
       roof: new THREE.MeshStandardMaterial({ color: 0xa99b83, roughness: 0.8 }),
     };
-    this.homeModel = createVillaHomeModel(this.scene);
+    const overhead=ceilingStock();
+    this.homeModel = createVillaHomeModel(this.scene,overhead);
     const glow = (id: string) => this.homeModel.glow(id);
     const limestone=villaQuarryStone(),bed=villaBeddedStone(limestone),bronze=satinBronze();
     const brushed=cabinSteel(this.lowSpec?null:bronze.normalMap),lift=liftStock();
@@ -592,6 +594,7 @@ export class VillaScene {
     this.furnishings.closeStock.include(steps);
     this.furnishings.closeStock.include(skywalk);
     this.furnishings.closeStock.include(lift);
+    this.furnishings.closeStock.include(overhead);
     indexVillaRigidSurfaces(this.scene);
     this.furnishings.closeStock.withFine(()=>indexVillaRigidSurfaces(this.scene));
     this.exhibition=createVillaCollectionModel(this.scene);

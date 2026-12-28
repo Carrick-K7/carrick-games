@@ -3,6 +3,7 @@
 import { roofViews } from './roof-views.mjs';
 import { sashViews } from './sash-views.mjs';
 import { ascentViews } from './ascent-views.mjs';
+import { ceilingViews } from './ceiling-views.mjs';
 import { porticoViews } from './portico-views.mjs';
 import { rainStudies } from './weather-views.mjs';
 import { atelierViews } from '../tests/atelier-views.mjs';
@@ -108,6 +109,11 @@ export const ascent=Object.keys(ascentViews);
 for(const key of ascent){
   if(Object.hasOwn(cameras,key))throw Error('Duplicate camera '+key);
   cameras[key]=ascentViews[key];
+}
+export const ceiling=Object.keys(ceilingViews);
+for(const key of ceiling){
+  if(Object.hasOwn(cameras,key))throw Error('Duplicate camera '+key);
+  cameras[key]=ceilingViews[key];
 }
 export const portico=Object.keys(porticoViews);
 for(const key of portico){

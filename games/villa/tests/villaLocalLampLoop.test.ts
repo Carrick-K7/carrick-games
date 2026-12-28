@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { villaLocalLampCount, villaLocalLampLoop } from '../src/villaLocalLampLoop.js';
+import { screenNearLamp, villaLocalLampCount, villaLocalLampLoop } from '../src/villaLocalLampLoop.js';
 
 const stock = THREE.ShaderChunk.lights_fragment_begin;
 const tag = '#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0 && NUM_POINT_LIGHT_SHADOWS == 0\n';
@@ -39,4 +39,24 @@ describe('local lamp lighting in the actual Three fragment chunk', () => {
     const unknown=stock.replace('getPointShadow( pointShadowMap','unknownFutureShadow( pointShadowMap');
     expect(villaLocalLampLoop(unknown)).toBe(unknown);expect(villaLocalLampLoop('unrelated chunk')).toBe('unrelated chunk');
   });
+});
+
+it('bounds the self-light on each aperture and plaster without suppressing emission, sun, spots or other points',()=>{
+  for(const software of [false,true]){
+    const full=villaLocalLampLoop(stock,software);
+    const point='getPointLightInfo( pointLight, geometryPosition, directLight );';
+    for(const chalk of [false,true]){
+      const screened=screenNearLamp(full,chalk);
+      const sections=screened.split(point);
+      expect(sections).toHaveLength(software?4:3);
+      for(const loop of sections.slice(1)){
+        const cut=loop.indexOf('float lightGap=');
+        expect(cut).toBeGreaterThan(0);
+        expect(cut).toBeLessThan(loop.indexOf('RE_Direct( directLight'));
+      }
+      expect(screened.split('float lightGap=')).toHaveLength(sections.length);
+      expect(screened.slice(screened.indexOf('#if ( NUM_SPOT_LIGHTS'))).toBe(full.slice(full.indexOf('#if ( NUM_SPOT_LIGHTS')));
+      expect(screened).not.toContain('totalEmissiveRadiance');
+    }
+  }
 });

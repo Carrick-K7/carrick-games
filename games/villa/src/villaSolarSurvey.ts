@@ -1,3 +1,4 @@
+import { screenNearLamp } from './villaLocalLampLoop.js';
 import { filterVillaMetalLight } from './villaMetalOptics.js';
 import * as THREE from 'three';
 import { createIndoorContacts, createNeutralIndoorContacts, VILLA_RUG_CONTACT_GLSL, VILLA_FLOOR_CONTACT_GLSL } from './villaInteriorContacts.js';
@@ -122,6 +123,8 @@ export function addSurveyedSun(
     const facade = localRadiance && mat.userData.villaFacadeField === true && mat.name !== 'villa/glass-walkway-canopy';
     const rugs = mat.name === 'interior/sewn-textiles';
     const chalk = mat.name === 'inside/chalk-soffit';
+    const shade = mat.userData.villaCoveredLamp;
+    const screened = chalk||shade ? screenNearLamp(lights,chalk,shade==='shared') : lights;
     mat.onBeforeCompile = (shader, renderer) => {
       prev(shader, renderer);
       if (rugs) shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>',
@@ -147,9 +150,9 @@ export function addSurveyedSun(
       // On uninterrupted chalk the lowest two 5-bit return levels read as
       // stains. Ease only their contrast; sealed rooms, sun and lamps retain
       // their own responses. Keep the original single room-field fetch.
-      const finishLight = chalk ? lights + `
+      const finishLight = chalk ? screened + `
         roomLight.g = mix(.11 * roomLight.g / (.018 + roomLight.g), roomLight.g, smoothstep(.085,.225,roomLight.g));
-      ` : lights;
+      ` : screened;
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + fn + VILLA_FLOOR_CONTACT_GLSL + VILLA_INTERIOR_DAYLIGHT_GLSL + (localRadiance ? VILLA_ROOM_RADIANCE : '') + (facade ? VILLA_FACADE_RADIANCE : '') + (houseBounce ? VILLA_HOUSE_BOUNCE_GLSL : '') + (pathReceiver ? VILLA_PATH_FIELD_GLSL : '')).replace('#include <lights_fragment_begin>', finishLight).replace('#include <lights_fragment_end>', `#if defined(RE_IndirectDiffuse)
       if(roomLight.b>.5){float roomNY=dot(geometryNormal,viewMatrix[1].xyz);
         #ifdef USE_SHADOWMAP
@@ -170,7 +173,7 @@ export function addSurveyedSun(
       if(hairline)shader.fragmentShader=filterVillaMetalLight(shader.fragmentShader);
     };
     allowVillaWallLighting(mat, original);
-    mat.customProgramCacheKey = () => key + '|estate-sun-and-room-field-v4|local-lamp-loop-v1' + (softwareSurvey?'|unshadowed-visible-v1':'') + (pathReceiver?'|path-irradiance-v1':'') + (houseBounce?'|house-bounce-v1':'') + (localRadiance?'|measured-room-v1':'') + (facade?'|measured-garden-v1':'') + (fineContacts?'|fine-contact-v1':'') + (rugs?'|wool-contact-v1':'') + (chalk?'|chalk-v1':'') + (hairline?'|hairline-v1':'');
+    mat.customProgramCacheKey = () => key + '|estate-sun-and-room-field-v4|local-lamp-loop-v1' + (softwareSurvey?'|unshadowed-visible-v1':'') + (pathReceiver?'|path-irradiance-v1':'') + (houseBounce?'|house-bounce-v1':'') + (localRadiance?'|measured-room-v1':'') + (facade?'|measured-garden-v1':'') + (fineContacts?'|fine-contact-v1':'') + (rugs?'|wool-contact-v1':'') + (chalk?'|chalk-v2':shade==='shared'?'|baffled-shared-v1':shade?'|baffled-v1':'') + (hairline?'|hairline-v1':'');
     mat.needsUpdate = true;
   };
   root.traverse(object => {
