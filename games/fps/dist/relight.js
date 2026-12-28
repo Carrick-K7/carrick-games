@@ -1,10 +1,13 @@
 // Camera-local light transport for the apron. Red records soft projected
 // silhouettes, green is diffuse firelight, blue is its rippled reflection.
 import * as T from './vendor/three.module.js'
-import {bind} from './motion.js?v=2.22.10'
+import {halls,roomAt} from './layout.js?v=2.22.12'
+import {overhang} from './elevation.js?v=2.22.12'
+import {trace} from './world.js?v=2.22.12'
+import {bind} from './motion.js?v=2.22.12'
 const {hypot,abs,min,max,sin,cos}=Math
 const N=512,S=16,HALF=N/2
-const p=new T.Vector3(),q=new T.Vector3(),down=new T.Vector3()
+const p=new T.Vector3(),q=new T.Vector3()
 function posed(out,j,key,x=0,y=0,z=0){
  const b=bind[key]
  return out.set(b.x+x,b.y+y,b.z+z).applyMatrix4(j[key])
@@ -100,7 +103,60 @@ export class LightField{
   this.segment(p,p,.31,fade*60)
  }
 }
+// Sample the light path around the hands rather than the centre of a
+// room. Doorways and the edges of cover can expose part of the weapon.
+const probes=[[0,0],[-.22,-.17],[-.17,.22],[.22,.17],[.17,-.22]]
+export function shadeAt(boxes,x,y,z,source){
+ let hits=0
+ for(const [dx,dz] of probes)if(trace(boxes,x+dx,y-.19,z+dz,source.x,source.y,source.z,.36)<.36)hits++
+ return hits/probes.length
+}
+// Broad sky access falls off with depth inside either pair of openings.
+// Keep the outside of a lintel and the floor above a bridge distinct.
+export function enclosure(x,y,z,feet){
+ const a=halls[roomAt(x,z)]
+ if(!a||y>=a.h)return overhang(x,z,feet)<Infinity?.63:0
+ const u=abs(x-a.x),v=abs(z-a.z)
+ const front=max(0,1-(a.d*.5-v)/6)*(1-min(1,max(0,u-a.gap*.5)/3))
+ const side=max(0,1-(a.w*.5-u)/5)*(1-min(1,max(0,v-2.5)/3))
+ return 1-.81*max(front,side)*min(1,max(0,(4.6-y)*.59))
+}
+const direct=new T.Color(0xffd9aa),diffuse=new T.Color(0xc9ddf6)
+export function lightHands(view,r,dt){
+ const {x,y,z}=view.cam.position
+ const key=view.viewKey
+ const source=p.copy(view.sun.position).sub(view.sun.target.position)
+ const block=shadeAt(r.boxes,x,y,z,source),depth=enclosure(x,y,z,r.p.y)
+ // The first frame of a new deployment has no previous light history.
+ if(view.sunBlock===undefined){view.roof=depth;view.sunBlock=block}
+ view.roof+=(depth-view.roof)*(1-Math.exp(-dt*7))
+ view.sunBlock+=(block-view.sunBlock)*(1-Math.exp(-dt*12))
+ const roof=view.roof,shadow=view.sunBlock
+ key.intensity=2.8-shadow*2.36
+ key.color.copy(direct).lerp(diffuse,shadow)
+ view.ambient.intensity=1.91-roof*.24+shadow*.23
+ view.bounce.intensity=.51+shadow*.48
+ view.vm.environmentIntensity=1.39-roof*.21+shadow*.14
+}
+// The weapon scene has a fixed camera. Move the world lights into that
+// space and send reflected rays back through the field camera. The bundled
+// WebGL renderer negates all three environment angles in their given order.
+export function orientLights(view,inverse){
+ const cam=view.cam
+ inverse.copy(cam.quaternion).invert()
+ const key=view.viewKey.position.copy(view.sun.position).sub(view.sun.target.position).applyQuaternion(inverse)
+ view.ambient.position.set(0,1,0).applyQuaternion(inverse)
+ view.bounce.position.set(30,22,32).applyQuaternion(inverse)
+ const r=cam.rotation
+ view.vm.environmentRotation.set(-r.x,-r.y,-r.z,r.order)
+ if(view.soft){
+  view.gl.viewSun=key.normalize()
+  view.gl.viewWorld=cam.matrixWorld.elements
+ }
+}
 export function createLights(view){
+ const inverse=new T.Quaternion()
+ view.bounce=view.vm.children.find(o=>o.isDirectionalLight&&o!==view.viewKey)
  view.lightfield=new LightField()
  const field=view.lightfield
  const u=view.map.ground.material.uniforms
@@ -113,10 +169,11 @@ export function createLights(view){
  hands.position.set(-.6,.21,-.72);view.vm.add(hands)
  return function(r,dt){
   field.begin(r,dt,view.pillars)
-  const cam=view.cam
+  lightHands(view,r,dt)
+  orientLights(view,inverse)
   if(view.soft){
+   view.gl.sunBlock=view.sunBlock
    view.gl.field=field;view.gl.roof=view.roof;view.gl.flash=r.p.flash;view.gl.clock=r.time
-   view.gl.viewSun=down.copy(view.sun.position).sub(view.sun.target.position).normalize().applyQuaternion(cam.quaternion.clone().invert())
   }else{
    const flashing=field.flash.length>0
    for(let i=0;i<sources.length;i++){
@@ -126,7 +183,6 @@ export function createLights(view){
     lamp.intensity=(flashing?47:39)*o.power
    }
    hands.intensity=1.4*field.local
-   view.viewKey.position.copy(view.sun.position).sub(view.sun.target.position).applyQuaternion(cam.quaternion.clone().invert())
    if(view.quality>0&&view.frame%(view.quality===2?2:5)===0)view.gl.shadowMap.needsUpdate=true
   }
  }

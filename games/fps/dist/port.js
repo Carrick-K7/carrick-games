@@ -1,23 +1,24 @@
-import {tide} from './harbor-water.js?v=2.22.10'
-import {markPort} from './registry.js?v=2.22.10'
-import {fitStation,instrumentSheet} from './plant.js?v=2.22.10'
-import {onFullSize} from './preparation.js?v=2.22.10'
-import {galleryArt} from './gallery-art.js?v=2.22.10'
-import {roofArt} from './roof-art.js?v=2.22.10'
-import {roofAt} from './roofs.js?v=2.22.10'
-import {galleries,landingAt,upperLevel} from './gallery.js?v=2.22.10'
-import {control} from './control.js?v=2.22.10'
-import {viaducts} from './viaduct.js?v=2.22.10'
-import {spanAt} from './elevation.js?v=2.22.10'
-import {coast} from './harbour.js?v=2.22.10'
-import {quays} from './quays.js?v=2.22.10'
-import {district,screenPanel,hoist} from './district.js?v=2.22.10'
-import {halls,roomAt,deckAt} from './layout.js?v=2.22.10'
-import {marker} from './fabric.js?v=2.22.10'
-import {parked} from './fleet.js?v=2.22.10'
+import {skyBelt} from './daylight.js?v=2.22.12'
+import {tide} from './harbor-water.js?v=2.22.12'
+import {markPort} from './registry.js?v=2.22.12'
+import {fitStation,instrumentSheet} from './plant.js?v=2.22.12'
+import {onFullSize} from './preparation.js?v=2.22.12'
+import {galleryArt} from './gallery-art.js?v=2.22.12'
+import {roofArt} from './roof-art.js?v=2.22.12'
+import {roofAt} from './roofs.js?v=2.22.12'
+import {galleries,landingAt,upperLevel} from './gallery.js?v=2.22.12'
+import {control} from './control.js?v=2.22.12'
+import {viaducts} from './viaduct.js?v=2.22.12'
+import {spanAt} from './elevation.js?v=2.22.12'
+import {coast} from './harbour.js?v=2.22.12'
+import {quays} from './quays.js?v=2.22.12'
+import {district,screenPanel,hoist} from './district.js?v=2.22.12'
+import {halls,roomAt,deckAt} from './layout.js?v=2.22.12'
+import {marker} from './fabric.js?v=2.22.12'
+import {parked} from './fleet.js?v=2.22.12'
 import * as T from './vendor/three.module.js';
-import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.22.10';
-import {zones,rand} from './world.js?v=2.22.10';
+import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.22.12';
+import {zones,rand} from './world.js?v=2.22.12';
 
 const steel=0x434b4a,dark=0x1e292b,yellow=0xe69836,rust=0xc14e2a,light=0xffdb8f;
 // Faded marine paint. Reserve the stronger cyan and vermilion for combatants.
@@ -378,7 +379,7 @@ export function terrain(world,r,images,mats,software){
   ctx.globalCompositeOperation='multiply';ctx.fillStyle='#ff00ff'
   for(const a of halls)ctx.fillRect(a.x-a.w*.5,a.z-a.d*.5,a.w,a.d)
  });pad.colorSpace=T.NoColorSpace;
- const skytex=texImage(images.sky);skytex.wrapS=T.MirroredRepeatWrapping;skytex.wrapT=T.ClampToEdgeWrapping;
+ const skytex=texImage(images.sky,skyBelt);skytex.wrapS=T.RepeatWrapping;skytex.wrapT=T.ClampToEdgeWrapping;
  const ground=new T.Mesh(new T.PlaneGeometry(W,D),new T.ShaderMaterial({uniforms:{tex:{value:mats.ground.map},stain:{value:mats.plate.map},slab:{value:mats.cement.map},ao:{value:pad},sky:{value:skytex}},
  vertexShader:'varying vec3 pos; void main(){pos=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}',
  fragmentShader:`varying vec3 pos;uniform sampler2D tex,stain,slab,ao,sky,motionMap;uniform vec2 localBase;
@@ -392,9 +393,11 @@ export function terrain(world,r,images,mats,software){
  vec3 local=texture2D(motionMap,clamp(coord,0.,1.)).rgb;
  local*=1.-smoothstep(.459,.5,max(abs(coord.x-.5),abs(coord.y-.5)));
  vec3 c=a*vec3(.77,.90,.98)*(.82+noise*1.4)*f;
- float s=pow(max(0.,dot(normalize(vec3(.65,.2,.74)),v)),26.);
+ float s=pow(max(0.,dot(normalize(vec3(.43,.58,.82)),v)),13.);
  float wet=.1+smoothstep(.062,.16,noise+a.g*.16+texture2D(stain,p/6.5).b*.32)*.55;
- vec3 cloud=texture2D(sky,vec2(.5-v.x*.43,.12+v.y*.43+a.r*.31)).rgb;
+ vec3 reflected=vec3(-v.x,v.y,-v.z);
+ vec2 skyUV=vec2(.5+atan(reflected.z,reflected.x+1e-7)*.15915494,.067+asin(clamp(v.y,0.,1.))*.87217);
+ vec3 cloud=texture2D(sky,skyUV+(a.r-.1)*vec2(.05,.17)).rgb;
  c=mix(c,c*.43+cloud*.31*f,wet*pow(1.-v.y,2.));
  c+=vec3(1.,.74,.49)*s*(wet+a.r*.6)*f*.55;
  if(inside>.001){
@@ -419,7 +422,7 @@ export function terrain(world,r,images,mats,software){
  const sky=new T.Mesh(new T.SphereGeometry(370,64,40),new T.ShaderMaterial({uniforms:{tex:{value:skytex}},side:T.BackSide,depthWrite:false,
  vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:`varying vec2 v;uniform sampler2D tex;void main(){
- vec3 a=texture2D(tex,vec2((v.x-.75)*-2.+.5,(v.y-.5)*2.74+.067)).rgb;
+ vec3 a=texture2D(tex,vec2(1.-v.x,(v.y-.5)*2.74+.067)).rgb;
  gl_FragColor=vec4(mix(a,vec3(.075,.155,.25),smoothstep(.78,.96,v.y)),1.);
  #include <colorspace_fragment>
  }`}));sky.renderOrder=-10;world.add(sky);

@@ -41,6 +41,56 @@ export class Daylight{
   }
  }
 }
+// One panorama for the sky and its reflection. The bright strip under
+// the waterline is the wet apron reflecting the sky at grazing angles.
+// Fade it into a rough concrete bounce before reaching the lower pole.
+export function paintProbe(ctx,belt){
+ const height=512/2.74,top=256-height*.933
+ ctx.fillStyle='#4d6e89';ctx.fillRect(0,0,1024,512)
+ // Clamp the last row like the scene shader until it fades into the cap.
+ ctx.drawImage(belt,0,0,belt.width,1,0,0,1024,Math.ceil(top))
+ ctx.drawImage(belt,0,top,1024,height)
+ const dome=ctx.createLinearGradient(0,20,0,113)
+ for(const u of [0,.2,.4,.6,.8,1])dome.addColorStop(u,'rgba(77,110,137,'+(1-u*u*(3-2*u))+')')
+ ctx.fillStyle=dome;ctx.fillRect(0,0,1024,113)
+ ctx.save()
+ ctx.translate(0,512);ctx.scale(1,-1)
+ ctx.beginPath();ctx.rect(0,0,1024,256);ctx.clip()
+ ctx.drawImage(belt,0,top,1024,height)
+ ctx.restore()
+ const dock=ctx.createLinearGradient(0,256,0,512)
+ dock.addColorStop(0,'#202b3799');dock.addColorStop(.064,'#40484f9c')
+ dock.addColorStop(.18,'#606975be');dock.addColorStop(.44,'#696861f5')
+ dock.addColorStop(.72,'#505051');dock.addColorStop(1,'#414347')
+ ctx.fillStyle=dock;ctx.fillRect(0,256,1024,256)
+}
+
+// The supplied panorama covers a half turn. Preserve that half at full
+// detail. On the reverse side join the two cloudy wings, leaving the single
+// sun at the direction used by the port, shadows and weapon light.
+const panoramas=new WeakMap()
+export function skyBelt(image){
+ let belt=panoramas.get(image)
+ if(belt)return belt
+ belt=document.createElement('canvas')
+ const w=Math.min(2048,image.width),h=image.height
+ belt.width=2*w;belt.height=h
+ const c=belt.getContext('2d')
+ c.imageSmoothingQuality='high'
+ c.drawImage(image,0,0,w,h)
+ c.save()
+ c.translate(2*w,0);c.scale(-1,1)
+ c.drawImage(image,image.width*.425,0,image.width*.575,h,0,0,w,h)
+ const blend=c.createLinearGradient(w*.31,0,w*.47,0)
+ blend.addColorStop(0,'#000');blend.addColorStop(1,'#0000')
+ c.globalCompositeOperation='destination-out'
+ c.fillStyle=blend;c.fillRect(0,0,w,h)
+ c.globalCompositeOperation='destination-over'
+ c.drawImage(image,0,0,image.width*.43,h,0,0,w,h)
+ c.restore()
+ panoramas.set(image,belt)
+ return belt
+}
 export function lightFrame(buffer,t){
  for(let i=0;i<buffer.length;i++){
   const c=buffer[i]

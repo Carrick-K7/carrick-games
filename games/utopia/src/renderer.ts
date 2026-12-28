@@ -1,3 +1,4 @@
+import { kilnTexture } from './kiln.ts'
 import { LocalShade } from './localShade.ts'
 import { roomDaylight, roomUniforms } from './roomLight.ts'
 import { wetProjection } from './wetStreet.ts'
@@ -65,6 +66,7 @@ export class Display {
     signs: uniform(signs()),
     maple: uniform(mapleTexture()),
     mapleSurface: uniform(mapleSurfaceTexture()),
+    kilnSurface: uniform(kilnTexture()),
     coast: uniform(coastTexture()),
     traffic: uniform(vessels(0)),
     jets: uniform([new T.Vector4(), new T.Vector4()]),

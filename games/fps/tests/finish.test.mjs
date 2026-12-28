@@ -2,20 +2,26 @@ import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
 import {loadArt} from '../tools/framebench.cjs'
 import {cleanSurface} from '../tools/mesh.mjs'
-import {galleryItems} from '../dist/loadout.js?v=2.22.10'
-import {viewmodel} from '../dist/models.js?v=2.22.10'
-import {paint} from '../dist/geo.js?v=2.22.10'
-import {dress} from '../dist/collection.js?v=2.22.10'
-import {fullMask} from '../dist/attachments.js?v=2.22.10'
+import {galleryItems} from '../dist/loadout.js?v=2.22.12'
+import {viewmodel} from '../dist/models.js?v=2.22.12'
+import {paint} from '../dist/geo.js?v=2.22.12'
+import {dress} from '../dist/collection.js?v=2.22.12'
+import {fullMask} from '../dist/attachments.js?v=2.22.12'
 import * as T from '../dist/vendor/three.core.js'
 
 globalThis.document={createElement:()=>createCanvas(1,1)}
 const art=await loadArt(),m=dress(paint(art),art)
-for(const [a,b] of [[m.airframe,m.airGlass],[m.shellac,m.blued]]){
- assert(a.map?.isTexture)
- assert.equal(a.map,b.map)
- assert.notEqual(a.roughness,b.roughness)
-}
+assert(m.airframe.map?.isTexture)
+assert.equal(m.airframe.map,m.airGlass.map)
+assert.notEqual(m.airframe.roughness,m.airGlass.roughness)
+const polymer=m.shellac.map
+assert(polymer.isCanvasTexture&&polymer.colorSpace===T.SRGBColorSpace)
+assert.equal(polymer.image.width,512)
+assert.equal(polymer.image.height,512)
+assert.equal(polymer.wrapS,T.RepeatWrapping)
+assert.equal(polymer.wrapT,T.RepeatWrapping)
+assert.notEqual(polymer,m.blued.map)
+assert(m.shellac.metalness<.03&&m.shellac.roughness>m.blued.roughness)
 const saved=[m.blued,m.walnut,m.shellac].map(o=>[o.roughness,o.roughnessMap])
 const roles=new Map(),face=new T.Triangle()
 for(const id of galleryItems)for(const level of [1,2]){
@@ -26,7 +32,10 @@ for(const id of galleryItems)for(const level of [1,2]){
   if(!o.isMesh)return
   throwable.add(o)
   const mat=o.material
-  if(mat.name==='shellac')assert.equal(mat.userData.surface,'mould')
+  if(mat.name==='shellac'){
+   assert.equal(mat.userData.surface,'mould')
+   assert.equal(mat.map,polymer)
+  }
   if(mat.name==='edge')assert.equal(mat.userData.surface,'satin')
   if(mat.userData.surface)shell.add(mat.userData.surface)
  })

@@ -65,6 +65,15 @@ export function balustrade(k: Kit, deck: Balcony, paint: number) {
     k.box(x + (i / bays - 0.5) * span, y + 0.196, front, 0.039, 0.392, 0.041, frame)
 
   k.near = true
+  // Anchor plates, shaped handrail nosing and a reveal under its lip.
+  k.rod(x-span/2-.036,y+.419,front+.03,x+span/2+.036,y+.419,front+.03,.035,cap,[95,0])
+  k.box(x,y+.39,front+.029,span+.016,.008,.015,paint,[92,4])
+  for(let i=0;i<=bays;i++){
+    const u=x+(i/bays-.5)*span
+    k.add('round',u,y+.014,front,.088,.026,.094,frame,[92,4])
+    k.box(u,y+.358,front,.053,.026,.051,paint,[92,4])
+    for(const s of [-1,1])k.cyl(u+s*.031,y+.03,front+.029,.012,.008,0xb7c5c6,[92,4])
+  }
   // The drip edge and a shadow under the coping catch the light.
   if (kind === 'villa') {
     const post = left + 0.262

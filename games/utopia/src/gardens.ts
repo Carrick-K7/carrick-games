@@ -1,3 +1,6 @@
+import { lens } from './gardenCraft.ts'
+import { cafeFinish as glaze } from './cafeSurface.ts'
+import { zinc } from './porchSurface.ts'
 import { balcony } from './balcony.ts'
 import { built, type Lot } from './city.ts'
 import { lotAngle } from './curves.ts'
@@ -10,9 +13,18 @@ import { dwelling, unit, unitCount } from './units.ts'
 function toy(k: Kit, x: number, y: number, z: number, tone: number) {
   for (const a of [-1, 1]) for (const s of [-1, 1]) {
     k.add('pole', x + a * .127, y + .057, z + s * .093, .114, .038, .114, ink, 0, 0, Math.PI / 2)
-    k.add('pole', x + a * .127, y + .057, z + s * .114, .058, .009, .058, cream, 0, 0, Math.PI / 2)
+    k.add('disc',x+a*.127,y+.057,z+s*.114,.067,.009,.067,cream,glaze.paint,0,Math.PI/2)
+    k.add('disc',x+a*.127,y+.057,z+s*.119,.031,.007,.031,tone,glaze.paint,0,Math.PI/2)
+    k.add('lowring',x+a*.127,y+.057,z+s*.112,.091,.091,.237,0x6d7f86,zinc)
   }
-  k.add('round', x, y + .107, z, .369, .102, .152, tone)
+  k.add('round',x,y+.107,z,.369,.102,.152,tone,glaze.paint)
+  k.add('round',x+.184,y+.091,z,.038,.033,.145,cream,glaze.paint)
+  k.add('round',x+.177,y+.139,z,.038,.051,.068,ink,zinc)
+  for (const s of [-1,1]) {
+    k.add('orb',x+.185,y+.171,z+s*.045,.029,.037,.037,cream,glaze.porcelain)
+    k.add('orb',x-.182,y+.113,z+s*.051,.021,.027,.026,0xd94929,glaze.paint)
+    k.add('disc',x,y+.109,z+s*.078,.063,.003,.063,cream,glaze.paint,0,Math.PI/2)
+  }
   k.add('round', x - .067, y + .158, z, .113, .042, .134, 0xeab264)
   k.box(x - .147, y + .189, z, .033, .115, .125, cream)
   k.add('round', x + .114, y + .162, z, .146, .089, .141, tone)
@@ -25,17 +37,33 @@ function scope(k: Kit, x: number, y: number, z: number, tone: number) {
     k.rod(x + a, y + .009, z + b, x, y + .62, z, .027, 0x965936, 0, 'b')
     k.box(x + a, y + .014, z + b, .032, .028, .032, ink)
   }
-  k.cyl(x, y + .627, z, .085, .136, ink)
+  k.cyl(x, y + .627, z, .085, .136, ink,zinc)
+  k.cyl(x,y+.579,z,.096,.019,0xe9a74b,glaze.brass)
+  k.cyl(x,y+.647,z,.093,.028,0x66808a,zinc)
+  k.rod(x,y+.614,z,x+.13,y+.528,z-.061,.016,ink,zinc)
+  k.add('orb',x+.132,y+.527,z-.061,.039,.034,.034,ink,glaze.paint)
+  for (const [a,b] of [[-.19,.115],[.19,.115],[0,-.144]]) {
+    k.rod(x+a*.561,y+.274,z+b*.561,x,y+.223,z,.012,ink,zinc)
+    k.rod(x+a*.52,y+.282,z+b*.52,x+a*.58,y+.242,z+b*.58,.042,ink,zinc)
+  }
   // Aim slightly upwards, diagonally out over the railing.
   const tube = (a: number, b: number, d: number, color: number) =>
     k.rod(x - a, y + .731 + a * .28, z + a * .56, x - b, y + .731 + b * .28, z + b * .56,
-      d, color, 0, 'pole')
+      d, color, color===0xe4ad58?glaze.brass:glaze.paint, 'disc')
   tube(-.232, -.085, .063, ink)
   tube(-.158, .138, .116, tone)
   tube(-.112, -.087, .12, cream)
   tube(.101, .2, .139, ink)
   tube(.169, .193, .144, 0xe4ad58)
-  tube(.2, .204, .114, 0x498399)
+  tube(-.23,-.208,.07,ink)
+  tube(-.218,-.211,.073,0xe4ad58)
+  tube(-.148,-.139,.123,0xe4ad58)
+  tube(-.031,-.014,.121,ink)
+  tube(.016,.033,.121,ink)
+  tube(.194,.203,.136,ink)
+  const u=.201
+  k.rod(x-u,y+.731+u*.28,z+u*.56,x-.215,y+.731+.215*.28,z+.215*.56,.119,0x297088,[96,4],lens)
+  k.rod(x+.232,y+.666,z-.13,x+.239,y+.664,z-.134,.052,0x26566a,[96,4],lens)
 }
 
 const models = { cycle, patio, planter, rack, tools, toy, scope }
@@ -95,8 +123,9 @@ export function drawGarden(k: Kit, items: Item[]) {
     // The sun map omits the actor batch. A small contact patch anchors
     // moving household items on grass or painted balcony boards.
     const [width, depth] = footprint[kind], lawn = y < 1
-    k.add('c', x, y + .0015, z, width, .003, depth, lawn ? 0x89ac65 : 0xe0d7c3)
-    k.add('c', x, y + .004, z, width * .86, .002, depth * .69, lawn ? 0x789856 : 0xcabfa6)
+    const grass=y<.18
+    k.add('disc',x,y+.0015,z,width,.003,depth,lawn?(grass?0x9cb96c:0xa4c778):cream,
+      [96,5,grass?1:0])
     if (kind === 'planter') {
       // A timber plant stand lifts the flowers above the top rail.
       for (const s of [-1, 1]) k.box(x + .224 * s, y + .117, z, .035, .234, .186, 0x925939)

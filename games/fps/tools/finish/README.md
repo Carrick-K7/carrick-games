@@ -1,5 +1,25 @@
 # 武器与装备表面
 
+## 2.22.11　木托、皮革、聚合物与铸壳
+
+- [木材花纹](figure.ptex)、[导管](vessels.ptex)、[压纹皮革](nubuck.ptex)和[注塑细粒](resin.ptex)均为 Carrick FPS 使用 Material Maker 1.8 制作的原创周期性节点图。以本页的 1024 像素导出方式将 `figure vessels nubuck resin` 分别输出到两处临时目录。不使用外部照片或在线工具。
+- [离线制作](stock.mjs)沿同一弯曲坐标分配木纹、深浅色带和断续导管。皮革由带扰动的压纹和窄褶构成。颜色分别输出为 2048 × 1024 和 1024² 的 sRGB 贴图。木纹保留 128²、皮革及模压颗粒各保留 64² 的四位标量场。注塑件用[共享的 512² 斑点底色](../../dist/collection.js)，铸壳复用底色和颗粒，另设凹凸强度与金属度。钢件的划痕只留在原有金属颜色图。
+- [战场材质](../../dist/finish.js)在 512² 的线性法线和粗糙度中保留细节。[部件涂层](../../dist/models.js)先平衡 32² 宏观图两端的突变，再以 256² 叠加局部粗糙度差。按源材质和用途缓存。分区反光继续使用未插值的原始分位数，避免因放大后分布变窄而抬高亮斑。软件路径沿用原有 32² 的逐顶点响应。原稿 GLB 使用自己的图集。
+
+从游戏目录复查。先用独立目录留存替换前的制作结果。预览图在临时目录中对照完毕后再选入，随后再生成一次资源清单。
+
+```bash
+node tools/finish/stock.mjs "$out" --write
+node tools/finish/stock.mjs "$second" --check
+node tools/compact.mjs --surfaces
+node tools/resources.mjs
+node tools/finish/inspect.mjs
+node tests/surface-response.test.mjs
+node tests/stock.test.mjs
+node tests/finish-band.test.mjs
+node tools/previews.mjs "$previews"
+```
+
 ## 2.22.10　布料与防滑胶
 
 [迷彩色块](lichen.ptex)、[织物纤维](selvedge.ptex)和[模压细粒](grip.ptex)由本游戏原创的 Material Maker 1.8 节点图生成。使用固定种子和离线标量场，不引入第三方照片、在线服务或运行时依赖。

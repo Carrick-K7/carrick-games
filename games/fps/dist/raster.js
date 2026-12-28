@@ -1,17 +1,17 @@
 const dither=[.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5]
-import {onFullSize} from './preparation.js?v=2.22.10'
-import {coast} from './harbour.js?v=2.22.10'
+import {onFullSize} from './preparation.js?v=2.22.12'
+import {coast} from './harbour.js?v=2.22.12'
 const gx=coast.groundX,gz=coast.groundZ,ux=512/gx,uz=1024/gz
 // Portable perspective rasterizer. Consumes the same indexed meshes as the accelerated path.
-import {lightFrame} from './daylight.js?v=2.22.10'
+import {lightFrame,skyBelt} from './daylight.js?v=2.22.12'
 import * as T from './vendor/three.core.js';
 const textures=new WeakMap();
 const skyEdge=[51,83,114]
-function skyPixels(img){return pixels(img,2048,768,true)}
+function skyPixels(img){return pixels(img,4096,768,true)}
 function pixels(img,w=512,h=w,sky=false){
  const maps=textures.get(img)||{},key=sky?'sky':w;if(maps[key])return maps[key];
  const cv=document.createElement('canvas');cv.width=w;cv.height=h;
- const c=cv.getContext('2d',{willReadFrequently:true});c.drawImage(img,0,0,w,h);
+ const c=cv.getContext('2d',{willReadFrequently:true});c.drawImage(sky?skyBelt(img):img,0,0,w,h);
  // At high elevation the camera sees beyond the panorama. Blend to the
  // upper sky colour once per texture, matching the extension at row zero.
  if(sky){
@@ -30,7 +30,7 @@ const dome=Uint32Array.from({length:capHeight+1},(_,y)=>{
  return rgb(Math.round(skyEdge[0]-16*amount),Math.round(skyEdge[1]-17*amount),Math.round(skyEdge[2]-15*amount))
 })
 function skyColour(tex,u,v){
- return v<0?dome[Math.min(capHeight,-v)|0]:tex[(Math.min(767,v)<<11)+u]
+ return v<0?dome[Math.min(capHeight,-v)|0]:tex[(Math.min(767,v)<<12)+u]
 }
 // Bilinear sRGB samples in packed 8-bit pairs for the studio and high detail modes.
 function sampleRGB(p,u,v,maskU,maskV,shift){
@@ -120,11 +120,11 @@ export class Raster{
   // the straight-ahead scanline fast path when the camera is upright.
   const sr=Math.sin(roll),cr0=Math.cos(roll),tilt=Math.abs(roll)>.009
   const field=this.field,data=field?.data,ox=field?.x||0,oz=field?.z||0;
-  // Horizontal rays intersect the dock plane. The sky is sampled from a mirrored panorama.
+  // Horizontal rays intersect the dock plane. The sky is sampled from the same angular panorama as the probe.
   const u=this.skyU,cs=this.cosines,edge=horizonRow-w*.365*Math.abs(roll);
   for(let x=0;x<w;x++){
    const a=(x-w*.5)/f;let s=(.5+(yaw+Math.atan(a))/Math.PI)*2048|0;s&=4095;
-   u[x]=s>=2048?4095-s:s;cs[x]=1/Math.sqrt(1+a*a)
+   u[x]=s;cs[x]=1/Math.sqrt(1+a*a)
   }
   for(let y=0;y<h;y++){
    const dy=(h*.5-y)/f,vy0=sp+cp*dy,forward=cp-sp*dy;
@@ -136,7 +136,7 @@ export class Raster{
      for(let x=0;x<w;x++,ofs++){
       if(buf[ofs])continue
       const row=Math.min(767,horizonRow-latitude*cs[x]+roll*(w*.5-x)*.73)
-      buf[ofs]=sun[(row<<11)+u[x]];zbuf[ofs]=0
+      buf[ofs]=sun[(row<<12)+u[x]];zbuf[ofs]=0
      }
     }else for(let x=0;x<w;x++,ofs++){
      if(buf[ofs])continue
@@ -181,7 +181,7 @@ export class Raster{
      }
      const puddle=(noise[((px*9.5+133)&511)+(((pz*9.5+261)&511)<<9)]&255)
      const wet=indoors?.066:Math.min(.64,Math.max(0,n*.55+puddle*.45-74)*.012)*(1+cs[x])*.51;
-     const reflect=sun[((595-80*vy|0)<<11)+u[x]];
+     const reflect=sun[((595-80*vy|0)<<12)+u[x]];
      let exposure=1,heat=0;
      const xx=(px-ox)*16|0,zz=(pz-oz)*16|0;
      if(data&&((xx|zz)>>>0)<512){
@@ -250,6 +250,8 @@ export class Raster{
   const satin=mat.userData.surface||mat.userData.powder?satinResponse(geo,mat):null
   const blade=mat.userData.knife
   const polish=blade?(mat.name==='edge'?.54:.31):steel?(baked?.286:.173):oil?(baked?.065:.037):.026
+  const basis=this.layer&&!this.showroom&&this.viewWorld
+  const block=basis?this.sunBlock||0:0
   const key=this.layer?this.viewSun:null,sx=key?key.x:-.397,sy=key?key.y:.534,sz=key?key.z:-.754;
   const lx=world[0]*sx+world[1]*sy+world[2]*sz,ly=world[4]*sx+world[5]*sy+world[6]*sz,lz=world[8]*sx+world[9]*sy+world[10]*sz;
   const sideX=Math.sqrt(1+mx*mx),sideY=Math.sqrt(1+my*my)
@@ -279,14 +281,14 @@ export class Raster{
     au[j]=uv[k*2]*this.sx;av[j]=(1-uv[k*2+1])*this.sy;
     if(high){
      const x=nl[i],y=nl[i+1],z=nl[i+2];
-     const ny=world[1]*x+world[5]*y+world[9]*z;
      const vx=m[0]*x+m[4]*y+m[8]*z,vy=m[1]*x+m[5]*y+m[9]*z,vz=m[2]*x+m[6]*y+m[10]*z;
-     const sun=Math.max(0,x*lx+y*ly+z*lz);
+     const ny=basis?basis[1]*vx+basis[5]*vy+basis[9]*vz:world[1]*x+world[5]*y+world[9]*z
+     const sun=Math.max(0,x*lx+y*ly+z*lz)*(1-.84*block)
      // Warm key, cool hemisphere, and a view-dependent strip reflection.
      const top=Math.max(0,ny),rim=1-Math.min(1,Math.abs(vz));
      const b=Math.max(0,-.5*vx+.64*vy+.58*vz),b2=b*b,b4=b2*b2;
      const spec=b4*b4*(.24+metal*2.7);
-     const reflected=2*vy*vz;
+     const reflected=basis?2*ny*vz-basis[9]:2*vy*vz;
      const sky=Math.min(1,Math.max(0,reflected*2.5+.48));
      const refl=glass?(.27+1.2*sky+2.4*rim*rim):metal*(.25*sky+.62*rim*rim);
      const edge=Math.max(0,vx*.82+vy*.33-vz*.43);
@@ -297,13 +299,20 @@ export class Raster{
      ar[j]=Math.sqrt(cc[i]*red*(val+.12*sun+heat)+.014*shine+.012*heat)*fade;
      ag[j]=Math.sqrt(cc[i+1]*green*(val+.035*top+.36*heat)+.021*shine+.003*heat)*fade;
      ab0[j]=Math.sqrt(cc[i+2]*blue*(val+.15*top+.215*back-.19*sun+.049*heat)+.027*shine)*fade;
-     let horizon=2*vy*vz,drift=2*vx*vz
-     if(finish){
+     let horizon=2*vy*vz,drift=2*vx*vz,azimuth=0
+     if(finish||basis&&mirror){
       // Reflection at the actual vertex-to-eye angle. Long facets no
       // longer share a constant highlight during inspection or motion.
       const dx=-ax[j]/f,dy=ay[j]/f,inv=1/Math.sqrt(dx*dx+dy*dy+zz*zz+.00000001)
       const eye=Math.min(1,Math.max(0,(dx*vx+dy*vy+zz*vz)*inv))
-      horizon=2*vy*eye-dy*inv;drift=2*vx*eye-dx*inv
+      const rx=2*vx*eye-dx*inv,ry=2*vy*eye-dy*inv,rz=2*vz*eye-zz*inv
+      if(basis){
+       // The view layer is drawn with a stationary lens. Rotate rays out
+       // of lens space before looking up the steel strips or the sky.
+       drift=basis[0]*rx+basis[4]*ry+basis[8]*rz
+       horizon=basis[1]*rx+basis[5]*ry+basis[9]*rz
+       if(mirror)azimuth=basis[2]*rx+basis[6]*ry+basis[10]*rz
+      }else{horizon=ry;drift=rx}
       const slope=horizon+.156*drift
       const topBand=Math.max(0,1-Math.abs(slope-.594)*(steel?3.87:2.43))
       const lowBand=Math.max(0,1-Math.abs(slope+.173)*9)
@@ -333,9 +342,9 @@ export class Raster{
      if(mirror){
       // Reflection vector of the curved lens against the game's sky panorama.
       const elevation=Math.max(-1,Math.min(1,horizon)),dx=drift
-      const u=Math.floor(1024+dx*882+world[8]*97)&2047
-      const v=Math.min(767,Math.max(0,644-elevation*637))
-      const rgb=mirror[((v|0)<<11)+u]
+      const u=basis?((1+Math.atan2(azimuth,dx)/Math.PI)*2048|0)&4095:Math.floor(1024+dx*882+world[8]*97)&2047
+      const v=basis?horizonRow-Math.asin(elevation)*skyScale:Math.max(0,644-elevation*637)
+      const rgb=skyColour(mirror,u,v)
       const fresnel=.54+.21*rim+.36*rim*rim
       const light=(.09+.33*Math.max(0,elevation+.24))*fresnel
       const ribbon=Math.max(0,1-Math.abs(elevation-.652)*7)

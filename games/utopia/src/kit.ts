@@ -98,6 +98,12 @@ export const mapCanopies = new Map<string, string>([
   ['c', 'post'],
 ])
 const mapDistance = 480
+// Cast hardware has sub-centimetre openings. Keep the full mesh near
+// the observer and a second, closed solid with the same holes farther out.
+export const closeCastings = new Set<string>()
+// Keep roof courses in local groups so a nearby villa cannot force a
+// full tile profile on an entire district in the other side of the view.
+export const tiledRoofs = new Set<string>()
 export const fineFoliage = new Set<string>()
 export const forestGroups = new Set<string>()
 type InstanceEffect = (parent: T.ShaderMaterial) => T.ShaderMaterial
@@ -268,7 +274,7 @@ export class Kit {
       this.chunk &&
       (this.near || forestGroups.has(k) || ['b', 'leaf', 'c', 'tuft', 'boulder', 'round', 'orb', 'disc'].includes(k))
     ) {
-      const tile = fineFoliage.has(k) ? 44 : 96
+      const tile = closeCastings.has(k) ? 18 : tiledRoofs.has(k) ? 32 : fineFoliage.has(k) ? 44 : 96
       key += ':' + Math.floor(m[12] / tile) + ',' + Math.floor(m[14] / tile)
     }
     let b = this.buckets.get(key)
@@ -472,7 +478,7 @@ export class Kit {
       }
       if (b.overview && d > mapDistance) m.geometry = b.overview
       else if (b.skyline && (d > 178 || !dist)) m.geometry = b.skyline
-      else if (b.reduced && d > Math.max(49, dist * 0.49)) m.geometry = b.reduced
+      else if (b.reduced && d > (closeCastings.has(b.kind) ? 9 : tiledRoofs.has(b.kind) ? 25 : Math.max(49, dist * 0.49))) m.geometry = b.reduced
       else m.geometry = b.full!
     }
   }

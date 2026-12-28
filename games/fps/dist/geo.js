@@ -1,5 +1,5 @@
 import * as T from './vendor/three.core.js';
-import {onFullSize} from './preparation.js?v=2.22.10'
+import {onFullSize} from './preparation.js?v=2.22.12'
 const primitives={
  cube:new T.BoxGeometry(),plane:new T.PlaneGeometry(),ball:new T.SphereGeometry(.5,10,7),smooth:new T.SphereGeometry(.5,16,10),
  wheel:new T.TorusGeometry(.45,.05,6,20),cyl:new T.CylinderGeometry(.5,.5,1,12),round:new T.CylinderGeometry(.5,.5,1,24),silo:new T.CylinderGeometry(.5,.5,1,72),cone:new T.CylinderGeometry(.38,.5,1,10),rock:new T.DodecahedronGeometry(.5,0)
@@ -86,12 +86,13 @@ export function texture(w,h,draw){
  draw(canvas.getContext('2d'),w,h);
  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;return tex
 }
-export function texImage(image){
- const tex=new T.Texture(image)
+const asImage=image=>image
+export function texImage(image,prepare=asImage){
+ const tex=new T.Texture(prepare(image))
  onFullSize(image,full=>{
   // WebGL 2 allocates immutable storage at the first upload's dimensions.
   // Retire that allocation before reusing this material's texture reference.
-  tex.dispose();tex.image=full;tex.needsUpdate=true
+  tex.dispose();tex.image=prepare(full);tex.needsUpdate=true
  })
  tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4;tex.needsUpdate=true;return tex
 }

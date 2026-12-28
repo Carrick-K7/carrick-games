@@ -1,3 +1,4 @@
+import { plunge } from './courtyard.ts'
 import { balcony, balustrade } from './balcony.ts'
 import { poolFront, rowFront } from './houseFront.ts'
 import { poolEaves, rowEaves } from './eaves.ts'
@@ -32,7 +33,7 @@ export function terraces(k: Kit, l: Lot, r: () => number) {
     if (flat) {
       k.box(x, h + 0.015, z, w, 0.16, 5.56, ink)
       k.box(x, h + 0.16, z, w, 0.24, 5.52, cream)
-      k.box(x, h + 0.29, z, w - 0.23, 0.05, 5.21, tile)
+      k.box(x, h + 0.29, z, w - 0.23, 0.05, 5.21, tile, [95,1])
       k.box(x - 0.41, h + 0.36, z - 0.63, 1.14, 0.16, 0.86, iron)
     } else {
       for (const s of [-1, 1]) {
@@ -94,16 +95,14 @@ export function courtyard(k: Kit, l: Lot, r: () => number) {
   const dx = l.seed % 2 === 0 ? 0.59 : -1.07
   k.box(dx, 3.55, -1.14, 4.71, 2.11, 4.29, stone, [2, 3, 1, l.seed + 83])
   k.box(dx, 4.71, -1.04, 5.09, 0.21, 4.84, cream)
-  k.box(dx, 4.84, -1.04, 4.82, 0.086, 4.52, 0x626b6c)
+  k.box(dx, 4.84, -1.04, 4.82, 0.086, 4.52, 0x626b6c, [95,1])
   k.box(dx + 0.96, 5.1, -2.28, 0.86, 0.58, 0.77, cream)
-  k.box(dx + 0.96, 5.4, -2.28, 0.93, 0.092, 0.84, iron)
+  k.box(dx + 0.96, 5.4, -2.28, 0.93, 0.092, 0.84, iron, [95,1])
   k.box(0.82, 1.26, 2.03, 3.65, 2.01, 0.14, 0x475a58, [1, 4, 1, l.seed])
   poolFront(k, dx, wood)
   poolEaves(k, l)
-  for (let i = 0; i < 5; i++) k.box(-1.67, 0.24, 2.31 + i * 0.408, 1.24, 0.106, 0.32, 0xeae0d2)
-  k.box(1.35, 0.24, 3.05, 3.74, 0.16, 1.75, cream)
-  k.box(1.35, 0.33, 3.05, 3.43, 0.066, 1.53, 0x4daeb4)
-  k.box(1.35, 0.368, 2.56, 3.26, 0.015, 0.038, 0x91d2e4)
+  for (let i = 0; i < 5; i++) k.add('round',-1.67, 0.24, 2.31 + i * 0.408, 1.24, 0.106, 0.32, 0xeae0d2,[95,0])
+  plunge(k,l)
   const deck = balcony(l)
   if (deck) balustrade(k, deck, wood)
   if (deck && dx < 0) {
@@ -112,7 +111,13 @@ export function courtyard(k: Kit, l: Lot, r: () => number) {
   }
   k.box(dx - 2, 3.57, 1.23, 0.47, 2.05, 0.43, wood)
   k.near = true
-  for (let i = 0; i < 8; i++) k.box(dx - 2.14 + i * 0.57, 4.59, 1.61, 0.119, 0.12, 1.05, wood)
+  k.box(dx-.145,4.491,1.323,4.215,.092,.137,wood)
+  for (let i = 0; i < 8; i++) {
+    const u=dx-2.14+i*.57
+    k.box(u,4.59,1.61,.119,.12,1.05,wood)
+    k.box(u,4.586,2.095,.129,.131,.036,ink,[92,4])
+    k.add('pole',u,4.589,2.137,.03,.01,.03,cream,[92,4],0,Math.PI/2)
+  }
   for (let i = 0; i < 5; i++) k.box(-2.4 - i * 0.22, 1.3, 2.03, 0.094, 2.09, 0.164, wood)
   k.near = false
   tree(k, -3.14, 2.79, 2.84, r, 0.17, l.seed % 4 === 0)
@@ -121,7 +126,14 @@ export function courtyard(k: Kit, l: Lot, r: () => number) {
 export function fence(k: Kit) {
   for (const s of [-1, 1]) {
     k.box(4 * s, 0.49, -0.15, 0.28, 0.64, 7.64, 0x608349, 4)
-    for (const z of [-3.61, 3.68]) k.box(s * 4, 0.53, z, 0.27, 0.85, 0.31, 0xe6d6b8)
+    for (const z of [-3.61, 3.68]) {
+      k.box(s * 4, 0.53, z, 0.27, 0.85, 0.31, 0xe6d6b8)
+      const near=k.near
+      k.near=true
+      k.add('round',s*4,.932,z,.299,.052,.345,ink,[92,4])
+      k.add('round',s*4,.981,z,.328,.054,.368,cream,[95,0])
+      k.near=near
+    }
   }
   k.box(0, 0.49, -3.96, 8.18, 0.58, 0.22, 0x759456, 4)
 }
