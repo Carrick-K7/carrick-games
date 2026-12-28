@@ -1,3 +1,4 @@
+import {glovePad,gloveFinger,gripRib} from './glove-shape.mjs'
 import {relaxPanel} from './panel-uv.mjs'
 import {imported} from './props/import.mjs'
 import {studio,supplied} from './props/studio.mjs'
@@ -28,7 +29,7 @@ export function hands(stance,l=2){
  const solid=(color=0x2d2d28)=>g.use('rubber',color,rubber)
  // Sweep a continuous five-sided thread chart along the stitch. There
  // is one seam on the inside, not a new pair of UV islands on every bend.
- const seam=(points,r=.82)=>{
+ const seam=(points,r=.82,tint=0x857761)=>{
   const scale=.012,step=2*r*sin(PI/5)*scale,along=[0]
   let previous
   for(let i=1;i<points.length;i++){
@@ -38,13 +39,13 @@ export function hands(stance,l=2){
    // At a tight fold the inner edge shortens too much for a straight
    // strip. Keep box charts there, just as on the shaped pads.
    if(previous&&dir.reduce((s,x,k)=>s+x*previous[k],0)<.5){
-    solid(0x857761);g.tube(points,r,5)
+    solid(tint);g.tube(points,r,5)
     return
    }
    previous=dir
    along.push(along[i-1]+span*scale)
   }
-  g.use('rubber',0x857761,{chart(vertices,faces){
+  g.use('rubber',tint,{chart(vertices,faces){
    const cap=rubber.chart(vertices,faces)
    return (face,j)=>{
     if(face>=10*(points.length-1))return cap(face,j)
@@ -54,8 +55,8 @@ export function hands(stance,l=2){
   }})
   g.tube(points,r,5)
  }
- const pad=(x,y,z,a,b,c)=>g.pod(x,y,z,a,b,c,hi?12:7,hi?6:4,.7)
- const digit=(p,r)=>g.tube(p,r,hi?12:7)
+ const pad=(...args)=>glovePad(g,hi,...args)
+ const digit=(p,r)=>gloveFinger(g,hi,p,r)
  // The deformable sleeve has a single continuous chart. Work in the same
  // wrist basis as the rigid glove, so it can bend without shifting the cuff.
  function sleeve(w,e){
@@ -130,7 +131,7 @@ export function hands(stance,l=2){
   fabric(.9)
   digit([[47,h,-21],[30,h-3,-45+i*4],[16,h-2,-50+i*5],[3,h-2,-52+i*5],[-19,h,-38+i*5],[-29,h+1,-16+i*6],[-27,h+1,-12+i*6]],[13.2,12.4,11.4,12,11.2,10.6,6])
   if(hi){
-   solid();pad(62,h,-20,9,9,17)
+   solid();pad(62,h,-20,9,9,17,10,5)
    seam([[54,h+9,-31],[63,h+9,-19],[64,h+9,-6]])
   }
  }
@@ -138,25 +139,29 @@ export function hands(stance,l=2){
   g.joint('sleeveR')
   // Segmented, low-gloss knuckle reinforcement and a bound outer seam.
   solid(0x393930)
-  for(let i=0;i<4;i++)g.pod(67-i,-70-17*i,0,8,8,19,10,5,.68)
+  for(let i=0;i<4;i++)pad(67-i,-70-17*i,0,8,8,19,10,5,.68)
   seam([[61,-68,14],[66,-86,17],[65,-102,16],[61,-120,17]],.92)
  }
  if(small){
   g.joint('sleeveR')
   fabric(.92);pad(50,-109,39,25,38,28)
  }
- g.joint(small?'thumbR':'sleeveR')
+ // The near thumb has a separate opposition pose when wrapping a round prop.
+ g.joint('thumbR')
  fabric(.94)
- digit([[41,-89,34],[27,-73,40],[7,-59,32],[-12,-53,16],[-28,-57,-3],[-36,-51,-31]],[23,22,19,16,14,9])
+ const rightSkin=digit([[41,-89,34],[27,-73,40],[7,-59,32],[-12,-53,16],[-28,-57,-3],[-36,-51,-31]],[23,22,19,16,14,9])
  if(small){
   fabric(.9);pad(-33,-53,-27,11,12,13)
   solid(0x343633);pad(-27,-59,-12,13,10,17)
-  if(hi)seam([[-15,-70,-15],[-25,-68,-29],[-33,-62,-36],[-39,-54,-35]],.65)
  }
  if(hi){
-  solid();g.tube([[53,-106,49],[38,-83,59],[16,-67,51],[4,-55,39]],[8,8,7,4],9)
-  seam([[45,-110,55],[31,-88,63],[15,-70,57],[0,-60,47],[-18,-54,31]])
-  seam([[52,-106,51],[41,-79,61],[29,-70,62],[17,-61,53],[0,-48,41]])
+  // Wrap the binding along the thumb, including the dorsal surface
+  // visible when the hand opens. End the piping inside the cuff.
+  solid(0x393a32)
+  g.tube([2,3.3,4.5,5.4].map(row=>rightSkin(row,3.44,-2.3)),[3,6,5.6,3],7)
+  for(const row of [6.45,7.22])gripRib(g,rightSkin,row,3.39)
+  for(const column of [1.77,5.02])
+   seam(Array.from({length:9},(_,i)=>rightSkin(i+1,column,.12)),.55,0x5e574c)
  }
  g.joint('sleeveL')
  if(small){
@@ -166,13 +171,15 @@ export function hands(stance,l=2){
   fabric(.92);pad(-55,-116,29,26,34,27)
   g.joint('thumbL')
   fabric(.92)
-  digit([[-57,-102,20],[-55,-78,24],[-54,-61,10],[-47,-51,-14],[-43,-52,-36],[-40,-54,-44]],[23,22,17,15,13,8])
+  const pinch=digit([[-57,-102,20],[-55,-78,24],[-54,-61,10],[-47,-51,-14],[-43,-52,-36],[-40,-54,-44]],[23,22,17,15,13,8])
   fabric(.9);pad(-41,-53,-40,11,12,13)
   solid(0x343633);pad(-38,-55,-26,10,12,17)
   if(hi){
    solid();pad(-67,-74,27,9,16,13)
-   seam([[-70,-107,28],[-69,-90,37],[-66,-77,42],[-68,-61,20],[-59,-43,-14]])
-   seam([[-49,-107,42],[-47,-92,44],[-48,-76,46],[-48,-61,35],[-42,-39,-9]])
+   solid(0x373832)
+   for(const row of [5.1,5.85,6.6])gripRib(g,pinch,row,4.29)
+   for(const column of [2.82,5.84])
+    seam(Array.from({length:9},(_,i)=>pinch(i+1,column,.12)),.54,0x675e4f)
   }
   for(let j=0;j<4;j++){
    g.joint('digit'+j)
@@ -189,29 +196,31 @@ export function hands(stance,l=2){
    g.joint('digit'+j)
    const z=-45+j*25,t=j*.33
    fabric(.95)
-   digit([[-60,-65,z],[-21,-69,z],[-3,-59,z-1],[15,-52,z-2],[29,-38,z-3],[33,-21-4*t,z-5],[31,-9-6*t,z-7],[26,-5-6*t,z-9]],[13,12.3,12,12,11,11,10,6])
-   solid();pad(-51,-83,z,17,8,10.6)
+   digit([[-60,-65,z],[-21,-69,z],[-3,-59,z-1],[15,-52,z-2],[29,-38,z-3],[33,-21-4*t,z-5],[31,-10-6*t,z-7],[26,-6-6*t,z-9]],[13,12.3,12,12,11,11,10,7.9])
+   solid();pad(-51,-83,z,17,8,10.6,hi?11:7,hi?5:4)
    if(hi){
-    solid(0x393a33);pad(-20,-78,z,11,4.8,9)
+    solid(0x393a33);pad(-20,-78,z,11,4.8,9,10,5)
     seam([[-67,-84,z+10],[-43,-87,z+11],[-21,-84,z+10]])
    }
   }
   g.joint('thumbL');fabric(.91)
-  digit([[-80,-65,43],[-77,-48,22],[-67,-24,-1],[-53,-9,-30],[-42,-2,-50],[-32,3,-72],[-26,3,-84],[-22,0,-90]],[28,27,24,20,17,15,12,7])
+  const skin=digit([[-80,-65,43],[-77,-48,22],[-67,-24,-1],[-53,-9,-30],[-42,-2,-50],[-32,3,-72],[-26,3,-84],[-22,0,-90]],[28,27,24,20,17,15,12,7])
   solid();pad(-76,-18,-20,8,13,19)
   if(hi){
    solid(0x393a32)
-   g.tube([[-81,-43,43],[-75,-24,25],[-66,-8,10],[-56,4,-16]],[8,10,8,5],9)
-   for(let i=0;i<3;i++)g.box(-50+3*i,10+2*i,-30-i*7,17,5,4,1.25,[.23,-.4,0])
-   seam([[-102,-51,34],[-94,-29,19],[-84,-11,-6],[-68,1,-30],[-55,8,-54],[-38,15,-78]])
-   seam([[-82,-42,48],[-76,-22,30],[-67,-7,18],[-53,9,-13],[-42,16,-35],[-32,17,-64]])
+   // Reinforcement, three flex ribs and the two edges of the panel all
+   // follow the same glove mesh. Set the stitch away from the rib ends.
+   g.tube([1.2,2,3,4,5,5.55].map(row=>skin(row,3.85,-3.2)),[5,7,7.7,7,5.8,4],8)
+   for(const row of [6.3,7,7.7])gripRib(g,skin,row,3.78)
+   for(const column of [2.34,5.21])
+    seam(Array.from({length:11},(_,i)=>skin(i+1,column,.12)),.61,0x665f50)
   }
   g.joint('sleeveL')
   fabric(.57)
   g.tube([[-74,-61,43],[-56,-52,48],[-40,-47,44],[-21,-53,35]],[19,18,16,8],hi?12:7)
   if(hi){
    solid(0x393930)
-   for(let i=0;i<4;i++)g.pod(-88,-59,-39+i*22,10,15,10,10,5,.72)
+   for(let i=0;i<4;i++)pad(-88,-59,-39+i*22,10,15,10,10,5,.72)
    seam([[-86,-71,-43],[-95,-74,-18],[-95,-74,14],[-86,-74,32]],1.02)
    seam([[-83,-45,54],[-68,-39,61],[-48,-34,53],[-33,-37,48],[-22,-47,42]])
    seam([[-81,-52,60],[-67,-51,66],[-48,-49,64],[-31,-52,54],[-21,-60,42]])

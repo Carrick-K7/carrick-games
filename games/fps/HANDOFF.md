@@ -2,6 +2,8 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+- 2.22.17 的[手套和投掷](MODELING.md#22217指尖虎口和投掷动作)用 `sh tools/rebuild.sh arms`、`node tools/compact.mjs --models` 和 `node tools/resources.mjs` 重建。运行 `node tests/cast-contact.test.mjs`、`node tests/glove-uv.test.mjs` 与原有握持和手腕检查。实机采集用 `--cast --lens`，逐帧看 `pull-14-0.21`、`pull-3-0.235`、`pull-11-0.3` 和 `wait-14-0.1`。
+
 - 2.22.16 [亮暗调校](MODELING.md#22216阴影下的枪身与逆光云层)复查时，使用 `surface-study.mjs` 的 `--light --lens` 与 `--separation --lens`，后者配合 `compare-study.mjs` 的 `--separation`。对照 `shade-1`、`under-rail`、`pair-troop` 和 `pair-line-0`。后加入的部件须验证实际 WebGL 程序已绑定亮度，勿只看初始化。
 
 - 2.22.15 将[首局脚本恢复](MODELING.md#22215让首包模型尽早出现)提前处理。改动静态导入后运行 `node tools/resources.mjs`，再核对 `node tests/module-start.test.mjs`。对公网冷开局需单列首次可选、选择到入场和最后一个模块发起时间。浏览器若持续保留失败的深层依赖，通过“重新连接”刷新当前页，不能自动进场或抓取指针。
