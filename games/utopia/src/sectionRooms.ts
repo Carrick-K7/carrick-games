@@ -1,3 +1,7 @@
+import { exhibition, viewer } from './exhibits.ts'
+import { guestBeds, monitor, sampleCup, serviceBell, suiteLamp, taskChair, visitorChair as chair, waitingSofa as sofa } from './workplaces.ts'
+import { elevation } from './facadeSurface.ts'
+import { furnishing as cloth } from './houseSurface.ts'
 import { boards } from './rug.ts'
 import { cafeFinish } from './cafeSurface.ts'
 import { Kit, cream, gold, ink, iron, labels, paper, sign } from './kit.ts'
@@ -106,64 +110,11 @@ function art(k: Kit, x: number, y: number, z: number, w: number, h: number, them
     )
   }
 }
-function sofa(k: Kit, x: number, z: number, w: number, c = jade) {
-  k.add('round', x, 0.417, z, w, 0.32, 0.927, wood)
-  k.add('round', x, 0.775, z - 0.362, w, 0.756, 0.262, c)
-  for (const i of [-1, 1]) {
-    k.add('round', x + i * (w / 2 - 0.096), 0.645, z, 0.196, 0.454, 0.91, c)
-    k.add('round', x + i * (w * 0.25 - 0.054), 0.588, z + 0.085, w * 0.49 - 0.2, 0.205, 0.75, c)
-    k.add(
-      'round',
-      x + i * (w * 0.299),
-      0.861,
-      z - 0.129,
-      0.46,
-      0.42,
-      0.154,
-      i > 0 ? 0xffba58 : cream,
-      0,
-      0.086,
-      0.183,
-      -i * 0.163,
-    )
-  }
-}
 function desk(k: Kit, x: number, z: number, w: number, d: number, h: number) {
   for (const i of [-1, 1])
     for (const t of [-1, 1])
       k.cyl(x + i * (w * 0.5 - 0.093), 0.22 + h * 0.5, z + t * (d / 2 - 0.076), 0.051, h, ink)
   k.add('round', x, 0.22 + h, z, w, 0.082, d, oak, finish.top)
-}
-function chair(k: Kit, x: number, z: number, dir: number, c = jade) {
-  k.add('round', x, 0.472, z, 0.482, 0.149, 0.446, c)
-  k.add('round', x, 0.733, z + dir * 0.203, 0.49, 0.476, 0.078, c)
-  for (let i of [-1, 1]) for (let j of [-1, 1]) k.cyl(x + i * 0.175, 0.341, z + j * 0.14, 0.041, 0.225, wood)
-}
-function taskChair(k: Kit, x: number, z: number, dir: number, c: number) {
-  k.cyl(x, .361, z, .086, .214, ink)
-  for (let a = 0; a < 2; a++) {
-    k.box(x, .275, z, .506, .042, .059, ink, finish.enamel, a*pi/2)
-    for (const s of [-1, 1]) k.cyl(x + s*a*.224, .241, z + s*(1-a)*.224, .068, .046, ink)
-  }
-  k.add('round', x, .491, z, .482, .108, .426, c)
-  k.add('round', x, .778, z + dir*.192, .474, .093, .48, c, 0, 0, pi/2 + dir*.104)
-  k.box(x, .679, z + dir*.238, .117, .392, .061, ink, finish.enamel)
-  for (const s of [-1, 1]) {
-    k.box(x + s*.241, .556, z, .04, .181, .055, ink, finish.enamel)
-    k.add('round', x + s*.241, .652, z, .067, .033, .241, ink)
-  }
-}
-function monitor(k: Kit, x: number, z: number, dir: number) {
-  k.add('round', x, .815, z, .286, .03, .164, ink)
-  k.box(x, .959, z, .081, .279, .053, iron, finish.enamel)
-  k.box(x, 1.144, z, .679, .387, .067, ink, finish.enamel)
-  k.box(x, 1.144, z + dir*.038, .623, .321, .013, dir > 0 ? 0x396c82 : jade, 3)
-  for (let i = 0; i < 5; i++)
-    k.box(x - .221 + i*.064, 1.05 + i*.019, z + dir*.045, .043, .066 + .039*i, .009, i < 4 ? cream : gold)
-  for (let i = 0; i < 3; i++)
-    k.box(x + .156, 1.233 - i*.046, z + dir*.045, .185 - i*.032, .017, .009, paper)
-  k.add('round', x, .813, z + dir*.367, .425, .026, .148, ink)
-  k.ball(x + .312*dir, .817, z + dir*.359, .087, .048, .124, iron)
 }
 function meeting(k: Kit) {
   desk(k, 0, 0, 4.8, 1.44, .58)
@@ -174,13 +125,16 @@ function meeting(k: Kit) {
     for (let i = -2; i <= 2; i++) {
       const x = i*.926, z = s*.434
       taskChair(k, x, s*1.079, s, jade)
-      k.box(x, .851, z, .407, .021, .301, ink)
+      k.add('round',x,.851,z,.407,.021,.301,ink,elevation.dark)
       if ((i + s) % 2 === 0) {
-        k.add('b', x, 1.002, s*.278, .407, .307, .022, iron, 0, 0, -s*.16)
-        k.add('b', x, 1.002, s*.296, .367, .268, .013, 0x366979, 3, 0, -s*.16)
-      } else k.box(x, .867, z, .372, .012, .277, paper)
-      k.cyl(x + .317, .918, z, .116, .155, cream)
-      k.cyl(x + .317, .996, z, .092, .004, wood)
+        k.box(x,.864,s*.405,.376,.006,.165,iron,[38,0],s<0?pi:0)
+        k.add('b', x, 1.002, s*.278, .407, .307, .022, iron, finish.enamel, 0, -s*.16)
+        k.add('b', x, 1.002, s*.296, .367, .268, .013, 0x366979, [38,1], 0, -s*.16)
+      } else {
+        k.box(x,.867,z,.372,.012,.277,paper,cloth.paper)
+        k.rod(x-.147,.883,z-.081,x-.114,.883,z+.098,.018,iron,elevation.steel,'pole')
+      }
+      sampleCup(k,x+.307,.841,z)
     }
   }
 }
@@ -200,15 +154,15 @@ function office(k: Kit, research: boolean) {
       const x = i * 1.986,
         z = j * 1.47
       desk(k, x, z, 2.67, 0.872, 0.539)
-      k.add('round', x, .963, z - j*.383, 2.597, .347, .071, research ? iron : 0x529791)
+      k.add('round', x, .963, z - j*.383, 2.597, .347, .071, research ? iron : 0x529791,cloth.side(2.597,.347))
       for (const a of [-1, 1]) {
-        k.add('round', x + a*.914, .639, z, .478, .232, .666, wood)
+        k.add('round', x + a*.914, .639, z, .478, .232, .666, wood,cloth.oak)
         k.box(x + a*.914, .639, z + j*.331, .421, .192, .046, oak, finish.rail)
         k.box(x + a*.914, .651, z + j*.363, .161, .027, .032, ink, finish.enamel)
         monitor(k, x + a * 0.658, z - j * 0.177, j)
         taskChair(k, x + a * 0.658, z + j * 0.672, j, research ? 0x397587 : jade)
       }
-      plant(k, x, z, 0.47, 0.806)
+      plant(k, x, z, 0.47, 0.799)
       k.box(x + 1.165, 0.838, z, 0.176, 0.07, 0.221, clay)
     }
   if (research) {
@@ -219,11 +173,11 @@ function office(k: Kit, research: boolean) {
   } else sofa(k, 0, -3, 2.33, 0xd2815b)
 }
 function lounge(k: Kit, f: number) {
-  k.add('round', 0, 0.24, 0.24, 4.59, 0.028, 3.27, 0xd69d71)
-  k.add('round', 0, 0.257, 0.24, 4.37, 0.019, 3.033, 0xf3dbb4)
-  sofa(k, 0, -0.76, 3.57, f % 2 ? clay : jade)
+  k.add('round', 0, 0.226, 0.24, 4.59, 0.016, 3.27, 0xd69d71,cloth.seat(4.59,3.27))
+  k.add('round', 0, 0.239, 0.24, 4.37, 0.011, 3.033, 0xf3dbb4,cloth.seat(4.37,3.033))
+  sofa(k, 0, -0.76, 3.57, f % 2 ? clay : jade, .2445)
   for (const i of [-1, 1]) {
-    chair(k, i * 1.22, 1.25, 1, clay)
+    chair(k, i * 1.22, 1.25, 1, clay, .2445)
     plant(k, i * 1.88, -1.28, 0.88)
   }
   desk(k, 0, 0.379, 1.8, 0.821, 0.343)
@@ -271,26 +225,18 @@ function example(k: Kit, l: Lot, f: number, m: Layout, back: boolean) {
       k.add('ring', 1.42, 1.73, -3.504, 1.65, 0.861, 1, cream)
     }
   } else if (t === 'hotel' && f === 1) {
-    for (let i of [-1, 1]) {
-      let x = 1.379 * i
-      k.add('round', x, 0.46, -1.438, 2.078, 0.53, 2.94, wood)
-      k.add('round', x, 0.759, -1.385, 2.036, 0.398, 2.901, paper)
-      k.add('round', x, 0.941, -0.862, 2.089, 0.163, 1.882, 0x659390)
-      k.add('round', x, 1.024, -0.335, 2.098, 0.047, 0.322, oat)
-      for (let j of [-1, 1]) k.add('round', x + j * 0.49, 1.02, -2.31, 0.848, 0.248, 0.546, cream)
-    }
+    guestBeds(k,design(l))
     desk(k, 0, -2.55, 0.604, 0.651, 0.494)
-    k.cyl(0, 1.01, -2.55, 0.37, 0.42, gold, 10)
+    suiteLamp(k,.755,-2.55)
     sofa(k, -1.342, 1.37, 2.12)
     desk(k, 1.47, 2.23, 2.073, 0.8, 0.53)
     chair(k, 1.203, 1.592, -1)
+    sampleCup(k,2.128,.791,2.184)
+    k.add('round',1.268,.81,2.307,.525,.039,.369,ink,cloth.oak)
+    k.box(1.268,.84,2.302,.479,.026,.336,paper,cloth.paper)
   } else if (t === 'shell') {
     if (back) for (let j = -1; j <= 1; j++) art(k, j * 2.71, 1.738, -3.596, 2.061, 1.389, j + 1)
-    for (let j = -1; j <= 1; j++) {
-      k.box(j * 2.458, 0.607, 0.141, 0.954, 0.76, 0.944, cream)
-      k.add('ring', j * 2.458, 1.639, 0.141, 1.24, 1.423, 6.78, gold, 0, j * 0.51)
-      k.ball(j * 2.458, 1.307, 0.141, 0.51, 0.51, 0.51, [jade, clay, iron][j + 1])
-    }
+    exhibition(k)
   } else if (t === 'market') {
     for (const s of [-1, 1])
       for (let j of [-1, 1]) {
@@ -311,26 +257,28 @@ function example(k: Kit, l: Lot, f: number, m: Layout, back: boolean) {
   else {
     lounge(k, f + l.id)
     if (['spire', 'tower', 'twin', 'hotel'].includes(t) && !f) {
-      k.add('round', 0, 0.671, -2.706, 4.93, 0.871, 0.821, wood)
-      k.add('round', 0, 1.126, -2.706, 5.09, 0.091, 0.951, cream)
+      k.add('round', 0, .65, -2.706, 4.93, .864, .821, wood,cloth.oak)
+      k.box(0,.265,-2.284,4.511,.049,.027,gold,elevation.bronze)
+      k.add('round', 0, 1.126, -2.706, 5.09, 0.091, 0.951, cream,elevation.stone(5.09,.091,.951))
       for (let i = -15; i <= 15; i++) k.box(i * 0.152, 0.701, -2.287, 0.071, 0.73, 0.055, oak, finish.stile)
-      plant(k, -1.79, -2.668, 0.677, 1.18)
+      plant(k, -1.79, -2.668, 0.677, 1.17)
       k.box(1.22, 1.245, -2.706, .093, .155, .071, iron, finish.enamel)
       k.box(1.22, 1.452, -2.706, .658, .357, .091, ink, finish.enamel)
       k.box(1.22, 1.452, -2.755, .588, .289, .011, jade, 3)
-      k.cyl(-.711, 1.197, -2.584, .227, .053, ink)
-      k.ball(-.711, 1.222, -2.584, .196, .181, .196, gold)
-      k.cyl(-.711, 1.322, -2.584, .065, .031, wood)
+      serviceBell(k,-.711,1.1715,-2.584)
       k.add('round', .192, 1.194, -2.56, .574, .046, .365, jade)
       k.box(.192, 1.222, -2.56, .518, .014, .33, paper)
     }
-    if (t === 'marina' || t === 'needle')
+    if (t === 'needle') for(const s of [-1,1])viewer(k,s)
+    if (t === 'marina')
       for (let s of [-1, 1]) {
         k.cyl(s * 3.04, 0.912, -0.912, 0.078, 1.367, iron)
         k.add('c', s * 3.04, 1.6, -0.898, 0.284, 0.776, 0.284, ink, 0, 0.62, 1.387)
       }
   }
-  if (back && t === 'tower' && f === 0) {
+  if (back && (t === 'tower' || t==='hotel') && f === 0) {
+    k.box(0,1.539,-m.depth/2+.087,5.66,2.614,.124,cream,elevation.stone(5.66,2.614,.124))
+    for(const a of [-1,1])k.box(0,2.071+.356*a,-m.depth/2+.247,3.843,.031,.039,gold,elevation.bronze)
     k.box(0, 2.071, -m.depth/2 + .161, 3.793, .72, .166, jade)
     sign(k, 0, 2.071, -m.depth/2 + .252, 3.487, .612, jade, labels.indexOf(titleOf(l)))
   } else if (back && (t === 'tower' || t === 'spire') && f === 2) briefing(k, -m.depth/2 + .159)

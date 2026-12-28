@@ -1,0 +1,144 @@
+{
+  "label": "Graph",
+  "name": "QingyuShellLimestone",
+  "node_position": {
+    "x": 0,
+    "y": 0
+  },
+  "parameters": {},
+  "type": "graph",
+  "nodes": [
+    {
+      "name": "Silt",
+      "type": "perlin",
+      "node_position": {
+        "x": -640,
+        "y": -180
+      },
+      "parameters": {
+        "scale_x": 108,
+        "scale_y": 91,
+        "iterations": 4,
+        "persistence": 0.525
+      },
+      "seed_int": 9811
+    },
+    {
+      "name": "Bed",
+      "type": "perlin",
+      "node_position": {
+        "x": -640,
+        "y": 110
+      },
+      "parameters": {
+        "scale_x": 4,
+        "scale_y": 9,
+        "iterations": 5,
+        "persistence": 0.492
+      },
+      "seed_int": 638
+    },
+    {
+      "name": "Strata",
+      "type": "shader",
+      "parameters": {},
+      "node_position": {
+        "x": -284,
+        "y": -132
+      },
+      "seed_int": 0,
+      "shader_model": {
+        "name": "Shell limestone",
+        "shortdesc": "Honed limestone from the waterfront",
+        "longdesc": "Continuous sediment seams and fine elliptical shell pores on a 3.2 by 1.6 metre sample.",
+        "inputs": [
+          {
+            "name": "fine",
+            "label": "Grain",
+            "default": "0.5",
+            "type": "f"
+          },
+          {
+            "name": "vein",
+            "label": "Sediment",
+            "default": "0.5",
+            "type": "f"
+          }
+        ],
+        "parameters": [],
+        "global": "",
+        "instance": [
+          "float $(name)_limestone(vec2 p,float grain,float bed){",
+          "  vec2 angle=6.2831853*p;",
+          "  float bend=.44*sin(angle.x+.39*sin(angle.y*3.))+.15*sin(5.*angle.x)+1.76*(bed-.5);",
+          "  float seam=cos(6.*angle.y+bend);",
+          "  float strata=.77*cos(18.*angle.y+2.64*bend+.46*sin(angle.x*2.))+.23*sin(31.*angle.y+3.7*bed);",
+          "  float band=exp(-10.*(1.+seam))*(.7+1.3*(grain-.5));",
+          "  vec2 cells=p*vec2(164.,106.);",
+          "  vec2 tile=mod(floor(cells),vec2(164.,106.));",
+          "  vec3 seed=fract(tile.yxx*vec3(.1511,.2987,.3281));",
+          "  seed+=dot(seed,seed.zxy+23.81);",
+          "  vec3 rand=fract((seed.xxy+seed.zyz)*seed.yzx);",
+          "  vec2 local=fract(cells)-.32-.36*rand.xy;",
+          "  local.y+=.27*local.x*(rand.x-.5);",
+          "  local.y*=1.26+1.52*rand.y;",
+          "  float t=dot(local,local);",
+          "  float pore=exp(-t*38.)*smoothstep(.42,.9,rand.z);",
+          "  float fossil=(exp(-t*19.)-1.25*exp(-t*63.))*smoothstep(.87,.985,rand.y);",
+          "  return clamp(.519+.309*(bed-.5)+.243*(grain-.5)+.041*strata-.126*band-.274*pore+.217*fossil,.028,.98);",
+          "}"
+        ],
+        "code": "",
+        "outputs": [
+          {
+            "f": "$(name)_limestone($uv,$fine($uv),$vein($uv))",
+            "shortdesc": "Limestone",
+            "longdesc": "Mineral density and shell pores"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Material",
+      "type": "material",
+      "node_position": {
+        "x": 54,
+        "y": -210
+      },
+      "parameters": {
+        "albedo_color": {
+          "type": "Color",
+          "r": 1,
+          "g": 1,
+          "b": 1,
+          "a": 1
+        },
+        "size": 8,
+        "metallic": 0,
+        "roughness": 0.416,
+        "normal_scale": 1
+      },
+      "seed_int": 0
+    }
+  ],
+  "connections": [
+    {
+      "from": "Silt",
+      "from_port": 0,
+      "to": "Strata",
+      "to_port": 0
+    },
+    {
+      "from": "Bed",
+      "from_port": 0,
+      "to": "Strata",
+      "to_port": 1
+    },
+    {
+      "from": "Strata",
+      "from_port": 0,
+      "to": "Material",
+      "to_port": 0
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { limestoneTexture } from './facadeSurface.ts'
 import { nearestShop } from './shopWalls.ts'
 import { upholsteryTexture } from './houseSurface.ts'
 import { kilnTexture } from './kiln.ts'
@@ -70,6 +71,7 @@ export class Display {
     mapleSurface: uniform(mapleSurfaceTexture()),
     kilnSurface: uniform(kilnTexture()),
     loomSurface: uniform(upholsteryTexture()),
+    limestone: uniform(limestoneTexture()),
     coast: uniform(coastTexture()),
     traffic: uniform(vessels(0)),
     jets: uniform([new T.Vector4(), new T.Vector4()]),

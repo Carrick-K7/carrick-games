@@ -1,3 +1,8 @@
+import { sailHall } from './sailShell.ts'
+import { observatory, beacon, skyPot, skyWalk, lobby, crownDeck } from './skylineHardware.ts'
+import { fanGuard, plantRoom } from './towerDetails.ts'
+import { hotelFront, sillBox, returnRail } from './hotel.ts'
+import { elevation } from './facadeSurface.ts'
 import { districtModel } from './districtModels.ts'
 import { themes, isSite } from './quarters.ts'
 import { valleyName, inValley } from './valley.ts'
@@ -175,6 +180,7 @@ function low(k: Kit, l: Lot, r: R) {
   const label = pick([2, 3, 4, 5, 6, 7], r)
   if (l.kind === 'shop') roomFront(k, l, w, 2.59, shops[design(l)].color)
   else if (l.kind === 'clinic') roomFront(k, l, w, 2.59, 0x44897c)
+  else if(l.kind==='hotel')hotelFront(k,l,w,d,r)
   else storefront(k, w, d, red, label, r)
   if (l.kind === 'clinic') {
     k.box(-2.45, 1.43, d * 0.5 + 0.34, 1.31, 1.31, 0.141, 0x257674)
@@ -190,7 +196,7 @@ function low(k: Kit, l: Lot, r: R) {
   }
   const floors = Math.max(1, Math.round((h - 2.6) / 1.72)),
     fh = (h - 2.6) / floors
-  k.box(0, (h + 2.6) / 2, 0, w, h - 2.6, d, c, [2, 4, floors, l.seed])
+  k.box(0, (h + 2.6) / 2, 0, w, h - 2.6, d, c, [l.kind === 'hotel'?elevation.bedroom:2, 4, floors, l.seed])
   for (let i = 0; i < floors; i++) {
     const y = 2.63 + i * fh
     k.box(0, y, 0, w + 0.19, 0.123, d + 0.15, cream)
@@ -198,10 +204,14 @@ function low(k: Kit, l: Lot, r: R) {
       for (let s of [-1, 1]) {
         const x = s * w * 0.25
         k.box(x, y + 0.03, d * 0.5 + 0.24, w * 0.44, 0.14, 0.67, paper)
-        k.box(x, y + 0.36, d * 0.5 + 0.55, w * 0.44, 0.53, 0.1, l.kind === 'hotel' ? glass : 0x92b7b5)
-        k.box(x, y + 0.65, d * 0.5 + 0.55, w * 0.44, 0.08, 0.11, cream)
+        k.box(x, y + 0.36, d * 0.5 + 0.55, w * 0.44, 0.53, 0.1, l.kind === 'hotel' ? glass : 0x92b7b5, l.kind === 'hotel'?elevation.balustrade(w*.44,.53):0)
+        if(l.kind==='hotel')returnRail(k,x,y+.099,d*.5+.55,w*.44,1,.537)
+        else k.box(x, y + 0.65, d * 0.5 + 0.55, w * 0.44, 0.08, 0.11, cream)
         k.near = true
-        if (r() < 0.4) {
+        const plants=r()<.4
+        if(l.kind==='hotel'){
+          if(plants)sillBox(k,x+.37,y,d*.5+.55,i)
+        }else if (plants) {
           k.box(x + 0.37, y + 0.414, d * 0.5 + 0.569, 0.93, 0.217, 0.245, clay)
           k.box(x + 0.37, y + 0.563, d * 0.5 + 0.572, 1.017, 0.195, 0.242, 0x529158, 4)
           if (i % 2) k.box(x + 0.49, y + 0.692, d * 0.5 + 0.605, 0.442, 0.099, 0.134, 0xf29f85)
@@ -217,7 +227,17 @@ function low(k: Kit, l: Lot, r: R) {
     for (let s of [-1, 1]) k.box(s * w * 0.451, h * 0.51, 0, 0.27, h, d + 0.56, cream)
     k.box(0.03, h * 0.55, d * 0.5 + 0.17, 0.34, h * 0.88, 0.16, gold, 3)
   }
-  roof(k, 0, h, 0, w + 0.17, d + 0.21, r)
+  const rw=w+.17,rd=d+.21
+  roof(k,0,h,0,rw,rd,r)
+  if(l.kind==='hotel'){
+    const was=k.near
+    k.near=true
+    plantRoom(k,-.2*rw,h+.705,-.17*rd,.32*rw,.32*rd)
+    for(const z of [-.8,.24])fanGuard(k,.21*rw,h+.5475,z)
+    for(let i=-3;i<=3;i++)
+      k.add('chamfer',.579*i,h+.141,1.465,.56,.032,.541,0xc2b496,elevation.stone(.56,.032,.541))
+    k.near=was
+  }
   if (isCoffee(l)) {
     k.box(0, h + 0.97, 1.66, 4, 1.28, 0.28, red)
     sign(k, 0, h + 0.97, 1.82, 3.9, 1.2, red, 1)
@@ -225,7 +245,7 @@ function low(k: Kit, l: Lot, r: R) {
 }
 function spire(k: Kit, l: Lot, r: R) {
   base(k, 15)
-  k.add('round', 0, 2.03, 0, 13.8, 3.7, 12.8, glass, [1, 12, 2, 32])
+  k.add('round', 0, 2.03, 0, 13.8, 3.7, 12.8, glass, [elevation.flat, 12, 2, 32])
   k.add('round', 0, 3.82, 0, 14, 0.39, 13.3, cream)
   for (let s of [-1, 1])
     for (let j = -1; j <= 1; j++) {
@@ -239,7 +259,7 @@ function spire(k: Kit, l: Lot, r: R) {
       d = 9.81 - 1.19 * i,
       h = [12, 14, 12, 10, 6][i]
     const z = -0.36 * i
-    k.add('round', 0, b + h * 0.5, z, w, h, d, colors[i], [1, 11 - i, Math.round(h / 1.5), l.seed + i])
+    k.add('round', 0, b + h * 0.5, z, w, h, d, colors[i], [elevation.flat, 11 - i, Math.round(h / 1.5), l.seed + i])
     for (let s of [-1, 1]) {
       for (let a of [-1, 1]) {
         for (let j = 0; j < 3; j++) {
@@ -262,9 +282,12 @@ function spire(k: Kit, l: Lot, r: R) {
     }
     for (let j = 0; j < 2; j++)
       k.add('round', 0, b + h - j * 0.49, z, w + 0.29, 0.25, d + 0.29, j ? 0x79e8e5 : paper, j ? 16 : 0)
+    crownDeck(k,b+h,z,w,d)
     b += h
   }
-  k.add('round', 0, b + 1.3, -1.4, 3.78, 2.6, 3.73, 0x6b9bb3, [1, 5, 2, 6])
+  lobby(k,6.39)
+  beacon(k,b+2.6)
+  k.add('round', 0, b + 1.3, -1.4, 3.78, 2.6, 3.73, 0x6b9bb3, [elevation.flat, 5, 2, 6])
   k.cyl(0, 62, -1.4, 0.46, 5, iron)
   k.cyl(0, 65, -1.4, 0.19, 3, cream, 15)
   k.ball(0, 66.52, -1.4, 0.38, 0.39, 0.38, 0xff6334, 10)
@@ -273,21 +296,30 @@ function spire(k: Kit, l: Lot, r: R) {
 }
 function twin(k: Kit, r: R) {
   base(k, 18)
-  k.add('round', 0, 1.69, 0, 16, 3.21, 12, 0x528b9d, [1, 14, 2, 21])
+  lobby(k,6.004)
+  k.add('round', 0, 1.69, 0, 16, 3.21, 12, 0x528b9d, [elevation.flat, 14, 2, 21])
   for (let j of [-1, 1]) {
     const x = j * 4.72,
       h = 36 + j * 3
-    k.add('round', x, h * 0.5 + 1.71, 0, 6.14, h - 2, 9.4, 0x337683, [1, 7, Math.round(h / 1.6), j + 16])
+    k.add('round', x, h * 0.5 + 1.71, 0, 6.14, h - 2, 9.4, 0x337683, [elevation.flat, 7, Math.round(h / 1.6), j + 16])
     for (let y = 3.5; y < h; y += 3.19) k.add('round', x, y, 0, 6.34, 0.28, 9.59, cream)
     for (let a of [-1, 1]) k.box(x + j * 2.69, h * 0.5, a * 3.7, 0.85, h, 1.08, paper)
     k.add('round', x, h + 0.79, 0, 6.57, 0.39, 9.92, cream)
     k.add('round', x, h + 0.48, 0, 6.54, 0.22, 9.85, gold, 16)
-    for (let i = -1; i < 2; i++) tree(k, x, i * 2.8, 2.1, r, h + 1)
+    for (let i = -1; i < 2; i++) {
+      skyPot(k,x,h+.98,i*2.8)
+      tree(k, x, i * 2.8, 2.1, r, h + 1.27)
+    }
+    for(const side of [-1,1]){
+      k.box(x+side*3.087,h+1.241,0,.071,.518,9.12,0x62abae,elevation.balustrade(9.12,.518))
+      k.box(x+side*3.087,h+1.507,0,.084,.052,9.128,cream,elevation.steel)
+    }
   }
   for (let y of [16, 29]) {
-    k.add('round', 0, y, 0, 15.94, 2.14, 10.46, 0x30637a, [1, 17, 1, 65])
+    k.add('round', 0, y, 0, 15.94, 2.14, 10.46, 0x30637a, [elevation.flat, 17, 1, 65])
     for (let s of [-1, 1]) k.add('round', 0, y + s * 1.06, 0, 16.1, 0.32, 10.62, cream, 15)
-    for (let i = 0; i < 6; i++) shrub(k, 0, -3 + i * 1.22, 1.94, r, y + 1)
+    skyWalk(k,y)
+    for (let i = 0; i < 6; i++) shrub(k, 0, -3 + i * 1.22, 1.77, r, y + 1.408)
   }
   for (let s of [-1, 1]) for (let j = -2; j < 3; j++) tree(k, j * 3.56, 7.39 * s, 2.66 + r(), r)
 }
@@ -304,11 +336,8 @@ function needle(k: Kit, r: R) {
   k.cyl(0, 15, 0, 1.41, 30, 0xe14f37)
   for (let y = 4; y < 28; y += 2.76) k.cyl(0, y, 0, 1.62, 0.64, cream, 3)
   k.ball(0, 11, 0, 5, 4, 5, clay, 3)
-  k.ball(0, 28.8, 0, 8.41, 5.4, 8.41, 0xef634b)
-  k.add('disc', 0, 29.65, 0, 8.44, 1.78, 8.44, night, [1, 12, 1, 6])
-  for (let y of [28.84, 30.52]) k.cyl(0, y, 0, 8.7, 0.22, gold, 9)
+  observatory(k)
   k.cyl(0, 35, 0, 1.15, 10, cream)
-  k.ball(0, 37.41, 0, 3.66, 3, 3.66, clay, 3)
   for (let i = 0; i < 6; i++) k.cyl(0, 39 + i * 1.34, 0, 0.68 - 0.092 * i, 1.37, i % 2 ? clay : paper, 3)
   k.ball(0, 46.94, 0, 0.43, 0.39, 0.43, 0xff3f29, 10)
 }
@@ -327,18 +356,7 @@ function garden(k: Kit, r: R) {
 }
 function shell(k: Kit, r: R) {
   base(k, 17)
-  k.add('disc', 0, 1.08, 0, 15, 1.76, 12, 0x3a626d, [1, 14, 1, 3])
-  k.add('disc', 0, 2, 0, 15.4, 0.25, 12.52, cream)
-  for (let j = -2; j <= 2; j++) {
-    const a = j * 0.6,
-      h = 8.75 - Math.abs(j) * 1.32
-    let x = sin(a) * 4,
-      z = cos(a) * 3
-    k.add('orb', x * 0.87, h * 0.45 + 0.22, z * 0.76, 4.33, 3.8, h + 1.6, 0x34758a, [1, 7, 5, 12], a, -0.91)
-    k.add('cone', x * 0.91, h * 0.51 + 1.35, z * 0.8, 5.22, h + 1.31, 5.88, paper, 0, a, 0.48)
-    k.rod(x * 0.68, 2, z * 0.39, x * 1.35, h + 1.15, z * 1.41, 0.14, cream, 3)
-  }
-  for (let j = 0; j < 4; j++) k.box(0, 0.24 + j * 0.17, 7.06 - j * 0.33, 8 - j * 0.4, 0.29, 0.96, 0xf0e9d8)
+  sailHall(k)
   for (let s of [-1, 1])
     for (let j = 0; j < 3; j++) tree(k, s * (5.63 + j * 0.92), 6.95 - j * 1.45, 2.67, r, 0.19)
 }
@@ -421,7 +439,7 @@ export function building(k: Kit, l: Lot) {
       if (design(l) === 0) low(k, l, r)
       else {
         base(k, size(l))
-        storefront(k, 6.8, 5.87, design(l) === 2 ? 0xb85734 : 0x287d80, l.kind === 'hotel' ? 6 : 7, r)
+        hotelFront(k,l,6.8,5.87,r)
         residence(k, l, r)
       }
       break
