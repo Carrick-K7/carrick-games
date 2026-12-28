@@ -113,7 +113,7 @@ export async function inventory(){
  for(const file of readdirSync(new URL('./finish/',import.meta.url),{withFileTypes:true}))
   if(file.isFile()&&/^[a-z.-]+\.(mjs|ptex)$/.test(file.name))scripts.add('finish/'+file.name)
  for(const file of [...scripts].sort())inputs['tools/'+file]=digest(read('tools/'+file))
- for(const name of ['rigs','mounts','collection','skin','models','finish','blade-art','demolition-art','rocket-art'])inputs['dist/'+name+'.js']=digest(read('dist/'+name+'.js'))
+ for(const name of ['rigs','mounts','collection','skin','models','finish','blade-art','geo','demolition-art','rocket-art'])inputs['dist/'+name+'.js']=digest(read('dist/'+name+'.js'))
  return {schema:1,version:read('VERSION').toString().trim(),
   space:{up:'+Y',forward:'-Z',positionGrid:8192,aircraftScale:4},
   packs,models,inputs,textures:await textures()}

@@ -48,6 +48,21 @@ export function studyViews(){
 }
 
 
+// Match the palm-sized details and the full overlay in the two
+// directions of the installation animation, outside and under cover.
+export function hardwareViews(){
+ const shots=[]
+ for(const [zone,pose] of [['pier',[11,198,-7,180,-.08]],['hall',[9,-2,9,-17,-.1]]]){
+  const add=(action,t)=>shots.push({name:zone+'-'+action+'-'+t,gun:14,t,action,pose})
+  for(const t of [.108,.19,.245,.3,.403,.46,.574])add('throw',t)
+  for(const t of [0,.235,.516,.73,.889,.956,1])add('rocket',t)
+  for(const action of ['case','disarm']){
+   for(const t of [.054,.09,.128,.209,.374,.482,.627,.8,.856,.93])add(action,t)
+  }
+ }
+ return shots
+}
+
 // Reproduce the three styles without advancing a real career or changing
 // the trick clock. Include independent draw catches in both lighting zones.
 export function bladeViews(){
