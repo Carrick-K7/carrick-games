@@ -139,3 +139,25 @@ cmp "$OUT/loomSurface.png" src/loomSurface.png
 ~~~
 
 - [织纹还原](tests/loom.mjs)、[逐户装配](tests/furnishings.mjs)、[脚掌接触](tests/pawContact.mjs)与[落座检查](tests/homeMotion.mjs)加入单测。实机按 `house`、`supper`、`dogs`、`nursery` 复拍。用餐与沙发取自马雨桐真实入户后的连续过渡，宠物近景含按既有动作指定姿势的诊断帧。儿童家庭用示范城结识与跨季流程生成，机位在 2198 号。所有取景都在隔离测试档案内。
+
+## V4.7.0　海湾的九间小店
+
+- [店面](src/storefront.ts)按弧线放样带包边的遮阳篷。[商铺](src/market.ts)按铺型装配货架、柜台、灯、圆角桌椅和展示托盘，门外橱窗、室内和剖视复用同一个入口。[型面](src/marketGeometry.ts)用成对的近远模型保留轮廓，[商品表面](src/goodsSurface.ts)按 99 号材质的 23 个用途区分釉色、果皮、酥皮、花瓣、蛋卷、汤汁、唱片、纸张、桌面接触和篷布。两种着色器都在各自照明前处理底色和法线。
+- [烘焙与水果](src/bakery.ts)、[书页、花束和黑胶](src/wrappedGoods.ts)、[茶具和面碗](src/teaService.ts)、[蛋卷及冰淇淋](src/parlor.ts)均由项目原创曲面生成。卷筒与托板的接触圈分别对齐 82 和 23 段的实际孔壁。桌腿、靠垫、罐盖、壶把与安装件按各自支撑面定位。保留海风咖啡原有设备。
+- [托架母版](tools/cone_stand.py)使用 build123d 0.15。坐标从毫米制 X、Y、Z 换到 X、Z、−Y，原点为下表面中心。1440 × 36 × 480 mm，孔心间距 444 mm，孔半径 105 mm，孔口上下圆角 4 mm。紧固孔和沉孔半径分别为 14 和 22 mm。用空目录复建两个精度的网格，确认尺寸、封闭性和体积，再与拟交付的数据逐字节比对。Blender 5.2.1 LTS 回读 src 中实际发布的 JSON。
+
+~~~sh
+"$CAD_PYTHON" tools/cone_stand.py "$OUT"
+cmp "$OUT/coneStand.json" src/coneStand.json
+cmp "$OUT/coneStandFar.json" src/coneStandFar.json
+blender --background --factory-startup --python-exit-code 1 --python tools/material_stage.py -- --parts "$OUT/measured" coneStand coneStandFar
+~~~
+
+- [商铺装配检查](tests/market.mjs)复核孔壁、支撑、灯具、商品陈列和柜后净空。[距离切换](tests/overview.mjs)在门槛两侧小步移动，镜头缓存的安全距离由最近的切换面决定。实机用 market、windows、merchandise、goods 复拍九间店的桌面、货架、门口、剖视与微距。所有模型、纹理和装饰图案来自本项目，无在线素材和新增运行依赖。
+
+- [店面可见性](src/shopOpening.ts)按店面自身坐标、四个角点和相机近裁面判断。只在主视图看不到整个门面时隐藏被实墙遮住的室内商品。镜头可能越过墙面时保留绘制，多店共用一批物件时任一店可见便保留整批。倒影与阴影单独处理。
+- [浮雕贴图](src/materialImage.ts)优先使用浏览器图片缓存。同源网页请求超过 18 秒、解码出错或尺寸错误时，按 256 KiB 分段取回同一版本的图片。检查类型、区间、总长、实体标签及解码尺寸，单段连续 45 秒没有数据才中止，单文件版继续使用内嵌图。用下面的命令检查中断场景。每张图的首次请求返回空图，再截断一个续传段，最终逐张比较解码后的 RGBA 摘要。
+
+~~~sh
+node tests/artCapture.mjs "$BUILD" "$EMPTY" house 1920 --interrupted
+~~~

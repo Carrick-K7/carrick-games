@@ -9,8 +9,8 @@ import { lotAngle } from './curves.ts'
 // Walkable interiors are part of the street mesh. The doors and windows look out
 // on the same simulation as the rest of the city, including rain and traffic.
 import { design } from './designs.ts'
-import { shops } from './shops.ts'
-import { labels, Kit, cream, ink, iron, paper, glass, gold, sign } from './kit.ts'
+import { tradeCounter, tradeTable, pendant } from './market.ts'
+import { Kit, cream, ink, iron, paper, glass, gold, sign } from './kit.ts'
 import { pi, cos, sin, rand, type Point } from './math.ts'
 import { built, civic, type Lot } from './city.ts'
 const walnut = 0x965738,
@@ -95,7 +95,7 @@ function lamp(k: Kit, x: number, z: number, h: number) {
   k.cyl(x, h - 0.71, z, 0.352, 0.06, 0xffd180, [10, 1])
 }
 function desk(k: Kit, x: number, z: number, lib: boolean, style: number) {
-  if (!lib && style === 0) return cafeDesk(k, x, z)
+  if (!lib) return style ? tradeTable(k,x,z,style) : cafeDesk(k,x,z)
   k.box(x, 0.635, z, 1.21, 0.081, 0.622, maple)
   k.box(x, 0.562, z, 1.087, 0.079, 0.541, walnut)
   k.box(x, 0.422, z - 0.627, 0.49, 0.06, 0.465, jade)
@@ -104,23 +104,11 @@ function desk(k: Kit, x: number, z: number, lib: boolean, style: number) {
     k.box(x + j * 0.46, 0.376, z, 0.061, 0.381, 0.48, ink)
     k.box(x + j * 0.19, 0.3, z - 0.627, 0.043, 0.224, 0.41, walnut)
   }
-  if (style && style !== 3) display(k, x, 0.68, z, style)
-  else if (lib || style === 3) {
-    for (const side of [-1, 1]) {
-      k.add('b', x + side * 0.145, 0.702, z, 0.284, 0.053, 0.353, brick, 0, 0, 0, side * 0.12)
-      k.add('b', x + side * 0.14, 0.723, z, 0.277, 0.036, 0.34, paper, 0, 0, 0, side * 0.12)
-      for (let j = -2; j <= 2; j++)
-        k.add('b', x + side * 0.14, 0.744, z + 0.05 * j, 0.196, 0.003, 0.007, iron, 0, 0, 0, side * 0.12)
-    }
-  } else {
-    k.cyl(x - 0.18, 0.695, z, 0.34, 0.031, paper)
-    k.cyl(x - 0.18, 0.788, z, 0.196, 0.162, cream)
-    k.cyl(x - 0.18, 0.872, z, 0.162, 0.011, 0x5f301a)
-    k.add('ring', x - 0.278, 0.793, z, 0.124, 0.135, 0.72, cream)
-    k.ball(x - 0.179, 0.88, z, 0.082, 0.006, 0.041, cream)
-    k.cyl(x + 0.218, 0.695, z, 0.359, 0.025, cream)
+  for (const side of [-1, 1]) {
+    k.add('b', x + side * 0.145, 0.702, z, 0.284, 0.053, 0.353, brick, 0, 0, 0, side * 0.12)
+    k.add('b', x + side * 0.14, 0.723, z, 0.277, 0.036, 0.34, paper, 0, 0, 0, side * 0.12)
     for (let j = -2; j <= 2; j++)
-      k.ball(x + 0.218 + j * 0.043, 0.739, z + 0.016 * j * j, 0.089, 0.088, 0.172, j % 2 ? 0xd6893b : maple)
+      k.add('b', x + side * 0.14, 0.744, z + 0.05 * j, 0.196, 0.003, 0.007, iron, 0, 0, 0, side * 0.12)
   }
 }
 function books(k: Kit, x: number, z: number, w: number, h: number, seed: number) {
@@ -136,134 +124,6 @@ function books(k: Kit, x: number, z: number, w: number, h: number, seed: number)
     }
   }
 }
-function display(k: Kit, x: number, y: number, z: number, i: number, trayDepth = 0.415) {
-  if (i === 3) {
-    for (let j = 0; j < 4; j++)
-      k.box(x, y + 0.042 + j * 0.078, z, 0.5, 0.072, 0.33, [pine, brick, maple, cream][j])
-    return
-  }
-  k.box(x, y + 0.023, z, 0.81, 0.042, trayDepth, i === 7 ? ink : maple)
-  if (i === 2) {
-    k.cyl(x, y + 0.139, z, 0.235, 0.245, cream)
-    for (let j = 0; j < 7; j++) {
-      const X = x + 0.145 * cos(j * 2.4),
-        Z = z + 0.12 * sin(j * 2.4),
-        Y = y + 0.38 + j * 0.028
-      k.rod(x, y + 0.18, z, X, Y, Z, 0.018, 0x538342)
-      k.ball(X, Y, Z, 0.125, 0.14, 0.149, [0xf37f64, 0xffd171, 0xf9c4c5][j % 3])
-    }
-  } else if (i === 7) {
-    k.add('disc', x, y + 0.066, z, 0.39, 0.042, 0.39, 0x1d2634)
-    k.cyl(x, y + 0.094, z, 0.13, 0.024, 0xe39e61)
-    k.box(x + 0.3, y + 0.1, z, 0.026, 0.04, 0.3, iron)
-  } else if (i === 5 || i === 6) {
-    for (const s of [-1, 1]) {
-      k.cyl(x + s * 0.186, y + 0.143, z, i === 5 ? 0.332 : 0.186, 0.18, i === 5 ? cream : jade)
-      k.cyl(x + s * 0.186, y + 0.24, z, i === 5 ? 0.31 : 0.153, 0.01, i === 5 ? 0xe1af5b : 0x92a45e)
-    }
-    if (i === 5)
-      for (const j of [-1, 1])
-        k.rod(x - 0.16 + j * 0.032, y + 0.2, z, x - 0.3 + j * 0.04, y + 0.55, z, 0.016, walnut)
-    else k.ball(x, y + 0.2, z, 0.262, 0.3, 0.266, pine)
-  } else {
-    for (let a = -1; a <= 1; a++)
-      for (const s of [-1, 1])
-        k.ball(
-          x + a * 0.241,
-          y + 0.119,
-          z + s * 0.094,
-          0.214,
-          i === 1 ? 0.13 : 0.19,
-          0.166,
-          i === 1
-            ? a
-              ? 0xebaa54
-              : 0xb86938
-            : i === 4
-              ? [0xa8b441, 0xf79a25, 0xe95031][a + 1]
-              : [0xa1d1b1, 0xf9cfbf, cream][a + 1],
-        )
-  }
-}
-function counter(k: Kit, i: number, short = false) {
-  // Preserve the public edge. Leave room for a full stride and arm swing
-  // between the staff side and the shelves, including the turn at the till.
-  k.box(-0.916, 0.525, -0.79, 3.78, 0.682, 0.342, i ? shops[i].color : pine)
-  k.box(-0.916, 0.892, -0.79, 3.91, 0.09, 0.443, maple)
-  if (short) {
-    k.box(0, 0.39, -1.981, 5.73, 0.45, 0.341, walnut)
-    for (const s of [-1, 1]) {
-      for (let j = -2; j <= 2; j++) {
-        k.cyl(s * 1.85 + 0.202 * j, 0.696, -1.97, 0.153, 0.154, j % 2 ? cream : maple)
-        k.cyl(s * 1.85 + 0.202 * j, 0.786, -1.97, 0.162, 0.035, pine)
-      }
-    }
-    k.box(0.52, 1.081, -0.81, 0.418, 0.278, 0.095, ink)
-    k.box(0.52, 1.081, -0.869, 0.361, 0.222, 0.036, 0xa4cfca)
-    return
-  }
-  k.box(0, 1.45, -2.04, 5.86, 1.69, 0.079, walnut)
-  if (i) {
-    sign(k, 0, 1.81, -1.951, 1.88, 0.49, shops[i].color, labels.indexOf(shops[i].name))
-    for (const s of [-1, 1])
-      for (const h of [1.02, 1.68]) {
-        k.box(1.956 * s, h, -1.825, 1.781, 0.06, 0.406, maple)
-        if (i === 7) {
-          for (const j of [-1, 0, 1]) {
-            k.box(1.956 * s + j * 0.543, h + 0.31, -1.83, 0.51, 0.51, 0.08, [brick, pine, maple][j + 1])
-            k.add('disc', 1.956 * s + j * 0.543, h + 0.31, -1.775, 0.399, 0.03, 0.399, 0x202030, 0, 0, pi / 2)
-            k.add('c', 1.956 * s + j * 0.543, h + 0.31, -1.75, 0.122, 0.02, 0.122, cream, 0, 0, pi / 2)
-          }
-        } else if (i === 3) {
-          for (let j = -7; j <= 7; j++) {
-            const a = 0.34 + 0.092 * sin(j * 31)
-            k.box(
-              1.956 * s + 0.109 * j,
-              h + 0.03 + a * 0.5,
-              -1.825,
-              0.098,
-              a,
-              0.269,
-              [jade, brick, maple, cream][(j + 8) % 4],
-            )
-          }
-        } else display(k, 1.956 * s, h + 0.03, -1.812, i, 0.372)
-      }
-    for (const u of [-2.212, 0.365]) display(k, u, 0.94, -0.79, i)
-    return
-  }
-  sign(k, 0, 1.77, -1.957, 1.84, 0.46, pine, 23)
-  for (const j of [-1, 1]) {
-    k.box(1.967 * j, 1.382, -1.856, 1.53, 0.064, 0.29, maple)
-    k.box(1.967 * j, 1.836, -1.856, 1.53, 0.064, 0.29, maple)
-    for (let n = 0; n < 6; n++) {
-      k.cyl(1.967 * j - 0.59 + 0.234 * n, 1.52, -1.83, 0.162, 0.179, n % 2 ? cream : gold)
-      k.cyl(1.967 * j - 0.59 + 0.234 * n, 1.956, -1.83, 0.166, 0.18, n % 3 ? brick : cream)
-    }
-  }
-  k.add('round', -1.84, 1.116, -0.91, 0.872, 0.363, 0.405, iron)
-  k.box(-1.84, 1.226, -0.704, 0.788, 0.083, 0.064, ink)
-  k.box(-1.84, 1.08, -0.696, 0.772, 0.177, 0.046, 0x435765)
-  k.box(-1.84, 0.974, -0.633, 0.789, 0.042, 0.166, ink)
-  for (const i of [-1, 1]) {
-    const x = -1.84 + 0.176 * i
-    k.cyl(x, 1.157, -0.631, 0.105, 0.065, iron)
-    k.rod(x, 1.144, -0.61, x + 0.063, 1.144, -0.51, 0.031, ink)
-    k.cyl(x, 1.041, -0.623, 0.097, 0.083, cream)
-    k.ball(x, 1.227, -0.666, 0.034, 0.032, 0.02, i > 0 ? 0x68c0b1 : gold, 9)
-  }
-  k.box(0.731, 1.013, -0.911, 0.14, 0.17, 0.095, ink)
-  k.add('b', 0.731, 1.154, -0.931, 0.344, 0.21, 0.033, pine, 0, 0, -0.21)
-  for (const x of [0.638, 0.719, 0.8]) k.box(x, 1.145, -0.902, 0.044, 0.056, 0.012, cream)
-  for (let i = 0; i < 9; i++) k.box(-2.713 + i * 0.126, 0.527, -0.609, 0.057, 0.563, 0.025, jade)
-  for (let i = 0; i < 3; i++) k.cyl(-2.04 + 0.2 * i, 1.362, -0.91, 0.13, 0.132, cream)
-  for (let i = 0; i < 4; i++) {
-    k.box(-0.39 + i * 0.14, 0.529, -0.603, 0.065, 0.563, 0.045, 0x487f75)
-    k.cyl(-0.374 + i * 0.24, 0.964, -0.815, 0.209, 0.049, cream)
-    k.ball(-0.374 + i * 0.24, 1.03, -0.815, 0.18, 0.139, 0.179, i % 2 ? 0xfdb15d : brick)
-  }
-  plant(k, 2.44, -1.65)
-}
 export function roomFront(
   k: Kit,
   l: Lot,
@@ -275,17 +135,18 @@ export function roomFront(
   const lib = l.kind === 'library',
     d = depth(l),
     X = w / 2,
-    cafe = l.kind === 'shop' && !design(l)
+    retail = l.kind === 'shop',
+    cafe = retail && !design(l)
   if (!section) {
-    k.box(0, 0.195, 0, w, 0.047, d * 2, maple, cafe ? [cafeFinish.floor, 0, w, d * 2] : 0)
-    k.box(0, h, 0, w, 0.165, 2 * d, cream, cafe ? finish.plaster : 0)
+    k.box(0, 0.195, 0, w, 0.047, d * 2, maple, retail ? [cafeFinish.floor, 0, w, d * 2] : 0)
+    k.box(0, h, 0, w, 0.165, 2 * d, cream, retail ? finish.plaster : 0)
     k.box(0, h / 2, -d, w, h, 0.145, lib ? cream : pine)
     // A visitor carries an open umbrella to the right until crossing the
     // threshold. Clear the canopy as well as the narrower walking route.
     const jamb = l.kind === 'shop' ? 0.89 : 0.66
     for (const s of [-1, 1]) {
       const center = s * (X + jamb) * 0.5
-      k.box(s * (X - 0.068), h / 2, 0, 0.136, h, d * 2, cream, cafe ? finish.plaster : 0)
+      k.box(s * (X - 0.068), h / 2, 0, 0.136, h, d * 2, cream, retail ? finish.plaster : 0)
       k.box(center, 0.304, d, X - jamb, 0.26, 0.154, walnut)
       k.box(center, h - 0.27, d, X - jamb, 0.56, 0.13, col)
       for (const p of [jamb + 0.02, X * 0.615, X - 0.09]) k.box(s * p, h / 2, d, 0.089, h, 0.113, pine)
@@ -302,15 +163,20 @@ export function roomFront(
   }
   k.near = true
   if (cafe && !section) cafeWindows(k, X, d, h)
-  if (!section && !cafe) for (let t = -d + 0.34; t < d; t += 0.314) k.box(0, 0.219, t, w - 0.14, 0.004, 0.011, walnut)
+  if (!section && !retail) for (let t = -d + 0.34; t < d; t += 0.314) k.box(0, 0.219, t, w - 0.14, 0.004, 0.011, walnut)
   if (l.kind === 'clinic') {
     clinic(k, !!section && !section.rear)
     k.near = false
     return
   }
+  const enclosed=retail&&!cafe&&!section
+  if(enclosed)k.enterShop(w,d,h)
   for (const x of tables(lib)) {
     desk(k, x, d - 0.83, lib, lib ? 0 : design(l))
-    if (!section) lamp(k, x, d - 1.031, h)
+    if (!section) {
+      if (retail && !cafe) pendant(k, x, h, d - 1.031, design(l))
+      else lamp(k, x, d - 1.031, h)
+    }
   }
   if (lib) {
     k.add('disc', 0, 0.233, -1.76, 4.32, 0.023, 3.55, jade)
@@ -354,7 +220,8 @@ export function roomFront(
       return
     }
     k.base.elements[13] -= 0.107
-    counter(k, design(l), !!section && !section.rear)
+    tradeCounter(k, design(l), !!section && !section.rear)
+    if(enclosed)k.leaveShop()
     k.base.elements[13] += 0.107
   }
   k.near = false

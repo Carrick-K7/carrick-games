@@ -2,6 +2,7 @@ import * as T from 'three'
 import reduced from './shopBezelFar.json' with { type: 'json' }
 import bezel from './shopBezel.json' with { type: 'json' }
 import { type Kit, custom, cream, distantCanopies, forestGroups, labels, sign } from './kit.ts'
+import { goods } from './goodsSurface.ts'
 import { finish } from './finishes.ts'
 import { shops } from './shops.ts'
 import { pi } from './math.ts'
@@ -30,9 +31,9 @@ function canvas(divisions: number) {
   g.computeVertexNormals()
   return custom(g)
 }
-export const awning = canvas(8)
+export const awning = canvas(24)
 forestGroups.add(awning)
-distantCanopies.set(awning, canvas(2))
+distantCanopies.set(awning, canvas(6))
 
 // The same drilled brass frame carries nine different enamel inserts.
 // CAD is in tenths of a millimetre. The two holes face along the local X axis.
@@ -136,7 +137,7 @@ export function shopfront(k: Kit, style: number, w: number, d: number) {
     k.box(s * (edge + 0.91) / 2, 2.045, d + 0.089, edge - 0.91, 0.102, 0.14, bronze, finish.enamel)
     for (let j = 0; j < 5; j++) {
       const tint = j % 2 === 0 ? color : linen
-      k.add(awning, s * (0.91 + (j + 0.5) * panel), 0, d, panel, 1, 1, tint, 21)
+      k.add(awning, s * (0.91 + (j + 0.5) * panel), 0, d, panel, 1, 1, tint, style ? goods.canvas : 21)
     }
   }
 

@@ -2,14 +2,15 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { escutcheon } from '../src/doorLever.ts'
 import { hipTiles, eastTiles, westTiles } from '../src/roofTiles.ts'
-import { Kit, fineFoliage, shapes, closeCastings, tiledRoofs } from '../src/kit.ts'
+import { Kit, marketParts, fineFoliage, shapes, closeCastings, tiledRoofs } from '../src/kit.ts'
 import { landscape } from '../src/landscape.ts'
 import { sample } from '../src/city.ts'
 import { building } from '../src/architecture.ts'
 
-// Evaluate the four new mesh pairs by name, independently of the
+// Evaluate the four architectural pairs by name, independently of the
 // renderer registries. All pre-existing geometry keeps the old distance.
 const reach = new Map([[escutcheon,9],[hipTiles,25],[westTiles,25],[eastTiles,25]])
+for(const id of marketParts)reach.set(id,15)
 assert.deepEqual(closeCastings, new Set([escutcheon]))
 assert.deepEqual(tiledRoofs, new Set([hipTiles,eastTiles,westTiles]))
 const levels = new Map([...reach.keys()].map(id=>[id,new Set()]))
@@ -73,7 +74,7 @@ for(const [kind,distance] of reach){
   const b = [...k.buckets.values()].find(b=>b.kind===kind && b.mat.length)
   assert(b,kind)
   const {center,radius}=b.mesh.boundingSphere
-  for(const shift of [-1,1,-1]){
+  for(const shift of [-1,-.01,.01,-.01,1,-1]){
     verify(center.clone().add(new T.Vector3(0,0,radius+distance+shift)),150)
     assert.equal(b.mesh.geometry,shift<0?b.full:b.reduced,kind)
   }

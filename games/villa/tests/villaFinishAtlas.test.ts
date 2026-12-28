@@ -83,7 +83,7 @@ it('keeps quartered grain registered on floors, cabinets and battens and reserve
   const atlas = villaFinishAtlas(()=>{}), kit = roomFinishes(), root = new THREE.Scene();
   const mill = tagMillMaterial(new THREE.MeshStandardMaterial(), 'walnut');
   const geo = new THREE.BoxGeometry();
-  const mats = [kit.floor.plank,kit.floor.terrazzo,kit.ceiling,kit.wall,kit.board,mill];
+  const mats = [kit.floor.plank,kit.floor.terrazzo,kit.ceiling,kit.wall,kit.board,kit.rail,mill];
   for(const m of mats)root.add(new THREE.Mesh(geo,m));
   bindRoomSurfaces(root,atlas.maps,atlas.normalMaps);
   expect(kit.ceiling.map).toBeNull();
@@ -93,9 +93,9 @@ it('keeps quartered grain registered on floors, cabinets and battens and reserve
   for(const m of mats) {
     const shader = {...THREE.ShaderLib.standard, uniforms:{}} as Parameters<THREE.Material['onBeforeCompile']>[0];
     m.onBeforeCompile(shader,{} as THREE.WebGLRenderer);
-    const floor = m === kit.floor.plank || m === kit.floor.terrazzo;
-    expect(shader.vertexShader.includes('centroid out')).toBe(floor);
-    expect(shader.fragmentShader.includes('centroid in')).toBe(floor);
+    const narrowEdges = m === kit.floor.plank || m === kit.floor.terrazzo || m === kit.board || m === kit.rail;
+    expect(shader.vertexShader.includes('centroid out')).toBe(narrowEdges);
+    expect(shader.fragmentShader.includes('centroid in')).toBe(narrowEdges);
     expect(m.normalMap!.colorSpace).toBe(THREE.NoColorSpace);
     expect(m.normalMap!.anisotropy).toBe(16);
     if(m.map){

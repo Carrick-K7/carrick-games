@@ -1,3 +1,4 @@
+import { ShopOpening } from './shopOpening.ts'
 import { MapBatch } from './mapBatch.ts'
 import { boulder } from './outcrop.ts'
 import * as T from 'three'
@@ -104,6 +105,7 @@ export const closeCastings = new Set<string>()
 // Keep roof courses in local groups so a nearby villa cannot force a
 // full tile profile on an entire district in the other side of the view.
 export const tiledRoofs = new Set<string>()
+export const marketParts = new Set<string>()
 export const fineFoliage = new Set<string>()
 export const forestGroups = new Set<string>()
 type InstanceEffect = (parent: T.ShaderMaterial) => T.ShaderMaterial
@@ -121,6 +123,7 @@ export function land(pts: number[][]) {
   )
 }
 type Bucket = {
+  shops?: Set<ShopOpening> | null
   kind: string
   mat: number[]
   col: number[]
@@ -187,9 +190,19 @@ export class Kit {
   // Only occupied buildings need a mapping, never the moving actors.
   control?: (fx: number[], x: number, y: number) => number | undefined
   root = new T.Group()
+  private openings:ShopOpening[]=[]
+  private shop?:ShopOpening
+  enterShop(width:number,depth:number,height:number){
+    if(this.chunk && !this.dynamic){
+      this.shop=new ShopOpening(this.base,width/2,depth,height)
+      this.openings.push(this.shop)
+    }
+  }
+  leaveShop(){this.shop=undefined}
   private observer?: T.Vector3
   private lastEye = new T.Vector3(Infinity, Infinity, Infinity)
   private lastDetail = -1
+  private safeStep2 = 0
   private batch?: MapBatch
   private mapAltitude = Infinity
   private readonly views = new Map<number, T.Matrix4>()
@@ -215,8 +228,11 @@ export class Kit {
     this.batch?.dispose()
     this.batch = undefined
     this.observer = this.dynamic ? eye : undefined
+    this.openings.length=0
+    this.leaveShop()
     for (const b of this.buckets.values()) {
       b.controls = undefined
+      b.shops=undefined
       b.mat.length = b.col.length = b.fx.length = 0
     }
     this.at()
@@ -274,13 +290,17 @@ export class Kit {
       this.chunk &&
       (this.near || forestGroups.has(k) || ['b', 'leaf', 'c', 'tuft', 'boulder', 'round', 'orb', 'disc'].includes(k))
     ) {
-      const tile = closeCastings.has(k) ? 18 : tiledRoofs.has(k) ? 32 : fineFoliage.has(k) ? 44 : 96
+      const tile = closeCastings.has(k) ? 18 : marketParts.has(k) ? 24 : tiledRoofs.has(k) ? 32 : fineFoliage.has(k) ? 44 : 96
       key += ':' + Math.floor(m[12] / tile) + ',' + Math.floor(m[14] / tile)
     }
     let b = this.buckets.get(key)
     if (!b) {
       b = { kind: k, mat: [], col: [], fx: [], cap: 0, near: this.near }
       this.buckets.set(key, b)
+    }
+    if(marketParts.has(k) && b.shops!==null){
+      if(!this.shop)b.shops=null
+      else (b.shops??=new Set()).add(this.shop)
     }
     if (this.control && Array.isArray(f)) {
       const slot = this.control(f, x, y)
@@ -433,12 +453,19 @@ export class Kit {
     if (last) last.copy(pv)
     else this.views.set(layer, pv.clone())
     this.frustum.setFromProjectionMatrix(pv)
+    // The local and global shadow maps and the mirror use separate layers.
+    if(layer===1)for(const room of this.openings)room.visible=room.check(camera,this.frustum)
     for (const b of this.buckets.values()) {
       const mesh = b.mesh
       if (!mesh?.boundingSphere || !b.mat.length) continue
       mesh.frustumCulled = false
       mesh.layers.disable(0)
-      if (this.frustum.intersectsSphere(mesh.boundingSphere)) mesh.layers.enable(layer)
+      let seen=this.frustum.intersectsSphere(mesh.boundingSphere)
+      if(seen && layer===1 && b.shops){
+        seen=false
+        for(const shop of b.shops)if(shop.visible){seen=true;break}
+      }
+      if (seen) mesh.layers.enable(layer)
       else mesh.layers.disable(layer)
     }
   }
@@ -454,7 +481,12 @@ export class Kit {
     // same geometry and instance counts. Frustum clipping remains per pass.
     const overview = eye.y > this.mapAltitude && dist <= 150
     const key = overview ? -2 : dist
-    if (this.lastDetail === key && (overview || eye.distanceToSquared(this.lastEye) < .49)) return
+    // A small dolly can still cross a level on one of the densely spaced
+    // retail tiles. Cache only up to the nearest sphere boundary. Distance
+    // to a fixed sphere changes by at most the camera displacement.
+    if (this.lastDetail === key && (overview || eye.equals(this.lastEye) ||
+      eye.distanceToSquared(this.lastEye) < this.safeStep2)) return
+    let margin = .7
     this.batch?.show(false)
     this.lastDetail = key
     this.lastEye.copy(eye)
@@ -465,10 +497,12 @@ export class Kit {
       const d = Math.sqrt(eye.distanceToSquared(s.center)) - s.radius
       if (b.near) {
         const reach = fineFoliage.has(b.kind) ? 0.42 : 0.61
+        if (dist > 0) margin = Math.min(margin, Math.abs(d - dist * reach))
         m.visible = dist > 0 && d < dist * reach
         if (!m.visible) continue
       }
       if (b.levels) {
+        margin = Math.min(margin, Math.abs(d - mapDistance), Math.abs(d - 225), Math.abs(d - 109))
         m.count = b.levels[d > mapDistance ? 0 : d > 225 ? 1 : d > 109 ? 2 : 3]
         if (!m.count) {
           m.visible = false
@@ -476,11 +510,17 @@ export class Kit {
         }
         m.visible = true
       }
+      const boundary = closeCastings.has(b.kind) ? 9 : marketParts.has(b.kind) ? 15
+        : tiledRoofs.has(b.kind) ? 25 : Math.max(49, dist * .49)
+      if (b.overview) margin = Math.min(margin, Math.abs(d - mapDistance))
+      if (b.skyline && dist) margin = Math.min(margin, Math.abs(d - 178))
+      if (b.reduced) margin = Math.min(margin, Math.abs(d - boundary))
       if (b.overview && d > mapDistance) m.geometry = b.overview
       else if (b.skyline && (d > 178 || !dist)) m.geometry = b.skyline
-      else if (b.reduced && d > (closeCastings.has(b.kind) ? 9 : tiledRoofs.has(b.kind) ? 25 : Math.max(49, dist * 0.49))) m.geometry = b.reduced
+      else if (b.reduced && d > boundary) m.geometry = b.reduced
       else m.geometry = b.full!
     }
+    this.safeStep2 = margin * margin
   }
 }
 export const labels = [
