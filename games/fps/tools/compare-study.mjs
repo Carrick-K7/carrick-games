@@ -29,7 +29,7 @@ export function matchViews(a,b){
  return b.frames.map(y=>{
   const x=byName.get(y.name)
   assert(x&&framePattern.test(y.name),'Unexpected frame '+y.name)
-  for(const key of ['size','pose','settle','cook','action','t','gun','optic','fitting','socket','sample','camera','mask','level','hands'])
+  for(const key of ['size','pose','settle','cook','action','t','gun','optic','fitting','socket','sample','variant','camera','mask','level','hands'])
    assert.deepEqual(x[key],y[key],y.name+' '+key)
   return {name:y.name,same:x.sha256===y.sha256,drawDelta:y.draws-x.draws,triangleDelta:y.triangles-x.triangles}
  })

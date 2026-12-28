@@ -1,3 +1,4 @@
+import { skylineViews } from './skylineViews.mjs'
 // Usage (inside the repository browser lock):
 // node games/utopia/tests/artCapture.mjs <build directory or offline HTML> <new output> [suite] [width]
 // Never updates a reference in the repository. Camera parameters belong to the game.
@@ -17,6 +18,7 @@ const offline = !revision && (await stat(base)).isFile()
 const url = revision ? 'https://games.carrick7.com/utopia/' : offline ? pathToFileURL(base).href : 'https://localhost/utopia/'
 const lights = { morning: [572, 0], noon: [750, 0], dusk: [1066, 0], rain: [1215, 3] }
 const samples = suite === 'city' ? [...cityViews] : []
+if (['icons','vistas','building','compass'].includes(suite)) samples.push(...skylineViews(suite,lights))
 if (suite === 'frontage' || suite === 'entry') {
   const shots=[
     ['door',2057,[3.93,1.185,4.18],[2.668,1.179,2.44],39],
@@ -86,6 +88,65 @@ if(suite==='house' || suite==='fabrics' || suite==='dogs'){
       samples.push({id:moment+'-'+key,time,weather,lamp,lot,enter,eye,aim,fov,pet})
     if(suite==='house')for(const [lot,j,floor] of [[2057,1,0],[2057,1,1],[24,0,0],[35,0,0],[22,0,1]]){
       samples.push({id:[moment,'cut',lot,j,floor].join('-'),time,weather,lamp,lot,cut:[j,floor]})
+    }
+  }
+}
+if(['skyline','podiums','belvedere','workplaces','hospitality'].includes(suite)){
+  const towers=[[11,32],[8,37],[12,28],[15,22],[13,45],[9,26]]
+  const hotels=[[29,18],[10,16],[16,14]]
+  for(const moment of ['morning','rain']){
+    const [time,weather]=lights[moment]
+    if(suite==='hospitality'){
+      for(const [lot,title,floor,zone] of [
+        [11,'reception',0,[3.77,-.28,1.03,-2.588]],
+        [15,'lounge',0,[3.64,.086,.683,.21]],
+        [8,'studio',1,[3.75,2.14,.886,1.473]],
+        [12,'wheels',1,[3.8,-1.85,.6,1.911]],
+        [13,'meeting',2,[3.8,.33,.771,.16]],
+        [9,'present',2,[2.618,.341,1.313,-1.674]],
+        [10,'checkin',0,[3.33,0,1.39,-2.664]],
+        [16,'chair',1,[3.71,1.33,.733,1.943]],
+        [29,'beds',1,[3.78,-.182,1.083,-1.752]],
+        [10,'blue',1,[2.31,-.592,1.018,-1.184]],
+        [16,'brick',1,[3.66,.331,.982,-1.442]],
+      ])samples.push({lot,time,weather,id:moment+'-'+title,cut:[0,floor],zone})
+      continue
+    }
+    if(suite==='belvedere'){
+      for(const [lot,title,eye,aim,fov] of [
+        [11,'arc',[3.674,10.145,4.839],[1.208,9.342,2.743],46],
+        [8,'step',[4.991,24.459,4.969],[1.974,21.844,1.184],48],
+        [12,'span',[.981,13.437,6.648],[.173,11.474,.269],46],
+        [15,'roll',[5.717,11.316,3.009],[1.643,9.455,.391],44],
+        [13,'bearing',[3.679,10.243,4.269],[3.181,9.912,3.242],38],
+        [13,'lamp',[.861,40.946,5.037],[-.174,39.091,2.685],41],
+        [10,'coping',[2.636,17.362,2.486],[1.612,16.339,.947],43],
+        [16,'vent',[1.641,14.534,4.861],[1.656,13.167,3.182],46],
+        [12,'clamps',[.815,12.68,3.238],[.488,12.331,2.034],44],
+        [13,'joint',[4.803,8.672,4.934],[2.211,8.829,3.119],40],
+        [9,'terrace',[4.328,14.931,6.824],[1.954,12.77,1.872],46],
+        [12,'lobby',[.851,1.353,4.679],[.17,1.19,2.616],42],
+        [11,'pilaster',[4.206,1.79,5.347],[2.99,1.037,3.377],50],
+        [8,'canopy',[.26,.83,4.624],[.498,1.918,2.746],56],
+        [10,'pool',[3.65,18.945,4.659],[.244,16.323,.539],48],
+        [16,'clay',[3.162,15.885,4.425],[.549,13.885,.103],49],
+        [29,'sea',[2.901,11.727,6.661],[1.453,10.079,2.615],50],
+      ])samples.push({id:moment+'-'+title,lot,time,weather,eye,aim,fov})
+      continue
+    }
+    for(const [lot,h] of [...towers,...hotels]){
+      const base={lot,time,weather}, id=moment+'-'+lot+'-'
+      const guest=hotels.some(t=>t[0]===lot)
+      if(suite==='podiums'){
+        samples.push({...base,id:id+'entry',eye:[.851,1.457,8.561],aim:[.137,1.772,2.56],fov:49})
+        samples.push({...base,id:id+'face',eye:[3.811,3.513,7.269],aim:[1.106,1.675,2.135],fov:49})
+      }else if(suite==='skyline'){
+        samples.push({...base,id:id+'sum',eye:[h*.474+7,h*1.02,h*.493+9],aim:[0,h*.596,0],fov:57})
+        samples.push({...base,id:id+'top',eye:[5.96,h+5.91,7.456],aim:[0,h+.435,.202],fov:52})
+        samples.push({...base,id:id+'bay',eye:[4.658,h*.52+1.653,6.998],aim:[.463,h*.52,1.66],fov:46})
+      }else{
+        for(let f=0;f<(guest?2:3);f++)samples.push({...base,id:id+'floor'+f,cut:[0,f]})
+      }
     }
   }
 }
@@ -334,6 +395,8 @@ try {
     })
     assert.equal(home,2198)
   }
+  const stone = await page.evaluate(() => !!game.display.u.limestone)
+  if (stone) await page.waitForFunction(() => game.display.u.limestone.value.image?.naturalWidth === 2048)
   const cloth = await page.evaluate(() => !!game.display.u.loomSurface)
   if (cloth) await page.waitForFunction(() => game.display.u.loomSurface.value.image?.naturalWidth === 2048)
   const clay = await page.evaluate(() => !!game.display.u.kilnSurface)
@@ -410,6 +473,7 @@ try {
   }
   if (revision) {
     assert([...production].some(path => path.endsWith('.js')), 'No immutable game script')
+    if (stone) assert([...production].some(path => path.includes('limestone-')), 'Missing architectural stone')
     if (cloth) assert([...production].some(path => path.includes('loomSurface-')), 'Missing upholstery')
     if (clay) assert([...production].some(path => path.includes('kilnSurface-')), 'Missing kiln map')
     if (layer) assert([...production].some(path => path.includes('mapleSurface-')), 'Missing maple map')

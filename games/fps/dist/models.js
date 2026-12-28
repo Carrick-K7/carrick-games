@@ -1,12 +1,12 @@
-import {rigs} from './rigs.js?v=2.22.21'
-import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.22.21'
-import {fitModel,setLegs} from './mounts.js?v=2.22.21'
-import {support} from './attachments.js?v=2.22.21'
-import {inspectDuration} from './inspection.js?v=2.22.21'
-import {skin,poseSkin} from './blade-art.js?v=2.22.21'
-import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.22.21'
+import {rigs} from './rigs.js?v=2.22.22'
+import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.22.22'
+import {fitModel,setLegs} from './mounts.js?v=2.22.22'
+import {support} from './attachments.js?v=2.22.22'
+import {inspectDuration} from './inspection.js?v=2.22.22'
+import {skin,poseSkin} from './blade-art.js?v=2.22.22'
+import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.22.22'
 import * as T from './vendor/three.core.js';
-import {collect} from './collection.js?v=2.22.21';
+import {collect} from './collection.js?v=2.22.22';
 // Material Maker, packed by tools/finish/bake.mjs. A 32×32 roughness
 // channel lives beside this code so a cold load needs no extra requests.
 const oxideTile='ETJEZVZml7ureGZFM0REEjMzQ0RUVXWIiHdmVUVlVkRFVYaIiHiHd3eYiFdVVVVVeEVEVXaYuqqamXlWdYiZmXdmZVZ2mKqaqruaiJiZiHiJd1ZEVIeYmamqmpmpqqqqq3g2MkN1mJmZqaqqqruqyplnRkNUdoh4d3d3d4eId5eqilc0M1R3iKmqmniHiIipmJmJZ1VEVVV1mJqJiHh2iImIZ2ZWRFRVdpi6q7q7q5qIiIiZeDUyNENlh4iIiIiIeFZld2dFZIeIiKm7u8yribuaeGdGEzJkZneIiIiZmamZiWdmVjQyQ0Rld5iqqpqZiJmId2c1Q2V2mMrdzKuaiHeIiIiYaHaHiImZqpqZmXhmh5i6qpmZiZiZmaqrqnlmM1Rmh4mIiGd2Z3eHeHdXNEVldpeJiJmJmHh3d3d3d1Y0U3apqqqqmpmJiIiommhFiXd3d3eHmaqqmnhnh5iamIlnZnd3h5iaqYlnRVWXmpmaeGdVdajL3e68eUZUh6mqd3dmVnWoqru7mnhWZYeIeHZWRUREhqm6qolXRFRmdmZ3VkU0M2SYqqqJZ0VUZnZ3eHeHeHeXqru7mnhWVWaGiJipmolndoiZmXhWVERUdYhEZWZ2Z2aHmIlnRUM0M1RFVXaIqZp4h5iJd0ZDVGV2V0N1d5iJZ5a7q4lnRTNUVTQ='
@@ -119,7 +119,7 @@ function finished(source,role){
  mat.userData.polish=role==='oxide'?.35:source.roughness
  // The calibration anchors to the unmagnified 32-pixel profile. A
  // resampled profile has narrower tails and would exaggerate highlights.
- if(['oxide','blue','grain','mould'].includes(role)||role==='satin'&&source.name==='blued')useFinishBand(mat,base)
+ if(['oxide','blue','grain','mould','bevel'].includes(role)||role==='satin'&&source.name==='blued')useFinishBand(mat,base)
  if(role==='oxide')mat.userData.satin=true
  return set[role]=mat
 }
@@ -155,6 +155,12 @@ export function viewmodel(id,m,showcase=false,level=2,mask=0){
   const finish=finished(edge?m.edge:m.blued,role)
   mat.userData.surface=role;mat.userData.polish=edge?.22:.36
   mat.roughnessMap=finish.roughnessMap;mat.roughness=finish.roughness
+  if(edge&&o.geometry.hasAttribute('finishBand')){
+   mat.userData.phase=finish.userData.phase
+   mat.defaultAttributeValues=finish.defaultAttributeValues
+   mat.customProgramCacheKey=finish.customProgramCacheKey
+   mat.onBeforeCompile=finish.onBeforeCompile
+  }
  })
  const d=gun.userData;
  d.id=id;d.small=melee||id===3||id===9

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.22.21'
-import {roofs} from '../dist/roofs.js?v=2.22.21'
-import {free} from '../dist/world.js?v=2.22.21'
-import {Tape} from '../dist/tape.js?v=2.22.21'
+import {Round} from '../dist/sim.js?v=2.22.22'
+import {roofs} from '../dist/roofs.js?v=2.22.22'
+import {free} from '../dist/world.js?v=2.22.22'
+import {Tape} from '../dist/tape.js?v=2.22.22'
 const dt=1/60
 for(const [i,{ladder:l}] of roofs.entries()){
  const {x,z,s,h}=l,events=[]

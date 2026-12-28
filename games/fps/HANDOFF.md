@@ -2,6 +2,8 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+- 2.22.22 [翻转中的金属与握柄](MODELING.md#22222翻转中的金属与握柄)用 `node tests/blade-surface.test.mjs` 核对刀具，`surface-study.mjs` 采集名后附加 `--blades --lens`。重点看 `spin-10-1-0.588`、`spin-11-0-0.335` 和 `shade-11-0.765`。复查时同步核对两张 `preview`。
+
 - 2.22.21 [配件与软件缩放](MODELING.md#22221随枪配件和换弹近景)用 `sh tools/rebuild.sh addons` 和[首包制作说明](README.md#22221重建首局模型)重建。运行 `node tests/shell-trim.test.mjs` 和 `node tests/raster-scale.test.mjs`。在 `surface-study.mjs` 的采集名后加 `--trim --lens`。用 `--cpu` 复查 `piece-vertical`、`piece-curve`、`mounted-loops`，再查高清、冷启动和低画质的换弹动作。
 
 - 2.22.20 [瞄具护圈与镀膜](MODELING.md#22220八款镜体镜片和遮光)重建用 `sh tools/rebuild.sh addons`，再运行 `node tools/compact.mjs --models` 与 `node tools/resources.mjs`。`node tests/optic-glass.test.mjs` 验证窗口。`surface-study.mjs` 使用 `--optics --lens`，分别附加 `--field`、`--quality=0` 或 `--cpu`。检查 `centre-holo` 和 `carry-compact`，对照 VMX。

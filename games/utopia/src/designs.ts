@@ -1,4 +1,4 @@
-import { shops, shopStyle, towerNames } from './shops.ts'
+import { shops, shopStyle, hotelNames, towerNames } from './shops.ts'
 import { built, plans, type Kind, type Lot } from './city.ts'
 
 // The style follows the property ID rather than its coordinates. Moving an office or
@@ -7,7 +7,7 @@ export const styles: Partial<Record<Kind, readonly string[]>> = {
   shop: shops.map((s) => s.name),
   tower: towerNames,
   flats: ['晴海联排', '青藤联排', '赤陶联排', '月湾联排'],
-  hotel: ['湾景酒店', '白鹭度假酒店', '珊瑚湾旅馆'],
+  hotel: hotelNames,
 }
 const curated: Record<number, number> = {
   8: 1,

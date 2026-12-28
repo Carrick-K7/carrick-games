@@ -1,10 +1,11 @@
 import type { ShopWalls } from './shopWalls.ts'
 import { rigidBounds } from './tileBounds.ts'
 import { ShopOpening } from './shopOpening.ts'
+import { atlas } from './signAtlas.ts'
 import { MapBatch } from './mapBatch.ts'
 import { boulder } from './outcrop.ts'
 import * as T from 'three'
-import { shops, towerNames } from './shops.ts'
+import { shops, hotelNames, towerNames } from './shops.ts'
 import { pi } from './math.ts'
 // One unit is approximately two metres. All solid parts share one material.
 export type FX = number | number[]
@@ -644,23 +645,10 @@ export const labels = [
   '北郊快线',
   '港湾观光线',
   ...towerNames,
+  ...hotelNames,
 ]
 export function signs() {
-  const c = document.createElement('canvas')
-  c.width = 512
-  c.height = 96 * labels.length
-  const g = c.getContext('2d')!
-  g.scale(1, 0.75)
-  g.fillStyle = '#fff'
-  g.textAlign = 'center'
-  g.textBaseline = 'middle'
-  labels.forEach((t, i) => {
-    g.font = 'bold 78px "Microsoft YaHei","Noto Sans CJK SC",sans-serif'
-    g.fillText(t, 256, 128 * i + 61, 464)
-  })
-  const tex = new T.CanvasTexture(c)
-  tex.anisotropy = 4
-  return tex
+  return atlas(labels)
 }
 export function sign(
   k: Kit,
