@@ -160,6 +160,7 @@ export class Sculpt{
    }
   }
   if(polish)this.shell(pp,n,nn,light)
+  else if(this.flatEnds)this.shell(pp,n,nn)
   else this.poly(pp,faces(n,points.length,true),nn)
  }
  pin(a,b,r,n=10){this.tube([a,b],r,n)}

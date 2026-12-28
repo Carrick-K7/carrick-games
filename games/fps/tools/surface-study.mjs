@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url'
 import {join,extname} from 'node:path'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
-import {castViews,separationViews,contactViews,groundViews,fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
+import {opticViews,castViews,separationViews,contactViews,groundViews,fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
 
 const [label,...args]=process.argv.slice(2)
 assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]+$/.test(label||''),'Specify a new name for this capture')
@@ -25,7 +25,7 @@ const version=(await readFile(new URL('../VERSION',import.meta.url),'utf8')).tri
 const directory=fileURLToPath(new URL('../../../.ci/fps-study/',import.meta.url))
 const out=join(directory,label)
 const subset=new RegExp(option('views','.*')),keep=new RegExp(option('keep','.*'))
-const views=(args.includes('--cast')?castViews():args.includes('--separation')?separationViews():args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
+const views=(args.includes('--optics')?opticViews():args.includes('--cast')?castViews():args.includes('--separation')?separationViews():args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
 assert(views.length&&new Set(views.map(v=>v.name)).size===views.length)
 await mkdir(directory,{recursive:true})
 await mkdir(out)
@@ -66,7 +66,7 @@ try{
   view.saveData=true
   // r180 clears renderer.info between shadow and colour rendering.
   // Count near depth submission independently, only in this capture tool.
-  let depthCalls=0,depthFaces=0,near=0,port=0,finish=0,wear=0
+  let depthCalls=0,depthFaces=0,near=0,port=0,finish=0,wear=0,curved=0
   const missing=new Set()
   if(gl){
    const submit=view.gl.renderBufferDirect
@@ -82,6 +82,11 @@ try{
      if(args[1]===view.vm)near++
      else port++
      if(uniforms?.finishPhase)finish++
+     if(args[4].userData.curvedLens){
+      if(!currentProgram?.cacheKey.includes('port-lens-film-2')||
+         !currentProgram.getUniforms().map.envMap)missing.add('optical reflection')
+      curved++
+     }
      if(args[2].attributes.wear){
       if(!(currentProgram?.getAttributes().wear?.location>=0))missing.add('wear on '+mat.name)
       wear++
@@ -127,7 +132,7 @@ try{
    }
    if(action==='turn'){r.inspect();r.inspection.time=r.inspection.duration*t}
    if(action==='load'){r.supply[r.slot]=0;r.refill();r.reload*=1-t}
-   if(action==='aim')r.ads=t
+   if(action==='aim'||action==='raising')r.ads=t
    if(action==='throw')r.throwTime=cast.duration-t
    if(tube)Object.assign(r,{rounds:1,rpgReady:0,ads:t})
    if(station){
@@ -142,7 +147,7 @@ try{
     Object.assign(p,{x:ladder.x,z:ladder.z+ladder.s*.84,y:t,yaw:ladder.s>0?0:Math.PI,pitch:.16,climb:{ladder,blend:1}})
    }
    for(let i=0;i<settle;i++){
-    near=port=finish=wear=depthCalls=depthFaces=0
+    near=port=finish=wear=curved=depthCalls=depthFaces=0
     view.draw(r,1/60)
    }
    if(gl?.isContextLost())throw Error('Context loss '+name)
@@ -166,6 +171,8 @@ try{
      if(red<green+30||red<blue+55)throw Error('Unlit VMX centre '+name)
     }
    }
+   if(gl&&action!=='aim'&&['compact','prism','precision','variable'].includes(optic)&&!curved)
+    throw Error('Missing optic in '+name)
    if(missing.size)throw Error('Missing shader input in '+name+' on '+[...missing])
    // Project fixed head-to-boot windows in the actual camera, including
    // views facing back along +Z where the two sides trade places.
@@ -185,7 +192,7 @@ try{
      ]
     })
    }
-   return {windows,exposure:gl?{near,port,finish,wear}:null,image:(composite||canvas).toDataURL('image/png').split(',')[1],size:[canvas.width,canvas.height],level,
+   return {windows,exposure:gl?{near,port,finish,wear,curved}:null,image:(composite||canvas).toDataURL('image/png').split(',')[1],size:[canvas.width,canvas.height],level,
     hands:art.meshes.hands0_2===art.meshes.hands0_1?1:2,mask,camera:view.cam.position.toArray(),
     triangles:view.triangles,draws:view.drawCount,depthCalls,depthFaces,
     roofAmount:view.roof,sunBlock:view.sunBlock,lightPosition:view.viewKey.position.toArray(),

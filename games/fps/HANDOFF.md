@@ -2,6 +2,8 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+- 2.22.20 [瞄具护圈与镀膜](MODELING.md#22220八款镜体镜片和遮光)重建用 `sh tools/rebuild.sh addons`，再运行 `node tools/compact.mjs --models` 与 `node tools/resources.mjs`。`node tests/optic-glass.test.mjs` 验证窗口。`surface-study.mjs` 使用 `--optics --lens`，分别附加 `--field`、`--quality=0` 或 `--cpu`。检查 `centre-holo` 和 `carry-compact`，对照 VMX。
+
 - 2.22.19 的[原稿底色](MODELING.md#22219从原稿提取局部底色)与粗糙度由同一次 Blender 采样生成。按[制作说明](tools/props/README.md)导出后用 `sh tools/rebuild.sh kit` 重建。摘要不符时先核对原稿与网格配对。样本属于本地制作输入，发布包只带打包后的顶点色。
 
 - 2.22.18 的[外露棱边](MODELING.md#22218外露棱边与局部磨亮)随 `sh tools/rebuild.sh kit` 烘焙，按[原稿说明](tools/props/README.md)先准备已核准的本地输入。用 `node tests/edge-finish.test.mjs` 检查通道与材质。`surface-study.mjs` 的实机 `exposure.wear` 统计实际使用该属性的绘制。机位以 `turn-8`、`turn-20`、`rest-7` 为重点。
