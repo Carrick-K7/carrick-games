@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createIndoorContacts, createNeutralIndoorContacts, VILLA_RUG_CONTACT_GLSL, VILLA_FLOOR_CONTACT_GLSL } from './villaInteriorContacts.js';
+import { VILLA_FINE_BYTES_LENGTH, VILLA_FINE_PATH } from './villaFineContactData.js';
 import { VILLA_CONTACT_BYTES_LENGTH, VILLA_CONTACT_PATH } from './villaInteriorContactData.js';
 import { createVillaInteriorDaylight, VILLA_INTERIOR_DAYLIGHT_GLSL, VILLA_INTERIOR_DAYLIGHT_VERTEX_GLSL } from './villaInteriorDaylight.js';
 import { VILLA_SUN_BYTES_LENGTH, VILLA_SUN_PATH } from './villaSunSurveyData.js';
@@ -60,6 +61,7 @@ export function addSurveyedSun(
   softwareSurvey = false,
   pathLampLevel?: THREE.IUniform<number>,
   houseBounce?: VillaHouseBounce,
+  fineContacts = false,
 ) {
   const f = VILLA_SUN_FIELD;
   let sunMap = createNeutralSunMap();
@@ -89,7 +91,13 @@ export function addSurveyedSun(
   const stockShadow = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;';
   const liveExpr = stockShadow.slice('directLight.color *= '.length, -1);
   const cove = houseBounce ? 'vec3 houseReturn = villaHouseBounce(vEstateSun, roomLight);\n' : '';
-  const lights = 'vec3 roomLight = villaRoomLight(vEstateSun);vec2 floorLight=villaFixedFloor(vEstateSun,roomLight.b);roomLight.r=min(roomLight.r,mix(1.,floorLight.g,villaRoomClimate.x));\n' + cove + villaLocalLampLoop(THREE.ShaderChunk.lights_fragment_begin, softwareSurvey).replace(stockShadow, `{
+  // A ceiling lamp cannot see through a couch or the plinth of a cabinet.
+  // Restrict the contact term to the local points. Sun already has the
+  // measured green channel, and glowing fittings must retain their emission.
+  const loop = villaLocalLampLoop(THREE.ShaderChunk.lights_fragment_begin, softwareSurvey);
+  const local = fineContacts ? loop.split('getPointLightInfo( pointLight, geometryPosition, directLight );').join(
+    'getPointLightInfo( pointLight, geometryPosition, directLight ); directLight.color *= .19 + .81 * floorLight.r;') : loop;
+  const lights = 'vec3 roomLight = villaRoomLight(vEstateSun);vec2 floorLight=villaFixedFloor(vEstateSun,roomLight.b);roomLight.r=min(roomLight.r,mix(1.,floorLight.g,villaRoomClimate.x));\n' + cove + local.replace(stockShadow, `{
     vec3 win=vDirectionalShadowCoord[ i ].xyz/vDirectionalShadowCoord[ i ].w;
     vec3 edge=min(win,vec3(1.)-win);
     float liveBlend=smoothstep(0.0,0.05,min(edge.x,edge.y))*step(0.0,edge.z);
@@ -150,7 +158,7 @@ export function addSurveyedSun(
       #include <lights_fragment_end>`);
     };
     allowVillaWallLighting(mat, original);
-    mat.customProgramCacheKey = () => key + '|estate-sun-and-room-field-v4|local-lamp-loop-v1' + (softwareSurvey?'|unshadowed-visible-v1':'') + (pathReceiver?'|path-irradiance-v1':'') + (houseBounce?'|house-bounce-v1':'') + (rugs?'|wool-contact-v1':'') + (chalk?'|chalk-v1':'');
+    mat.customProgramCacheKey = () => key + '|estate-sun-and-room-field-v4|local-lamp-loop-v1' + (softwareSurvey?'|unshadowed-visible-v1':'') + (pathReceiver?'|path-irradiance-v1':'') + (houseBounce?'|house-bounce-v1':'') + (fineContacts?'|fine-contact-v1':'') + (rugs?'|wool-contact-v1':'') + (chalk?'|chalk-v1':'');
     mat.needsUpdate = true;
   };
   root.traverse(object => {
@@ -176,7 +184,7 @@ export function addSurveyedSun(
     if (!resolveAsset || typeof fetch !== 'function') return { sun: 'failed', contact: 'failed' };
     const [sunBytes, contactBytes] = await Promise.all([
       fetchBinary(VILLA_SUN_PATH, VILLA_SUN_BYTES_LENGTH),
-      fetchBinary(VILLA_CONTACT_PATH, VILLA_CONTACT_BYTES_LENGTH),
+      fineContacts ? fetchBinary(VILLA_FINE_PATH, VILLA_FINE_BYTES_LENGTH) : fetchBinary(VILLA_CONTACT_PATH, VILLA_CONTACT_BYTES_LENGTH),
     ]);
     if (disposed || abort.signal.aborted) return { sun: 'cancelled', contact: 'cancelled' };
     let sunOutcome: SurveyOutcome = 'failed', contactOutcome: SurveyOutcome = 'failed';
@@ -189,7 +197,7 @@ export function addSurveyedSun(
     }
     if (contactBytes) {
       try {
-        const decoded = createIndoorContacts(unpackSurvey, contactBytes);
+        const decoded = createIndoorContacts(unpackSurvey, contactBytes, fineContacts);
         const previous = contactMap; contactMap = decoded; contactUniform.value = decoded; previous.dispose();
         contactOutcome = 'decoded';
       } catch { contactOutcome = 'failed'; }

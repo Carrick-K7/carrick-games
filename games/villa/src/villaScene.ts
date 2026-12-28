@@ -4,6 +4,7 @@ import { createSport } from './villaSportsModel.js';
 import { woodlandMaterial } from './villaWoodlandAtlas.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { alignVillaSunGrid, supportsVillaContactLight, VillaContactLight } from './villaContactLight.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { furnishVilla, type VillaFurnishingState } from './villaFurnishings.js';
 import { createVillaVehicle } from './villaVehicle.js';
@@ -280,6 +281,7 @@ export class VillaScene {
   private readonly outdoorModel: ReturnType<typeof createVillaOutdoorModel>;
   private readonly stream: ReturnType<typeof createVillaStreamModel>;
   private readonly staticView: VillaStaticView;
+  private contactLight: VillaContactLight | null = null;
   private readonly fallbackHome = createVillaHome();
   private readonly fallbackOutdoor = createVillaOutdoor();
   private primaryView: VillaView = { ...VILLA_SPAWN, yaw: 0, pitch: 0, eyeHeight: EYE_HEIGHT };
@@ -370,6 +372,7 @@ export class VillaScene {
   }
   private readonly onContextLost = (event: Event) => {
     event.preventDefault(); this.contextLost = true; this.securityKey = '';
+    this.contactLight?.dispose(); this.contactLight = null;
     this.readback?.dispose(); this.readback = null;
     this.invalidateCameraFrame();
     this.contextChanged?.();
@@ -377,6 +380,7 @@ export class VillaScene {
   private readonly onContextRestored = () => {
     this.contextLost = false; this.renderer.shadowMap.needsUpdate = true;
     const gl = this.renderer.getContext();
+    this.contactLight = !this.lowSpec && 'fenceSync' in gl && supportsVillaContactLight(gl) ? new VillaContactLight() : null;
     this.readback = 'fenceSync' in gl ? new VillaFrameReadback(gl) : null;
     this.queuedTime = this.lastInputTime = -1;
     this.securityTarget?.dispose(); this.securityTarget = null;
@@ -393,6 +397,7 @@ export class VillaScene {
     const debug = gl.getExtension('WEBGL_debug_renderer_info');
     const gpu = debug ? String(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)) : '';
     this.lowSpec = /swiftshader|llvmpipe|software|subzero/i.test(gpu);
+    this.contactLight = !this.lowSpec && 'fenceSync' in gl && supportsVillaContactLight(gl) ? new VillaContactLight() : null;
     this.readback = 'fenceSync' in gl ? new VillaFrameReadback(gl) : null; // No buffer allocation on the hardware path.
     this.renderer.domElement.addEventListener('webglcontextlost', this.onContextLost);
     this.renderer.domElement.addEventListener('webglcontextrestored', this.onContextRestored);
@@ -400,7 +405,7 @@ export class VillaScene {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.13;
     this.renderer.shadowMap.enabled = !this.lowSpec;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
     this.camera.rotation.order = 'YXZ';
@@ -413,12 +418,15 @@ export class VillaScene {
     this.sun.target.position.set(0, 0, 0);
     this.sun.position.set(-24, 26, 24);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(this.sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 0.5, far: 120 });
-    this.sun.shadow.camera.updateProjectionMatrix();
-    // Small bias protects the 11cm soffit; large bias detached shadows from the treads.
-    this.sun.shadow.bias = -0.00006;
-    this.sun.shadow.normalBias = 0.012;
+    const sunSize = !this.lowSpec && this.renderer.capabilities.maxTextureSize >= 4096 ? 4096 : 2048;
+    this.sun.shadow.mapSize.set(sunSize, sunSize);
+    Object.assign(this.sun.shadow.camera, { near: 0.5, far: 120 });
+    alignVillaSunGrid(this.sun);
+    // Scale the world-space separation with the texel footprint so that
+    // contact beneath a tread or window rail stays attached at higher density.
+    this.sun.shadow.bias = -.00006 * 2048 / sunSize;
+    this.sun.shadow.normalBias = .012 * 2048 / sunSize;
+    this.sun.shadow.radius = sunSize === 4096 ? 1.35 : 1;
 
     this.sky = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false,
@@ -556,7 +564,8 @@ export class VillaScene {
     bindManagedLawnPhoto(grass); // Estate + fence shoulder only, not the distant plane's cloned material.
     bindRoomSurfaces(this.scene,this.roomSwatches.maps,this.roomSwatches.normalMaps);
     installVillaOrchardLight(this.scene);
-    this.surveyedSun=addSurveyedSun(this.scene, resolveAsset, indoorReady, this.lowSpec, this.homeModel.pathLampLevel,this.homeModel.houseBounce);
+    this.surveyedSun=addSurveyedSun(this.scene, resolveAsset, indoorReady, this.lowSpec, this.homeModel.pathLampLevel,this.homeModel.houseBounce,
+      !this.lowSpec && this.renderer.capabilities.maxTextureSize >= 4096);
     this.roomMirrors=installVillaRoomMirrors(this.scene,indoorReady, resolveAsset);
     this.weather=createVillaWeather(this.scene,this.lowSpec);
     bindVillaHearthReflection(this.scene);
@@ -571,8 +580,14 @@ export class VillaScene {
     const { x, y, z } = camera.position;
     camera.translateZ(-VILLA_VIEW_AXIS_OFFSET); // local -Z is the view axis; no extra state to construct
     try {
-      if (this.staticView) this.staticView.draw(this.renderer,this.scene,camera,slot);
-      else this.renderer.render(this.scene,camera); // Renderer-only fixtures do not construct a world.
+      const draw = () => {
+        if (this.staticView) this.staticView.draw(this.renderer,this.scene,camera,slot);
+        else this.renderer.render(this.scene,camera); // Renderer-only fixtures do not construct a world.
+      };
+      // The security camera owns its output transform. Nested render targets
+      // must never redirect into the player's colour/depth pair.
+      if (slot === 0 && this.contactLight && !this.renderer.getRenderTarget()) this.contactLight.draw(this.renderer, camera, draw);
+      else draw();
     } finally {
       camera.position.set(x, y, z);
       camera.updateMatrixWorld(true);
@@ -581,7 +596,7 @@ export class VillaScene {
 
   /** Follow the hardware camera across the garage, scenic loop and north bridge with
    * grid-snapped hysteresis so dynamic vehicles/pets cast live shadows everywhere
-   * without dirtying the 2048² shadow map during ordinary room-scale walking. */
+   * without dirtying the directional shadow map during ordinary room-scale walking. */
   private updateSunShadowWindow(eye: VillaPosition): void {
     if (this.lowSpec || !this.renderer?.shadowMap?.enabled || !this.sun?.target) return;
     // The original target remains clamped throughout normal estate play. Past
@@ -597,6 +612,7 @@ export class VillaScene {
     this.sunFocusX = fx; this.sunFocusZ = fz;
     this.sun.target.position.set(fx, 0, fz);
     this.sun.position.set(fx - 24, 26, fz + 24);
+    alignVillaSunGrid(this.sun);
     this.sun.target.updateMatrixWorld();
     this.sun.updateMatrixWorld();
     this.renderer.shadowMap.needsUpdate = true;
@@ -1010,6 +1026,7 @@ export class VillaScene {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.contactLight?.dispose(); this.contactLight = null;
     this.readback?.dispose(); this.readback=null; this.homeCutKey=null;
     this.roomMirrors?.dispose();this.staticView?.dispose();this.surveyedSun?.dispose();
     this.executiveJet?.dispose();this.jetFootprint?.dispose();this.executiveJet=null;this.jetFootprint=null;this.lastJetState=null;
