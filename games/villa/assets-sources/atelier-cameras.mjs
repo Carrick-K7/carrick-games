@@ -6,6 +6,7 @@ import { ascentViews } from './ascent-views.mjs';
 import { ceilingViews } from './ceiling-views.mjs';
 import { liningViews } from './lining-views.mjs';
 import { softfloorViews } from './softfloor-views.mjs';
+import { drapeViews } from './drape-views.mjs';
 import { porticoViews } from './portico-views.mjs';
 import { rainStudies } from './weather-views.mjs';
 import { atelierViews } from '../tests/atelier-views.mjs';
@@ -133,6 +134,11 @@ for(const key of softfloor){
   if(Object.hasOwn(cameras,key))throw Error('Duplicate camera '+key);
   cameras[key]=softfloorViews[key];
 }
+export const drape=Object.keys(drapeViews);
+for(const key of drape){
+  if(Object.hasOwn(cameras,key))throw Error('Duplicate camera '+key);
+  cameras[key]=drapeViews[key];
+}
 export const portico=Object.keys(porticoViews);
 for(const key of portico){
   if(Object.hasOwn(cameras,key))throw Error('Duplicate camera '+key);
@@ -146,3 +152,6 @@ export function travelling(id,t) {
   const c=cameras[id], [x,y,z]=c.position,[a,,b]=c.target, k=(t-.5)*.36/Math.hypot(a-x,b-z);
   return {...c,position:[x+k*(b-z),y,z-k*(a-x)]};
 }
+
+light.gathering={...light.day,travel:'in'};
+light.parting={...light.closed,travel:'out'};
