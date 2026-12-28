@@ -8,42 +8,41 @@ import { pantryPart } from './villaPantryFinish.js';
 import { NatureMesh, add3, collar, mix3, polar } from './villaNatureGeometry.js';
 import { HOUSE_PRINT, printChart } from './villaDomesticArt.js';
 
-export function woolRug(w: number, d: number, h: number, hand?: number) {
-  const hem = .026, us = [-1, -1 + hem / w * 2, -.88, 0, .88, 1 - hem / w * 2, 1], vs = [-1, -1 + hem / d * 2, -.84, 0, .84, 1 - hem / d * 2, 1];
-  if (hand !== undefined) return sheet(us, vs, (u, v, under) => {
-    const a = Math.abs(u), b = Math.abs(v), corner = a ** 10 * b ** 10;
-    const roll = h * (.14 + .42 * Math.exp(-(((u + .78) / .21) ** 2 + ((v - .92) / .17) ** 2)));
-    const lifted = corner * .003 * (1 + Math.cos(hand + 2 * u - 3 * v));
-    const selvedge = .008 * Math.sin(4.1 * v + hand) + .004 * Math.cos(8.7 * v - hand);
-    return [u * (w / 2 - .021 * corner) + selvedge * a ** 6,
-      lifted + (under ? -h * .44 : a === 1 || b === 1 ? roll : h * (.41 - .052 * Math.exp(-((v * 2.3 + .21) ** 2)))), v * (d / 2 - .023 * corner)];
+// Use a straight selvage where tassels emerge. Only the outer corners of
+// the binding turn in. Otherwise the first pair can hang off the cut edge.
+export function woolRug(w:number,d:number,h:number,hand=0,bed=h*.44+.0005) {
+  const stations=(span:number,inner:number)=>[-1,-1+.013/span,-1+.064/span,
+    -inner,0,inner,1-.064/span,1-.013/span,1];
+  const u=stations(w,.88),v=stations(d,.84);
+  const cloth=sheet(u,v,(s,t,under)=>{
+    const a=Math.abs(s),b=Math.abs(t);
+    const dx=(1-a)*w/2,dz=(1-b)*d/2;
+    const edge=Math.min(dx,dz);
+    const corner=(1-THREE.MathUtils.smoothstep(dx,0,.032))*(1-THREE.MathUtils.smoothstep(dz,0,.032));
+    const roll=.14+.20*Math.exp(-(((s+.78)/.21)**2+((t-.92)/.17)**2));
+    const crown=.41-.052*Math.exp(-((t*2.3+.21)**2));
+    const cord=edge<.001?roll:edge<.01?.398:crown;
+    const lifted=corner*.0019*(1+Math.cos(hand+2*s-3*t));
+    const selvedge=.0044*Math.sin(4.1*t+hand)+.0023*Math.cos(8.7*t-hand);
+    return [s*(w/2-.013*corner)+selvedge*a**6,
+      lifted+(under?.0005-bed:h*cord),t*(d/2-.013*corner)];
   });
-  return sheet(us, vs, (u, v, under) => {
-    const edge = Math.abs(u) === 1 || Math.abs(v) === 1, tip = Math.abs(u * v) === 1 ? .016 : 0;
-    const y = under ? -h * .46 : edge ? h * .14 : h * (.40 + .065 * Math.sin(u * 3.3 + v * 1.9));
-    return [u * (w * .5 - tip), y, v * (d * .5 - tip)];
-  });
+  const p=cloth.getAttribute('position'),uv=cloth.getAttribute('uv');
+  const color=new THREE.BufferAttribute(new Float32Array(p.count*3),3);
+  for(let i=0;i<p.count;i++){
+    const under=i>=u.length*v.length;
+    const x=uv.getX(i),z=uv.getY(i),dx=w*Math.min(x,1-x),dz=d*Math.min(z,1-z);
+    const distance=Math.min(dx,dz);
+    const k=under?.36:distance<.001?.68:distance<.01?1.07:distance<.04?.933:1;
+    color.setXYZ(i,k,k,k);
+    // A 5 mm turn on the back of the same pattern. Every side triangle
+    // has its own UV area, including at the clipped corners.
+    if(under)uv.setXY(i,dx<.001?x+Math.sign(.5-x)*.005/w:x,dz<.001?z+Math.sign(.5-z)*.005/d:z);
+  }
+  return cloth.setAttribute('color',color);
 }
 
-/** Paired knotted warp ends. Baked into one small strip per short edge, not a
- * draw call or cylinder per thread. All tips end inside the inherited footprint. */
-export function rugFringe(w: number, d: number, h: number, hand?: number) {
-  const xyz: number[] = [], uv: number[] = [], ids: number[] = [], n = Math.min(42, Math.round(w / .135));
-  for (const side of [-1, 1]) for (let i = 0; i < n; i++) {
-    const x = w * ((i + .5) / n - .5), z = side * (d / 2 - .061), base = xyz.length / 3;
-    const drift = hand === undefined ? 0 : .010 * Math.sin(.73 * i + hand + side);
-    const reach = hand === undefined ? .050 + Math.sin(i * 2.41) * .006 : .047 + drift + .004 * Math.cos(i * 2.35);
-    const tip = x + .008 * Math.sin(i * 1.4) + drift;
-    const path = [[x - .014, h * .13, z - side * .003], [x + .013, h * .13, z - side * .003],
-      [x - .009, -h * .01, z + side * .017], [x + .008, -h * .01, z + side * .017],
-      [tip - .012, -h * .26, z + side * reach], [tip + .002, -h * .23, z + side * reach * .94], [tip + .010, -h * .27, z + side * reach * .89]];
-    for (const [xx, yy, zz] of path) { xyz.push(xx, yy, zz); uv.push(xx * 3, zz * 3); }
-    const tris = [[0, 2, 1], [1, 2, 3], [2, 4, 5], [3, 2, 5], [3, 5, 6]];
-    for (const [a, b, c] of tris) ids.push(base + a, base + (side > 0 ? b : c), base + (side > 0 ? c : b));
-  }
-  const g = new THREE.BufferGeometry(); g.setIndex(ids); g.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g;
-}
+export const fringeCount=(w:number)=>Math.min(42,Math.round(w/.135));
 
 export function pebble(w: number, h: number, d: number, seed: number) {
   const ring = (s: number, y: number, dx: number) => oval(w * s, d * s, y * h, 8).map(([x, yy, z], i): Point => {

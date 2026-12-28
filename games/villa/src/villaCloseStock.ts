@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 type Geometry = THREE.BufferGeometry;
-type Variant = { mesh: THREE.Mesh; distant: Geometry; near: Geometry; sites?:readonly THREE.Box3[] };
+// Several rooms can instance the same distant and fine die. The first
+// release of their shared stock retires its matching profile once.
+const retirement=new WeakMap<Geometry,WeakSet<Geometry>>();
+type Variant = { deviation?:number; mesh: THREE.Mesh; distant: Geometry; near: Geometry; sites?:readonly THREE.Box3[] };
 
 /** Build the visible version of a small group of fixed details twice. Both
  * go through the same material charts and transforms. For the near draw the
@@ -14,14 +17,21 @@ export class VillaCloseStock {
   private readonly fine = new Map<THREE.Material,Geometry[]>();
   private readonly variants: Variant[] = [];
   private readonly applied: Variant[] = [];
+  private readonly bounded: {mesh:THREE.Mesh; parts:readonly THREE.Box3[]; distance:number}[] = [];
+  private readonly hidden: THREE.Mesh[] = [];
+  private readonly clip = new THREE.Matrix4();
+  private readonly frustum = new THREE.Frustum();
+  private readonly eye = new THREE.Vector3();
+  private readonly box = new THREE.Box3();
   private readonly centre = new THREE.Vector3(-8.6,1.1,4.7);
 
-  constructor(private readonly sites?:readonly THREE.Box3[]){}
+  constructor(private readonly sites?:readonly THREE.Box3[],private readonly deviation?:number){}
 
   /** Register an independently milled batch before indexing the scene. */
   include(other:VillaCloseStock){
     if(this===other||this.applied.length||other.applied.length)throw Error('Active stock');
     other.finish();
+    for (const item of other.bounded) this.enclose(item.mesh,item.parts,item.distance);
     for(const item of other.variants){
       if(this.variants.some(v=>v.mesh===item.mesh))throw Error('Duplicate stock');
       this.variants.push(item);
@@ -66,33 +76,77 @@ export class VillaCloseStock {
     near.computeBoundingSphere();
     near.userData.villaRigidBatch=true;
     const distant=mesh.geometry;
-    const release=()=>{
-      distant.removeEventListener('dispose',release);
-      near.dispose();
-    };
-    distant.addEventListener('dispose',release);
-    this.variants.push({mesh,distant,near,sites:this.sites});
+    const attached=retirement.get(distant)??new WeakSet<Geometry>();
+    if(!attached.has(near)){
+      attached.add(near);
+      retirement.set(distant,attached);
+      const release=()=>{
+        distant.removeEventListener('dispose',release);
+        attached.delete(near);
+        near.dispose();
+      };
+      distant.addEventListener('dispose',release);
+    }
+    this.variants.push({mesh,distant,near,sites:this.sites,deviation:this.deviation});
   }
 
   finish(){
     if(this.fine.size)throw Error('Unmatched near materials');
   }
 
+  /** A sphere enclosing two long, thin fringes reaches across floors
+   * and well beyond the ends of the rug. Keep the measured boxes for
+   * each side separately. Pass a distance only for a material whose
+   * fragment contribution is exactly zero beyond that radius. */
+  enclose(mesh:THREE.Mesh,parts:readonly THREE.Box3[],distance=Infinity) {
+    if(!parts.length || this.bounded.some(s=>s.mesh===mesh)) throw Error('Invalid stock bounds');
+    this.bounded.push({mesh,parts,distance});
+  }
+
   /** Both eyes use their own focal distance. Tilt-shift view offsets never
    * change the field point. Small prop outlines differ by less than a pixel
    * at the boundary. Always restore stock for surveys, disposal and picking. */
-  draw(camera:THREE.PerspectiveCamera, render:()=>void) {
-    this.withFine(render,camera);
+  draw(camera:THREE.PerspectiveCamera, render:()=>void, height=2160) {
+    const first=this.hidden.length;
+    try {
+      if(this.bounded.length) {
+        camera.updateWorldMatrix(true,false);
+        this.eye.setFromMatrixPosition(camera.matrixWorld);
+        this.frustum.setFromProjectionMatrix(this.clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),
+          camera.coordinateSystem);
+        for(const {mesh,parts,distance} of this.bounded) {
+          if(!mesh.visible || mesh.castShadow || mesh.children.length || !mesh.frustumCulled)continue;
+          mesh.updateWorldMatrix(true,false);
+          let intersects=false;
+          for(const local of parts) {
+            this.box.copy(local).applyMatrix4(mesh.matrixWorld);
+            if(this.frustum.intersectsBox(this.box) &&
+               (distance===Infinity||this.box.distanceToPoint(this.eye)<=distance)) {
+              intersects=true;
+              break;
+            }
+          }
+          if(!intersects){this.hidden.push(mesh);mesh.visible=false;}
+        }
+      }
+      this.withFine(render,camera,height);
+    } finally {
+      while(this.hidden.length>first)this.hidden.pop()!.visible=true;
+    }
   }
 
-  withFine(render:(items:readonly Variant[])=>void,camera?:THREE.PerspectiveCamera) {
+  withFine(render:(items:readonly Variant[])=>void,camera?:THREE.PerspectiveCamera,height=2160) {
     if(this.applied.length){render(this.applied);return;}
     try {
       const limit=camera?Math.max(19,15*camera.getFocalLength()/19):Infinity;
+      // Vertical projection includes zoom and the actual viewpoint's
+      // offset. A tiny part may simplify outside its sub-pixel outline.
+      const pixels=camera?Math.max(1,height)*.5*camera.projectionMatrix.elements[5]:Infinity;
       for(const variant of this.variants) {
         if(camera){
           const sites=variant.sites;
-          if(sites?!sites.some(s=>s.distanceToPoint(camera.position)<=limit):
+          const boundary=variant.deviation===undefined?limit:variant.deviation*pixels;
+          if(sites?!sites.some(s=>s.distanceToPoint(camera.position)<=boundary):
             camera.position.distanceTo(this.centre)>limit)continue;
         }
         if(variant.mesh.geometry!==variant.distant)continue;

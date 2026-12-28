@@ -51,10 +51,39 @@ const nav = (key) =>
     .locator('[data-nav="' + key + '"]:visible')
     .first()
     .click()
-const draw = () => ev('game.frame(0);ui.tick(true)')
+// The deterministic clock can submit many full scene renders in a single
+// browser turn. Complete each GPU batch before a new draw or navigation.
+// In particular, do not leave eight driving frames in the old document
+// when Playwright clicks the real save-and-return button.
+async function painted() {
+  const batch = await p.evaluateHandle(() => {
+    const gl = game.display.r.getContext()
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    if (!fence) throw Error('No WebGL frame fence')
+    gl.flush()
+    return { gl, fence }
+  })
+  try {
+    const done = await p.waitForFunction(({ gl, fence }) => {
+      if (gl.isContextLost()) throw Error('WebGL context lost during a frame')
+      const status = gl.clientWaitSync(fence, 0, 0)
+      if (status === gl.WAIT_FAILED) throw Error('WebGL frame fence failed')
+      return status === gl.ALREADY_SIGNALED || status === gl.CONDITION_SATISFIED
+    }, batch, { polling: 32 })
+    await done.dispose()
+  } finally {
+    await batch.evaluate(({ gl, fence }) => gl.deleteSync(fence))
+    await batch.dispose()
+  }
+}
+async function draw() {
+  await ev('game.frame(0);ui.tick(true)')
+  await painted()
+}
 const count = () => ev('game.world.lots.length')
 const enterCity = async (choice) => {
   if (choice !== 'resume') {
+    await painted()
     await btn('menu')
     await p.locator('#welcome [data-start="new"]').click()
   }
@@ -130,7 +159,7 @@ try {
   const pad = await ev('game.pads[0]')
   const center = await coords(pad.x, 0, pad.z)
   await p.mouse.move(center.x, center.y)
-  await ev('game.frame(0);ui.tick(true)')
+  await draw()
   await shot('preview')
   console.log('preview', await ev('[game.reason,game.ghost,game.camera.now]'))
   await click(center)
@@ -205,7 +234,7 @@ try {
     await snap()
     assert.equal(await ev('game.camera.following?.type'), kind)
     if (kind === 'person') {
-      await ev('game.frame(0);ui.tick(true)')
+      await draw()
       await shot('resident')
     }
     await btn('exitView')
@@ -226,6 +255,7 @@ try {
   await ev('game.sound.update(game.world,game.display.cam.position)')
   await btn('sound')
   await ev('game.save()')
+  await painted()
   await p.reload()
   await enterCity('resume')
   assert.equal(await count(), 433)
@@ -237,12 +267,16 @@ try {
   await btn('explore')
   await btn('view-6')
   await snap()
-  await ev('game.frame(0);ui.tick(true)')
+  await draw()
   await shot('interchange')
   await btn('explore')
   await btn('ride')
   await p.keyboard.down('w')
-  await ev('for(let i=0;i<8;i++)game.frame(.08);ui.tick(true)')
+  for (let i = 0; i < 8; i++) {
+    await ev('game.frame(.08)')
+    await painted()
+  }
+  await ev('ui.tick(true)')
   await p.keyboard.up('w')
   assert.equal(await ev('game.camera.street.mode'), 'drive')
   await shot('drive')
@@ -253,7 +287,7 @@ try {
     await btn('explore')
     await btn('inside-' + type)
     await btn('sit')
-    await ev('game.frame(0);ui.tick(true)')
+    await draw()
     assert.ok(await ev('game.camera.street.sitting'))
     await shot('window-' + type)
     await p.keyboard.press('e')
@@ -390,6 +424,7 @@ try {
   await btn('exitView')
   await p.setViewportSize({ width: 1200, height: 740 })
   await ev('game.save()')
+  await painted()
   await p.reload()
   await enterCity('resume')
   assert.equal(await ev('game.world.pets.dogs.get(' + owner + ').games'), 1)
@@ -446,6 +481,7 @@ try {
   assert.equal(await ev('game.world.roads.length'), 4)
   await btn('planDone')
   await ev('game.save()')
+  await painted()
   await p.reload()
   await enterCity('resume')
   assert.equal(await count(), beforePlan + 2)
@@ -511,6 +547,7 @@ try {
   assert(crossing.slice(1).every(Boolean))
   await p.keyboard.press('Escape')
   await ev('game.save()')
+  await painted()
   await p.reload()
   await enterCity('resume')
   assert.equal(await mode(), 'north')
@@ -551,6 +588,7 @@ try {
   assert.equal(await livingAt(), address)
   await p.keyboard.press('Escape')
   await p.setViewportSize({ width: 1200, height: 740 })
+  await painted()
   await p.reload()
   await enterCity('resume')
   assert.equal(await livingAt(), address)
@@ -583,6 +621,7 @@ try {
   assert(await eco.evaluate(e => e.scrollWidth <= e.clientWidth + 1))
   await p.keyboard.press('Escape')
   await p.setViewportSize({ width: 1200, height: 740 })
+  await painted()
   await p.reload()
   await enterCity('resume')
   assert.equal(await strategy(), 2)
@@ -614,6 +653,7 @@ try {
   await shot('dispatch-phone')
   await p.keyboard.press('Escape')
   await p.setViewportSize({ width: 1200, height: 740 })
+  await painted()
   await p.reload()
   await enterCity('resume')
   assert.equal(await ev('game.world.services.state.automatic'), false)
@@ -691,6 +731,7 @@ try {
   await p.locator('.eraFamily button').last().click()
   assert(await p.locator('.lifePage').isVisible())
   await p.keyboard.press('Escape')
+  await painted()
   await p.reload()
   await enterCity('resume')
   assert.deepEqual(await almanac(), throughYears)
@@ -705,6 +746,7 @@ try {
   assert.equal(await ev('game.world.speed'), speed)
   assert.equal(await lifeMode.getAttribute('aria-checked'), 'true')
   await shot('stable')
+  await painted()
   await p.reload()
   await enterCity('resume')
   assert.equal(await ev('game.world.stable'), true)

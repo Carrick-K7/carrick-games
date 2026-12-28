@@ -1,3 +1,4 @@
+import { ShopWalls } from './shopWalls.ts'
 import { cafeDesk, cafeWindows } from './cafeSeating.ts'
 import { cafeFinish } from './cafeSurface.ts'
 import { finish } from './finishes.ts'
@@ -138,6 +139,7 @@ export function roomFront(
     retail = l.kind === 'shop',
     cafe = retail && !design(l)
   if (!section) {
+    if (retail && !k.near && !k.dynamic && k.chunk) k.walls.push(new ShopWalls(k.base, X, d, h))
     k.box(0, 0.195, 0, w, 0.047, d * 2, maple, retail ? [cafeFinish.floor, 0, w, d * 2] : 0)
     k.box(0, h, 0, w, 0.165, 2 * d, cream, retail ? finish.plaster : 0)
     k.box(0, h / 2, -d, w, h, 0.145, lib ? cream : pine)

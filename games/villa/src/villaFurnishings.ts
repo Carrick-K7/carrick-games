@@ -1,3 +1,5 @@
+import { makeWarpShadow, warpShadow } from './villaWarpShadow.js';
+import { tieEdges } from './villaRugBindings.js';
 import * as THREE from 'three';
 import { VillaCloseStock } from './villaCloseStock.js';
 import { pleatedSalonShade } from './villaSalonShade.js';
@@ -59,7 +61,7 @@ import { VillaVacuumMachine, type VillaVacuumWorld } from './villaVacuum.js';
 import { VACUUM_BODY, VACUUM_DOCK, VillaVacuumFloor } from './villaVacuumFloor.js';
 import { VACUUM_LUG, vacuumDockToe } from './villaVacuumDock.js';
 import type { VillaPetsState } from './villaPets.js';
-import { bonsai, cueStand, rugFringe, topiary, woolRug, writingSet } from './villaFurnitureAccents.js';
+import { bonsai, cueStand, topiary, woolRug, writingSet } from './villaFurnitureAccents.js';
 
 export interface VillaFurnishingState {
   evening: boolean;
@@ -88,6 +90,8 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   colliders: VillaCollider[];
   linenWeave: THREE.Texture;
   closeStock: VillaCloseStock;
+  vanity: THREE.Mesh;
+  warpShade: THREE.MeshBasicMaterial;
   sewn: THREE.MeshStandardMaterial;
   bindVacuumWorld(world: VillaVacuumWorld): void;
   vacuumProbe(): ReturnType<VillaVacuumMachine['probe']>;
@@ -101,6 +105,10 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   scene.add(root);
   const colliders: VillaCollider[] = [];
   const closeStock = new VillaCloseStock();
+  const bindings=new THREE.Group();
+  bindings.name='rug/warp';
+  const tie=tieEdges(bindings,closeStock);
+  const warpShade=makeWarpShadow();
   const batches = new Map<THREE.Material, THREE.BufferGeometry[]>();
   let frame = new THREE.Matrix4();
   let seed = 8147;
@@ -250,12 +258,20 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     if (pair) at(x+.009,y+.039,z-.004,.067,()=>boundBook(kit,0,0,0,.027,.287,.208,terra,true,0,{press:artMat,edition:edition+6}));
   }
   function rug(x: number, y: number, z: number, w: number, d: number, h: number, weave?: RugWeave) {
-    if (!weave) { // Both terrace rugs keep their shipped weave, knots and material.
-      put(woolRug(w, d - .112, h), rugMat, x, y, z); put(rugFringe(w, d, h), cream, x, y, z); return;
+    const bed=y-3.6*Math.round(y/3.6), hand=weave?w-.42*d:0;
+    const cloth=woolRug(w,d-.112,h,hand,bed);
+    const ties=tie(frame,x,y,z,w,d,bed,weave?sewn:cream,!!weave);
+    const shade=warpShadow(warpShade,cloth,ties,frame,x,y,z,bed);
+    shade.geometry.computeBoundingBox();
+    // The contact material reaches zero by 12 m. Leave a small margin
+    // for the GPU's model-view multiplication at the very edge.
+    closeStock.enclose(shade,[shade.geometry.boundingBox!],12.02);
+    root.add(shade);
+    if (weave) {
+      put(dress(measuredSheet(cloth,w,d-.112),weave),sewn,x,y,z);
+    } else {
+      put(cloth,rugMat,x,y,z);
     }
-    const hand = w - .42 * d;
-    put(dress(measuredSheet(woolRug(w, d - .112, h, hand), w, d - .112), weave), sewn, x, y, z);
-    put(dress(rugFringe(w, d, h, hand), 'flax', '#d6c8ac'), sewn, x, y, z);
   }
   function shelf(w: number, edition: number) { bookcase(kit, w, artMat, edition); hit(0, 0, 0, w + .1, 2.34, .43); }
   function lamp(tall = false, task = false) {
@@ -422,9 +438,9 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
       put(towelRoll(.34, .058), sage, -.76, 1.003, -.109, 0, Math.PI / 2);
     });
   });
-  // The upstairs hall runner is on 2F, behind the stair/lift core; the robot
-  // stays on 1F. Neither decoration crosses a shaft or an entrance.
-  rug(1.1, 3.622, -12.4, 3.4, 8.6, 0.028, 'indigo');
+  // Follow the north gallery east to west, clear of both upper
+  // stair mouths. The previous alignment bridged 4.8 m of the void.
+  at(1.4,3.6,-15.5,Math.PI/2,()=>rug(0,.022,0,3.4,8.6,.028,'indigo'));
   // Original procedural design informed by the Saros 20's ~8cm low profile and
   // flush StarSight sensors, not an outdated tall spinning LiDAR tower.
   // Reference: https://global.roborock.com/pages/roborock-saros-20
@@ -698,6 +714,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     // Retire staging arrays after the near and distant batches own their data.
     parts.length = 0;
   }
+  root.add(bindings);
   closeStock.finish();
   root.userData.relaxSeats = VILLA_RELAX_SEATS;
   root.userData.aquarium = VILLA_AQUARIUM;
@@ -753,6 +770,6 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     return shadowChanged;
   };
   update(0, { evening: false, fireplace: true, gaming: true, fedUntil: 0 });
-  return { colliders, linenWeave: linen.map, closeStock, sewn, update, bindVacuumWorld: world => cleaner.bind({ fixed: world.fixed, live: [...world.live, ...fridge.doorColliders] }),
+  return { colliders, linenWeave: linen.map, closeStock, vanity: bedroom.vanity, sewn, warpShade, update, bindVacuumWorld: world => cleaner.bind({ fixed: world.fixed, live: [...world.live, ...fridge.doorColliders] }),
     vacuumProbe: () => cleaner.probe(), vacuumObstacle: cleaner.obstacle, resetVacuum: () => { cleaner.reset(); poseVacuum(); } };
 }

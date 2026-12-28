@@ -1,3 +1,4 @@
+import { referenceBounds } from './boundsReference.mjs'
 import assert from 'node:assert/strict'
 import { Matrix4, Vector3, Box3, Mesh, MeshBasicMaterial, DoubleSide, Raycaster, PerspectiveCamera, Frustum } from 'three'
 import { Kit, distantCanopies, marketParts, shapes } from '../src/kit.ts'
@@ -264,6 +265,7 @@ for(let style=1;style<=8;style++){
     const bins=[...interior.buckets.values()].filter(b=>b.mat.length&&marketParts.has(b.kind))
     assert(bins.length>0)
     for (const b of bins) assert.equal(b.shops.size,1)
+    const boxes=new Map(bins.map(b=>[b,referenceBounds(b)]))
     for(const [at,look,hidden] of [
       [[0,1.19,5.61],[0,1,0],false],
       [[4.77,1.38,4.6],[1.77,.876,1.35],false],
@@ -283,7 +285,7 @@ for(let style=1;style<=8;style++){
       for(const layer of [3,1,2,4])interior.clip(camera,layer)
       let hits=0
       for(const b of bins){
-        const hit=frustum.intersectsObject(b.mesh)
+        const hit=frustum.intersectsObject(b.mesh)&&frustum.intersectsBox(boxes.get(b))
         if(hit)hits++
         for(const layer of [1,2,3,4]){
           assert.equal(b.mesh.layers.isEnabled(layer),hit&&(!hidden||layer!==1))
