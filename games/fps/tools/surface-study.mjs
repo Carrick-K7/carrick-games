@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url'
 import {join,extname} from 'node:path'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
-import {fittingViews,studyViews} from './study-views.mjs'
+import {fittingViews,lightViews,studyViews} from './study-views.mjs'
 
 const [label,...args]=process.argv.slice(2)
 assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]+$/.test(label||''),'Specify a new name for this capture')
@@ -21,7 +21,7 @@ const version=(await readFile(new URL('../VERSION',import.meta.url),'utf8')).tri
 const directory=fileURLToPath(new URL('../../../.ci/fps-study/',import.meta.url))
 const out=join(directory,label)
 const subset=new RegExp(option('views','.*')),keep=new RegExp(option('keep','.*'))
-const views=(args.includes('--fittings')?fittingViews():studyViews()).filter(({name})=>subset.test(name))
+const views=(args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():studyViews()).filter(({name})=>subset.test(name))
 assert(views.length&&new Set(views.map(v=>v.name)).size===views.length)
 await mkdir(directory,{recursive:true})
 await mkdir(out)
@@ -67,7 +67,7 @@ try{
   // limit for every performance run and all unflagged captures.
   if(large){view.resize();view.gl.setSize(innerWidth,innerHeight,false)}
   const vehicle={...r.vehicle}
-  window.capture=({name,gun,pose,action,t,optic,fitting,socket})=>{
+  window.capture=({name,gun,pose,action,t,optic,fitting,socket,settle=5})=>{
    seed()
    view.reset()
    const [x,z,tx,tz,pitch,y=0]=pose
@@ -92,7 +92,7 @@ try{
     const {ladder}=roofs[+(action==='east')]
     Object.assign(p,{x:ladder.x,z:ladder.z+ladder.s*.84,y:t,yaw:ladder.s>0?0:Math.PI,pitch:.16,climb:{ladder,blend:1}})
    }
-   for(let i=0;i<5;i++)view.draw(r,1/60)
+   for(let i=0;i<settle;i++)view.draw(r,1/60)
    if(gl?.isContextLost())throw Error('Context loss '+name)
    if(action==='turn'&&!r.inspection.active||action==='load'&&!r.reload)throw Error('Pose failed '+name)
    const level=view.held?.userData.level
@@ -111,7 +111,9 @@ try{
    }
    return {image:(composite||canvas).toDataURL('image/png').split(',')[1],size:[canvas.width,canvas.height],level,
     hands:art.meshes.hands0_2===art.meshes.hands0_1?1:2,mask,camera:view.cam.position.toArray(),
-    triangles:view.triangles,draws:view.drawCount}
+    triangles:view.triangles,draws:view.drawCount,
+    roofAmount:view.roof,sunBlock:view.sunBlock,lightPosition:view.viewKey.position.toArray(),
+    probeRotation:view.vm.environmentRotation.toArray()}
   }
   const ext=gl?.getExtension('WEBGL_debug_renderer_info')
   return gl?(ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'WebGL 2'):'Raster'

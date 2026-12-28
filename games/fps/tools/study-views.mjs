@@ -47,6 +47,31 @@ export function studyViews(){
  return views
 }
 
+// Same pose across eight compass points, then interiors, vertical changes
+// and the two sides of the elevated walkway. Let room adaptation settle.
+// All cameras use the production render path and the same deterministic seed.
+export function lightViews(){
+ const views=[]
+ const add=(name,pose,gun=14,action='turn',t=.436,optic='vmx',settle=5)=>
+  views.push({name,pose,gun,action,t,optic,settle})
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4
+  add('yaw-'+i,[11,198,11+14*Math.sin(a),198-14*Math.cos(a),-.066])
+ }
+ for(const pitch of [-.62,.46])add(pitch<0?'look-down':'look-up',[11,198,-6,182,pitch],9)
+ for(const {x,z,id,d} of halls){
+  add('shade-'+id,[x,z+d*.18,x,z-d*.35,-.046],14,'turn',.436,'vmx',42)
+  add('portal-'+id,[x,z+d*.5-1,x,z+d,-.046],14,'',0,'vmx',42)
+ }
+ add('under-rail',[22,132.5,22,110,-.066],14,'turn',.436,'vmx',42)
+ add('over-rail',[22,132.5,22,110,-.066,5.6])
+ add('roof-glass',[-39,18,-22,8,.16,6],9)
+ add('roof-sight',[39,2,4,-9,-.22,6],14,'aim',.97)
+ add('oiled-grain',[11,198,27,207,-.09],6,'turn',.24,'')
+ add('cast-shade',[-20,47,-20,37,-.038],14,'throw',.26,'',42)
+ return views
+}
+
 // Put every catalogue option on one compatible production rig. Keep this
 // independent of the original 114 cameras so historical pairs still match.
 export function fittingViews(){
