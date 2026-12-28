@@ -1,7 +1,7 @@
 import {imported} from './props/import.mjs'
 import {studio,supplied} from './props/studio.mjs'
 import {portrait} from './portrait.mjs'
-import {Sculpt,PI,TAU,cos,sin,abs,sp,min,max,mix} from './mesh.mjs'
+import {Sculpt,reliefChart,PI,TAU,cos,sin,abs,sp,min,max,mix} from './mesh.mjs'
 // Carrick FPS kit: all dimensions are in local sculpt units.
 // Variants share styling, while silhouettes and camera apertures are distinct.
 const pair=[-1,1]
@@ -20,8 +20,39 @@ export function hands(stance,l=2){
  const hi=l===2,small=stance===1,g=new Sculpt('hands'+stance+'_'+l,l)
  const plain=()=>[0,0]
  const fabric=(m=.82)=>g.use('weave',[m,m*.98,m*.925],null,.0022)
- const solid=(color=0x2d2d28)=>g.use('rubber',color,plain)
- const seam=(points,r=.82)=>{solid(0x857761);g.tube(points,r,5)}
+ // Project the moulded rubber onto each face's dominant plane. Using the
+ // same local scale across cuffs, knuckles and fingers anchors the grain
+ // to the glove when the individual joints move.
+ const rubber=reliefChart(1000,12)
+ const solid=(color=0x2d2d28)=>g.use('rubber',color,rubber)
+ // Sweep a continuous five-sided thread chart along the stitch. There
+ // is one seam on the inside, not a new pair of UV islands on every bend.
+ const seam=(points,r=.82)=>{
+  const scale=.012,step=2*r*sin(PI/5)*scale,along=[0]
+  let previous
+  for(let i=1;i<points.length;i++){
+   const delta=points[i].map((x,axis)=>x-points[i-1][axis])
+   const span=Math.hypot(...delta)
+   const dir=delta.map(x=>x/span)
+   // At a tight fold the inner edge shortens too much for a straight
+   // strip. Keep box charts there, just as on the shaped pads.
+   if(previous&&dir.reduce((s,x,k)=>s+x*previous[k],0)<.5){
+    solid(0x857761);g.tube(points,r,5)
+    return
+   }
+   previous=dir
+   along.push(along[i-1]+span*scale)
+  }
+  g.use('rubber',0x857761,{chart(vertices,faces){
+   const cap=rubber.chart(vertices,faces)
+   return (face,j)=>{
+    if(face>=10*(points.length-1))return cap(face,j)
+    const around=j%5===0&&Math.floor(face/2)%5===4?5:j%5
+    return [around*step,along[Math.floor(j/5)]]
+   }
+  }})
+  g.tube(points,r,5)
+ }
  const pad=(x,y,z,a,b,c)=>g.pod(x,y,z,a,b,c,hi?12:7,hi?6:4,.7)
  const digit=(p,r)=>g.tube(p,r,hi?12:7)
  // The deformable sleeve has a single continuous chart. Work in the same

@@ -1,0 +1,116 @@
+// Fixed *game* frames using the production Display and unmodified assets.
+// Run through tests/with-browser-lock.mjs. No hook in production code.
+// The origin is fulfilled entirely from the FPS checkout, with no app, audio,
+// service worker, user profile or external requests in the capture process.
+import {chromium} from '@playwright/test'
+import {readFile,mkdir,writeFile} from 'node:fs/promises'
+import {fileURLToPath} from 'node:url'
+import {join,extname} from 'node:path'
+import {createHash} from 'node:crypto'
+import assert from 'node:assert/strict'
+import {studyViews} from './study-views.mjs'
+
+const [label,...args]=process.argv.slice(2)
+assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]+$/.test(label||''),'Specify a new name for this capture')
+const option=(name,def)=>args.find(a=>a.startsWith('--'+name+'='))?.split('=').slice(1).join('=')??def
+const soft=args.includes('--cpu'),compact=args.includes('--field'),large=args.includes('--4k')
+assert(!large||!soft,'4K capture is only for inspecting GPU detail')
+const root=fileURLToPath(new URL('../dist/',import.meta.url))
+const version=(await readFile(new URL('../VERSION',import.meta.url),'utf8')).trim()
+const directory=fileURLToPath(new URL('../../../.ci/fps-study/',import.meta.url))
+const out=join(directory,label)
+const subset=new RegExp(option('views','.*')),keep=new RegExp(option('keep','.*'))
+const views=studyViews().filter(({name})=>subset.test(name))
+assert(views.length&&new Set(views.map(v=>v.name)).size===views.length)
+await mkdir(directory,{recursive:true})
+await mkdir(out)
+const origin='http://127.0.0.1:'+Number(process.env.CG_PREVIEW_PORT||47329)
+const mime={'.js':'text/javascript','.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png'}
+const browser=await chromium.launch({executablePath:process.env.FPS_CHROME||undefined,headless:true,
+ args:['--disable-background-networking','--mute-audio',...soft?['--disable-webgl']:
+  ['--enable-gpu','--disable-software-rasterizer','--enable-webgl',...process.platform==='win32'?['--use-angle=d3d11']:[]]]})
+try{
+ const page=await browser.newPage({viewport:{width:large?3840:2560,height:large?2160:1440},deviceScaleFactor:1,serviceWorkers:'block'})
+ const errors=[]
+ page.on('pageerror',e=>errors.push(e.message))
+ page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,500))})
+ await page.route('**/*',async route=>{
+  const url=new URL(route.request().url())
+  if(url.origin!==origin)return route.abort()
+  if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><canvas></canvas>'})
+  if(!/^\/(?:art\/|vendor\/)?[\w.-]+\.(?:js|webp|jpg|bin|png)$/.test(url.pathname))return route.abort()
+  return route.fulfill({path:join(root,url.pathname.slice(1)),contentType:mime[extname(url.pathname)]||'application/octet-stream'})
+ })
+ await page.goto(origin)
+ const device=await page.evaluate(async({soft,compact,large,version,ids})=>{
+  const load=name=>import('/'+name+'.js?v='+version)
+  const [{Round},{Display},{prepare,propDetail,propAtlas},{groupIndex},{finishProp},{roofs},{pickAttachment,customize},{cast}]=
+   await Promise.all(['sim','render','preparation','loadout','collection','roofs','attachments','handling'].map(load))
+  const seed=()=>{let x=537224;Math.random=()=>((x=Math.imul(x,1664525)+1013904223>>>0)/4294967296)}
+  seed()
+  const art=await prepare(compact?'field':'catalog',ids)
+  const canvas=document.querySelector('canvas'),gl=soft?null:canvas.getContext('webgl2',
+   {antialias:true,alpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'})
+  if(!gl&&!soft)throw Error('No WebGL 2 hardware renderer')
+  const config={quality:2,brightness:75,shake:0,fov:66,seed:771,kit:14,format:0,team:0}
+  const r=new Round(config),p=r.p,all=r.units.slice()
+  const view=new Display(canvas,gl,art,r,config)
+  view.saveData=true
+  if(!compact&&!soft)for(const id of ids)if(propAtlas(id)){
+   if(!await propDetail(id))throw Error('Missing atlas for '+id)
+   finishProp(view.materials,art,propAtlas(id))
+  }
+  // Explicit oversize inspection only. Keep the normal in-game 1440p
+  // limit for every performance run and all unflagged captures.
+  if(large){view.resize();view.gl.setSize(innerWidth,innerHeight,false)}
+  const vehicle={...r.vehicle}
+  window.capture=({name,gun,pose,action,t,optic})=>{
+   seed()
+   view.reset()
+   const [x,z,tx,tz,pitch,y=0]=pose
+   Object.assign(p,{x,z,y,pitch,yaw:Math.atan2(tx-x,z-tz),climb:null,ride:false,hp:100,moving:0})
+   Object.assign(r,{time:7,units:[p],throwTime:0,reload:0,ads:0,sprint:0,swap:0,channel:0,slot:groupIndex(gun)})
+   Object.assign(r.vehicle,vehicle)
+   r.items[r.slot]=gun
+   const mask=optic?pickAttachment(gun,0,1,optic):0
+   r.mods[gun]=mask
+   r.arsenal[gun]=customize(gun,mask)
+   r.supply[r.slot]=r.gun.mag
+   r.inspection.stop();r.inspection.counts=[]
+   if(action==='turn'){r.inspect();r.inspection.time=r.inspection.duration*t}
+   if(action==='load'){r.supply[r.slot]=0;r.refill();r.reload*=1-t}
+   if(action==='aim')r.ads=t
+   if(action==='throw')r.throwTime=cast.duration-t
+   if(action==='atlas')Object.assign(r.vehicle,{x:tx,z:tz,y:0,yaw:0})
+   if(action==='line')for(const team of [0,1])r.units.push({...all[team?16:1],
+    x:tx+(team?1:-1)*.92,z:tz,y:0,team,hp:100,yaw:2.8,pitch:0,voice:team?9:16,walk:0,flash:0,moving:0})
+   if(action==='east'||action==='west'){
+    const {ladder}=roofs[+(action==='east')]
+    Object.assign(p,{x:ladder.x,z:ladder.z+ladder.s*.84,y:t,yaw:ladder.s>0?0:Math.PI,pitch:.16,climb:{ladder,blend:1}})
+   }
+   for(let i=0;i<5;i++)view.draw(r,1/60)
+   if(gl?.isContextLost())throw Error('Context loss '+name)
+   if(action==='turn'&&!r.inspection.active||action==='load'&&!r.reload)throw Error('Pose failed '+name)
+   const level=view.held?.userData.level
+   if(!p.climb&&level!==(compact?1:2))throw Error('Wrong weapon detail '+name+' '+level)
+   return {image:canvas.toDataURL('image/png').split(',')[1],size:[canvas.width,canvas.height],level,
+    hands:art.meshes.hands0_2===art.meshes.hands0_1?1:2,mask,camera:view.cam.position.toArray(),
+    triangles:view.triangles,draws:view.drawCount}
+  }
+  const ext=gl?.getExtension('WEBGL_debug_renderer_info')
+  return gl?(ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'WebGL 2'):'Raster'
+ },{soft,compact,large,version,ids:[...new Set(views.map(v=>v.gun))]})
+ const report={version,device,browser:browser.version(),soft,compact,large,frames:[]}
+ console.log(label,version,device,views.length,'views')
+ for(const v of views){
+  const {image,...meta}=await page.evaluate(v=>window.capture(v),v)
+  const data=Buffer.from(image,'base64')
+  if(!soft)assert.deepEqual(meta.size,large?[3840,2160]:[2560,1440])
+  assert.equal(meta.hands,compact?1:2)
+  assert.deepEqual(errors,[])
+  if(keep.test(v.name))await writeFile(join(out,v.name+'.png'),data)
+  report.frames.push({...v,...meta,sha256:createHash('sha256').update(data).digest('hex')})
+ }
+ await writeFile(join(out,'capture.json'),JSON.stringify(report,null,2)+'\n')
+ console.log('PASS',report.frames.length,'views',out)
+}finally{await browser.close()}
