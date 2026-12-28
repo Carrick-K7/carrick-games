@@ -105,3 +105,21 @@ python3 games/utopia/tests/artCompare.py "$OUT/reference" "$OUT/candidate"
 - [枕面支撑](src/sleepSupport.ts)由身高、头身比和枕面高度求躺姿俯仰与床上偏移。床架、居民和盖被共用原床位。起身沿原路径反向，披发、换鞋和盖被不改变居民行程、寻路或存档。被沿折回底部，按身形留出睡衣衣袋、扣子与呼吸空间。
 - [接触检查](tests/sleepContact.mjs)逐点向下投射至枕面三角形。检查最小支撑间距落在 0 至 0.003 城市单位内，检查床头净空。对被子另取呼吸周期两个极值，将可覆盖的身体表面顶点变换到被子局部空间，沿竖直线求最上层布面。排除领口外的头颈，局部间隙不能为负。此项覆盖睡稳姿势，运动中另采样实机画面。
 - [形体检查](tests/meshIntegrity.mjs)验证顶点通道有限值、索引范围、被面全部行、伞布正反面与接缝。另按[鞋履检查](tests/footwear.mjs)核对左右脚姿势、鞋带根部与鞋面、交叉上下顺序。参照 [artCapture](tests/artCapture.mjs) 的 portrait、neighbors、bedtime、showers、walk 依次复拍马雨桐、十四位居民、上床过程、雨伞和步态。取景只在测试时覆盖，居民行走使用原模拟。对照工具逐帧检查机位、时钟、身份及步态。
+
+## 门廊、屋顶与庭院
+
+- [入户五金](src/doorLever.ts)沿门轴镜像。[钥匙面板](tools/escutcheon.py)为 146 × 146 × 24 毫米，背面原点，正面朝局部 +Z。钥匙口、沉孔和螺丝座在近、远版均开通。两层共用安装位，近景用 18 单位分区的边界距离选择 9 单位切换点。黄铜、镀锌件、织垫和罩灯使用 92 号材质的独立参数。窗框后用视线与侧壁、帘布和后墙的交点产生视差，沿用原来的每户灯控。
+- [屋瓦](src/roofTiles.ts)沿双坡屋面铺 8 排，四坡屋面铺 17 排。斜脊按相邻坡面的交线裁切。瓦沟、退台与压边有实际高度。近版与中版都保留瓦片坐标，按 32 单位分区边界距离在 25 单位切换。更远处保留原屋体。平屋面按风口尺寸中断立缝，再包住泛水板。
+- [陶土节点图](tools/kiln.ptex)以 Material Maker 1.8 的 Blender 模板离线导出 4096² 灰阶母图。[打包脚本](tools/bake_kiln.py)压至 2048²，边缘周期化。按 3.2 米样片计算高度差和切线法线。R 为感知粗糙度，范围 0.348–0.84。GB 为 128 + 640 × Nxy。[运行材质](src/kiln.ts)在非颜色空间采样，按瓦片编号、方向和旧屋面色上釉，降采样时先衰减微法线再衰减单片变化。雨湿降低粗糙度。输入、分色样张、建模草稿与测量报告保留在独立制作目录，网页仅打包合成 PNG。
+- [泳池](src/courtyard.ts)用池沿限定水面，[水面材质](src/poolSurface.ts)按地块角度把折射光线转入池内，取首次碰到的池壁或池底。局部池深 0.52 单位。水面比池沿顶低 0.029 单位。水光使用天空色和太阳方向，保留实体深度。近景着色与大海的平面倒影相互独立。
+- [庭院陈设](src/gardenCraft.ts)使用双面连缀的衣物截面、曲面花瓣、花洒和镜片。铲刃先定倾角，再以尖端落地。阳台小圆桌和咖啡店共用[车削瓷器](src/pottery.ts)。住户、摆放范围、碰撞通道、室内剖面和存档沿用原约定。
+- 复现时在独立草稿目录运行下列命令。建模 Python 对应 build123d 0.15.0，Windows 端转换绝对路径。Blender 的 --parts 模式逐顶点回读两档模型，不保存场景。收录成片后清理导出目录，保留参数、测量记录与源文件。
+
+~~~sh
+"$CAD_PYTHON" tools/escutcheon.py "$OUT"
+material_maker.exe --export-material -t Blender --size 4096 -o "$OUT" "$KILN"
+python3 tools/bake_kiln.py "$OUT/kiln_albedo.png" "$OUT/kilnSurface.png" --channels "$OUT/clay"
+blender --background --factory-startup --python-exit-code 1 --python tools/material_stage.py -- --parts "$OUT/measured" keyPlate keyPlateFar
+~~~
+
+- 核对输出与 src 中拟交付的两个 JSON 和 PNG，再用 Blender 读入 src 资产。[门锁](tests/lockwork.mjs)、[屋瓦](tests/roofTiles.mjs)和[泳池与陈设](tests/courtyard.mjs)随单元测试执行。实机组 frontage 含早晨、黄昏、雨夜共 54 帧，entry 取其中 14 帧，yards 另取 45 帧。

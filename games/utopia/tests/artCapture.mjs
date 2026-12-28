@@ -17,6 +17,58 @@ const offline = !revision && (await stat(base)).isFile()
 const url = revision ? 'https://games.carrick7.com/utopia/' : offline ? pathToFileURL(base).href : 'https://localhost/utopia/'
 const lights = { morning: [572, 0], noon: [750, 0], dusk: [1066, 0], rain: [1215, 3] }
 const samples = suite === 'city' ? [...cityViews] : []
+if (suite === 'frontage' || suite === 'entry') {
+  const shots=[
+    ['door',2057,[3.93,1.185,4.18],[2.668,1.179,2.44],39],
+    ['key',2057,[3.329,.954,2.635],[3.043,.947,2.208],33],
+    ['lamp',2057,[1.481,1.401,2.68],[2.017,1.42,2.28],37],
+    ['box',2057,[2.392,.984,2.746],[2.025,.826,2.227],36],
+    ['glass',2057,[.441,1.43,3.867],[1.13,1.197,2.135],45],
+    ['boot',2057,[3.403,.633,3.489],[2.526,.402,2.488],32],
+    ['overhang',2057,[3.75,1.366,3.617],[2.753,1.798,2.405],42],
+    ['balcony',2057,[3.43,3.361,6.45],[1.823,2.956,2.196],41],
+    ['flat',2057,[5.22,7.78,5.77],[.34,4.82,-.108],38],
+    ['gable',24,[-4.48,8.203,5.884],[-1.661,5.924,.066],41],
+    ['compact',24,[-4.081,1.242,4.397],[-2.82,1.315,2.12],53],
+    ['mirror',24,[.69,1.342,4.568],[.088,1.123,2.37],44],
+    ['terrace',24,[3.485,4.451,9.849],[.24,2.443,1.205],57],
+    ['pool',22,[-4.342,1.613,5.74],[-1.64,1.338,2.01],47],
+    ['villa',35,[1.45,1.36,4.96],[-.053,1.44,2.68],48],
+    ['apex',35,[5.934,7.661,6.893],[.038,4.61,.188],47],
+    ['lawn',35,[-3.11,2.646,6.846],[-.613,1.202,2.85],59],
+    ['elm',2226,[-1.466,1.3,4.285],[-1.922,1.306,2.121],53],
+  ]
+  const moments=suite==='entry'?['morning','rain']:['morning','dusk','rain']
+  for(const moment of moments){
+    const [time,weather]=lights[moment]
+    for(const [id,lot,eye,aim,fov] of shots.slice(0,suite==='entry'?7:shots.length))
+      samples.push({id:moment+'-'+id,lot,eye,aim,fov,time,weather})
+  }
+}
+if (suite === 'yards') {
+  const ground = [
+    ['scope',2057,[1.981,3.615,3.621],[2.92,2.926,2.49],34],
+    ['flowers',2057,[1.416,3.467,3.41],[.755,2.888,2.511],36],
+    ['rack',26,[-1.841,2.883,3.576],[-2.149,2.331,2.511],36],
+    ['washing',71,[-2.46,1.17,4.163],[-1.798,.535,3.112],36],
+    ['can',63,[-1.51,.65,3.733],[-1.79,.315,3.079],35],
+    ['patio',72,[1.462,3.578,2.083],[.562,2.858,1.61],36],
+    ['cycle',35,[-1.165,.899,4.065],[-1.794,.396,3.095],29],
+    ['spokes',56,[-3.404,2.858,3.579],[-2.98,2.314,2.524],33],
+    ['basin',22,[3.248,2.582,6.21],[1.355,.327,3.062],40],
+    ['ladder',22,[1.171,1.288,4.914],[2.721,.366,3.112],30],
+    ['veranda',22,[3.581,4.57,6.381],[-.494,2.595,.818],50],
+    ['seam',2057,[3.785,6.965,2.024],[1.558,4.962,-.89],38],
+    ['flue',24,[-1.382,7.571,.053],[-2.552,6.321,-1.64],37],
+    ['hip',35,[.275,6.88,.904],[-1.226,4.958,-.834],47],
+    ['vent',22,[1.393,6.848,-.896],[-.172,5.059,-2.182],43],
+  ]
+  for(const moment of ['morning','dusk','rain']){
+    const [time,weather]=lights[moment]
+    for(const [id,lot,eye,aim,fov] of ground)
+      samples.push({id:moment+'-'+id,lot,eye,aim,fov,time,weather})
+  }
+}
 if (suite === 'light' || suite === 'lamps') {
   const byName = key => cityViews.find(v=>v.id.startsWith(key+'-'))
   for (const [name, [time, weather]] of Object.entries(lights)) {
@@ -160,6 +212,8 @@ try {
   const gpu = await page.evaluate(() => game.gpuName)
   console.log(browser.version(), gpu)
   const finish = process.argv.includes('--uniform') ? 'uniform' : process.argv.includes('--roughness') ? 'roughness' : 'original'
+  const clay = await page.evaluate(() => !!game.display.u.kilnSurface)
+  if (clay) await page.waitForFunction(() => game.display.u.kilnSurface.value.image?.naturalWidth === 2048)
   const layer = await page.evaluate(() => !!game.display.u.mapleSurface)
   if (layer) {
     await page.waitForFunction(() => game.display.u.mapleSurface.value.image?.naturalWidth)
@@ -231,6 +285,7 @@ try {
   }
   if (revision) {
     assert([...production].some(path => path.endsWith('.js')), 'No immutable game script')
+    if (clay) assert([...production].some(path => path.includes('kilnSurface-')), 'Missing kiln map')
     if (layer) assert([...production].some(path => path.includes('mapleSurface-')), 'Missing maple map')
   }
   const report = { browser: browser.version(), gpu, offline, native, layer, finish, revision, production: [...production], rows }

@@ -44,6 +44,10 @@ def run(name):
  coat=ctx.texture(surface.size,3,surface.tobytes(),alignment=1)
  coat.build_mipmaps()
  coat.use(9)
+ clay=Image.open(Path(__file__).resolve().parents[1]/'src'/'kilnSurface.png')
+ kiln=ctx.texture(clay.size,3,clay.tobytes(),alignment=1)
+ kiln.build_mipmaps()
+ kiln.use(11)
  elev=np.sin((d['hour']-6)*np.pi/12)
  day=np.clip((elev+.16)/.38,0.,1.)
  day=day*day*(3.-2.*day)
@@ -72,6 +76,7 @@ def run(name):
  uniforms.update(contactDepth=10,contactPV=d.get('contactPV',I),contactParams=d.get('contactParams',[0]*4))
  uniforms['maple']=8
  uniforms['mapleSurface']=9
+ uniforms['kilnSurface']=11
  for pr in [shadow,mat,back,water,post,blur]:
   for key,val in uniforms.items():
    if key not in pr:continue
