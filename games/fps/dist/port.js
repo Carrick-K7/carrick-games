@@ -1,24 +1,25 @@
-import {skyBelt} from './daylight.js?v=2.22.13'
-import {tide} from './harbor-water.js?v=2.22.13'
-import {markPort} from './registry.js?v=2.22.13'
-import {fitStation,instrumentSheet} from './plant.js?v=2.22.13'
-import {onFullSize} from './preparation.js?v=2.22.13'
-import {galleryArt} from './gallery-art.js?v=2.22.13'
-import {roofArt} from './roof-art.js?v=2.22.13'
-import {roofAt} from './roofs.js?v=2.22.13'
-import {galleries,landingAt,upperLevel} from './gallery.js?v=2.22.13'
-import {control} from './control.js?v=2.22.13'
-import {viaducts} from './viaduct.js?v=2.22.13'
-import {spanAt} from './elevation.js?v=2.22.13'
-import {coast} from './harbour.js?v=2.22.13'
-import {quays} from './quays.js?v=2.22.13'
-import {district,screenPanel,hoist} from './district.js?v=2.22.13'
-import {halls,roomAt,deckAt} from './layout.js?v=2.22.13'
-import {marker} from './fabric.js?v=2.22.13'
-import {parked} from './fleet.js?v=2.22.13'
+import {groundContact,groundSun} from './relight.js?v=2.22.14'
+import {skyBelt} from './daylight.js?v=2.22.14'
+import {tide} from './harbor-water.js?v=2.22.14'
+import {markPort} from './registry.js?v=2.22.14'
+import {fitStation,instrumentSheet} from './plant.js?v=2.22.14'
+import {onFullSize} from './preparation.js?v=2.22.14'
+import {galleryArt} from './gallery-art.js?v=2.22.14'
+import {roofArt} from './roof-art.js?v=2.22.14'
+import {roofAt} from './roofs.js?v=2.22.14'
+import {galleries,landingAt,upperLevel} from './gallery.js?v=2.22.14'
+import {control} from './control.js?v=2.22.14'
+import {viaducts} from './viaduct.js?v=2.22.14'
+import {spanAt} from './elevation.js?v=2.22.14'
+import {coast} from './harbour.js?v=2.22.14'
+import {quays} from './quays.js?v=2.22.14'
+import {district,screenPanel,hoist} from './district.js?v=2.22.14'
+import {halls,roomAt,deckAt} from './layout.js?v=2.22.14'
+import {marker} from './fabric.js?v=2.22.14'
+import {parked} from './fleet.js?v=2.22.14'
 import * as T from './vendor/three.module.js';
-import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.22.13';
-import {zones,rand} from './world.js?v=2.22.13';
+import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.22.14';
+import {zones,rand} from './world.js?v=2.22.14';
 
 const steel=0x434b4a,dark=0x1e292b,yellow=0xe69836,rust=0xc14e2a,light=0xffdb8f;
 // Faded marine paint. Reserve the stronger cyan and vermilion for combatants.
@@ -239,7 +240,7 @@ function street(g,x,z,s){
  g.beam([0,10,0],[s*2,11,0],.12,.13,dark);g.box(2.3*s,11,0,1.1,.18,.45,dark);g.box(2.3*s,10.895,0,1,.05,.39,light,'light');
  g.reset()
 }
-export function terrain(world,r,images,mats,software){
+export function terrain(world,r,images,mats,software,maxSize=4096){
  surfaces(mats,images.pier);instrumentSheet(mats)
  if(!software){
   const map=mats.plate.map
@@ -348,10 +349,11 @@ export function terrain(world,r,images,mats,software){
  for(const [x,z] of [[-37,68],[33,31],[-40,-5],[43,-45],[-34,-81],[-72,146],[53,-133],[-80,-82],[95,19],[-26,145]])fires.push([x,z]);
  world.add(t.build(mats,true),edge.build(mats,true),equipment.build(mats,true));
  const W=coast.groundX*2,D=coast.groundZ*2
- const pad=texture(1024,2048,(ctx)=>{
-  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,1024,2048);ctx.scale(1024/W,2048/D);ctx.translate(W/2,D/2);
+ const size=software||maxSize<4096?1024:2048
+ const pad=texture(size,2*size,(ctx,w,h)=>{
+  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,w,h);ctx.scale(w/W,h/D);ctx.translate(W/2,D/2);
   for(const a of halls){
-   ctx.shadowBlur=13;ctx.shadowColor='#16273be8';ctx.fillStyle='#5a6575'
+   ctx.shadowBlur=2.8*w/W;ctx.shadowColor='#16273be8';ctx.fillStyle='#5a6575'
    ctx.fillRect(a.x-a.w/2,a.z-a.d/2,a.w,a.d);ctx.shadowBlur=0
    for(const s of [-1,1])for(const [x,z,l] of [[a.x,a.z+s*a.d/2,8],[a.x+s*a.w/2,a.z,6],[a.x+s*3,a.z,4]]){
     const glow=ctx.createRadialGradient(x,z,0,x,z,l)
@@ -359,39 +361,48 @@ export function terrain(world,r,images,mats,software){
     ctx.fillStyle=glow;ctx.fillRect(x-l,z-l,l*2,l*2)
    }
   }
-  for(const b of r.boxes)if(b.type==='deck'){
-   ctx.fillStyle='#1c2932a0'
-   ctx.fillRect(b.minX-.26,b.minZ-.22,b.w+.49,b.d+.49)
-   if(b.incline||b.underside){
-    ctx.fillStyle='#273a4e59';ctx.fillRect(b.minX+b.top*.26,b.minZ+b.top*.28,b.w+b.top*.4,b.d+b.top*.39)
-   }
-  }
-  for(const b of r.boxes)if(!b.y&&b.type!=='deck'){
-   ctx.shadowBlur=6;ctx.shadowColor='#04090ff0';ctx.fillStyle='#373737';ctx.fillRect(b.minX,b.minZ,b.w,b.d);
-   ctx.shadowBlur=0;ctx.fillStyle='#34394165';
-   let dx=b.h*.74,dz=b.h*1.42;
-   ctx.beginPath();ctx.moveTo(b.minX,b.minZ);ctx.lineTo(b.maxX,b.minZ);ctx.lineTo(b.maxX+dx,b.minZ+dz);ctx.lineTo(b.maxX+dx,b.maxZ+dz);ctx.lineTo(b.minX+dx,b.maxZ+dz);ctx.lineTo(b.minX,b.maxZ);ctx.fill()
-  }
+  groundContact(ctx,r.boxes,w/W)
   for(let i=0;i<9000;i++){ctx.fillStyle='rgba(0,6,9,'+Math.random()*.23+')';ctx.fillRect(rand(-W/2,W/2),rand(-D/2,D/2),rand(.02,.23),rand(.03,.42))}
   for(const [x,z] of fires){const grad=ctx.createRadialGradient(x,z,0,x,z,5);grad.addColorStop(0,'#100a06');grad.addColorStop(1,'#20150800');ctx.fillStyle=grad;ctx.fillRect(x-5,z-5,10,10)}
   // Preserve the red occlusion channel. Multiplying green by zero
   // flags a dry indoor slab in the existing map, including on the CPU.
   ctx.globalCompositeOperation='multiply';ctx.fillStyle='#ff00ff'
   for(const a of halls)ctx.fillRect(a.x-a.w*.5,a.z-a.d*.5,a.w,a.d)
+  groundSun(ctx,r.boxes)
  });pad.colorSpace=T.NoColorSpace;
  const skytex=texImage(images.sky,skyBelt);skytex.wrapS=T.RepeatWrapping;skytex.wrapT=T.ClampToEdgeWrapping;
- const ground=new T.Mesh(new T.PlaneGeometry(W,D),new T.ShaderMaterial({uniforms:{tex:{value:mats.ground.map},stain:{value:mats.plate.map},slab:{value:mats.cement.map},ao:{value:pad},sky:{value:skytex}},
- vertexShader:'varying vec3 pos; void main(){pos=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}',
+ const ground=new T.Mesh(new T.PlaneGeometry(W,D),new T.ShaderMaterial({lights:true,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),tex:{value:mats.ground.map},stain:{value:mats.plate.map},slab:{value:mats.cement.map},ao:{value:pad},sky:{value:skytex}},
+ vertexShader:`varying vec3 pos;
+ #include <shadowmap_pars_vertex>
+ void main(){
+   pos=(modelMatrix*vec4(position,1.)).xyz;
+   #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+    vDirectionalShadowCoord[0]=directionalShadowMatrix[0]*vec4(pos+vec3(0.,directionalLightShadows[0].shadowNormalBias,0.),1.);
+   #endif
+   gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
+ }`,
  fragmentShader:`varying vec3 pos;uniform sampler2D tex,stain,slab,ao,sky,motionMap;uniform vec2 localBase;
+ #include <common>
+ #include <packing>
+ #include <shadowmap_pars_fragment>
  void main(){
  vec2 p=pos.xz;vec3 v=cameraPosition-pos;float d=length(v);v=normalize(v);
  vec3 a=texture2D(tex,p/5.).rgb;float noise=texture2D(stain,p/17.).r;
- vec2 floorMap=texture2D(ao,vec2(p.x/${W}.+.5,.5-p.y/${D}.)).rg;
+ vec3 floorMap=texture2D(ao,vec2(p.x/${W}.+.5,.5-p.y/${D}.)).rgb;
  float f=floorMap.r;
  float inside=1.-smoothstep(.015,.51,floorMap.g/max(f,.02));
  vec2 coord=(p-localBase)/32.;
  vec3 local=texture2D(motionMap,clamp(coord,0.,1.)).rgb;
  local*=1.-smoothstep(.459,.5,max(abs(coord.x-.5),abs(coord.y-.5)));
+ float openSun=floorMap.b;
+ #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+  if(d<63.){
+   DirectionalLightShadow lamp=directionalLightShadows[0];
+   float nearSun=getShadow(directionalShadowMap[0],lamp.shadowMapSize,lamp.shadowIntensity,lamp.shadowBias,lamp.shadowRadius,vDirectionalShadowCoord[0]);
+   openSun=mix(nearSun,floorMap.b,smoothstep(39.,63.,d));
+  }
+ #endif
+ float blocked=max((1.-openSun)*mix(.42,.21,inside),local.r*.99);
  vec3 c=a*vec3(.77,.90,.98)*(.82+noise*1.4)*f;
  float s=pow(max(0.,dot(normalize(vec3(.43,.58,.82)),v)),13.);
  float wet=.1+smoothstep(.062,.16,noise+a.g*.16+texture2D(stain,p/6.5).b*.32)*.55;
@@ -399,7 +410,7 @@ export function terrain(world,r,images,mats,software){
  vec2 skyUV=vec2(.5+atan(reflected.z,reflected.x+1e-7)*.15915494,.067+asin(clamp(v.y,0.,1.))*.87217);
  vec3 cloud=texture2D(sky,skyUV+(a.r-.1)*vec2(.05,.17)).rgb;
  c=mix(c,c*.43+cloud*.31*f,wet*pow(1.-v.y,2.));
- c+=vec3(1.,.74,.49)*s*(wet+a.r*.6)*f*.55;
+ c+=vec3(1.,.74,.49)*s*(wet+a.r*.6)*f*.55*openSun;
  if(inside>.001){
   vec2 uv=p/3.5;
   vec2 cuts=abs(fract(uv+.5)-.5);
@@ -410,13 +421,13 @@ export function terrain(world,r,images,mats,software){
   c=mix(c,epoxy*(.93*f+.041)+vec3(.022,.026,.028)*pow(1.-v.y,2.),inside);
   wet*=1.-inside*.88;
  }
- c*=1.-local.r*.99;
+ c*=1.-blocked;
  c+=vec3(1.,.29,.048)*(local.g*.81+local.b*wet*(.62+a.r*7.))*max(.24,f);
 
  gl_FragColor=vec4(mix(c,vec3(.39,.48,.55),1.-exp(-d*d*.000045)),1.);
  #include <colorspace_fragment>
  }`}));
- ground.rotation.x=-PI/2;world.add(ground);
+ ground.receiveShadow=true;ground.rotation.x=-PI/2;world.add(ground);
  const water=tide(skytex,mats.rescue.normalMap||mats.plate.map)
  world.add(water)
  const sky=new T.Mesh(new T.SphereGeometry(370,64,40),new T.ShaderMaterial({uniforms:{tex:{value:skytex}},side:T.BackSide,depthWrite:false,

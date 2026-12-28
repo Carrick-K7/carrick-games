@@ -1,21 +1,21 @@
-import {roofs,roofAt} from './roofs.js?v=2.22.13'
-import {armorHP} from './armor.js?v=2.22.13'
-import {cast,fuseLeft} from './handling.js?v=2.22.13'
-import {support,sightName} from './attachments.js?v=2.22.13'
-import {badges} from './ui.js?v=2.22.13'
+import {roofs,roofAt} from './roofs.js?v=2.22.14'
+import {armorHP} from './armor.js?v=2.22.14'
+import {cast,fuseLeft} from './handling.js?v=2.22.14'
+import {support,sightName} from './attachments.js?v=2.22.14'
+import {badges} from './ui.js?v=2.22.14'
 const icons=new Map()
 function itemGlyph(c,id,x,y,scale,tint){
  if(typeof Path2D==='undefined'||!badges[id])return
  if(!icons.has(id))icons.set(id,new Path2D(badges[id]))
  c.save();c.translate(x,y);c.scale(scale,scale);c.fillStyle=tint;c.fill(icons.get(id),'evenodd');c.restore()
 }
-import {formats,stations,sideName} from './matches.js?v=2.22.13'
-import {spans,spanAt,overhang,dispatch,dispatchFloor} from './elevation.js?v=2.22.13'
-import {coast,sectorName,tracks} from './harbour.js?v=2.22.13'
-import {cueLayer,Confirmation,DamageIndicator} from './confirmation.js?v=2.22.13'
-import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.22.13'
-import {roomAt,deckAt} from './layout.js?v=2.22.13'
-import {clamp,zones,dist,clear,kits} from './world.js?v=2.22.13';
+import {formats,stations,sideName} from './matches.js?v=2.22.14'
+import {spans,spanAt,overhang,dispatch,dispatchFloor} from './elevation.js?v=2.22.14'
+import {coast,sectorName,tracks} from './harbour.js?v=2.22.14'
+import {cueLayer,Confirmation,DamageIndicator} from './confirmation.js?v=2.22.14'
+import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.22.14'
+import {roomAt,deckAt} from './layout.js?v=2.22.14'
+import {clamp,zones,dist,clear,kits} from './world.js?v=2.22.14';
 const PI=Math.PI,blue='#5ad8ff',green='#6af0ad',red='#ff694d',white='#f5fafc',gray='#b6c4ce',dark='#07141cba',gold='#ffc33b';
 const font='Arial,"Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 const time=t=>String(Math.max(0,t/60|0)).padStart(2,'0')+':'+String(Math.max(0,t%60|0)).padStart(2,'0');
