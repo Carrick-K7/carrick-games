@@ -1,3 +1,6 @@
+import { roomUniforms, setRoomLights } from '../src/roomLight.ts'
+import { wetProjection } from '../src/wetStreet.ts'
+import { meshData } from './meshData.mjs'
 // Headless geometry / shader regression input. This does not require a browser or DOM.
 import { reefArt } from '../src/oceanArt.ts'
 import { flightAt } from '../src/flights.ts'
@@ -82,10 +85,14 @@ function record(name, hour = 15.13) {
     }
   const geo = {}
   for (const id of kinds) {
-    const a = shapes[id],
-      b = a.index ? a.toNonIndexed() : a
-    geo[id] = ['position', 'normal', 'uv'].map((key) => Array.from(b.attributes[key].array))
+    geo[id] = meshData(shapes[id])
   }
+  const indoor = rig.street?.building || w.rooms.watching?.visit?.l
+  const unit = rig.street?.unit ?? w.rooms.watching?.visit?.unit ?? 0
+  const lamps = roomUniforms()
+  setRoomLights(lamps, indoor, unit)
+  const up = new T.Vector3(), lens = new T.Vector2()
+  wetProjection(cam, up, lens)
   const file = process.env.OUTPUT || 'shots'
   fs.mkdirSync(file, { recursive: true })
   fs.writeFileSync(
@@ -94,6 +101,11 @@ function record(name, hour = 15.13) {
       width,
       mirrorPV,
       reflectionEye: mirror.position.toArray(),
+      wetUp: up.toArray(), wetLens: lens.toArray(),
+      roomFrame: lamps.roomFrame.value.toArray(), roomExtent: lamps.roomExtent.value.toArray(),
+      roomBulbs: lamps.roomBulbs.value.flatMap(lamp => lamp.toArray()),
+      terrace: indoor ? (w.rooms.light(indoor, unit, w.minutes) ? 2 : 3)
+        : rig.street?.hall || (w.trip.owner === rig.following && w.trip.indoor) ? 2 : rig.seat ? 1 : 0,
       reflectionView: mirror.matrixWorldInverse.toArray(),
       jets: [0, 1].flatMap((i) => {
         const f = flightAt(w.t, i)

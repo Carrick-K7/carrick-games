@@ -45,12 +45,14 @@ float shadeAt(vec3 n){
  return s/12.;
 }
 void main(){
- vec3 n=normalize(N), c=C;
+ vec3 n=normalize(N), c=C, coat=vec3(0.);
+ vec3 eye=vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z);
  vec2 wall=span*.5-abs(P.xz);
  float style=F.x;
  float sun=style==52.&&min(wall.x,wall.y)<-2.6?1.:shadeAt(n);
  float height=P.y-.22;
  vec3 key=normalize(vec3(3.,6.,4.));
+ if(style==53.&&dot(F.zw,F.zw)>.5)coat=mapleCoat(P,Q,n,eye,F.zw,day,lamps);
  float lambert=max(dot(n,key),0.);
  float side=dot(n,vec3(-.07,.075,.024));
  float grid=0.;
@@ -114,6 +116,7 @@ void main(){
  }
  if(style==3.||style==9.||style==10.)c+=C*(.31+.42*(1.-day));
  if(style==5.)c+=.09*C;
+ if(style==53.&&dot(F.zw,F.zw)>.5)c=mapleHighlight(c+coat,day);
  gl_FragColor=vec4(c,1.);
 }`
 export const roomScreen = `

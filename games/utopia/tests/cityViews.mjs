@@ -1,0 +1,103 @@
+// Keep IDs stable. Eye and aim are only for art inspection close-ups, in lot
+// coordinates when "lot" is present. Flight, visitor and section shots use
+// the game's camera. Do not copy these sampling overrides into the app.
+export const cityViews = [
+  { id: 'S01-porch', lot: 2057, eye: [3.93, 1.185, 4.18], aim: [2.668, 1.179, 2.44], fov: 39 },
+  { id: 'S02-home', lot: 2057, cut: [1, 0] },
+  { id: 'S03-cafe', view: 'counter', time: 572 },
+  { id: 'S04-noodles', lot: 2092, cut: [0, 0], time: 700 },
+  { id: 'S05-bed', lot: 2057, follow: '马雨桐', time: 1365 },
+  { id: 'S06-walk', eye: [44.39, 1.23, 19], aim: [43.65, 1.85, 29], fov: 50 },
+  { id: 'S07-lobby', lot: 8, eye: [-1.9, 1.18, 6.51], aim: [-.28, 1.58, 3.11], fov: 41 },
+  { id: 'S08-meeting', lot: 8, cut: [0, 2] },
+  { id: 'S09-skyline', fly: 9, time: 1066 },
+  { id: 'S10-bay', fly: 10 },
+  { id: 'S11-interchange', fly: 6 },
+  { id: 'S12-cockpit', drive: true, time: 1066 },
+  { id: 'S13-rail', fly: 20 },
+  { id: 'S14-airport', fly: 5 },
+  { id: 'S15-academy', fly: 8 },
+  { id: 'S16-ridge', fly: 17, time: 484 },
+  { id: 'S17-farm', fly: 21 },
+  { id: 'S18-beach', fly: 4 },
+  { id: 'S19-rides', fly: 19, time: 1150 },
+  { id: 'S20-works', goal: { x: 424, y: 2, z: -327, d: 204, pitch: .846, yaw: -.4 } },
+  { id: 'S21-port', fly: 23 },
+  { id: 'S22-rain', eye: [-110.69, 1.24, -73.7], aim: [-102, .91, -73.62], fov: 55, time: 1210, weather: 3 },
+  { id: 'S23-atlas', fly: 22 },
+  { id: 'S24-welcome', welcome: true },
+].map(v => ({ time: 680, weather: 0, ...v }))
+
+export function cityView(s) {
+  const { game: g, ui } = window
+  const w = g.world, d = g.display, c = g.camera
+  const lot = s.lot && w.lots.find(l => l.id === s.lot)
+  if (s.lot && !lot) throw Error('Missing building ' + s.lot)
+  g.closeSection()
+  c.stop()
+  g.mode('browse')
+  if (!ui.hidden) ui.action('hide')
+  c.keys.clear()
+  w.locked = true
+  if (w.weather !== s.weather) w.supply.setWeather(w, s.weather)
+  w.setTime(s.time)
+  w.t = 3.31
+  d.cam.userData.closedRoom = undefined
+  const car = w.coupe
+  const snapshot = s.drive && { ...car }
+  if (s.cut) {
+    g.openSection(lot, ...s.cut)
+    if (g.section?.unit !== s.cut[0] || g.section.floor !== s.cut[1]) throw Error('Incorrect room ' + s.id)
+    g.section.zoom = g.section.scale = 1.09
+  } else if (s.follow) {
+    const ma = w.people.find(a => a.name === s.follow)
+    w.rooms.reset()
+    Object.assign(ma, { at: lot, hidden: true, speed: 0, work: null, visit: undefined })
+    c.focus(ma)
+    w.rooms.enter(ma, 1095)
+    for (let i = 0; i < 1480; i++) {
+      w.rooms.advance(ma, .05, i < 740 ? 1095 : 1365)
+      c.update(.05, w)
+    }
+    if (ma.visit?.l !== lot || ma.visit.phase !== '就寝休息' || !ma.visit.still || ma.visit.motion) throw Error('Unsettled sleeper')
+  } else if (s.drive) {
+    Object.assign(car, { owned: true, active: true, cockpit: true, bay: -1, steer: .14, x: -106, y: .108, z: -74.56, a: 0, slope: 0, speed: 5.47 })
+    c.explore(w).pilot()
+    ui.refresh()
+  } else if (s.eye) {
+    const a = lot ? (lot.axis ?? 0) + lot.turn * Math.PI / 2 : 0
+    const cs = Math.cos(a), sn = Math.sin(a)
+    const point = ([x, y, z]) => lot ? [lot.x + x * cs + z * sn, y, lot.z + z * cs - x * sn] : [x, y, z]
+    const p = point(s.eye), q = point(s.aim)
+    c.update = () => {
+      const cam = d.cam
+      cam.position.set(...p)
+      cam.lookAt(...q)
+      cam.near = .052
+      cam.fov = s.fov
+      cam.updateProjectionMatrix()
+      cam.updateMatrixWorld()
+      c.now.d = Math.hypot(...p.map((x, i) => x - q[i]))
+    }
+  } else if (s.goal) Object.assign(c.goal, s.goal)
+  else c.fly(s.fly)
+  d.dirty = true
+  d.lastReflection = -1
+  if (!s.follow) c.update(0, w, true)
+  g.frame(0)
+  ui.tick(true)
+  if (s.eye) delete c.update
+  const cam = g.section?.cam ?? c.cam
+  const row = {
+    lot: lot?.id, time: w.minutes, weather: w.weather, t: w.t,
+    stage: c.following?.visit?.phase, room: g.section && [g.section.unit, g.section.floor],
+    eye: cam.position.toArray(), rotation: cam.quaternion.toArray(), projection: cam.projectionMatrix.toArray(),
+    size: [g.canvas.width, g.canvas.height], quality: d.level, calls: d.calls, triangles: d.triangles,
+  }
+  if (s.drive) {
+    c.stop()
+    Object.assign(car, snapshot)
+    ui.refresh()
+  }
+  return row
+}

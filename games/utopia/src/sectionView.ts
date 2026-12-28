@@ -59,6 +59,7 @@ export class Section {
     pixelSize: uniform(1 / 1024),
     signs: uniform<T.Texture | null>(null),
     maple: uniform<T.Texture | null>(null),
+    mapleSurface: uniform<T.Texture | null>(null),
   }
   output = {
     src: uniform(this.target.texture),
@@ -284,6 +285,7 @@ export class Section {
       high = d.level === 2
     this.u.signs.value = d.u.signs.value
     this.u.maple.value = d.u.maple.value
+    this.u.mapleSurface.value = d.u.mapleSurface.value
     const width = d.canvas.width,
       height = d.canvas.height
     this.target.samples = high ? 4 : d.level === 1 ? 2 : 0
