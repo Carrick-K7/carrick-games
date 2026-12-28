@@ -14,6 +14,24 @@ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 const norm=a=>mul(a,1/(hypot(...a)||1))
 const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i))
 const basis=(n)=>abs(n[0])>abs(n[1])&&abs(n[0])>abs(n[2])?0:abs(n[1])>abs(n[2])?1:2
+// Local box charts for isotropic relief. Choose the projection *after*
+// snapping to the archive grid. Even the last triangle at a rounded pole
+// then has UV area if it has spatial area. Integer UV steps keep the
+// worst-case stretch at sqrt(3) and preserve density across adjacent parts.
+export function reliefChart(unitsPerMetre,tilesPerMetre){
+ const step=tilesPerMetre/2
+ if(!Number.isInteger(step)||step<1)throw Error('Relief must align to the 4096 UV grid')
+ return {chart(points,faces){
+  const grid=points.map(p=>p.map(x=>Math.round(x/unitsPerMetre*8192)))
+  const axes=faces.map(([a,b,c])=>basis(cross(sub(grid[b],grid[a]),sub(grid[c],grid[a]))))
+  return (face,j)=>{
+   const axis=axes[face],p=grid[j]
+   const u=p[(axis+1)%3]*step,v=p[(axis+2)%3]*step
+   if(max(abs(u),abs(v))>32767)throw Error('Relief UV outside archive range')
+   return [u/4096,v/4096]
+  }
+ }}
+}
 const faces=(n,k,close)=>{let f=[];for(let i=0;i<k-1;i++)for(let j=0;j<n;j++){let a=i*n+j,b=i*n+(j+1)%n;f.push([a,a+n,b],[b,a+n,b+n])}
  if(close){const h=n*(k-1);for(let i=1;i<n-1;i++)f.push([0,i,i+1],[h,h+i+1,h+i])}
  return f}
@@ -46,11 +64,12 @@ export class Sculpt{
    if(!normals)for(const i of [a,b,c])smooth[i]=add(smooth[i],n)
    return n
   });
+  const chart=this.project?.chart?.(points,triangles)
   let cache=new Map()
   for(let i=0;i<triangles.length;i++){
    let normal=ft[i],dim=basis(normal)
    for(const j of triangles[i]){
-    let p=points[j],uv=this.project?this.project(p,normal):[p[dim===0?2:0]*this.tile,p[dim===1?2:1]*this.tile]
+    let p=points[j],uv=chart?chart(i,j):this.project?this.project(p,normal):[p[dim===0?2:0]*this.tile,p[dim===1?2:1]*this.tile]
     let hash=j+'.'+Math.round(uv[0]*10000)+'.'+Math.round(uv[1]*10000)
     if(!cache.has(hash)){
      cache.set(hash,dst.v.length/11);const value=brightness?brightness[j]:1;
@@ -268,7 +287,7 @@ export function archive(models,output,ao=true){
     if(!projected)for(let a=0;a<2;a++)verts.writeInt16LE(clip(Math.round(p.v[j+6+a]*(native?16384:4096)),-32767,32767),k+12+a*2)
    }
    offset+=n
-   const [points,faces,ranges]=/^gear\d+_/.test(model.name)?cleanSurface(verts,indices,pieces):[verts,indices,pieces]
+   const [points,faces,ranges]=/^(gear|hands)\d+_/.test(model.name)?cleanSurface(verts,indices,pieces):[verts,indices,pieces]
    count+=points.length/16-n
    nt+=(faces.length-indices.length)/3
    if(!faces.length)continue

@@ -177,6 +177,28 @@ node tests/with-browser-lock.mjs node games/fps/tools/matchbench.mjs gpu --full 
 2. 西库梯脚在 (−43, 26)，东库在 (43, −6)。沿地图梯子标记靠近，摇杆上推到半途，松手停驻，按换弹，再按住摇杆同时用第二指暂停。继续后登顶，反向下梯，按跳跃离梯，换副武器开火。各做一次横竖屏往返，检查按键、枪身和对局状态。
 3. 分别在近身交火和攀梯后暂停，记录平均帧率、P95 帧时与超过 50 毫秒的帧占比。暂停面板为[累计值](dist/pace.js)，要单测一段时，在起点将「帧率显示」关再开，恢复对局后再计时。记录环境和实操结果后才勾选真机项。
 
+## M9　实战质感基准和单项样片
+
+视觉目标是让玩家在正常持枪距离就能分辨触感。粗织物、细纹包胶、喷涂件和裸露钢件在转动时应有不同的高光宽度。背景灰度收敛，人物轮廓、瞄准窗口和手指接触面保持清楚。先以 2.22.2 的原始光照做对照。
+
+### 2.22.3　固定机位和手套表面
+
+- [x] [固定机位](tools/study-views.mjs)含原 27 个战场机位、17 把枪各 4 个动作、两套 VMX 各 4 个机位、两架检修梯各 3 个高度，以及投掷、士兵、装甲车侧面和两处屋顶。共 114 帧。相机、画布、动作时刻、枪号、手型、档次、渲染设备和 PNG 摘要随每组留档。
+- [x] [网格审计](tools/chart-audit.mjs)从解码后的顶点检查零面积面、无效 UV、面积和拉伸，按材质分别统计。运行 `node tools/model-audit.mjs --charts`。其他资产的超限只用于定位，验收约束见[手套测试](tests/glove-uv.test.mjs)。
+- [x] 两套手型的双档手套共 11,102 个有效包胶面。掌垫按量化后主平面展开，缝线沿线展开，急弯和端盖单独投影。无塌缩 UV，拉伸比最高 1.733 以内。去掉量化后面积为零的 1,338 个面。对比原手臂包，38,798 个有效面的逐角位置、法线、颜色和非包胶 UV 一致。长枪两档顶点 2,763 / 10,929，短枪 2,850 / 9,951。
+- [x] 2560 × 1440 共 114 帧同机位，另比对高清与首包各 13 帧、软件 13 帧、3840 × 2160 特写 4 帧。腕部和指侧的光滑色块恢复细纹，缝边无明显拉丝。软件路径 13 帧逐字节相同。4K 仅用于看细节。手臂包 196,787 字节，首局装备包 116,042 字节，增加 5,739 字节。未增加纹理请求。
+- [x] Windows Chrome 159.0.8154.113、RTX 5070、WebGL 2、2560 × 1440。单独重放突破、占领和车辆短片，分别为 130.7 / 128.5 / 126.2 FPS，P95 为 8.4 / 8.8 / 8.5 毫秒。12,026 帧里有 9 帧超过 50 毫秒，峰值 88.8 毫秒。前一次与采样连跑的进程退出码 143，其测量未用于验收。
+- [ ] 下一项对照为原稿分材质粗糙度和 VMX 壳体曲面。布料纤维、手指缝线的厚度与贴合另列手部批次。
+
+从仓库根目录用以下方式采样。用独立的批次名，禁止覆盖原图。默认保留全部 PNG，`--keep` 只限制落盘的图像，测量覆盖选中的每一帧。需要真实显卡时设置 `FPS_CHROME` 指向本机支持硬件加速的 Chrome。
+
+```sh
+node tests/with-browser-lock.mjs node games/fps/tools/surface-study.mjs field-a '--keep=^(rest-14|glove-14|roll-14|line-0)$'
+node tests/with-browser-lock.mjs node games/fps/tools/surface-study.mjs field-b --field '--views=^(rest-14|glove-14)$'
+node tests/with-browser-lock.mjs node games/fps/tools/surface-study.mjs soft-a --cpu '--views=^(rest-14|glove-14)$'
+node tests/with-browser-lock.mjs node games/fps/tools/surface-study.mjs detail-a --4k '--views=^(rest-14|glove-14)$'
+```
+
 ## 每批交付方式
 
 1. 开始前记录基线版本、枪号或点位、固定镜头和首载字节。一次试一个变量，先在软件预览和实战比较，再决定是否批量推广。Blender、Material Maker 和 build123d 只用于离线制作。
