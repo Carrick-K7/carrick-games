@@ -1,9 +1,7 @@
 // Offline modeler. Cross sections, swept curves and bevels in a Y-up right handed space.
 import * as T from '../dist/vendor/three.module.js'
-import {writeFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
-import {gzipSync} from 'node:zlib'
-import {packMeshes} from './packing.mjs'
+import {header,packMeshes} from './packing.mjs'
 import {boxUV} from '../dist/collection.js'
 export const {PI,cos,sin,abs,sqrt,min,max,pow,atan2,hypot}=Math, TAU=2*PI
 export const clip=(x,a=0,b=1)=>min(b,max(a,x)),mix=(a,b,t)=>a+t*(b-a),sp=(v,k)=>Math.sign(v)*abs(v)**k;
@@ -270,8 +268,8 @@ function compactCharts(points,faces,density){
   points.writeUInt32LE(0,16*i+12)
  }
 }
-export function archive(models,output,ao=true){
- const descriptor=[],data=[];let sum=0;
+export function archive(models,ao=true){
+ const descriptor=[],data=[]
  for(const model of models){
   const parts=Array.from(model.parts.values()),buf=[]
   let count=0,nt=0;
@@ -282,7 +280,8 @@ export function archive(models,output,ao=true){
   }
   const samples=model.l>0?36:12;
   const raw=Buffer.concat(buf),result=ao?spawnSync(process.env.AO||'/tmp/port-ao',[String(samples),String(model.radius||.09)],{input:raw,maxBuffer:128e6}):null
-  if(ao&&result.status!==0)throw Error(String(result.stderr));
+  if(ao&&result.status!==0)throw result.error||Error(String(result.stderr))
+  if(ao&&result.stdout.length!==4*count)throw Error('Incomplete AO for '+model.name)
   const shade=ao?new Float32Array(result.stdout.buffer,result.stdout.byteOffset,count):null;
   let offset=0;
   for(const p of parts){
@@ -295,6 +294,7 @@ export function archive(models,output,ao=true){
    for(let i=0;i<n;i++){
     const j=i*11,k=i*16
     const light=(shade?native?.78+.22*shade[i+offset]:shade[i+offset]:1)*127
+    if(!Number.isFinite(light))throw Error('Invalid baked light on '+model.name+' / '+p.j)
     const green=Math.round(p.v[j+9]*light)
     // The field grid is 1/4096, with normals on a 1/32 grid. Round hue
     // relative to green to avoid tinting neutral steel, keep full atlas UVs.
@@ -321,11 +321,7 @@ export function archive(models,output,ao=true){
    descriptor.push(row)
    data.push(points,Buffer.from(faces.buffer),Buffer.from(ranges.buffer))
   }
-  sum+=nt;console.log(model.name,count,'verts',nt,'triangles')
+  console.log(model.name,count,'verts',nt,'triangles')
  }
- let string=JSON.stringify(descriptor);while(string.length%4)string+=' ';
- const raw=Buffer.concat([Buffer.from(new Uint32Array([string.length]).buffer),Buffer.from(string),...data])
- const packed=/\/(?:portrait\d+|arms|addons)\.bin$/.test(output)
- const result=packed?packMeshes([raw]):gzipSync(raw,{level:8})
- writeFileSync(output,result);console.log(output,sum,'triangles',Math.round(result.length/1024),'KiB')
+ return packMeshes([Buffer.concat([header(descriptor),...data])])
 }

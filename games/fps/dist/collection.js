@@ -1,39 +1,41 @@
-import {fallState} from './fallen.js?v=2.22.5'
-import {deckAt} from './layout.js?v=2.22.5'
-import {bind,characterPose,hanging} from './motion.js?v=2.22.5'
-import {mannequin} from './skin.js?v=2.22.5'
+import {fallState} from './fallen.js?v=2.22.6'
+import {deckAt} from './layout.js?v=2.22.6'
+import {bind,characterPose,hanging} from './motion.js?v=2.22.6'
+import {mannequin} from './skin.js?v=2.22.6'
 export {characterPose}
 import * as T from './vendor/three.core.js';
-import {texImage,texture} from './geo.js?v=2.22.5';
-import {carryFor} from './carry.js?v=2.22.5'
-import {kits,clamp,trace} from './world.js?v=2.22.5';
+import {texImage,texture} from './geo.js?v=2.22.6';
+import {carryFor} from './carry.js?v=2.22.6'
+import {kits,clamp,trace} from './world.js?v=2.22.6';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
-// Undo tools/compact.mjs' byte planes before passing the original interleaved
+// Undo tools/packing.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.
 export function restoreGeometry(raw){
  const src=new Uint8Array(raw)
  if(!(src[3]&128))return raw
- const colourDelta=src[3]&0x40,zigzag=src[3]&0x20
- const size=new DataView(raw).getUint32(0,true)&0x1fffffff
+ const colourDelta=src[3]&0x40,zigzag=src[3]&0x20,predicted=src[3]&0x10
+ if(predicted&&(!colourDelta||!zigzag))throw Error('Invalid mesh flags')
+ const size=new DataView(raw).getUint32(0,true)&0x0fffffff
  const rows=JSON.parse(new TextDecoder().decode(new Uint8Array(raw,4,size)))
  const header=4+size
- let end=header
+ let end=header,blocks=0
  const spans=rows.map(([,,,vertices,indices,chunks])=>{
   const start=end,faces=start+vertices*16,bounds=faces+indices*4
   end=bounds+chunks*4
-  if(![vertices,indices,chunks].every(n=>Number.isSafeInteger(n)&&n>=0)||end>src.length)
-   throw Error('Invalid mesh span')
+  if(![vertices,indices,chunks].every(n=>Number.isSafeInteger(n)&&n>=0)||chunks%8)throw Error('Invalid mesh span')
+  if(predicted)blocks+=chunks/8
+  if(end-blocks*12>src.length)throw Error('Invalid mesh span')
   return [start,faces,bounds,end]
  })
- if(end!==src.length)throw Error('Incomplete mesh archive')
+ if(end-blocks*12!==src.length)throw Error('Incomplete mesh archive')
  const dst=new Uint8Array(end)
  dst.set(src.subarray(0,header))
- dst[3]&=0x1f
+ dst[3]&=0x0f
  let offset=header
  for(const [column,stride] of [[0,16],[1,4]]){
   for(let b=0;b<stride;b++){
    let value=0
-   const absolute=zigzag&&(stride===4||b<6||b>=12)
+   const absolute=zigzag&&(stride===4||b<6||(predicted&&b===8)||b>=12)
    for(const span of spans){
     for(let i=span[column]+b;i<span[column+1];i+=stride){
      value=absolute?src[offset++]:(value+src[offset++])&255
@@ -62,11 +64,34 @@ export function restoreGeometry(raw){
  // The earlier byte-plane format stored absolute RGB channels.
  if(colourDelta)for(const [start,faces] of spans){
   for(let i=start+9;i<faces;i+=16){
+   if(predicted){
+    const x=dst[i-3]<<24>>24,y=dst[i-2]<<24>>24,code=dst[i-1]
+    const q=Math.round(Math.sqrt(Math.max(0,127*127-x*x-y*y)))
+    const mag=((code>>>1)+q)&127
+    dst[i-1]=code&1?~mag:mag
+   }
    dst[i]+=dst[i+1]
    dst[i+2]+=dst[i+1]
   }
  }
- for(const [,,start,stop] of spans){
+ if(predicted){
+  const view=new DataView(dst.buffer)
+  let block=0
+  for(const [start,faces,bounds,stop] of spans){
+   let v=0,f=0
+   for(let i=bounds;i<stop;i+=32,block++){
+    const j=offset+block
+    for(let b=0;b<16;b++)dst[i+b]=src[j+b*blocks]
+    const count=src[j+16*blocks]|(src[j+17*blocks]<<8)
+    const n=src[j+18*blocks]|(src[j+19*blocks]<<8)
+    if(!count||!n)throw Error('Empty mesh chunk')
+    view.setFloat32(i+16,v,true);view.setFloat32(i+20,count,true)
+    view.setFloat32(i+24,f,true);view.setFloat32(i+28,n,true)
+    v+=count;f+=n
+   }
+   if(bounds<stop&&(v*16!==faces-start||f*4!==bounds-faces))throw Error('Invalid mesh chunks')
+  }
+ }else for(const [,,start,stop] of spans){
   dst.set(src.subarray(offset,offset+stop-start),start)
   offset+=stop-start
  }

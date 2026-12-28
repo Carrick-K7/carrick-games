@@ -134,7 +134,9 @@ function prepareStudy() {
         const [a,b,c,u,v,w]=faces[i];
         eye.up.set(u,v,w); eye.lookAt(x+a,y+b,z+c);
         eye.updateMatrixWorld(true);
-        primary.render(owner.scene,eye);
+        const close=owner.furnishings?.closeStock;
+        if(close)close.draw(eye,()=>primary.render(owner.scene,eye));
+        else primary.render(owner.scene,eye);
         main.readPixels(0,0,resolution,resolution,main.RGBA,main.FLOAT,pixels);
         const error=main.getError();if(error!==main.NO_ERROR)throw Error('HDR readPixels '+error);
         let peak=0, sum=0;

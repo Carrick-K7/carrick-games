@@ -7,12 +7,12 @@ import { turn, type FurnitureKit } from './villaFurnitureForms.js';
 const swatches = {
   chalk: [218, 211, 191, 174, 0], tile: [184, 197, 181, 106, 0],
   lacquer: [151, 160, 144, 158, 0], nickel: [196, 191, 177, 121, 115],
-  celadon: [153, 179, 164, 112, 0], oatmeal: [219, 209, 180, 111, 0],
+  celadon: [153, 179, 164, 53, 0], oatmeal: [219, 209, 180, 77, 0],
   iron: [97, 96, 83, 172, 49], brass: [184, 161, 118, 123, 115],
   biscuit: [166, 134, 102, 211, 0], ochre: [158, 102, 70, 164, 0],
   linen: [212, 202, 177, 235, 0], indigo: [86, 109, 112, 224, 0],
   pear: [187, 172, 87, 151, 0], russet: [191, 120, 76, 163, 0],
-  tenmoku: [82, 64, 49, 116, 0], oil: [103, 113, 66, 91, 0],
+  tenmoku: [82, 64, 49, 24, 0], oil: [103, 113, 66, 91, 0],
 } as const;
 export type PantrySwatch = keyof typeof swatches;
 const cells = Object.keys(swatches) as PantrySwatch[], size = 256, cell = size / 4;
@@ -38,6 +38,8 @@ export function registerPantryFinish(k: FurnitureKit, material: THREE.Material, 
       if (name === 'chalk') { // sawn shell-limestone; sparse inclusions, not dark marble stripes
         const bedding = Math.sin(v * 18 + .75 * Math.sin(7 * u + v * 2)) + .45 * wave;
         tint = bedding * 2.7 + (grit - .52) * 11 - (grit > .957 ? 13 : 0); wear = (grit - .42) * 18;
+      } else if (name === 'tenmoku') {
+        tint=wave*.9;wear=(grit-.5)*4;
       } else if (name === 'nickel' || name === 'brass' || name === 'iron') {
         const brush = noise(x >> 4, y, page + 6); tint = (brush - .5) * 15 + (grit - .5) * 5; wear = (brush - .5) * 90;
       } else if (name === 'linen' || name === 'indigo') {
@@ -77,7 +79,7 @@ export function wheelFinish(profile: Ring[], segments: number) {
 /** Chart each part before its local transform. Don't run an entire tile from a
  * cylindrical seam to a pole: real deck/field faces have planar cut directions. */
 export function pantryPart(k: FurnitureKit, g: THREE.BufferGeometry, name: PantrySwatch,
-  x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, projection: 'horizontal' | 'face' | 'turned' = 'horizontal', variation = 0) {
+  x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, projection: 'horizontal' | 'face' | 'turned' | 'wheel' = 'horizontal', variation = 0) {
   const palette = instance.get(k);
   if (palette) {
     const page = cells.indexOf(name), p = g.getAttribute('position'); g.computeBoundingBox(); const b = g.boundingBox!, span = b.getSize(new THREE.Vector3());
@@ -85,6 +87,8 @@ export function pantryPart(k: FurnitureKit, g: THREE.BufferGeometry, name: Pantr
     const uv = g.getAttribute('uv'), half = Math.floor(Math.abs(variation)) % 2, inset = 3;
     for (let i = 0; i < p.count; i++) {
       let u = (p.getX(i) - b.min.x) / (span.x || 1), v = projection === 'horizontal' ? (p.getZ(i) - b.min.z) / (span.z || 1) : (p.getY(i) - b.min.y) / (span.y || 1);
+      // The fine lathe already has separate vertices at the chart seam.
+      if (projection === 'wheel') u = uv.getX(i);
       if (projection === 'turned') u = Math.atan2(p.getZ(i), p.getX(i)) / (2 * Math.PI) + .5;
       if (half) u = 1 - u;
       u = u * .76 + .20 * (.5 + .5 * Math.sin(variation * 2.39)); v = v * .86 + .105 * (.5 + .5 * Math.sin(variation * 1.12));

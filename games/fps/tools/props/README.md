@@ -26,10 +26,25 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
   --python tools/props/studio.py -- "$FPS_STUDIO_ROOT" "$FPS_STUDIO"
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
   --python tools/props/response.py -- "$FPS_STUDIO_ROOT" "$FPS_STUDIO"
-sh tools/rebuild.sh kit recon arms
+export FPS_GLB_DATA="$PWD/../../.ci/glbs.json"
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
+  --python tools/props/read.py -- "$FPS_GLB_DATA"
+sh tools/rebuild.sh
 node tools/compact.mjs --models
 node tools/resources.mjs
 ```
+
+从 2.22.6 起，`studio.py` 和 `read.py` 读入前核对清单中的原稿摘要。`read.py` 默认只检查已发布的六张 JPEG 图集。确需从已核准的 GLB 重建图集时，将 `--write-atlas` 放在 `--` 与输出路径之间。它直接取出原始 JPEG 字节。
+
+不带分组的 `sh tools/rebuild.sh` 重建完整的 23 包。可指定 `kit`、`addons`、`arms`、`recon`、`atlas`、`flight`，其中 `kit` 包含 `addons`。收齐所选模型并确认烘焙成功后再写入受管理文件。重建后在同一制作环境运行以下命令检查确定性。检查模式不改游戏资源。
+
+```sh
+sh tools/rebuild.sh --check
+node tools/compact.mjs --models --check
+node tools/resources.mjs --check
+```
+
+模型使用本项目的右手坐标系，Y 向上，朝屏幕的方向为负 Z。输入阶段保留原稿与游戏的轴向适配，顶点写入 1/8192 网格，首局枪械和配件位置取偶数网格点。飞机解包后统一放大四倍。不得直接把导出程序的单位套到游戏动画节点。用[清单和对照](../../MODELING.md#m10模型来源重建与无损交付)核查所影响的模型、部件和材质。
 
 ### 原稿表面采样
 
@@ -39,7 +54,7 @@ node tools/resources.mjs
 
 通过 `node tests/finish-band.test.mjs` 复查首包、两档网格和分区范围，另运行 `node tests/finish.test.mjs` 与 `node tests/oxide.test.mjs` 核对贴图、原有材质和配件隔离。采样结果和源工程均无需随网页分发。
 
-只重烘配件时，先生成 `FPS_PRISM`，然后运行 `sh tools/rebuild.sh addons`、`node tools/compact.mjs --models` 和 `node tools/resources.mjs`。使用 Windows 版 Blender 时，用 `wslpath -w` 将传入 Blender 的脚本、输入和输出转换成 Windows 路径。另一个系统中使用对应的 Python 和 Blender 安装路径。已在本工作树内导出两份中间数据后，可以从 `sh tools/rebuild.sh` 开始。使用分离的编辑器环境时，可预先用同一后台模式运行 `tools/props/read.py`，将 `--` 后的输出文件路径提供给 `FPS_GLB_DATA`。脚本不保存、修改或执行原工程中的脚本。更新原稿时按实际交付范围复核来源，再更新清单。
+从 WSL 使用 Windows 版 Blender 时，用 `wslpath -w` 将传入 Blender 的脚本、输入和输出转换成 Windows 路径，传给 Node 的环境变量仍用本地路径。重新使用中间数据时核对所属原稿与导出版本。脚本不保存、修改或执行原工程中的脚本。更新原稿时按实际交付范围复核来源，再更新清单。
 
 `dist/rigs.js` 记录镜头轴线，`tools/props/studio.mjs` 处理游戏坐标、材质和可动组件。镜头和动作共用两档模型。首局低细节贴图投影由客户端还原，原始图集保留纹理坐标。近景与首局模型使用相同的可逆压缩。可通过 `tests/imported.test.mjs`、`tests/assets.test.mjs`、`tests/attachments.test.mjs`、`tests/arsenal.test.mjs` 和 `tests/compact.test.mjs` 检查贴图、几何、配装、回放及加载预算。
 

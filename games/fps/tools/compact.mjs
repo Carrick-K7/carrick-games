@@ -12,20 +12,26 @@ process.chdir(fileURLToPath(new URL('..',import.meta.url)))
 const art='dist/art/'
 function save(file,bytes){
  console.log(file,bytes.length)
- writeFileSync(art+file,bytes)
+ if(process.argv.includes('--check'))assert(readFileSync(art+file).equals(bytes),'Stale compact asset '+file)
+ else writeFileSync(art+file,bytes)
 }
+if(process.argv.includes('--check')&&!process.argv.includes('--models'))throw Error('Use --check with --models')
+if(process.argv.includes('--models')&&process.argv.includes('--opening'))throw Error('Choose --models or --opening')
 function geometry(file,archives,accept){
  const source=archives.map(name=>{
   const raw=gunzipSync(readFileSync(art+name+'.bin'))
   return Buffer.from(restoreGeometry(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength)))
  })
- save(file+'.bin',packMeshes(source,accept))
+ return [file+'.bin',packMeshes(source,accept)]
 }
 const openingOnly=process.argv.includes('--opening')
 if(!openingOnly){
- geometry('field-kit',['kit'],()=>true)
- geometry('field-units',['recon','atlas','flight'],name=>!name.endsWith('2'))
- geometry('field-gear',['arms','addons'],name=>name.endsWith('1'))
+ const meshes=[
+  geometry('field-kit',['kit'],()=>true),
+  geometry('field-units',['recon','atlas','flight'],name=>!name.endsWith('2')),
+  geometry('field-gear',['arms','addons'],name=>name.endsWith('1'))
+ ]
+ for(const [name,bytes] of meshes)save(name,bytes)
  if(process.argv.includes('--models'))process.exit(0)
 }
 

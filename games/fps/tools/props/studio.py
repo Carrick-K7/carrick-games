@@ -120,6 +120,9 @@ def encode(data, name, joint, mesh):
 
 def extract(key, folder):
     f = Path(source)/folder/'blend'/(folder.replace('-', '_')+'.blend')
+    signature = hashlib.sha256(f.read_bytes()).hexdigest()
+    if signature != manifest[str(key)]['sourceHash']:
+        raise ValueError('Unregistered Blender project ' + folder)
     bpy.ops.wm.open_mainfile(filepath=str(f), load_ui=False, use_scripts=False)
     if bpy.data.libraries:
         raise ValueError('A self-contained source is required')
@@ -149,7 +152,9 @@ def extract(key, folder):
         mesh.update()
         obj = bpy.data.objects.new('Preview_'+name,mesh)
         scene.collection.objects.link(obj)
-        if fraction < 1:
+        # Blender leaves three-face trim unchanged and warns if the
+        # decimator is attached after welding has reduced it this far.
+        if fraction < 1 and len(mesh.polygons) > 3:
             mod = obj.modifiers.new('Field LOD','DECIMATE')
             mod.ratio = fraction
             mod.use_collapse_triangulate = True
@@ -164,7 +169,7 @@ def extract(key, folder):
         mesh.set_sharp_from_angle(angle=.83)
         encode(low,name,joint,mesh)
         ev.to_mesh_clear()
-    stats = dict(project=folder, sourceHash=hashlib.sha256(f.read_bytes()).hexdigest(),
+    stats = dict(project=folder, sourceHash=signature,
                  detail=sum(len(q[-1])//3 for q in high), field=sum(len(q[-1])//3 for q in low))
     print('Carrick',key,folder,stats['detail'],stats['field'],flush=True)
     for suffix,data in (('1',low),('2',high),('source',stats)):
