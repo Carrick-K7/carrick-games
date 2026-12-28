@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { villaQuarryStone } from './villaQuarryFinish.js';
+import { faceVillaStone } from './villaAshlar.js';
+import { fitVillaLanterns, type VillaEntryGlass } from './villaEntryLantern.js';
 import { VillaModelBuilder, villaMaterial } from './villaModel.js';
 import { millSection, slabFaces, type Section } from './villaArchitecturalStock.js';
 import { courseSurface } from './villaFloorFinish.js';
@@ -32,7 +35,8 @@ const stoneCourse: Section = [[0,0],[.039,0],[.039,.152],[.034,.163],[.021,.177]
 const coping: Section = [[-.225,-.094],[-.040,-.094],[.006,-.064],[.112,-.064],[.112,-.046],[.131,-.046],[.131,-.064],[.177,-.064],
   [.204,-.049],[.238,-.033],[.238,.075],[.219,.095],[-.225,.095]];
 
-export function createVillaEnvelope(parent: THREE.Object3D, m: VillaSurfaces) {
+export function createVillaEnvelope(parent: THREE.Object3D, m: VillaSurfaces,
+  quarry=villaQuarryStone(), entry?:VillaEntryGlass) {
   const shell = new VillaModelBuilder(parent, 'villa-fabric-and-joinery');
   const agedBronze = villaMaterial('#52473f', .43, .58), gasket = villaMaterial('#343736', .87);
   const interior = roomFinishes();
@@ -79,7 +83,7 @@ export function createVillaEnvelope(parent: THREE.Object3D, m: VillaSurfaces) {
         shell.geometry(millSection('y',3.04,shape), oiledOak,[side*half,1.52,0]);
       }
       shell.geometry(millSection('x',length,jamb.map(([w,d])=>[d,w*1.48])),oiledOak,[0,2.96,0]);
-      if(outerSpan(s)) shell.geometry(millSection('x',length,[[-.13,-.006],[.161,-.006],[.161,.002],[.098,.012],[-.105,.012],[-.13,.002]]),agedBronze,[0,0,0]);
+      if(outerSpan(s)) shell.geometry(millSection('x',length,[[-.13,-.006],[.215,-.006],[.215,.002],[.098,.012],[-.105,.012],[-.13,.002]]),agedBronze,[0,0,0]);
       return;
     }
     const n = Math.ceil(length/1.65), step = length/n;
@@ -112,7 +116,16 @@ export function createVillaEnvelope(parent: THREE.Object3D, m: VillaSurfaces) {
         const count=Math.ceil(length/1.28), step=length/count;
         for(let i=0;i<count;i++) {
           const at=-length/2+(i+.5)*step, g=millSection('x',Math.max(.005,step-.006),stoneCourse,'bedded'), p=g.getAttribute('position');
-          shell.geometry(stoneTint(g,i+Math.round(s.from*17+s.fixed*23),j=>.98-(s.base===0?.28:.13)*Math.exp(-p.getY(j)/.046)),plinth,[at,.002,.11]);
+          const onHouse=s.base<7.2&&(s.axis==='x'?(s.fixed===S.inner||s.fixed===N.inner):
+            s.fixed===W.inner||s.fixed===E.inner&&s.from>=G.maxZ);
+          const piece=i+Math.round(s.from*17+s.fixed*23);
+          if(onHouse){
+            const uv=g.getAttribute('uv');
+            for(let k=0;k<uv.count;k++)uv.setXY(k,uv.getX(k)*2.5/2.56+sample01(piece,52),
+              uv.getY(k)*2.5/1.28+sample01(piece,184));
+          }
+          shell.geometry(stoneTint(g,piece,j=>.98-(s.base===0?.28:.13)*Math.exp(-p.getY(j)/.046)),
+            onHouse?quarry:plinth,[at,.002,.11]);
         }
       } else shell.geometry(millSection('x',length,baseboard.map(([d,h])=>[side*d,h])),ash,[0,.002,side*.11]);
     }
@@ -166,6 +179,10 @@ export function createVillaEnvelope(parent: THREE.Object3D, m: VillaSurfaces) {
     const x=19.40+i*.52;
     shell.geometry(millSection('z',6.55,[[-.031,0],[.031,0],[.031,-.065],[.022,-.078],[-.02,-.078],[-.031,-.066]]),ash,[x,6.893,-5.02]);
   }
+  faceVillaStone(shell,quarry);
+  fitVillaLanterns(shell,agedBronze,entry??{
+    opal:villaMaterial('#e9dfca',.66),flux:{value:new THREE.Color(0)},
+  },quarry);
   fitRoomLining(shell,interior);
   fitCeiling(shell,interior);
   shell.finish(); return shell.root;

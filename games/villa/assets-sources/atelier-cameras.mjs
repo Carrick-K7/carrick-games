@@ -1,5 +1,6 @@
 // Metres, Y up, actual vertical FOV in degrees. Named poses are inspection eyes,
 // not spawn points. Do not drag objects for a photo or borrow legacy seat state.
+import { porticoViews } from './portico-views.mjs';
 import { rainStudies } from './weather-views.mjs';
 import { atelierViews } from '../tests/atelier-views.mjs';
 import { exteriorViews } from '../tests/exterior-views.mjs';
@@ -90,6 +91,12 @@ for(const key of downpour){
   if(Object.hasOwn(cameras,key))throw Error('Duplicate camera '+key);
   cameras[key]=rainStudies[key];
 }
+export const portico=Object.keys(porticoViews);
+for(const key of portico){
+  if(Object.hasOwn(cameras,key))throw Error('Duplicate camera '+key);
+  cameras[key]=porticoViews[key];
+}
+light['arrival-lit']={...light.night,entry:1};
 export const salon = 'drive entry entry-west salon window window-seat curtain pelmet oak oak-close soffit plaster jamb sill sofa chaise saddle stitch throw rug table books hearth brick mantel lamp tank gallery'.split(' ');
 export const travels = 'drive porch entry entry-west salon window window-seat curtain oak soffit sofa chaise saddle stitch throw rug table hearth lamp tank kitchen tea-hall master bath pool garage sedan lawn hangar g700'.split(' ');
 // 36 cm truck across each subject. The target stays fixed, so highlights should travel smoothly.

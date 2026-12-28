@@ -28,6 +28,7 @@ import { createVillaBrookWalk } from './villaBrookWalk.js';
 import { createVillaPastureBlooms } from './villaPastureBlooms.js';
 import { createVillaLandingLibrary } from './villaLandingLibrary.js';
 import { VILLA_ESTATE_BOUNDS } from './villaEstateLayout.js';
+import { villaQuarryStone, loadVillaQuarry } from './villaQuarryFinish.js';
 import { createVillaEnvelope } from './villaEnvelope.js';
 import { createVillaStairAndGuards, createVillaPergola } from './villaCirculationModel.js';
 import { createVillaPoolside } from './villaPoolside.js';
@@ -329,6 +330,7 @@ export class VillaScene {
   private readonly roomMirrors: ReturnType<typeof installVillaRoomMirrors>;
   private readonly roomSwatches: ReturnType<typeof interiorSwatches>;
   private readonly groundSwatches: ReturnType<typeof courtyardSwatches>;
+  private readonly quarry?: ReturnType<typeof loadVillaQuarry>;
   private readonly loom?: ReturnType<typeof loadVillaLoom>;
   private readonly radiance?: VillaRoomRadiance;
   private readonly surveyedSun: ReturnType<typeof addSurveyedSun>;
@@ -488,7 +490,11 @@ export class VillaScene {
     };
     this.homeModel = createVillaHomeModel(this.scene);
     const glow = (id: string) => this.homeModel.glow(id);
-    createVillaEnvelope(this.scene, materials);
+    const limestone=villaQuarryStone();
+    createVillaEnvelope(this.scene, materials,limestone,this.homeModel.portico);
+    if(!this.lowSpec && this.renderer.capabilities.maxTextureSize>=4096 && resolveAsset && typeof createImageBitmap==='function'){
+      this.quarry=loadVillaQuarry(limestone,resolveAsset,finishReady);
+    }
     createVillaStairAndGuards(this.scene, materials, glow);
     this.colliders = [...VILLA_WALL_COLLIDERS, ...VILLA_RAILS, ...createVillaPergola(this.scene, materials, glow('terrace'))];
     const poolFinishes=createVillaPoolFinishMaps();
@@ -1049,6 +1055,7 @@ export class VillaScene {
     this.contactLight?.dispose(); this.contactLight = null;
     this.readback?.dispose(); this.readback=null; this.homeCutKey=null;
     this.roomMirrors?.dispose();this.staticView?.dispose();this.surveyedSun?.dispose();
+    this.quarry?.dispose();
     this.loom?.dispose();
     this.radiance?.dispose();
     this.executiveJet?.dispose();this.jetFootprint?.dispose();this.executiveJet=null;this.jetFootprint=null;this.lastJetState=null;
