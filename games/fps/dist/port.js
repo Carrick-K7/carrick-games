@@ -1,23 +1,23 @@
-import {tide} from './harbor-water.js?v=2.22.8'
-import {markPort} from './registry.js?v=2.22.8'
-import {fitStation,instrumentSheet} from './plant.js?v=2.22.8'
-import {onFullSize} from './preparation.js?v=2.22.8'
-import {galleryArt} from './gallery-art.js?v=2.22.8'
-import {roofArt} from './roof-art.js?v=2.22.8'
-import {roofAt} from './roofs.js?v=2.22.8'
-import {galleries,landingAt,upperLevel} from './gallery.js?v=2.22.8'
-import {control} from './control.js?v=2.22.8'
-import {viaducts} from './viaduct.js?v=2.22.8'
-import {spanAt} from './elevation.js?v=2.22.8'
-import {coast} from './harbour.js?v=2.22.8'
-import {quays} from './quays.js?v=2.22.8'
-import {district,screenPanel,hoist} from './district.js?v=2.22.8'
-import {halls,roomAt,deckAt} from './layout.js?v=2.22.8'
-import {marker} from './fabric.js?v=2.22.8'
-import {parked} from './fleet.js?v=2.22.8'
+import {tide} from './harbor-water.js?v=2.22.9'
+import {markPort} from './registry.js?v=2.22.9'
+import {fitStation,instrumentSheet} from './plant.js?v=2.22.9'
+import {onFullSize} from './preparation.js?v=2.22.9'
+import {galleryArt} from './gallery-art.js?v=2.22.9'
+import {roofArt} from './roof-art.js?v=2.22.9'
+import {roofAt} from './roofs.js?v=2.22.9'
+import {galleries,landingAt,upperLevel} from './gallery.js?v=2.22.9'
+import {control} from './control.js?v=2.22.9'
+import {viaducts} from './viaduct.js?v=2.22.9'
+import {spanAt} from './elevation.js?v=2.22.9'
+import {coast} from './harbour.js?v=2.22.9'
+import {quays} from './quays.js?v=2.22.9'
+import {district,screenPanel,hoist} from './district.js?v=2.22.9'
+import {halls,roomAt,deckAt} from './layout.js?v=2.22.9'
+import {marker} from './fabric.js?v=2.22.9'
+import {parked} from './fleet.js?v=2.22.9'
 import * as T from './vendor/three.module.js';
-import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.22.8';
-import {zones,rand} from './world.js?v=2.22.8';
+import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.22.9';
+import {zones,rand} from './world.js?v=2.22.9';
 
 const steel=0x434b4a,dark=0x1e292b,yellow=0xe69836,rust=0xc14e2a,light=0xffdb8f;
 // Faded marine paint. Reserve the stronger cyan and vermilion for combatants.
