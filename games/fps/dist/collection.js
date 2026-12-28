@@ -1,12 +1,12 @@
-import {fallState} from './fallen.js?v=2.22.3'
-import {deckAt} from './layout.js?v=2.22.3'
-import {bind,characterPose,hanging} from './motion.js?v=2.22.3'
-import {mannequin} from './skin.js?v=2.22.3'
+import {fallState} from './fallen.js?v=2.22.4'
+import {deckAt} from './layout.js?v=2.22.4'
+import {bind,characterPose,hanging} from './motion.js?v=2.22.4'
+import {mannequin} from './skin.js?v=2.22.4'
 export {characterPose}
 import * as T from './vendor/three.core.js';
-import {texImage,texture} from './geo.js?v=2.22.3';
-import {carryFor} from './carry.js?v=2.22.3'
-import {kits,clamp,trace} from './world.js?v=2.22.3';
+import {texImage,texture} from './geo.js?v=2.22.4';
+import {carryFor} from './carry.js?v=2.22.4'
+import {kits,clamp,trace} from './world.js?v=2.22.4';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Undo tools/compact.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.
@@ -72,13 +72,33 @@ export function restoreGeometry(raw){
  }
  return dst.buffer
 }
+// The bake keeps each original material in whole software culling chunks.
+// Expand the optional run lengths once. No extra batches or texture slots.
+function finishBands(g,count,runs){
+ const spans=g.userData.chunks
+ if(!Array.isArray(runs)||!runs.length||runs.length%2||spans.length%8)throw Error('Invalid surface runs')
+ const values=new Uint8Array(count*3)
+ let k=0,start=0
+ for(let j=0;j<runs.length;j+=2){
+  const chunks=runs[j],tag=runs[j+1]
+  k+=chunks*8
+  if(!Number.isSafeInteger(chunks)||chunks<1||k>spans.length||
+     !Number.isInteger(tag)||tag<0||tag>0xffffff)throw Error('Invalid surface span')
+  const end=spans[k-4]+spans[k-3],a=tag>>>16,b=tag>>8&255,c=tag&255
+  if(!Number.isInteger(end)||end<=start||end>count||a>b||b>c||(!b&&c))throw Error('Invalid finish band')
+  for(let i=start*3;i<end*3;i+=3){values[i]=a;values[i+1]=b;values[i+2]=c}
+  start=end
+ }
+ if(k!==spans.length||start!==count)throw Error('Incomplete finish bands')
+ g.setAttribute('finishBand',new T.BufferAttribute(values,3,true))
+}
 export function unpack(raw){
  raw=restoreGeometry(raw)
  const view=new DataView(raw);
  const size=view.getUint32(0,true);
  let offset=4+size;
  const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(raw,4,size))),out={};
- for(const [name,part,material,count,n,cl] of meta){
+ for(const [name,part,material,count,n,cl,runs] of meta){
   const tile=/^(AK|MN)_/.test(material)?16384:4096
   const projected=tile===4096&&/^(gear|addon_).*_1$/.test(name)
   const g=new T.BufferGeometry(),pos=new Float32Array(count*3),uv=new Float32Array(count*2),norm=new Float32Array(count*3),color=new Float32Array(count*3);
@@ -97,6 +117,7 @@ export function unpack(raw){
   for(const [key,data,stride] of [['position',pos,3],['normal',norm,3],['color',color,3],['uv',uv,2]])g.setAttribute(key,new T.BufferAttribute(data,stride))
   g.setIndex(new T.BufferAttribute(new Uint32Array(raw,offset,n),1));offset+=n*4
   g.userData.chunks=new Float32Array(raw,offset,cl);offset+=cl*4;g.userData.forge=true;
+  if(runs!==undefined)finishBands(g,count,runs)
   if(name.startsWith('kestrel')){
    for(let i=0;i<pos.length;i++)pos[i]*=4;
    for(let i=0;i<cl;i+=8)for(let j=0;j<4;j++)g.userData.chunks[i+j]*=4

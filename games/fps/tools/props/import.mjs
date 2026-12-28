@@ -56,7 +56,7 @@ function adapt(id,name,joint,v,i){
  if(name==='FrontSight_Post')x*=1.19
  return [x,y,z,-v[i+4],v[i+5],-v[i+3],v[i+6],v[i+7],1,1,1]
 }
-export function append(g,j,m,I,adaptPoint){
+export function append(g,j,m,I,adaptPoint,band=0){
   const key=j+'|'+m
   if(!I.length)return
   if(!g.parts.has(key))g.parts.set(key,{j,m,v:[],idx:[],pieces:[]})
@@ -84,6 +84,7 @@ export function append(g,j,m,I,adaptPoint){
    }
    if(lookup.size){
     const center=lo.map((v,i)=>(v+hi[i])*.5)
+    if(band)(dst.bands??=[])[dst.pieces.length/8]=band
     dst.pieces.push(...center,Math.hypot(...lo.map((v,i)=>v-hi[i]))*.502+.25,start,lookup.size,first,dst.idx.length-first)
    }
   }

@@ -218,8 +218,8 @@ export class Sculpt{
 // The packed vertex grid can collapse a tiny bevel or weld points on a
 // cap. Work after AO so surviving positions, tint, normals and seams keep
 // exactly their baked values. Never weld across a software culling chunk.
-export function cleanSurface(verts,indices,pieces){
- const points=Buffer.allocUnsafe(verts.length),faces=[],ranges=[]
+export function cleanSurface(verts,indices,pieces,bands){
+ const points=Buffer.allocUnsafe(verts.length),faces=[],ranges=[],runs=[]
  const seen=new Uint8Array(verts.length/16),remap=new Uint32Array(seen.length)
  let count=0
  const axis=(i,j)=>verts.readInt16LE(i*16+j)
@@ -247,8 +247,15 @@ export function cleanSurface(verts,indices,pieces){
   }
   for(let j=index;j<faces.length;j++)faces[j]=remap[faces[j]]
   ranges.push(...pieces.subarray(k,k+4),start,count-start,index,faces.length-index)
+  // The source finish is constant within a culling chunk. Count only
+  // surviving chunks. Generated trim can share this batch with a zero tag.
+  if(bands){
+   const tag=bands[k/8]||0
+   if(runs.at(-1)===tag)runs[runs.length-2]++
+   else runs.push(1,tag)
+  }
  }
- return [points.subarray(0,count*16),Uint32Array.from(faces),Float32Array.from(ranges)]
+ return [points.subarray(0,count*16),Uint32Array.from(faces),Float32Array.from(ranges),runs]
 }
 export function archive(models,output,ao=true){
  const descriptor=[],data=[];let sum=0;
@@ -287,11 +294,13 @@ export function archive(models,output,ao=true){
     if(!projected)for(let a=0;a<2;a++)verts.writeInt16LE(clip(Math.round(p.v[j+6+a]*(native?16384:4096)),-32767,32767),k+12+a*2)
    }
    offset+=n
-   const [points,faces,ranges]=/^(gear|hands)\d+_/.test(model.name)?cleanSurface(verts,indices,pieces):[verts,indices,pieces]
+   const [points,faces,ranges,runs]=/^(gear|hands)\d+_/.test(model.name)?cleanSurface(verts,indices,pieces,p.bands):[verts,indices,pieces]
    count+=points.length/16-n
    nt+=(faces.length-indices.length)/3
    if(!faces.length)continue
-   descriptor.push([model.name,p.j,p.m,points.length/16,faces.length,ranges.length])
+   const row=[model.name,p.j,p.m,points.length/16,faces.length,ranges.length]
+   if(runs?.length)row.push(runs)
+   descriptor.push(row)
    data.push(points,Buffer.from(faces.buffer),Buffer.from(ranges.buffer))
   }
   sum+=nt;console.log(model.name,count,'verts',nt,'triangles')

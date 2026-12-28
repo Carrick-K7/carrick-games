@@ -1,9 +1,9 @@
 const dither=[.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5]
-import {onFullSize} from './preparation.js?v=2.22.3'
-import {coast} from './harbour.js?v=2.22.3'
+import {onFullSize} from './preparation.js?v=2.22.4'
+import {coast} from './harbour.js?v=2.22.4'
 const gx=coast.groundX,gz=coast.groundZ,ux=512/gx,uz=1024/gz
 // Portable perspective rasterizer. Consumes the same indexed meshes as the accelerated path.
-import {lightFrame} from './daylight.js?v=2.22.3'
+import {lightFrame} from './daylight.js?v=2.22.4'
 import * as T from './vendor/three.core.js';
 const textures=new WeakMap();
 const skyEdge=[51,83,114]
@@ -52,10 +52,19 @@ function satinResponse(geo,mat){
  if(!values){
   const polish=mat.userData.polish
   const uv=geo.attributes.uv,pixels=new Uint32Array(mat.roughnessMap.image.data.buffer)
+  const band=geo.attributes.finishBand,scale=mat.userData.phase
   values=new Float32Array(uv.count)
   for(let i=0;i<uv.count;i++){
    const sample=sampleRGB(pixels,uv.getX(i)*32-.5,uv.getY(i)*32-.5,31,31,5)
-   const roughness=((sample>>8)&255)*mat.roughness/255
+   let roughness=((sample>>8)&255)*mat.roughness/255
+   if(band&&scale){
+    const mid=band.getY(i)
+    if(mid){
+     const d=roughness-scale[0]
+     const phase=Math.min(1.4,Math.max(-1.4,d*scale[d<0?1:2]))
+     roughness=Math.min(1,Math.max(.1,mid+phase*(d<0?mid-band.getX(i):band.getZ(i)-mid)))
+    }
+   }
    values[i]=Math.min(1.95,polish*polish/(roughness*roughness))
   }
   satinCache.set(geo,values)
