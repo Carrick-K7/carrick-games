@@ -30,13 +30,16 @@ export function satinBronze(){
   return m;
 }
 
-export function loadBronze(m:THREE.MeshPhysicalMaterial,resolve:(path:string)=>string,redraw:()=>void) {
+export function loadBronze(m:THREE.MeshPhysicalMaterial,resolve:(path:string)=>string,redraw:()=>void, receivers:readonly THREE.MeshStandardMaterial[]=[]) {
   const grainMap=m.map,reliefMap=m.normalMap;
   return deliverVillaPlates(VILLA_BRONZE,resolve,({grain,relief})=>{
     if(m.map!==grainMap||m.normalMap!==reliefMap)return false;
     m.map=villaPlate(grain,name+'/satin',false);
     m.normalMap=villaPlate(relief,name+'/brush',true);
     m.normalMap.userData.villaRelief='bronze';
+    // Stainless uses the same measured tool marks as bronze, with
+    // its own metal colour. Never recode the slope chart as sRGB.
+    for(const receiver of receivers)if(receiver.normalMap===reliefMap)receiver.normalMap=m.normalMap;
     grainMap?.dispose();reliefMap?.dispose();
     return true;
   },redraw);

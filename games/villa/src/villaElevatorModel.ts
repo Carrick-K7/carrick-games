@@ -1,3 +1,5 @@
+import type { VillaCloseStock } from './villaCloseStock.js';
+import { drawnRings,cabinTerrazzo,liftRail,serviceCrown } from './villaLiftTurnery.js';
 import { DATA_FONT } from './villaTypography.js';
 import * as THREE from 'three';
 import { VillaModelBuilder, villaMaterial } from './villaModel.js';
@@ -9,7 +11,7 @@ import { cabinKeys, cabinSteel, linerBlank, trackedSill } from './villaCabinDeta
 /** Scene-owned meshes/textures; the scene's normal disposal traversal owns cleanup.
  * Collision, arrival alignment and passenger support belong to villaElevator.ts.
  */
-export function createVillaElevatorModel(parent: THREE.Object3D): {
+export function createVillaElevatorModel(parent: THREE.Object3D,brushed=cabinSteel(),detail?:VillaCloseStock): {
   update(state: VillaElevatorState): boolean;
 } {
   const e = VILLA_ELEVATOR;
@@ -31,10 +33,15 @@ export function createVillaElevatorModel(parent: THREE.Object3D): {
   // the whole tower to its swapped location without rewriting ~40 literals.
   shaft.root.position.set(originX, 0, originZ);
   const bronze = villaMaterial('#8d7051', .36, .72);
-  const brushed = cabinSteel();
   const stone = villaMaterial('#e3dacb', .57);
-  // Warm ceramic tile for the car floor, with a slightly darker grout tone.
+  // A warm batch of the residence's terrazzo over a slightly darker bedding.
+  const bed=villaMaterial('#bfb5a6',.91);
+  bed.name='cabin / warm joint bed';
   const tile = villaMaterial('#d8cfc0', .42);
+  tile.name='cabin / honed terrazzo';
+  tile.userData.villaInteriorFinish='limestone';
+  tile.userData.villaInteriorSwatchTint='#fff9ee';
+  tile.userData.villaInteriorRelief=.47;
   const dark = villaMaterial('#302b26', .55, .3);
   const glass = new THREE.MeshStandardMaterial({
     color: '#dce7df', transparent: true, opacity: .12, roughness: .16,
@@ -46,24 +53,29 @@ export function createVillaElevatorModel(parent: THREE.Object3D): {
     color: '#fff0d5', emissive: '#ffe0a0', emissiveIntensity: .65, roughness: .6,
   });
   const canvas = document.createElement('canvas');
-  canvas.width = 256; canvas.height = 256;
+  canvas.width = canvas.height = 1024;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Villa elevator needs a 2D canvas');
   const texture = new THREE.CanvasTexture(canvas);
+  // Four texels per design unit keep numerals and opposed chevrons
+  // separate when viewed close to the three-stop panel.
+  ctx.setTransform(4,0,0,4,0,0);
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy=16;
+  texture.name='cabin / vitreous enamel type';
   // Engraving alone is ink. Unprinted pixels expose the real satin face/lens
   // below it; a black rectangular sticker must not cover a circular plunger.
   const labels = new THREE.MeshBasicMaterial({ map: texture, alphaTest: .30, toneMapped: false });
   // One atlas: cell (0,0) is the dynamic floor display; the rest are button legends.
   const label = (b: VillaModelBuilder, row: number, x: number, y: number, z: number,
-    width: number, height: number, yaw = 0) => {
+    width: number, height: number, yaw = 0,landing=false) => {
     const g = new THREE.PlaneGeometry(width, height);
     const uv = g.getAttribute('uv');
     const span = 32 / 256;
     for (let i = 0; i < uv.count; i++) {
       // Sample the SAME row/column that receives the painted glyph. Match the
       // physical lens aspect ratio, rather than stretching a narrow UV sliver.
-      uv.setX(i, .5 + (uv.getX(i) - .5) * span * width / height);
+      uv.setX(i,(landing?.25:.5) + (uv.getX(i) - .5) * span * width / height);
       uv.setY(i, 1 - row * span - (1 - uv.getY(i)) * span);
     }
     b.geometry(g, labels, [x, y, z], [0, yaw, 0]);
@@ -113,8 +125,8 @@ export function createVillaElevatorModel(parent: THREE.Object3D): {
       leaf.box(center, 2.265, depth, width, .05, .010, brushed, .001);
       // An extruded sash and compression seals return onto BOTH faces of the single
       // glass. Depth stays below the 14mm track pitch even at full telescope.
-      leaf.geometry(surround(width, 1.802, .005, [[0, -.004], [0, .004], [.002, .005], [.017, .005],
-        [.021, .003], [.024, .002], [.024, -.002], [.020, -.003], [.017, -.005], [.002, -.005], [0, -.004]], 2), brushed, [center, 1.34, depth]);
+      leaf.geometry(drawnRings(surround(width, 1.802, .005, [[0, -.004], [0, .004], [.002, .005], [.017, .005],
+        [.021, .003], [.024, .002], [.024, -.002], [.020, -.003], [.017, -.005], [.002, -.005], [0, -.004]], 2),12), brushed, [center, 1.34, depth]);
       leaf.geometry(surround(width - .044, 1.758, .004, [[0, -.003], [0, .003], [.004, .002],
         [.004, -.002], [0, -.003]], 2), dark, [center, 1.34, depth]);
       leaf.geometry(new THREE.PlaneGeometry(width - .047, 1.755), glass, [center, 1.34, depth]);
@@ -149,17 +161,17 @@ export function createVillaElevatorModel(parent: THREE.Object3D): {
     shaft.box(callX, y + 1.13, -5.025, .115, .235, .03, brushed, .006);
     shaft.geometry(vessel([[.020, 0], [.030, .001], [.032, .004], [.031, .008], [.026, .010], [.024, .008], [.023, .011],
       [.021, .013], [0, .013]], 20), bronze, [callX, y + 1.09, -5.008], [Math.PI / 2, 0, 0]);
-    label(shaft, floor + 1, callX, y + 1.195, -5.008, .052, .038);
+    label(shaft, floor + 1, callX, y + 1.195, -5.008, .052, .038,0,true);
     label(shaft, 4, callX, y + 1.09, -4.994, .038, .025);
     landings.push(makeDoors(shaft.root, `elevator-landing-${floor}-door`, y, -5.076));
   }
   shaft.finish();
 
-  const car = new IndexedFittingBuilder(shaft.root, 'elevator-car');
+  const car = new IndexedFittingBuilder(shaft.root,'elevator-car',detail);
   // Floor top is exactly state.y; the entire thickness travels below the passenger.
   // The car lives under the translated shaft root, so its floor uses local Z.
   car.box(localX((e.carMinX + e.carMaxX) / 2), -.055, localZ((e.carMinZ + e.carMaxZ) / 2),
-    e.carMaxX - e.carMinX, .11, e.carMaxZ - e.carMinZ, stone, .004);
+    e.carMaxX - e.carMinX, .11, e.carMaxZ - e.carMinZ, bed, .004);
   car.box(0, -.125, -6.24, CAR_W - .07, .03, 2.25, bronze, 0);
   const vents: [number, number, number, number][] = [];
   for (const x of [-CAR_W / 2 + .32, CAR_W / 2 - .32]) for (let i = 0; i < 6; i++) vents.push([x, .42 + i * .050, .105, .010]);
@@ -169,6 +181,9 @@ export function createVillaElevatorModel(parent: THREE.Object3D): {
     car.box(x, 2.347, -6.25, .048, .014, 1.92, brushed, .003);
     car.box(x, 2.338, -6.25, .029, .007, 1.896, warm, .002);
   }
+  const service=(near:boolean)=>serviceCrown(car,stone,bronze,dark,near);
+  if(detail)detail.model(()=>service(false),()=>service(true));
+  else service(false);
   // No second full-height side glass: slim cabin edge posts preserve sightlines.
   for (const x of [-CAR_W / 2 + .014, CAR_W / 2 - .014]) {
     for (const z of [-7.35, -5.15]) car.box(x, 1.175, z, .028, 2.35, .028, bronze, .003);
@@ -185,9 +200,13 @@ export function createVillaElevatorModel(parent: THREE.Object3D): {
     car.geometry(linerBlank(.28,2.292,.25+side*.2),brushed,[side*.985,1.167,-5.154],[0,Math.PI,0]);
   }
   car.geometry(millSection('x',CAR_W-.044,[[-.010,.003],[.012,.003],[.016,.008],[.016,.125],[.011,.132],[-.009,.132],[-.009,.125],[.009,.125],[.009,.012],[-.010,.012]]),bronze,[0,0,-7.369]);
-  car.geometry(cabinetPull(CAR_W-.312, .077, .0205), bronze, [0, 1.02, -7.367]);
-  for (const x of [-CAR_W/2+.156, CAR_W/2-.156]) car.geometry(vessel([[.024, 0], [.029, .002], [.030, .005], [.027, .009], [.021, .011]], 16), brushed,
-    [x, 1.02, -7.367], [Math.PI / 2, 0, 0]);
+  const distantRail=()=>{
+    car.geometry(cabinetPull(CAR_W-.312, .077, .0205), bronze, [0, 1.02, -7.367]);
+    for (const x of [-CAR_W/2+.156, CAR_W/2-.156]) car.geometry(drawnRings(vessel([[.024, 0], [.029, .002], [.030, .005], [.027, .009], [.021, .011]], 16),16), brushed,
+      [x, 1.02, -7.367], [Math.PI / 2, 0, 0]);
+  };
+  if(detail)detail.model(distantRail,()=>liftRail(car,bronze,brushed,CAR_W-.312));
+  else distantRail();
   car.geometry(millSection('x',CAR_W,[[-.038,0],[-.026,.002],[-.024,.018],[.023,.018],[.027,.002],[.038,0],[.038,.076],[-.038,.076]]),brushed,[0,2.300,-5.117]);
   // Flush COP on the rear-facing return, deep display bezel above the plungers.
   car.geometry(panel(.218,.638,.016,.025,.003),brushed,[COP_X,1.266,-5.170]);
@@ -202,19 +221,19 @@ export function createVillaElevatorModel(parent: THREE.Object3D): {
       car.geometry(vessel([[.00085,0],[.00082,.00045],[.00048,.00075],[0,.0008]],8),dark,[x,y+dy,-5.183],[-Math.PI/2,0,0]);
     }
   }
-  const seatKeys=cabinKeys(car,brushed,bronze,dark,label,COP_X);
+  const seatKeys=cabinKeys(car,bronze,dark,label,COP_X,detail);
   // Tiled car floor: warm stone tiles with visible grout and a bronze threshold
   // strip, so the cabin reads as a finished interior rather than bare ground.
   // A 4x4 field inside the cabin only: the previous loop added its running
   // offset twice, which pushed tiles out of the car and into the lobby floor.
-  const tileCols = 4, tileRows = 4, grout = .012, tileY = .003;
+  const tileCols = 4, tileRows = 4, grout = .0035, tileY = .003;
   const fieldXSpan = e.carMaxX - e.carMinX - .06, fieldRear=localZ(e.carMinZ)+.06, sillCenter=-5.1255;
   const fieldZ=sillCenter-.042-fieldRear;
   const tileW = (fieldXSpan - grout * (tileCols - 1)) / tileCols, tileD = (fieldZ - grout * (tileRows - 1)) / tileRows;
   const fieldX = localX((e.carMinX + e.carMaxX) / 2), fieldZc = fieldRear + fieldZ/2;
   for (let row = 0; row < tileRows; row++) for (let col = 0; col < tileCols; col++) {
-    car.box(fieldX - fieldXSpan / 2 + tileW / 2 + col * (tileW + grout), tileY,
-      fieldZc - fieldZ / 2 + tileD / 2 + row * (tileD + grout), tileW, .008, tileD, tile, .0015);
+    car.geometry(cabinTerrazzo(tileW,tileD,row*tileCols+col),tile,[fieldX - fieldXSpan / 2 + tileW / 2 + col * (tileW + grout), tileY,
+      fieldZc - fieldZ / 2 + tileD / 2 + row * (tileD + grout)]);
   }
   car.geometry(trackedSill(CAR_W-.05,true),brushed,[0,0,sillCenter]);
   const carDoors = makeDoors(car.root, 'elevator-car-door', 0, -5.114);
@@ -241,13 +260,16 @@ export function createVillaElevatorModel(parent: THREE.Object3D): {
     for(let floor=1;floor<=3;floor++) {
       // Inlaid numerals remain legible under an unlit directional return. The
       // destination changes to amber until arrival; no additional lit surface.
-      ctx.fillStyle=state.floor!==state.target&&state.target===floor-1?'#ffe4a1':'#f3f2e9';cell(floor,String(floor));
+      ctx.fillStyle=state.floor!==state.target&&state.target===floor-1?'#ffbd56':'#fff7dc';cell(floor,String(floor));
+      // The landing plate is silver. It needs the reverse contrast
+      // of the bottle-green key in the cabin.
+      ctx.fillStyle='#27251f';ctx.fillText(String(floor),64,floor*32+16);
     }
     ctx.fillStyle='#fff2c7';cell(4,'●');
     // Opposed chevrons and the central door seam: read as OPEN/CLOSE, not
     // previous/next. Keep the signs inside the round press faces on both keys.
     for(const row of [5,6]) {
-      const y=row*32+16;ctx.strokeStyle='#e4ece5';ctx.lineWidth=2.8;
+      const y=row*32+16;ctx.strokeStyle='#fff7dc';ctx.lineWidth=2.8;
       ctx.beginPath();ctx.moveTo(128,y-8);ctx.lineTo(128,y+8);
       for(const side of [-1,1]) {const x=128+side*6, d=side*(row===5?-1:1);
         ctx.moveTo(x+d*3.4,y-5.5);ctx.lineTo(x-d*2.1,y);ctx.lineTo(x+d*3.4,y+5.5);

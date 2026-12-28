@@ -6,6 +6,7 @@ import {VillaModelBuilder,villaMaterial} from '../src/villaModel.js';
 import {casePassage,fitFixedLight} from '../src/villaOpeningStock.js';
 import {drawnSection,satinBronze,loadBronze} from '../src/villaDrawnBronze.js';
 import {filterVillaMetalLight} from '../src/villaMetalOptics.js';
+import {cabinSteel} from '../src/villaCabinDetail.js';
 import {VILLA_BRONZE} from '../src/villaBronzeData.js';
 
 const scenes:THREE.Scene[]=[];
@@ -122,9 +123,15 @@ it.each([true,false])('decodes an atomic bronze pair and releases exactly once w
     return {ok:true,blob:async()=>({size:plate.bytes-Number(bad&&plate===VILLA_BRONZE.relief)})};
   });
   vi.stubGlobal('createImageBitmap',async()=>({width:2048,height:2048,close:closed}));
-  const loading=loadBronze(mat,p=>'/v/'+p,changed);
+  const steel=cabinSteel(mat.normalMap), independent=cabinSteel();
+  materials.add(steel);materials.add(independent);
+  const hairline=steel.map;
+  const loading=loadBronze(mat,p=>'/v/'+p,changed,[steel,independent]);
   expect(await loading.ready).toEqual({grain:'decoded',relief:bad?'failed':'decoded'});
   expect(changed).toHaveBeenCalledTimes(bad?0:1);
+  expect(steel.normalMap).toBe(mat.normalMap);
+  expect(steel.map).toBe(hairline);
+  expect(independent.normalMap).toBeNull();
   expect(old[0]===mat.map).toBe(bad);
   expect(old[1]===mat.normalMap).toBe(bad);
   expect(mat.map?.colorSpace).toBe(THREE.SRGBColorSpace);

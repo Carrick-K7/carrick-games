@@ -1,14 +1,17 @@
+import { plungerFace,plungerSeat,plungerEnamel } from './villaLiftTurnery.js';
+import type { VillaCloseStock } from './villaCloseStock.js';
+import { bindVillaRelief } from './villaFinishAtlas.js';
 import * as THREE from 'three';
 import { millSection, type Section } from './villaArchitecturalStock.js';
 import { finishTexture, sample01 } from './villaWeatheredFinish.js';
-import { IndexedFittingBuilder, vessel } from './villaFittingGeometry.js';
+import { IndexedFittingBuilder } from './villaFittingGeometry.js';
 import type { VillaModelBuilder } from './villaModel.js';
 import type { VillaElevatorState } from './villaElevator.js';
 
 /** The hairline runs parallel to the long side of each folded blank. A single
  * small, mip-filtered brushing chart serves the whole lift, including in CPU GL
  * where there is no room environment map. No pictures of reflected rooms. */
-export function cabinSteel() {
+export function cabinSteel(normalMap:THREE.Texture|null=null) {
   const w=128,h=64, data=new Uint8Array(w*h*4);
   for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
     const q=x/w*8, cell=Math.floor(q), t=q-cell, line=sample01(y,317),
@@ -17,7 +20,12 @@ export function cabinSteel() {
     data[i]=l;data[i+1]=l+1;data[i+2]=l+1;data[i+3]=255;
   }
   const brush=finishTexture('cabin / drawn stainless hairline',w,h,data);
-  const steel=new THREE.MeshStandardMaterial({color:'#e3e8e4',map:brush,roughness:.44,metalness:.44});
+  const steel=new THREE.MeshPhysicalMaterial({
+    color:'#e3e8e4',map:brush,roughness:.44,metalness:.46,normalMap,
+    anisotropy:normalMap?.32:0,anisotropyRotation:Math.PI/2,
+  });
+  steel.userData.villaInteriorRelief=.67;
+  bindVillaRelief(steel);
   steel.name='cabin / satin folded stainless'; return steel;
 }
 
@@ -28,8 +36,12 @@ export function linerBlank(width:number,height:number,grainOffset:number) {
     [-a+.010,.003],[a-.010,.003],[a-.004,.001],[a,-.003],[a,-.007],[a-.003,-.010],[a-.017,-.010],
     [a-.017,-.007],[a-.006,-.007],[a-.005,-.005],[a-.006,-.003],[a-.011,-.001],[-a+.011,-.001],
     [-a+.006,-.003],[-a+.005,-.005],[-a+.006,-.007],[-a+.017,-.007]];
-  const g=millSection('y',height,section), p=g.getAttribute('position'), uv=g.getAttribute('uv');
-  for(let i=0;i<p.count;i++) uv.setXY(i,grainOffset+p.getY(i)/.68,(p.getX(i)+p.getZ(i))/.165+grainOffset);
+  // Use developed length through the folds. Projecting x+z collapses
+  // every 45 degree return (and the caps) to a line in the normal chart.
+  const g=millSection('y',height,section),uv=g.getAttribute('uv');
+  for(let i=0;i<uv.count;i++){
+    uv.setXY(i,grainOffset+uv.getX(i)*2.5/1.60,grainOffset+uv.getY(i)*2.5/.256);
+  }
   return g;
 }
 
@@ -43,21 +55,22 @@ export function trackedSill(width:number, car:boolean) {
 }
 
 type Legend = (b:VillaModelBuilder,row:number,x:number,y:number,z:number,w:number,h:number,yaw?:number)=>void;
-/** Independent plungers in fixed, annular bezels. The five steel faces share
+/** Independent plungers in fixed, annular bezels. The five enamel faces share
  * one instanced draw; their engraved legends share one four-vertex-per-key draw.
  * Both move the same 4 mm into the bore. Never register a second input handler. */
-export function cabinKeys(car:IndexedFittingBuilder, steel:THREE.Material, ring:THREE.Material, rubber:THREE.Material, label:Legend, panelX = .823) {
+export function cabinKeys(car:IndexedFittingBuilder,ring:THREE.Material, rubber:THREE.Material, label:Legend, panelX = .823,detail?:VillaCloseStock) {
   const keys = [[panelX,1.335,.034,3],[panelX,1.230,.034,2],[panelX,1.125,.034,1],
     [panelX-.035,1.020,.026,5],[panelX+.035,1.020,.026,6]] as const;
-  const keysZ=-5.1835,cap=vessel([[.94,0],[1,.001],[1,.007],[.94,.010],[.83,.0115],[0,.0115]],24), pCap=cap.getAttribute('position');
-  const capUV=new Float32Array(pCap.count*2);for(let i=0;i<pCap.count;i++){capUV[2*i]=.4+pCap.getX(i)*.12;capUV[2*i+1]=.53+pCap.getZ(i)*.21;}
-  cap.setAttribute('uv',new THREE.BufferAttribute(capUV,2));const faces=new THREE.InstancedMesh(cap,steel,keys.length);
+  const keysZ=-5.1835,cap=plungerFace(false);
+  const faces=new THREE.InstancedMesh(cap,plungerEnamel(),keys.length);
+  if(detail)detail.variant(faces,plungerFace(true));
   faces.name='elevator-car / button plungers';faces.instanceMatrix.setUsage(THREE.DynamicDrawUsage);faces.receiveShadow=true;car.root.add(faces);
   const labels=new IndexedFittingBuilder(car.root,'elevator-car / key engravings'), dummy=new THREE.Object3D();
   for(const [x,y,r,row] of keys) {
     // Isolate the bore from the metal crown: the seal is still visible round a depressed key.
-    car.geometry(vessel([[r+.001,0],[r+.009,0],[r+.010,.002],[r+.009,.005],[r+.006,.0065],[r+.003,.006],[r+.001,.004],[r+.001,0]],24),ring,[x,y,keysZ],[-Math.PI/2,0,0]);
-    car.geometry(vessel([[r-.001,.001],[r+.0012,.001],[r+.0012,.004],[r-.001,.004]],20),rubber,[x,y,keysZ],[-Math.PI/2,0,0]);
+    const ringAt=(fine:boolean)=>plungerSeat(car,ring,rubber,x,y,keysZ,r,fine);
+    if(detail)detail.model(()=>ringAt(false),()=>ringAt(true));
+    else ringAt(false);
     label(labels,row,x,y,keysZ-.0118,r*1.64,r*1.54,Math.PI);
   }
   labels.finish();const glyph=(labels.root.children[0] as THREE.Mesh).geometry, p=glyph.getAttribute('position');

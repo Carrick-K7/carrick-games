@@ -1,3 +1,5 @@
+import { stairReturn } from './villaStairCasting.js';
+import { castSaddle,dressGrip,rakePost } from './villaStairCarving.js';
 import * as THREE from 'three';
 import { VillaModelBuilder, villaMaterial } from './villaModel.js';
 import { millSection, turnSection, type Section } from './villaArchitecturalStock.js';
@@ -21,9 +23,10 @@ type RailPoint = [number,number,number];
 
 /** Run the same section and its longitudinal grain through both turnbacks. Cross
  * sections stay vertical in plan, including where the incline levels into a bend. */
-function sweepHandstock(path: RailPoint[]) {
+const fineGrip=dressGrip(handstock);
+function sweepHandstock(path: RailPoint[],close=false) {
   const p:number[]=[], uv:number[]=[], idx:number[]=[], centers=path.map(v=>new THREE.Vector3(...v));
-  const right=new THREE.Vector3(), up=new THREE.Vector3(), section=handstock, n=section.length;
+  const right=new THREE.Vector3(), up=new THREE.Vector3(), section=close?fineGrip:handstock, n=section.length;
   const rings=centers.map((c,i)=>{
     const prev=centers[Math.max(0,i-1)], next=centers[Math.min(centers.length-1,i+1)];
     const tangent=c.clone().sub(prev).normalize().add(next.clone().sub(c).normalize()).normalize();
@@ -48,56 +51,104 @@ function sweepHandstock(path: RailPoint[]) {
     for(const [a,b,c] of cap) idx.push(start+a,start+(i?b:c),start+(i?c:b));
   }
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-  g.setIndex(idx);g.computeVertexNormals();return g;
+  g.setIndex(idx);g.computeVertexNormals();
+  if(close){
+    // The key retains square corners. Adjacent faces of the curved
+    // shoulder agree at the seam even in grazing specular light.
+    const normals=g.getAttribute('normal'),a=new THREE.Vector3(),c=new THREE.Vector3();
+    for(let j=5;j<n;j++)for(let i=0;i<rings.length;i++){
+      const k=2*(j*rings.length+i),l=k-2*rings.length+1;
+      a.fromBufferAttribute(normals,k).add(c.fromBufferAttribute(normals,l)).normalize();
+      normals.setXYZ(k,a.x,a.y,a.z);
+      normals.setXYZ(l,a.x,a.y,a.z);
+    }
+  }
+  return g;
 }
 
-export function createVillaStairAndGuards(parent: THREE.Object3D, m: VillaSurfaces, _galleryLight?: (id: string)=> THREE.Material, stock?:VillaCloseStock) {
+export function createVillaStairAndGuards(parent: THREE.Object3D, m: VillaSurfaces, _galleryLight?: (id: string)=> THREE.Material, stock?:VillaCloseStock,detail?:VillaCloseStock,
+    brush?:(material:THREE.MeshStandardMaterial,depth:number)=>void) {
   const b=new VillaModelBuilder(parent,'villa-stair-and-balustrades',stock);
   const finishes=villaStairFinishes(m), {hand, posts:casting, saddles:brass}=finishes;
-  fitVillaStairBody(b,finishes);
+  brush?.(casting,.66);brush?.(brass,.52);
+  if(detail)b.localStock(detail,[hand,casting,brass,finishes.insert]);
+  fitVillaStairBody(b,finishes,detail);
+  type Return={at:number,radius:number,dir:number,landing:boolean};
+  function gripRail(path:RailPoint[],turns:Return[]=[]){
+    const plain=()=>b.geometry(sweepHandstock(path),hand);
+    if(!detail){plain();return;}
+    detail.model(plain,()=>{
+      let head=0;
+      const segment:RailPoint[]=[];
+      for(const {at,radius,dir,landing} of turns){
+        const [x,y,z]=path[at]!;
+        segment.push(...path.slice(head,at+1));
+        if(landing){
+          // The ends enter the two sockets of a single T casting.
+          b.geometry(sweepHandstock(segment,true),hand);
+          b.geometry(stairReturn(dir),brass,[x+radius,y,z]);
+          segment.length=0;
+          segment.push(path[at+10]!);
+        }else{
+          for(let j=1;j<=44;j++){
+            const a=Math.PI*j/44;
+            segment.push([x+radius*(1-Math.cos(a)),y,z+dir*Math.abs(radius)*Math.sin(a)]);
+          }
+        }
+        head=at+11;
+      }
+      segment.push(...path.slice(head));
+      b.geometry(sweepHandstock(segment,true),hand);
+    });
+  }
   const metal=villaMaterial('#584e43',.38,.56);
   metal.name='guard/aged-bronze';metal.vertexColors=true;
   /** One flight's handrail: the outer side is its own sweep, the inner side
    *  joins the chain, and both carry real posts and saddles. */
-  const flightRail=(r:VillaRamp, chain:RailPoint[], next:VillaRamp|undefined, first:boolean)=>{
+  const flightRail=(r:VillaRamp, chain:RailPoint[], turns:Return[], next:VillaRamp|undefined, first:boolean)=>{
     const run=r.endZ-r.startZ, rise=r.top-r.bottom, dir=Math.sign(run);
     for(const side of [-1,1]) {
       const edge=side<0?r.minX-.045:r.maxX+.045, hx=edge-side*offset, angle=-Math.atan(rise/run);
       const inboard=side===-dir, path:RailPoint[]=inboard?chain:[];
       if(!inboard || first) path.push([hx,r.bottom+railHeight,r.startZ]);
       for(const t of [.022,.978,1]) path.push([hx,r.bottom+railHeight+rise*t,r.startZ+run*t]);
-      if(!inboard) b.geometry(sweepHandstock(path),hand);
+      if(!inboard)gripRail(path);
       else if(next) {
         const nx=side>0?next.minX-.045+offset:next.maxX+.045-offset, radius=(nx-hx)/2;
+        turns.push({at:path.length-1,radius,dir,landing:r.turn==='end'});
         for(let j=1;j<=10;j++) { const a=Math.PI*j/10;path.push([hx+radius*(1-Math.cos(a)),r.top+railHeight,r.endZ+dir*Math.abs(radius)*Math.sin(a)]); }
       }
       for(let i=0;i<=12;i+=2){
         const t=i/12,y=r.bottom+rise*t,z=r.startZ+run*t;
         // A socketed post goes through the folded bearing, not onto a floating
         // circular foot above an inclined surface. The timber still keys onto its saddle.
-        b.geometry(millSection('y',.978,post),casting,[edge,y+.449,z]);
+        const stem=()=>b.geometry(millSection('y',.978,post),casting,[edge,y+.449,z]);
+        if(detail)detail.model(stem,()=>rakePost(b,casting,edge,y,z,rise/run));
+        else stem();
         // A cast gooseneck shoulders against the post; its narrower tongue
         // disappears into the timber key. A hand fits behind the grip between saddles.
         const saddle: Section=[[-.016,-.094],[.015,-.094],[.017,-.077],[.035,-.067],[.040,-.054],[.040,-.011],
           [.030,-.011],[.030,-.047],[.025,-.054],[.002,-.060],[-.016,-.069]];
-        b.geometry(millSection('z',.061,saddle.map(([d,h])=>[-side*d,h])),brass,[edge,y+railHeight,z],[angle,0,0]);
+        const fixing=()=>b.geometry(millSection('z',.061,saddle.map(([d,h])=>[-side*d,h])),brass,[edge,y+railHeight,z],[angle,0,0]);
+        if(detail)detail.model(fixing,()=>castSaddle(b,brass,edge,y+railHeight,z,side,angle));
+        else fixing();
       }
     }
   };
-  const inner:RailPoint[]=[];
-  VILLA_RAMPS.forEach((r,flight)=>flightRail(r,inner,VILLA_RAMPS[flight+1],flight===0));
-  b.geometry(sweepHandstock(inner),hand);
+  const inner:RailPoint[]=[],innerTurns:Return[]=[];
+  VILLA_RAMPS.forEach((r,flight)=>flightRail(r,inner,innerTurns,VILLA_RAMPS[flight+1],flight===0));
+  gripRail(inner,innerTurns);
   // The four-way branch keeps its own continuous handrail: up the west flight,
   // hairpin at the north arrival, down the east flight, hairpin at the landing.
-  const branch:RailPoint[]=[];
-  VILLA_NORTH_RAMPS.forEach((r,flight)=>flightRail(r,branch,VILLA_NORTH_RAMPS[flight+1],flight===0));
-  b.geometry(sweepHandstock(branch),hand);
+  const branch:RailPoint[]=[],branchTurns:Return[]=[];
+  VILLA_NORTH_RAMPS.forEach((r,flight)=>flightRail(r,branch,branchTurns,VILLA_NORTH_RAMPS[flight+1],flight===0));
+  gripRail(branch,branchTurns);
   // The landings join the two chains: the divider rail crosses the landing's
   // north edge in both directions.
   for(const base of [0,STOREY]){
     const y=base+1.8+railHeight;
-    b.geometry(sweepHandstock([[1.09,y,-5.5],[1.09,y,-6.9]]),hand);
-    b.geometry(sweepHandstock([[1.31,y,-6.9],[1.31,y,-5.5]]),hand);
+    gripRail([[1.09,y,-5.5],[1.09,y,-6.9]]);
+    gripRail([[1.31,y,-6.9],[1.31,y,-5.5]]);
   }
   for(const r of VILLA_RAILS.filter(s=>s.maxZ-s.minZ>1||s.maxX-s.minX>1)) {
     if(terraceGuard(b,r,m.glass,metal,shoe,grip,stock))continue;

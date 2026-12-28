@@ -1,3 +1,5 @@
+import {bearer,frameTone,glassJoint,ply,postFoot,printedGlass} from './villaGalleryStock.js';
+import type { VillaCloseStock } from './villaCloseStock.js';
 import * as THREE from 'three';
 import { VillaModelBuilder, villaMaterial } from './villaModel.js';
 import { fitExteriorGlass } from './villaExteriorBuildEnvelope.js';
@@ -112,43 +114,48 @@ function prism(x0: number, x1: number, z0: number, z1: number, yb0: number, yb1:
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
+  const uv=new Float32Array(pos.length/3*2);
+  const along=x1-x0>z1-z0;
+  for(let i=0;i<pos.length;i+=3){
+    uv[i/3*2]=pos[i+(along?0:2)]!/1.60;
+    uv[i/3*2+1]=(pos[i+1]!+pos[i+(along?2:0)]!)/.256;
+  }
+  g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
   g.computeVertexNormals();
-  return g;
+  return frameTone(g);
 }
-/** One flat quad. Every pane is cut short of a single long span so the software
- * rasteriser never drops a whole panel. The UV island selects the glass leaf:
- * 0 is plain laminated glass, 3 is the envelope's solar-control outer ply. */
-function pane(a: V3, b: V3, c: V3, d: V3, uvLeaf = 0) {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute([uvLeaf, 0, uvLeaf + 1, 0, uvLeaf + 1, 1, uvLeaf, 0, uvLeaf + 1, 1, uvLeaf, 1], 2));
-  g.computeVertexNormals();
-  return g;
-}
-
 /** The covered walk from the house's north door to the badminton hall. */
-export function createVillaGlassWalkway(parent: THREE.Object3D): { colliders: VillaCollider[] } {
+export function createVillaGlassWalkway(parent: THREE.Object3D,stock?:VillaCloseStock,
+    brush?:(material:THREE.MeshStandardMaterial,depth:number)=>void): { colliders: VillaCollider[] } {
   const W = VILLA_GLASS_WALKWAY, d = W.deck, c = W.canopy;
   const root = new THREE.Group(); root.name = 'villa-glass-walkway'; root.userData = { static: true }; parent.add(root);
-  const frame = new VillaModelBuilder(root, 'glass-walkway-frame');
-  const steel = villaMaterial(0x9aa4a2, .42, .22);
+  const frame = new VillaModelBuilder(root, 'glass-walkway-frame',stock);
+  const steel = villaMaterial(0xb6a38a,.375,.61);
+  steel.name='villa/walkway-champagne';
+  steel.vertexColors=true;
+  steel.userData.villaMilledShadow=true;
+  steel.userData.villaPolish=.062;
+  brush?.(steel,.86);
+  const detail=(fit:(close:boolean)=>void)=>{
+    if(stock)stock.model(()=>fit(false),()=>fit(true));
+    else fit(false);
+  };
   // The canopy uses the house's own insulating glass: a reflective garden field
   // with a dark gasket at every pane edge, so it reads as glass against the sky.
   const canopyGlass = new THREE.MeshStandardMaterial({ color: 0xc6d8d1, roughness: .13, metalness: .15, transparent: true, opacity: 1, depthWrite: false, side: THREE.DoubleSide });
   fitExteriorGlass(root, canopyGlass);
   canopyGlass.name = 'villa/glass-walkway-canopy';
   canopyGlass.forceSinglePass = true;
-  // The envelope's own glass is single sided because every pane there is a
-  // closed box. A walkway canopy is one flat quad read from both sides, so it
-  // must stay double sided; three keys the program on that flag, so the
-  // envelope's cached program is never reused for it.
+  // Both outward faces have separate depth. Reject rear faces in
+  // the material to see a single copy of the transmitted background.
   canopyGlass.side = THREE.DoubleSide;
+  printedGlass(canopyGlass,false);
   // The deck is clear laminated glass in the hall's garden-glass convention, so
   // the lawn still reads through the floor.
   const deckGlass = new THREE.MeshStandardMaterial({ color: 0xc6d8d1, roughness: .22, metalness: .11, transparent: true, opacity: .24, side: THREE.DoubleSide, depthWrite: false });
   deckGlass.forceSinglePass = true; deckGlass.name = 'villa/glass-walkway-deck';
-  const half = W.post.size / 2, beamHalf = W.edgeBeam.width / 2;
+  printedGlass(deckGlass,true);
+  const beamHalf=W.edgeBeam.width/2;
   const hallEdge = W.postZ.hall, houseEdge = W.postZ.house;
   // The deck panes span the two edge channels; the posts stand on those
   // channels, so no post ever pierces a pane.
@@ -161,35 +168,58 @@ export function createVillaGlassWalkway(parent: THREE.Object3D): { colliders: Vi
   for (let i = 0; i < bays.length - 1; i++) {
     const x0 = bays[i]!, x1 = bays[i + 1]!;
     // Edge channel, cut at every bay so no single face spans the whole run.
-    frame.geometry(prism(x0, x1, hallEdge - beamHalf, hallEdge + beamHalf, -W.edgeBeam.depth, -W.edgeBeam.depth, W.deckTop, W.deckTop), steel);
-    frame.geometry(prism(x0, x1, houseEdge - beamHalf, houseEdge + beamHalf, -W.edgeBeam.depth, -W.edgeBeam.depth, W.deckTop, W.deckTop), steel);
+    for(const z of [hallEdge,houseEdge])detail(near=>{
+      if(near)bearer(frame,steel,(x0+x1)/2,z,W.deckTop,'x',x1-x0,beamHalf,W.edgeBeam.depth+W.deckTop,0);
+      else frame.geometry(prism(x0,x1,z-beamHalf,z+beamHalf,-W.edgeBeam.depth,-W.edgeBeam.depth,W.deckTop,W.deckTop),steel);
+    });
     // Two glass deck panes per bay: a cut panel, never one long span.
     const midZ = (paneMinZ + paneMaxZ) / 2;
-    frame.geometry(pane([x0, W.deckTop, paneMinZ], [x1, W.deckTop, paneMinZ], [x1, W.deckTop, midZ], [x0, W.deckTop, midZ]), deckGlass);
-    frame.geometry(pane([x0, W.deckTop, midZ], [x1, W.deckTop, midZ], [x1, W.deckTop, paneMaxZ], [x0, W.deckTop, paneMaxZ]), deckGlass);
+    const west=x0+(i===0?0:.003),east=x1-(i===bays.length-2?0:.003);
+    for(const [lo,hi] of [[paneMinZ,midZ-.003],[midZ+.003,paneMaxZ]]){
+      frame.geometry(ply(west,east,lo,hi,W.deckTop-W.deckGlass,W.deckTop-W.deckGlass,W.deckGlass,true),deckGlass);
+    }
+    detail(near=>{
+      glassJoint(frame,steel,(west+east)/2,midZ,W.deckTop,'x',east-west,0,false,near);
+      if(i>0)glassJoint(frame,steel,x0,midZ,W.deckTop,'z',paneMaxZ-paneMinZ,0,false,near);
+    });
     // The canopy rides the same fall: its two edge beams and two glass panes.
     const r0 = villaGlassWalkwayRoofUnder(x0), r1 = villaGlassWalkwayRoofUnder(x1);
     for (const z of [hallEdge, houseEdge]) {
-      frame.geometry(prism(x0, x1, z - c.beamWidth / 2, z + c.beamWidth / 2, r0 - c.rafter - c.beam, r1 - c.rafter - c.beam, r0 - c.rafter, r1 - c.rafter), steel);
+      detail(near=>{
+        if(near)bearer(frame,steel,(x0+x1)/2,z,(r0+r1)/2-c.rafter,'x',x1-x0,c.beamWidth/2,c.beam,c.slope);
+        else frame.geometry(prism(x0,x1,z-c.beamWidth/2,z+c.beamWidth/2,r0-c.rafter-c.beam,r1-c.rafter-c.beam,r0-c.rafter,r1-c.rafter),steel);
+      });
     }
-    frame.geometry(pane([x0, r0, canopyMinZ], [x1, r1, canopyMinZ], [x1, r1, canopyMidZ], [x0, r0, canopyMidZ], 3), canopyGlass);
-    frame.geometry(pane([x0, r0, canopyMidZ], [x1, r1, canopyMidZ], [x1, r1, canopyMaxZ], [x0, r0, canopyMaxZ], 3), canopyGlass);
+    for(const [lo,hi] of [[canopyMinZ,canopyMidZ-.003],[canopyMidZ+.003,canopyMaxZ]]){
+      frame.geometry(ply(west,east,lo,hi,villaGlassWalkwayRoofUnder(west),villaGlassWalkwayRoofUnder(east),
+        c.glass,false),canopyGlass);
+    }
+    detail(near=>{
+      const x=(x0+x1)/2;
+      glassJoint(frame,steel,x,canopyMidZ,villaGlassWalkwayRoofTop(x),'x',x1-x0-.038,c.slope,true,near);
+      glassJoint(frame,steel,x0,canopyMidZ,villaGlassWalkwayRoofTop(x0),'z',canopyMaxZ-canopyMinZ,c.slope,true,near);
+    });
   }
+  detail(near=>glassJoint(frame,steel,d.maxX,canopyMidZ,villaGlassWalkwayRoofTop(d.maxX),'z',
+    canopyMaxZ-canopyMinZ,c.slope,true,near));
   for (const x of W.hallPostXs) {
     const top = villaGlassWalkwayRoofUnder(x) - c.rafter - c.beam;
     // A square slender post from its footing to the canopy beam.
-    frame.geometry(prism(x - half, x + half, hallEdge - half, hallEdge + half, W.post.footing, W.post.footing, top, top), steel);
+    detail(near=>postFoot(frame,steel,x,hallEdge,W.post.footing,top,c.slope,W.deckTop,near));
     // The rafter across the run, split so no face is a single long span.
     const r = villaGlassWalkwayRoofUnder(x);
     for (const [z0, z1] of [[canopyMinZ, canopyMidZ], [canopyMidZ, canopyMaxZ]]) {
-      frame.geometry(prism(x - .025, x + .025, z0, z1, r - c.rafter, r - c.rafter, r, r), steel);
+      detail(near=>{
+        if(near)bearer(frame,steel,x,(z0+z1)/2,r,'z',z1-z0,.025,c.rafter,c.slope);
+        else frame.geometry(prism(x-.025,x+.025,z0,z1,r-c.rafter,r-c.rafter,r,r),steel);
+      });
     }
     // The bearer under the deck panes, welded into the two edge channels.
     frame.geometry(prism(x - .025, x + .025, paneMinZ - .04, paneMaxZ + .04, W.deckTop - W.deckGlass - .05, W.deckTop - W.deckGlass - .05, W.deckTop - W.deckGlass, W.deckTop - W.deckGlass), steel);
   }
   for (const x of W.housePostXs) {
     const top = villaGlassWalkwayRoofUnder(x) - c.rafter - c.beam;
-    frame.geometry(prism(x - half, x + half, houseEdge - half, houseEdge + half, W.post.footing, W.post.footing, top, top), steel);
+    detail(near=>postFoot(frame,steel,x,houseEdge,W.post.footing,top,c.slope,W.deckTop,near));
   }
   frame.finish();
   return { colliders: [...VILLA_GLASS_WALKWAY_COLLIDERS] };
