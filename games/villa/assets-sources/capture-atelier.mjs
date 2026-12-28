@@ -9,11 +9,14 @@ import { fileURLToPath } from 'node:url';
 import { cameras, light, salon, travels, travelling } from './atelier-cameras.mjs';
 
 const root=fileURLToPath(new URL('../../../',import.meta.url));
-const [label,ids='salon',lights='day',pixels='1920x1080',n='0']=process.argv.slice(2);
-assert.match(label??'',/^[a-z0-9-]+$/);
-const [w,h]=pixels.split('x').map(Number), frames=Number(n);
-assert(w>=320 && h>=320 && w<=7680 && h<=4320 && Number.isInteger(frames) && (frames===0||frames>=2));
-const out=join(root,'.ci','atelier',label);
+// Multiple studies may share the browser executable. Each gets an
+// independent context, instance, clock, material inventory and output folder.
+const studies=[[]];
+for(const arg of process.argv.slice(2)) {
+  if(arg==='--next')studies.push([]);
+  else studies.at(-1).push(arg);
+}
+assert.equal(new Set(studies.map(a=>a[0])).size,studies.length,'Use unique survey labels');
 const sha=data=>createHash('sha256').update(data).digest('hex');
 const dist=join(root,'out');
 const release=JSON.parse(await readFile(join(dist,'villa/current.json')));
@@ -32,21 +35,30 @@ for(const [name,digest] of Object.entries(manifest.files)){
   assert.equal(sha(body),digest,name);
   source.set(release.base+name,body);
 }
-const selection=({salon,travels,all:Object.keys(cameras)})[ids]??ids.split(',');
-for (const id of selection) assert(Object.hasOwn(cameras,id),id);
-const periods=lights.split(',');
-for(const period of periods)assert(Object.hasOwn(light,period),period);
-await mkdir(out,{recursive:true});
 const windows=process.platform==='win32';
 const browser=await chromium.launch(windows?{
   executablePath:process.env.VILLA_CHROME??'C:/Program Files/Google/Chrome/Application/chrome.exe',
   args:['--enable-gpu','--use-angle=d3d11','--force-high-performance-gpu']
 }:{args:['--enable-unsafe-swiftshader']});
-const results=[], errors=[];
-try {
+async function inspect(args) {
+  const [label,ids='salon',lights='day',pixels='1920x1080',n='0']=args;
+  assert.match(label??'',/^[a-z0-9-]+$/);
+  const [w,h]=pixels.split('x').map(Number), frames=Number(n);
+  assert(w>=320 && h>=320 && w<=7680 && h<=4320 && Number.isInteger(frames) && (frames===0||frames>=2));
+  const out=join(root,'.ci','atelier',label);
+  const selection=({salon,travels,all:Object.keys(cameras)})[ids]??ids.split(',');
+  for (const id of selection) assert(Object.hasOwn(cameras,id),id);
+  const periods=lights.split(',');
+  for(const period of periods)assert(Object.hasOwn(light,period),period);
+  await mkdir(out,{recursive:true});
+  const results=[], errors=[];
   const page=await browser.newPage({viewport:{width:w,height:h},deviceScaleFactor:1,timezoneId:'Asia/Shanghai'});
+  const close=async()=>{
+    if(errors.length)console.error(label,errors);
+    await page.context().close();
+  };
   page.on('pageerror',e=>errors.push(String(e)));
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+  page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(label,m.text())}});
   await page.route('**/*',route=>{
     const url=new URL(route.request().url()), path=url.pathname;
     if(url.origin==='http://127.0.0.1'){
@@ -79,6 +91,10 @@ try {
       if(!Object.values(decoded[field]).length||Object.values(decoded[field]).some(s=>s!=='decoded'))
         throw Error(field+': '+JSON.stringify(decoded[field]));
     }
+    if(scene.radiance){
+      decoded.radiance=await scene.radiance.ready;
+      if(Object.values(decoded.radiance).some(s=>s!=='decoded'))throw Error(JSON.stringify(scene.radiance.failures));
+    }
     const materials=new Map(), geometry=new Set(), roots=new Map();
     let meshes=0;
     for(const top of scene.scene.children){
@@ -104,7 +120,14 @@ try {
   },{release,w,h});
   if(windows)assert.equal(meta.software,false,'Expected a hardware driver');
   console.log(meta.gpu,meta.meshes,'meshes',meta.materials.length,'materials');
-  if (process.argv.includes('--recovery')) {
+  if (args.includes('--radiance')) {
+    const {surveyRadiance}=await import('./survey-radiance.mjs');
+    await surveyRadiance(page,out,manifest.files['entry.js'],errors);
+    await page.evaluate(()=>window.owner.destroy());
+    await close();
+    return;
+  }
+  if (args.includes('--recovery')) {
     assert.equal(meta.software,false);
     meta.recovery = await page.evaluate(async ({pose,w,h})=>{
       const owner=window.owner, scene=owner.scene, renderer=scene.renderer, gl=renderer.getContext();
@@ -201,8 +224,11 @@ try {
   }
   await page.evaluate(()=>window.owner.destroy());
   await save();
+  await close();
   assert.deepEqual(errors,[]);
+}
+try {
+  for (const args of studies)await inspect(args);
 } finally {
-  if(errors.length)console.error(errors);
   await browser.close();
 }

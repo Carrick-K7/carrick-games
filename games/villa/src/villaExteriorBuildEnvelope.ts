@@ -15,6 +15,7 @@ export function exteriorPane(w:number,h:number,depth:number) {
   return g;
 }
 export function fitExteriorGlass(root:THREE.Object3D, glass:THREE.MeshStandardMaterial) {
+  glass.userData.villaFacadeField=true;
   glass.map=gardenReflection(root); glass.side=THREE.FrontSide; glass.depthWrite=false;
   glass.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>', '// One angular field across all fixed lights, not a map pasted into each frame.')
@@ -34,9 +35,27 @@ export function fitExteriorGlass(root:THREE.Object3D, glass:THREE.MeshStandardMa
               duskTransmission = 1. - smoothstep(.24,.61,key);
             #endif
             diffuseColor.a = .43 + .46 * glancing - .24 * duskTransmission * (1.-glancing);
+            #ifdef VILLA_FACADE_FIELD
+              if(villaLocalClimate.w>.5) {
+                gardenLight=villaGardenView(gardenLight,vEstateSun,ray);
+                diffuseColor.a=mix(.31,.105,duskTransmission)+glancing*.58;
+              }
+            #endif
             outgoingLight = gardenLight * vec3(.74,.88,.90) + totalSpecular*.22;
           } else if (vMapUv.x < 7.5) {
             diffuseColor.a *= .73;
+            #ifdef VILLA_FACADE_FIELD
+              // Looking out: parallax-correct the reflected ROOM only.
+              // The garden stays visible through the actual scene geometry.
+              vec3 inward=transformNormalByInverseViewMatrix(normal,viewMatrix);
+              vec3 r=reflect(-normalize(vViewPosition),normal);
+              r=transformDirectionByInverseViewMatrix(r,viewMatrix);
+              float f=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),5.);
+              if(villaLocalClimate.w>.5) {
+                outgoingLight=villaReflectedRoom(outgoingLight,vEstateSun+.42*inward,r,.085);
+                diffuseColor.a=.047+.51*f;
+              }
+            #endif
           } else {
             outgoingLight *= vec3(.36,.66,.54); diffuseColor.a=.64;
           }

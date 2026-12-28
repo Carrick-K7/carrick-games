@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { createIndoorContacts, createNeutralIndoorContacts, VILLA_RUG_CONTACT_GLSL, VILLA_FLOOR_CONTACT_GLSL } from './villaInteriorContacts.js';
+import type { VillaRoomRadiance } from './villaRoomRadiance.js';
+import { VILLA_APPLY_RADIANCE, VILLA_ROOM_RADIANCE, VILLA_FACADE_RADIANCE } from './villaRadianceShader.js';
 import { VILLA_FINE_BYTES_LENGTH, VILLA_FINE_PATH } from './villaFineContactData.js';
 import { VILLA_CONTACT_BYTES_LENGTH, VILLA_CONTACT_PATH } from './villaInteriorContactData.js';
 import { createVillaInteriorDaylight, VILLA_INTERIOR_DAYLIGHT_GLSL, VILLA_INTERIOR_DAYLIGHT_VERTEX_GLSL } from './villaInteriorDaylight.js';
@@ -62,6 +64,7 @@ export function addSurveyedSun(
   pathLampLevel?: THREE.IUniform<number>,
   houseBounce?: VillaHouseBounce,
   fineContacts = false,
+  radiance?: VillaRoomRadiance,
 ) {
   const f = VILLA_SUN_FIELD;
   let sunMap = createNeutralSunMap();
@@ -112,6 +115,9 @@ export function addSurveyedSun(
     seen.add(mat);
     const original = mat.onBeforeCompile, prev = original.bind(mat), key = mat.customProgramCacheKey();
     const pathReceiver = !!pathLampLevel && receivesVillaPathLight(mat);
+    const localRadiance = radiance && mat instanceof THREE.MeshStandardMaterial &&
+      (mat.roughness < .87 || mat.roughnessMap || mat.normalMap || mat.metalness > 0) ? radiance : null;
+    const facade = localRadiance && mat.userData.villaFacadeField === true && mat.name !== 'villa/glass-walkway-canopy';
     const rugs = mat.name === 'interior/sewn-textiles';
     const chalk = mat.name === 'inside/chalk-soffit';
     mat.onBeforeCompile = (shader, renderer) => {
@@ -119,6 +125,7 @@ export function addSurveyedSun(
       if (rugs) shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>',
         '#include <color_fragment>\n' + VILLA_RUG_CONTACT_GLSL);
       if(pathReceiver) { shader.uniforms.villaPathLevel = pathLampLevel!; shader.uniforms.villaPathField = pathMap; }
+      if (localRadiance) Object.assign(shader.uniforms, localRadiance.uniforms);
       if (houseBounce) Object.assign(shader.uniforms, houseBounce);
       shader.uniforms.villaLocalLightCount = villaLocalLampCount(shader.uniforms.pointLights);
       shader.uniforms.villaSunDepth = sunUniform;
@@ -141,7 +148,7 @@ export function addSurveyedSun(
       const finishLight = chalk ? lights + `
         roomLight.g = mix(.11 * roomLight.g / (.018 + roomLight.g), roomLight.g, smoothstep(.085,.225,roomLight.g));
       ` : lights;
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + fn + VILLA_FLOOR_CONTACT_GLSL + VILLA_INTERIOR_DAYLIGHT_GLSL + (houseBounce ? VILLA_HOUSE_BOUNCE_GLSL : '') + (pathReceiver ? VILLA_PATH_FIELD_GLSL : '')).replace('#include <lights_fragment_begin>', finishLight).replace('#include <lights_fragment_end>', `#if defined(RE_IndirectDiffuse)
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + fn + VILLA_FLOOR_CONTACT_GLSL + VILLA_INTERIOR_DAYLIGHT_GLSL + (localRadiance ? VILLA_ROOM_RADIANCE : '') + (facade ? VILLA_FACADE_RADIANCE : '') + (houseBounce ? VILLA_HOUSE_BOUNCE_GLSL : '') + (pathReceiver ? VILLA_PATH_FIELD_GLSL : '')).replace('#include <lights_fragment_begin>', finishLight).replace('#include <lights_fragment_end>', `#if defined(RE_IndirectDiffuse)
       if(roomLight.b>.5){float roomNY=dot(geometryNormal,viewMatrix[1].xyz);
         #ifdef USE_SHADOWMAP
         vec3 roomTransfer=villaRoomIrradiance(roomLight,roomNY,vEstateRoomFacing);
@@ -153,12 +160,14 @@ export function addSurveyedSun(
       #endif
       #if defined(RE_IndirectSpecular) && defined(STANDARD)
       if(roomLight.b>.5){float roomReflectionY=dot(reflect(-geometryViewDir,geometryNormal),viewMatrix[1].xyz);
-        radiance+=villaRoomReflection(roomLight,roomReflectionY,material.roughness)*floorLight.r;}
+        radiance+=villaRoomReflection(roomLight,roomReflectionY,material.roughness)*floorLight.r;
+        ${localRadiance ? VILLA_APPLY_RADIANCE : ''}
+      }
       #endif
       #include <lights_fragment_end>`);
     };
     allowVillaWallLighting(mat, original);
-    mat.customProgramCacheKey = () => key + '|estate-sun-and-room-field-v4|local-lamp-loop-v1' + (softwareSurvey?'|unshadowed-visible-v1':'') + (pathReceiver?'|path-irradiance-v1':'') + (houseBounce?'|house-bounce-v1':'') + (fineContacts?'|fine-contact-v1':'') + (rugs?'|wool-contact-v1':'') + (chalk?'|chalk-v1':'');
+    mat.customProgramCacheKey = () => key + '|estate-sun-and-room-field-v4|local-lamp-loop-v1' + (softwareSurvey?'|unshadowed-visible-v1':'') + (pathReceiver?'|path-irradiance-v1':'') + (houseBounce?'|house-bounce-v1':'') + (localRadiance?'|measured-room-v1':'') + (facade?'|measured-garden-v1':'') + (fineContacts?'|fine-contact-v1':'') + (rugs?'|wool-contact-v1':'') + (chalk?'|chalk-v1':'');
     mat.needsUpdate = true;
   };
   root.traverse(object => {
