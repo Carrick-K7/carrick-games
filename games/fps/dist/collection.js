@@ -1,12 +1,12 @@
-import {fallState} from './fallen.js?v=2.22.4'
-import {deckAt} from './layout.js?v=2.22.4'
-import {bind,characterPose,hanging} from './motion.js?v=2.22.4'
-import {mannequin} from './skin.js?v=2.22.4'
+import {fallState} from './fallen.js?v=2.22.5'
+import {deckAt} from './layout.js?v=2.22.5'
+import {bind,characterPose,hanging} from './motion.js?v=2.22.5'
+import {mannequin} from './skin.js?v=2.22.5'
 export {characterPose}
 import * as T from './vendor/three.core.js';
-import {texImage,texture} from './geo.js?v=2.22.4';
-import {carryFor} from './carry.js?v=2.22.4'
-import {kits,clamp,trace} from './world.js?v=2.22.4';
+import {texImage,texture} from './geo.js?v=2.22.5';
+import {carryFor} from './carry.js?v=2.22.5'
+import {kits,clamp,trace} from './world.js?v=2.22.5';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Undo tools/compact.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.
@@ -92,15 +92,33 @@ function finishBands(g,count,runs){
  if(k!==spans.length||start!==count)throw Error('Incomplete finish bands')
  g.setAttribute('finishBand',new T.BufferAttribute(values,3,true))
 }
+// Charts are split at the seams by the offline sculptor. Derive the two
+// coordinates from quantized positions, with the same tie break as Sculpt.
+// Division by 8192 is exact, so the dominant axis survives decoding.
+export function boxUV(pos,indices,density,uv){
+ if(!Number.isInteger(density)||density<=0||density>512||density%2)throw Error('Invalid chart scale')
+ for(let t=0;t<indices.length;t+=3){
+  const a=indices[t]*3,b=indices[t+1]*3,c=indices[t+2]*3
+  const u=pos[b]-pos[a],v=pos[b+1]-pos[a+1],w=pos[b+2]-pos[a+2]
+  const r=pos[c]-pos[a],s=pos[c+1]-pos[a+1],l=pos[c+2]-pos[a+2]
+  const x=Math.abs(v*l-w*s),y=Math.abs(w*r-u*l),z=Math.abs(u*s-v*r)
+  const axis=x>y&&x>z?0:y>z?1:2
+  for(let k=t;k<t+3;k++){
+   const i=indices[k]
+   uv[i*2]=pos[i*3+(axis+1)%3]*density
+   uv[i*2+1]=pos[i*3+(axis+2)%3]*density
+  }
+ }
+}
 export function unpack(raw){
  raw=restoreGeometry(raw)
  const view=new DataView(raw);
  const size=view.getUint32(0,true);
  let offset=4+size;
  const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(raw,4,size))),out={};
- for(const [name,part,material,count,n,cl,runs] of meta){
+ for(const [name,part,material,count,n,cl,runs,density] of meta){
   const tile=/^(AK|MN)_/.test(material)?16384:4096
-  const projected=tile===4096&&/^(gear|addon_).*_1$/.test(name)
+  const projected=!density&&tile===4096&&/^(gear|addon_).*_1$/.test(name)
   const g=new T.BufferGeometry(),pos=new Float32Array(count*3),uv=new Float32Array(count*2),norm=new Float32Array(count*3),color=new Float32Array(count*3);
   for(let i=0;i<count;i++,offset+=16){
    for(let j=0;j<3;j++){
@@ -117,7 +135,8 @@ export function unpack(raw){
   for(const [key,data,stride] of [['position',pos,3],['normal',norm,3],['color',color,3],['uv',uv,2]])g.setAttribute(key,new T.BufferAttribute(data,stride))
   g.setIndex(new T.BufferAttribute(new Uint32Array(raw,offset,n),1));offset+=n*4
   g.userData.chunks=new Float32Array(raw,offset,cl);offset+=cl*4;g.userData.forge=true;
-  if(runs!==undefined)finishBands(g,count,runs)
+  if(runs!=null)finishBands(g,count,runs)
+  if(density!==undefined)boxUV(pos,g.index.array,density,uv)
   if(name.startsWith('kestrel')){
    for(let i=0;i<pos.length;i++)pos[i]*=4;
    for(let i=0;i<cl;i+=8)for(let j=0;j<4;j++)g.userData.chunks[i+j]*=4
@@ -221,12 +240,39 @@ export function finishProp(m,art,tag){
   mat.needsUpdate=true
  }
 }
+// Isolate the open sight from the long brushed projection on gun bodies.
+// The stipple follows local UV charts and shares only the fine grain normal.
+const powderTile='VJNVN2M0IjFTNTQjY1WFh1VHNUaFRGQkMiZCViV3VWU3ZXVVM1dVI0dVZXRWVFU3U1aEOlU0RFM2RFJnJIZlVVdWaFSFR1Y0WFJll3h0REZldIR1RCMWRWVTJDM0Y1h3VTRVtmiEZUIzRENGVVRFVERkVHZoNVI0RkZmJDRDM0Y0RUOlaFOoRHRUIzdVMzJEM0MTg3ZERTRXVzRTRWUzNTNnZSR0ZndHZjRENkIiU0MzFDVjNSZSdXY0U3hndkYjZiRTR2OFumdYQ0ZVIlM2VXRTWEMyVGM5NGRkSEVVNkVTIyRjQlRneEhWRTNDR1NmdEZWFRNEVnZGWTRFNJZFVDIzNHNGaKh4aGhVJFU1RVNCNRIRQjOUd1czVHVTeEYzQmdnZDRVdYlnM3VDRjRGRUFVM0IzRVJmRjRTWFSFVEVDRGaWUzV0WVVjZGUzIyKWUmhVcxNFIoRoRTM2RlUlQ1FGZIRIhWYkhWh3NHVDMmQnNlJDU2VFQEZkNzJFQRQlY0REM3VmRnWFVFhDhmVEhGkjMyJkU2RkJVQ0NIVUI1NnZUBFVUhFVlWFKHZWRnZ1VlQnZUMWZolGRoUUh2ZWVUR0ZVR2U0hDNXVVVjVWg1YzQ3QldyVyRkZWZyUiYlVGdGR0RWlFRkRkZ0M0RmSGRXdCVkV2ZENFYlUzdENkV1KVMzJUV0ZjMzSWRENUNWlWhyV1RYZlNWFTJDdWcppmYVSGVSM0Zzk1MVRjVURjtHVoZzVlRUQyVTQzM3N0VDVSJFZHJlRIWHczVUNGM0JlR3VINFZGVjNUJkFVQkZ2NEM0g1RCdDZUNXU2UjVDIkN2eWVTVGNnYzQyJGdXRGVVQzWTWFZlM4RGY2lWNENiWJZVRTZUlGhEUzUTVmU0VnZ1MyJ1VIdHYmdVRGZFMlZVhnQmZGVmaRRhRyOEUiZEVXU0UXR0V0VDVFYiMVZjNDN0Y3SXdnpXUyVVmGhWVURDQjM0RXRqRjZlNiNUUnMiVFhlhmVoZUQ1Mmd2Rnc1IkJnI2QycniHR0QlISZDaHJGZ0VIY4c3M1EhhlUzZ1YkI0VzVlFlVSFlJiRDNSNkIzWFZmpHRIhlRkSFZHWFd0aENGM1QUczRWcmNCNkOWQkM2NUSFVClGRWRVdkY0VFNnZGdVUzUhRGVVJVFJNXUiNEQjQ0NCRThUllRSQjETR0hWJGVlVVN2ZUY1YTMkRCMkY0V2RVISJmZzVDQ0gzQnVlhiQzVDNTRoNGmCM0NSNDdlQ1ZUg1EmR1RGU1NSJSVmVXI1QmREU2ZGeGVlU0EVVDZjZUR1QTQ1YyUlQTFGRHREJFI0M0RGZnZ6tyhUYydUJWeChlIxVTRWNjRyQlZUVDNTNDNjMzVFVWpjKWRiF1ZHVnRTIjQlI2RFNJNEUxI1NCSDRGJ0JlQ2hDVkNFNHVmdyV1ImNVdFYzRYQxZTNGh3VVNDM2cmQzUyVCJVZUNkZTNFRDY2F2M2NkViNDRHg1ZRQoJERSNmRyNVVHUmZkd1RkJlM0UzMjRFRlJkJCaURjZlVXJDMjZBRlVEVUZUdEZmQ0VkdUJmQ1RDQnUmWHRTVmNFdVRTVXVkRWNlODR0J2dyNmRlMkVShUJEVERFI2RVYydnpkc0ZUSEUzhYQ3g0Q2c4kyJDNGQ0QzdkRFREJINFMyZDZ0RVZSNEV3RVZ0ZFN3RVN2d2dHUjQ1VHR3VUcjM1OGVHZlZ1REU2c2RUVUVWRmZFZYhUhTNUI0c0WGVkNFQ3Q3VVR4RCNFdWRSdWdVdVllRGdEWVVWJDJCRTJUQzNFU0VUdoVFeEZ3VVR2VlRUZjUlY1ZkZWaGZ0JXVmVlRGNUYnc0hFhIZXdFREZENENYdiSid1RUYzQ0QmRnRHlDZSQTIiaDaFVlVjRFNiNZc1VWVFU2YlI0JhQjRYRnJFdUNCEzQzZlM2ZDQzNTVjNVVGZnWENnhFZWRUFEQmUmVVNTM1RCNIQkRSVTNVQ3MjUjZWmrI3qHWVZkRGQ1VSMmIxNzhVUlQyRUZVWVeUhVRGQjhVV1ZkNVRlRZMyM1NkNnNERkRTYzImJmZ0U0RXZiNFNmRHVUVFVFZ2VEQ1RYU1VFVYhDNlV3MnZFVBJFdlc0U1UVIWJmVSJzl1RGlFNFNjZFQlN2hjQnQyRhRjN2RzNCeCVTQUVSRxRDNXSIRVJWMzNFM0ZjZTZGNEVDQlVUI1U1RWRVKFIkI4g2ZVlHYyUxU0M2MzVUc0dENVMyU1ZFY0MnY2ZXRSUxZEV1hlSHZUU0VWY2YiVVI2VFZTVjNFVVdCREVDZyVTNmVVVXg0Y0hxVDNGW0N0MjdWVmU2M0Z2dEUzNDR2J0NUVkRFRlQjRUIpVGVJVGhRNjVJV0djJjZ0ZmRjNSNDRSNjd0ZVRWE1NFZUJ0ZUZFN0glUjU1ZVZ0JGQ0MkQ1U2RoRUJVVTZDQlQ2UWWFRVVoJHVUQyRmhjcjU1UTYzNlVDRkY0gUMlUyRCVCQ0dFVFYSg0dlJlVVRWRkUxFmMnY1VDVDJEc0VERlV0VWQzVWRiNUdTZDU2Q2ZUREJCQ0R1UzY1VVNlRWNFRERUdyU4czIzNCJjREdhZ2NmUjF1JTV0RldkZkQ1NTZlmFZZQjRlM1JSM0QXRGNlRShGNTREN0R1NEVEh0N0N3VmNnhVdodVZENINzZnZEZlRVYkMzQ2RFRENSV6NWVEYkMlVFZlRmVlVGRYVHJkSIVEQkUiJCJFN0RIQ='
+const coatings=new WeakMap()
+function powderCoat(source,grain){
+ if(coatings.has(source))return coatings.get(source)
+ const coating=source.clone(),src=atob(powderTile)
+ const data=new Uint8Array(64*64*4)
+ for(let i=0;i<4096;i++){
+  const sample=src.charCodeAt(i>>1)>>(4*(i&1))&15
+  data[4*i+1]=167+sample*5
+ }
+ const tile=new T.DataTexture(data,64,64)
+ tile.wrapS=tile.wrapT=T.RepeatWrapping
+ tile.minFilter=T.LinearMipmapLinearFilter;tile.magFilter=T.LinearFilter
+ tile.generateMipmaps=true;tile.anisotropy=4;tile.needsUpdate=true
+ coating.map=null;coating.bumpMap=null
+ coating.normalMap=grain||null
+ coating.normalScale.setScalar(.25)
+ coating.color.setRGB(.74,.76,.78)
+ coating.roughnessMap=tile;coating.roughness=.63
+ coating.metalness=.46;coating.envMapIntensity=1.12
+ coating.userData.polish=.43;coating.userData.powder=true
+ coatings.set(source,coating)
+ return coating
+}
 export function collect(m,key,rig=false){
  const root=new T.Group();root.name=key;
  const parts={};
  for(const {part,material,g} of m.assets[key]){
   if(!rig&&part==='ring'&&key.startsWith('tideBall'))continue
-  const mesh=new T.Mesh(g,m[material]);
+  const shell=material==='blued'&&key.startsWith('addon_vmx_')
+  const mesh=new T.Mesh(g,shell?powderCoat(m[material],m.rubber?.normalMap):m[material])
   if(rig&&!parts[part]){const grp=parts[part]=new T.Group();grp.name=part;root.add(grp)}
   const parent=rig?parts[part]:root;parent.add(mesh);mesh.name=part
  }
