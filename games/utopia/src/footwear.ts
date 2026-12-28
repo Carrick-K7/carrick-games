@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { wear } from './woven.ts'
 import { type Kit, custom, cream } from './kit.ts'
 import { cos, pi, sin } from './math.ts'
 
@@ -6,7 +8,7 @@ import { cos, pi, sin } from './math.ts'
 // Narrow the heel, roll up the toe and taper the instep back to the cuff.
 type Section = [height: number, heel: number, toe: number, radius: number, rocker?: number]
 function last(rows: Section[]) {
-  const positions: number[] = [], indices: number[] = [], n = 16
+  const positions: number[] = [], indices: number[] = [], n = 36
   for (const [j, [y, heel, toe, radius, rocker = 0]] of rows.entries()) {
     for (let i = 0; i < n; i++) {
       const angle = i * 2 * pi / n, c = cos(angle)
@@ -37,18 +39,64 @@ function last(rows: Section[]) {
 
 export const outsole = last([
   [0, -0.044, 0.108, 0.043],
+  [.0016, -.051, .115, .051, .006],
   [0.004, -0.056, 0.119, 0.054, 0.009],
+  [.008, -.0578, .121, .056, .0105],
   [0.013, -0.058, 0.122, 0.056, 0.012],
+  [.017, -.0577, .1214, .056, .0128],
   [0.019, -0.056, 0.12, 0.055, 0.013],
 ])
-export const upper = last([
-  [0.013, -0.053, 0.116, 0.053, 0.012],
-  [0.033, -0.056, 0.119, 0.056, 0.006],
-  [0.051, -0.055, 0.108, 0.055],
-  [0.065, -0.054, 0.078, 0.054],
-  [0.084, -0.054, 0.055, 0.053],
-  [0.092, -0.05, 0.048, 0.048],
-])
+const leather:Section[]=[
+  [.013, -.053, .116, .053, .012],
+  [.022, -.056, .119, .055, .01],
+  [.031, -.056, .119, .056, .006],
+  [.041, -.056, .116, .056, .002],
+  [.047, -.055, .112, .0555],
+  [.051, -.055, .106, .055],
+  [.055, -.055, .098, .0548],
+  [.059, -.0545, .088, .0543],
+  [.065, -.054, .078, .054],
+  [.074, -.054, .066, .053],
+  [.084, -.054, .055, .053],
+  [.089, -.053, .051, .052],
+  [.092, -.05, .048, .048],
+]
+export const upper=last(leather)
+
+// Follow the upper's curved cross sections. All parts share the original
+// ankle origin, including under a raised toe and through the shoe change.
+function vamp(row: number, z: number, lift: number) {
+  const lo=Math.floor(row), a=leather[lo], b=leather[lo+1]
+  const [y,heel,toe,r]=a.map((v,i)=>v!+(b[i]!-v!)*(row-lo))
+  let c=1
+  for(let i=0;i<4;i++)c=Math.sqrt(1-(z/(r*(1+.09*c)))**2)
+  const x=(toe+heel+(toe-heel)*c)*.5
+  return new T.Vector3(x+.54*lift,y-.078+.84*lift,z)
+}
+
+function lacing() {
+  const bundles:T.BufferGeometry[]=[], edges:T.BufferGeometry[]=[]
+  for(const side of [-1,1]) {
+    for(let j=0;j<3;j++){
+      const row=6.42+j*1.12
+      const pts=[]
+      for(let n=0;n<=12;n++){
+        const t=n/12, arch=Math.sin(Math.PI*t)
+        const lift=-.001+.005*arch**.3+(side===1?.00486*arch**4:0)
+        pts.push(vamp(row+t*1.12,(t-.5)*.055*side,lift))
+      }
+      bundles.push(new T.TubeGeometry(new T.CatmullRomCurve3(pts),16,.0022,7,false))
+    }
+    // Narrow bound edges on each side of the tongue.
+    const pts=[5.98,6.65,7.4,8.18,9.25,10.15,10.72].map((row,i)=>vamp(row,.03*side,i===0||i===6?-.0017:.0009))
+    edges.push(new T.TubeGeometry(new T.CatmullRomCurve3(pts),16,.0013,6,false))
+  }
+  bundles.push(...edges)
+  const merged=mergeGeometries(bundles)
+  for(const part of bundles)part.dispose()
+  return custom(merged)
+}
+export const laces=lacing()
 export const wool = 0xfff1db
 export const sock = last([
   [0, -0.036, 0.1, 0.034],
@@ -63,20 +111,15 @@ export const sock = last([
 export function drawFoot(k: Kit, x: number, y: number, z: number, angle: number,
   shod: boolean, shoes: number, near: boolean) {
   if (!shod) {
-    k.add(sock, x, y, z, 1, 1, 1, wool, 0, 0, 0, angle)
+    k.add(sock, x, y, z, 1, 1, 1, wool, wear.sock, 0, 0, angle)
     return
   }
-  k.add(outsole, x, y, z, 1, 1, 1, cream, 0, 0, 0, angle)
-  k.add(upper, x, y, z, 1, 1, 1, shoes, 0, 0, 0, angle)
+  k.add(outsole, x, y, z, 1, 1, 1, cream, wear.sole, 0, 0, angle)
+  k.add(upper, x, y, z, 1, 1, 1, shoes, wear.upper, 0, 0, angle)
   if (!near) return
-  // Two short rows of lacing follow the pitch of the foot.
+  k.add(laces, x, y, z, 1, 1, 1, cream, wear.cotton, 0, 0, angle)
   const c = cos(angle), s = sin(angle)
   // The heel tab follows the back of the last even as the toe comes up.
   k.add('soft', x - .054 * c + .017 * s, y - .054 * s - .017 * c, z, .013, .047, .044, cream, 0, 0, 0, angle)
   k.add('soft', x - .061 * c + .016 * s, y - .061 * s - .016 * c, z, .004, .008, .023, shoes, 0, 0, 0, angle)
-  for (let i = 0; i < 2; i++) {
-    const dx = 0.054 + i * 0.018, dy = 0.005 - i * 0.015
-    const X = x + dx * c - dy * s, Y = y + dx * s + dy * c
-    k.rod(X, Y, z - 0.022, X, Y, z + 0.022, 0.008, cream)
-  }
 }

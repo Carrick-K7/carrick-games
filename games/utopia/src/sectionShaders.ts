@@ -1,3 +1,5 @@
+import { wovenShader } from './woven.ts'
+import { portraitShader } from './portraitSurface.ts'
 import { cafeSurfaceShader } from './cafeSurface.ts'
 import { finishShader } from './finishes.ts'
 import { roomShader } from './roomShader.ts'
@@ -29,6 +31,8 @@ ${cafeSurfaceShader}
 ${finishShader}
 ${quiltMaterial}
 ${roomShader}
+${portraitShader}
+${wovenShader}
 uniform mat4 lightPV;
 uniform float pixelSize,day,lamps;
 uniform vec2 span;
@@ -96,13 +100,15 @@ void main(){
  }
  if(style>=63.&&style<=65.)c=finishSurface(c,Q,U,n,key,key,F.xy);
  if(style>=66.&&style<=78.)coat=cafeSurface(c,P,Q,n,eye,F,day,lamps);
+ if(style>=79.&&style<=82.)coat=portraitFinish(c,Q,n,eye,key,F,day,lamps);
+ if(style>=83.&&style<=91.)coat=garmentFinish(c,Q,U,n,eye,key,style,day,lamps);
  if(style==57.) c=quiltColor(c,U);
  if(style==53.) c*=counterMaple(Q,n.y,F.y);
  if(style==5.){
    float a=texture2D(signs,vec2(U.x,1.-(F.y+1.-U.y)/F.z)).a;
    c=mix(c,vec3(1.,.961,.796),a);
  }
- vec3 albedo=(style>=66.&&style<=78.)||(style==50.&&F.y==74.)?c:C;
+ vec3 albedo=(style>=66.&&style<=91.)||(style==50.&&F.y==74.)?c:C;
  float shadow=1.-sun;
  vec3 fill=vec3(.74,.719,.694)+side+vec3(.03,.072,.104)*shadow;
  vec3 diffuse=vec3(1.,.934,.812)*(.36*lambert*sun+.048);

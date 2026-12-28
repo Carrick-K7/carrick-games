@@ -62,10 +62,29 @@ export function cityView(s) {
     c.focus(ma)
     w.rooms.enter(ma, 1095)
     for (let i = 0; i < 1480; i++) {
-      w.rooms.advance(ma, .05, i < 740 ? 1095 : 1365)
-      c.update(.05, w)
+      const dt=s.tuck && ma.visit?.phase==='就寝休息' && ma.visit.still ? .01 : .05
+      w.rooms.advance(ma, dt, i < 740 ? 1095 : 1365)
+      c.update(dt, w)
+      if (s.tuck && ma.visit?.phase==='就寝休息' && ma.visit.motion?.time>=s.tuck-.00001) break
     }
-    if (ma.visit?.l !== lot || ma.visit.phase !== '就寝休息' || !ma.visit.still || ma.visit.motion) throw Error('Unsettled sleeper')
+    if (ma.visit?.l !== lot || ma.visit.phase !== '就寝休息' || !ma.visit.still || (s.tuck ? Math.abs((ma.visit.motion?.time??-1)-s.tuck)>.011 : ma.visit.motion)) throw Error('Unexpected sleeper pose '+s.id)
+    if(s.bedRig) {
+      const [side,h,front,aim,along,fov]=s.bedRig, a=ma.a-ma.visit.a
+      const co=Math.cos(a),si=Math.sin(a)
+      const dx=ma.visit.furniture.x-ma.visit.x, dz=ma.visit.furniture.z-ma.visit.z
+      const anchorX=ma.x+co*dx+si*dz, anchorZ=ma.z+co*dz-si*dx
+      if (s.bedLamp!==w.rooms.light(lot,ma.visit.unit,w.minutes)) w.rooms.switch(lot,ma.visit.unit,w.minutes)
+      c.update=()=>{
+        const cam=d.cam
+        cam.position.set(anchorX+side*co+front*si,ma.y+h,anchorZ+front*co-side*si)
+        cam.lookAt(anchorX+along*si,ma.y+aim,anchorZ+along*co)
+        cam.fov=fov
+        cam.near=.027
+        cam.updateProjectionMatrix()
+        cam.updateMatrixWorld()
+        c.now.d=Math.hypot(side,h-aim,front-along)
+      }
+    }
   } else if (s.drive) {
     Object.assign(car, { owned: true, active: true, cockpit: true, bay: -1, steer: .14, x: -106, y: .108, z: -74.56, a: 0, slope: 0, speed: 5.47 })
     c.explore(w).pilot()
@@ -92,12 +111,12 @@ export function cityView(s) {
   if (!s.follow) c.update(0, w, true)
   g.frame(0)
   ui.tick(true)
-  if (s.eye) delete c.update
+  if (s.eye || s.bedRig) delete c.update
   const cam = g.section?.cam ?? c.cam
   const row = {
-    lamp: typeof s.lamp === 'boolean' ? w.rooms.light(lot,unit,w.minutes) : undefined,
+    lamp: s.bedRig ? w.rooms.light(lot,c.following.visit.unit,w.minutes) : typeof s.lamp === 'boolean' ? w.rooms.light(lot,unit,w.minutes) : undefined,
     lot: lot?.id, time: w.minutes, weather: w.weather, t: w.t,
-    stage: c.following?.visit?.phase, room: g.section && [g.section.unit, g.section.floor],
+    u: s.tuck ? c.following.visit.motion.time : undefined, stage: c.following?.visit?.phase, room: g.section && [g.section.unit, g.section.floor],
     eye: cam.position.toArray(), rotation: cam.quaternion.toArray(), projection: cam.projectionMatrix.toArray(),
     size: [g.canvas.width, g.canvas.height], quality: d.level, calls: d.calls, triangles: d.triangles,
   }
@@ -113,7 +132,7 @@ export function cityView(s) {
 // game advances the actual route, gait, shadow cache and traffic at 30 Hz.
 export function walkView(s) {
   const g=window.game, w=g.world, c=g.camera, d=g.display, cam=d.cam
-  const p=w.people.find(a=>a.name==='马雨桐')
+  const p=w.people.find(a=>s.person!==undefined ? a.id===s.person : a.name==='马雨桐')
   if (s.step===0) {
     c.stop()
     g.mode('browse')
@@ -134,7 +153,7 @@ export function walkView(s) {
     cam.position.set(x+co*front+si*side,p.y+h,z-si*front+co*side)
     cam.lookAt(x,p.y+aim,z)
     cam.near=.046
-    cam.fov=38
+    cam.fov=s.fov??38
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
     c.now.d=Math.hypot(front,side,h-aim)

@@ -1,3 +1,4 @@
+import { pillowOffset } from './sleepSupport.ts'
 import * as T from 'three'
 import { type Kit, cream, custom, gold, paper } from './kit.ts'
 
@@ -6,20 +7,33 @@ const exponent = .48
 const round = (n: number) => Math.sign(n) * Math.pow(Math.abs(n * 2), exponent) * .5
 
 // A pillow with squared-off corners and a narrow welt at its widest point.
-function cushion() {
-  const g = new T.SphereGeometry(.5, 20, 12), p = g.getAttribute('position')
+function cushion(rest = false) {
+  const g = new T.SphereGeometry(.5, rest ? 40 : 20, rest ? 32 : 12), p = g.getAttribute('position')
   const normals = g.getAttribute('normal'), n = new T.Vector3()
   // The analytic normal stays continuous at the poles and across the UV seam.
   const slope = (u: number) => Math.sign(u) * Math.pow(Math.abs(2 * u), 2 - exponent) / exponent
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
-    p.setXYZ(i, round(x), y, round(z))
-    n.set(slope(x), y * 2, slope(z)).normalize()
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+    if (rest) {
+      // Concentrate loops under the sleeper. Round() opens up the
+      // near-pole rings, so a plain UV sphere misses the centre hollow.
+      const a = Math.PI * (1 - g.attributes.uv.getY(i))
+      const t = a - .419 * Math.sin(2*a)
+      const scale = Math.sin(t) / Math.max(1e-6, Math.sin(a))
+      x *= scale
+      z *= scale
+      y = .5 * Math.cos(t)
+    }
+    const px = round(x), pz = round(z)
+    const hollow = rest && y > 0 ? .032 * Math.exp(-18*px*px - 22*(pz-.115)**2) : 0
+    p.setXYZ(i, px, y - hollow, pz)
+    n.set(slope(x) - 2*y*hollow*36*px, y*2, slope(z) - 2*y*hollow*44*(pz-.115)).normalize()
     normals.setXYZ(i, n.x, n.y, n.z)
   }
   return custom(g)
 }
-const pillow = cushion()
+const panelPad = cushion()
+export const pillow = cushion(true)
 function piping() {
   const g = new T.TorusGeometry(.5, .014, 5, 32).rotateX(Math.PI / 2), p = g.getAttribute('position')
   for (let i = 0; i < p.count; i++) {
@@ -93,12 +107,12 @@ export function bedFrame(k: Kit, x: number, y: number, z: number, w: number, c: 
     for (const end of [-1, 1])
       k.add('round', x + side * (w / 2 - .077), y + .057, z + end * .566, .079, .114, .078, walnut)
     const panel = x + side * w * .226
-    k.add(pillow, panel, y + .563, z - .656, w * .439, .383, .074, linen)
+    k.add(panelPad, panel, y + .563, z - .656, w * .439, .383, .074, linen)
     for (const a of [-1, 1])
       k.ball(panel + a * w * .083, y + .601, z - .62, .026, .026, .012, honey)
     const center = x + side * w * .214
-    k.add(pillow, center, y + .401, z - .439, w * .404, .168, .278, paper)
-    k.add(seam, center, y + .401, z - .439, w * .404, .262, .278, c)
+    k.add(pillow, center, y + .401, z - pillowOffset, w * .404, .168, .278, paper)
+    k.add(seam, center, y + .401, z - pillowOffset, w * .404, .262, .278, c)
   }
   k.add('round', x, y + .144, z - .013, w - .029, .11, 1.31, walnut)
   k.add('round', x, y + .182, z, w, .079, 1.317, honey)
