@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { VillaCloseStock } from './villaCloseStock.js';
 import type { VillaCollider } from './villaWorld.js';
 
 type Triple = [number, number, number];
@@ -13,7 +14,7 @@ export class VillaModelBuilder {
   private frame = new THREE.Matrix4();
   private readonly batches = new Map<THREE.Material, THREE.BufferGeometry[]>();
 
-  constructor(parent: THREE.Object3D, name: string) { this.root.name = name; parent.add(this.root); }
+  constructor(parent: THREE.Object3D, name: string, private readonly batchDetail?:VillaCloseStock) { this.root.name = name; parent.add(this.root); }
 
   at(x: number, y: number, z: number, yaw: number, build: () => void) {
     const previous = this.frame;
@@ -28,6 +29,7 @@ export class VillaModelBuilder {
     if (!g.getAttribute('uv')) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count * 2), 2));
     const matrix = new THREE.Matrix4().compose(new THREE.Vector3(...position), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation)), new THREE.Vector3(1, 1, 1));
     g.applyMatrix4(this.frame.clone().multiply(matrix));
+    if(this.batchDetail?.collect(material,g))return;
     const list = this.batches.get(material) ?? []; list.push(g); this.batches.set(material, list);
   }
 
@@ -62,12 +64,14 @@ export class VillaModelBuilder {
       if (geometry) {
         geometry.userData.villaRigidBatch = true;
         const mesh = new THREE.Mesh(geometry, material);
+        this.batchDetail?.bind(mesh,material,parts);
         mesh.name = `${this.root.name}/surface`;
         mesh.castShadow = !material.transparent && !(material instanceof THREE.MeshBasicMaterial);
         mesh.receiveShadow = true; this.root.add(mesh);
       }
       parts.forEach(g => g.dispose());
     }
+    this.batchDetail?.finish();
     this.batches.clear();
     return this.root;
   }

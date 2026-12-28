@@ -1,5 +1,6 @@
 // Metres, Y up, actual vertical FOV in degrees. Named poses are inspection eyes,
 // not spawn points. Do not drag objects for a photo or borrow legacy seat state.
+import { roofViews } from './roof-views.mjs';
 import { porticoViews } from './portico-views.mjs';
 import { rainStudies } from './weather-views.mjs';
 import { atelierViews } from '../tests/atelier-views.mjs';
@@ -90,6 +91,11 @@ export const downpour=Object.keys(rainStudies);
 for(const key of downpour){
   if(Object.hasOwn(cameras,key))throw Error('Duplicate camera '+key);
   cameras[key]=rainStudies[key];
+}
+export const terrace=Object.keys(roofViews);
+for(const key of terrace){
+  if(Object.hasOwn(cameras,key))throw Error('Duplicate camera '+key);
+  cameras[key]=roofViews[key];
 }
 export const portico=Object.keys(porticoViews);
 for(const key of portico){

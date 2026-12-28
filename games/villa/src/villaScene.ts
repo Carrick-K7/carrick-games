@@ -28,8 +28,9 @@ import { createVillaBrookWalk } from './villaBrookWalk.js';
 import { createVillaPastureBlooms } from './villaPastureBlooms.js';
 import { createVillaLandingLibrary } from './villaLandingLibrary.js';
 import { VILLA_ESTATE_BOUNDS } from './villaEstateLayout.js';
-import { villaQuarryStone, loadVillaQuarry } from './villaQuarryFinish.js';
+import { villaBeddedStone, villaQuarryStone, loadVillaQuarry } from './villaQuarryFinish.js';
 import { createVillaEnvelope } from './villaEnvelope.js';
+import { villaGuardStock } from './villaTerraceGuard.js';
 import { createVillaStairAndGuards, createVillaPergola } from './villaCirculationModel.js';
 import { createVillaPoolside } from './villaPoolside.js';
 import {poolCirculation} from './villaPoolCirculation.js';
@@ -490,12 +491,13 @@ export class VillaScene {
     };
     this.homeModel = createVillaHomeModel(this.scene);
     const glow = (id: string) => this.homeModel.glow(id);
-    const limestone=villaQuarryStone();
-    createVillaEnvelope(this.scene, materials,limestone,this.homeModel.portico);
+    const limestone=villaQuarryStone(),bed=villaBeddedStone(limestone);
+    createVillaEnvelope(this.scene, materials,limestone,this.homeModel.portico,bed);
     if(!this.lowSpec && this.renderer.capabilities.maxTextureSize>=4096 && resolveAsset && typeof createImageBitmap==='function'){
-      this.quarry=loadVillaQuarry(limestone,resolveAsset,finishReady);
+      this.quarry=loadVillaQuarry(limestone,resolveAsset,finishReady,bed);
     }
-    createVillaStairAndGuards(this.scene, materials, glow);
+    const rails=villaGuardStock();
+    createVillaStairAndGuards(this.scene, materials, glow, rails);
     this.colliders = [...VILLA_WALL_COLLIDERS, ...VILLA_RAILS, ...createVillaPergola(this.scene, materials, glow('terrace'))];
     const poolFinishes=createVillaPoolFinishMaps();
     createVillaPoolside(this.scene,materials,poolFinishes.tile,poolFinishes.ripple,glow('garden'),this.poolFlow);
@@ -566,6 +568,7 @@ export class VillaScene {
     this.addContactShadows([...this.furnishings.colliders, ...this.gaming.colliders, ...garden.colliders]);
     // Rig setup is now complete: re-index only immutable, nondeforming source arrays.
     // Bounding/range preparation must see the final uploaded attributes and triangle stream.
+    this.furnishings.closeStock.include(rails);
     indexVillaRigidSurfaces(this.scene);
     this.furnishings.closeStock.withFine(()=>indexVillaRigidSurfaces(this.scene));
     this.exhibition=createVillaCollectionModel(this.scene);

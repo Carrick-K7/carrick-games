@@ -1,4 +1,26 @@
-# 武器表面
+# 武器与装备表面
+
+## 2.22.10　布料与防滑胶
+
+[迷彩色块](lichen.ptex)、[织物纤维](selvedge.ptex)和[模压细粒](grip.ptex)由本游戏原创的 Material Maker 1.8 节点图生成。使用固定种子和离线标量场，不引入第三方照片、在线服务或运行时依赖。
+
+沿用下节的临时目录和 1024 像素导出命令，将循环名单换成 `lichen selvedge grip`。在两个独立目录各导出一次，检查各自的 `*_orm.png` 后从游戏目录执行下列命令。保留原始节点图，临时目录中的重复通道可在核对摘要后清理。
+
+```bash
+node tools/finish/textile.mjs "$out" --write
+node tools/finish/textile.mjs "$second" --check
+node tools/finish/inspect.mjs
+sh tools/rebuild.sh arms
+node tools/compact.mjs --models
+node tools/compact.mjs --surfaces
+node tools/resources.mjs
+node tests/sleeve.test.mjs
+node tests/surface-response.test.mjs
+```
+
+- [通道处理](channels.mjs)与金属共用。用绿色线性通道恢复周期性标量场，先插值再分离六种颜料。[印花](textile.mjs)把不规则色块、细纱和防撕裂加固线分开处理，2048 × 2048 的 sRGB 底图保留低对比织纹，供两条渲染路径共用。防滑胶与织物各保留一块 64 × 64 的四位数据。
+- [着色](../../dist/finish.js)分别生成 512² 衣料、256² 织带和 256² 包胶的法线与粗糙度。军服图集沿用原色并在独立的第二套 UV 上采样织纹。第一人称纱线底色在[材质装配](../../dist/collection.js)时生成。手套、袖口、士兵、手雷和使用包胶细节的镜座均需复看。
+- 只有修改[袖筒](../equipment.mjs)时需要重烘手臂和首包模型。两条折边与布面共享顶点，展开边界合并两侧法线，折叠时按距腕轴的方向移动。用 [UV 检查](../../tests/mesh-surfaces.test.mjs)和[动作检查](../../tests/sleeve.test.mjs)分别验证变形前的展开和变形后的闭合。预览与资源清单复核同下节。
 
 ## 2.22.9　金属底色和微表面
 

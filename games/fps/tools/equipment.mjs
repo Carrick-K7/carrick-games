@@ -2,7 +2,7 @@ import {relaxPanel} from './panel-uv.mjs'
 import {imported} from './props/import.mjs'
 import {studio,supplied} from './props/studio.mjs'
 import {portrait} from './portrait.mjs'
-import {Sculpt,reliefChart,threadChart,PI,TAU,cos,sin,abs,sp,min,max,mix} from './mesh.mjs'
+import {Sculpt,reliefChart,PI,TAU,cos,sin,abs,sp,min,max,mix} from './mesh.mjs'
 // Carrick FPS kit: all dimensions are in local sculpt units.
 // Variants share styling, while silhouettes and camera apertures are distinct.
 const pair=[-1,1]
@@ -64,7 +64,15 @@ export function hands(stance,l=2){
   g.setPivot(...w,pitch,0,roll)
   const basis=g.matrix.elements
   const toWorld=(x,y,z)=>w.map((v,i)=>v+x*basis[i]+y*basis[i+4]+z*basis[i+8])
-  const K=hi?36:16,N=hi?28:12
+  // The two seams share the panel's vertices. Tailor their cross-section
+  // into the cloth so the folded edges never float, even on a long reach.
+  const K=hi?38:16,sides=hi?26:12
+  const welt=hi?[[.025,.48,1.03],[.045,.99,1.16],[.067,.13,.82],[.112,0,.97]]:[]
+  const section=[[0,hi?-.56:0,hi?.67:.91],...welt]
+  for(let j=1;j<sides;j++)section.push([TAU*j/sides,0,1])
+  for(const [a,r,l] of welt.slice().reverse())section.push([TAU-a,r,l])
+  section.push([TAU,...section[0].slice(1)])
+  const N=section.length-1
   const surface=(a,t,offset=0)=>{
    const h=35+t*(len-18)
    const q=sin(2*a+h*.172)+sin(3*a-h*.077),d=sin(a*6+h*.05)
@@ -78,21 +86,15 @@ export function hands(stance,l=2){
   g.use('cloth',[.989,.98,.925],p=>p.uv)
   const pts=[],tri=[],lights=[]
   for(let k=0;k<=K;k++)for(let j=0;j<=N;j++){
-   const [p,light]=surface(PI/2+TAU*j/N,k/K)
+   const [angle,r,shade]=section[j]
+   const [p,light]=surface(angle-2.155,k/K,r)
    const a=pts.length,b=a+N+1
-   pts.push(p);lights.push(light)
+   pts.push(p);lights.push(light*shade)
    if(k<K&&j<N)tri.push([a,b,a+1],[a+1,b,b+1])
   }
   const sheet=relaxPanel(pts,tri,undefined,N)
   pts.forEach((p,i)=>p.uv=sheet[i])
-  g.poly(pts,tri,null,lights)
-  if(hi){
-   for(const a of [-2.19,-2.12]){
-    const path=Array.from({length:K},(_,i)=>surface(a,i/K,.8)[0])
-    g.use('cloth',[.88,.852,.79],threadChart(path,1.2,1000,4))
-    g.tube(path,1.2,4)
-   }
-  }
+  g.poly(pts,tri,null,lights,N)
   g.setPivot(...w,pitch,0,roll)
   // Leather gusset, fabric overlap and a fastened wrist tab.
   solid(0x292923)

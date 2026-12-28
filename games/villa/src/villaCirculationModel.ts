@@ -4,6 +4,8 @@ import { millSection, turnSection, type Section } from './villaArchitecturalStoc
 import type { VillaSurfaces } from './villaEnvelope.js';
 import { dressTimber, exteriorTimber } from './villaWeatheredFinish.js';
 import { STOREY, VILLA_NORTH_RAMPS, VILLA_RAMPS, VILLA_RAILS, type VillaCollider, type VillaRamp } from './villaWorld.js';
+import { guardTone, terraceGuard } from './villaTerraceGuard.js';
+import type { VillaCloseStock } from './villaCloseStock.js';
 import { fitVillaStairBody, villaStairFinishes } from './villaStairModel.js';
 
 const grip: Section = [[-.018,-.021],[.018,-.021],[.031,-.014],[.035,-.004],[.035,.010],[.028,.021],[.014,.026],[-.014,.026],[-.028,.021],[-.035,.010],[-.035,-.004],[-.031,-.014]];
@@ -49,11 +51,12 @@ function sweepHandstock(path: RailPoint[]) {
   g.setIndex(idx);g.computeVertexNormals();return g;
 }
 
-export function createVillaStairAndGuards(parent: THREE.Object3D, m: VillaSurfaces, _galleryLight?: (id: string)=> THREE.Material) {
-  const b=new VillaModelBuilder(parent,'villa-stair-and-balustrades');
+export function createVillaStairAndGuards(parent: THREE.Object3D, m: VillaSurfaces, _galleryLight?: (id: string)=> THREE.Material, stock?:VillaCloseStock) {
+  const b=new VillaModelBuilder(parent,'villa-stair-and-balustrades',stock);
   const finishes=villaStairFinishes(m), {hand, posts:casting, saddles:brass}=finishes;
   fitVillaStairBody(b,finishes);
-  const metal=villaMaterial('#584e43',.38,.56); // unchanged exterior guard stock
+  const metal=villaMaterial('#584e43',.38,.56);
+  metal.name='guard/aged-bronze';metal.vertexColors=true;
   /** One flight's handrail: the outer side is its own sweep, the inner side
    *  joins the chain, and both carry real posts and saddles. */
   const flightRail=(r:VillaRamp, chain:RailPoint[], next:VillaRamp|undefined, first:boolean)=>{
@@ -97,22 +100,21 @@ export function createVillaStairAndGuards(parent: THREE.Object3D, m: VillaSurfac
     b.geometry(sweepHandstock([[1.31,y,-6.9],[1.31,y,-5.5]]),hand);
   }
   for(const r of VILLA_RAILS.filter(s=>s.maxZ-s.minZ>1||s.maxX-s.minX>1)) {
+    if(terraceGuard(b,r,m.glass,metal,shoe,grip,stock))continue;
     const w=r.maxX-r.minX,d=r.maxZ-r.minZ,h=r.maxY-r.minY, length=Math.max(w,d), n=Math.ceil(length/1.85), step=length/n;
     b.at((r.minX+r.maxX)/2,r.minY,(r.minZ+r.maxZ)/2,w>d?0:Math.PI/2,()=>{
-      b.geometry(millSection('x',length,shoe),metal,[0,0,0]);
-      // Change only the inner gallery / half-landing guards. Roof edges and
-      // bedroom balconies retain their original stock, sections and materials.
+      b.geometry(guardTone(millSection('x',length,shoe)),metal,[0,0,0]);
       const inside=r.minY<7.19 && r.minZ>-13.2 && r.maxZ<.65 && r.minX>-.96 && r.maxX<3.4;
       const rebated:Section=[[-.030,-.020],[-.013,-.032],[-.010,-.032],[-.010,-.013],[.010,-.013],[.010,-.032],[.013,-.032],
         [.030,-.020],[.033,-.006],[.031,.007],[.023,.017],[.010,.021],[-.010,.021],[-.023,.017],[-.031,.007],[-.033,-.006]];
-      b.geometry(millSection('x',length,inside?rebated:grip),inside?hand:metal,[0,h,0]);
+      b.geometry(inside?millSection('x',length,rebated):guardTone(millSection('x',length,grip)),inside?hand:metal,[0,h,0]);
       for(let i=0;i<n;i++){
         // Each real 18mm laminated pane terminates in the base shoe, with a visible panel joint.
         const x=-length/2+step*(i+.5);
         b.box(x,(h+.040)/2,0,step-.017,h-.077,.018,m.glass,0);
         for(const side of [-1,1]) {
           const px=x+side*(step/2-.095);
-          b.geometry(millSection('y',.065,[[-.036,-.015],[.036,-.015],[.036,.015],[.025,.020],[-.025,.020],[-.036,.015]]),metal,[px,.135,0]);
+          b.geometry(guardTone(millSection('y',.065,[[-.036,-.015],[.036,-.015],[.036,.015],[.025,.020],[-.025,.020],[-.036,.015]])),metal,[px,.135,0]);
         }
       }
     });

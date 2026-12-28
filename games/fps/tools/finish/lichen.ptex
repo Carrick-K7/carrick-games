@@ -1,0 +1,126 @@
+{
+  "type": "graph",
+  "name": "Lichen",
+  "label": "Carrick FPS - broad layered field dyes",
+  "node_position": {
+    "x": 0,
+    "y": 0
+  },
+  "parameters": {},
+  "seed_int": 164152,
+  "nodes": [
+    {
+      "name": "Brushing",
+      "type": "noise_anisotropic",
+      "node_position": {
+        "x": -700,
+        "y": -100
+      },
+      "seed_int": 164344,
+      "parameters": {
+        "scale_x": 2,
+        "scale_y": 4,
+        "interpolation": 1,
+        "smoothness": 0.94
+      }
+    },
+    {
+      "name": "Variation",
+      "type": "fbm",
+      "node_position": {
+        "x": -700,
+        "y": 170
+      },
+      "seed_int": 185193,
+      "parameters": {
+        "noise": 0,
+        "folds": 0,
+        "iterations": 4,
+        "persistence": 0.39,
+        "scale_x": 3,
+        "scale_y": 4
+      }
+    },
+    {
+      "name": "Combine",
+      "type": "blend",
+      "node_position": {
+        "x": -398,
+        "y": 45
+      },
+      "parameters": {
+        "amount": 0.67,
+        "blend_type": 0
+      }
+    },
+    {
+      "name": "Fine",
+      "type": "fbm",
+      "node_position": {
+        "x": -628,
+        "y": 450
+      },
+      "seed_int": 164779,
+      "parameters": {
+        "noise": 0,
+        "folds": 0,
+        "iterations": 3,
+        "persistence": 0.5,
+        "scale_x": 17,
+        "scale_y": 29
+      }
+    },
+    {
+      "name": "Stipple",
+      "type": "blend",
+      "node_position": {
+        "x": -279,
+        "y": 258
+      },
+      "parameters": {
+        "amount": 0.08,
+        "blend_type": 0
+      }
+    },
+    {
+      "name": "Satin",
+      "type": "brightness_contrast",
+      "node_position": {
+        "x": -102,
+        "y": 48
+      },
+      "parameters": {
+        "brightness": 0,
+        "contrast": 1.28
+      }
+    },
+    {
+      "name": "Material",
+      "type": "material",
+      "node_position": {
+        "x": 198,
+        "y": -38
+      },
+      "parameters": {
+        "albedo_color": {
+          "type": "Color",
+          "r": 0.073,
+          "g": 0.086,
+          "b": 0.088,
+          "a": 1
+        },
+        "roughness": 1,
+        "metallic": 0,
+        "size": 10
+      }
+    }
+  ],
+  "connections": [
+    { "from": "Brushing", "from_port": 0, "to": "Combine", "to_port": 0 },
+    { "from": "Variation", "from_port": 0, "to": "Combine", "to_port": 1 },
+    { "from": "Combine", "from_port": 0, "to": "Stipple", "to_port": 0 },
+    { "from": "Fine", "from_port": 0, "to": "Stipple", "to_port": 1 },
+    { "from": "Stipple", "from_port": 0, "to": "Satin", "to_port": 0 },
+    { "from": "Satin", "from_port": 0, "to": "Material", "to_port": 2 }
+  ]
+}
