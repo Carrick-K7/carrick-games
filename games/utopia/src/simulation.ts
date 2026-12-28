@@ -448,6 +448,9 @@ export class Simulation {
     this.rooms.reset()
     for (const p of this.people) if (p.farm === undefined && p !== this.trip.owner) this.startDay(p)
     this.spread(0)
+    // Seeking while paused recreates visits before any motion tick.
+    // Align an active barista with the order still visible on the counter.
+    if (this.breakfast.scene(this).stage !== 'idle') this.breakfast.after(this)
   }
   leisure: Lot[] = []
   driver: Car | null = null

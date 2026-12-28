@@ -40,6 +40,10 @@ def run(name):
  maple=ctx.texture((board['size'],board['size']),1,base64.b64decode(board['red']))
  maple.build_mipmaps()
  maple.use(8)
+ surface=Image.open(Path(__file__).resolve().parents[1]/'src'/'mapleSurface.png')
+ coat=ctx.texture(surface.size,3,surface.tobytes(),alignment=1)
+ coat.build_mipmaps()
+ coat.use(9)
  elev=np.sin((d['hour']-6)*np.pi/12)
  day=np.clip((elev+.16)/.38,0.,1.)
  day=day*day*(3.-2.*day)
@@ -61,14 +65,20 @@ def run(name):
  I=np.eye(4)
  uniforms={'projectionMatrix':d['proj'],'viewMatrix':d['m'],'cameraPosition':d['eye'],'modelMatrix':I,'mirrorPV':I,'inv':inv,'day':day,'hour':float(d['hour']),'dusk':0.,'rain':0.,'wet':0.,'sun':d['sun'],'time':0.,'haze':[.85,.935,.956] if day else [.223,.33,.51],'topSky':[.35,.7,.91] if day else [.055,.098,.24],'lightPV':d['pv'],'px':1./3072,'terrace':2. if d['inside'] else 0.,'subject':[0,0,0,0],'grain':0,'signs':1,'depthMap':2,'reflection':0,'refl':0.,'level':2.,'dof':1.,'street':float(d['fp']),'focus':float(d['focus']),'vista':float(d['focus']),'pixel':[1./W,1./H],'src':3,'zbuf':4,'blurred':5}
  uniforms.update(nearClip=d.get('nearClip',.16),jets=d.get('jets',[0.]*8),mirrorPV=d['mirrorPV'],coast=6,traffic=d['traffic'],reflection=7,refl=1.,capture=0.,time=d['t'],rain=rain,wet=rain,dusk=dusk,topSky=sky,haze=haze)
+ # Catalog cells have no active room and no perspective wet road.
+ uniforms.update(roomWindow=d.get('roomWindow',[0]*4),roomSun=d.get('roomSun',[0]*4),roomFrame=d.get('roomFrame',[0,0,1,0]), roomExtent=d.get('roomExtent',[0]*4),
+                 roomBulbs=d.get('roomBulbs',[0]*24), wetUp=d.get('wetUp',[0,1,0]),
+                 wetLens=d.get('wetLens',[0,0]), terrace=d.get('terrace',uniforms['terrace']))
+ uniforms.update(contactDepth=10,contactPV=d.get('contactPV',I),contactParams=d.get('contactParams',[0]*4))
  uniforms['maple']=8
+ uniforms['mapleSurface']=9
  for pr in [shadow,mat,back,water,post,blur]:
   for key,val in uniforms.items():
    if key not in pr:continue
    if isinstance(val,(np.ndarray,list)):pr[key].write(f32(val))
    else:pr[key].value=val
   for key in pr:
-   if isinstance(pr[key],gl.Uniform) and key not in uniforms:print('unknown',key)
+   if isinstance(pr[key],gl.Uniform) and key not in uniforms:raise KeyError('Missing shader uniform '+key)
  noise.use(0);signs.use(1)
  data={key:[ctx.buffer(f32(b)) for b in entry] for key,entry in d['geo'].items()}
  packets=[]
@@ -81,6 +91,24 @@ def run(name):
  lf.use();lf.clear();ctx.enable(gl.DEPTH_TEST|gl.CULL_FACE)
  for va,_,cnt,_,stat in packets:
   if stat:va.render(instances=cnt)
+ # Use the same split depth tiles and projection as the game.
+ params=uniforms['contactParams']
+ tile=round(1/params[0]) if params[3] else 1
+ local=ctx.depth_texture((tile*2,tile))
+ local.compare_func=''
+ local.filter=(gl.NEAREST,gl.NEAREST)
+ local.repeat_x=local.repeat_y=False
+ atlas=ctx.framebuffer(depth_attachment=local)
+ atlas.use()
+ atlas.clear()
+ if params[3]:
+  shadow['lightPV'].write(f32(uniforms['contactPV']))
+  for layer in [0,1]:
+   if layer==0 and d.get('enclosed'):continue
+   atlas.viewport=(layer*tile,0,tile,tile)
+   for va,_,cnt,_,stat in packets:
+    if stat==(layer==0):va.render(instances=cnt)
+ local.use(10)
  dep.use(2);coast.use(6)
  if name=='catalog':
   target.use()

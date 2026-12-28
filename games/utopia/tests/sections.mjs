@@ -1,3 +1,4 @@
+import { meshData } from './meshData.mjs'
 // Export the production model, camera, shadows and shader programs for headless QA.
 import fs from 'node:fs'
 import { labels, shapes } from '../src/kit.ts'
@@ -15,9 +16,9 @@ const width = Number(process.env.FRAME_W || 1280),
 for (const name of process.argv.slice(2)) {
   const [kind, f, j, r, wall, style] = name.split('-')
   const lots = world.lots.filter(
-    (l) => roomsOf(l).length && (kind === 'cafe' ? isCoffee(l) : kind === l.kind),
+    (l) => roomsOf(l).length && (kind === 'cafe' || kind === 'cafe19' ? isCoffee(l) : kind === l.kind),
   )
-  const l = lots.sort(
+  const l = kind === 'cafe19' ? lots.find(l => l.id === 19) : lots.sort(
     (a, b) => (world.rooms.blocks.get(b.id)?.size ?? 0) - (world.rooms.blocks.get(a.id)?.size ?? 0),
   )[0]
   if (!l) throw Error(kind)
@@ -33,9 +34,7 @@ for (const name of process.argv.slice(2)) {
     for (const b of k.buckets.values()) {
       if (!b.mat.length) continue
       if (!geo[b.kind]) {
-        const g = shapes[b.kind]
-        const data = g.index ? g.toNonIndexed() : g
-        geo[b.kind] = ['position', 'normal', 'uv'].map((a) => Array.from(data.attributes[a].array))
+        geo[b.kind] = meshData(shapes[b.kind])
       }
       meshes.push({ kind: b.kind, mat: b.mat, col: b.col, fx: b.fx, shadow: k !== v.ground })
     }
@@ -52,6 +51,7 @@ for (const name of process.argv.slice(2)) {
     span: v.u.span.value.toArray(),
     day: v.u.day.value,
     lamps: v.u.lamps.value,
+    roomWindow: v.u.roomWindow.value.toArray(), roomSun: v.u.roomSun.value.toArray(),
     roomFrame: v.u.roomFrame.value.toArray(),
     roomExtent: v.u.roomExtent.value.toArray(),
     roomBulbs: v.u.roomBulbs.value.flatMap(light => light.toArray()),

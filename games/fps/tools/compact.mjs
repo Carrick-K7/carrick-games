@@ -12,25 +12,32 @@ process.chdir(fileURLToPath(new URL('..',import.meta.url)))
 const art='dist/art/'
 function save(file,bytes){
  console.log(file,bytes.length)
- writeFileSync(art+file,bytes)
+ if(process.argv.includes('--check'))assert(readFileSync(art+file).equals(bytes),'Stale compact asset '+file)
+ else writeFileSync(art+file,bytes)
 }
+const surfaceOnly=process.argv.includes('--surfaces')
+if(process.argv.includes('--check')&&!surfaceOnly&&!process.argv.includes('--models'))throw Error('Use --check with --models or --surfaces')
+if(['--models','--surfaces','--opening'].filter(arg=>process.argv.includes(arg)).length>1)throw Error('Choose one compact group')
 function geometry(file,archives,accept){
  const source=archives.map(name=>{
   const raw=gunzipSync(readFileSync(art+name+'.bin'))
   return Buffer.from(restoreGeometry(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength)))
  })
- save(file+'.bin',packMeshes(source,accept))
+ return [file+'.bin',packMeshes(source,accept)]
 }
 const openingOnly=process.argv.includes('--opening')
-if(!openingOnly){
- geometry('field-kit',['kit'],()=>true)
- geometry('field-units',['recon','atlas','flight'],name=>!name.endsWith('2'))
- geometry('field-gear',['arms','addons'],name=>name.endsWith('1'))
+if(!openingOnly&&!surfaceOnly){
+ const meshes=[
+  geometry('field-kit',['kit'],()=>true),
+  geometry('field-units',['recon','atlas','flight'],name=>!name.endsWith('2')),
+  geometry('field-gear',['arms','addons'],name=>name.endsWith('1'))
+ ]
+ for(const [name,bytes] of meshes)save(name,bytes)
  if(process.argv.includes('--models'))process.exit(0)
 }
 
 const ffmpeg=(args,input)=>execFileSync('ffmpeg',['-loglevel','error','-nostdin','-threads','1',...args],{maxBuffer:32<<20,input})
-if(!openingOnly)save('lobby.webp',ffmpeg(['-i',art+'carrick-fps.webp','-vf','scale=896:-2:flags=lanczos','-frames:v','1','-c:v','libwebp','-quality','67','-f','image2pipe','pipe:1']))
+if(!openingOnly&&!surfaceOnly)save('lobby.webp',ffmpeg(['-i',art+'carrick-fps.webp','-vf','scale=896:-2:flags=lanczos','-frames:v','1','-c:v','libwebp','-quality','67','-f','image2pipe','pipe:1']))
 // Keep the entire sheet. The renderer still extracts the individual facade tiles.
 function surfaces(small){
  const early={pier:512,ground:320,operator:320,recovery:192,'ak47-base':320,'mosin-base':256}
@@ -57,6 +64,7 @@ function surfaces(small){
 }
 surfaces(true)
 if(!openingOnly)surfaces(false)
+if(surfaceOnly)process.exit(0)
 
 // A single complete take per event, including each footstep, reload and
 // confirmation. Leave a gap so resampling and MP3 priming cannot leak across takes.

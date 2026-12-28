@@ -179,13 +179,17 @@ describe('villaRendererSize', () => {
     expect(villaRendererSize(844, 390, 1, false)).toEqual({ w: 844, h: 390 });
   });
 
-  it('caps the upscale at 1.5x on high-dpr displays', () => {
-    expect(villaRendererSize(390, 844, 3, false)).toEqual({ w: 585, h: 1266 });
+  it('matches the game canvas at retina density, including UHD', () => {
+    expect(villaRendererSize(390, 844, 3, false)).toEqual({ w: 780, h: 1688 });
+    expect(villaRendererSize(1920, 1080, 2, false)).toEqual({ w: 3840, h: 2160 });
+    expect(villaRendererSize(3840, 2160, 1, false)).toEqual({ w: 3840, h: 2160 });
+    expect(villaRendererSize(2160, 3840, 2, false)).toEqual({ w: 2160, h: 3840 });
   });
 
   it('bounds total render pixels on very wide fullscreen viewports', () => {
     const { w, h } = villaRendererSize(2560, 1080, 2, false);
-    expect(w * h).toBeLessThanOrEqual(4_200_000);
+    expect(w * h).toBeLessThanOrEqual(8_294_400);
+    expect(w * h).toBeGreaterThan(8_280_000);
     expect(w / h).toBeCloseTo(2560 / 1080, 1);
   });
 

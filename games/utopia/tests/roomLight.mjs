@@ -4,7 +4,7 @@ import { built, makeLot, sample } from '../src/city.ts'
 import { Kit } from '../src/kit.ts'
 import { building } from '../src/architecture.ts'
 import { household } from '../src/living.ts'
-import { roomUniforms, setRoomLights } from '../src/roomLight.ts'
+import { roomDaylight, roomUniforms, setRoomLights } from '../src/roomLight.ts'
 import { Section } from '../src/sectionView.ts'
 import { Simulation } from '../src/simulation.ts'
 import { dwelling, unitCount } from '../src/units.ts'
@@ -72,6 +72,34 @@ for (const l of [undefined, makeLot('tower', 0, 0, 11)]) {
 // In the same mirrored unit, rotate around the bedside and change the lamp
 // while paused. The projection must not follow the viewer or affect unit A.
 const home = world.lots.find(l => l.id === 2057)
+// Real and cutaway views must share a sun vector at every bearing and
+// mirrored entry, including an off-grid lot with a curved street approach.
+for (const turn of [0,1,2,3]) {
+  const l = { ...home, axis: .493, turn }
+  const section = roomUniforms()
+  setRoomLights(section,l,1,0)
+  setRoomLights(uniforms,l,1)
+  const { z:c, w:s } = uniforms.roomFrame.value
+  assert.equal(section.roomWindow.value.y,uniforms.roomWindow.value.y)
+  for (const time of [370,572,750,1066,1215]) {
+    roomDaylight(uniforms,time,0)
+    roomDaylight(section,time,0)
+    const local=uniforms.roomSun.value
+    assert(section.roomSun.value.equals(local))
+    const angle=(time/60-6)*Math.PI/12
+    const expected=new Vector3(Math.cos(angle),Math.max(.18,1.4*Math.sin(angle)+.22),.55+.52*Math.sin(angle+.83)).normalize()
+    const global=new Vector3(c*local.x+s*local.z,local.y,c*local.z-s*local.x)
+    assert(global.distanceTo(expected)<1e-8)
+    const clear=local.w
+    if(time>1080)assert.equal(clear,0)
+    else assert(clear>0)
+    roomDaylight(uniforms,time,1)
+    assert(Math.abs(local.w-.06*clear)<1e-9)
+  }
+}
+setRoomLights(uniforms)
+assert.deepEqual(uniforms.roomSun.value.toArray(),[0,0,0,0])
+assert.deepEqual(uniforms.roomWindow.value.toArray(),[0,0,0,0])
 const cut = new Section(home, 1)
 const prepare = () => cut.prepare(world, 0, 1440, 900, true)
 for (const floor of [0, 1]) {
@@ -93,6 +121,18 @@ for (const floor of [0, 1]) {
     assert.equal(world.rooms.light(home, 0, world.minutes), true)
   }
 }
+world.weather=0
+world.minutes=572
+prepare()
+const morning=cut.u.lightPV.value.clone()
+for(let i=0;i<4;i++){
+  cut.roll(1)
+  prepare()
+  assert(cut.u.lightPV.value.equals(morning))
+}
+world.minutes=750
+prepare()
+assert(!cut.u.lightPV.value.equals(morning))
 cut.dispose()
 assert(checked > 1600)
 console.log('PASS fixture positions, room clipping bounds, mirrored floors, cutaway and lamp switch', checked)

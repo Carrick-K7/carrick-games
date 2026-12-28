@@ -45,6 +45,7 @@ export function fitVillaHouseOptics(parent: THREE.Object3D) {
     });
   }
   const entry = diffuser('entry');
+  const portico={opal:entry,flux:{value:new THREE.Color(0)}};
   const p = VILLA_ENTRY_BULB;
   b.at(p.x, p.y, p.z, 0, () => {
     b.geometry(millSection('x', 1.27, [[-.059,.006],[-.071,.014],[-.071,.054],
@@ -66,8 +67,9 @@ export function fitVillaHouseOptics(parent: THREE.Object3D) {
     }
     tintVillaLamp(entry.emissive.setHex(0xffd29a), lights.temperatures[VILLA_ENTRY_CIRCUIT]);
     entry.emissiveIntensity = home.lightLevels[VILLA_ENTRY_CIRCUIT] * lights.entryLevel * 3.2;
+    portico.flux.value.copy(entry.emissive).multiplyScalar(entry.emissiveIntensity / 3.2);
   };
-  return { houseBounce, update };
+  return { houseBounce, update, portico };
 }
 export type VillaHouseBounce = ReturnType<typeof fitVillaHouseOptics>['houseBounce'];
 

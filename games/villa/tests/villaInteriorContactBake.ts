@@ -24,7 +24,7 @@ export function isFixedRoomPart(m:THREE.Mesh){
   return fixedOwners.has(m.parent.name) && (m.parent.name!==rootName||m.name==='Batched villa details');
 }
 // The emitters need a canvas to *describe* other materials, but no canvas colour is used for this measurement.
-function analyticScene(){
+export function analyticScene(){
   const old=globalThis.document;const context=new Proxy({} as CanvasRenderingContext2D,{get:(_t,key)=>key==='measureText'?()=>({width:1}):()=>({addColorStop(){}}),set:()=>true});
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}});
   try{
@@ -56,8 +56,9 @@ export function getTriangles(scene:THREE.Scene){
 /** First surface seen looking up the oblique ray. Near-plane clipping is done at
  * the actual triangle intersection, not per triangle origin. Flat floor rugs, old
  * contact decals and bench feet below the probe never turn the entire rug black. */
-export function nearestSurvey(tris:Float32Array,dx:number,dz:number){
-  const {w,h,p,x0,z0}=grid,map=new Float32Array(w*h).fill(9),s=1/p;
+type Projection = { [K in keyof typeof grid]: number };
+export function nearestSurvey(tris:Float32Array,dx:number,dz:number,projection:Projection=grid){
+  const {w,h,p,x0,z0}=projection,map=new Float32Array(w*h).fill(9),s=1/p;
   for(let i=0;i<tris.length;i+=9){
     const ay=tris[i+1]!,by=tris[i+4]!,cy=tris[i+7]!;
     const ax=(tris[i]!-dx*ay-x0)*s-.5,az=(tris[i+2]!-dz*ay-z0)*s-.5;
@@ -69,7 +70,7 @@ export function nearestSurvey(tris:Float32Array,dx:number,dz:number){
     const inv=1/det;for(let z=z1;z<=z2;z++)for(let x=x1;x<=x2;x++){
       const u=((x-ax)*jxz-(z-az)*jxx)*inv,v=((z-az)*ixx-(x-ax)*ixz)*inv;
       if(u<-.00002||v<-.00002||u+v>1.00002)continue;const y=ay+u*(by-ay)+v*(cy-ay),id=z*w+x;
-      if(y>=grid.low&&y<=grid.high&&y<map[id]!)map[id]=y;
+      if(y>=projection.low&&y<=projection.high&&y<map[id]!)map[id]=y;
     }
   }return map;
 }
@@ -85,8 +86,8 @@ export function develop(tris:Float32Array){
     field[2*i+1]=direct[i]!<grid.high?Math.round(255*Math.min(1,.12+.05*direct[i]!)):255;
   }return field;
 }
-async function main(){
-  const write=process.argv.includes('--write-room-contact');if(write&&process.argv.includes('--check-room-contact'))throw Error('Select just one contact-bake mode');
+export async function bakeRoomContacts(write=process.argv.includes('--write-room-contact')){
+  if(write&&process.argv.includes('--check-room-contact'))throw Error('Select just one contact-bake mode');
   const all=getTriangles(analyticScene()),hash=(b:ArrayBufferView)=>createHash('sha256').update(new Uint8Array(b.buffer,b.byteOffset,b.byteLength)).digest('hex');
   if(all.some(t=>t.length<90_000))throw Error('Unpopulated contact study');
   const result=Buffer.concat(all.map(t=>Buffer.from(develop(t)))),plane=grid.w*grid.h*2;
@@ -97,4 +98,4 @@ async function main(){
   if(write){await writeFile(binUrl,packed);await writeFile(url,text);}else if(await readFile(url,'utf8')!==text||!(await readFile(binUrl)).equals(packed))throw Error('Fixed furniture contact data out of date. No source was changed.');
   console.log(JSON.stringify({shape,packed:packed.length,bytes:planar.length,sha256:hash(planar)}));
 }
-if(process.argv.includes('--write-room-contact') || process.argv.includes('--check-room-contact'))await main();
+if(process.argv.includes('--write-room-contact') || process.argv.includes('--check-room-contact'))await bakeRoomContacts();

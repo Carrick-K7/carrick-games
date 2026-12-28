@@ -33,6 +33,22 @@ function crop(poly:Pt[],axis:0|1,value:number,pos:boolean):Pt[]{
   }return out;
 }
 function clip(poly:Pt[],r:Rect){return crop(crop(crop(crop(poly,0,r[0],true),0,r[1],false),1,r[2],true),1,r[3],false);}
+// The unclipped blank is a convex parallelogram. Cut its mitres before the
+// structural slab crops the board so a crop can never become a false joint.
+function edgeNormals(blank: Pt[]) {
+  return blank.map(([x,z], i): Pt => {
+    const [bx,bz] = blank[(i+1)%blank.length];
+    const length = Math.hypot(bx-x,bz-z);
+    return [(bz-z)/length, (x-bx)/length]; // right-hand side of a clockwise edge
+  });
+}
+function insetCorners(blank: Pt[], normals: Pt[], width: number) {
+  return blank.map(([x,z],i): Pt => {
+    const a = normals[(i+blank.length-1)%blank.length], b = normals[i];
+    const offset = width / (1+a[0]*b[0]+a[1]*b[1]);
+    return [x+(a[0]+b[0])*offset,z+(a[1]+b[1])*offset];
+  });
+}
 class LaidCourse {
   private pos:number[]=[];private uv:number[]=[];private color:number[]=[];
   constructor(readonly trade:FloorTrade,readonly y:number){}
@@ -52,13 +68,32 @@ class LaidCourse {
       this.color.push(val*tint[0]!*edge,val*tint[1]!*edge,val*tint[2]!*edge);};
     // Polygon is clockwise in XZ for an upward normal. Sides are only placed at
     // real board boundaries, not in the middle of a plank clipped by a slab joint.
-    if(span>0)clipped.reverse();
-    for(let i=1;i+1<clipped.length;i++){put(clipped[0]!,this.y);put(clipped[i]!,this.y);put(clipped[i+1]!,this.y);}
+    if(span>0){clipped.reverse();poly.reverse();}
+    const bevel = wood ? .00082 : this.trade === 'terrazzo' ? .00135 : 0;
+    const drop = bevel * (wood ? .72 : .57);
+    let crown = clipped;
+    if (bevel) {
+      const normals = edgeNormals(poly), inset = insetCorners(poly,normals,bevel);
+      crown = clip(inset,r);
+      for(let i=0;i<poly.length;i++) {
+        const j = (i+1)%poly.length, a = poly[i], n = normals[i];
+        const arris = clip([a,poly[j],inset[j],inset[i]],r);
+        if(arris.length<3)continue;
+        const shoulder = (p: Pt) => {
+          const q = Math.max(0, Math.min(1, ((p[0]-a[0])*n[0]+(p[1]-a[1])*n[1])/bevel));
+          put(p,this.y-drop*(1-q),.69+.31*q);
+        };
+        for(let k=1;k+1<arris.length;k++) {
+          shoulder(arris[0]); shoulder(arris[k]); shoulder(arris[k+1]);
+        }
+      }
+    }
+    for(let i=1;i+1<crown.length;i++){put(crown[0],this.y);put(crown[i],this.y);put(crown[i+1],this.y);}
     for(let i=0;i<clipped.length;i++){
       const a=clipped[i]!,b=clipped[(i+1)%clipped.length]!;
       if((Math.abs(a[0]-b[0])<1e-6 && (Math.abs(a[0]-r[0])<1e-6||Math.abs(a[0]-r[1])<1e-6))||(Math.abs(a[1]-b[1])<1e-6 && (Math.abs(a[1]-r[2])<1e-6||Math.abs(a[1]-r[3])<1e-6)))continue;
-      const low=this.y-(wood?.0032:.0045),e=wood?.80:.86;
-      put(a,this.y);put(a,low,e);put(b,low,e);put(a,this.y);put(b,low,e);put(b,this.y);
+      const low=this.y-(wood?.0032:.0045),e=bevel?.44:.86,shoulder=bevel?.69:1;
+      put(a,this.y-drop,shoulder);put(a,low,e);put(b,low,e);put(a,this.y-drop,shoulder);put(b,low,e);put(b,this.y-drop,shoulder);
     }
   }
   region(r:Rect){

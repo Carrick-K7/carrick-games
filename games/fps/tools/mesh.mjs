@@ -1,9 +1,9 @@
 // Offline modeler. Cross sections, swept curves and bevels in a Y-up right handed space.
 import * as T from '../dist/vendor/three.module.js'
-import {writeFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
-import {gzipSync} from 'node:zlib'
-import {packMeshes} from './packing.mjs'
+import {header,packMeshes} from './packing.mjs'
+import {relaxPanel} from './panel-uv.mjs'
+import {boxUV} from '../dist/collection.js'
 export const {PI,cos,sin,abs,sqrt,min,max,pow,atan2,hypot}=Math, TAU=2*PI
 export const clip=(x,a=0,b=1)=>min(b,max(a,x)),mix=(a,b,t)=>a+t*(b-a),sp=(v,k)=>Math.sign(v)*abs(v)**k;
 export const rgb=(c)=>Array.isArray(c)?c:[(c>>16&255)/255,(c>>8&255)/255,(c&255)/255]
@@ -14,6 +14,41 @@ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 const norm=a=>mul(a,1/(hypot(...a)||1))
 const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i))
 const basis=(n)=>abs(n[0])>abs(n[1])&&abs(n[0])>abs(n[2])?0:abs(n[1])>abs(n[2])?1:2
+// Local box charts for isotropic relief. Choose the projection *after*
+// snapping to the archive grid. Even the last triangle at a rounded pole
+// then has UV area if it has spatial area. Integer UV steps keep the
+// worst-case stretch at sqrt(3) and preserve density across adjacent parts.
+export function reliefChart(unitsPerMetre,tilesPerMetre,quantum=1){
+ const step=tilesPerMetre/2
+ if(!Number.isInteger(step)||step<1||![1,2].includes(quantum))throw Error('Relief must align to the 4096 UV grid')
+ return {chart(points,faces){
+  const grid=points.map(p=>p.map(x=>Math.round(x/unitsPerMetre*8192/quantum)*quantum))
+  const axes=faces.map(([a,b,c])=>basis(cross(sub(grid[b],grid[a]),sub(grid[c],grid[a]))))
+  return (face,j)=>{
+   const axis=axes[face],p=grid[j]
+   const u=p[(axis+1)%3]*step,v=p[(axis+2)%3]*step
+   if(max(abs(u),abs(v))>32767)throw Error('Relief UV outside archive range')
+   return [u/4096,v/4096]
+  }
+ }}
+}
+// The four sides of a thin seam share a mirrored thread. Run the grain
+// along its length and turn it back on the hidden half of the cord.
+// Only the two end caps require separate vertices.
+export function threadChart(points,radius,unitsPerMetre,tilesPerMetre){
+ const scale=tilesPerMetre/unitsPerMetre,step=radius*Math.SQRT2*scale
+ const length=[0]
+ for(let i=1;i<points.length;i++)length.push(length.at(-1)+hypot(...sub(points[i],points[i-1]))*scale)
+ const plane=reliefChart(unitsPerMetre,tilesPerMetre)
+ return {chart(vertices,triangles){
+  if(vertices.length!==points.length*4)throw Error('Expected four sides per thread')
+  const caps=plane.chart(vertices,triangles)
+  const end=8*(points.length-1)
+  const seed=vertices.map((_,j)=>[step*(2-abs(2-j%4)),length[Math.floor(j/4)]])
+  const thread=relaxPanel(vertices,triangles.slice(0,end),seed)
+  return (face,j)=>face<end?thread[j]:caps(face,j)
+ }}
+}
 const faces=(n,k,close)=>{let f=[];for(let i=0;i<k-1;i++)for(let j=0;j<n;j++){let a=i*n+j,b=i*n+(j+1)%n;f.push([a,a+n,b],[b,a+n,b+n])}
  if(close){const h=n*(k-1);for(let i=1;i<n-1;i++)f.push([0,i,i+1],[h,h+i+1,h+i])}
  return f}
@@ -46,11 +81,12 @@ export class Sculpt{
    if(!normals)for(const i of [a,b,c])smooth[i]=add(smooth[i],n)
    return n
   });
+  const chart=this.project?.chart?.(points,triangles)
   let cache=new Map()
   for(let i=0;i<triangles.length;i++){
    let normal=ft[i],dim=basis(normal)
    for(const j of triangles[i]){
-    let p=points[j],uv=this.project?this.project(p,normal):[p[dim===0?2:0]*this.tile,p[dim===1?2:1]*this.tile]
+    let p=points[j],uv=chart?chart(i,j):this.project?this.project(p,normal):[p[dim===0?2:0]*this.tile,p[dim===1?2:1]*this.tile]
     let hash=j+'.'+Math.round(uv[0]*10000)+'.'+Math.round(uv[1]*10000)
     if(!cache.has(hash)){
      cache.set(hash,dst.v.length/11);const value=brightness?brightness[j]:1;
@@ -199,8 +235,8 @@ export class Sculpt{
 // The packed vertex grid can collapse a tiny bevel or weld points on a
 // cap. Work after AO so surviving positions, tint, normals and seams keep
 // exactly their baked values. Never weld across a software culling chunk.
-export function cleanSurface(verts,indices,pieces){
- const points=Buffer.allocUnsafe(verts.length),faces=[],ranges=[]
+export function cleanSurface(verts,indices,pieces,bands,cluster=false){
+ const points=Buffer.allocUnsafe(verts.length),faces=[],ranges=[],runs=[]
  const seen=new Uint8Array(verts.length/16),remap=new Uint32Array(seen.length)
  let count=0
  const axis=(i,j)=>verts.readInt16LE(i*16+j)
@@ -217,8 +253,20 @@ export function cleanSurface(verts,indices,pieces){
    faces.push(a,b,c)
   }
   if(faces.length===index)continue
-  const ids=new Map()
-  for(let i=first;i<last;i++)if(seen[i]){
+  // Store the two sides of a projected seam next to each other. Their
+  // positions, normals and colours will then have zero deltas. Distinct UVs
+  // still own distinct vertices, and face and chunk order remain intact.
+  const ids=new Map(),order=[]
+  if(cluster){
+   const groups=new Map()
+   for(let i=first;i<last;i++)if(seen[i]){
+    const key=verts.toString('latin1',16*i,16*i+12)
+    if(!groups.has(key))groups.set(key,[])
+    groups.get(key).push(i)
+   }
+   for(const group of groups.values())order.push(...group)
+  }else for(let i=first;i<last;i++)if(seen[i])order.push(i)
+  for(const i of order){
    const key=verts.toString('latin1',16*i,16*i+16)
    if(!ids.has(key)){
     verts.copy(points,count*16,i*16,i*16+16)
@@ -228,11 +276,37 @@ export function cleanSurface(verts,indices,pieces){
   }
   for(let j=index;j<faces.length;j++)faces[j]=remap[faces[j]]
   ranges.push(...pieces.subarray(k,k+4),start,count-start,index,faces.length-index)
+  // The source finish is constant within a culling chunk. Count only
+  // surviving chunks. Generated trim can share this batch with a zero tag.
+  if(bands){
+   const tag=bands[k/8]||0
+   if(runs.at(-1)===tag)runs[runs.length-2]++
+   else runs.push(1,tag)
+  }
  }
- return [points.subarray(0,count*16),Uint32Array.from(faces),Float32Array.from(ranges)]
+ return [points.subarray(0,count*16),Uint32Array.from(faces),Float32Array.from(ranges),runs]
 }
-export function archive(models,output,ao=true){
- const descriptor=[],data=[];let sum=0;
+// Omit UVs only after restoring every coordinate losslessly from the
+// archive grid. Keep split vertices until after this check.
+function compactCharts(points,faces,density){
+ const n=points.length/16,pos=new Float32Array(n*3),uv=new Float32Array(n*2)
+ for(let i=0;i<n;i++)for(let j=0;j<3;j++)pos[i*3+j]=points.readInt16LE(16*i+2*j)/8192
+ boxUV(pos,faces,density,uv)
+ for(let i=0;i<n;i++){
+  for(let j=0;j<2;j++)if(uv[i*2+j]!==points.readInt16LE(16*i+12+2*j)/4096)
+   throw Error('UV chart does not survive reconstruction at vertex '+i)
+  points.writeUInt32LE(0,16*i+12)
+ }
+}
+function chartMode(model,part,material){
+ if(model.startsWith('gear'))return /^(AK|MN)_/.test(material)?null:'axial'
+ if(['uniform','rescue','airframe'].includes(material))return 'overlay'
+ if(/^courier/.test(model)&&part==='coachwork'&&material==='painted')return 'overlay'
+ if(/^(atlas|kestrel|stranded|courier|salvage)/.test(model)&&
+    ['painted','rubber','edge','metal','silver'].includes(material))return 'axial'
+}
+export function archive(models,ao=true){
+ const descriptor=[],data=[]
  for(const model of models){
   const parts=Array.from(model.parts.values()),buf=[]
   let count=0,nt=0;
@@ -243,19 +317,22 @@ export function archive(models,output,ao=true){
   }
   const samples=model.l>0?36:12;
   const raw=Buffer.concat(buf),result=ao?spawnSync(process.env.AO||'/tmp/port-ao',[String(samples),String(model.radius||.09)],{input:raw,maxBuffer:128e6}):null
-  if(ao&&result.status!==0)throw Error(String(result.stderr));
+  if(ao&&result.status!==0)throw result.error||Error(String(result.stderr))
+  if(ao&&result.stdout.length!==4*count)throw Error('Incomplete AO for '+model.name)
   const shade=ao?new Float32Array(result.stdout.buffer,result.stdout.byteOffset,count):null;
   let offset=0;
   for(const p of parts){
    const native=/^(AK|MN)_/.test(p.m)
-   // Field receivers and accessories share a global patina projection.
-   // Generate it at unpack time. Native UV islands and portraits stay intact.
+   // Preserve source atlases. Tiled relief is reconstructed on the final grid.
    const field=model.l===1&&/^(gear|addon_)/.test(model.name)
-   const projected=field&&!native
+   const density=model.relief??model.reliefByMaterial?.[p.m]
+   const planes=chartMode(model.name,p.j,p.m)
+   const projected=planes==='axial'||(field&&!native&&!density)
    const n=p.v.length/11,indices=Uint32Array.from(p.idx),pieces=Float32Array.from(p.pieces),verts=Buffer.alloc(n*16)
    for(let i=0;i<n;i++){
     const j=i*11,k=i*16
     const light=(shade?native?.78+.22*shade[i+offset]:shade[i+offset]:1)*127
+    if(!Number.isFinite(light))throw Error('Invalid baked light on '+model.name+' / '+p.j)
     const green=Math.round(p.v[j+9]*light)
     // The field grid is 1/4096, with normals on a 1/32 grid. Round hue
     // relative to green to avoid tinting neutral steel, keep full atlas UVs.
@@ -268,18 +345,24 @@ export function archive(models,output,ao=true){
     if(!projected)for(let a=0;a<2;a++)verts.writeInt16LE(clip(Math.round(p.v[j+6+a]*(native?16384:4096)),-32767,32767),k+12+a*2)
    }
    offset+=n
-   const [points,faces,ranges]=/^gear\d+_/.test(model.name)?cleanSurface(verts,indices,pieces):[verts,indices,pieces]
+   const [points,faces,ranges,runs]=cleanSurface(verts,indices,pieces,p.bands,!!density)
    count+=points.length/16-n
    nt+=(faces.length-indices.length)/3
    if(!faces.length)continue
-   descriptor.push([model.name,p.j,p.m,points.length/16,faces.length,ranges.length])
+   const row=[model.name,p.j,p.m,points.length/16,faces.length,ranges.length]
+   if(runs?.length||density||planes)row.push(runs?.length?runs:null)
+   if(planes){
+    if(density)throw Error('Duplicate chart mode')
+    row.push(planes)
+   }
+   if(density){
+    compactCharts(points,faces,density)
+    row.push(density)
+   }
+   descriptor.push(row)
    data.push(points,Buffer.from(faces.buffer),Buffer.from(ranges.buffer))
   }
-  sum+=nt;console.log(model.name,count,'verts',nt,'triangles')
+  console.log(model.name,count,'verts',nt,'triangles')
  }
- let string=JSON.stringify(descriptor);while(string.length%4)string+=' ';
- const raw=Buffer.concat([Buffer.from(new Uint32Array([string.length]).buffer),Buffer.from(string),...data])
- const packed=/\/(?:portrait\d+|arms|addons)\.bin$/.test(output)
- const result=packed?packMeshes([raw]):gzipSync(raw,{level:8})
- writeFileSync(output,result);console.log(output,sum,'triangles',Math.round(result.length/1024),'KiB')
+ return packMeshes([Buffer.concat([header(descriptor),...data])])
 }

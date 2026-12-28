@@ -1,0 +1,66 @@
+// Keep these view definitions in game coordinates. The first 27 reproduce
+// the field-surface review for 2.22.2. None of them write reference images.
+import {halls} from '../dist/layout.js'
+import {sockets,variantsFor} from '../dist/attachments.js'
+import {galleryItems} from '../dist/loadout.js'
+
+export function studyViews(){
+ const views=[]
+ const add=(name,pose,gun=14,action='',t=0,optic='')=>
+  views.push({name,pose,gun,action,t,optic})
+ const south=[-12,189,-12,173,-.066]
+ const hall=[-20,54,-20,44,.048]
+ for(const {id,x,z,d} of halls){
+  add('hall-'+id,[x,z+d/2-1,x,z,.048])
+  add('line-'+id,[x,z+d/2+4,x,z,-.09],14,'line')
+ }
+ const walls=[
+  [-11,80.6,-10,77,-.18],[-26,89,-35,82,.025],[-4.2,29,-2,26,-.14],
+  [-1,59,-5,53.55,.03],[-12,74,-14,66,.04],[-2,-29.6,2.8,-30,.025],
+  [-43,29,-39,18,.094],[-19,11,-17,-6,.115],[29,43,35,31,.16],
+  [7,176,0,185,.135],[-15,180,-22,184,.06],[-14,146,-22,145,.01],
+  [106,130,128,152,-.159],[104,-85,133,-58,-.06],[36,-92,27,-84,.16]
+ ]
+ walls.forEach((a,i)=>add('wall-'+i,a))
+ add('atlas',[-6,196,0,196,-.096],14,'atlas')
+ for(const id of [0,5,15])add('start-'+id,south,id)
+ for(const id of galleryItems){
+  add('rest-'+id,south,id)
+  add('turn-'+id,south,id,'turn',.24)
+  add('return-'+id,south,id,'turn',.436)
+  add('load-'+id,south,id,'load',.54)
+ }
+ for(const id of [14,9]){
+  add('bench-'+id,hall,id,'',0,'vmx')
+  add('sight-'+id,hall,id,'aim',.97,'vmx')
+  add('glove-'+id,hall,id,'load',.38,'vmx')
+  add('roll-'+id,hall,id,'turn',.436,'vmx')
+ }
+ for(const side of ['west','east'])for(const t of [.76,2.07,5.88]){
+  add(side+'-'+t,hall,14,side,t)
+ }
+ add('throw',hall,14,'throw',.26)
+ add('troop',[-43,31.38,-43,28.5,-.24],14,'line')
+ add('side',[5,191,0,196,-.095],14,'atlas')
+ add('roof-west',[-39,18,-5,0,-.24,6])
+ add('roof-east',[39,2,4,-9,-.22,6])
+ return views
+}
+
+// Put every catalogue option on one compatible production rig. Keep this
+// independent of the original 114 cameras so historical pairs still match.
+export function fittingViews(){
+ const available=new Map(),views=[]
+ const pose=[-20,54,-20,44,.048]
+ for(const gun of new Set([14,13,0,5,7,9,...galleryItems]))for(const {bit} of sockets[gun]){
+  for(const {key} of variantsFor(gun,bit)){
+   if(key==='iron'||key==='factory'||available.has(key))continue
+   available.set(key,gun)
+   const base={pose,gun,optic:bit===1?key:'',fitting:key,socket:bit}
+   const load=bit===16
+   views.push({...base,name:'fit-'+key,action:load?'load':'turn',t:load?.53:.436})
+   if(bit===1)views.push({...base,name:'aim-'+key,action:'aim',t:.97})
+  }
+ }
+ return views
+}

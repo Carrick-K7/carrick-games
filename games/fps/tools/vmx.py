@@ -3,9 +3,8 @@
 The mesh inherits the game's arbitrary Y-up art space and palette. Only
 visible skins are modelled. The pane, animation and reticle stay in game.
 
-For an offline build set BUILD123D_PYTHON to the Python executable in the
-build123d 0.15.0 environment (with NumPy), generate FPS_PRISM as described
-in tools/props/README.md, then run from games/fps:
+For an offline build generate FPS_VMX and FPS_PRISM with build123d 0.15.0
+and Blender as described in tools/props/README.md. Then run from games/fps:
 
     sh tools/rebuild.sh addons
     node tools/compact.mjs --models
@@ -16,8 +15,8 @@ in tools/props/README.md, then run from games/fps:
 All game and browser code consumes only the two packed asset archives.
 """
 import json
-
-import numpy as np
+from pathlib import Path
+import sys
 
 from build123d import Axis, Polygon, Pos, chamfer, extrude, fillet
 
@@ -37,6 +36,23 @@ def silhouette(points):
     return points + [(-x, y) for x, y in reversed(points)]
 
 
+def ear(detail):
+    """Rounded transition under the open crown. Do not move the glass edge."""
+    outline = [(16, 10), (22.2, 10), (40.6, 28.4), (40.6, 58.65),
+               (37, 58.65), (37, 31)]
+    body = extrude(Polygon(*outline, align=None), amount=8, dir=(0, 0, 1))
+    corners = body.edges().filter_by(Axis.Z)
+    body = fillet([e for e in corners if 25 < e.center().Y < 35],
+                  radius=4.6 if detail else 4.0)
+    if detail:
+        tips = [e for e in body.edges().filter_by(Axis.Z) if e.center().Y > 55]
+        body = fillet(tips, radius=1.46)
+    body = chamfer(body.faces().sort_by(Axis.Z)[-1].edges(),
+                   length=.66 if detail else .73)
+    assert body.is_valid
+    return Pos(0, 0, -20) * body
+
+
 def artwork(detail):
     # Top cover, horizontal shadow line, sculpted rear apron and its inlay.
     yield "ash", relief(silhouette([(20, -2), (27, 3), (27, 10)]),
@@ -49,32 +65,16 @@ def artwork(detail):
                           31.6, 32.8, 2.5, .8 if detail else .52, detail=detail)
     # Side silhouette follows the existing clipped pane. Preserve the
     # open crown, short shoulders and uncluttered centre at either LOD.
-    side = [(16, 10), (22, 10), (40.5, 28.5), (40.5, 55.5),
-            (39, 59), (37, 58), (37, 31)]
-    # A fillet here would collapse at the finest available vertex spacing.
-    yield "oxide", relief(side, -20, -12, 0, .62, detail=detail)
-
-
-def normals(triangles):
-    return np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
+    yield "oxide", ear(detail)
 
 
 def meshes(detail):
-    result = []
     for key, panel in artwork(detail):
-        # build123d gives independent vertices per CAD face. This preserves
-        # planar normals along each edge during the offline vertex AO pass.
-        points, faces = panel.tessellate(tolerance=.25, angular_tolerance=1.0)
-        points = [[round(v, 4) for v in p] for p in points]
-        # Check winding after mesh.mjs packs the two vertex grids.
-        triangles = np.asarray(points)[faces]
-        grid = (8192 if detail else 4096) / 1000
-        packed = np.floor(triangles * grid + .5)
-        if np.any((normals(triangles) * normals(packed)).sum(axis=1) <= 0):
-            raise ValueError(f"{key} contains collapsed or flipped faces")
-        result.append((key, points, faces))
-    return result
+        points, faces = panel.tessellate(tolerance=.18,
+                                         angular_tolerance=.79 if detail else 1.32)
+        yield key, [[round(v, 6) for v in p] for p in points], faces
 
 
 if __name__ == "__main__":
-    print(json.dumps([meshes(False), meshes(True)], separators=(",", ":")))
+    raw = [list(meshes(d)) for d in (False, True)]
+    Path(sys.argv[1]).write_text(json.dumps(raw, separators=(",", ":")), encoding="utf-8")

@@ -1,0 +1,195 @@
+// Usage (inside the repository browser lock):
+// node games/utopia/tests/artCapture.mjs <build directory or offline HTML> <new output> [suite] [width]
+// Never updates a reference in the repository. Camera parameters belong to the game.
+import { chromium } from 'playwright-core'
+import { mkdir, stat, writeFile } from 'node:fs/promises'
+import { join, resolve, sep } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import assert from 'node:assert/strict'
+import { cityView, cityViews, walkView } from './cityViews.mjs'
+import { cafeView } from './cafeView.mjs'
+
+const [, , input, output, suite = 'cafe', pixels = '1920'] = process.argv
+assert(input && output && Number(pixels) > 0)
+const base = resolve(input), dest = resolve(output), width = Number(pixels)
+const revision = /^live-([0-9a-f]{40})$/.exec(input)?.[1]
+const offline = !revision && (await stat(base)).isFile()
+const url = revision ? 'https://games.carrick7.com/utopia/' : offline ? pathToFileURL(base).href : 'https://localhost/utopia/'
+const lights = { morning: [572, 0], noon: [750, 0], dusk: [1066, 0], rain: [1215, 3] }
+const samples = suite === 'city' ? [...cityViews] : []
+if (suite === 'light' || suite === 'lamps') {
+  const byName = key => cityViews.find(v=>v.id.startsWith(key+'-'))
+  for (const [name, [time, weather]] of Object.entries(lights)) {
+    if (suite === 'lamps' && !['morning','rain'].includes(name)) continue
+    for (const [where, shot] of [
+      ['cafe', { view: 'door', phase: 'brew', lot: 19 }],
+      ['counter', { view: 'counter', phase: 'brew', lot: 19 }],
+      ['section', { view: 'section', phase: 'brew', lot: 19 }],
+      ['lounge', { lot: 2057, enter: 1 }],
+      ['home', byName('S02')],
+      ['upstairs', { lot: 2057, cut: [1,1] }],
+      ['shop', byName('S04')],
+    ]) {
+      for (const lamp of [false,true]) samples.push({ ...shot, time, weather, lamp, id: [name,where,lamp?'on':'off'].join('-') })
+    }
+    if (suite === 'light'){
+      for (const key of ['S01','S06','S07','S09','S12','S22']) {
+        const shot=byName(key)
+        samples.push({ ...shot, time, weather, id: [name,shot.id].join('-') })
+      }
+    }
+  }
+}
+if (suite === 'walk') {
+  for(const [track,time,rig] of [['lunch',700,[1.49,.95,.597,.52]],['work',492,[.43,-1.16,.311,.356]]])
+    for(let step=0;step<19;step++) samples.push({track,time,weather:0,step,rig,id:track+'-'+String(step).padStart(2,'0')})
+}
+if (suite === 'service') {
+  const scenes = [
+    ['pantry', 'fetch', .47], ['board', 'prep', .79], ['board', 'cut', .62],
+    ['board', 'plate', .51], ['detail', 'brew', .94], ['counter', 'serve', .28],
+    ['tray', 'serve', .51], ['tray', 'serve', .95], ['till', 'serve', .88],
+    ['chairs', 'serve', .98], ['section', 'serve', .96], ['door', 'serve', .93],
+  ]
+  for (const [name, [time, weather]] of [['morning', lights.morning], ['rain', lights.rain]]) {
+    for (const [view, order, phase] of scenes)
+      samples.push({ id: [name, view, order, Math.round(phase * 100)].join('-'), view, order, phase, time, weather })
+  }
+}
+if (suite === 'casting') {
+  for (const [name, eye, aim, fov] of [
+    ['blade', [1.3, 1.96, 3.61], [2.98, 2.09, 3.31], 32],
+    ['edge', [4.07, 1.91, 4.21], [2.97, 2.13, 3.27], 38],
+    ['pavement', [.87, 1.18, 5.72], [1.41, 1.69, 2.46], 54],
+  ]) for (const time of [572, 1066, 1215])
+    samples.push({ id: name + '-' + time, eye, aim, fov, lot: 19, time, weather: time === 1215 ? 3 : 0 })
+}
+if (['cafe', 'quick', 'path'].includes(suite)) {
+  for (const [name, [time, weather]] of Object.entries(lights)) {
+    if (suite !== 'cafe' && name !== 'morning') continue
+    const views = suite === 'path' ? ['counter', 'detail', 'section'] : ['door', 'counter', 'detail', 'section', 'aerial', 'mobile']
+    for (const view of views) {
+      for (const phase of suite === 'path' ? ['approach', 'brew', 'foam', 'idle'] : ['brew']) {
+        samples.push({ id: [name, view, phase].join('-'), view: view === 'mobile' ? 'counter' : view, time, weather, phase, mobile: view === 'mobile' })
+      }
+    }
+  }
+}
+assert(samples.length, 'Unknown suite')
+await mkdir(dest)
+const browser = await chromium.launch({
+  headless: true, channel: process.env.ART_BROWSER || (process.platform === 'win32' ? 'msedge' : undefined),
+  args: ['--enable-gpu', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
+})
+try {
+  const desktop = { width, height: Math.round(width * 9 / 16) }
+  const page = await browser.newPage({ viewport: desktop, deviceScaleFactor: 1 })
+  page.setDefaultTimeout(75000)
+  const errors = [], rows = []
+  page.on('pageerror', e => errors.push(e.message))
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 1200)) })
+  const production = new Set()
+  await page.route('**/*', r => {
+    const u = new URL(r.request().url())
+    if (revision) {
+      if (u.origin !== 'https://games.carrick7.com') return r.abort()
+      if (u.pathname === '/utopia/') return r.continue()
+      if (!u.pathname.startsWith('/utopia/releases/') || !u.pathname.includes('/' + revision + '/')) {
+        errors.push('Unpinned production request ' + u.pathname)
+        return r.abort()
+      }
+      production.add(u.pathname)
+      return r.continue()
+    }
+    if (offline && u.protocol === 'file:') return r.continue()
+    if (offline || u.origin !== 'https://localhost' || !u.pathname.startsWith('/utopia/')) return r.abort()
+    const path = resolve(base, u.pathname.slice(8) || 'index.html')
+    assert(path.startsWith(base + sep))
+    return r.fulfill({ path })
+  })
+  await page.addInitScript(() => {
+    let seed = 3159
+    Math.random = () => { seed = (Math.imul(1664525, seed) + 1013904223) >>> 0; return seed / 4294967296 }
+  })
+  await page.goto(url + '?qa=1&quality=2')
+  await page.waitForFunction(() => window.game?.first)
+  const gpu = await page.evaluate(() => game.gpuName)
+  console.log(browser.version(), gpu)
+  const finish = process.argv.includes('--uniform') ? 'uniform' : process.argv.includes('--roughness') ? 'roughness' : 'original'
+  const layer = await page.evaluate(() => !!game.display.u.mapleSurface)
+  if (layer) {
+    await page.waitForFunction(() => game.display.u.mapleSurface.value.image?.naturalWidth)
+    const dimensions = await page.evaluate(mode => {
+      const tex = game.display.u.mapleSurface.value, img = tex.image
+      const width = img.naturalWidth, height = img.naturalHeight
+      if (mode !== 'original') {
+        // Keep the shader and base colour identical. Only replace data in
+        // this isolated page, never generate or overwrite an app asset.
+        const canvas = document.createElement('canvas')
+        Object.assign(canvas, { width, height })
+        const ctx = canvas.getContext('2d')
+        ctx.drawImage(img, 0, 0)
+        const pixels = ctx.getImageData(0, 0, width, height)
+        for (let i = 0; i < pixels.data.length; i += 4) {
+          if (mode === 'uniform') pixels.data[i] = 111
+          pixels.data[i + 1] = pixels.data[i + 2] = 128
+        }
+        ctx.putImageData(pixels, 0, 0)
+        tex.image = canvas
+        tex.needsUpdate = true
+      }
+      return [width, height]
+    }, finish)
+    assert.deepEqual(dimensions, [2048, 1024])
+  } else assert.equal(finish, 'original')
+  const native = process.argv.includes('--native')
+  const resize = async () => page.evaluate(full => {
+    const d = game.display
+    d.resize()
+    if (!full || (game.canvas.width === innerWidth && game.canvas.height === innerHeight)) return
+    // Diagnostic 1:1 raster above the player's normal pixel cap. Keep
+    // post-processing texels, shadows and the mirror in the correct space.
+    const x = innerWidth, y = innerHeight
+    d.r.setSize(x, y, false)
+    d.target.setSize(x, y)
+    d.glow.setSize(Math.ceil(x / 4), Math.ceil(y / 4))
+    d.reflection.setSize(Math.ceil(x * .54), Math.ceil(y * .54))
+    d.fx.pixel.value.set(1 / x, 1 / y)
+  }, native)
+  if (native) await resize()
+  let mobile = false
+  for (const s of samples) {
+    if (!!s.mobile !== mobile) {
+      mobile = !!s.mobile
+      await page.setViewportSize(mobile ? { width: 390, height: 844 } : desktop)
+      await resize()
+    }
+    if (s.welcome) {
+      await page.goto(url + '?qa=welcome')
+      await page.locator('#welcome #enter').waitFor()
+      await page.evaluate(() => document.fonts.ready)
+      await page.screenshot({ path: join(dest, s.id + '.png'), animations: 'disabled' })
+      assert.deepEqual(errors, [])
+      rows.push({ id: s.id, size: [desktop.width, desktop.height] })
+      continue
+    }
+    const row = await page.evaluate(s.track ? walkView : s.view ? cafeView : cityView, s)
+    if (typeof s.lamp === 'boolean') assert.equal(row.lamp, s.lamp)
+    assert.equal(row.time, s.time)
+    assert.equal(row.weather, s.weather)
+    if (native) assert.deepEqual(row.size, mobile ? [390, 844] : [desktop.width, desktop.height])
+    assert(row.calls > 0 && row.triangles > 0)
+    await page.screenshot({ path: join(dest, s.id + '.png'), animations: 'disabled' })
+    assert.deepEqual(errors, [])
+    rows.push({ id: s.id, ...row })
+    console.log(s.id, row.size, row.stage, row.calls, row.triangles)
+  }
+  if (revision) {
+    assert([...production].some(path => path.endsWith('.js')), 'No immutable game script')
+    if (layer) assert([...production].some(path => path.includes('mapleSurface-')), 'Missing maple map')
+  }
+  const report = { browser: browser.version(), gpu, offline, native, layer, finish, revision, production: [...production], rows }
+  await writeFile(join(dest, 'frames.json'), JSON.stringify(report, null, 2))
+} finally {
+  await browser.close()
+}

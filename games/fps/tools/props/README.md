@@ -13,21 +13,73 @@
 ```sh
 export BUILD123D_PYTHON=/root/.local/share/venvs/build123d/bin/python
 export FPS_PRISM="$PWD/../../.ci/prism.json"
+export FPS_VMX="$PWD/../../.ci/vmx.json"
+mkdir -p "$PWD/../../.ci"
+PYTHONDONTWRITEBYTECODE=1 "$BUILD123D_PYTHON" tools/vmx.py "$PWD/../../.ci/vmx-cad.json"
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
+  --python tools/prism_normals.py -- "$PWD/../../.ci/vmx-cad.json" "$FPS_VMX"
 PYTHONDONTWRITEBYTECODE=1 "$BUILD123D_PYTHON" tools/prism.py "$PWD/../../.ci/prism-cad.json"
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
   --python tools/prism_normals.py -- "$PWD/../../.ci/prism-cad.json" "$FPS_PRISM"
 export FPS_STUDIO="$PWD/../../.ci/studio"
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
   --python tools/props/studio.py -- "$FPS_STUDIO_ROOT" "$FPS_STUDIO"
-sh tools/rebuild.sh kit recon arms
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
+  --python tools/props/response.py -- "$FPS_STUDIO_ROOT" "$FPS_STUDIO"
+export FPS_GLB_DATA="$PWD/../../.ci/glbs.json"
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
+  --python tools/props/read.py -- "$FPS_GLB_DATA"
+sh tools/rebuild.sh
 node tools/compact.mjs --models
 node tools/resources.mjs
 ```
 
-只重烘配件时，先生成 `FPS_PRISM`，然后运行 `sh tools/rebuild.sh addons`、`node tools/compact.mjs --models` 和 `node tools/resources.mjs`。使用 Windows 版 Blender 时，用 `wslpath -w` 将传入 Blender 的脚本、输入和输出转换成 Windows 路径。另一个系统中使用对应的 Python 和 Blender 安装路径。已在本工作树内导出两份中间数据后，可以从 `sh tools/rebuild.sh` 开始。使用分离的编辑器环境时，可预先用同一后台模式运行 `tools/props/read.py`，将 `--` 后的输出文件路径提供给 `FPS_GLB_DATA`。脚本不保存、修改或执行原工程中的脚本。更新原稿时按实际交付范围复核来源，再更新清单。
+从 2.22.6 起，`studio.py` 和 `read.py` 读入前核对清单中的原稿摘要。`read.py` 默认只检查已发布的六张 JPEG 图集。确需从已核准的 GLB 重建图集时，将 `--write-atlas` 放在 `--` 与输出路径之间。它直接取出原始 JPEG 字节。
+
+不带分组的 `sh tools/rebuild.sh` 重建完整的 23 包。可指定 `kit`、`addons`、`arms`、`recon`、`atlas`、`flight`，其中 `kit` 包含 `addons`。收齐所选模型并确认烘焙成功后再写入受管理文件。重建后在同一制作环境运行以下命令检查确定性。检查模式不改游戏资源。
+
+```sh
+sh tools/rebuild.sh --check
+node tools/compact.mjs --models --check
+node tools/resources.mjs --check
+```
+
+模型使用本项目的右手坐标系，Y 向上，朝屏幕的方向为负 Z。输入阶段保留原稿与游戏的轴向适配，顶点写入 1/8192 网格，首局枪械和配件位置取偶数网格点。飞机解包后统一放大四倍。不得直接把导出程序的单位套到游戏动画节点。用[清单和对照](../../MODELING.md#m10模型来源重建与无损交付)核查所影响的模型、部件和材质。
+
+### 原稿表面采样
+
+在 `studio.py` 导出的外观网格上，由 [response.py](response.py) 重新连接原稿材质。读取前同时核对工程和提取记录的 SHA-256。Cycles 以种子 31、CPU 四次采样将 ROUGHNESS 烘到线性浮点顶角属性。按三角形面积加权，输出每种材质的第 10、50、90 百分位到临时目录里的 `<编号>-roughness.json`。两条 Blender 命令均可在末尾追加相同的编号，只重取指定原稿。该测量用于校准外观，保留游戏自己的颜色、法线、光照和动作。
+
+原稿分区沿用软件绘制区块。导出按连续区块压缩三个 8 位数，忽略清理后消失的区块。解包时绑定归一化的 `finishBand`。WebGL 逐像素、软件预览逐顶点，把 Material Maker 粗糙度纹理的两侧变化分别映射到原稿明暗区间。无分区标记的面保持原响应。镜组、玻璃、可拆脚架与弹鼓、橡胶和布料走各自的材质。P90 的半透明件不使用纯零烘焙值。
+
+通过 `node tests/finish-band.test.mjs` 复查首包、两档网格和分区范围，另运行 `node tests/finish.test.mjs` 与 `node tests/oxide.test.mjs` 核对贴图、原有材质和配件隔离。采样结果和源工程均无需随网页分发。
+
+从 WSL 使用 Windows 版 Blender 时，用 `wslpath -w` 将传入 Blender 的脚本、输入和输出转换成 Windows 路径，传给 Node 的环境变量仍用本地路径。重新使用中间数据时核对所属原稿与导出版本。脚本不保存、修改或执行原工程中的脚本。更新原稿时按实际交付范围复核来源，再更新清单。
 
 `dist/rigs.js` 记录镜头轴线，`tools/props/studio.mjs` 处理游戏坐标、材质和可动组件。镜头和动作共用两档模型。首局低细节贴图投影由客户端还原，原始图集保留纹理坐标。近景与首局模型使用相同的可逆压缩。可通过 `tests/imported.test.mjs`、`tests/assets.test.mjs`、`tests/attachments.test.mjs`、`tests/arsenal.test.mjs` 和 `tests/compact.test.mjs` 检查贴图、几何、配装、回放及加载预算。
 
+
+## VMX 外壳
+
+2.22.5 起 [VMX](../vmx.py) 和 [棱镜座](../prism.py) 共用 Blender 的[曲面整理](../prism_normals.py)。只替换这两件时，生成上面的两份 JSON 后运行 `sh tools/rebuild.sh addons`、`node tools/compact.mjs --models`、`node tools/resources.mjs`。保留两种精度与右手坐标系，镜像支撑同时翻转位置、法线与绕序。玻璃轮廓和反射由 [mounts.js](../../dist/mounts.js) 单独绘制。
+
+外壳按最终坐标网格的主法线方向展开，每个场景单位平铺 24 次。在导出时逐个比对还原后的顶点 UV，完全一致才省去重复记录。运行 `node tests/open-optic.test.mjs` 核对轴向、法线、分区包围范围、粗糙度和首包一致性。配套[涂层](../finish/README.md)可以单独重烘。
+
+## 2.22.8 图集与平铺层
+
+归档记录的第八项可为固定重复密度，或使用 `axial` 与 `overlay`。前者由量化坐标重建纹理，后者同时保留原稿 UV。最终坐标网格的主平面决定每个三角形的投影方向，沿长轴的纹路在上表面与侧面保持一致。每个绘制块内，只有遇到不同投影方向才需要复制顶点。颜色、法线、表面响应和原有 UV 同时复制。坐标展开前不传输重复点。为保持木纹走向，枪托纵向密度为横向的 7/8。
+
+模型的主图集照旧用 UV0。军服、装甲车、厢式车的车厢与直升机蒙皮另用 UV1 采样法线和粗糙度。军服在绑定与变形中保留两套坐标。载具涂装上的文字和窗框仍按原稿定位。两份 GLB 的独立原稿图集覆盖法线和 ORM，不混入平铺层。软件渲染使用主坐标。
+
+对照 `node tools/model-audit.mjs --charts` 的 `surfaces` 和 `relief`。前者始终读取主通道，后者优先读取 UV1。核对单色、玻璃和原稿 GLB 时要结合材质实际使用的贴图。用 `node tests/axial.test.mjs` 和 `node tests/mesh-surfaces.test.mjs` 分别检查纵向材质与装备、手部、织物。新预览先输出到临时目录复查轮廓，再选入 `dist/art`。
+
+## 2.22.7 网格和接缝
+
+重烘前在工作树根目录运行 `node games/fps/tools/mesh-corners.mjs > .ci/fps-before-corners.json`。按上文准备本批原稿并完整重建。然后用 `node games/fps/tools/mesh-corners.mjs .ci/fps-before-corners.json` 对照可见面的有序几何、颜色、分区、表面响应和角色权重。它允许移除退化三角形、合并同属性的顶点和重排 UV，适用于外形不变的工作。主动调整造型时保留旧记录，单独复核有意改变的部件。
+
+[整理器](../mesh.mjs)覆盖全部归档。顶点只在原有的裁剪块内共用。接缝两侧仍有各自的纹理坐标。VMX 保持原密度，其他配件每单位重复 6 次，手雷为 12 次。袖面先分离肩盖，沿内侧收口，再用[面片松弛](../panel-uv.mjs)约束长宽。每批用 `node tools/model-audit.mjs --charts` 查看量化后的几何与 UV，运行 `node tests/mesh-surfaces.test.mjs` 复核贴图与蒙皮。
+
+在根目录用 `node tests/with-browser-lock.mjs node games/fps/tools/surface-study.mjs custom --fittings --lens` 单独检查全部配件与 9 个瞄准视角。每组更换输出名，用 `--field` 复核首包，软件模式使用 `--cpu`。镜头参数与截图摘要随各组保存在 `.ci/fps-study/`。
 
 ## 2.21.0 外观
 

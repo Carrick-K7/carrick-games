@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { VillaCloseStock } from './villaCloseStock.js';
+import { pleatedSalonShade } from './villaSalonShade.js';
+import { salonTeaSetting } from './villaSalonCeramics.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { VILLA_SNOOKER } from './villaActivities.js';
@@ -84,6 +87,8 @@ export interface VillaFurnishingState {
 export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSink): {
   colliders: VillaCollider[];
   linenWeave: THREE.Texture;
+  closeStock: VillaCloseStock;
+  sewn: THREE.MeshStandardMaterial;
   bindVacuumWorld(world: VillaVacuumWorld): void;
   vacuumProbe(): ReturnType<VillaVacuumMachine['probe']>;
   vacuumObstacle: VillaCollider;
@@ -95,6 +100,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   root.name = 'Villa furnishings · oak, linen & terracotta';
   scene.add(root);
   const colliders: VillaCollider[] = [];
+  const closeStock = new VillaCloseStock();
   const batches = new Map<THREE.Material, THREE.BufferGeometry[]>();
   let frame = new THREE.Matrix4();
   let seed = 8147;
@@ -123,7 +129,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   const mat = (color: THREE.ColorRepresentation, roughness = 0.65, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
   const oak = tagMillMaterial(mat('#ffffff'),'oak'); oak.map = texture('oak');
   const walnut = tagMillMaterial(mat('#73503b'),'walnut'); walnut.map = oak.map;
-  const linen = mat('#ffffff', 0.93); linen.map = texture('linen');
+  const linen = mat('#ffffff', 0.93); linen.map = texture('linen'); linen.vertexColors = true;
   const sage = mat('#889583', 0.91), terra = mat('#bb7358', 0.86), cream = mat('#ede6d4', 0.7);
   const brass = satinBrass(), black = mat('#242828', 0.45, 0.35), steel = mat('#adb5b4', 0.25, 0.78);
   sage.userData.villaTerraceCloth = terra.userData.villaTerraceCloth = true;
@@ -176,6 +182,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     if (material === linen) shades.chart(g,shadeRoom);
     if (material === sage || material === terra) chartTerraceCloth(g, terrace, material === terra);
     if (material.vertexColors && !g.hasAttribute('color')) g.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(count*3).fill(1),3));
+    if (closeStock.collect(material,g)) return;
     const batch = batches.get(material); if (batch) batch.push(g); else batches.set(material, [g]);
   }
   function box(x: number, y: number, z: number, w: number, h: number, d: number, material: THREE.Material, r = 0.035, yaw = 0) {
@@ -258,7 +265,10 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     // It stays in the very same textured linen draw as the nonemitting fabric.
     lightFixture({...kit, put(g,m,x,y,z,rx,ry,rz){
       if(m===lampGlow) addPractical?.(room,new THREE.Vector3(x,y,z).applyMatrix4(frame),style==='swing'?'reading':tall?'standing':'bedside');
-      put(g,m,x,y,z,rx,ry,rz,m===linen?room:undefined);
+      if(m===linen && style==='standard' && room==='living'){
+        closeStock.model(()=>put(g,m,x,y,z,rx,ry,rz,room),
+          ()=>put(pleatedSalonShade(),m,x,y,z,rx,ry,rz,room));
+      } else put(g,m,x,y,z,rx,ry,rz,m===linen?room:undefined);
     }},tall,style);
   }
   function artwork(x: number, y: number, z: number, w: number, h: number, tile: PrintTile, yaw = 0) {
@@ -288,7 +298,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   const living = VILLA_LIVING_SOFA;
   at(living.x, 0, living.z, 0, () => sofa(living.width, linen, true, 'sofa-living', living.cushions));
   rug(living.x, 0.018, 3.9, 6.1, 4.15, 0.028, 'madder');
-  at(-7.6, 0, 3.55, 0, () => { table(2.2, 1.25, 0.44, walnut); boundBook(kit, -.45, .44, .06, .065, .54, .39, sage, true, 0, {press:artMat,edition:8}); at(-.43, .505, .025, .09, () => boundBook(kit, 0, 0, 0, .047, .46, .34, terra, true, 0, {press:artMat,edition:0})); tea(.6, .44, .13); plant(.05, .44, -.25, 0.46, true); });
+  at(-7.6, 0, 3.55, 0, () => { table(2.2, 1.25, 0.44, walnut); boundBook(kit, -.45, .44, .06, .065, .54, .39, sage, true, 0, {press:artMat,edition:8}); at(-.43, .505, .025, .09, () => boundBook(kit, 0, 0, 0, .047, .46, .34, terra, true, 0, {press:artMat,edition:0})); plant(.05, .44, -.25, 0.46, true); });
   at(-10.8, 0, 6.8, 0, () => lamp(true)); plant(-3, 0, 7.9, 1.45);
   // The live lawn cat occasionally visits; no duplicate static animal on the sofa.
   at(VILLA_FIREPLACE_WALL.x, 0, 0, 0, () => fireplace(kit, VILLA_FIREPLACE_WALL.backZ, artMat));
@@ -317,6 +327,10 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   const kitchenLed = mat('#fff1cd', 0.35); kitchenLed.emissive.set('#ffd497'); kitchenLed.emissiveIntensity = 0.75;
   const fridge = createVillaFridge(root); colliders.push(...fridge.colliders);
   kitchenRun(kit, tile, ovenGlass, kitchenLed);
+  // The table was built before the kitchen. Set its cup after registering
+  // the glaze palette, keeping the same table top and six-axis placement.
+  at(-7.6, 0, 3.55, 0, () => closeStock.model(
+    () => salonTeaSetting(kit,.6,.44,.13,false), () => salonTeaSetting(kit,.6,.44,.13)));
   putKitchenSpout(kit);
   const faucet = createVillaFaucet(root);
   const teaBar = createVillaTeaBar(root); colliders.push(...teaBar.colliders);
@@ -679,15 +693,17 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   // Static geometry is merged per material, not per chair/slat/book/leaf.
   let staticVertices = 0;
   for (const [material, parts] of batches) {
-    const geometry = mergeGeometries(parts, false); for (const part of parts) part.dispose();
-    // dispose() releases GPU handles, not the 5,000 CPU-side staging arrays.
-    // The update closure outlives construction; keep only the merged, drawn buffers.
-    parts.length = 0;
-    if (!geometry) continue;
+    const geometry = mergeGeometries(parts, false);
+    if (!geometry) throw Error('Invalid furnishing stock '+material.name);
     geometry.userData.villaRigidBatch = true;
     geometry.computeBoundingSphere(); staticVertices += geometry.getAttribute('position').count;
     const mesh = new THREE.Mesh(geometry, material); mesh.name = 'Batched villa details'; mesh.castShadow = !material.transparent; mesh.receiveShadow = !material.transparent; root.add(mesh);
+    closeStock.bind(mesh,material,parts);
+    for (const part of parts) part.dispose();
+    // Retire staging arrays after the near and distant batches own their data.
+    parts.length = 0;
   }
+  closeStock.finish();
   root.userData.relaxSeats = VILLA_RELAX_SEATS;
   root.userData.aquarium = VILLA_AQUARIUM;
   const aquariumMarker = new THREE.Object3D(); aquariumMarker.name = 'aquarium/cabinet';
@@ -742,6 +758,6 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     return shadowChanged;
   };
   update(0, { evening: false, fireplace: true, gaming: true, fedUntil: 0 });
-  return { colliders, linenWeave: linen.map, update, bindVacuumWorld: world => cleaner.bind({ fixed: world.fixed, live: [...world.live, ...fridge.doorColliders] }),
+  return { colliders, linenWeave: linen.map, closeStock, sewn, update, bindVacuumWorld: world => cleaner.bind({ fixed: world.fixed, live: [...world.live, ...fridge.doorColliders] }),
     vacuumProbe: () => cleaner.probe(), vacuumObstacle: cleaner.obstacle, resetVacuum: () => { cleaner.reset(); poseVacuum(); } };
 }

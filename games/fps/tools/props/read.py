@@ -1,11 +1,13 @@
 """Read the two owner-supplied Blender exports. Executed offline in Blender."""
-import bpy, bmesh, sys, json, struct
+import bpy, bmesh, sys, json, struct, hashlib
 from mathutils import Vector, Matrix
 from math import pi
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parent
 dest=Path(sys.argv[-1])
+approved=json.loads((ROOT/'originals.json').read_text(encoding='utf8'))
+write_atlas='--write-atlas' in sys.argv[sys.argv.index('--')+1:-1]
 # Keep the original JPEG bytes. Re-encoding an atlas can bleed between UV islands.
 def textures(src,tag):
     b=src.read_bytes()
@@ -16,7 +18,12 @@ def textures(src,tag):
         view=doc['bufferViews'][item['bufferView']]
         k=28+length+view.get('byteOffset',0)
         name={'Normal':'n','BaseColor':'base','ORM':'orm'}[item['name'].split('_')[-1]]
-        (ROOT.parent.parent/'dist'/'art'/f'{tag}-{name}.jpg').write_bytes(b[k:k+view['byteLength']])
+        file=ROOT.parent.parent/'dist'/'art'/f'{tag}-{name}.jpg'
+        pixels=b[k:k+view['byteLength']]
+        if write_atlas:
+            file.write_bytes(pixels)
+        elif file.read_bytes()!=pixels:
+            raise ValueError('Stale atlas '+file.name)
 
 def seat_cartridge(o):
     # The original stack is vertical in the GLB. Keep one complete, visible
@@ -85,6 +92,9 @@ def export(o,level):
 data={}
 for ident,base in [(0,'ak47'),(5,'mosin')]:
     src=ROOT/(base+'_baked.glb')
+    record=approved[str(ident)]
+    if record['export']!=src.name or hashlib.sha256(src.read_bytes()).hexdigest()!=record['sourceHash']:
+        raise ValueError('Unregistered asset '+src.name)
     textures(src,base)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(src),merge_vertices=True)

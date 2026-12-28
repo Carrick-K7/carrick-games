@@ -138,6 +138,35 @@ describe('atelier furniture: completed, placed surfaces rather than semantic mar
     expect(cast([x + .097, .525, z - .10], [0, 0, 1], .21)).toBeUndefined();
     expect(down(x - .13, .67, z, .25)).toBeLessThan(level - .045);
   });
+  it('replaces the salon fittings per camera, preserving the cup well, lugs, shade apertures and picks', () => {
+    const camera = new THREE.PerspectiveCamera(55,16/9,.05,250);
+    const original=staticSurfaces.map(m=>m.geometry);
+    const stock=furniture.closeStock;
+    const changed=()=>staticSurfaces.filter((m,i)=>m.geometry!==original[i]);
+    const count=()=>staticSurfaces.reduce((n,m)=>n+(m.geometry.index?.count??m.geometry.getAttribute('position').count)/3,0);
+    const distant=count();
+    camera.position.set(-7,1.05,3);
+    stock.draw(camera,()=>{
+      const x=-7,z=3.68;
+      expect(changed()).toHaveLength(2);
+      expect(count()).toBeGreaterThan(distant+38000);
+      expect(count()).toBeLessThan(398000);
+      expect(down(x,.66,z,.21)).toBeCloseTo(.529199,5);
+      expect(down(x+.073,.66,z,.21)).toBeCloseTo(.5705,3);
+      expect(down(x-.13,.66,z,.24)).toBeCloseTo(.461,3);
+      expect(cast([x+.097,.525,z-.095],[0,0,1],.19)).toBeUndefined();
+      expect(cast([x+.118,.53,z-.095],[0,0,1],.19)).toBeDefined();
+      // Looking down into the open shade between harp and upper ring.
+      expect(down(-10.67,1.95,6.81,.20)).toBeUndefined();
+      expect(down(-10.55,1.95,6.8,.50)).toBeGreaterThan(1.6);
+    });
+    expect(changed()).toHaveLength(0);
+    expect(()=>stock.draw(camera,()=>{throw Error('interrupted inspection');})).toThrow('interrupted');
+    expect(changed()).toHaveLength(0);
+    camera.position.set(44,1.36,-2);
+    stock.draw(camera,()=>expect(changed()).toHaveLength(0));
+    expect(count()).toBe(distant);
+  });
   it('recedes behind a real masonry arch and keeps its mantel above the opening', () => {
     const chamber = front(-10, 1.225, 1.02, 1.5)!, spring = front(-10 + .89, 1.225, 1.02, 1.5)!;
     expect(chamber).toBeLessThan(-.16); expect(spring - chamber).toBeGreaterThan(.70);

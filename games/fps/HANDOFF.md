@@ -2,6 +2,20 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+- 2.22.9 更新[金属材质](tools/finish/README.md#2229金属底色和微表面)。`node tools/finish/inspect.mjs` 核对线性通道和重复边缘。修改贴图后只重烘表面包可用 `node tools/compact.mjs --surfaces`，不转码声音。上版公网慢链路最后一批模块比模型晚到，后续首载核对保留逐请求时间。
+
+- 2.22.8 对照[枪身与图集细节](MODELING.md#2228枪身木纹军服与车身涂层)。`node tools/model-audit.mjs --charts` 的 `surfaces` 记录原色坐标，`relief` 记录平铺细节。原稿 GLB 保留 UV、法线和 ORM。生成枪械、角色与载具后用 `node tests/axial.test.mjs` 核对接缝、印字和蒙皮。
+
+- 2.22.7 的[网格和 UV 对照](MODELING.md#m11网格清理与纹理展开)覆盖 132 个模型、19 个蒙皮分组。更改拓扑前用 `node tools/mesh-corners.mjs` 保存基线。配件单件和瞄准视角用 `surface-study.mjs --fittings --lens`，独立于常规的 114 个机位。
+
+- 2.22.6 增加[模型清单和解码测量](MODELING.md#m10模型来源重建与无损交付)。先留清单再做原稿调整。完整重烘后可用 `sh tools/rebuild.sh --check`、`node tools/compact.mjs --models --check`、`node tools/resources.mjs --check` 只读核对。只在本任务临时目录保留重建输入，复查后清理已确认的重复导出。
+
+- 2.22.5 重新制作了无框 VMX。重建配件前先按[制作记录](tools/props/README.md#vmx-外壳)导出 `FPS_PRISM` 和 `FPS_VMX`。镜片和准星叠加的实战对照用 `surface-study.mjs --lens`，保留原档和首包的画面。
+
+- 2.22.4 支持枪身分区粗糙度。重建 `kit` 时在 [studio.py](tools/props/studio.py) 之后运行 [response.py](tools/props/response.py)，使用同一份原稿与输出目录。两份 GLB 继续使用各自的 ORM。
+
+- 2.22.3 开始对照 114 个固定机位。第一批修复了双手包胶的 UV，保留既有材质与接触点。重建用 `sh tools/rebuild.sh arms`、`node tools/compact.mjs --models` 和 `node tools/resources.mjs`，验收入口见 [M9](MODELING.md#m9实战质感基准和单项样片)。
+
 本轮接手保存版本 24，源码提交 `36b4d3cc7a6ca1409ae47a5de28c0ebcc0160f00`。原工程为 2.9.0，独立应用起点为 2.9.1。核实[当前版本](https://games.carrick7.com/fps/current.json)，进入[东岬港](https://games.carrick7.com/fps/)选择突破或占领，从配装页开局，确认首帧、暂停和重部署。
 
 - 迁移时发现慢速下载的配件模型会在 13 秒处中断。修订版用[分文件的进度计时](dist/preparation.js)保留持续传输，仍有停滞和总时限。[传输测试](tests/transfer.test.mjs)持续送入真实模型和贴图，核对超时、重试和释放临时地址。公网复测应从空缓存进入对局，不能只看大厅。

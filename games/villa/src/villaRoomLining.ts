@@ -247,7 +247,7 @@ export function fitCeiling(b:VillaModelBuilder,m:RoomFinishes){
       const g=new THREE.BufferGeometry();
       g.setAttribute('position',new THREE.Float32BufferAttribute([f.x0,f.y,f.z0, f.x1,f.y,f.z0, f.x1,f.y,f.z1, f.x0,f.y,f.z1],3));
       g.setAttribute('normal',new THREE.Float32BufferAttribute([0,-1,0, 0,-1,0, 0,-1,0, 0,-1,0],3));
-      g.setAttribute('uv',new THREE.Float32BufferAttribute([f.x0/2.5,f.z0/2.5, f.x1/2.5,f.z0/2.5, f.x1/2.5,f.z1/2.5, f.x0/2.5,f.z1/2.5],2));
+      g.setAttribute('uv',new THREE.Float32BufferAttribute([f.x0,f.z0, f.x1,f.z0, f.x1,f.z1, f.x0,f.z1],2));
       g.setAttribute('color',new THREE.Float32BufferAttribute([...tint,...tint,...tint,...tint],3));
       g.setIndex([0,1,2,0,2,3]);
       b.geometry(g,m.ceiling);

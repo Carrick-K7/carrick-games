@@ -1,22 +1,21 @@
 // Original external cosmetic meshes for the Carrick hand rig. All geometry
 // is in the artist's arbitrary local space. No cutaways or internal parts.
-import {execFileSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
-import {fileURLToPath} from 'node:url'
-import {Sculpt,TAU,cos,sin} from './mesh.mjs'
+import {Sculpt,TAU,cos,sin,reliefChart} from './mesh.mjs'
 const metal=0x3a4249,dark=0x1c252e,black=0x12191f,lip=0x778188,pale=0xabb8be,
  brass=0xcd9b5e,clay=0x9b805d,honey=0xf2ba48,green=0x626744,mid=0x51595c
 const keys=['micro','holo','reflex','enclosed','compact','prism','precision','variable','can','pbs','shortCan','brake','comp','flash','grip','pod','wrap','beam','miniBeam','extended','curve','drum','belt','loops','pouch','pull','pad','chargerCase','strip','enbloc','cartridge','link','case','vmx','vertical','tape','greenBeam','ranger','cheek']
 export function accessories(){
  // Only the offline bake uses build123d. Ship the existing two mesh levels.
- const script=fileURLToPath(new URL('./vmx.py',import.meta.url))
- const profiles=JSON.parse(execFileSync(process.env.BUILD123D_PYTHON||'python3',[script],{encoding:'utf8'}))
+ const profiles=JSON.parse(readFileSync(process.env.FPS_VMX||'../../.ci/vmx.json','utf8'))
  const prism=JSON.parse(readFileSync(process.env.FPS_PRISM||'../../.ci/prism.json','utf8'))
  return keys.flatMap(key=>[0,1].map(i=>build(key,i+1,profiles[i],prism[i])))
 }
 function build(key,l,profiles,prism){
  const g=new Sculpt('addon_'+key+'_'+l,l),fine=l===2,N=fine?28:14
- const sides=[-1,1],use=(c,m='blued')=>g.use(m,c,([x,y,z])=>[(z+.17*x)*.006,(y+x*.37)*.007])
+ g.relief=key==='vmx'?24:6
+ const surface=reliefChart(1000,g.relief,fine?1:2)
+ const sides=[-1,1],use=(c,m='blued')=>g.use(m,c,surface)
  const box=(c,x,y,z,w,h,d,r=1,a=0,m)=>use(c,m).box(x,y,z,w,h,d,r,[a,0,0])
  const wire=(c,path,r,n=N,m)=>use(c,m).tube(path,r,n)
  const disk=(c,x,y,z,r,h,axis=2,n=N,m)=>{
@@ -69,9 +68,10 @@ function build(key,l,profiles,prism){
   const frame=(c,xy,z,width,r)=>use(c).panel(2,z,width,xy,fine?r:0)
   const oxide=0x504336,ash=0x302d2a,steel=0x968265
   const palette={oxide,ash,black,slate:0x262725}
-  for(const [name,points,triangles] of profiles){
-   use(palette[name]).poly(points,triangles)
-   if(name==='oxide')use(oxide).poly(points.map(([x,y,z])=>[-x,y,z]),triangles.map(([a,b,c])=>[a,c,b]))
+  const reflect=([x,y,z])=>[-x,y,z]
+  for(const [name,points,triangles,normals] of profiles){
+   use(palette[name]).poly(points,triangles,normals)
+   if(name==='oxide')use(oxide).poly(points.map(reflect),triangles.map(([a,b,c])=>[a,c,b]),normals.map(reflect))
   }
   for(const s of sides){
    const face=xy=>xy.map(([x,y])=>[x*s,y])
@@ -93,10 +93,30 @@ function build(key,l,profiles,prism){
   // Keep the broad highlights readable even on the compact model.
   box(steel,0,14.2,31.6,35,.55,.8,0)
   for(const s of sides){
-   for(let i=0;i<3;i++)box(black,s*(17+i*2.5),8.3,32,.92,5,.7,0)
+   // Cut a faint rim of light around two dark sockets on the rear apron.
+   // Keep the centre mark the brightest detail under the pane.
+   const x=s*21.2,n=fine?18:12,p=[],t=[],light=[]
+   const bevel=fine?[[2.92,31.85,.24],[2.78,32.32,.3],[2.35,32.76,1.12],
+    [2.15,32.8,.64],[1.38,32.8,.68],[1.12,32.26,.16]]
+    :[[2.92,31.85,.3],[2.24,32.77,.82],[1.27,32.77,.63],[1.12,32.25,.14]]
+   for(const [radius,z,lum] of bevel){
+    const k=p.length,hex=radius<1.5
+    for(let i=0;i<n;i++){
+     const a=TAU*i/n
+     const r=hex?radius*cos(TAU/12)/cos((i%(n/6))*TAU/n-TAU/12):radius
+     p.push([x+cos(a)*r,8.3+sin(a)*r,z]);light.push(lum)
+     const a0=k+i,b0=k+(i+1)%n
+     if(k)t.push([a0-n,b0-n,a0],[b0-n,b0,a0])
+    }
+   }
+   const end=p.length
+   p.push([x,8.3,32.25]);light.push(.12)
+   for(let i=0;i<n;i++)t.push([end-n+i,end-n+(i+1)%n,end])
+   use(mid).poly(p,t,null,light)
+   box(black,s*16.7,8.3,32,.92,5,.7,0)
    if(fine)for(let i=0;i<4;i++)box(black,s*24,15.1,6+i*3,5,1,1,0)
   }
-  if(fine)for(let i=-4;i<=4;i++)box(i===0?steel:mid,i*2.5,8.2,32.9,.64,i===0?3:1.4,.5,0)
+  for(let i=-4;i<=4;i+=fine?1:2)box(i===0?0xb79868:mid,i*2.5,8.2,32.9,.64,i===0?3:i%2?1.1:1.8,.5,0)
   // A pair of open feet keeps the tall SMG mounts from looking solid.
   g.joint('riser')
   for(const s of sides){

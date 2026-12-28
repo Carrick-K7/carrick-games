@@ -80,6 +80,6 @@ source, dest = [Path(s) for s in sys.argv[sys.argv.index("--") + 1:]]
 raw = json.loads(source.read_text(encoding="utf-8"))
 result = [[generate(part, index) for part in level] for index, level in enumerate(raw)]
 for level in result:
-    print("Prism", sum(len(part[1]) for part in level), "verts",
+    print(source.stem, sum(len(part[1]) for part in level), "verts",
           sum(len(part[2]) for part in level), "tris")
 dest.write_text(json.dumps(result, separators=(",", ":")), encoding="utf-8")

@@ -1,12 +1,12 @@
-import {rigs} from './rigs.js?v=2.22.2'
-import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.22.2'
-import {fitModel,setLegs} from './mounts.js?v=2.22.2'
-import {support} from './attachments.js?v=2.22.2'
-import {inspectDuration} from './inspection.js?v=2.22.2'
-import {skin,poseSkin} from './blade-art.js?v=2.22.2'
-import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.22.2'
+import {rigs} from './rigs.js?v=2.22.9'
+import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.22.9'
+import {fitModel,setLegs} from './mounts.js?v=2.22.9'
+import {support} from './attachments.js?v=2.22.9'
+import {inspectDuration} from './inspection.js?v=2.22.9'
+import {skin,poseSkin} from './blade-art.js?v=2.22.9'
+import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.22.9'
 import * as T from './vendor/three.core.js';
-import {collect} from './collection.js?v=2.22.2';
+import {collect} from './collection.js?v=2.22.9';
 // Material Maker, packed by tools/finish/bake.mjs. A 32×32 roughness
 // channel lives beside this code so a cold load needs no extra requests.
 const oxideTile='ETJEZVZml7ureGZFM0REEjMzQ0RUVXWIiHdmVUVlVkRFVYaIiHiHd3eYiFdVVVVVeEVEVXaYuqqamXlWdYiZmXdmZVZ2mKqaqruaiJiZiHiJd1ZEVIeYmamqmpmpqqqqq3g2MkN1mJmZqaqqqruqyplnRkNUdoh4d3d3d4eId5eqilc0M1R3iKmqmniHiIipmJmJZ1VEVVV1mJqJiHh2iImIZ2ZWRFRVdpi6q7q7q5qIiIiZeDUyNENlh4iIiIiIeFZld2dFZIeIiKm7u8yribuaeGdGEzJkZneIiIiZmamZiWdmVjQyQ0Rld5iqqpqZiJmId2c1Q2V2mMrdzKuaiHeIiIiYaHaHiImZqpqZmXhmh5i6qpmZiZiZmaqrqnlmM1Rmh4mIiGd2Z3eHeHdXNEVldpeJiJmJmHh3d3d3d1Y0U3apqqqqmpmJiIiommhFiXd3d3eHmaqqmnhnh5iamIlnZnd3h5iaqYlnRVWXmpmaeGdVdajL3e68eUZUh6mqd3dmVnWoqru7mnhWZYeIeHZWRUREhqm6qolXRFRmdmZ3VkU0M2SYqqqJZ0VUZnZ3eHeHeHeXqru7mnhWVWaGiJipmolndoiZmXhWVERUdYhEZWZ2Z2aHmIlnRUM0M1RFVXaIqZp4h5iJd0ZDVGV2V0N1d5iJZ5a7q4lnRTNUVTQ='
@@ -23,6 +23,31 @@ const finishes={
  bevel:[satinTile,97,10,.34],handle:[blueTile,175,5,.36]
 }
 const finishCache=new WeakMap()
+// Match each material's 10th, 50th and 90th roughness percentiles to the
+// offline Cycles samples. Work in linear roughness after the existing
+// Material Maker map. Keep its small-scale detail on either side of the median.
+function useFinishBand(mat,pixels){
+ const levels=pixels.filter((v,i)=>i%4===1).sort()
+ const q=t=>levels[Math.floor(t*levels.length)]*mat.roughness/255
+ const middle=q(.5)
+ const scale=[middle,1/Math.max(.01,middle-q(.1)),1/Math.max(.01,q(.9)-middle)]
+ mat.userData.phase=scale
+ mat.defaultAttributeValues={finishBand:[0,0,0]}
+ mat.customProgramCacheKey=()=>'finish-band-1'
+ mat.onBeforeCompile=shader=>{
+  shader.uniforms.finishPhase={value:scale}
+  shader.vertexShader='attribute vec3 finishBand;\nvarying vec3 vFinishBand;\n'+
+   shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFinishBand = finishBand;')
+  shader.fragmentShader='uniform vec3 finishPhase;\nvarying vec3 vFinishBand;\n'+
+   shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+    if (vFinishBand.y > 0.0) {
+     float d = roughnessFactor - finishPhase.x;
+     float phase = clamp(d * (d < 0.0 ? finishPhase.y : finishPhase.z), -1.4, 1.4);
+     float delta = d < 0.0 ? vFinishBand.y - vFinishBand.x : vFinishBand.z - vFinishBand.y;
+     roughnessFactor = clamp(vFinishBand.y + phase * delta, 0.1, 1.0);
+    }`)
+ }
+}
 function finished(source,role){
  let set=finishCache.get(source)
  if(!set){set={};finishCache.set(source,set)}
@@ -41,19 +66,22 @@ function finished(source,role){
  mat.roughness=roughness;mat.roughnessMap=map
  mat.userData.surface=role
  mat.userData.polish=role==='oxide'?.35:source.roughness
+ if(['oxide','blue','grain','mould'].includes(role))useFinishBand(mat,pixels)
  if(role==='oxide')mat.userData.satin=true
  return set[role]=mat
 }
 function coat(gun,id){
  const parts=gun.userData.parts
- for(const part of [parts.body,parts.action,parts.slide,parts.lid,parts.pack]){
-  if(!part)continue
+ const primary=[parts.body,parts.action,parts.slide,parts.lid,parts.pack]
+ for(const part of Object.values(parts)){
   for(const o of part.children){
    const mat=o.material
    if(!mat||mat.userData.atlas)continue
+   const calibrated=!!o.geometry?.attributes.finishBand
+   if(!calibrated&&!primary.includes(part))continue
    if(mat.name==='blued'){
-    if(id===14&&part!==parts.body)continue
-    o.material=finished(mat,id===14?'oxide':id===9?'satin':'blue')
+    if(id===14&&part!==parts.body&&!calibrated)continue
+    o.material=finished(mat,id===14&&part===parts.body?'oxide':id===9?'satin':'blue')
    }else if(mat.name==='walnut')o.material=finished(mat,'grain')
    else if(mat.name==='shellac')o.material=finished(mat,'mould')
   }

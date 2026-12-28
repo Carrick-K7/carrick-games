@@ -108,6 +108,14 @@ describe('Villa window rain, wet paving and dawn banks', () => {
       const version = road.material.version, climate = lane.uniforms.villaWeather.value;
       weather.update(305,state);
       expect(climate.toArray()).toEqual([65/240,.63,.41]);
+      expect(lane.uniforms.villaRainScreen.value).toBe(false);
+      expect(weather.beginRoadPass()).toBe(!software);
+      expect(lane.uniforms.villaRainScreen.value).toBe(!software);
+      expect(lane.fragmentShader).toContain('gl_FragColor.a=1.');
+      expect(pane.fragmentShader).toContain('vec3 inside=refract(');
+      expect(pane.fragmentShader).toContain('villaGardenView(outgoingLight');
+      weather.endRoadPass();
+      expect(lane.uniforms.villaRainScreen.value).toBe(false);
       const mist = scene.getObjectByName('villa-dawn-mist') as THREE.Mesh;
       expect(mist.visible).toBe(true);
       const uniform = mist.material.uniforms.air.value;

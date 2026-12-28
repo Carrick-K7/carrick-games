@@ -1,5 +1,5 @@
 # Render a production orthographic scene using a headless EGL context.
-import json,moderngl as gl,numpy as np,sys,gc
+import base64,json,moderngl as gl,numpy as np,sys,gc
 from PIL import Image,ImageDraw,ImageFont
 from pathlib import Path
 ctx=gl.create_standalone_context(backend='egl')
@@ -7,7 +7,7 @@ def render(name):
  d=json.load(open('shots/room-'+name+'.json'))
  W,H=d['width'],d['height']
  vert='#version 330\nin vec3 position, normal;in vec2 uv;in mat4 instanceMatrix;uniform mat4 projectionMatrix,modelMatrix,viewMatrix;\n'
- frag='#version 330\nout vec4 color;\n'
+ frag='#version 330\nuniform mat4 viewMatrix;out vec4 color;\n'
  f32=lambda a:np.array(a,'f4').tobytes()
  def prog(v,f):
   v=v.replace('attribute','in').replace('varying','out')
@@ -21,7 +21,8 @@ def render(name):
  output=ctx.simple_framebuffer((W,H),4)
  zbuf=ctx.depth_texture((W,H));zbuf.compare_func=''
  target=ctx.framebuffer([vis],zbuf)
- dep=ctx.depth_texture((1024,1024));dep.compare_func='<=';dep.repeat_x=dep.repeat_y=False
+ resolution=round(1/d['pixelSize'])
+ dep=ctx.depth_texture((resolution,resolution));dep.compare_func='<=';dep.repeat_x=dep.repeat_y=False
  dep.filter=(gl.LINEAR,gl.LINEAR)
  lf=ctx.framebuffer(depth_attachment=dep)
  tex=Image.new('L',(512,128*len(d['labels'])))
@@ -30,7 +31,15 @@ def render(name):
  for i,label in enumerate(d['labels']):
   draw.text((256,i*128+62),label,255,font=font,anchor='mm',stroke_width=1)
  signs=ctx.texture(tex.size,1,tex.transpose(Image.Transpose.FLIP_TOP_BOTTOM).tobytes());signs.swizzle='RRRR';signs.build_mipmaps()
- d.update({'signs':1,'shade':2,'src':0,'zbuf':3})
+ board=json.loads((Path(__file__).resolve().parents[1]/'src'/'maple.json').read_text())
+ maple=ctx.texture((board['size'],board['size']),1,base64.b64decode(board['red']))
+ maple.build_mipmaps()
+ maple.use(8)
+ surface=Image.open(Path(__file__).resolve().parents[1]/'src'/'mapleSurface.png')
+ coat=ctx.texture(surface.size,3,surface.tobytes(),alignment=1)
+ coat.build_mipmaps()
+ coat.use(9)
+ d.update({'maple':8,'mapleSurface':9,'signs':1,'shade':2,'src':0,'zbuf':3})
  for pr in [shadow,mat,post]:
   for key in pr:
    if not isinstance(pr[key],gl.Uniform):continue

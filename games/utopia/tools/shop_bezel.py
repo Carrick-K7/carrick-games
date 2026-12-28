@@ -3,9 +3,7 @@
 Dimensions in mm. CAD +X points along the bracket, +Y up, +Z faces
 the viewer. A city unit is 2000 mm. Enamel and motifs share Kit assets.
 """
-import json
-from pathlib import Path
-
+from cad_mesh import write_part
 from build123d import Axis, Box, Cylinder, GeomType, Pos, fillet
 
 
@@ -22,27 +20,6 @@ def frame():
     return bezel
 
 
-def export():
-    pts, triangles, normals, _ = frame().tessellate_with_uvs(2, 0.56, atlas_packing=False)
-    vertices, indices = {}, []
-    for triangle in triangles:
-        face = []
-        for i in triangle:
-            x, y, z = pts[i]
-            nx, ny, nz = normals[i]
-            # Store in 1/10 mm and signed normalized 16-bit normals.
-            key = tuple(round(v * 10) for v in (-z, y, x)) + tuple(
-                round(v * 32767) for v in (-nz, ny, nx))
-            face.append(vertices.setdefault(key, len(vertices)))
-        if len(set(face)) == 3:
-            indices.extend(face)
-
-    data = dict(position=[v for p in vertices for v in p[:3]],
-                normal=[v for p in vertices for v in p[3:]], index=indices)
-    dest = Path(__file__).resolve().parents[1] / "src" / "shopBezel.json"
-    dest.write_text(json.dumps(data, separators=(",", ":")) + "\n", encoding="utf-8")
-    print(f"{dest.name}: {len(vertices)} vertices, {len(indices)//3} triangles")
-
-
 if __name__ == "__main__":
-    export()
+    write_part("shopBezel", frame())
+    write_part("shopBezelFar", frame())

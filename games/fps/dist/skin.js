@@ -1,6 +1,6 @@
 // Shared linear blend skinning for WebGL, the CPU renderer and the model exporter.
 import * as T from './vendor/three.core.js'
-import {bind,boneNames,hierarchy} from './motion.js?v=2.22.2'
+import {bind,boneNames,hierarchy} from './motion.js?v=2.22.9'
 const V=(...a)=>new T.Vector3(...a),M=()=>new T.Matrix4(),ids=Object.fromEntries(boneNames.map((k,i)=>[k,i]))
 const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)}
 const templates=new WeakMap()
@@ -56,6 +56,7 @@ export function weighted(records){
   let count=0,length=0
   for(const a of list){count+=a.g.attributes.position.count;length+=a.g.index.count}
   const index=new Uint32Array(length),bones=new Uint16Array(count*4),weights=new Float32Array(count*4)
+  if(list[0].g.attributes.uv1)g.setAttribute('uv1',new T.BufferAttribute(new Float32Array(count*2),2))
   for(const [key,size] of [['position',3],['normal',3],['color',3],['uv',2]])g.setAttribute(key,new T.BufferAttribute(new Float32Array(count*size),size))
   let start=0,cursor=0;
   for(const {g:src,part} of list){

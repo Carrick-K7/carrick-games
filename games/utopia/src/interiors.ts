@@ -1,3 +1,6 @@
+import { cafeDesk, cafeWindows } from './cafeSeating.ts'
+import { cafeFinish } from './cafeSurface.ts'
+import { finish } from './finishes.ts'
 import { shopfront } from './storefront.ts'
 import { cafeArt } from './cafeArt.ts'
 import { clinic } from './living.ts'
@@ -92,6 +95,7 @@ function lamp(k: Kit, x: number, z: number, h: number) {
   k.cyl(x, h - 0.71, z, 0.352, 0.06, 0xffd180, [10, 1])
 }
 function desk(k: Kit, x: number, z: number, lib: boolean, style: number) {
+  if (!lib && style === 0) return cafeDesk(k, x, z)
   k.box(x, 0.635, z, 1.21, 0.081, 0.622, maple)
   k.box(x, 0.562, z, 1.087, 0.079, 0.541, walnut)
   k.box(x, 0.422, z - 0.627, 0.49, 0.06, 0.465, jade)
@@ -100,7 +104,6 @@ function desk(k: Kit, x: number, z: number, lib: boolean, style: number) {
     k.box(x + j * 0.46, 0.376, z, 0.061, 0.381, 0.48, ink)
     k.box(x + j * 0.19, 0.3, z - 0.627, 0.043, 0.224, 0.41, walnut)
   }
-  if (!lib && style === 0) return
   if (style && style !== 3) display(k, x, 0.68, z, style)
   else if (lib || style === 3) {
     for (const side of [-1, 1]) {
@@ -271,17 +274,18 @@ export function roomFront(
 ) {
   const lib = l.kind === 'library',
     d = depth(l),
-    X = w / 2
+    X = w / 2,
+    cafe = l.kind === 'shop' && !design(l)
   if (!section) {
-    k.box(0, 0.195, 0, w, 0.047, d * 2, maple)
-    k.box(0, h, 0, w, 0.165, 2 * d, cream)
+    k.box(0, 0.195, 0, w, 0.047, d * 2, maple, cafe ? [cafeFinish.floor, 0, w, d * 2] : 0)
+    k.box(0, h, 0, w, 0.165, 2 * d, cream, cafe ? finish.plaster : 0)
     k.box(0, h / 2, -d, w, h, 0.145, lib ? cream : pine)
     // A visitor carries an open umbrella to the right until crossing the
     // threshold. Clear the canopy as well as the narrower walking route.
     const jamb = l.kind === 'shop' ? 0.89 : 0.66
     for (const s of [-1, 1]) {
       const center = s * (X + jamb) * 0.5
-      k.box(s * (X - 0.068), h / 2, 0, 0.136, h, d * 2, cream)
+      k.box(s * (X - 0.068), h / 2, 0, 0.136, h, d * 2, cream, cafe ? finish.plaster : 0)
       k.box(center, 0.304, d, X - jamb, 0.26, 0.154, walnut)
       k.box(center, h - 0.27, d, X - jamb, 0.56, 0.13, col)
       for (const p of [jamb + 0.02, X * 0.615, X - 0.09]) k.box(s * p, h / 2, d, 0.089, h, 0.113, pine)
@@ -297,7 +301,8 @@ export function roomFront(
     }
   }
   k.near = true
-  if (!section) for (let t = -d + 0.34; t < d; t += 0.314) k.box(0, 0.219, t, w - 0.14, 0.004, 0.011, walnut)
+  if (cafe && !section) cafeWindows(k, X, d, h)
+  if (!section && !cafe) for (let t = -d + 0.34; t < d; t += 0.314) k.box(0, 0.219, t, w - 0.14, 0.004, 0.011, walnut)
   if (l.kind === 'clinic') {
     clinic(k, !!section && !section.rear)
     k.near = false

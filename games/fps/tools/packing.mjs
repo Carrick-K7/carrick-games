@@ -15,6 +15,12 @@ function planes(blocks,stride){
  // The baked lighting varies across a surface but usually tints RGB together.
  // Store R−G, G, B−G modulo 256 so all three channels round-trip exactly.
  if(stride===16)for(let i=9;i<src.length;i+=stride){
+  // A unit vector predicts the magnitude of its third component. Save
+  // the sign separately and wrap the remaining seven bits, so even zero
+  // vectors or endpoints that round past the unit sphere are lossless.
+  const x=src.readInt8(i-3),y=src.readInt8(i-2),z=src.readInt8(i-1)
+  const predicted=Math.round(Math.sqrt(Math.max(0,127*127-x*x-y*y)))
+  src[i-1]=(((z<0?~z:z)-predicted)<<1)|(z<0?1:0)
   src[i]-=src[i+1]
   src[i+2]-=src[i+1]
  }
@@ -31,7 +37,7 @@ function planes(blocks,stride){
     previous=value
    }
   }
- }else{
+ }else if(stride===4){
   let previous=0
   for(let i=0;i<src.length;i+=stride){
    const value=dst.getUint32(i,true),delta=(value-previous)|0
@@ -41,13 +47,31 @@ function planes(blocks,stride){
  }
  let offset=0
  for(let b=0;b<stride;b++){
-  const absolute=stride===4||b<6||b>=12
+  const absolute=stride!==16||b<6||b===8||b>=12
   let previous=0
   for(let i=b;i<src.length;i+=stride){
    out[offset++]=src[i]-previous
    previous=absolute?0:src[i]
   }
  }
+ return out
+}
+// The first four floats are artist-space bounds. Preserve their IEEE bits.
+// Starts are cumulative within a row. Verify them before dropping them.
+function ranges(src,vertices,indices){
+ assert.equal(src.length%32,0,'Invalid culling row')
+ const out=Buffer.allocUnsafe(src.length/32*20)
+ let v=0,f=0
+ for(let i=0,k=0;i<src.length;i+=32,k+=20){
+  assert.equal(src.readFloatLE(i+16),v,'Vertex gap')
+  assert.equal(src.readFloatLE(i+24),f,'Index gap')
+  const count=src.readFloatLE(i+20),n=src.readFloatLE(i+28)
+  for(const size of [count,n])assert(Number.isInteger(size)&&size>0&&size<65536,'Invalid chunk size')
+  src.copy(out,k,i,i+16)
+  out.writeUInt16LE(count,k+16);out.writeUInt16LE(n,k+18)
+  v+=count;f+=n
+ }
+ if(src.length){assert.equal(v,vertices);assert.equal(f,indices)}
  return out
 }
 export function packMeshes(archives,accept=()=>true){
@@ -62,13 +86,16 @@ export function packMeshes(archives,accept=()=>true){
     const start=offset+vertices*16
     points.push(src.subarray(offset,start))
     faces.push(src.subarray(start,start+indices*4))
-    bounds.push(src.subarray(start+indices*4,end))
+    bounds.push(ranges(src.subarray(start+indices*4,end),vertices,indices))
    }
    offset=end
   }
   assert.equal(src.length,offset)
  }
  const meta=header(rows)
- meta[3]|=0xe0 // 0x80 byte planes, 0x40 colour differences, 0x20 ZigZag deltas.
- return gzipSync(Buffer.concat([meta,planes(points,16),planes(faces,4),...bounds]),{level:9})
+ // Planes, colour differences, ZigZag deltas, normal and chunk predictors.
+ meta[3]|=0xf0
+ // These planes alternate between dense normals and long zero runs on
+ // either side of a UV seam. Smaller deflate blocks adapt to each field.
+ return gzipSync(Buffer.concat([meta,planes(points,16),planes(faces,4),planes(bounds,20)]),{level:9,memLevel:6})
 }

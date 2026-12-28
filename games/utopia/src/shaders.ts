@@ -1,3 +1,5 @@
+import { localShadeShader } from './localShade.ts'
+import { cafeSurfaceShader } from './cafeSurface.ts'
 import { finishShader } from './finishes.ts'
 import { roomShader } from './roomShader.ts'
 import { wetPostShader, wetStreetShader } from './wetStreet.ts'
@@ -82,6 +84,7 @@ varying vec2 U;
 flat varying vec4 V;
 uniform sampler2D signs;
 ${mapleShader}
+${cafeSurfaceShader}
 ${finishShader}
 ${quiltMaterial}
 ${pavingShader}
@@ -106,6 +109,7 @@ float jetShade(vec4 f){
 uniform float terrace,capture;
 ${wetStreetShader}
 ${roomShader}
+${localShadeShader}
 void main(){
  if(capture>.5 && P.y<-.873)discard;
  // Keep the traffic legend consistent across seasons, shadows and night lighting.
@@ -131,6 +135,8 @@ void main(){
  vec3 a=C, em=vec3(0.),spec=vec3(0.);
  float amb=1.,soft=0.;
  if(sty>=63.&&sty<=65.)a=finishSurface(a,Q,U,n,eye,sun,V.xy);
+ float fixture=wired?(power?1.:0.):(terrace<2.5?1.:0.);
+ if(sty>=66.&&sty<=78.)spec=cafeSurface(a,P,Q,n,eye,vec4(sty,V.yzw),day,fixture);
  if(sty==57.) a=quiltColor(a,U);
  if(sty==58.||sty==59.){
    bool rim=sty==59.;
@@ -253,9 +259,11 @@ void main(){
    em=lit*metal*(sty==15.?.42*uplight:.62);
    a=mix(a,metal*.66,lit);
  }else if(sty==3.||sty==9.||sty==10.){
-   bool indoorBulb=sty==10.&&V.y==1.;
-   if(indoorBulb&&((wired&&!power)||(!wired&&terrace>2.5)))a*=.61;
-   else em=a*(sty==10.?1.15:lit*(sty==9.?1.52:1.08));
+   bool indoorBulb=(sty==10.&&(V.y==1.||V.y==2.||V.y==3.))||(sty==9.&&V.y==1.);
+   if(indoorBulb){
+     a*=.61+.106*fixture;
+     em=fixture*a*(sty==9.?.152+.627*lit:V.y==2.?.334+.358*lit:.557+.527*lit);
+   }else em=a*(sty==10.?1.15:lit*(sty==9.?1.52:1.08));
  }else if(sty==4.){
    vec2 loc=P.xz+P.y*vec2(.51,.78);
    float branch=noise(loc*.009);
@@ -307,6 +315,7 @@ void main(){
    a*=counterMaple(vec3(Q.y*.61,0.,Q.x),1.,.206);
  }else if(sty==53.){
    a*=counterMaple(Q,n.y,V.y);
+   if(dot(V.zw,V.zw)>.5)spec=mapleCoat(P,Q,n,eye,V.zw,day,terrace<2.5?1.:0.);
  }else if(sty==60.){
    ${outcropShader}
  }else if(sty==23.||sty==61.||sty==62.){
@@ -315,7 +324,8 @@ void main(){
    // A single letter needs less atlas width than a full street sign.
    float u=V.w>0.?.5+(U.x-.5)*V.w:U.x;
    float m=texture2D(signs,vec2(u,1.-(V.y+1.-U.y)/V.z)).a;
-   a=mix(a,vec3(1.,.99,.9),m);em=a*lit*(.72+.4*m);
+   a=mix(a,vec3(1.,.99,.9),m);
+   em=V.w<0.?a*fixture*lit*(.128+.191*m):a*lit*(.72+.4*m);
  }else if(sty==21.){
     em+=a*lit*.31;
  }else if(sty==19.){
@@ -378,6 +388,12 @@ void main(){
    if(sty==19.||sty==18.)bias+=1.35*(1.-smoothstep(.18,.48,nl));
    sh=shadows(P+n*px*100.,bias);
  }
+ float contact=1.;
+ if(contactParams.w!=0.&&capture<.5){
+   vec2 visibility=localVisibility(P,n,sun,sh);
+   sh=visibility.x;
+   contact=visibility.y;
+ }
  if(P.x>290.&&P.x<521.&&abs(P.z)<150.&&P.y<7.){
     if(P.y<.184&&n.y>.6){
      float occultation=max(jetShade(jets[0]),jetShade(jets[1]));
@@ -413,14 +429,19 @@ void main(){
  vec3 c=a*amb*(ai+key*(max(nl,0.)*(1.-soft)+soft)*(.07+.93*sh))+em+spec;
  if(sty==4.&&V.z>0.) c/=1.+.671*max(0.,max(c.r,c.g)-.92);
  if(sty==12.) c+=a*mix(vec3(.24,.17,.113),vec3(.246,.183,.143)*(1.-.79*sh*max(nl,0.)),day);
+ float roomMask=0.;
  if(terrace>1.5){
-  if(roomExtent.x>0.)c+=roomLighting(P,n,a,day,terrace<2.5?1.:0.);
+  if(roomExtent.x>0.)c+=roomLighting(P,n,a,day,terrace<2.5?1.:0.,roomMask);
   else if(terrace<2.5)c+=a*vec3(.203,.189,.161)*(.53+.47*lit);
  }else if(terrace>.5){
   float bounce=1.-smoothstep(1.22,3.64,length(cameraPosition-P));
   c+=a*vec3(.235,.194,.123)*bounce*lit*(.81+.19*max(0.,n.y));
  }
+ if((sty==10.&&V.y>0.&&V.y<=3.)||(sty==9.&&V.y==1.)||(sty==5.&&V.w<0.))c=fixtureColor(c,C,sty);
+ else if(roomMask>0.&&sty!=53.)c=roomFinish(c,roomMask,mix(.695,.808,day));
+ c*=contact;
  c=mix(c,c*vec3(.76,.83,.92),rain*.45);
+ if(sty==53.&&dot(V.zw,V.zw)>.5)c=mapleHighlight(c*counterContact(Q,n.y),day);
  // Traffic leaves the playable world before its next dispatch. Ordered transparency
  // works with opaque instances and removes the distant silhouette progressively.
  // Outbound aircraft pass above the new north shore before fading at sea.
