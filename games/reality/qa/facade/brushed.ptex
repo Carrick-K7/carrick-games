@@ -1,0 +1,153 @@
+{
+ "label": "SG lift stainless finish",
+ "name": "SG_brushed",
+ "type": "graph",
+ "node_position": {
+  "x": 0,
+  "y": 0
+ },
+ "parameters": {},
+ "nodes": [
+  {
+   "name": "brush",
+   "type": "noise_anisotropic",
+   "node_position": {
+    "x": -460,
+    "y": -245
+   },
+   "parameters": {
+    "scale_x": 210,
+    "scale_y": 6,
+    "smoothness": 0.23,
+    "interpolation": 1
+   },
+   "seed_int": 62111,
+   "seed_locked": true
+  },
+  {
+   "name": "anneal",
+   "type": "noise_anisotropic",
+   "node_position": {
+    "x": -460,
+    "y": 10
+   },
+   "parameters": {
+    "scale_x": 42,
+    "scale_y": 2,
+    "smoothness": 0.86,
+    "interpolation": 1
+   },
+   "seed_int": 2991,
+   "seed_locked": true
+  },
+  {
+   "name": "flecks",
+   "type": "noise_white",
+   "node_position": {
+    "x": -460,
+    "y": 260
+   },
+   "parameters": {
+    "size": 9
+   },
+   "seed_int": 993,
+   "seed_locked": true
+  },
+  {
+   "name": "metal",
+   "type": "shader",
+   "node_position": {
+    "x": -40,
+    "y": 30
+   },
+   "parameters": {},
+   "seed_int": 568,
+   "seed_locked": true,
+   "shader_model": {
+    "name": "Hairline stainless, brushed vertically",
+    "global": "",
+    "instance": "",
+    "inputs": [
+     {
+      "name": "brush",
+      "type": "f",
+      "label": "brush",
+      "default": "0.5"
+     },
+     {
+      "name": "anneal",
+      "type": "f",
+      "label": "anneal",
+      "default": "0.5"
+     },
+     {
+      "name": "flecks",
+      "type": "f",
+      "label": "flecks",
+      "default": "0.5"
+     }
+    ],
+    "parameters": [],
+    "outputs": [
+     {
+      "type": "rgb",
+      "rgb": "$(name_uv)_rgb"
+     }
+    ],
+    "code": [
+     "float $(name_uv)_grain = 0.79 * ($brush($uv) - 0.5) + 0.24 * ($anneal($uv) - 0.5);",
+     "float $(name_uv)_spark = 0.125 * ($flecks($uv) - 0.5);",
+     "vec3 $(name_uv)_rgb = vec3(clamp(0.5 + $(name_uv)_grain + $(name_uv)_spark, 0.0, 1.0));"
+    ]
+   }
+  },
+  {
+   "name": "Material",
+   "type": "material",
+   "node_position": {
+    "x": 310,
+    "y": 30
+   },
+   "parameters": {
+    "albedo_color": {
+     "a": 1,
+     "r": 1,
+     "g": 1,
+     "b": 1,
+     "type": "Color"
+    },
+    "size": 9,
+    "roughness": 0.36,
+    "metallic": 1
+   },
+   "seed_int": 612,
+   "seed_locked": true
+  }
+ ],
+ "connections": [
+  {
+   "from": "brush",
+   "from_port": 0,
+   "to": "metal",
+   "to_port": 0
+  },
+  {
+   "from": "anneal",
+   "from_port": 0,
+   "to": "metal",
+   "to_port": 1
+  },
+  {
+   "from": "flecks",
+   "from_port": 0,
+   "to": "metal",
+   "to_port": 2
+  },
+  {
+   "from": "metal",
+   "from_port": 0,
+   "to": "Material",
+   "to_port": 0
+  }
+ ]
+}

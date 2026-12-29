@@ -172,6 +172,7 @@ export function uploadMaterials(first){
  }
  if(gl){
   gl.activeTexture(gl.TEXTURE0)
+  if(bound)bound.texture=null
   const aniso=gl.getExtension('EXT_texture_filter_anisotropic');
   for(let m of added){
    m.handle=requireGpu(gl.createTexture());gl.bindTexture(gl.TEXTURE_2D,m.handle);
@@ -208,6 +209,7 @@ export function refreshTexture(id,canvas){
  }
  if(gl){
   gl.bindTexture(gl.TEXTURE_2D,m.handle)
+  if(bound)bound.texture=m.handle
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,canvas)
   gl.generateMipmap(gl.TEXTURE_2D)
  }else if(wasm){
@@ -319,9 +321,19 @@ export function staticWorld(cam,show){
  new Uint8Array(wasm.memory.buffer,65536+16000000,pixels).set(new Uint8Array(wasm.memory.buffer,65536,pixels))
 }
 export const reflectionView=()=>({yaw,ms:performance.now()})
+// Plane distances in camera space, with the radius scaled by each
+// plane's normal length. Recompute for every pass, including cab mirrors.
+let ct,st,tx,ty,padX,padY
+export function sphereVisible(x,y,z,r){
+ const dx=x-px,dy=y-py,dz=z-pz,forward=dx*s-dz*c
+ const depth=forward*ct-dy*st
+ return depth>=-r&&Math.abs(dx*c+dz*s)<=tx*depth+r*padX&&Math.abs(dy*ct+forward*st)<=ty*depth+r*padY
+}
 export function startFrame(cam){
  [px,py,pz,yaw,pitch,mode]=cam;fy=H*.5/Math.tan(cam[6]/2);c=C(yaw);s=S(yaw);
  if(altitude)py+=altitude(px,pz)
+ ct=C(pitch);st=S(pitch);tx=W*.5/fy;ty=H*.5/fy
+ padX=Math.hypot(1,tx);padY=Math.hypot(1,ty)
  const t=light=tones[mode],fogK=t.fogK*(cam[7]??1);transparent.length=0;
  const backdropKey=[W,H,mode,pitch,yaw,fy].join(':');
  if(skyKey!==backdropKey){backdrop();skyKey=backdropKey}
@@ -345,16 +357,16 @@ export function startFrame(cam){
   // The rear and main passes have different camera transforms.
   bound={}
   gl.uniform4fv(uniform.sun,sun)
-  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform3f(uniform.cam,px,py,pz);gl.uniform2f(uniform.tilt,C(pitch),S(pitch));gl.uniform2f(uniform.scale,2*fy/W,2*fy/H);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform3f(uniform.cam,px,py,pz);gl.uniform2f(uniform.tilt,ct,st);gl.uniform2f(uniform.scale,2*fy/W,2*fy/H);
   gl.uniform3fv(uniform.light,t.light);gl.uniform4f(uniform.fog,...t.fog.map(v=>v/255),fogK);
  }else{
-  new Float32Array(wasm.memory.buffer,32768,20).set([px,py,pz,c,s,C(pitch),S(pitch),fy,...t.light,...t.fog,fogK,t.shade,...sun]);
+  new Float32Array(wasm.memory.buffer,32768,20).set([px,py,pz,c,s,ct,st,fy,...t.light,...t.fog,fogK,t.shade,...sun]);
   wasm.begin(W,H,sh,32768);
  }
 }
 // A district or bus can have many materials on one vertex buffer. Attribute
-// pointers retain their source across buffer uploads. Textures can change in
-// refreshTexture during a pass, so keep binding each draw's actual texture.
+// pointers retain their source across buffer uploads. Track unit zero through
+// both texture uploads and live sign refreshes. Each camera resets the state.
 let bound
 function part(handle,m,first,count,x,y,z,a,b,rc,rs,cc,ss){
  if(light.wet&&m.wet)m=materials[m.wet];
@@ -379,15 +391,30 @@ function part(handle,m,first,count,x,y,z,a,b,rc,rs,cc,ss){
   if(bound.a!==a||bound.b!==b){
    gl.uniform4f(uniform.turn,c,s,a,b);bound.a=a;bound.b=b
   }
-  gl.bindTexture(gl.TEXTURE_2D,m.handle);gl.uniform4f(uniform.flags,(m.flags&1)*light.shade,m.flags&2?1:0,m.flags&4,m.wetRoad?-1:m.flags&8);
+  if(bound.texture!==m.handle){
+   gl.bindTexture(gl.TEXTURE_2D,m.handle);bound.texture=m.handle
+  }
+  const flags=m.flags,finish=m.wetRoad?-1:flags&8
+  if(bound.flags!==flags||bound.finish!==finish){
+   gl.uniform4f(uniform.flags,(flags&1)*light.shade,flags&2?1:0,flags&4,finish)
+   bound.flags=flags;bound.finish=finish
+  }
   gl.drawArrays(gl.TRIANGLES,first,count);
  }else wasm.draw(handle+first*32,count,m.ptr,x,y,z,a,b,rc,rs,cc,ss)
 }
+// Cab mirrors and glazing defer a large number of nearly identical draws.
+// Only WebGL can recycle these records. WASM caches a separate frozen frame.
+const glassQueue=[]
 export function draw(mesh,x=0,y=0,z=0,h=0,roll=0,spin=0){
  const a=C(h),b=S(h),rc=C(roll),rs=S(roll),cc=C(spin),ss=S(spin);
  for(let {m,first,count} of mesh.parts){
-   if(m.flags&4)transparent.push([mesh.handle,m,first,count,x,y,z,a,b,rc,rs,cc,ss]);
-   else part(mesh.handle,m,first,count,x,y,z,a,b,rc,rs,cc,ss)
+   if(!(m.flags&4))part(mesh.handle,m,first,count,x,y,z,a,b,rc,rs,cc,ss)
+   else if(gl){
+    const q=glassQueue[transparent.length]??=[]
+    q[0]=mesh.handle;q[1]=m;q[2]=first;q[3]=count;q[4]=x;q[5]=y;q[6]=z
+    q[7]=a;q[8]=b;q[9]=rc;q[10]=rs;q[11]=cc;q[12]=ss
+    transparent.push(q)
+   }else transparent.push([mesh.handle,m,first,count,x,y,z,a,b,rc,rs,cc,ss])
  }
 }
 export function finish(){
@@ -397,7 +424,10 @@ export function finish(){
   if(status===gl.OUT_OF_MEMORY||status===gl.CONTEXT_LOST_WEBGL)throw fault('graphics')
  }
  if(gl){gl.enable(gl.BLEND);gl.depthMask(false)}
- for(let p of transparent)part(...p)
+ for(const p of transparent){
+  part(...p)
+  if(gl)p[0]=p[1]=null
+ }
  if(gl){gl.disable(gl.BLEND);gl.depthMask(true)}
  else fb.putImageData(new ImageData(new Uint8ClampedArray(wasm.memory.buffer,65536,4*W*H),W,H),0,0)
 }

@@ -12,6 +12,8 @@ import {streetDetails,rowDepth,rowPost,rowJoin,tileHeight} from './sg-street-pla
 export {streetDetails}
 import {terminalFrontage} from './sg-terminals.js'
 import {prepareEntries,shopDoor,entryLobby} from './sg-entry.js'
+import {liftOpening} from './sg-vestibule.js'
+import {wallOpening} from './sg-aperture.js'
 import {dressParking,parkingDeck,prepareParking} from './sg-mscp.js'
 
 const {round,min,max,abs,floor,hypot}=Math
@@ -501,7 +503,7 @@ function portico(edge,sg,door,w,z,roof,col){
  text(sg.number,left+number/2,3.066,front+.027,number-.274,.594)
  if(sg.street)text(sg.street,door+number/2,3.072,front+.021,span-number-.36,.375,0x233b48)
 }
-function hdbEdge(edge,sg,h,seed,data,main){
+function hdbEdge(edge,sg,h,seed,data,main,hall){
  const {w,d}=edge,levels=clamp(round(data.finish?.floors||sg.levels||(h-.75)/3.05),3,54)
  const shops=main&&data.business.length
  const ww=min(w-.21,5.82),door=clamp(edge.doors[0]?.along||0,(ww-w)*.5,(w-ww)*.5)
@@ -531,7 +533,8 @@ function hdbEdge(edge,sg,h,seed,data,main){
   box(x,(h+deck)*.5,.31,.42,h-deck,.28,col)
   wall(x,(h+deck)*.5,.456,.155,h-deck,0,mortar)
  }
- wall(0,1.59,.093,w,3.2,0,WHITE,shops?art.windows[seed%3]:art.deck,.85,n,1)
+ if(hall)wallOpening(hall,-side,.093,w,0,-.01,3.19,art.deck,.85,n,1,true)
+ else wall(0,1.59,.093,w,3.2,0,WHITE,shops?art.windows[seed%3]:art.deck,.85,n,1)
  plane(0,.065,z/2,w,z,0xb8b9b2)
  for(let j=0;j<=n&&z>.78;j++){
   const x=clamp((j/n-.5)*w,-side+.21,side-.21)
@@ -562,7 +565,7 @@ function hdbEdge(edge,sg,h,seed,data,main){
   }
  }else{
   portico(edge,sg,door,ww,z,roof>z+.5?roof:z,col)
-  if(data.finish)entryLobby(text,sg,edge,ww,roof,col)
+  if(data.finish)entryLobby(text,sg,edge,ww,roof,col,hall)
   if(w>14&&z>1.46&&abs(-w*.31-door)>5)perennials(-w*.31,.73,min(4.58,w*.22))
  }
  if(sg.number&&(data.finish||w>9)){
@@ -673,7 +676,7 @@ export function streetFacade(b){
   if(terminalFrontage(b,edge))continue
   local(edge.x,0,edge.z,edge.a,()=>{
    if(data.old)historicRow(edge,sg,h,seed,data)
-   else if(data.home)hdbEdge(edge,sg,h,seed,data,!i)
+   else if(data.home)hdbEdge(edge,sg,h,seed,data,!i,!i&&liftOpening(b))
    else if(data.carpark)garage(edge,sg,h,seed,!i,data)
    else lobby(edge,sg,h,seed,data,data.retailPodium?2:kind)
   })

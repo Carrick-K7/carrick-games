@@ -6,7 +6,14 @@ import {gunzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
 
 const sample=process.argv[2]??'desktop'
-assert(['desktop','initial','detail','streets'].includes(sample))
+const sites={
+ window:['geo.js','index.html','sg-aperture.js','sg-entry.js','sg-hardware.js','sg-interior.js','sg-jacket.js',
+  'sg-lift-art.js','sg-pull.js','sg-tailor-art.js','sg-tailor.js','sg-world.js']
+}
+if(sample==='window-early')sites[sample]=sites.window
+if(sample==='window-radius')sites[sample]=sites.window
+const site=Object.hasOwn(sites,sample)
+assert(site||['desktop','initial','detail','streets','lobby','lobby-first','lobby-lazy','lobby-pool','lobby-cull'].includes(sample))
 const raw=readFileSync(new URL('./'+sample+'.json.gz',import.meta.url))
 const {device,runs,files,post}=JSON.parse(gunzipSync(raw))
 assert.equal(device.w,1920)
@@ -16,6 +23,20 @@ assert.deepEqual(runs.map(r=>r.key),['pair1-base','pair1-trial','pair2-trial','p
 // The final arcade arrival direction changed after the paired trials.
 // Keep the extra five scenes separate from the paired medians.
 const measured=[...runs]
+if(site||sample.startsWith('lobby')){
+ for(const {hash,digest} of [files.base,files.trial]){
+  assert.equal(createHash('sha256').update(JSON.stringify(hash)).digest('hex'),digest)
+ }
+ const names=new Set([...Object.keys(files.trial.hash),...Object.keys(files.base.hash)])
+ assert.deepEqual([...names].filter(k=>files.trial.hash[k]!==files.base.hash[k]).sort(),site?sites[sample]:[
+  'index.html',...(['lobby','lobby-pool','lobby-cull'].includes(sample)?['render.js']:[]),
+  'sg-aperture.js','sg-brushed.js','sg-entry.js',
+  ...(sample==='lobby'?['sg-grade-cache.js','sg-grades.js']:[]),
+  'sg-lift-art.js','sg-lift-panel.js',
+  ...(['lobby','lobby-cull'].includes(sample)?['sg-map.js']:[]),'sg-streets.js','sg-vestibule.js','sg-world.js',
+  ...(sample==='lobby'?['sg/profiles.bin','singapore.html','singapore.js']:[])
+ ])
+}
 if(sample==='streets'){
  assert.equal(post.key,'post-trial')
  for(const {hash,digest} of [files.base,files.trial,files.post]){
@@ -40,6 +61,7 @@ for(const name of scenes){
   assert(ready.w===device.w&&ready.h===device.h)
   assert.equal(delta.length,count)
   assert(duration>=24000&&delta.every(t=>t>0))
+  if(site||sample==='lobby')assert(duration>=60000)
   assert(Math.abs(delta.reduce((s,t)=>s+t)-duration)<1)
   if(name!=='city')assert(after.travel>before.travel+1)
   queries.add(query)
