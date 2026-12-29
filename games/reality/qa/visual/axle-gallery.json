@@ -1,0 +1,234 @@
+{
+ "title": "先驱站 · MAN A22 的前后轴",
+ "caption": "比较钢轮、通风孔、螺母和胎纹。滚动样片跟踪胎侧黄色平衡点。RTX 5070 · Chrome 159 · WebGL。配车与零件尺寸为游戏模拟。",
+ "sets": [
+  {
+   "label": "2.14.0",
+   "path": "before"
+  },
+  {
+   "label": "2.15.0",
+   "path": "after"
+  }
+ ],
+ "scenes": [
+  {
+   "id": "kerb",
+   "label": "22521 站台",
+   "modes": [
+    "0",
+    "1",
+    "2"
+   ],
+   "names": [
+    "kerb0",
+    "kerb1",
+    "kerb2"
+   ]
+  },
+  {
+   "id": "board",
+   "label": "开门",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "board0",
+    "board2"
+   ]
+  },
+  {
+   "id": "complete",
+   "label": "整车",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "complete0",
+    "complete2"
+   ]
+  },
+  {
+   "id": "rim",
+   "label": "转向轴",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "rim0",
+    "rim2"
+   ]
+  },
+  {
+   "id": "leftTurn",
+   "label": "向左打轮",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "leftTurn0",
+    "leftTurn2"
+   ]
+  },
+  {
+   "id": "rightTurn",
+   "label": "向右打轮",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "rightTurn0",
+    "rightTurn2"
+   ]
+  },
+  {
+   "id": "driverSide",
+   "label": "右前轮",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "driverSide0",
+    "driverSide2"
+   ]
+  },
+  {
+   "id": "drive",
+   "label": "驱动轴",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "drive0",
+    "drive2"
+   ]
+  },
+  {
+   "id": "offside",
+   "label": "右后轮",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "offside0",
+    "offside2"
+   ]
+  },
+  {
+   "id": "dish",
+   "label": "深盘轮毂",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "dish0",
+    "dish2"
+   ]
+  },
+  {
+   "id": "brake",
+   "label": "胎面与螺母",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "brake0",
+    "brake2"
+   ]
+  },
+  {
+   "id": "partner",
+   "label": "B9TL 对照",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "partner0",
+    "partner2"
+   ]
+  },
+  {
+   "id": "cockpit",
+   "label": "驾驶位对照",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "cockpit0",
+    "cockpit2"
+   ]
+  },
+  {
+   "id": "spin",
+   "label": "滚动 90°",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "spin00-0",
+    "spin00-2",
+    "spin01-0",
+    "spin01-2",
+    "spin02-0",
+    "spin02-2",
+    "spin03-0",
+    "spin03-2",
+    "spin04-0",
+    "spin04-2",
+    "spin05-0",
+    "spin05-2",
+    "spin06-0",
+    "spin06-2",
+    "spin07-0",
+    "spin07-2",
+    "spin08-0",
+    "spin08-2",
+    "spin09-0",
+    "spin09-2",
+    "spin10-0",
+    "spin10-2",
+    "spin11-0",
+    "spin11-2",
+    "spin12-0",
+    "spin12-2",
+    "spin13-0",
+    "spin13-2",
+    "spin14-0",
+    "spin14-2",
+    "spin15-0",
+    "spin15-2",
+    "spin16-0",
+    "spin16-2",
+    "spin17-0",
+    "spin17-2",
+    "spin18-0",
+    "spin18-2",
+    "spin19-0",
+    "spin19-2",
+    "spin20-0",
+    "spin20-2",
+    "spin21-0",
+    "spin21-2",
+    "spin22-0",
+    "spin22-2",
+    "spin23-0",
+    "spin23-2",
+    "spin24-0",
+    "spin24-2"
+   ]
+  }
+ ]
+}

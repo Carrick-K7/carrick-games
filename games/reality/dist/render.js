@@ -329,6 +329,12 @@ export function sphereVisible(x,y,z,r){
  const depth=forward*ct-dy*st
  return depth>=-r&&Math.abs(dx*c+dz*s)<=tx*depth+r*padX&&Math.abs(dy*ct+forward*st)<=ty*depth+r*padY
 }
+// Approximate apparent radius in physical pixels. The camera and focal
+// length are different in each mirror, the vehicle studio and the street.
+export function apparentRadius(x,y,z,r){
+ const dy=y+(altitude?altitude(x,z):0)-py
+ return fy*r/Math.max(.01,Math.hypot(x-px,dy,z-pz))
+}
 export function startFrame(cam){
  [px,py,pz,yaw,pitch,mode]=cam;fy=H*.5/Math.tan(cam[6]/2);c=C(yaw);s=S(yaw);
  if(altitude)py+=altitude(px,pz)

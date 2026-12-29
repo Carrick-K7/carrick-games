@@ -29,7 +29,14 @@ vec3 autoFinish(inout vec3 a,vec3 p,vec3 q,vec3 n,vec3 eye,vec3 key,
     shine=sky*(.047+.115*rim)+band*(.063+.137*rim)*vec3(.81,.903,1.);
   }else if(id.x==49.){
     rough=.35-.057*wetness;
-    if(id.y>.5){
+    if(id.y<-.5){
+      float r=length(q.xy);
+      float cap=1.-smoothstep(.111,.117,r);
+      float fastener=smoothstep(.521,.545,q.z)*smoothstep(.315,.326,r);
+      a*=.64+.21*smoothstep(.25,.52,q.z)+.15*smoothstep(.41,.491,r);
+      a=mix(a,vec3(.915,.762,.495),max(fastener,cap*smoothstep(.98,1.03,q.z)));
+      rough-=.08*fastener;
+    }else if(id.y>.5){
       float r=length(q.xy);
       // Recessed spokes, machined rim and a small enamel centre cap.
       float lip=smoothstep(.451,.488,r);

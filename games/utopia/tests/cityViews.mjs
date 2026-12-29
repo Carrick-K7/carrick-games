@@ -47,11 +47,16 @@ export function cityView(s) {
     lot.growth.progress = s.progress
     g.rebuildGrowth()
   }
-  w.t = 3.31
+  w.t = s.elapsed ?? 3.31
   d.cam.userData.closedRoom = undefined
   const car = w.coupe
   const snapshot = s.drive && { ...car }
   let staged,saved
+  if(s.train){
+    staged=w.trains[s.train.id]
+    saved={...staged}
+    Object.assign(staged,s.train)
+  }
   const cold=s.coldAt===undefined?undefined:{phase:w.breakfast.phase,elapsed:w.breakfast.elapsed}
   if(cold){
     staged=w.breakfast.truck

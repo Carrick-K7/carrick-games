@@ -1,0 +1,180 @@
+{
+ "label": "SG A22 rubber / carbon bloom and mould streaks",
+ "name": "SG_sidewall",
+ "type": "graph",
+ "node_position": {
+  "x": 0,
+  "y": 0
+ },
+ "parameters": {},
+ "nodes": [
+  {
+   "name": "flecks",
+   "type": "noise_white",
+   "node_position": {
+    "x": -520,
+    "y": -400
+   },
+   "parameters": {
+    "size": 9
+   },
+   "seed_int": 22521,
+   "seed_locked": true
+  },
+  {
+   "name": "carbon",
+   "type": "noise_white",
+   "node_position": {
+    "x": -520,
+    "y": -150
+   },
+   "parameters": {
+    "size": 7
+   },
+   "seed_int": 22712,
+   "seed_locked": true
+  },
+  {
+   "name": "bloom",
+   "type": "perlin",
+   "node_position": {
+    "x": -520,
+    "y": 100
+   },
+   "parameters": {
+    "scale_x": 12,
+    "scale_y": 19,
+    "iterations": 5,
+    "persistence": 0.56
+   },
+   "seed_int": 22903,
+   "seed_locked": true
+  },
+  {
+   "name": "tooling",
+   "type": "noise_anisotropic",
+   "node_position": {
+    "x": -520,
+    "y": 350
+   },
+   "parameters": {
+    "scale_x": 9,
+    "scale_y": 82,
+    "smoothness": 0.47,
+    "interpolation": 1
+   },
+   "seed_int": 23094,
+   "seed_locked": true
+  },
+  {
+   "name": "rubber",
+   "type": "shader",
+   "node_position": {
+    "x": -30,
+    "y": 30
+   },
+   "parameters": {},
+   "seed_int": 23285,
+   "seed_locked": true,
+   "shader_model": {
+    "name": "Vulcanised sidewall",
+    "global": "",
+    "instance": "",
+    "inputs": [
+     {
+      "name": "flecks",
+      "type": "f",
+      "label": "flecks",
+      "default": "0.5"
+     },
+     {
+      "name": "carbon",
+      "type": "f",
+      "label": "carbon",
+      "default": "0.5"
+     },
+     {
+      "name": "bloom",
+      "type": "f",
+      "label": "bloom",
+      "default": "0.5"
+     },
+     {
+      "name": "tooling",
+      "type": "f",
+      "label": "tooling",
+      "default": "0.5"
+     }
+    ],
+    "parameters": [],
+    "outputs": [
+     {
+      "type": "rgb",
+      "rgb": "$(name_uv)_rgb"
+     }
+    ],
+    "code": [
+     "float $(name_uv)_wax = 1.26 * ($bloom($uv) - 0.5);",
+     "float $(name_uv)_grain = 0.47 * ($carbon($uv) - 0.5) + 0.31 * ($flecks($uv) - 0.5);",
+     "float $(name_uv)_scuff = smoothstep(0.49, 0.97, $tooling($uv));",
+     "float $(name_uv)_relief = 0.44 + $(name_uv)_wax + $(name_uv)_grain + 0.19 * $(name_uv)_scuff;",
+     "vec3 $(name_uv)_rgb = vec3(clamp($(name_uv)_relief, 0.0, 1.0));"
+    ]
+   }
+  },
+  {
+   "name": "Material",
+   "type": "material",
+   "node_position": {
+    "x": 365,
+    "y": 30
+   },
+   "parameters": {
+    "albedo_color": {
+     "a": 1,
+     "r": 1,
+     "g": 1,
+     "b": 1,
+     "type": "Color"
+    },
+    "size": 9,
+    "roughness": 0.79,
+    "metallic": 0
+   },
+   "seed_int": 23476,
+   "seed_locked": true
+  }
+ ],
+ "connections": [
+  {
+   "from": "flecks",
+   "from_port": 0,
+   "to": "rubber",
+   "to_port": 0
+  },
+  {
+   "from": "carbon",
+   "from_port": 0,
+   "to": "rubber",
+   "to_port": 1
+  },
+  {
+   "from": "bloom",
+   "from_port": 0,
+   "to": "rubber",
+   "to_port": 2
+  },
+  {
+   "from": "tooling",
+   "from_port": 0,
+   "to": "rubber",
+   "to_port": 3
+  },
+  {
+   "from": "rubber",
+   "from_port": 0,
+   "to": "Material",
+   "to_port": 0
+  }
+ ]
+}

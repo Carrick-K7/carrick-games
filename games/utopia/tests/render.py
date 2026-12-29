@@ -102,7 +102,15 @@ def run(name):
   for key in pr:
    if isinstance(pr[key],gl.Uniform) and key not in uniforms:raise KeyError('Missing shader uniform '+key)
  noise.use(0);signs.use(1)
- data={key:[ctx.buffer(f32(b)) for b in entry] for key,entry in d['geo'].items()}
+ # A string carries a little-endian float buffer. Keep the decimal input
+ # readable for direct comparisons with earlier offscreen captures.
+ def attribute(v):
+  return np.frombuffer(base64.b64decode(v,validate=True),dtype='<f4') if isinstance(v,str) else v
+ data={key:[ctx.buffer(f32(attribute(b))) for b in entry] for key,entry in d['geo'].items()}
+ for m in d['meshes']:
+  for key in ('mat','col','fx'):m[key]=attribute(m[key])
+  count=len(m['mat'])//16
+  if (len(m['mat']),len(m['col']),len(m['fx']))!=(16*count,3*count,4*count):raise ValueError('Bad instance count')
  packets=[]
  for m in d['meshes']:
   p,n,uv=data[m['kind']]

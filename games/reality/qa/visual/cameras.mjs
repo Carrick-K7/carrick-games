@@ -24,6 +24,40 @@ export function cameras(group){
   }
  }
  if(group==='street')for(const [name,pose] of Object.entries(street))take(name,aim(...pose))
+ if(group==='axle'||group==='rotation'){
+  const bus={x:-13595.199997702426,z:1385.4020953896984,h:-1.5719375709554044,i:79,pitch:0,elev:.072,limit:50,
+   spec:'bus',model:'A22',operator:'SBST',route:'179',dest:'Boon Lay Int',clock:'12:35',gear:1,door:0,v:0,steer:0,travel:0}
+  const side=(a,d,eye,look,forward,fov)=>{
+   const yaw=bus.h+a
+   return [bus.x-Math.sin(yaw)*d+Math.sin(bus.h)*forward,bus.elev+eye,bus.z+Math.cos(yaw)*d-Math.cos(bus.h)*forward,
+    yaw,Math.atan2(eye-look,d),0,fov,.59]
+  }
+  const across=Math.PI/2
+  const vehicle=(key,cam,pose={},inside=false,modes=[0,2])=>take(key,[...cam,{...bus,...pose},inside],modes)
+  const close=side(across,3.08,.68,.5,3.32,.68)
+  if(group==='rotation'){
+   for(let i=0;i<=24;i++){
+    // 90 degrees of rotation in 24 equal steps. Centre and camera are
+    // fixed to the rolling rig, letting the tyre balance mark trace an arc.
+    vehicle('spin'+String(i).padStart(2,'0')+'-',close,{travel:.498*Math.PI*i/48})
+   }
+  }else{
+   const stop=side(across+.24,5.9,1.67,1.22,3.67,.95)
+   vehicle('kerb',stop,{},false,[0,1,2])
+   vehicle('board',stop,{door:1,open:true})
+   vehicle('complete',side(across+.42,10.18,1.63,1.58,0,.79),{door:1,open:true})
+   vehicle('rim',close)
+   vehicle('leftTurn',close,{steer:-.59})
+   vehicle('rightTurn',close,{steer:.59})
+   vehicle('driverSide',side(-across,3.08,.68,.5,3.32,.68))
+   vehicle('drive',side(across,3.08,.68,.5,-2.58,.68))
+   vehicle('offside',side(-across,3.08,.68,.5,-2.58,.68))
+   vehicle('dish',side(across+.27,2.41,.51,.5,-2.86,.68))
+   vehicle('brake',side(across-.41,2.41,.51,.5,3.79,.68),{steer:.37})
+   vehicle('partner',stop,{model:'B9TL'})
+   vehicle('cockpit',[-13599.917729591707,1.8030000000000002,1384.76347905662,-1.5949375709554043,.263,0,1.2189444444444446,.59],{},true)
+  }
+ }
  if(group==='medicine'||group==='driveby'){
   const from=(short,u,d,y,to,height,fov=1.08)=>{
    const [x,z,a,b]=short?[-15718.95,651.35,-.3761309602286652,-.9265665117828629]:

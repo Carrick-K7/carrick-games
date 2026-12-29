@@ -8,20 +8,21 @@ import {gzipSync,gunzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
 import {join} from 'node:path'
 import {cameras} from './cameras.mjs'
-const [root,native,out]=process.argv.slice(2)
+const wheel=process.argv[2]==='--wheels'
+const [root,native,out]=process.argv.slice(wheel?3:2)
 const sha=data=>createHash('sha256').update(data).digest('hex')
 const fingerprint=x=>sha(JSON.stringify(x))
 const unpack=file=>JSON.parse(gunzipSync(read(file)))
 const saved=name=>unpack(new URL(name+'.json.gz',import.meta.url))
 const layout=[[3,5126,false,32,0],[2,5126,false,32,12],[3,5126,false,32,20]]
-const {device,files}=saved('../materials/medicine')
-const first=saved('../materials/medicine-first')
+const {device,files}=saved(wheel?'../materials/axle-screen':'../materials/medicine')
+const first=saved(wheel?'../materials/axle-berth':'../materials/medicine-first')
 const inputs={base:first.files.trial,trial:files.trial}
 assert.deepEqual(first.device,device)
 assert.deepEqual(first.files.base,files.base)
 const fileKeys=Object.keys(inputs.base.hash)
 assert.deepEqual(fileKeys,Object.keys(inputs.trial.hash))
-assert.deepEqual(fileKeys.filter(k=>inputs.base.hash[k]!==inputs.trial.hash[k]),['sg-traffic.js'])
+assert.deepEqual(fileKeys.filter(k=>inputs.base.hash[k]!==inputs.trial.hash[k]),[wheel?'sg-fleet.js':'sg-traffic.js'])
 const ids=Object.keys(cameras('serviceedge'))
 const order=['base','trial']
 const valid=v=>assert.match(v,/^[a-f0-9]{64}$/)
@@ -133,7 +134,7 @@ async function capture(){
 }
 assert.equal(!!root,!!out)
 assert.equal(!!native,!!out)
-const q=root?await capture():saved('medicine-clips')
+const q=root?await capture():saved(wheel?'axle-clips':'medicine-clips')
 assert.equal(q.sessions.length,2)
 assert.equal(q.driver.length,2)
 assert.deepEqual(q.images.map(o=>o.id),ids)
@@ -182,6 +183,11 @@ for(const [i,{id,program,retained,trial,omitted}]of q.result.entries()){
  let n=0,last=-1
  for(const row of omitted){
   assert(Number.isSafeInteger(row[0])&&row[0]>last&&row[0]<a[0])
+  if(wheel){
+   // Only an entire measured near or middle wheel is eligible.
+   assert([10400,11360,3100,3580].includes(row[1]/3))
+   for(const [x,y,z]of row[2])assert(Math.abs(x)<.18&&Math.abs(y)<.5&&Math.abs(z)<.5)
+  }
   last=row[0]
   n+=row[1];min=Math.min(min,margin(row))
  }

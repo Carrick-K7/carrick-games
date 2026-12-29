@@ -7,12 +7,14 @@ import {createHash} from 'node:crypto'
 
 const sample=process.argv[2]??'desktop'
 const sites={
+ axle:['index.html','render.js','sg-a22-press.js','sg-a22-running.js','sg-fleet.js','sg-rubber.js'],
  'medicine-first':['index.html','sg-ntu-envelope.js','sg-ntu-light.js','sg-world.js'],
  medicine:['index.html','sg-ntu-envelope.js','sg-ntu-light.js','sg-traffic.js','sg-world.js'],
  deck:['index.html','sg-fleet.js','sg-hills.js','sg-jm16-light.js','sg-jm16-upper.js','sg-locals.js','sg-mscp.js','sg-world.js'],
  window:['geo.js','index.html','sg-aperture.js','sg-entry.js','sg-hardware.js','sg-interior.js','sg-jacket.js',
   'sg-lift-art.js','sg-pull.js','sg-tailor-art.js','sg-tailor.js','sg-world.js']
 }
+if(['axle-first','axle-berth','axle-screen'].includes(sample))sites[sample]=sites.axle
 if(sample==='window-early')sites[sample]=sites.window
 if(sample==='window-radius')sites[sample]=sites.window
 if(sample==='deck-signs')sites[sample]=sites.deck.filter(f=>f!=='sg-hills.js')
