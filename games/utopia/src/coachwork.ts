@@ -1,3 +1,4 @@
+import { enamelPaint, smokedGlass } from './vehicleSurface.ts'
 import * as T from 'three'
 import { custom, type Kit, cream, ink, iron } from './kit.ts'
 import { clamp, cos, pi, sin, smooth } from './math.ts'
@@ -31,13 +32,13 @@ function loft(rows: number[][]) {
 
 // Cut wheel wells into the sill at the real axle centres. Tuck the
 // corners in towards the bumper, and drop the bonnet towards the grille.
-function body(l: number, width: number, belt: number, r: number, van: boolean) {
+function body(l: number, width: number, belt: number, r: number, van: boolean, flat=false) {
   const end = l / 2, axle = l * (van ? .344 : .317), arch = r + .027
   const rows: number[][] = []
   const section = (x: number, sill: number) => {
     const t = Math.abs(x) / end
     const corner = smooth((t - .8) / .2)
-    const hood = x > 0 ? smooth((t - .55) / .45) : 0
+    const hood = !flat && x > 0 ? smooth((t - .55) / .45) : 0
     const z = width * (.5 - .054 * corner)
     const h = belt - (van ? .008 : .047) * hood - .012 * corner
     const waist = h - .059
@@ -110,8 +111,8 @@ type Model = NonNullable<(typeof models)[number]>
 
 export function greenhouse(k: Kit, m: Model, paint: number, close: boolean, detail: boolean) {
   const { w, h, belt, front, back, f, b, cx, camper, family, suv, estate, mini, sports, pickup } = m
-  k.add(m.window, 0, 0, 0, 1, 1, 1, 0x2b465e)
-  k.add(m.roof, 0, 0, 0, 1, 1, 1, camper || mini ? cream : paint)
+  k.add(m.window, 0, 0, 0, 1, 1, 1, 0x2b465e, smokedGlass)
+  k.add(m.roof, 0, 0, 0, 1, 1, 1, camper || mini ? cream : paint, enamelPaint)
   if (!close) return
   for (const s of [-1, 1]) {
     const z = s * w
@@ -126,10 +127,24 @@ export function greenhouse(k: Kit, m: Model, paint: number, close: boolean, deta
       }
     }
     k.box(cx, belt - .029, z * .482, front - back - .05, .019, .021, silver)
-    k.add('round', front - .164, belt + .045, z * .524, .135, .078, .099, paint)
+    k.add('round', front - .164, belt + .045, z * .524, .135, .078, .099, paint, enamelPaint)
     if (!detail) continue
     k.rod(front - .19, belt + .012, z * .437, front - .147, belt + .042, z * .517, .029, trim, 0, 'b')
     k.box(front - .232, belt + .045, z * .524, .006, .05, .069, 0x8da8b7)
+    // Pressed door hems stop inside the clear span between the two arches.
+    const edge=m.l*(camper?.344:.317)-m.r-.067
+    const hem=trim
+    for(const end of [-1,1]){
+      k.rod(edge*end,.227,z*.495,edge*end,belt-.063,z*.499,.009,hem,50,'b')
+      k.rod(edge*end,belt-.063,z*.499,edge*end,belt-.026,z*.485,.009,hem,50,'b')
+    }
+    k.box(0,.225,.494*z,edge*2,.009,.012,hem,50)
+    if(s===-1){
+      const u=-edge-.098,v=belt-.119
+      k.add('c',u,v,.5*z,.109,.009,.109,trim,50,0,pi/2)
+      k.add('c',u,v,.504*z,.092,.007,.092,paint,enamelPaint,0,pi/2)
+      k.box(u+.026,v,.508*z,.016,.006,.005,iron,49)
+    }
     const split = cx - .065, sill = m.l * .634 - m.r * 2 - .064
     k.add('round', 0, .196, z * .49, sill, .046, .038, trim)
     if (!sports && !pickup) k.box(split, (belt + .18) / 2, z * .499, .009, belt - .266, .008, ink)
@@ -139,8 +154,25 @@ export function greenhouse(k: Kit, m: Model, paint: number, close: boolean, deta
     k.add('round', front * .42, belt - .025, .488 * z, .16, .018, .016, silver)
   }
   if (detail) {
+    if(!camper){
+      const u=b+.171
+      k.add('round',u,h+.061,0,.108,.024,.061,trim,50)
+      k.rod(u+.006,h+.071,0,u-.06,h+.147,0,.021,trim,50,'b')
+    }
     const glassX = (y: number) => front + .006 + (f + .014 - front) * (y + .034) / (m.ch + .007)
     for (const z of [-.326, .016])
       k.rod(glassX(.021), belt + .021, z * w, glassX(.062), belt + .062, (z + .298) * w, .014, trim, 0, 'b')
   }
 }
+
+// The flat-front vehicles have a straight belt line. Use the same swept
+// arch as the cars, centred on the axle shared by doors and running gear.
+export const commercial = fleet.map(([,length,width],kind)=>{
+  if(models[kind])return
+  const bus=kind===2 || kind===11 || kind===13
+  return body(length,width,bus ? .73 : .68,bus ? .24 : .208,false,true)
+})
+
+// The three reserve fleets use the existing seven-seater wheelbase.
+export const responseShell = [.208,.24].map(
+  radius=>body(fleet[12][1],fleet[12][2],.72,radius,false,true))

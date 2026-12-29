@@ -74,7 +74,9 @@ for (const slope of [-.23, 0, .314]) {
     for (const j of [i * 2, i * 2 + 1]) {
       const point = new Vector3().fromBufferAttribute(src, j)
       const run = point.x - c.x, side = point.z - c.z
-      const ground = c.y + .013 + run * surface.getY(j) + side * surface.getZ(j)
+      // The independent expected road is .078 above the simulation
+      // datum. The contact and lamp passes have a .013 depth bias.
+      const ground = (c.y - .108 + .078) + .013 + run * surface.getY(j) + side * surface.getZ(j)
       close(point.y - surface.getX(j), ground)
       for (const s of [-1, 1]) {
         const gap = s * surface.getW(j)
@@ -83,6 +85,7 @@ for (const slope of [-.23, 0, .314]) {
       }
       pairs++
     }
+    close(contact.geometry.attributes.lamp.getY(i), c.y-.108+.078+.013)
     close(contact.geometry.attributes.grade.getX(i), Math.tan(slope))
   }
 }

@@ -51,6 +51,27 @@ export function cityView(s) {
   d.cam.userData.closedRoom = undefined
   const car = w.coupe
   const snapshot = s.drive && { ...car }
+  let staged,saved
+  const cold=s.coldAt===undefined?undefined:{phase:w.breakfast.phase,elapsed:w.breakfast.elapsed}
+  if(cold){
+    staged=w.breakfast.truck
+    saved={...staged}
+    Object.assign(staged,{x:384,y:.157,z:-263.32,a:Math.PI,slope:0,speed:0})
+    Object.assign(w.breakfast,{phase:'crate',elapsed:s.coldAt})
+  }
+  if(s.vehicle){
+    const v=s.vehicle
+    staged=v.model===-1?car:w.cars.find(q=>q.kind===v.model&&!q.response&&!q.ev&&
+      (v.model!==10||q.delivery))
+    if(!staged)throw Error('Missing vehicle '+v.model)
+    const [x,y,z]=v.origin
+    saved={...staged}
+    Object.assign(staged,{x,y,z,a:0,slope:0,speed:2.42})
+    if(v.model===-1)
+      Object.assign(staged,{owned:true,active:!!v.pilot,cockpit:!!v.pilot,bay:-1,
+        distance:v.distance??0,steer:v.steer??0,braking:!!v.braking})
+    else Object.assign(staged,{parking:undefined,response:v.response})
+  }
   const unit = s.cut?.[0] ?? s.enter ?? 0
   const dog = s.pet && w.pets.at(lot,unit)
   const before = dog && dog.snapshot()
@@ -124,7 +145,7 @@ export function cityView(s) {
       }
     }
   } else if (s.drive) {
-    Object.assign(car, { owned: true, active: true, cockpit: true, bay: -1, steer: .14, x: -106, y: .108, z: -74.56, a: 0, slope: 0, speed: 5.47 })
+    Object.assign(car, { owned: true, active: true, cockpit: true, bay: -1, steer: s.steer??.14, braking: !!s.braking, x: -106, y: .108, z: -74.56, a: 0, slope: 0, speed: 5.47 })
     c.explore(w).pilot()
     ui.refresh()
   }
@@ -170,6 +191,11 @@ export function cityView(s) {
     c.stop()
     Object.assign(car, snapshot)
     ui.refresh()
+  }
+  if(cold)Object.assign(w.breakfast,cold)
+  if(saved){
+    for(const key of Object.keys(staged))if(!Object.hasOwn(saved,key))delete staged[key]
+    Object.assign(staged,saved)
   }
   if (dog) dog.restore(before)
   if (works) {

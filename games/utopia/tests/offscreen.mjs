@@ -74,7 +74,9 @@ function record(name, hour = 15.13) {
       if (!b.mesh || b.mesh.count === 0 || !b.mesh.visible) continue
       const show = k === dyn || (!cam.userData.closedRoom && fr.intersectsObject(b.mesh))
       if (show) n += b.mesh.count
-      const renderedKind = b.mesh.geometry.name || b.kind
+      // Only LOD replacements carry a shape key as their name. Detailed
+      // castings can have a descriptive name shared by several meshes.
+      const renderedKind = b.mesh.geometry === b.full ? b.kind : b.mesh.geometry.name
       kinds.add(renderedKind)
       meshes.push({
         kind: renderedKind,

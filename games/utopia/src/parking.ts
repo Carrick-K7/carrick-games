@@ -41,6 +41,8 @@ export function parkingReserve(p: Point, r: number) {
   return false
 }
 const along = (g: Garage, j: number) => (j - (g.count - 1) / 2) * 1.84
+export const roadTop=.078,lotTop=.19,entranceStart=3.04,entranceRun=2.08
+
 export function parkingLots(k: Kit) {
   for (const g of garages) {
     const { p, count } = g,
@@ -55,7 +57,12 @@ export function parkingLots(k: Kit) {
       if (i < count) chargeBay(k,along(g,i))
     }
     for (const s of [-1, 1]) {
-      k.box(s * (L - 1.37), 0.116, 4.32, 3.52, 0.18, 2.65, 0x7b8890, 7)
+      // Pitch the top plane between the road ribbon and the forecourt.
+      // Offset the solid along its normal to keep both endpoints exact.
+      const rise=lotTop-roadTop, angle=Math.atan2(rise,entranceRun)
+      k.add('b',s*(L-1.37), (roadTop+lotTop)/2-.041*Math.cos(angle),
+        entranceStart+entranceRun/2+.041*Math.sin(angle),3.52,.082,
+        Math.hypot(entranceRun,rise),0x7b8890,7,0,-angle)
       k.box(s * (L - 0.1), 0.235, 9.02, 0.21, 0.22, 6.51, cream)
       k.add('round', s * (L - 1.96), 0.34, 10.9, 3.48, 0.3, 2.38, cream)
       k.add('round', s * (L - 1.96), 0.53, 10.9, 3.19, 0.52, 2.08, 0x749a51, 4)

@@ -1,5 +1,6 @@
 import { floorViews } from './floorViews.mjs'
 import { skylineViews } from './skylineViews.mjs'
+import { fleetViews } from './fleetViews.mjs'
 import { quayViews } from './quayViews.mjs'
 import { roadViews } from './roadViews.mjs'
 import { landmarkViews } from './landmarkViews.mjs'
@@ -26,6 +27,7 @@ const samples = suite === 'city' ? [...cityViews] : []
 const storeys = ['floorSun','floorRain','floorDetail'].includes(suite)
 if (storeys) samples.push(...floorViews(suite,lights))
 if (['icons','vistas','building','compass'].includes(suite)) samples.push(...skylineViews(suite,lights))
+if (['fleet','running','cockpit'].includes(suite)) samples.push(...fleetViews(suite,lights))
 if (['foreshore','serviceRoad','corners'].includes(suite)) samples.push(...quayViews(suite,lights))
 if (['roads','overpasses','furniture'].includes(suite)) samples.push(...roadViews(suite,lights))
 if (['landmarks','brickwork','wharves','joinery'].includes(suite)) samples.push(...landmarkViews(suite,lights))
