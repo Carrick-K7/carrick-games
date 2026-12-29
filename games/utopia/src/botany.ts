@@ -1,43 +1,21 @@
 import { bankGrass, meadow } from './meadow.ts'
 import type { Ground } from './landform.ts'
 import { palmStem, trunk } from './planting.ts'
+import { feather } from './fronds.ts'
 import { shoots } from './boughs.ts'
+import { ramify } from './arbor.ts'
 import * as T from 'three'
-import { Kit, custom, shapes, horizonCanopies, mapCanopies, distantCanopies, fineFoliage, forestGroups } from './kit.ts'
+import { Kit, custom, shapes, horizonCanopies, mapCanopies, distantCanopies, fineFoliage, woodyDetail, forestGroups } from './kit.ts'
 import { sin, cos, rand, pick, pi, TAU } from './math.ts'
 
 // A whorl carries separate sprays. Forks share the exact endpoints of
 // those sprays, so the negative spaces still read as connected branches.
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 function canopy(seed: number, column = false, far = false, habit = 0) {
   const r = rand(seed),
     p: number[] = [],
     n: number[] = []
   const pts = (far ? new T.IcosahedronGeometry(0.533, 0) : shapes.soft).getAttribute('position')
-  const twigs: T.BufferGeometry[] = []
-  function fork(x: number, y: number, z: number, X: number, Y: number, Z: number, rad: number) {
-    if (far) return
-    const a = new T.Vector3(x, y, z),
-      b = new T.Vector3(X, Y, Z)
-    const mid = a.clone().lerp(b, 0.5)
-    const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), b.clone().sub(a).normalize())
-    twigs.push(
-      new T.CylinderGeometry(rad * 0.45, rad, a.distanceTo(b), 8, 1, true)
-        .applyQuaternion(q)
-        .translate(mid.x, mid.y, mid.z),
-    )
-  }
-  fork(0, -0.501, 0, 0.017, 0.306, -0.014, 0.037)
-  if (habit) {
-    for (let i = 0; i < 5; i++) {
-      const a = i * 2.399 + seed
-      const base = -0.481 + 0.041 * i
-      const x = 0.182 * cos(a),
-        z = 0.182 * sin(a)
-      fork(0, base, 0, x, base + 0.177, z, 0.028)
-      fork(x, base + 0.177, z, x * 1.721, base + 0.41, z * 1.721, 0.015)
-    }
-  }
   for (let j = 0; j < (column ? 16 : 13); j++) {
     const a = j * 2.399 + 0.37 * r()
     const f = j / (column ? 15 : 12)
@@ -55,9 +33,6 @@ function canopy(seed: number, column = false, far = false, habit = 0) {
         (habit === 1 ? 0.058 * cos(a * 2) : 0)
     const w = column ? 0.203 + f * 0.195 : 0.262 + r() * 0.14
     const h = column ? 0.175 + (1 - f) ** 5 * 0.16 : 0.22 + 0.15 * r()
-    const crotch = y - (column ? 0.055 : habit ? 0.206 : 0.16)
-    fork(0, crotch - 0.048, 0, x * 0.55, crotch + 0.058, z * 0.55, 0.018)
-    fork(x * 0.55, crotch + 0.058, z * 0.55, x, y, z, 0.012)
     for (let i = 0; i < pts.count; i++) {
       const X = pts.getX(i),
         Y = pts.getY(i),
@@ -75,7 +50,8 @@ function canopy(seed: number, column = false, far = false, habit = 0) {
   g.setAttribute('position', new T.Float32BufferAttribute(p, 3))
   g.setAttribute('normal', new T.Float32BufferAttribute(n, 3))
   g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array((p.length / 3) * 2), 2))
-  return [custom(g), far ? '' : custom(mergeGeometries(twigs))]
+  const shape=custom(g)
+  return [shape, far ? '' : ramify(shape,column,habit)]
 }
 // At skyline distance the spacing of adjacent sprays is smaller than a few
 // pixels. Fit a smooth envelope to the *actual* outermost tips in each direction.
@@ -138,6 +114,37 @@ const sprays = shoots(cloud, 'leaves', 891),
   needles = shoots(column, 'needles', 318),
   blossoms = shoots(cherry, 'petals', 129),
   lobes = shoots(maple, 'maple', 851)
+// A small mass of leaves wraps each real branch tip at walking distance.
+// The normal points out from the attachment. UV.x stores the inward
+// travel along that normal, UV.y the relative light on that lobe. Shared
+// corners derive their travel from position so they can never split apart.
+// Finish the outer shoots before changing the source normals they sample.
+function leafCore(name: string, pine = false) {
+  const g = shapes[name]
+  const {position, normal, uv} = g.attributes
+  const count = shapes.soft.attributes.position.count
+  const tip = new T.Vector3(), v = new T.Vector3()
+  for (let start = 0; start < position.count; start += count) {
+    tip.set(0, 0, 0)
+    for (let j = start; j < start + count; j++) tip.add(v.fromBufferAttribute(position, j))
+    tip.multiplyScalar(1 / count)
+    const az = 1.47 * start / count
+    for (let j = start; j < start + count; j++) {
+      v.fromBufferAttribute(position, j).sub(tip)
+      const radius = v.length()
+      v.normalize()
+      const flute = .5 + .25 * cos(v.x * 9.2 + v.z * 7.4 + az)
+        + .25 * sin(v.z * 11.1 - v.x * 3.1 + v.y * (pine ? 1.3 : 8.7))
+      const fraction = pine ? .068 + .077 * flute - .02 * v.y : .091 + .099 * flute
+      normal.setXYZ(j, v.x, v.y, v.z)
+      uv.setXY(j, radius * (1 - fraction), flute)
+    }
+  }
+}
+leafCore(cloud)
+leafCore(column, true)
+leafCore(cherry)
+leafCore(maple)
 function crown(
   k: Kit,
   shape: string,
@@ -151,8 +158,9 @@ function crown(
   a: number,
 ) {
   const sakura = shape === cherry,
-    fall = shape === maple
-  k.add(shape, x, y, z, w, h, d, c, [4, 0, sakura ? 1 : fall ? 2 : 0, 1], a)
+    fall = shape === maple,
+    species = sakura ? 1 : fall ? 2 : shape === column ? 3 : 0
+  k.add(shape, x, y, z, w, h, d, c, [4, 0, species, 1], a)
   const saved = k.near
   k.near = true
   k.add(
@@ -164,7 +172,7 @@ function crown(
     h,
     d,
     0x73573c,
-    0,
+    [4,-1,0],
     a,
   )
   k.add(
@@ -176,13 +184,15 @@ function crown(
     h,
     d,
     c,
-    [4, 2, sakura ? 1 : fall ? 2 : 0],
+    [4, 2, species],
     a,
   )
   k.near = saved
 }
 export const wood = custom(trunk())
-distantCanopies.set(wood, custom(new T.CylinderGeometry(0.304, 0.495, 1, 9, 1, true)))
+woodyDetail.add(wood)
+distantCanopies.set(wood,custom(trunk(false)))
+horizonCanopies.set(wood,custom(new T.CylinderGeometry(.304,.495,1,9,1,true)))
 mapCanopies.set(wood, custom(new T.CylinderGeometry(.317, .516, 1, 5, 1, true)))
 
 // Individual curved, tapered palm leaflets with visible gaps.
@@ -255,13 +265,33 @@ function blades(steps = 0) {
   g.setAttribute('normal', new T.Float32BufferAttribute(n, 3))
   return custom(g)
 }
-const frond = blades(), stem = custom(palmStem(false)), tip = custom(palmStem(true))
-distantCanopies.set(frond, blades(8))
+const frond = custom(feather()), stem = custom(palmStem(false,false,true)), tip = custom(palmStem(true,false,true))
+for(const name of [frond,stem,tip]) woodyDetail.add(name)
+distantCanopies.set(frond, blades())
+horizonCanopies.set(frond, blades(8))
 mapCanopies.set(frond, blades(3))
-distantCanopies.set(stem, custom(palmStem(false, true)))
-distantCanopies.set(tip, custom(palmStem(true, true)))
-for (const shape of [sprays, needles, forks, spurs, cherryWood, mapleWood, blossoms, lobes])
-  fineFoliage.add(shape)
+distantCanopies.set(stem, custom(palmStem(false)))
+distantCanopies.set(tip, custom(palmStem(true)))
+for(const [name,top] of [[stem,false],[tip,true]] as const){
+  const horizon=custom(palmStem(top,true))
+  horizonCanopies.set(name,horizon)
+  mapCanopies.set(name,horizon)
+}
+// A branch and the leaves on it must cross the LOD boundary on the
+// same frame. Enclose both meshes and both resolutions in one local
+// sphere before the Kit forms the identical sets of instance tiles.
+for (const pair of [[sprays,forks], [needles,spurs], [blossoms,cherryWood], [lobes,mapleWood]]) {
+  const joint = new T.Sphere()
+  for (const name of pair) {
+    fineFoliage.add(name)
+    for (const id of [name,distantCanopies.get(name)!]) {
+      const g=shapes[id]
+      g.computeBoundingSphere()
+      joint.union(g.boundingSphere!)
+    }
+  }
+  for (const name of pair) shapes[name].boundingSphere=joint.clone()
+}
 for (const shape of [cloud, column, wood, frond, stem, tip, cherry, maple]) forestGroups.add(shape)
 const leaf = [0x577e46, 0x64944a, 0x729654, 0x458060, 0x839c58, 0x568952, 0x739350],
   flowers = [0xf7ac99, 0xee9e8a, 0xea99ad]
@@ -320,7 +350,7 @@ export function palm(k: Kit, x: number, z: number, h: number, r: () => number) {
     const a = j * 2.4 + t,
       c = pick(j < 4 ? evergreen : leaf, r),
       d = (1.67 + r() * 0.46) * (1 - 0.019 * j)
-    k.add(frond, x + 0.33, h, z + o, d, d * 1.1, d, c, 4, a, 0, -0.47 + 0.151 * j)
+    k.add(frond, x + 0.33, h, z + o, d, d * 1.1, d, c, [4,3], a, 0, -0.47 + 0.151 * j)
   }
   k.add('leaf', x + 0.33, h - 0.08, z + o, 0.43, 0.46, 0.43, 0x758032)
 }

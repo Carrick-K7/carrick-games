@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { Matrix4, Vector3 } from 'three'
-import { Kit, shapes } from '../src/kit.ts'
+import { Kit, shapes, distantCanopies } from '../src/kit.ts'
 import { tree, wood, palm } from '../src/botany.ts'
 import { treeBed } from '../src/meadow.ts'
 import { landscape } from '../src/landscape.ts'
@@ -65,7 +65,10 @@ street.reset()
 palm(street, 12, 33, 4.38, () => .47)
 const stems = [...street.buckets.values()].filter(b => b.mat.length && b.fx[0] === 23)
 assert.equal(stems.length, 2)
-for (const b of stems) check(shapes[b.kind], 422)
+for (const b of stems) {
+  check(shapes[b.kind], 4400)
+  check(shapes[distantCanopies.get(b.kind)], 422)
+}
 const low = new Vector3(0, .5, 0).applyMatrix4(m.fromArray(stems[0].mat))
 const high = new Vector3(0, -.5, 0).applyMatrix4(m.fromArray(stems[1].mat))
 assert(low.distanceTo(high) < .024)

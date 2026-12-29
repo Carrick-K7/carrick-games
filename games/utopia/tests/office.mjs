@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { Matrix4, Raycaster, ShaderMaterial, Vector3 } from 'three'
 import { makeLot, size } from '../src/city.ts'
 import { titleOf } from '../src/designs.ts'
-import { Kit, groundCover, labels, shapes } from '../src/kit.ts'
+import { Kit, groundCover, woodyDetail, labels, shapes } from '../src/kit.ts'
 import { officeFront } from '../src/office.ts'
 import { furnish } from '../src/sectionRooms.ts'
 
@@ -47,7 +47,10 @@ for (let design = 0; design < 6; design++) {
     const planting = [...k.buckets.values()].filter(b => groundCover.has(b.kind))
     assert.equal(planting.length, 1)
     const [patch] = planting
-    assert(triangles < 7000)
+    const boughs = [...k.buckets.values()].filter(b => woodyDetail.has(b.kind))
+    assert.equal(boughs.length, 2)
+    const woody = boughs.reduce((sum, b) => sum + b.full.index.count / 3 * b.mesh.count, 0)
+    assert(woody <= 10218 && triangles - woody < 4200 && triangles < 14400)
     for (const z of [6.2, 24]) {
       k.detail(new Vector3(0, 1.26, z).applyMatrix4(base), 80)
       assert(patch.mesh.visible)
