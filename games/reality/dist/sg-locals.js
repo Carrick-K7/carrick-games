@@ -623,19 +623,20 @@ export function prepareLocals(){
   fleet.push(variants)
  }
 }
-export function drawLocal(id,x,y,z,h,travel,distance,brake=false,night=false,pitch=0,pose={travel,pitch}){
- const draw=onGround(x,y,z)
+export function drawLocal(id,x,y,z,h,travel,distance,brake=false,night=false,pitch=0,pose={travel,pitch},draw=onGround(x,y,z)){
  const k=Math.abs(id|0),kind=mix[k%mix.length],p=classes[kind],colors=fleet[kind]
  const car=colors[((Math.imul(k,2654435761)>>>11)%colors.length)]
  const close=distance<43,rolling=distance<101
  draw(close?car.close:rolling?car.middle:car.far,x,y,z,h,pitch)
  const dx=-S(h),dz=C(h),axles=close?p.axles:p.smallAxles
+ const cp=C(pitch),sp=S(pitch),track=p.W-.0955+(close?-.013:.007)
+ const base=p.ax[1]-p.ax[0]
  for(const a of p.ax){
-  const wheelZ=a*C(pitch)+p.r*S(pitch)
+  const wheelZ=a*cp+p.r*sp,axleX=x+dx*wheelZ,axleZ=z+dz*wheelZ,height=y+p.r*cp-a*sp
   for(let i=0;i<2;i++){
-   const span=sides[i]*(p.W-.0955+(close?-.013:.007))
-   const angle=a<0?wheelAngle(pose.steer,p.ax[1]-p.ax[0],span):0
-   draw(axles[i],x+dx*wheelZ+dz*span,y+p.r*C(pitch)-a*S(pitch),z+dz*wheelZ-dx*span,h+angle,wheelRoll(pose,span,p.r,a<0))
+   const span=sides[i]*track
+   const angle=a<0&&pose.steer?wheelAngle(pose.steer,base,span):0
+   draw(axles[i],axleX+dz*span,height,axleZ-dx*span,h+angle,wheelRoll(pose,span,p.r,a<0))
   }
  }
  if(night)draw(p.running,x,y,z,h,pitch)

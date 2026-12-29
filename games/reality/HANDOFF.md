@@ -1,5 +1,11 @@
 # Carrick Reality 进度交接 · 2026 年 12 月 29 日（新加坡）
 
+## 2.13.0 · 裕廊西 659 停车楼
+
+本批对应 V01.05。按 K 选择 JM16，沿街平移查看上层车位、护栏、梁柱与顶板。首层封闭区也有纵深，保留练习区和站前路线。[按层复建与测量](qa/visual/deck.md)、[建模验收索引](qa/visual/PROGRESS.md)、[驾驶与昼夜横移帧率](qa/materials/README.md)。第六稿达到五场门槛，地下 169 路慢帧保留 90.09%，其中一次停顿约 744 毫秒。后续应保留该场全部样本，接着在南大 40429 做 V01.06。其他停车楼仍需逐片复验。
+
+2.12.0 [运行 52432668229 的远端复验](https://github.com/Carrick-K7/carrick-games/actions/runs/52432668229/job/162196193557)在 179 左转灯亮相断言处超时，57 项通过 56 项，未切换正式站。慢速软件绘制时，按真实时间间隔轮询可能连续落在暗相。测试修复 `c4aeb7a1` 由浏览器时钟推进，检查亮、灭、再亮、切右灯、取消、发光样式与报站。独立抽检两城 3 项测试各三次全部通过。2.13.0 包括下列 621 和 78 号更新。提交前确认线上仍为 2.10.0、代次 6。部署结果以 [Reality 状态](https://games.carrick7.com/release-state/reality.json) 和 [当前清单](https://games.carrick7.com/reality/current.json) 为准。
+
 ## V00 · 材质观察、几何尺度与来源核对
 
 工作树 `.worktrees/reality-streets`，分支 `codex/reality-models`，本机预览端口 5382。[V00.01–10 对应证据与复建步骤](qa/visual/studio.md)已归档。游戏目录下运行 `node check-visual-banks.mjs` 和 `node check-visual-studio.mjs` 可核对固定机位、资产出处、观察样本和跨工具尺寸。此次仅增加制作与验收工具，网页仍为 2.12.0，不单独升版。

@@ -32,6 +32,8 @@ put('sg.78.pull','fitting','店门拉手','qa/visual/pull.py','管径、弯曲�
 put('sg.78.jacket','prop','西装','qa/visual/jacket.py','衣身、袖领、口袋和扣子',window78)
 put('sg.78.bolts','prop','折布','dist/sg-tailor.js','层数、配色和陈列',window78)
 put('sg.jm16.deck','building','裕廊西 659','dist/sg-mscp.js','车库结构、通道与非实测车位',carpark,sg)
+put('sg.jm16.upper','building','JM16 楼层','dist/sg-jm16-upper.js','楼板、柱梁、车位和静态展示车辆',carpark,sg)
+put('sg.jm16.strip','light','JM16 顶灯','dist/sg-jm16-light.js','车位照明、设备百叶及混凝土表面',carpark)
 put('sg.a22.centre','fitting','A22 前轮中心件','qa/wheel-pilot/build.py','螺栓、孔壁与轮心厚度',
  data('inferred','车型外观和轮廓参照','车体按新加坡实车参考绘制'))
 put('sg.road.lane','material','道路沥青','qa/materials/asphalt.ptex','颗粒、磨损、色调和尺度')
@@ -91,5 +93,5 @@ export const issues=[
  ['R03','sg.78.shop','纸片感','2.11.0','tailor','window0','P0','2.12.0','qa/visual/window-images.json.gz','后墙、货架和双层玻璃的实机、软件渲染遮挡复核'],
  ['R04','sg.78.jacket','纸片感','2.11.0','tailor','menswear0','P1','2.12.0','check-sg-tailor.mjs','翻领、袖口、手帕与折布有独立深度'],
  ['R05','sg.78.shop','帧停顿','2.12.0-draft1','desktop','city','P0','2.12.0','qa/visual/window.md','矩形预制范围误触发，改用距离和接近方向，保留两次失败的帧间隔'],
- ['R06','sg.jm16.deck','纸片感','2.12.0','deck','front0','P0',null,'qa/visual/PROGRESS.md','需在原车库上层逐跨测楼板、车辆、灯具的相对视差和帧时间']
+ ['R06','sg.jm16.deck','纸片感','2.12.0','deck','front0','P0','2.13.0','qa/visual/deck.md','上层楼板、车辆、灯具的逐跨遮挡和昼夜横移。五处驾驶帧时间单列']
 ]

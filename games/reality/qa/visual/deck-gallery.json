@@ -1,0 +1,246 @@
+{
+ "title": "裕廊西 659 · JM16 停车楼",
+ "caption": "同机位比较楼板、车阵和百叶。选择沿街横移查看前后遮挡。RTX 5070 · Chrome 159 · WebGL。上层结构与停车陈列为游戏模拟。",
+ "sets": [
+  {
+   "label": "2.12.0",
+   "path": "before"
+  },
+  {
+   "label": "2.13.0",
+   "path": "after"
+  }
+ ],
+ "scenes": [
+  {
+   "id": "foot",
+   "label": "街边仰看",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "foot0",
+    "foot2"
+   ]
+  },
+  {
+   "id": "front",
+   "label": "正面与车位",
+   "modes": [
+    "0",
+    "1",
+    "2"
+   ],
+   "names": [
+    "front0",
+    "front1",
+    "front2"
+   ]
+  },
+  {
+   "id": "rail",
+   "label": "栏杆和车轮",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "rail0",
+    "rail2"
+   ]
+  },
+  {
+   "id": "edge",
+   "label": "端部百叶",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "edge0",
+    "edge2"
+   ]
+  },
+  {
+   "id": "atGrade",
+   "label": "行人高度",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "atGrade0",
+    "atGrade2"
+   ]
+  },
+  {
+   "id": "wide",
+   "label": "街角",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "wide0",
+    "wide2"
+   ]
+  },
+  {
+   "id": "overview",
+   "label": "沿街全景",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "overview0",
+    "overview2"
+   ]
+  },
+  {
+   "id": "label",
+   "label": "楼号",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "label0",
+    "label2"
+   ]
+  },
+  {
+   "id": "side",
+   "label": "侧立面",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "side0",
+    "side2"
+   ]
+  },
+  {
+   "id": "left",
+   "label": "对侧",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "left0",
+    "left2"
+   ]
+  },
+  {
+   "id": "rear",
+   "label": "后侧",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "rear0",
+    "rear2"
+   ]
+  },
+  {
+   "id": "roof",
+   "label": "屋顶与边缘",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "roof0",
+    "roof2"
+   ]
+  },
+  {
+   "id": "arrival",
+   "label": "驶向首层",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "arrival0",
+    "arrival2"
+   ]
+  },
+  {
+   "id": "marked",
+   "label": "首层车位",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "marked0",
+    "marked2"
+   ]
+  },
+  {
+   "id": "track",
+   "label": "沿街横移",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "track00-0",
+    "track00-2",
+    "track01-0",
+    "track01-2",
+    "track02-0",
+    "track02-2",
+    "track03-0",
+    "track03-2",
+    "track04-0",
+    "track04-2",
+    "track05-0",
+    "track05-2",
+    "track06-0",
+    "track06-2",
+    "track07-0",
+    "track07-2",
+    "track08-0",
+    "track08-2",
+    "track09-0",
+    "track09-2",
+    "track10-0",
+    "track10-2",
+    "track11-0",
+    "track11-2",
+    "track12-0",
+    "track12-2",
+    "track13-0",
+    "track13-2",
+    "track14-0",
+    "track14-2",
+    "track15-0",
+    "track15-2",
+    "track16-0",
+    "track16-2",
+    "track17-0",
+    "track17-2",
+    "track18-0",
+    "track18-2",
+    "track19-0",
+    "track19-2",
+    "track20-0",
+    "track20-2",
+    "track21-0",
+    "track21-2",
+    "track22-0",
+    "track22-2",
+    "track23-0",
+    "track23-2",
+    "track24-0",
+    "track24-2"
+   ]
+  }
+ ]
+}

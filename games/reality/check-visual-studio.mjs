@@ -44,6 +44,7 @@ for(const [key,id,category,version,group,pose,priority,resolved,evidence,detail]
   assert(source('qa/desktop-frames.cjs').includes(pose+":'"+focus[pose]+"'"))
  }else if(group==='deck'){
   assert.equal(pose,'front0')
+  assert.deepEqual(cameras(group)[pose],focus[pose])
   assert.equal(focus[pose].length,8)
   assert(focus[pose].every(Number.isFinite))
  }else{
