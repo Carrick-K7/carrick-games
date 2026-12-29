@@ -2,10 +2,11 @@
  * fixture updates, in-game hooks or changes to the runtime renderer. */
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import { createWriteStream } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { atelierRoot as root, readAtelierBuild, sha } from './read-atelier-build.mjs';
-import { cameras, light, salon, travels, travelling, originalViews, downpour, portico, terrace, glazing, ascent, ceiling, lining, softfloor, drape, rugs, runner, airfoil, welt } from './atelier-cameras.mjs';
+import { cameras, light, salon, travels, travelling, originalViews, downpour, portico, terrace, glazing, ascent, ceiling, lining, softfloor, drape, rugs, runner, airfoil, welt, firework, store } from './atelier-cameras.mjs';
 
 // Multiple studies may share the browser executable. Each gets an
 // independent context, instance, clock, material inventory and output folder.
@@ -27,13 +28,22 @@ async function inspect(args) {
   const [w,h]=pixels.split('x').map(Number), frames=Number(n);
   assert(w>=320 && h>=320 && w<=7680 && h<=4320 && Number.isInteger(frames) && (frames===0||frames>=2));
   const out=join(root,'.ci','atelier',label);
-  const selection=({salon,travels,portico,terrace,glazing,ascent,ceiling,lining,softfloor,drape,rugs,runner,airfoil,welt,downpour,all:originalViews})[ids]??ids.split(',');
+  const selection=({salon,travels,portico,terrace,glazing,ascent,ceiling,lining,softfloor,drape,rugs,runner,airfoil,welt,firework,store,downpour,all:originalViews})[ids]??ids.split(',');
   for (const id of selection) assert(Object.hasOwn(cameras,id),id);
   const periods=lights.split(',');
   for(const period of periods)assert(Object.hasOwn(light,period),period);
   await mkdir(out,{recursive:true});
+  const steady=args.includes('--steady');
+  const film=args.includes('--film');
+  if(film)assert(!args.includes('--radiance')&&frames>=2&&periods.length===1&&selection.length===1,'Choose one view and one period');
   const results=[], errors=[];
   const page=await browser.newPage({viewport:{width:w,height:h},deviceScaleFactor:1,timezoneId:'Asia/Shanghai'});
+  // Sequence capture is a separate run. Never use JPEG readback intervals
+  // for timings. A continuous stream avoids thousands of temporary files.
+  const stream=film?createWriteStream(join(out,'frames.mjpg'),{flags:'wx'}):null;
+  if(stream)await page.exposeFunction('writeVillaFrame',async payload=>{
+    await new Promise((resolve,reject)=>stream.write(Buffer.from(payload,'base64'),err=>err?reject(err):resolve()));
+  });
   const close=async()=>{
     if(errors.length)console.error(label,errors);
     await page.context().close();
@@ -95,6 +105,10 @@ async function inspect(args) {
     if(scene.warpShadow){
       decoded.warpShadow=await scene.warpShadow.ready;
       if(decoded.warpShadow.shade!=='decoded')throw Error('Missing yarn projection');
+    }
+    if(scene.embers){
+      decoded.embers=await scene.embers.ready;
+      if(decoded.embers.relief!=='decoded'||decoded.embers.shade!=='decoded')throw Error('Missing char, ash and firebrick relief');
     }
     if(scene.seatShadows){
       decoded.seatShadows=await scene.seatShadows.ready;
@@ -191,14 +205,14 @@ async function inspect(args) {
     },{pose:wetRecovery?cameras['shanghai-close']:cameras.sofa,w,h,wetRecovery});
     console.log('HDR restored',meta.recovery);
   }
-  const report={release,entry:manifest.files['entry.js'],width:w,height:h,frames,meta,results,errors};
+  const report={release,entry:manifest.files['entry.js'],width:w,height:h,frames,steady,film,meta,results,errors};
   const save=()=>writeFile(join(out,'survey.json'),JSON.stringify(report,null,1));
   for (const period of periods)for(const id of selection){
     const key=id+'-'+period;
     if(light[period].travel)assert.equal(frames,160,'Curtain travel takes 159 steps at 60 Hz');
     const shots=frames?Array.from({length:frames},(_,i)=>
-      light[period].travel ? cameras[id] : travelling(id,i/(frames-1))) : [cameras[id]];
-    const data=await page.evaluate(async ({shots,settings,w,h,moving})=>{
+      light[period].travel || steady ? cameras[id] : travelling(id,i/(frames-1))) : [cameras[id]];
+    const data=await page.evaluate(async ({shots,settings,w,h,moving,film})=>{
       const g=window.owner, s=g.state, home=s.home, a=g.scene, r=a.renderer, gl=r.getContext();
       const ctx=document.querySelector('canvas').getContext('2d');
       const {minute,lamps,darkness,timeOfDay,rain,fireplace}=settings;
@@ -241,6 +255,7 @@ async function inspect(args) {
         if(moving)await new Promise(resolve=>requestAnimationFrame(resolve));
         marks.push(performance.now());
         move(i);draw(shots[i],12+i/60);
+        if(film&&i%2===0)await window.writeVillaFrame(ctx.canvas.toDataURL('image/jpeg',.97).split(',')[1]);
         if(i===shots.length-1){
           const rgb=ctx.getImageData(0,0,w,h).data;
           let dark=0,white=0,Y=0,Y2=0;
@@ -254,8 +269,8 @@ async function inspect(args) {
         }
       }
       return {width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,render:{...r.info.render},textures:r.info.memory.textures,
-        samples,intervals:marks.slice(1).map((t,i)=>t-marks[i]),png:ctx.canvas.toDataURL().split(',')[1]};
-    },{shots,settings:light[period],w,h,moving:!!frames});
+        samples,intervals:film?[]:marks.slice(1).map((t,i)=>t-marks[i]),png:ctx.canvas.toDataURL().split(',')[1]};
+    },{shots,settings:light[period],w,h,moving:!!frames,film});
     assert.deepEqual(errors,[]);
     const png=Buffer.from(data.png,'base64');
     delete data.png;
@@ -264,6 +279,7 @@ async function inspect(args) {
     if(results.length%20===0)await save();
     console.log(key,data.width,data.height,Math.round(data.samples[0].mean),data.render.calls);
   }
+  if(stream)await new Promise((resolve,reject)=>stream.end(err=>err?reject(err):resolve()));
   await page.evaluate(()=>window.owner.destroy());
   await save();
   await close();

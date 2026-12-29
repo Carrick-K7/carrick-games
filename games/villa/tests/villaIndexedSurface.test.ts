@@ -1,3 +1,6 @@
+import { coverCastEdges,bindVillaRelief } from '../src/villaFinishAtlas.js';
+import { fettleIron } from '../src/villaIronHearth.js';
+import { installSurfaceFinish } from '../src/villaSurfaceBounds.js';
 import { Buffer } from 'node:buffer';
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
@@ -252,5 +255,46 @@ describe('lossless, scene-owned rigid batch indexing', () => {
       if (process.env.VILLA_INDEX_PROFILE) console.info('Villa landscape index:', { ...stats, triangles: before / 3, draws: parts.length, missesFIFO16: misses,
         oldBytes, newBytes, scratchBytes: 8 * 2 ** Math.ceil(Math.log2(Math.max(...corners))), ms: +ms.toFixed(2) });
     } finally { dispose(root); }
+  });
+});
+
+describe('Attribute-only relief, casting and iron finishes',()=>{
+  it('keeps all four charts, normals, colour, corner order and face IDs bit for bit',()=>{
+    for(const decorate of [coverCastEdges,fettleIron,(m:THREE.MeshStandardMaterial)=>{
+      m.normalMap=new THREE.Texture();m.normalMap.userData.villaRelief='bronze';
+      bindVillaRelief(m);coverCastEdges(m);
+    }]){
+      const o=mesh(),g=o.geometry;
+      const c=new Float32Array(1800*3).fill(.421);
+      for(let i=0;i<1800;i++)c[i*3]+=i%7===0?.000001:0;
+      g.setAttribute('color',new THREE.BufferAttribute(c,3));
+      for(const key of ['uv1','uv2','uv3']){
+        const uv=g.getAttribute('uv').clone();
+        uv.setXY(15,0,-0);
+        g.setAttribute(key,uv);
+      }
+      decorate(o.material);
+      const saved=snapshot(g);
+      const stats=indexVillaRigidSurfaces(o);
+      expect(stats.before).toBe(1800);
+      expect(stats.after).toBe(7);
+      expectExactExpansion(g,saved);
+      o.material.normalMap?.dispose();o.material.dispose();g.dispose();
+    }
+  });
+  it('rejects an unclassified vertex hook before, after or between two audited layers',()=>{
+    for(const step of [0,1,2,3]){
+      const o=mesh();
+      const byIndex:THREE.Material['onBeforeCompile']=s=>{s.vertexShader+='/\u002a gl_VertexID \u002a/';};
+      if(step===0)o.material.onBeforeCompile=byIndex;
+      coverCastEdges(o.material);
+      if(step===1)installSurfaceFinish(o.material,byIndex);
+      coverCastEdges(o.material);
+      if(step===2)o.material.onBeforeCompile=byIndex;
+      if(step===3)installSurfaceFinish(o.material,byIndex);
+      expect(indexVillaRigidSurfaces(o)).toEqual({before:0,after:0});
+      expect(o.geometry.index).toBeNull();
+      o.geometry.dispose();o.material.dispose();
+    }
   });
 });
