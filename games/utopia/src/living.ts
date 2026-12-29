@@ -1,3 +1,4 @@
+import { clinicSink } from './careHardware.ts'
 import { clinicCot, waitingSeat, pump, supply } from './wardObjects.ts'
 import { thin } from './civicObjects.ts'
 import { elevation as e } from './facadeSurface.ts'
@@ -239,4 +240,5 @@ export function clinic(k: Kit, short = false) {
   k.cyl(1.07, 0.955, -0.905, 0.044, 0.21, ink)
   succulent(k, -1.34, 0.86, -0.793)
   clinicCot(k,teal)
+  clinicSink(k)
 }

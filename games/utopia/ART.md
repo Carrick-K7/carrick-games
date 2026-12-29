@@ -240,3 +240,11 @@ blender --background --factory-startup --python-exit-code 1 --python tools/mater
 ```
 
 - [几何检查](tests/sites.mjs)追踪双档网格的孔壁、甲板、封口、柱脚、摊位、屋瓦、轮组和货柜支撑。[砖面检查](tests/masonry.mjs)根据实际像素还原密度与高度。四套 [机位](tests/landmarkViews.mjs) 为 landmarks、brickwork、wharves、joinery，复核晴天和雨夜。手动复拍须使用独立输出目录。
+
+## V4.9.2　窗里窗外
+
+- [房间](src/sectionRooms.ts)沿用 22 类建筑的 35 项楼层目录。住宅与公共设施的实际工作点由原有室内装配决定。大学城、茶楼、会所等仍是可旋转的示意空间。所有新增构件由本项目的网格、曲线与解析截面装配，无外部素材。
+- [窗景](src/sectionGlazing.ts)的表面号 51 给每块玻璃记录沿整面墙的中心坐标、玻璃净宽和远景编号。将窗框所占的间隔留在同一画面坐标里，避免各扇窗从头开始画一条街。六种构图分别对应街区、高楼、湖岸、港湾、校园和工业园。山形、楼顶、水面、夜窗和玻璃边缘采用片元足迹滤波。远景是程序绘制的地区印象，未把街上瞬时的车辆和居民复制进来。每个独立的 [Section](src/sectionView.ts) 从时间、天气更新暮色与空气湿度，离屏导出读取同一组数值。
+- [公共空间](src/reception.ts)以 0.218 为楼面。大堂和实验室的地面复用外墙石材并按实际长宽铺缝，大堂沿四周嵌入铜条。门禁设在接待台侧边。壁灯及悬臂依附于背墙，窗帘跟随侧窗，降墙时一并收起。布帘在封闭长方体上沿折线与束带变形。诊所的隔帘自带立柱，在降墙时保留。医院输液架夹在床架上，灭火器退入消防队器材区。模型见 [careHardware](src/careHardware.ts)。
+- [阶梯教室](src/academyRooms.ts)两侧座区每排升高 0.152 个城市单位。中间两级踏步分别升高 0.076。每组桌椅、支柱和每排的讲义从本层标高装配。[茶楼与会所](src/clubRooms.ts)复用老街茶具和码头帆船，按 0.164 等比例缩放整艘船，展示柱根据龙骨截面定位。[研发室与西港](src/technicalRooms.ts)用同一组金属、织物、木材和贴面参数，显微镜、镜头、器皿、货托、货物和束带独立放置。
+- 从本游戏目录执行 `node --experimental-transform-types tests/storeys.mjs`，检查四方向、晨间及雨夜、降墙后的窗与帘、窗景间隔、讲堂座位与地板、帆船支座、货箱与托盘、诊所通行。执行 `node --experimental-transform-types tests/contact.mjs` 对七间诊所逐家复核。网页及单文件实拍用 [floorViews](tests/floorViews.mjs) 的 floorSun、floorRain 和 floorDetail 三套机位，分别指定独立输出目录。前两套各 140 帧，最后一套另查 54 处近景。

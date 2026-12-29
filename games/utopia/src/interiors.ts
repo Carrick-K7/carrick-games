@@ -66,6 +66,12 @@ export function walkable(l: Lot, x: number, z: number, index?: number, upstairs 
     if (z < -4.76 || (Math.abs(x) > 5.82 && z < 3.25)) return false
     if (z < 1.61 && Math.abs(Math.abs(x) - 2.87) < 0.65) return false
   } else if ((z < -0.42 && x < 1.06) || z < -1.31) return false
+  if (l.kind === 'clinic') {
+    // The trolley and curtain project beyond the generic counter.
+    if (x < -1.929 && z < .468) return false
+    if (x < 1.94 && z < -.39) return false
+    if (Math.abs(x) > .936 && z > .433 && z < 1.419) return false
+  }
   if (l.kind === 'hospital' && x>2.32 && z<.22) return false
   if (l.kind === 'fire' && x>1.83 && z< -1.2) return false
   const tz = d - 0.83
