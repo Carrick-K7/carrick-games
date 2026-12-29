@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url'
 import {join,extname} from 'node:path'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
-import {looseViews,jointViews,operatorViews,hardwareViews,bladeViews,trimViews,opticViews,castViews,separationViews,contactViews,groundViews,fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
+import {looseViews,jointViews,uniformGripViews,operatorViews,hardwareViews,bladeViews,trimViews,opticViews,castViews,separationViews,contactViews,groundViews,fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
 
 const [label,...args]=process.argv.slice(2)
 assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]+$/.test(label||''),'Specify a new name for this capture')
@@ -25,7 +25,7 @@ const version=(await readFile(new URL('../VERSION',import.meta.url),'utf8')).tri
 const directory=fileURLToPath(new URL('../../../.ci/fps-study/',import.meta.url))
 const out=join(directory,label)
 const subset=new RegExp(option('views','.*')),keep=new RegExp(option('keep','.*'))
-const views=(args.includes('--dropped')?looseViews():args.includes('--joints')?jointViews():args.includes('--operators')?operatorViews():args.includes('--hardware')?hardwareViews():args.includes('--blades')?bladeViews():args.includes('--trim')?trimViews():args.includes('--optics')?opticViews():args.includes('--cast')?castViews():args.includes('--separation')?separationViews():args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
+const views=(args.includes('--grips')?uniformGripViews():args.includes('--dropped')?looseViews():args.includes('--joints')?jointViews():args.includes('--operators')?operatorViews():args.includes('--hardware')?hardwareViews():args.includes('--blades')?bladeViews():args.includes('--trim')?trimViews():args.includes('--optics')?opticViews():args.includes('--cast')?castViews():args.includes('--separation')?separationViews():args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
 assert(views.length&&new Set(views.map(v=>v.name)).size===views.length)
 await mkdir(directory,{recursive:true})
 await mkdir(out)
@@ -49,8 +49,8 @@ try{
  await page.goto(origin)
  const device=await page.evaluate(async({soft,compact,large,lens,quality,brightness,version,ids,drops})=>{
   const load=name=>import('/'+name+'.js?v='+version)
-  const [{Round},{Display},{prepare,propDetail,propAtlas,gearContact},{groupIndex},{collect,finishProp},{roofs},{pickAttachment,customize},{cast}]=
-   await Promise.all(['sim','render','preparation','loadout','collection','roofs','attachments','handling'].map(load))
+  const [{Round},{Display},{prepare,propDetail,propAtlas,gearContact},{groupIndex},{collect,finishProp},{roofs},{pickAttachment,customize},{cast},{kits}]=
+   await Promise.all(['sim','render','preparation','loadout','collection','roofs','attachments','handling','world'].map(load))
   const drawSight=lens?(await load('hud')).drawSight:null
   const composite=lens?document.createElement('canvas'):null
   const seed=()=>{let x=537224;Math.random=()=>((x=Math.imul(x,1664525)+1013904223>>>0)/4294967296)}
@@ -155,9 +155,10 @@ try{
    }
    if(action==='atlas')Object.assign(r.vehicle,{x:tx,z:tz,y:0,yaw:0})
    if(action==='uniform'){
-    const {team,angle,move,phase}=actor,yaw=Math.PI+angle
+    const {team,angle,move,phase,voice=14,feed}=actor,yaw=Math.PI+angle
     r.units.push({...all[actor.person??(team?16:1)],x:tx,y:0,z:tz,team,yaw,travelYaw:yaw,walk:phase,phase,
-     voice:14,moving:move,flash:0,hp:100,pitch:0,markerY:undefined,tracking:false})
+     voice,moving:move,flash:0,hp:100,pitch:0,markerY:undefined,tracking:false})
+    if(feed)Object.assign(r.units[1],{ammo:0,spare:1,fire:kits[voice].reload*(1-feed)})
    }
    if(action==='line')for(const team of [0,1])r.units.push({...all[team?16:1],
     x:tx+(team?1:-1)*.92,z:tz,y:0,team,hp:100,yaw:2.8,pitch:0,voice:team?9:16,walk:0,flash:0,moving:0})

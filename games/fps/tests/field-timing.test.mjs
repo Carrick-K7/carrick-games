@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.22.26'
-import {kits,mobility} from '../dist/world.js?v=2.22.26'
-import {cast,castPose,fuseLeft} from '../dist/handling.js?v=2.22.26'
-import {equipment,knifeTime} from '../dist/loadout.js?v=2.22.26'
-import {Tape} from '../dist/tape.js?v=2.22.26'
+import {Round} from '../dist/sim.js?v=2.22.27'
+import {kits,mobility} from '../dist/world.js?v=2.22.27'
+import {cast,castPose,fuseLeft} from '../dist/handling.js?v=2.22.27'
+import {equipment,knifeTime} from '../dist/loadout.js?v=2.22.27'
+import {Tape} from '../dist/tape.js?v=2.22.27'
 
 const dt=1/60
 function solo(cfg={}){
