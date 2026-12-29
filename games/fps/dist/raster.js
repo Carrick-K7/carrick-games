@@ -1,9 +1,9 @@
 const dither=[.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5]
-import {onFullSize} from './preparation.js?v=2.22.36'
-import {coast} from './harbour.js?v=2.22.36'
+import {onFullSize} from './preparation.js?v=2.22.37'
+import {coast} from './harbour.js?v=2.22.37'
 const gx=coast.groundX,gz=coast.groundZ,ux=512/gx,uz=1024/gz
 // Portable perspective rasterizer. Consumes the same indexed meshes as the accelerated path.
-import {lightFrame,skyBelt,highAir} from './daylight.js?v=2.22.36'
+import {lightFrame,skyBelt,highAir} from './daylight.js?v=2.22.37'
 import * as T from './vendor/three.core.js';
 const textures=new WeakMap();
 function skyPixels(img){return pixels(img,4096,768,true)}
@@ -285,7 +285,13 @@ export class Raster{
    }else this.mesh(o,o.matrixWorld,cam)
   });
   if(pending)this.backdrop(cam)
-  for(const s of sprites)this.sprite(s,cam);
+  const e=cam.matrixWorldInverse.elements
+  for(const s of sprites){
+   const p=s.matrixWorld.elements
+   s.userData.viewDepth=e[2]*p[12]+e[6]*p[13]+e[10]*p[14]
+  }
+  sprites.sort((a,b)=>a.renderOrder-b.renderOrder||a.userData.viewDepth-b.userData.viewDepth)
+  for(const s of sprites)this.sprite(s,cam)
   if(this.layer||!this.deferPresent){
    if(this.field&&this.lightTable)lightFrame(this.buf,this.lightTable)
    this.ctx.putImageData(this.image,0,0)
@@ -556,20 +562,50 @@ export class Raster{
   }
  }
  sprite(o,cam){
-  const p=camV.setFromMatrixPosition(o.matrixWorld).applyMatrix4(cam.matrixWorldInverse),d=-p.z;
-  if(d<.05||(!this.layer&&d<1.3))return;
-  const s=this.f/d,w=this.w,h=this.h,x=p.x*s+w*.5,y=-p.y*s+h*.5,hx=o.scale.x*s/2,hy=o.scale.y*s/2;
-  const mat=o.material,c=mat.color,m=pixels(mat.map.image,128,128),add=mat.blending===T.AdditiveBlending;
-  const l=Math.max(0,Math.floor(x-hx)),r=Math.min(w,x+hx),t=Math.max(0,Math.floor(y-hy)),b=Math.min(h,y+hy),z=1/d;
-  const cr=Math.sqrt(c.r),cg=Math.sqrt(c.g),cb=Math.sqrt(c.b);
-  for(let j=t;j<b;j++){
-   const row=Math.max(0,(j-y)*64/hy+64|0)<<7;
-   for(let i=l;i<r;i++){
-    const k=j*w+i;if(this.z[k]>z)continue;
-    const sample=m[row+Math.max(0,(i-x)*64/hx+64|0)];
-    const a=(sample>>>24)*mat.opacity/255;if(a<.01)continue;
-    const old=this.buf[k],scale=add?1:1-a,iv=(sample&255)*a;
-    this.buf[k]=rgb((old&255)*scale+cr*iv,((old>>8)&255)*scale+cg*((sample>>8)&255)*a,((old>>16)&255)*scale+cb*((sample>>16)&255)*a)
+  const p=camV.setFromMatrixPosition(o.matrixWorld).applyMatrix4(cam.matrixWorldInverse),d=-p.z
+  const mat=o.material,air=mat.userData.air
+  if(d<.05||(!this.layer&&d<(air?.48:1.3)))return
+  const scale=this.f/d,w=this.w,h=this.h,x=p.x*scale+w*.5,y=-p.y*scale+h*.5
+  const hx=o.scale.x*scale*.5,hy=o.scale.y*scale*.5
+  if(hx<.01||hy<.01)return
+  const cos=Math.cos(mat.rotation),sin=Math.sin(mat.rotation)
+  const dw=Math.abs(cos*hx)+Math.abs(sin*hy),dh=Math.abs(cos*hy)+Math.abs(sin*hx)
+  const left=Math.max(0,Math.floor(x-dw)),right=Math.min(w,x+dw)
+  const top=Math.max(0,Math.floor(y-dh)),bottom=Math.min(h,y+dh)
+  if(left>=right||top>=bottom)return
+  const z=1/d,add=mat.blending===T.AdditiveBlending
+  const use=air&&air.sheets.blend.value<.5?air.sheets.low.value:mat.map
+  const m=pixels(use.image,air?1024:128),c=mat.color
+  const cr=Math.sqrt(c.r),cg=Math.sqrt(c.g),cb=Math.sqrt(c.b)
+  const cell=air?.cell,first=air?((cell.x>>3)<<17)+((cell.x&7)<<7):0
+  const second=air?((cell.y>>3)<<17)+((cell.y&7)<<7):0
+  const q=air?cell.z:0,r=1-q
+  const near=air?Math.min(1,(d-.48)/1.06):1
+  const opacity=mat.opacity*near/255
+  const sh=air?10:7
+  const basis=cam.matrixWorld.elements,pos=o.matrixWorld.elements
+  const f=1/(.069+o.scale.y*.073)
+  for(let j=top;j<bottom;j++){
+   const py=y-j-.5
+   for(let i=left;i<right;i++){
+    const k=j*w+i,opaque=this.z[k]
+    if(opaque>z)continue
+    const px=i+.5-x,u=(px*cos+py*sin)*64/hx+64,v=(px*sin-py*cos)*64/hy+64
+    if(u<0||u>=128||v<0||v>=128)continue
+    const xy=(v<<sh)+(u|0),s=m[first+xy],t=q?m[second+xy]:s
+    let a=(s>>>24)*r*opacity,b=(t>>>24)*q*opacity
+    if(a+b<.008)continue
+    if(air){
+     const surface=(pos[13]+(px*basis[1]+py*basis[5])/scale+.006)*f
+     const gap=opaque>0?(1/opaque-d)*f:1
+     const fade=Math.max(0,Math.min(1,gap,surface))
+     if(!fade)continue
+     a*=fade;b*=fade
+    }
+    const old=this.buf[k],keep=add?1:1-a-b
+    this.buf[k]=rgb((old&255)*keep+cr*((s&255)*a+(t&255)*b),
+     ((old>>8)&255)*keep+cg*(((s>>8)&255)*a+((t>>8)&255)*b),
+     ((old>>16)&255)*keep+cb*(((s>>16)&255)*a+((t>>16)&255)*b))
    }
   }
  }

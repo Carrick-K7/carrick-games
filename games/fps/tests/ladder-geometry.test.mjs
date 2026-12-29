@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import {roofs} from '../dist/roofs.js?v=2.22.36'
-import {deckAt} from '../dist/layout.js?v=2.22.36'
-import {Navigation,clear,free,makePort,move,trace,zones} from '../dist/world.js?v=2.22.36'
-import {positions} from '../dist/spawn.js?v=2.22.36'
-import {control} from '../dist/control.js?v=2.22.36'
+import {roofs} from '../dist/roofs.js?v=2.22.37'
+import {deckAt} from '../dist/layout.js?v=2.22.37'
+import {Navigation,clear,free,makePort,move,trace,zones} from '../dist/world.js?v=2.22.37'
+import {positions} from '../dist/spawn.js?v=2.22.37'
+import {control} from '../dist/control.js?v=2.22.37'
 
 const boxes=makePort(),nav=new Navigation(boxes)
 for(const b of boxes)if(b.type==='freight')b.dead=true

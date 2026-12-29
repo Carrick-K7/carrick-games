@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import * as T from '../dist/vendor/three.module.js'
-import {Display} from '../dist/render.js?v=2.22.36'
-import {Round} from '../dist/sim.js?v=2.22.36'
-import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.22.36'
-import {secondaries} from '../dist/loadout.js?v=2.22.36'
-import {cast,seatAt,castPose,release,advanceProp} from '../dist/handling.js?v=2.22.36'
-import {sourceName,Confirmation} from '../dist/confirmation.js?v=2.22.36'
-import {badges} from '../dist/ui.js?v=2.22.36'
-import {Tape} from '../dist/tape.js?v=2.22.36'
+import {Display} from '../dist/render.js?v=2.22.37'
+import {Round} from '../dist/sim.js?v=2.22.37'
+import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.22.37'
+import {secondaries} from '../dist/loadout.js?v=2.22.37'
+import {cast,seatAt,castPose,release,advanceProp} from '../dist/handling.js?v=2.22.37'
+import {sourceName,Confirmation} from '../dist/confirmation.js?v=2.22.37'
+import {badges} from '../dist/ui.js?v=2.22.37'
+import {Tape} from '../dist/tape.js?v=2.22.37'
 function start(id=0){
  const events=[],side=secondaries.includes(id)
  const r=new Round({seed:78,kit:side?0:id,secondary:side?id:3},(type,e)=>events.push({type,...e}))

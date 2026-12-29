@@ -628,3 +628,22 @@ export function ashViews(){
  }
  return frames
 }
+
+// Real world depth buffers, with the same shot time in the two asset tiers.
+export function smokeViews(){
+ const frames=[]
+ function sample(key,pose,action='smoke',slag,times=[0,48,132,241,368,573,986,1371,2023,3111],optic=''){
+  for(const t of times)frames.push({name:'mist-'+key+'-'+t,gun:14,pose,action,t:t*.001,slag,optic})
+ }
+ const point={x:-6,z:171,y:.52,source:'frag'}
+ sample('blast',[-6,178,-6,171,-.044],'smoke',point)
+ sample('sight',[-6,180,-6,171,-.047],'gas',point,[37,154,463,767,1397,2848],'vmx')
+ sample('hangar',[-20,51,-20,44,.021],'smoke',{x:-20,y:.5,z:44})
+ sample('wall',[-18,48,-12,44,-.023],'smoke',{x:-12.81,y:.6,z:44})
+ for(const [name,x,z] of [['nose',-1.2,32],['door',3.31,26.11],['rim',-6.35,23.42]]){
+  sample(name,[x,z,-2,26.67,.12],'column',null,[0,63,144,271,352,563,1083,1903])
+ }
+ sample('atlas',[-6,178,-6,171,.019],'stranded',null,[0,53,160,497,865,1816])
+ sample('surface',[0,63,3,30,.045],'column',null,[0,396,1473,6244,9621,13368])
+ return frames
+}
