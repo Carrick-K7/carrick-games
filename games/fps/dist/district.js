@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.js'
-import {Pack,texture,PI} from './geo.js?v=2.22.28'
-import {frontage,doorHead} from './gallery.js?v=2.22.28'
-import {halls} from './layout.js?v=2.22.28'
+import {Pack,texture,PI} from './geo.js?v=2.22.29'
+import {frontage,doorHead} from './gallery.js?v=2.22.29'
+import {halls} from './layout.js?v=2.22.29'
 const ink=0x1b282e,beam=0x475153,safety=0xd08b27,rust=0x8c3920,ivory=0xc6c6b4,glass=0x324657,white=0xffffff
 function plaques(m){
  for(const a of [...halls,{id:4,coat:0x1f3236,code:'B',sign:'EAST  QUAY'}]){
@@ -73,7 +73,195 @@ function arch(g){
  for(const s of [-1,1])g.cyl(s*25.9,5.59,3.6,.17,11.18,.17,0x444846)
  g.reset()
 }
-function shed(g,a){
+// Above the room envelopes. Pipes meet wall sleeves and bracket plates,
+// recessed cooling grilles leave the gallery openings completely clear.
+function services(g,trim,{w,d,h,id}){
+ if(id===1)return
+ for(const s of [-1,1]){
+  if(id===3){
+   // Supply and return mains, with separate painted coupling bands.
+   const y=6.36
+   for(const k of [-1,1]){
+    const x=s*(w*.5-1.07+.307*k),paint=k<0?0x547b7c:0x687985
+    g.cyl(x,y,0,.424,d-.42,.424,paint,'flat',PI/2)
+    for(const f of [-1,1]){
+     const edge=f*(d/2-.269)
+     g.cyl(x,y,edge,.591,.149,.591,ink,'flat',PI/2)
+     g.cyl(x,y,edge-f*.102,.518,.064,.518,0x8e9894,'flat',PI/2)
+    }
+    for(const z of [-7.7,-2.4,2.91,8.23]){
+     trim.cyl(x,y,z,.497,.206,.497,beam,'flat',PI/2)
+     trim.cyl(x,y,z,.508,.079,.508,k<0?0x819d97:0x95734b,'flat',PI/2)
+    }
+   }
+   for(const z of [-9,-4,1,6,10.5]){
+    const x=s*(w*.5-1.03)
+    g.box(x,y-.269,z,1.65,.131,.118,beam)
+    g.beam([s*(w/2-.22),y-1.236,z],[x-s*.624,y-.29,z],.096,.116,beam)
+    trim.box(s*(w/2-.286),y-.76,z,.15,1.45,.28,ink)
+    for(const t of [-1,1])trim.box(x+t*.64,y+.04,z,.072,.64,.07,beam)
+    trim.box(x,y+.335,z,1.363,.068,.092,0x687577)
+   }
+  }else if(id===2){
+   const z=s*(d*.5-.31)
+   const y=6.17
+   for(const offset of [-6.6,6.6]){
+    g.box(offset,y,z,5.17,1.184,.231,ink)
+    g.box(offset,y,z-s*.112,5.119,1.037,.036,0x28363c)
+    for(let i=-3;i<=3;i++){
+     const row=y+i*.141
+     g.box(offset,row,z-s*.158,5.077,.061,.104,0x69777a,'flat',-s*.379)
+     trim.box(offset,row-.012,z-s*.209,5.06,.023,.015,0x899392)
+    }
+    for(let j=-2;j<=2;j++)g.box(offset+j*1.276,y,z-s*.227,.061,1.133,.062,beam)
+   }
+   g.box(0,5.247,z,w-.495,.173,.159,beam)
+   trim.box(0,5.192,z-s*.086,w-.46,.042,.025,0x87928f)
+   for(let j=-4;j<=4;j++)trim.box(j*2.48,5.247,z-s*.068,.069,.203,.109,ink)
+  }else{
+   // Rolled hose and a short retracted tail in the service bay.
+   const x=s*(w*.5-.76),z=s*1.64,y=h-2.718
+   g.box(x+s*.344,y,z,.448,.173,.289,ink)
+   g.box(x+s*.451,y,z,.137,1.117,.442,beam)
+   g.cyl(x,y,z,.811,.378,.811,ink,'flat',0,0,PI/2)
+   for(const k of [-1,1])g.cyl(x+.205*k,y,z,.958,.054,.958,0xa96536,'flat',0,0,PI/2)
+   trim.cyl(x-s*.244,y,z,.556,.057,.556,beam,'flat',0,0,PI/2)
+   trim.cyl(x-s*.297,y,z,.216,.073,.216,0xadaca0,'flat',0,0,PI/2)
+   g.cyl(x,y-.607,z+.36,.064,1.133,.064,ink)
+   trim.cyl(x,y-1.122,z+.36,.118,.239,.118,0x9c7337)
+   trim.cyl(x,y-1.244,z+.36,.077,.092,.077,ink)
+  }
+ }
+}
+// Crane runway and trolley. Fixtures in the repair bay and pump house
+// are parked over the clear centre. The cargo hall keeps its four existing
+// suspension points. Nothing is added below the old hoist clearance.
+const hook=new T.TorusGeometry(.37,.098,7,18,Math.PI*1.43)
+function overhead(g,trim,a){
+ const {w,d,h,id}=a
+ if(id===2)return
+ const live=id===1,cx=live?-3.65:id===0?1.31:-1
+ const top=h-(id===0?1.71:2.09),paint=id===3?0x587477:0xb9782b
+ for(const s of [-1,1]){
+  const x=s*(w/2-.46)
+  g.box(x,top+.348,0,.482,.199,d-.42,ink)
+  g.box(x,top+.477,0,.205,.081,d-.42,beam)
+  for(let z=-d/2+1.71;z<d/2;z+=4.05){
+   g.beam([x,top+.27,z],[s*(w/2-.18),top+.84,z],.147,.131,beam)
+   trim.box(x,top+.591,z,.289,.471,.171,ink)
+  }
+ }
+ for(const z of live?[.35-2.42,.35+2.42]:[-2]){
+  g.box(0,top,z,w-.624,.525,.431,paint,'plate',0,0,0,w/3,.29)
+  for(const s of [-1,1]){
+   g.box(0,top+s*.266,z,w-.38,.073,.656,paint)
+   g.box(0,top-.226,z+s*.234,w-.425,.052,.061,ink)
+   g.box(s*(w/2-.611),top+.13,z,.743,.416,1.38,beam)
+   trim.box(0,top+.194,z+s*.222,w-.88,.028,.029,0xb5aaa0)
+   for(let i=1;i<Math.floor(w/1.5);i++)
+    trim.box(-w/2+1.5*i,top,z+s*.233,.053,.514,.038,0x956633)
+  }
+  // A drum bed with folded cheek plates instead of a single solid box.
+  const y=top-.55
+  g.box(cx,y+.184,z,2.74,.201,1.22,ink)
+  g.cyl(cx,y-.118,z,.695,1.85,.695,beam,'flat',0,0,PI/2)
+  for(const s of [-1,1]){
+   g.box(cx+s*1.19,y-.03,z,.42,.832,1.14,paint)
+   g.cyl(cx+s*.902,y-.118,z,.746,.113,.746,ink,'flat',0,0,PI/2)
+   trim.cyl(cx+s*1.412,y-.082,z,.448,.067,.448,beam,'flat',0,0,PI/2)
+   trim.cyl(cx+s*1.454,y-.082,z,.214,.032,.214,ivory,'flat',0,0,PI/2)
+   trim.box(cx,y+.066,z+s*.61,2.882,.089,.069,beam)
+   for(const k of [-1,1]){
+    g.box(cx+s*.846,top+.003,z+k*.406,.451,.635,.206,ink)
+    trim.cyl(cx+s*.846,top+.003,z+k*.538,.26,.077,.26,0x778081,'flat',PI/2)
+   }
+   if(live){
+    const x=cx+s*1.25
+    g.cyl(x,(y+6.1)/2,z,.051,y-6.1,.051,ink)
+    trim.cyl(x,6.354,z,.102,.225,.102,0x66594d)
+   }
+  }
+  for(let i=-6;i<=6;i++)trim.cyl(cx+.126*i,y-.118,z,.711,.026,.711,ink,'flat',0,0,PI/2)
+  if(!live){
+   for(const s of [-1,1]){
+    g.beam([cx+s*.435,y-.343,z],[cx+s*.19,y-1.047,z],.047,.047,ink,'flat','cyl')
+    trim.cyl(cx,y-1.061,z+s*.146,.273,.071,.273,beam,'flat',PI/2)
+   }
+   g.box(cx,y-1.037,z,.531,.356,.262,0xd28c30)
+   g.cyl(cx,y-1.291,z,.102,.177,.102,ink)
+   g.add(hook,cx,y-1.515,z,.538,.538,.538,beam,'flat',0,0,PI*.463)
+  }
+ }
+}
+// Open bay parts live outside the clear aperture. The same drawing is
+// rotated onto the two shorter openings, using their actual lintel height.
+function portals(g,trim,a){
+ for(const side of [false,true])for(const s of [-1,1]){
+  const x=side?a.x+s*a.w/2:a.x,z=side?a.z:a.z+s*a.d/2
+  const yaw=side?s*PI/2:s<0?PI:0
+  const width=side?5:a.gap,h=doorHead(a,side),depth=side?.244:.166
+  g.at(x,0,z,yaw);trim.at(x,0,z,yaw)
+  if(a.id===2&&!side){
+   // The gallery starts just behind this side of the two thresholds.
+   // Paint the actual blind corner and leave the clear approach unmarked.
+   for(let i=0;i<4;i++){
+    const x=3.091+.209*i
+    g.beam([x-.189,.017,-.151],[x+.189,.017,.918],.09,.005,0xb68f4b)
+   }
+   g.box(2.862,.017,.398,.052,.005,1.13,0xbb9859)
+  }
+  const runner=width/2+.109
+  for(const k of [-1,1]){
+   const u=runner*k
+   g.box(u,h*.5,0,.197,h,.57,ink)
+   g.box(u,h*.5,.288,.127,h,.066,0x849195,'plate',0,0,0,.09,h*.55)
+   g.box(u,h*.5,-.282,.123,h,.049,beam)
+   trim.box(u-.069*k,h*.5,.321,.026,h,.022,0xa7adab)
+   for(const y of [.26,1.34,2.49,h-.26]){
+    trim.box(u,y,.329,.163,.086,.03,beam)
+    trim.cyl(u,y,.358,.038,.046,.038,ivory,'flat',PI/2)
+   }
+   // A backed rubber bumper and a worn high-visibility sleeve on the jamb.
+   const pad=k*(width*.5+.342)
+   g.box(pad,.62,depth+.048,.253,1.23,.139,ink)
+   g.box(pad,.654,depth+.127,.184,1.112,.067,0x313c40,'plate')
+   for(const y of [.841,.997])trim.box(pad,y,depth+.161,.193,.083,.028,0xda9e40)
+   for(const y of [.223,.43,.646,1.144])trim.box(pad,y,depth+.171,.131,.044,.022,0x5c6562)
+   trim.box(u,h+.188,.393,.27,.342,.306,a.coat)
+   trim.box(u,h+.261,.556,.208,.023,.032,0x88989b)
+  }
+  // Recess the raised shutter into a folded hood and keep the lamp
+  // above the door line. Its end plates sit on the rails at both sides.
+  const lip=side?.569:1.054,span=width+.558
+  g.box(0,h+.222,lip-.122,span,.318,.263,beam,'plate',0,0,0,span*.38,.12)
+  g.box(0,h+.39,lip-.109,span+.102,.062,.355,a.coat)
+  g.box(0,h+.064,lip+.006,span+.035,.064,.085,ink)
+  trim.box(0,h+.117,lip+.021,span-.249,.022,.036,0x9ca5a4)
+  for(let i=-1;i<=1;i++)trim.box(0,h+.231+i*.044,lip+.013,span-.423,.019,.021,0x515d60)
+  for(const k of [-1,1]){
+   g.box(runner*k,h+.199,lip+.021,.084,.316,.062,ink)
+   if(!side)g.beam([k*runner,h+.348,.19],[k*runner,h+.354,lip],.097,.071,beam)
+  }
+  const lamp=side?.37:.744,bar=side?2.36:3
+  g.box(0,h+.088,lamp,bar+.12,.049,.276,ink)
+  for(const k of [-1,1]){
+   trim.box(0,h+.041,lamp+.106*k,bar+.07,.065,.034,beam)
+   trim.box(k*(bar/2+.018),h+.042,lamp,.054,.061,.209,beam)
+   trim.box(k*bar*.25,h+.019,lamp,.024,.026,.214,ink)
+  }
+  if(!side){
+   // The printed board has a real backing, perimeter reveal and hangers.
+   g.box(0,6.42,.237,7.82,1.924,.067,ink)
+   for(const k of [-1,1]){
+    trim.box(0,6.42+k*.933,.286,7.88,.046,.102,0x75878b)
+    trim.box(k*3.89,6.42,.282,.048,1.878,.092,beam)
+    for(const j of [-1,1])trim.cyl(k*3.751,6.42+j*.806,.298,.039,.033,.039,ink,'flat',PI/2)
+   }
+  }
+ }
+ g.reset();trim.reset()
+}
+function shed(g,a,trim){
  const {x,z,w,d,h,id,coat,gap}=a
  g.at(x,0,z)
  const W=w/2,D=d/2
@@ -88,11 +276,14 @@ function shed(g,a){
   })
   const head=doorHead(a,false),sideHead=doorHead(a,true)
   if(head<4.6){
-   g.box(0,(head+4.6)/2,F,gap,4.6-head,.45,beam,'plate')
+   // The bottom of the infill seats inside the painted lintel.
+   // Keeping both undersides at head height causes flickering stripes.
+   const seat=head+.268
+   g.box(0,(seat+4.6)/2,F,gap,4.6-seat,.45,beam,'plate')
    g.box(0,head+.15,F,gap+.6,.3,.58,coat)
   }
-  g.box(0,head+.09,F+s*.37,gap+1,.18,1.42,ink)
-  g.box(0,head-.04,F+s*.83,3,.075,.25,id===1?0xb3ffff:0xffd69b,'light')
+  g.box(0,head+.171,F+s*.318,gap+.77,.178,1.251,ink)
+  g.box(0,head+.043,F+s*.744,3,.072,.16,id===1?0xb3ffff:0xffd69b,'light')
   g.add('plane',0,6.42,F+s*.28,7.66,1.77,1,white,'tag'+id,0,s<0?PI:0)
   for(const k of [-1,1]){
    let l=(w-gap)*.5-Math.min(3,(w-gap)*.5-1.12)
@@ -110,10 +301,10 @@ function shed(g,a){
    g.box(s*W,1.16,k*(D-len*.5),.51,.41,len,coat)
   }
   g.box(s*W,(h+3.95)*.5,0,.42,h-3.95,d,0x99a4a6,'hangar',0,0,0,2,1)
-  g.box(s*W,4.1,0,.74,.39,d,coat)
+  g.box(s*W,4.196,0,.74,.31,d,coat)
   if(sideHead<3.95)g.box(s*W,(sideHead+3.95)/2,0,.47,3.95-sideHead,5,beam,'plate')
-  g.box(s*W,sideHead+.07,0,.72,.14,5.42,ink)
-  g.box(s*W,sideHead-.04,0,.72,.08,2.36,0xffe2ae,'light')
+  g.box(s*W,sideHead+.149,0,.72,.14,5.42,ink)
+  g.box(s*(W+.37),sideHead+.042,0,.152,.078,2.36,0xffe2ae,'light')
   // Clerestories, deep mullions and mechanical roof trim.
   for(let i=-D+1.5;i<D-.42;i+=2.6){
    for(const k of [-1,1])g.box(s*W+.228*k,h-1.47,i,.06,1.44,2.42,(Math.floor(i*2)+id)%4===0?0xa39273:glass)
@@ -142,28 +333,19 @@ function shed(g,a){
    g.box(k*W*.46,h-1.12,i,2.43,.08,.44,id===1?0x92edfa:0xffdbab,'light')
   }
  }
- if(id===1){
-  for(const s of [-1,1]){
-   g.box(-3.65,h-1.67,.35+2.42*s,.54,1.13,.52,ink)
-   g.box(-3.65,h-2.14,.35+2.42*s,2.97,.48,.43,safety)
-   for(const k of [-1,1])g.cyl(-3.65+1.25*k,7.18,.35+2.42*s,.051,2.16,.051,ink)
-  }
- }
- if(id!==2){
-  g.box(0,h-2.21,-2,w-.48,.63,1.25,safety,'plate',0,0,0,6,1)
-  for(let s of [-1,1])g.box(0,h-2.17,-2+s*.65,w-.28,.072,.09,ink)
-  g.box(-1,h-2.6,-2,2.49,1.45,1.53,coat)
-  for(let i=0;i<3;i++)g.cyl(-1.33+.3*i,h-3.31,-2,.078,1.21,.078,ink)
-  g.box(-1,h-4.04,-2,.83,.39,.42,safety)
- }else g.box(0,h+3.05,0,w,.16,d,0x393f45)
+ trim.at(x,0,z)
+ overhead(g,trim,a)
+ services(g,trim,a)
+ if(id===2)g.box(0,h+3.05,0,w,.16,d,0x393f45)
  for(let i=-1;i<=1;i+=2)g.box(i*2.2,.031,0,.105,.012,d,0xcca249)
  g.reset()
+ portals(g,trim,a)
 }
-export function district(world,m){
+export function district(world,m,details){
  plaques(m)
  const g=new Pack()
  arch(g)
- for(const a of halls)shed(g,a)
+ for(const a of halls)shed(g,a,details?details.add(a,.022):g)
  world.add(g.build(m,true))
 }
 export function screenPanel(g,b,variant){

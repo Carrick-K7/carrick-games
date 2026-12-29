@@ -2,6 +2,8 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+- 2.22.29 的[大厅出入口和上层结构](MODELING.md#22229四座大厅的出入口和上层结构)用 `node tests/gallery-trim.test.mjs` 复测。`surface-study.mjs` 采集名后加 `--halls --lens` 检查门洞、港务中心两侧的首级踏步、行车及廊桥。
+
 - 2.22.28 [屋顶构件](MODELING.md#22228直梯室外梯及屋顶检修设备)用 `node tests/roof-access.test.mjs` 复测两处仓库。`surface-study.mjs` 采集名后加 `--access --lens`，包括攀爬、顶部弯管、平台和机组镜头。可行走范围仍取自 `roofs.js`。
 
 - 2.22.27 [背心、腰袋与第三人称手套](MODELING.md#22227背心腰袋与第三人称手套)复测 `node tests/pouches.test.mjs` 和 `node tests/gauntlet.test.mjs`。`surface-study.mjs` 采集名后附 `--grips --lens` 检查全部 17 枪，另用 `--operators --lens` 看转身和距离变化。改动共享手套曲面时同时复查第一人称。
