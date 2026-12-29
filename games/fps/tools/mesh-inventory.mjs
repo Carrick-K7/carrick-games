@@ -19,7 +19,7 @@ const field=['field-gear','field-kit','field-units']
 const textureGroups={
  contact:['gear-contact'],
  sky:['sky'],surface:['ground','plate','graphite','cement','ripstop','oxide','hide','alloy','grain','patina','pier'],
- character:['operator'],vehicle:['airframe','recovery']
+ character:['operator'],vehicle:['airframe','recovery','scorch']
 }
 const methods=[
  [/^hands[01]_[12]$|^tideBall[12]$/,'equipment.mjs'],

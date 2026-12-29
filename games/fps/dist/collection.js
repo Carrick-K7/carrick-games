@@ -1,12 +1,12 @@
-import {fallState} from './fallen.js?v=2.22.31'
-import {deckAt} from './layout.js?v=2.22.31'
-import {bind,characterPose,hanging} from './motion.js?v=2.22.31'
-import {mannequin} from './skin.js?v=2.22.31'
+import {fallState} from './fallen.js?v=2.22.32'
+import {deckAt} from './layout.js?v=2.22.32'
+import {bind,characterPose,hanging} from './motion.js?v=2.22.32'
+import {mannequin} from './skin.js?v=2.22.32'
 export {characterPose}
 import * as T from './vendor/three.core.js';
-import {texImage,texture} from './geo.js?v=2.22.31';
-import {carryFor} from './carry.js?v=2.22.31'
-import {kits,clamp,trace} from './world.js?v=2.22.31';
+import {texImage,texture} from './geo.js?v=2.22.32';
+import {carryFor} from './carry.js?v=2.22.32'
+import {kits,clamp,trace} from './world.js?v=2.22.32';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Undo tools/packing.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.
@@ -201,6 +201,7 @@ export function unpack(raw){
   let index=new Uint32Array(raw,offset,n);offset+=n*4
   let chunks=new Float32Array(raw,offset,cl);offset+=cl*4
   const overlay=density==='overlay',axial=density==='axial'||overlay
+  const scorch=axial&&material==='painted'&&(part==='hulk'||part==='twisted')&&name.startsWith('salvage')
   let codes
   if(axial){
    index=index.slice();chunks=chunks.slice()
@@ -208,7 +209,7 @@ export function unpack(raw){
   }
   const total=axial?codes.length:count,g=new T.BufferGeometry()
   const pos=new Float32Array(total*3),uv=new Float32Array(total*2),norm=new Float32Array(total*3),color=new Float32Array(total*3)
-  const detail=overlay?new Float32Array(total*2):uv
+  const detail=overlay||scorch?new Float32Array(total*2):uv
   const scale=axial?chartScale(name,material):0
   // Ease out the grain along the stock. Even on a three-way bevel the
   // projection stays within sqrt(3) * 8/7 of the transverse density.
@@ -234,14 +235,20 @@ export function unpack(raw){
     detail[i*2]=pos[3*i+(axis===2?0:2)]*along
     detail[i*2+1]=(axis===1?-pos[3*i]:pos[3*i+1])*scale
    }
-   if(projected){
+   if(scorch){
+    // The smoke and oxidised enamel use the same projection planes as
+    // the relief. Derive UV0 in metres before crumpling a particular van.
+    const axis=codes[i]&3
+    uv[i*2]=.5+pos[i*3+(axis===2?0:2)]/5.4
+    uv[i*2+1]=axis===1?.5+pos[i*3]/2.54:pos[i*3+1]/2.54
+   }else if(projected){
     const x=pos[i*3],y=pos[i*3+1],z=pos[i*3+2],wood=material==='walnut'
     uv[i*2]=(z+.14*x)*(wood?1.85:3)
     uv[i*2+1]=(y+.4*x)*(wood?4:5)
    }else if(!axial||overlay)for(let j=0;j<2;j++)uv[i*2+j]=view.getInt16(at+12+j*2,true)/tile
   }
   for(const [key,data,stride] of [['position',pos,3],['normal',norm,3],['color',color,3],['uv',uv,2]])g.setAttribute(key,new T.BufferAttribute(data,stride))
-  if(overlay)g.setAttribute('uv1',new T.BufferAttribute(detail,2))
+  if(overlay||scorch)g.setAttribute('uv1',new T.BufferAttribute(detail,2))
   g.setIndex(new T.BufferAttribute(index,1))
   g.userData.chunks=chunks;g.userData.forge=true
   if(wear)g.setAttribute('wear',new T.BufferAttribute(wear,1,true))
