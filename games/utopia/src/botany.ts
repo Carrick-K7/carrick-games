@@ -1,4 +1,5 @@
-import { meadow } from './meadow.ts'
+import { bankGrass, meadow } from './meadow.ts'
+import type { Ground } from './landform.ts'
 import { palmStem, trunk } from './planting.ts'
 import { shoots } from './boughs.ts'
 import * as T from 'three'
@@ -301,11 +302,14 @@ export function tree(
     a,
   )
 }
-export function shrub(k: Kit, x: number, z: number, s: number, r: () => number, y = 0.09) {
+export function shrub(
+  k: Kit, x: number, z: number, s: number, r: () => number, y = 0.09,
+  site: 'planter' | 'promenade' = 'planter',
+) {
   const c = pick(leaf, r),
     a = r() * TAU
   crown(k, cloud, x, y + s * 0.23, z, s, s * (0.41 + 0.23 * sin(a) ** 2), s * 0.77, c, a)
-  grass(k, x, y === .09 ? 0 : y, z, s * 1.15, s * .49, a, 0x718e46, true)
+  grass(k, x, y === .09 ? 0 : y, z, s * 1.15, s * .49, a, 0x718e46, site === 'promenade' ? true : 'planter')
 }
 export function palm(k: Kit, x: number, z: number, h: number, r: () => number) {
   const t = sin(x * 4 + z * 2.33),
@@ -327,6 +331,7 @@ export function woodland(
   w: number,
   d: number,
   height: (a: number, b: number) => number,
+  surface: Ground,
 ) {
   const r = rand((x + 147) * 371 + z)
   const rocks = [0x968d78, 0x7c7b6f, 0xab9d87, 0x686c63]
@@ -336,6 +341,7 @@ export function woodland(
       y = height(a, b),
       X = x + a * w,
       Z = z + b * d
+    const ground=surface(X,Z)
     if (y < -0.62) {
       if (y > -0.88 && r() < 0.48) {
         for (let j = 0; j < 3; j++)
@@ -378,25 +384,25 @@ export function woodland(
             0.2,
           )
         }
-        if (y > -0.18) grass(k, X, y + 0.015, Z, l, 0.63, r() * 6)
-      } else grass(k, X, y - 0.16, Z, 1.82, 0.97, r() * 6)
+        if (y > -0.18) bankGrass(k,surface,X,Z,l,.63,r()*6)
+      } else bankGrass(k,surface,X,Z,1.82,.97,r()*6)
       continue
     }
     if (m > 0.93 || r() < 0.18 || y < 0.86) {
       const l = 0.5 + r() * 1.86
-      k.add(cloud, X, y + 0.13, Z, 1.24 * l, 0.64 * l, l, pick(leaf, r), 4, r() * 6)
-      grass(k, X, y - 0.12, Z, 1.42 * l, 0.61 * l, r() * 6, 0x708f46, m > .93)
+      k.add(cloud, X, ground + 0.13, Z, 1.24 * l, 0.64 * l, l, pick(leaf, r), 4, r() * 6)
+      bankGrass(k,surface,X,Z,1.42*l,.61*l,r()*6,0x708f46,m>.93)
       continue
     }
     const s = (2.1 + 2.7 * r()) * (1 - 0.15 * m),
       cyp = r() < 0.26 + 0.14 * sin(X * 0.42 + Z * 0.18)
     const width = s * (cyp ? 0.45 : 0.65 + r() * 0.31)
-    k.add(wood, X, y + s * 0.18, Z, 0.071 * s, s * 0.81, 0.071 * s, 0x624b39, 23)
+    k.add(wood, X, ground + s * 0.18, Z, 0.071 * s, s * 0.81, 0.071 * s, 0x624b39, 23)
     crown(
       k,
       cyp ? column : cloud,
       X,
-      y + s * (cyp ? 0.57 : 0.62),
+      ground + s * (cyp ? 0.57 : 0.62),
       Z,
       width,
       s * (cyp ? 0.95 : 0.78),

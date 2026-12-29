@@ -1,10 +1,13 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three'
-import { custom, fineFoliage, type Kit } from './kit.ts'
+import { herb, varieties, type MeadowSite } from './wildflowers.ts'
+import type { Ground } from './landform.ts'
+import { custom, groundCover, fineFoliage, distantCanopies, shapes, type Kit } from './kit.ts'
 import { cos, rand, sin, TAU } from './math.ts'
 
 // One shared mesh per planting style. UV.x grades a leaf from base to
-// tip or a petal from the pollen outwards. UV.y chooses grass, cream or coral.
-function patch(flowers: boolean, ring = false) {
+// tip or a petal from the pollen outwards. UV.y selects blade, corolla or pollen.
+function patch(flowers: boolean, ring = false, kind=0) {
+  const site:MeadowSite={leaves:[],buds:[]}
   const p: number[] = [], n: number[] = [], uv: number[] = [], indices: number[] = []
   function point(x: number, y: number, z: number, nx: number, ny: number, nz: number, light: number, tone = 0) {
     p.push(x, y, z)
@@ -22,6 +25,7 @@ function patch(flowers: boolean, ring = false) {
     const reach = ring ? .015 + .063 * r() : .132 + .286 * r() - .84 * radius
     const h = (.64 + .438 * r()) * (1 - radius)
     const width = .023 + .019 * r()
+    site.leaves.push({x,z,dx,dz,reach,h,width})
     const edge = (t: number, side: number) => {
       const bend = reach * t * t, w = side * width * (1 - .42 * t)
       return point(x + dx * bend - dz * w, h * t - .052 * (1 - t), z + dz * bend + dx * w,
@@ -36,6 +40,8 @@ function patch(flowers: boolean, ring = false) {
   // Stems and cups have coincident centres so the wind moves them together.
   function bloom(x: number, h: number, z: number, size: number, tone: number) {
     const cx = x * (ring ? 1.093 : 1.3), cz = z * (ring ? 1.093 : 1.3)
+    tone=varieties[kind].palette[tone-1]
+    site.buds.push({x,z,cx,cz,h,size,tone})
     for (const axis of [0, TAU / 4]) {
       const dx = cos(axis), dz = sin(axis)
       const stem = (t: number, w: number) =>
@@ -59,8 +65,8 @@ function patch(flowers: boolean, ring = false) {
     }
   }
   if (ring) {
-    bloom(.293, .932, -.143, .064, 1)
-    bloom(-.277, .821, .176, .06, 2)
+    bloom(.306, .932, -.149, .064, 1)
+    bloom(-.289, .821, .184, .06, 2)
   } else if (flowers) {
     bloom(.213, .976, -.085, .079, 1)
     bloom(-.197, .855, .126, .071, 2)
@@ -70,9 +76,12 @@ function patch(flowers: boolean, ring = false) {
   geometry.setAttribute('normal', new Float32BufferAttribute(n, 3))
   geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2))
   geometry.setIndex(indices)
-  const name = custom(geometry)
-  fineFoliage.add(name)
-  return name
+  const close=herb(site,kind),far=custom(geometry)
+  groundCover.add(close)
+  fineFoliage.add(close)
+  fineFoliage.add(far)
+  distantCanopies.set(close,far)
+  return close
 }
 
 // Give the widest roadside trunk and its roots their own empty centre.
@@ -84,7 +93,20 @@ export function treeBed(k: Kit, z: number, angle: number) {
   k.near = near
 }
 
-const plain = patch(false), flowering = patch(true), wind = [4, 1, 0, 1]
+const plain = patch(false), wind = [4, 1, 0, 1]
+export const flowering=varieties.map((_,i)=>patch(true,false,i))
+// Stable across seasons, plot rebuilds and order of creation. A planted
+// clump keeps its own colours when the camera approaches or recedes.
+export function variety(k:Kit,x:number,z:number){
+  const m=k.base.elements
+  const X=Math.round(17*(m[12]+m[0]*x+m[8]*z)),Z=Math.round(17*(m[14]+m[2]*x+m[10]*z))
+  return pattern(X,Z)
+}
+function pattern(X:number,Z:number){
+  const h=Math.imul(X,73856093)^Math.imul(Z,19349663)
+  const bits=Math.imul(h^(h>>>16),0x27d4eb2d)
+  return ((bits^(bits>>>15))>>>0)%varieties.length
+}
 export function meadow(
   k: Kit,
   x: number,
@@ -94,10 +116,62 @@ export function meadow(
   h: number,
   a: number,
   c = 0x708f46,
-  flowers = false,
+  flowers: boolean | 'planter' = false,
 ) {
   const near = k.near
   k.near = true
-  k.add(flowers ? flowering : plain, x, y, z, d, h, d, c, wind, a)
+  // A shrub and the flower bed beneath it are a single planting unit.
+  // Preserve their pairing even when the entire local assembly rotates.
+  const id=flowers==='planter' ? flowering[pattern(Math.round(17*x),Math.round(17*z))] :
+    flowers ? flowering[variety(k,x,z)] : plain
+  // Growing crops keep their existing single draw on dynamic kits.
+  k.add(k.dynamic ? distantCanopies.get(id)! : id, x, y, z, d, h, d, c, wind, a)
   k.near = near
+}
+
+const feet=new Map<string,number[][]>()
+function footprint(kind:string) {
+  let markers=feet.get(kind)
+  if(markers)return markers
+  markers=[]
+  for(const id of [kind,distantCanopies.get(kind)!]){
+    const p=shapes[id].attributes.position
+    for(let i=0;i<p.count;i++)if(p.getY(i)<0)markers.push([p.getX(i),p.getZ(i)])
+  }
+  feet.set(kind,markers)
+  return markers
+}
+
+// Called only in the world's unrotated planting frame. Match the local
+// tangent with a shear so stems remain upright. At the crest of a sharp
+// fold, bring the plants closer together until both sets of roots fit.
+export function bankGrass(k:Kit,land:Ground,x:number,z:number,d:number,h:number,
+  a:number,c=0x708f46,flowers=false) {
+  const id=flowers?flowering[variety(k,x,z)]:plain
+  const roots=footprint(id)
+  const cs=cos(a),sn=sin(a)
+  let gx=0,gz=0,base=0
+  for(let iteration=0;iteration<=6;iteration++){
+    const r=.227*d
+    gx=(land(x+r,z)-land(x-r,z))/(2*r)
+    gz=(land(x,z+r)-land(x,z-r))/(2*r)
+    base=Infinity
+    let high=-Infinity
+    for(const [u,v] of roots){
+      const dx=(cs*u+sn*v)*d,dz=(-sn*u+cs*v)*d
+      const y=land(x+dx,z+dz)-gx*dx-gz*dz
+      base=Math.min(base,y)
+      high=Math.max(high,y)
+    }
+    if(high-base<h*.195||iteration===6)break
+    d*=.728
+  }
+  const near=k.near
+  k.near=true
+  const matrix=k.at(x,base-.003,z).base.elements
+  matrix[1]=gx
+  matrix[9]=gz
+  k.add(id,0,0,0,d,h,d,c,wind,a)
+  k.at()
+  k.near=near
 }

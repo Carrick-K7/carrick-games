@@ -367,3 +367,18 @@ blender --background --factory-startup --python-exit-code 1 --python tools/mater
 ~~~
 
 [船壳与航迹](tests/marine.mjs)核对双向边、体积、甲板高度、吃水和尾流。[轮索装配](tests/sheaves.mjs)直接对实例化后的近远档网格投射射线，核对两端回转、绳槽、夹钳和车厢吊点。[复拍机位](tests/marineViews.mjs)锁定原航班秒数与空间坐标。
+
+## V4.13.0　岬角与花径
+
+- [地形细分](src/landform.ts)沿用五处岬角与栖霞山原始高程。岬角纵向每格三分，横切侵蚀纹的一轴每格五分，栖霞山在两个方向上均分为二。中景取同一批顶点和法线，全城远景保留原有共边裁减。地表着色仍依海拔、坡度、阴影与原有底色混合。河道、海域、登山路线和基础高度函数沿用原值。
+- [草皮](tools/sward.ptex)用 Material Maker 1.8 原创，细土、丛生密度和三层弯曲叶丝共用周期坐标。Blender 模板导出 4096 × 4096 原稿，按 2.40 × 1.20 米烘焙为 2048 × 1024，间距 1.171875 mm。R 表示覆盖度，GB 保存 128 加 140 倍切线法线的 XZ 分量。线性采样、首行对应 V 零点、各向异性 8。覆盖度决定 0.177 至 2.607 mm 的表面起伏和 0.794 至 0.958 的干燥粗糙度。无金属分量。局部土色沿用地块色，日照、湿润与细节滤波在 [草地着色](src/sward.ts) 内计算。第二次采样旋转并改变尺度，法线转回世界坐标后按坡面投影。
+- [地被](src/meadow.ts)的草坡和[林荫道](src/avenues.ts)树池花色由世界坐标固定，建筑旁的灌木伴生花随花箱取局部坐标，整栋转向不换花色。近景的 [花冠与叶片](src/wildflowers.ts) 用逐圈放样生成并闭合，分别形成四、五、六、七及九瓣的轮廓、两种五瓣变体、花盘和花粉。两档根和茎对齐，近景切换距离为分块包围球外九个单位。山坡沿实际三角面插值，拟合倾斜基座。草叶保持向上生长。遇到陡峭转折先缩小覆盖半径，逐点测量两档根系后确定高度。保留农作物原有动态绘制和地下部分的固定位置。
+- 复建时用独立空目录。Windows 的 Material Maker 在安装目录中运行，输入输出使用绝对路径。烘焙脚本在游戏目录执行。
+
+~~~sh
+material_maker.exe --export-material -t Blender --size 4096 -o "$MM" "$SRC/tools/sward.ptex"
+python3 tools/bake_sward.py "$MM/sward_albedo.png" "$OUT/sward.png" --channels "$OUT/channels"
+cmp src/sward.png "$OUT/sward.png"
+~~~
+
+[像素检查](tests/sward.mjs)独立还原坡度及纹理接缝。[草花检查](tests/herbarium.mjs)对照两档落点、闭合、体积、花粉和切换。[地形检查](tests/forest.mjs)对每个采样点投射射线，与实际索引面求交。[实机机位](tests/fieldViews.mjs)使用原版坐标、固定时刻和风摆秒数。

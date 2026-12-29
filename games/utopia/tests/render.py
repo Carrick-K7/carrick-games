@@ -57,6 +57,10 @@ def run(name):
  asphalt=ctx.texture(rockbed.size,3,rockbed.tobytes(),alignment=1)
  asphalt.build_mipmaps()
  asphalt.use(15)
+ turf=Image.open(Path(__file__).resolve().parents[1]/'src'/'sward.png')
+ sward=ctx.texture(turf.size,3,turf.tobytes(),alignment=1)
+ sward.build_mipmaps()
+ sward.use(5)
  clay=Image.open(Path(__file__).resolve().parents[1]/'src'/'kilnSurface.png')
  kiln=ctx.texture(clay.size,3,clay.tobytes(),alignment=1)
  kiln.build_mipmaps()
@@ -94,6 +98,7 @@ def run(name):
  uniforms['limestone']=13
  uniforms['brick']=14
  uniforms['asphalt']=15
+ uniforms['sward']=5
  for pr in [shadow,mat,back,water,post,blur]:
   for key,val in uniforms.items():
    if key not in pr:continue

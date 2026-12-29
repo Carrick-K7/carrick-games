@@ -122,7 +122,8 @@ function promenade(k: Kit, m: Ribbons, e: Edge, r: () => number) {
     k.add('round', 0, 0.56, 0, 3.54, 0.09, 2.68, 0x90b666, 8)
     tree(k, 0, 0, 3.3 + 1.5 * r(), r, 0.58, true)
     for (const s of [-1, 1]) {
-      shrub(k, 1.14 * s, 0.28, 0.96, r, 0.6)
+      // Repeating local offsets belong to different beds on this fixed avenue.
+      shrub(k, 1.14 * s, 0.28, 0.96, r, 0.6, 'promenade')
       grass(k, 0.51 * s, 0.6, -0.43, 0.79, 0.4, i)
       k.box(0, 0.55, s * 1.53, 1.96, 0.18, 0.45, 0xb78158)
     }
