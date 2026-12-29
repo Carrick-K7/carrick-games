@@ -6,6 +6,14 @@
 
 [空间和复建](qa/visual/medicine.md)、[静帧](qa/visual/medicine-images.json.gz)、[横移](qa/visual/medicine-motion.json.gz)、[驾驶帧率](qa/materials/README.md)及[验收索引](qa/visual/PROGRESS.md)。本批单独对照 2.13.0。正式状态请核对 [Reality 发布记录](https://games.carrick7.com/release-state/reality.json)。
 
+### 同一候选内的车门交接修复
+
+2.13.0 的 [V4 第一次验证](https://github.com/Carrick-K7/carrick-games/actions/runs/52449855779/job/162253294526)通过 56 / 57 项浏览器测试。失败的存档已有步行角色，车门只开到 0.405，掩码为 1。旧正式版维持 2.10.0。2.14.0 包含停车楼和本次修复。
+
+车辆仍在站台时关完门，手动驾驶已把路线指针移到下一站。此时单独开门再按 F，原逻辑跳过了站台交接。179 先驱站 22521、157 文礼站和 925A 的 47009 均可复现。现在先查当前停靠位，只有手动驾驶仍对准刚服务的上一站，才用该站的真实下车点，并保留已经服务的标记。[车门回归](tests/sg-doors.spec.ts)覆盖完全关门、单门操作、落客、重载、上车和再次关门。继续要求停车、两扇门完全打开和原站号。
+
+建模对照使用 `70369d16` 的独立视觉样本。完成对照后上述运行修复仅涉及 `dist/singapore.js`，未改渲染、网格或机位。核对 238 个样本输入，修复前后有序摘要分别为 `634ba95cf36f55e8210aab1a94dc8a74d8be1b35e96ad31ab1469616f3f605cd`、`e7329adec10cdef39efb0b3d27002b471e4fff1e2af71854a8b0c25d6b572932`。正式产物另以 V4 收据核验。
+
 ## 2.13.0 · 裕廊西 659 停车楼
 
 本批对应 V01.05。按 K 选择 JM16，沿街平移查看上层车位、护栏、梁柱与顶板。首层封闭区也有纵深，保留练习区和站前路线。[按层复建与测量](qa/visual/deck.md)、[建模验收索引](qa/visual/PROGRESS.md)、[驾驶与昼夜横移帧率](qa/materials/README.md)。第六稿达到五场门槛，地下 169 路慢帧保留 90.09%，其中一次停顿约 744 毫秒。后续应保留该场全部样本，接着在南大 40429 做 V01.06。其他停车楼仍需逐片复验。

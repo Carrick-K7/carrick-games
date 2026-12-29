@@ -55,6 +55,14 @@ test('Singapore platform handover opens the aligned door after an individual doo
     await expect(page.locator('#door0')).toBeVisible({ timeout: 65000 });
     expect((await state()).b.stopId).toBe(id);
     if ((await state()).car.open) await page.keyboard.press('t');
+    // Force a full closure at Pioneer. The route has advanced, but the
+    // bus is still at the same platform. Keep both immediate cases too.
+    if (route === '179') {
+      await expect.poll(async () => {
+        const { car, b } = await state();
+        return [car.v, car.door, b.index, b.served];
+      }, { timeout: 18000 }).toEqual([0, 0, stop + 1, stop]);
+    }
     await page.keyboard.press(String(6 + entry));
     await expect(page.locator('#door' + entry)).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#door' + (1 - entry))).toHaveAttribute('aria-pressed', 'false');
@@ -63,6 +71,8 @@ test('Singapore platform handover opens the aligned door after an individual doo
     const saved = await state();
     expect(saved.car).toMatchObject({ v: 0, door: 1, doorMask: 3, open: true });
     expect(saved.car.doorPanels.slice(0, 2)).toEqual([1, 1]);
+    expect(saved.b).toMatchObject({ no: route, dir, index: stop, stopId: id, auto: false });
+    if (route === '179') expect(saved.b.served).toBe(stop);
     await page.goto('/reality/?city=sg&cpu=1');
     await expect(page.locator('#loader')).toBeHidden({ timeout: 65000 });
     await expect(page.locator('#drive')).toContainText('上车');
@@ -72,6 +82,10 @@ test('Singapore platform handover opens the aligned door after an individual doo
     await expect(page.locator('#door1')).toHaveAttribute('aria-pressed', 'true');
     expect((await state()).foot).toBeNull();
     expect((await state()).b).toMatchObject({ no: route, dir, stopId: id, auto: false });
+    if (route === '179') {
+      await page.keyboard.press('t');
+      await expect.poll(async () => (await state()).b.index, { timeout: 18000 }).toBe(stop + 1);
+    }
   }
   expect(errors).toEqual([]);
 });

@@ -191,6 +191,24 @@ function stepOff(landing){
  }
  resetCam();save()
 }
+function atPlatform(call){
+ if(call?.stand)return docked(car,call.stand)
+ if(call?.id==='22009'&&call.berth)return distTo(car,call.bay)<1.9
+ return atBay(car,call)
+}
+function exitPlatform(){
+ if(!bus)return
+ const call=bus.list[bus.index]
+ if(atPlatform(call))return call
+ // Closing the last door advances the route before the wheels move.
+ // F can still use the previous platform, but only at its actual bay.
+ // Keep served so reboarding cannot serve or announce that stop twice.
+ if(bus.auto||bus.index<=0||bus.served!==bus.index-1)return
+ const previous=bus.list[bus.served]
+ if(!atPlatform(previous))return
+ bus.index=bus.served
+ return previous
+}
 function board(){
  stop()
  if(fare?.boarding>0){toast('请等乘客上下车并关好车门');return}
@@ -224,16 +242,21 @@ function board(){
  if(bus?.live&&bus.auto&&(!car.open||car.door<.93)){
   toast('到站开门后按 F 下车');return
  }
+ const call=exitPlatform()
  if(bus)bus.auto=false
  car.v=0
- const call=bus?.list[bus.index]
- if(call?.stand&&docked(car,call.stand)){
+ if(call?.stand){
   const s=call.stand
   stepOff({...s.exit,base:0,ok:true,waiting:s.key})
   toast(s.label+'　·　沿黄色引导带步行换乘'+(bus?'　·　F 返回车内':''))
   return
  }
- if(atBay(car,call)){
+ if(call?.id==='22009'&&call.berth){
+  const e=call.east?boardingPoint(call.gate):null
+  const [x,z]=e?[e.x,e.z]:call.alight?world(51.6,uv(call.bay.x,call.bay.z)[1]):world(gateX(call.gate),3.1)
+  stepOff({x,z,h:origin[2]+(e?-PI/2:PI),y:1.67,base:0,ok:true});return
+ }
+ if(call){
   const e=kerb(call.id).exit
   stepOff({...e,y:e.y??1.67,base:0,ok:true})
   if(call.id==='27211'){
@@ -241,11 +264,6 @@ function board(){
    toast('沿有盖步道直行，过支路右转，再向左上坡至 The Arc',5200)
   }else toast('已到 '+call.name+(bus?'　·　5 换乘　·　F 返回车内':'　·　5 换乘　·　跟随车位标记找车'))
   return
- }
- if(call?.id==='22009'&&call.berth&&distTo(car,call.bay)<1.9){
-  const e=call.east?boardingPoint(call.gate):null
-  const [x,z]=e?[e.x,e.z]:call.alight?world(51.6,uv(call.bay.x,call.bay.z)[1]):world(gateX(call.gate),3.1)
-  stepOff({x,z,h:origin[2]+(e?-PI/2:PI),y:1.67,base:0,ok:true});return
  }
  if(car.garage&&!bus){
   const spot=pedestrianExit(car)
