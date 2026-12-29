@@ -1,6 +1,6 @@
 // Shared linear blend skinning for WebGL, the CPU renderer and the model exporter.
 import * as T from './vendor/three.core.js'
-import {bind,boneNames,hierarchy} from './motion.js?v=2.22.37'
+import {bind,boneNames,hierarchy} from './motion.js?v=2.22.38'
 const V=(...a)=>new T.Vector3(...a),M=()=>new T.Matrix4(),ids=Object.fromEntries(boneNames.map((k,i)=>[k,i]))
 const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)}
 const templates=new WeakMap()
@@ -159,6 +159,7 @@ function portrait(source,who){
 function dynamicCopy(source){
  const out=new T.BufferGeometry()
  for(const [k,attr] of Object.entries(source.attributes))out.setAttribute(k,k==='position'||k==='normal'?attr.clone():attr)
+ if(source.userData.face)out.userData.face=true
  out.setIndex(source.index);out.userData.chunks=source.userData.chunks.slice();out.userData.forge=true
  return out
 }

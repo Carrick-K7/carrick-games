@@ -1,9 +1,9 @@
 const dither=[.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5]
-import {onFullSize} from './preparation.js?v=2.22.37'
-import {coast} from './harbour.js?v=2.22.37'
+import {onFullSize} from './preparation.js?v=2.22.38'
+import {coast} from './harbour.js?v=2.22.38'
 const gx=coast.groundX,gz=coast.groundZ,ux=512/gx,uz=1024/gz
 // Portable perspective rasterizer. Consumes the same indexed meshes as the accelerated path.
-import {lightFrame,skyBelt,highAir} from './daylight.js?v=2.22.37'
+import {lightFrame,skyBelt,highAir} from './daylight.js?v=2.22.38'
 import * as T from './vendor/three.core.js';
 const textures=new WeakMap();
 function skyPixels(img){return pixels(img,4096,768,true)}
@@ -22,7 +22,7 @@ function skyColour(tex,u,v){
  return v<0?dome[Math.min(capHeight,-v)|0]:tex[(Math.min(767,v)<<12)+u]
 }
 // Bilinear sRGB samples in packed 8-bit pairs for the studio and high detail modes.
-function sampleRGB(p,u,v,maskU,maskV,shift){
+export function sampleRGB(p,u,v,maskU,maskV,shift){
  // Split each signed coordinate once at the existing 1/32 texel grid.
  // Arithmetic shifts preserve floor and wrapping at negative UVs.
  const x=Math.floor(u*32)|0,y=Math.floor(v*32)|0,f=x&31,g=y&31
@@ -293,6 +293,7 @@ export class Raster{
   sprites.sort((a,b)=>a.renderOrder-b.renderOrder||a.userData.viewDepth-b.userData.viewDepth)
   for(const s of sprites)this.sprite(s,cam)
   if(this.layer||!this.deferPresent){
+   if(this.photo&&this.layer)this.photo.develop(this)
    if(this.field&&this.lightTable)lightFrame(this.buf,this.lightTable)
    this.ctx.putImageData(this.image,0,0)
   }
@@ -318,7 +319,9 @@ export class Raster{
   const steel=mat.name==='blued'||mat.name==='edge'||mat.userData.finish==='steel',oil=mat.name==='walnut'||mat.userData.finish==='wood'
   const bright=baked&&mat.name.endsWith('_Bright')
   const finish=steel||oil||mat.name==='shellac'||coating
-  const satin=mat.userData.surface||mat.userData.powder?satinResponse(geo,mat):null
+  const photo=forged&&this.layer&&this.photo
+  if(photo)photo.prepare(mat,at,!!curved,geo.userData.face)
+  const satin=!photo&&(mat.userData.surface||mat.userData.powder)?satinResponse(geo,mat):null
   const blade=mat.userData.knife
   const polish=blade?(mat.name==='edge'?.54:.31):steel?(baked?.286:.173):oil?(baked?.065:.037):.026
   const basis=this.layer&&!this.showroom&&this.viewWorld
@@ -359,6 +362,11 @@ export class Raster{
      const rx=nv[0]*x+nv[4]*y+nv[8]*z,ry=nv[1]*x+nv[5]*y+nv[9]*z,rz=nv[2]*x+nv[6]*y+nv[10]*z
      const unit=scaled?unitScale(rx,ry,rz):1
      const vx=rx*unit,vy=ry*unit,vz=rz*unit
+     if(photo){
+      photo.normal(j,k,vx,vy,vz)
+      ar[j]=Math.sqrt(cc[i]*red);ag[j]=Math.sqrt(cc[i+1]*green);ab0[j]=Math.sqrt(cc[i+2]*blue)
+      continue
+     }
      const ny=basis?basis[1]*vx+basis[5]*vy+basis[9]*vz:(nw[1]*x+nw[5]*y+nw[9]*z)*unit
      const sun=Math.max(0,x*lx+y*ly+z*lz)*unit*(1-.84*block)
      // Warm key, cool hemisphere, and a view-dependent strip reflection.
@@ -479,6 +487,7 @@ export class Raster{
        const t=(near-az[a])/(az[b]-az[a]);
        ax[tail]=ax[a]+t*(ax[b]-ax[a]);ay[tail]=ay[a]+t*(ay[b]-ay[a]);az[tail]=near;
        au[tail]=au[a]+(au[b]-au[a])*t;av[tail]=av[a]+(av[b]-av[a])*t;if(high){
+        if(photo)photo.clip(tail,a,b,t)
         ar[tail]=ar[a]+t*(ar[b]-ar[a]);ag[tail]=ag[a]+t*(ag[b]-ag[a]);ab0[tail]=ab0[a]+t*(ab0[b]-ab0[a]);
        }
        poly[size++]=tail++
@@ -522,6 +531,8 @@ export class Raster{
    gx=dx1*(ag[b]-gg)+dx2*(ag[c]-gg);gy=dy1*(ag[b]-gg)+dy2*(ag[c]-gg);
    bx=dx1*(ab0[b]-bb)+dx2*(ab0[c]-bb);by=dy1*(ab0[b]-bb)+dy2*(ab0[c]-bb)
   }
+  const photo=this.smooth&&this.photo
+  if(photo)photo.plane(a,b,c,z0,z1,z2,dx1,dx2,dy1,dy2,ux,uy,vx,vy,ua,va,ddx,ddy,cross)
   const s0=(x1-x0)/(y1-y0),s1=(x2-x1)/(y2-y1),s2=(x0-x2)/(y0-y2);
   for(let y=yStart;y<yEnd;y++){
    const py=y+.5,off=py-y0;
@@ -530,6 +541,11 @@ export class Raster{
    const start=Math.max(0,Math.ceil(Math.min(l,r)-.5)),end=Math.min(w,Math.ceil(Math.max(l,r)-.5));
    if(start>=end)continue
    let ix=y*w+start,delta=start+.5-x0,d=z0+delta*ddx+off*ddy,u=ua+delta*ux+off*uy,v=va+delta*vx+off*vy;
+   if(photo){
+    photo.strip(this,tex,opacity,start,end,y,ix,d,ddx,u,v,ux,vx,delta,off,
+     rr+delta*rx+off*ry,gg+delta*gx+off*gy,bb+delta*bx+off*by,rx,gx,bx)
+    continue
+   }
    if(smooth){
     let R=rr+delta*rx+off*ry,G=gg+delta*gx+off*gy,B=bb+delta*bx+off*by;
     for(let x=start;x<end;x++,ix++,d+=ddx,u+=ux,v+=vx,R+=rx,G+=gx,B+=bx){
