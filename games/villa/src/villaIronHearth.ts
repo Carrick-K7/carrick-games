@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FIRED_CHEEK, FIRED_BEARER, FIRED_STOCK } from './villaCastGrate.js';
 
-import { installSurfaceFinish } from './villaSurfaceBounds.js';
+import { installTupleFinish } from './villaSurfaceBounds.js';
 
 /** The sand impression and the rolled edge age at different rates. Follow
  * the casting in millimetres so the cavities stay still on camera movement.
@@ -48,7 +48,7 @@ const castSkin=`
 
 export function fettleIron(m:THREE.MeshStandardMaterial) {
   const declaration='#include <common>\nvarying vec3 vCasting;';
-  installSurfaceFinish(m,shader=>{
+  installTupleFinish(m,shader=>{
     shader.vertexShader=shader.vertexShader
       .replace('#include <common>',declaration)
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvCasting=position;');

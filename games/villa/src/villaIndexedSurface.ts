@@ -1,3 +1,4 @@
+import { finishUsesTuples } from './villaSurfaceBounds.js';
 import { compileCoats } from './villaCompanionGroom.js';
 import * as THREE from 'three';
 
@@ -11,7 +12,7 @@ type Scratch = { slots: Uint32Array; remap: Uint32Array };
 function ordinaryMaterial(m: THREE.Material) {
   // A custom vertex shader can depend on gl_VertexID even with identical vertex attributes.
   return (m instanceof THREE.MeshStandardMaterial || m instanceof THREE.MeshBasicMaterial || m instanceof THREE.MeshPhongMaterial) &&
-    (m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile || m.onBeforeCompile === compileCoats) &&
+    (finishUsesTuples(m) || m.onBeforeCompile === compileCoats) &&
     m.onBeforeRender === THREE.Material.prototype.onBeforeRender;
 }
 
