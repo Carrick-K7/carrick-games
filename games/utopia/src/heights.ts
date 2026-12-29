@@ -1,13 +1,10 @@
+import { cableCars, drive, haul, saddles } from './ropeway.ts'
 import * as T from 'three'
 import { terrain } from './terrainLOD.ts'
-import { Kit, custom, cream, glass, ink, iron, gold, paper } from './kit.ts'
+import { Kit, custom, cream, ink, iron, gold } from './kit.ts'
 import {
   cableLine,
   cableYaw,
-  gauge,
-  returnRope,
-  hanger,
-  gondola,
   ridgeY,
   trail,
   trailGround,
@@ -66,13 +63,7 @@ function platform(k: Kit, u: number) {
   k.add('round', 2.61, 5.22, 0, 5.78, 0.48, 9.91, cream)
   k.add('round', 2.61, 4.96, 0, 5.81, 0.18, 9.94, 0xc24125)
   k.cyl(0, 4.49, 0, 2.08, 0.23, steel)
-  for (let j = 0; j < 24; j++) {
-    const a = (pi * j) / 12,
-      b = a + pi / 12,
-      r = gauge - 0.095
-    k.rod(r * cos(a), 4.46, r * sin(a), r * cos(b), 4.46, r * sin(b), 0.16, steel)
-    if (j % 3 === 0) k.rod(0, 4.48, 0, r * cos(a), 4.48, r * sin(a), 0.17, steel)
-  }
+  drive(k)
   k.cyl(0, 4.68, 0, 0.67, 0.58, ink)
   k.cyl(0, 2.25, 0, 0.47, 4.4, steel)
   for (const z of [-4.36, 4.36]) {
@@ -102,25 +93,12 @@ function tramway(k: Kit) {
       k.box(0, 0.57, 0, 0.38, 0.27, 5.42, steel)
       for (const s of [-1, 1]) {
         k.rod(0, -2, 0, 0, 0.51, s * 1.07, 0.22, steel)
-        k.box(0, 0.32, s * gauge, 0.18, 0.21, 0.28, ink)
+        saddles(k, i/4, s)
         k.box(0, 0.77, s * 2.51, 0.28, 0.18, 0.32, gold, 9)
       }
     } else platform(k, i / 4)
   }
-  k.at()
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 80; i++) {
-      const a = cableLine(i / 80, s),
-        b = cableLine((i + 1) / 80, s)
-      k.rod(a.x, a.y, a.z, b.x, b.y, b.z, 0.061, ink)
-    }
-  }
-  for (const u of [0, 1])
-    for (let i = 0; i < 32; i++) {
-      const a = returnRope(u, (pi * i) / 32),
-        b = returnRope(u, (pi * (i + 1)) / 32)
-      k.rod(a.x, a.y, a.z, b.x, b.y, b.z, 0.061, ink)
-    }
+  haul(k)
   // Quayside walkway and switchback steps to the lower station.
   k.box(-142, -0.64, -84, 13, 1.41, 16, 0xc6bca5)
   for (let i = 0; i < 20; i++) k.box(-136 - i * 0.39, 0.1 + i * 0.1, -80, 0.415, 0.2 + i * 0.2, 3.4, timber)
@@ -193,19 +171,4 @@ export function highlands(k: Kit) {
   }
   tramway(k)
 }
-export function cabins(k: Kit, t: number) {
-  for (let i = 0; i < 8; i++) {
-    const p = gondola(t, i),
-      paint = i % 2 ? 0xebac3c : 0xd94a35
-    k.at(p.x, p.y, p.z, p.yaw)
-    k.cyl(0, (hanger + 0.84) / 2, 0, 0.094, hanger - 0.82, ink)
-    k.box(0, hanger, 0, 0.26, 0.16, 0.14, steel)
-    k.add('round', 0, -0.59, 0, 2.23, 0.68, 1.61, paint)
-    k.add('round', 0, 0.19, 0, 2.12, 1.02, 1.54, glass, [1, 3, 1, 1])
-    k.add('round', 0, 0.79, 0, 2.29, 0.2, 1.73, paper)
-    for (const s of [-1, 1]) {
-      k.box(0, -0.29, 0.805 * s, 2.1, 0.078, 0.05, cream, 3)
-      for (let j = -1; j <= 1; j++) k.box(0.9 * j, 0.2, 0.769 * s, 0.064, 1, 0.06, steel)
-    }
-  }
-}
+export const cabins = cableCars

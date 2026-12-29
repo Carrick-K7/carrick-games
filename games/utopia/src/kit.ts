@@ -232,6 +232,12 @@ export class Kit {
     if (angle) this.base.multiply(temp.makeRotationZ(angle))
     return this
   }
+  // Detail local to one moving vehicle. Read the translated origin
+  // so a gangway or a passing gondola cannot refine the entire line.
+  nearOrigin(range: number) {
+    const e=this.observer, m=this.base.elements
+    return !e || (e.x-m[12])**2+(e.y-m[13])**2+(e.z-m[14])**2<range*range
+  }
   reset(eye?: T.Vector3) {
     this.batch?.dispose()
     this.batch = undefined
