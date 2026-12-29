@@ -60,3 +60,16 @@ it('bounds the self-light on each aperture and plaster without suppressing emiss
     }
   }
 });
+
+it('bounds the opal bulb only on the registered shade faces, including the software loop',()=>{
+  for(const software of [false,true]){
+    const full=villaLocalLampLoop(stock,software);
+    const houses=screenNearLamp(full,false,false,true);
+    const count=full.split('getPointLightInfo(').length-1;
+    expect(houses.split('vVillaDiffuser').length-1).toBe(count);
+    expect(houses).toContain('mix(1.,mix(.54*lightGap');
+    expect(screenNearLamp(full,false)).not.toContain('vVillaDiffuser');
+    expect(screenNearLamp(full,false,true)).not.toContain('vVillaDiffuser');
+    expect(screenNearLamp(full,true)).not.toContain('vVillaDiffuser');
+  }
+});
