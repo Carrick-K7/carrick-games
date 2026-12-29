@@ -351,3 +351,19 @@ blender --background --factory-startup --python-exit-code 1 --python tools/mater
 - [廊桥](src/boardingBridge.ts)按实际前舱门的位置确定固定铰点、伸缩量和转角。边缘密封罩随机身曲率变形。机位为 A1 至 A6，原有两架动态客机和四架静态客机共用同一套几何。[航站楼](src/concourse.ts)的弧顶分开处理采光带与顶板，使用同一条拱线放置外肋、端墙和内侧吊点。控制室斜窗和地面灯具独立装配。
 - [实机镜头](tests/flightViews.mjs)使用 airframes、gates、terminal 三组，时间取自原有航班周期。航路、班次、机位和观景相机不变。
 - 起落架把开孔轮毂、制动盘、中央轮盖和八只螺帽分开建模。轮胎和轮毂共用收放支点，近远网格沿同一旋转截面生成。[地勤车](src/airside.ts)的斜风挡与车体逐层放样，配后视镜、格栅、雨刷与灯座。两档候机椅以同一曲面构造软垫，叉形椅脚与共用横梁相接。
+
+## V4.12.2　从码头到山顶
+
+- [船体放样](src/shipyard.ts)沿局部 +X 取横截面，分别控制船艉展宽、船首收束和首尾舷弧。四种封闭船壳各有水线带与甲板，两档网格共用尺度。双体渡轮沿横向 ±0.94 布置两条船壳。客舱采用分格窗，船首、舷栏与救生圈分别成型。主帆、前帆、条纹和帆骨共用同一曲面坐标。货船与驳船分用箱垛、折臂吊和舱盖。船体与尾流沿用 [原航迹](src/water.ts) 和 [渡轮朝向](src/places.ts)。乘客和相机高度仍由原有航班数据决定。
+- [客舱座椅](src/marineSeat.ts)用两档截面放样做软包，压边缝随截面收拢，面料沿用自制织纹。船舱和缆车将腰板、地板与窗台分拆。靠窗的座位有独立座架，缆车每排中间两根扶手由相邻乘客共用。驾驶台在挡风玻璃下布置双屏、三辐舵轮和雨刷。按观察点到各船或吊厢原点的距离切换近景细节。
+- [索道](src/ropeway.ts)在两站的水平段边界设置精确分点，再按弦高细分。夹钳前后两片钳口可跨越坡折，吊杆保持铅垂。托轮轴心沿索曲线法向偏移，缆绳从轮下方通过。轮槽和站内回转轮为夹具留出下方空间，车厢用独立玻璃、窗梃、座垫、扶手、顶灯与防撞带表现厚度。
+- [导向轮](tools/sheave.py)采用 build123d 0.15.0。直径 464 mm，轮宽 168 mm，内孔直径 72 mm，六处减重孔。半径 66 mm 的槽面与直径 122 mm 的缆绳配合。局部 +Z 为轴向，原点位于前端面中心。毫米换算沿用 1 城市单位对应 2 米。源文件和参数均为本作自制，不依赖运行时 CAD 或远程材质。
+
+~~~sh
+"$CAD_PYTHON" tools/sheave.py "$OUT"
+cmp "$OUT/sheave.json" src/sheave.json
+cmp "$OUT/sheaveFar.json" src/sheaveFar.json
+blender --background --factory-startup --python-exit-code 1 --python tools/material_stage.py -- --parts "$OUT/check" sheave sheaveFar
+~~~
+
+[船壳与航迹](tests/marine.mjs)核对双向边、体积、甲板高度、吃水和尾流。[轮索装配](tests/sheaves.mjs)直接对实例化后的近远档网格投射射线，核对两端回转、绳槽、夹钳和车厢吊点。[复拍机位](tests/marineViews.mjs)锁定原航班秒数与空间坐标。
