@@ -1,3 +1,4 @@
+import { extinguisher, ivPole, privacyScreens } from './careHardware.ts'
 import { jackets, radios } from './rescueObjects.ts'
 import { shell, thin } from './civicObjects.ts'
 import { furnishing as m } from './houseSurface.ts'
@@ -73,6 +74,7 @@ export function civicInside(k: Kit, kind: CivicKind, section = false) {
     reception(k, c, section)
   } else if (kind === 'fire') {
     jackets(k)
+    extinguisher(k)
   } else if (kind === 'school') {
     classroom(k, c, section)
   } else {
@@ -103,6 +105,7 @@ export function civicInside(k: Kit, kind: CivicKind, section = false) {
   }
   if (kind === 'fire' || kind === 'police') {
     radios(k)
+    if(kind==='police') privacyScreens(k)
     if (!section && kind === 'fire')
       for (let i = 0; i < 4; i++) {
         const x = -2.03 + i * 0.74
@@ -145,6 +148,7 @@ function classroom(k: Kit, c: number, section: boolean) {
 
 function reception(k: Kit, c: number, section: boolean) {
   wardFurniture(k,c)
+  ivPole(k)
   if (section) return
   k.box(-.9, 1.6, -1.94, .54, .16, .03, paper)
   k.box(-.9, 1.6, -1.94, .16, .54, .03, paper)

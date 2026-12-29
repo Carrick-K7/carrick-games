@@ -53,6 +53,7 @@ export class Section {
   u = {
     ...roomUniforms(),
     day: uniform(1),
+    skyCycle: uniform(new T.Vector2()),
     lamps: uniform(1),
     span: uniform(new T.Vector2()),
     shade: uniform(this.shadow.depthTexture),
@@ -207,7 +208,9 @@ export class Section {
       c = this.cam
     const day = smooth((sin((w.minutes / 720 - 0.5) * pi) + 0.18) / 0.44)
     this.u.day.value = day * (1 - (w.weather === 3 ? 0.25 : w.weather ? 0.09 : 0))
-    roomDaylight(this.u, w.minutes, [0, .36, .67, 1, .18][w.weather])
+    const damp = [0, .36, .67, 1, .18][w.weather]
+    this.u.skyCycle.value.set(4 * day * (1 - day) * (1 - .82 * damp), damp)
+    roomDaylight(this.u, w.minutes, damp)
     const local=this.u.roomSun.value
     if (this.u.roomExtent.value.x>0) {
       // Let the cutaway follow the real azimuth. Near sunset use a higher
