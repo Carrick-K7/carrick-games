@@ -423,7 +423,10 @@ export class Kit {
           b.skyline = variant(horizonCanopies.get(b.kind))
           b.overview = variant(mapCanopies.get(b.kind))
         }
-        b.mesh = new T.InstancedMesh(g, effects.get(b.kind)?.(this.material) ?? this.material, b.cap)
+        // Measurement-only kits have no material or GPU resources.
+        // Keep their complete instance list without creating a glass pass.
+        const effect = this.material && effects.get(b.kind)
+        b.mesh = new T.InstancedMesh(g, effect ? effect(this.material) : this.material, b.cap)
         if (this.dynamic) b.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
         b.mesh.frustumCulled = !this.dynamic
         b.mesh.matrixAutoUpdate = false

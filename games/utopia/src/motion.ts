@@ -1,3 +1,6 @@
+import type { CourierGround } from './courierGround.ts'
+import { tyrePlane } from './tyrePlane.ts'
+import { enamelPaint, smokedGlass } from './vehicleSurface.ts'
 import { parkingPaint } from './driveMap.ts'
 import { cockpitArt, coupeArt } from './coupeArt.ts'
 import { incidentArt } from './incidentArt.ts'
@@ -13,7 +16,8 @@ import { liftCars } from './stationModels.ts'
 import { bridgeCars } from './bridgeModels.ts'
 import { express } from './lightRail.ts'
 import { busBody } from './bus.ts'
-import { greenhouse, models } from './coachwork.ts'
+import { freightDetail, coachDetail } from './fleetDetail.ts'
+import { commercial, greenhouse, models } from './coachwork.ts'
 import { runningLights, wheels } from './runningGear.ts'
 import { building } from './architecture.ts'
 import { gardens } from './gardens.ts'
@@ -47,8 +51,9 @@ function visible(a: { x: number; y: number; z: number }, r: number) {
 const black = 0x213344,
   red = 0xfe5134,
   warm = 0xffeca8
-export function car(k: Kit, c: Car, close: boolean, far = false, detail = close) {
-  k.at(c.x, c.y, c.z, c.a).grade(c.slope)
+export function car(k: Kit, c: Car, close: boolean, far = false, detail = close, fine = true) {
+  const plane = tyrePlane(c)
+  k.at(c.x, plane.y, c.z, c.a).grade(plane.slope)
   const t = c.kind,
     bus = t === 2 || t === 11 || t === 13,
     truck = t === 3 || t === 10,
@@ -62,8 +67,8 @@ export function car(k: Kit, c: Car, close: boolean, far = false, detail = close)
     model = models[t],
     belt = model?.belt ?? (bus ? .73 : .68),
     rad = model?.r ?? (bus ? .24 : .208)
-  if (close && model) k.add(model.body, 0, 0, 0, 1, 1, 1, col)
-  else k.add(paint, 0, (belt + 0.16) * 0.5, 0, L, belt - 0.16, w, col)
+  if (close) k.add(model?.body ?? commercial[t]!, 0, 0, 0, 1, 1, 1, col, enamelPaint)
+  else k.add(paint, 0, (belt + 0.16) * 0.5, 0, L, belt - 0.16, w, col, enamelPaint)
   if (c.ev) {
     const Y = model!.h + (model!.estate ? .228 : .114)
     k.cyl(0, Y, 0, 0.37, 0.134, 0x1f4155)
@@ -90,7 +95,7 @@ export function car(k: Kit, c: Car, close: boolean, far = false, detail = close)
     k.box(-0.5 * L, belt * 0.611, 0, 0.048, 0.139, w * 0.788, red, c.parking?.phase === 'park' ? 0 : 9)
     return
   }
-  k.box(0, .213, 0, L - (model ? .31 : .11), .134, w * (close && model ? .784 : .968), 0x243844)
+  k.box(0, .213, 0, L - (model ? .31 : .11), .134, w * (close ? .496 : .968), 0x243844)
   const occupant = (x: number, y: number, z: number, h: number, side: number) => {
     if (c.parking?.phase === 'park') return
     const rider = c.ev?.order?.aboard ? c.ev.order.p : c.onboard
@@ -105,17 +110,18 @@ export function car(k: Kit, c: Car, close: boolean, far = false, detail = close)
     k.rod(x + 0.043, y - 0.07, z, x + 0.205, y - 0.038, z, 0.037, 0x798e93)
   }
   if (bus) {
-    if (close) occupant(L * .5 - .47, 1.052, -w * .496, .46, -1)
-    if (close && c.onboard) occupant(-.38, 1.052, w * .496, .46, 1)
-    busBody(k, c, close)
+    if (close && !detail) occupant(L * .5 - .47, 1.052, -w * .496, .46, -1)
+    if (close && !detail && c.onboard) occupant(-.38, 1.052, w * .496, .46, 1)
+    busBody(k, c, close, detail)
+    if (detail) coachDetail(k, t, L, w)
   } else if (truck) {
     const cc = t === 10 ? 0x85bbc7 : cream
-    k.box(-0.568, 0.985, 0, L - 1.12, 1.29, w + 0.022, cc)
-    k.add(paint, L * 0.5 - 0.56, 0.96, 0, 0.974, 0.64, w * 0.95, black)
-    k.box(L * 0.5 - 0.56, 1.31, 0, 1.02, 0.12, w, col)
+    k.box(-.568, 1.074, 0, L-1.12, 1.112, w+.022, cc, enamelPaint)
+    k.add(paint, L * 0.5 - 0.56, 0.974, 0, 0.974, 0.608, w * 0.95, black, smokedGlass)
+    k.box(L * 0.5 - 0.56, 1.31, 0, 1.02, 0.12, w, col, enamelPaint)
     k.box(-0.573, 0.82, 0, L - 1.11, 0.136, w + 0.032, t === 10 ? paper : col)
     if (close) occupant(L * 0.5 - 0.536, 0.98, -w * 0.48, 0.55, -1)
-    if (t === 10) k.box(L * 0.5 - 1.06, 1.471, 0, 0.34, 0.249, 0.97, cream)
+    if (t === 10) k.box(L * 0.5 - 1.06, 1.471, 0, 0.34, 0.249, 0.97, cream, enamelPaint)
     if (c.delivery && close) {
       const label = labels.indexOf('鲜送 117')
       k.box(-L / 2 - 0.061, 1.164, 0, 0.032, 0.305, 0.987, 0x117269)
@@ -125,12 +131,9 @@ export function car(k: Kit, c: Car, close: boolean, far = false, detail = close)
         sign(k, -0.6, 1.198, side * w * 0.555, 1.76, 0.396, 0x117269, label, side > 0 ? 0 : pi)
       }
     }
-    if (close)
-      for (let j of [-1, 1]) {
-        k.box(-L * 0.5 - 0.028, 1, j * 0.27, 0.042, 0.98, 0.039, iron)
-        for (let a = 0; a < 5; a++)
-          k.box(-L * 0.5 + 0.16 + a * 0.37, 1.24, j * w * 0.516, 0.033, 0.786, 0.04, paper)
-      }
+    if(detail)freightDetail(k,L,w,col,t===10,!!c.delivery)
+    else if(close)for(const side of [-1,1])
+      k.box(-L*.5-.053,1.074,side*.245,.03,1.045,.03,iron)
   } else if (model) {
     const { h: roof, ch, cx } = model
     greenhouse(k, model, col, close, detail)
@@ -159,7 +162,7 @@ export function car(k: Kit, c: Car, close: boolean, far = false, detail = close)
     }
     if (suv) k.add('c', -L * 0.5, 0.627, 0, 0.533, 0.179, 0.533, ink, 0, 0, 0, pi / 2)
   }
-  wheels(k, c, rad, close, detail)
+  wheels(k, c, rad, close, detail, fine)
   runningLights(k, c, belt, close, detail)
 }
 export function boat(k: Kit, x: number, z: number, a: number, t: number, style: number) {
@@ -238,7 +241,7 @@ function surroundings(k: Kit, t: number) {
   )
   traffic(k, t)
 }
-export function move(k: Kit, w: Simulation, cam: PerspectiveCamera, street: Street | null, moving?: Lot | null) {
+export function move(k: Kit, w: Simulation, cam: PerspectiveCamera, street: Street | null, moving?: Lot | null, deliveryFloor?: CourierGround) {
   const eye = cam.position
   frustum.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
   k.reset(eye)
@@ -282,12 +285,12 @@ export function move(k: Kit, w: Simulation, cam: PerspectiveCamera, street: Stre
     parkingPaint(k,w)
     if (coupe.cockpit) cockpitArt(k,coupe)
   }
-  if (coupe?.owned && !(coupe.active && coupe.cockpit) && visible(coupe,2)) coupeArt(k,coupe,near(coupe,62))
+  if (coupe?.owned && !(coupe.active && coupe.cockpit) && visible(coupe,2)) coupeArt(k,coupe,near(coupe,62),near(coupe,6.5))
   for (const c of w.cars) if (c !== w.driver && visible(c, 3.2)) {
-    if (c.response) emergencyVehicle(k,c,c.response,w.t,near(c,50),!!w.services.current(c))
-    else car(k, c, near(c, 50), !near(c, 132), near(c, 18))
+    if (c.response) emergencyVehicle(k,c,c.response,w.t,near(c,50),!!w.services.current(c),near(c,18),near(c,6.5))
+    else car(k, c, near(c, 50), !near(c, 132), near(c, 18), near(c, 6.5))
   }
-  if (near(w.breakfast.truck, 80) && visible(w.breakfast.truck, 32)) courier(k, w.breakfast)
+  if (near(w.breakfast.truck, 80) && visible(w.breakfast.truck, 32)) courier(k, w.breakfast, deliveryFloor)
   for (const p of w.people)
     if ((!p.hidden || (p.visit && !p.visit.waiting && near(p, 28))) && visible(p, 1.84))
       pedestrian(

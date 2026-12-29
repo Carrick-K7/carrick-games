@@ -4,6 +4,38 @@ import * as T from 'three'
 import { Blueprint } from '../src/blueprint.ts'
 import { TrafficEditor } from '../src/trafficEditor.ts'
 import assert from 'node:assert/strict'
+import { softwarePresenter } from '../src/presentation.ts'
+
+// The software compositor must leave room for the HUD without building up
+// extra draws or skipping a frame.
+{
+  const paints = [], timers = [], stamps = []
+  const after = softwarePresenter(
+    (ms) => stamps.push(ms),
+    (cb) => paints.push(cb),
+    (cb, ms) => timers.push({ cb, ms }),
+  )
+  for (const elapsed of [7, 160, 177, 600, 10000, 16]) {
+    const start = stamps.at(-1) ?? 0
+    const seen = stamps.length
+    after(start)
+    assert.equal(paints.length, 1)
+    paints.shift()(start + elapsed)
+    if (elapsed > 160) {
+      assert.equal(timers.length, 1)
+      assert.equal(stamps.length, seen)
+      const { cb, ms } = timers.shift()
+      assert.equal(ms, Math.min(100, elapsed * 0.08))
+      cb()
+      assert.equal(paints.length, 1)
+      paints.shift()(start + elapsed + ms + 6)
+    }
+    assert.equal(paints.length + timers.length, 0)
+    assert.equal(stamps.length, seen + 1)
+    assert.ok(stamps.at(-1) >= start + elapsed)
+  }
+  console.log('PASS software presentation yields after long frames and resumes once')
+}
 const { window, document } = parseHTML(
   '<html><body><canvas id="game"></canvas><main id="ui"></main></body></html>',
 )
@@ -41,6 +73,7 @@ Object.assign(g, {
   world: new Simulation(sample()),
   scene: kit(),
   streets: kit(),
+  streetscape: map,
   plan: new Blueprint(),
   traffic: new TrafficEditor(),
   evolving: kit(),

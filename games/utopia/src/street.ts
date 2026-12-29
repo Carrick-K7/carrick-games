@@ -28,7 +28,7 @@ import { type Simulation, type Car, choices, onExpress } from './simulation.ts'
 import { local, street, room, depth, walkable } from './interiors.ts'
 import { fleet } from './fleet.ts'
 import type { Kit } from './kit.ts'
-import { instruments, mirror, vents } from './cockpit.ts'
+import { cabinTrim, instruments, mirror, vents } from './cockpit.ts'
 import { steering } from './runningGear.ts'
 
 export type StreetMode = 'walk' | 'drive' | 'inside'
@@ -771,6 +771,7 @@ export function cabin(k: Kit, s: Street) {
   }
   // The assisted fleet shares the street HUD's speed scale. Match the
   // accelerator and brake controls even during a parked handover.
+  cabinTrim(k,c.color,false,bus)
   instruments(k, c.color, c.speed * 7.2, steering(c), Math.max(0, s.w.throttle),
     s.w.throttle < 0, s.w.cruise, false)
   // On a bus the right side is the aisle. Otherwise carry the fascia

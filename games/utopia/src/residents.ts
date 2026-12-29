@@ -21,7 +21,7 @@ import { bar, platform, staffFloor } from './civicInside.ts'
 import { dwelling, unit } from './units.ts'
 import { localPoint, lotAngle } from './curves.ts'
 
-const coat = custom(
+export const coat = custom(
   new T.LatheGeometry(
     [
       [0, -0.5],
