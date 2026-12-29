@@ -1,4 +1,10 @@
-# Carrick Reality 进度交接 · 2026 年 12 月 28 日（新加坡）
+# Carrick Reality 进度交接 · 2026 年 12 月 29 日（新加坡）
+
+## V00 · 材质观察、几何尺度与来源核对
+
+工作树 `.worktrees/reality-streets`，分支 `codex/reality-models`，本机预览端口 5382。[V00.01–10 对应证据与复建步骤](qa/visual/studio.md)已归档。游戏目录下运行 `node check-visual-banks.mjs` 和 `node check-visual-studio.mjs` 可核对固定机位、资产出处、观察样本和跨工具尺寸。此次仅增加制作与验收工具，网页仍为 2.12.0，不单独升版。
+
+2.12.0 累计了 621 门厅与 78 号橱窗。502A 车厂交班用例在 `62aa6a40` 固定游戏时钟，核对准确班次。V4 完成本地 157 项发布检查、57 项浏览器回归、同步主线后的复验及 3,591 个文件的构建，已推送 `6eb221be06b8eeb404d64a8116ebd923bba7bd7a`。查询[该次运行](https://github.com/Carrick-K7/carrick-games/actions/runs/52432668229)及线上收据，已推送的版本不要重发。下一项为 V01.05 裕廊西 659 的结构和帧率，性能失败的稿次单独保留。
 
 ## 2.12.0 · 丹戎巴葛路 78 号橱窗
 
