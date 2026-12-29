@@ -1,3 +1,4 @@
+import { fitBower } from './villaBowerStock.js';
 import { treatmentSupplies } from './villaTreatmentTray.js';
 import { seatTrimmings } from './villaSeatCording.js';
 import { makeWarpShadow, warpShadow } from './villaWarpShadow.js';
@@ -340,9 +341,11 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     if(frame.elements[13]>=7.19)teaSetting(kit,x,y,z,'terrace');
     else upperTea(frame,x,y,z);
   }
+  const bedStock:THREE.BufferGeometry[]=[];
   function bed(definition: typeof VILLA_BEDS[number]) {
     const { origin, yaw, width: w, id } = definition;
     at(origin.x, origin.y, origin.z, yaw, () => {
+      bedStock.push(...fitBower(root,closeStock,kit.m,sewn,frame,id==='bed-guest'?'guest':'master'));
       bedstead(kit, w, definition.pillowWidth, id === 'bed-guest', sewn);
       const pillow = new THREE.Object3D(); pillow.name = `${id}/pillow`;
       pillow.position.set(definition.pillow.x, definition.pillow.y, definition.pillow.z);
@@ -746,6 +749,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   quince.finish();
   vacuumFloor.registerRugs(batches.get(sewn) ?? []);
   trestles.finish(g=>vacuumFloor.stock(g));
+  for(const member of bedStock)vacuumFloor.stock(member);
   uprights.complete(g=>vacuumFloor.stock(g));
   for (const parts of batches.values()) for (const g of parts) vacuumFloor.stock(g);
   vacuumFloor.fixedRoot(snookerTable.root);

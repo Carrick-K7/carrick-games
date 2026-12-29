@@ -1,3 +1,4 @@
+import { bowerViews } from './bower-views.mjs';
 import { woolViews } from './wool-views.mjs';
 import { lampViews } from './lamp-views.mjs';
 import { chairViews } from './chair-views.mjs';
@@ -224,4 +225,10 @@ export const blankets=Object.keys(woolViews);
 for(const name of blankets){
   if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
   cameras[name]=woolViews[name];
+}
+
+export const bedframes=Object.keys(bowerViews);
+for(const name of bedframes){
+  if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
+  cameras[name]=bowerViews[name];
 }
