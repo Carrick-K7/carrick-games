@@ -1,5 +1,5 @@
 import {TorusGeometry,Shape,ExtrudeGeometry} from './vendor/three.core.js'
-import {roofs,treads,roofPanels} from './roofs.js?v=2.22.37'
+import {roofs,treads,roofPanels} from './roofs.js?v=2.22.38'
 const frame=0x344951,shadow=0x16262d,aluminium=0xa9b9b8,safety=0xf0b546,light=0xffedc7
 // A continuous bend between the two pipe runs. Build unit geometry inside
 // the Pack part bound so the software renderer and shadow pass cull together.

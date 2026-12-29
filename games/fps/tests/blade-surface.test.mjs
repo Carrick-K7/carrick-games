@@ -4,10 +4,10 @@ import * as T from '../dist/vendor/three.core.js'
 import {loadArt} from '../tools/framebench.cjs'
 import {chartAudit} from '../tools/chart-audit.mjs'
 import {bladeViews} from '../tools/study-views.mjs'
-import {viewmodel} from '../dist/models.js?v=2.22.37'
-import {paint} from '../dist/geo.js?v=2.22.37'
-import {dress} from '../dist/collection.js?v=2.22.37'
-import {finish} from '../dist/finish.js?v=2.22.37'
+import {viewmodel} from '../dist/models.js?v=2.22.38'
+import {paint} from '../dist/geo.js?v=2.22.38'
+import {dress} from '../dist/collection.js?v=2.22.38'
+import {finish} from '../dist/finish.js?v=2.22.38'
 
 globalThis.document={createElement:()=>createCanvas(1,1)}
 const art=await loadArt(),m=dress(paint(art),art)
