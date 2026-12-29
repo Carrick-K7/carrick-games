@@ -36,3 +36,7 @@ export const VILLA_BEDROOM_LAYOUT = {
     bench: { x: -15.7, z: -17.15, width: 2.4, depth: .55 },
   },
 } as const;
+
+// Foot and head rows differ. Both the levelled soles and the short
+// pile-contact correction use the signed station along the bed.
+export const VILLA_BED_FEET = { inset:.13, foot:-1.646, head:1.62 } as const;

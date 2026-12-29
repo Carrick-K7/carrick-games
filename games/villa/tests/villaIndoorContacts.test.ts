@@ -5,6 +5,7 @@ import {VILLA_INDOOR_CONTACT_GRID as g} from '../src/villaInteriorContactGrid.js
 import {VILLA_CONTACT_PATH} from '../src/villaInteriorContactData.js';
 import {createIndoorContacts} from '../src/villaInteriorContacts.js';
 import {addSurveyedSun,unpackSurvey} from '../src/villaSolarSurvey.js';
+import {VILLA_BED_FEET as feet} from '../src/villaBedroomLayout.js';
 import {VILLA_BEDS} from '../src/villaSeating.js';
 import {makeInteriorTextiles} from '../src/villaUpholsteryFinish.js';
 import {isFixedRoomPart,nearestSurvey} from './villaInteriorContactBake.js';
@@ -23,10 +24,20 @@ describe('indoor fixed furniture receivers',()=>{
       });
       expect(cloth.customProgramCacheKey()).not.toBe(timber.customProgramCacheKey());
       expect(Object.keys(shaders[0].uniforms)).toEqual(Object.keys(shaders[1].uniforms));
-      for(const {origin,width} of VILLA_BEDS) {
-        const centre = `vec3(${origin.x},${origin.z},${(width/2).toFixed(3)})`;
+      for(const {origin,width,pillow} of VILLA_BEDS) {
+        const towardPillow=Math.sign(pillow.z-origin.z);
+        expect(Math.abs(towardPillow)).toBe(1);
+        const centre = `vec4(${origin.x},${origin.z},${(width/2).toFixed(3)},${towardPillow.toFixed(1)})`;
         expect(shaders[0].fragmentShader).toContain(centre);
         expect(shaders[1].fragmentShader).not.toContain(centre);
+      }
+      // Follow the two signed rows at the carpet, including the reversed
+      // bed. The timber receiver must keep its ordinary light equation.
+      for(const expression of ['station = relativeBed.y * bed.w',
+        `station > 0. ? ${feet.head} : ${feet.foot}`,
+        `length(vec2(p.x - (bed.z - ${feet.inset}), station - leg))`]){
+        expect(shaders[0].fragmentShader).toContain(expression);
+        expect(shaders[1].fragmentShader).not.toContain(expression);
       }
     } finally {
       survey.dispose(); cloth.map?.dispose(); cloth.bumpMap?.dispose(); cloth.dispose(); timber.dispose();
