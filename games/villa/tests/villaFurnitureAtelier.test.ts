@@ -34,12 +34,16 @@ afterAll(() => {
   maps.forEach(t => t.dispose()); geo.forEach(g => g.dispose());
   for (const subset of clothSections.values()) subset.forEach(m => m.geometry.dispose()); scene.clear();
 });
+function seating(){
+  return ['dining','upper'].flatMap(tier=>['cover','felt','oak','walnut','ferrule']
+    .map(finish=>scene.getObjectByName('joinery/seats-'+tier+'-'+finish) as THREE.Mesh));
+}
 function stillLife() {
   return ['table-oak','table-walnut','table-satin','table-pad','thrown-porcelain','cut-quince']
     .map(part=>scene.getObjectByName('salon/'+part) as THREE.Mesh);
 }
 const caster = new THREE.Raycaster();
-function cast(p: XYZ, dir: XYZ, far: number, list: THREE.Object3D[] = [...staticSurfaces,...stillLife()]) {
+function cast(p: XYZ, dir: XYZ, far: number, list: THREE.Object3D[] = [...staticSurfaces,...stillLife(),...seating()]) {
   caster.set(new THREE.Vector3(...p), new THREE.Vector3(...dir).normalize()); caster.far = far;
   return caster.intersectObjects(list, true)[0];
 }
@@ -335,4 +339,46 @@ describe('atelier furniture: completed, placed surfaces rather than semantic mar
       expect(lowHits).toBeGreaterThanOrEqual(5); expect(lowHits).toBeLessThan(20); expect(crown).toBeGreaterThan(.95);
     } finally { section.forEach(mesh=>mesh.geometry.dispose()); }
   });
+});
+
+it('beds all 36 chair glides on the timber or on the installed principal-suite pile, with independent near profiles',()=>{
+  const rugs=staticSurfaces.filter(m=>m.material===furniture.sewn);
+  const stage=seating();
+  const floor=stage.filter(m=>m.name.endsWith('-felt'));
+  expect(floor).toHaveLength(2);
+  const list=[
+    [-9.33,0,-1.72,0],[-7.67,0,-1.72,0],[-9.33,0,-3.88,Math.PI],[-7.67,0,-3.88,Math.PI],
+    [-5.85,0,-4.48,0],[-4.55,0,-4.48,0],[12.5,3.6,-15.55,0],[-8.2,3.6,-16.2,0],[-12.2,3.6,4.85,-.75]
+  ];
+  const volumes=stage.map(m=>m.geometry);
+  const inspect=()=>{
+    let tested=0;
+    for(const [x,y,z,yaw] of list){
+      const half=x===-5.85||x===-4.55?[.189,.183]:[.242,.247];
+      for(const dx of [-half[0],half[0]])for(const dz of [-half[1],half[1]]){
+        const p=new THREE.Vector3(dx,0,dz).applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
+        // Intersect the underside of the real die, including the protective
+        // felt. Use a non-axial sample within its flat 12 mm sole.
+        const a=x+p.x+.0013,b=z+p.z+.0007;
+        const foot=cast([a,y-.011,b],[0,1,0],.049,floor);
+        const landing=down(a,y+.048,b,.068,rugs)??y;
+        expect(foot,[a,y,b].join()).toBeDefined();
+        const bite=landing-foot!.point.y;
+        if(process.env.VILLA_YOKE_STATS)console.info('glide',x,z,a,b,(bite*1000).toFixed(3));
+        expect(bite).toBeGreaterThan(-.00003);
+        expect(bite).toBeLessThan(.0021);
+        tested++;
+      }
+    }
+    expect(tested).toBe(36);
+  };
+  inspect();furniture.closeStock.withFine(inspect);
+  const camera=new THREE.PerspectiveCamera(62,16/9,.03,96);
+  for(const [x,y,z]of list){
+    camera.position.set(x+.22,y+.98,z+.61);camera.lookAt(x,y+.7,z);camera.updateMatrixWorld();
+    furniture.closeStock.draw(camera,()=>{
+      for(const [j,m] of stage.entries())expect(m.geometry!==volumes[j]).toBe(m.name.includes(y===0?'-dining-':'-upper-'));
+    },1080);
+    expect(stage.every((m,i)=>m.geometry===volumes[i])).toBe(true);
+  }
 });
