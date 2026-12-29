@@ -30,7 +30,7 @@ beforeAll(()=>{
   const beforeBind=performance.now();furniture.bindVacuumWorld({fixed,live:parked});
   if(process.env.CG_VACUUM_TRACE)console.info('1F static graph + external equipment bind (CPU ms):',Math.round(performance.now()-beforeBind));
   stock=[...fixed,...['villa-snooker-table','villa-tea-bar','tea-room/display-wall',
-    ...['master','guest'].flatMap(room=>['cover','felt','oak','walnut','brass'].map(k=>'joinery/bed-'+room+'-'+k)),
+    ...['master','guest'].flatMap(room=>['cover','felt','oak','walnut','brass','linen'].map(k=>'joinery/bed-'+room+'-'+k)),
     ...['dining','upper'].flatMap(tier=>['cover','felt','oak','walnut','ferrule'].map(finish=>'joinery/seats-'+tier+'-'+finish)),
     'salon/table-oak','salon/table-walnut','salon/table-satin','salon/table-pad','Kitchen/fridge-freezer','Villa pet rest furniture/living','Villa pet rest furniture/garage'].map(n=>scene.getObjectByName(n)!),...scene.getObjectsByProperty('name','Batched villa details')];
   scene.updateMatrixWorld(true);

@@ -88,8 +88,10 @@ describe.each([{room:'master', w:2.55, guest:false}, {room:'guest', w:2.1, guest
   it.each(['facing','throw'] as const)('sews two distinct, raised cords along the %s', layer => {
     const g = bedLayer(w,layer,guest), p = g.getAttribute('position'), uv = g.getAttribute('uv1');
     try {
+      // Select exactly the centre yarn. Multiple columns now fit within
+      // the old 7 percent strip and would interleave unrelated heights.
       const hem = Array.from({ length:p.count }, (_, i) => i)
-        .filter(i => Math.abs(uv.getX(i) - .5) < .035 && uv.getY(i) < .1 && g.getAttribute('normal').getY(i) > 0)
+        .filter(i => Math.abs(uv.getX(i) - .5) < .00001 && uv.getY(i) < .1 && g.getAttribute('normal').getY(i) > 0)
         .sort((a,b) => p.getZ(a) - p.getZ(b));
       const ridges = hem.filter((i, j) => j > 0 && j + 1 < hem.length &&
         p.getY(i) - (p.getY(hem[j-1]) + p.getY(hem[j+1])) / 2 > .003);

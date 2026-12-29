@@ -2,38 +2,30 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FittingSkin } from './villaFittingGeometry.js';
 import { sheet, type Point } from './villaFurnitureForms.js';
-import { measuredSheet, quiltLoft } from './villaUpholsteryFinish.js';
+import { measuredSheet } from './villaUpholsteryFinish.js';
+import { bearing, shellAt } from './villaDeepMattress.js';
+import { cellAt, fitted, type DownCut } from './villaDownCut.js';
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 const bell = (x: number) => Math.exp(-x * x);
 
-// The broad bed gets seven chambers. Cut six from the reverse end of
-// the same bolt for the narrower bed. Spend extra cloth over the side drop.
-function quiltU(u: number, guest: boolean) {
-  const across = .5 + .46 * u + Math.sign(u) * .04 * clamp((Math.abs(u) - .89) / .11);
-  return guest ? (1 - across) * 6 / 7 : across;
-}
-
-/** Same shoulder and corner radii as the mattress sections, in bed metres. */
-function tickingAt(x: number, z: number, w: number) {
-  const dist = (scale: number) => {
-    const dx = Math.abs(x) - w * scale / 2 + .18, dz = Math.abs(z) - 3.55 * scale / 2 + .18;
-    return Math.hypot(Math.max(0, dx), Math.max(0, dz)) + Math.min(0, Math.max(dx, dz)) - .18;
-  };
-  let d0 = dist(.70), y0 = .807;
-  for (const [scale, y] of [[.949, .791], [.989, .769], [.994, .745], [1, .732]]) {
-    if (d0 <= 0) return y0;
-    const d1 = dist(scale); if (d1 <= 0) return THREE.MathUtils.lerp(y0, y, d0 / (d0 - d1));
-    d0 = d1; y0 = y;
+// Aim the stations on both returns at the same heights. A chord
+// across the whole turn would cut through the upper roll on the mattress.
+function falling(extent:number,drop:number){
+  const cut=[[.948,.7463],[.95,.742],[.953,.737],[.955,.732],[.957,.727],
+    [.959,.722],[.961,.713],[.964,.700],[.968,.678],[.973,.661],[1,.746-drop]];
+  for(let i=1;i<cut.length;i++)if(extent<=cut[i][0]){
+    const [x,y]=cut[i-1],[u,v]=cut[i];
+    return THREE.MathUtils.lerp(y,v,(extent-x)/(u-x));
   }
-  return y0;
+  return .746-drop;
 }
 function normal(u: number, v: number): Point {
   const a = clamp((Math.abs(u) - .90) / .071) * Math.PI / 2, b = clamp((-v - .88) / .092) * Math.PI / 2;
   const nx = Math.sign(u) * Math.sin(a), ny = Math.cos(a) * Math.cos(b), nz = -Math.sin(b), length = Math.hypot(nx, ny, nz);
   return [nx / length, ny / length, nz / length];
 }
-function clothPoint(w: number, u: number, v: number, under: boolean, guest: boolean): Point {
+function clothPoint(w: number, u: number, v: number, under: boolean, guest: boolean, fill:number): Point {
   const e = Math.abs(u), side = clamp((e - .948) / .052), foot = clamp((-v - .948) / .052), s = Math.sign(u);
   const half = w / 2, toe = 3.55 / 2, end = Math.max(side, foot);
   let x = s * half * (e <= .89 ? e / .89 * .94 : .94 + .054 * Math.min(1, (e - .89) / .058));
@@ -42,17 +34,19 @@ function clothPoint(w: number, u: number, v: number, under: boolean, guest: bool
   const swept = guest ? .038 * u - .034 * bell((u + .48) / .37) : .079 * u - .288 * bell((u + .59) / .40);
   const head = clamp((v + .04) / 1.04), pull = swept * head + (guest ? .027 : .105) * (u + .23) * bell((v + .50) / .255)
     + (guest ? .018 : .106) * bell((v - .54) / .22) * bell((u - .49) / .33);
-  let z = v >= -.86 ? -.595 + 1.22 * v + pull : -1.6442 - (toe * .994 - 1.6442) * clamp((-v - .86) / .088);
-  let base = tickingAt(x, z, w) + .0013, scale = .994, pleat = 0;
+  let z = v >= -.86 ? -.595 + 1.22 * v + pull*THREE.MathUtils.smoothstep(v,-.86,-.679) : -1.6442 - (toe * .994 - 1.6442) * clamp((-v - .86) / .088);
+  let base = bearing(x,z,w,guest) + .0013, scale = .994, pleat = 0;
   if (end > 0) {
     const drape = guest ? .143 : .203, longPoint = bell((v + .44) / .24) * (u < 0 ? .042 : -.022);
     const hitch = (guest ? .039 : .078) * bell((u + .85) / .105), low = (guest ? .031 : .076) * bell((u + .58) / .29);
-    base = Math.min(.746 - (drape + .021 * v + longPoint - .044 * bell((v + .76) / .12)) * side, .746 - (drape + low + .031 * u - hitch) * foot);
-    scale = base >= .732 ? 1 - .006 * (base - .732) / .014 : 1 - .007 * clamp((.732 - base) / .023);
+    base = Math.min(
+      side?falling(e,drape+.021*v+longPoint-.044*bell((v+.76)/.12)):1,
+      foot?falling(-v,drape+low+.031*u-hitch):1);
+    scale = Math.max(shellAt(base),.993);
     // Under the upper bead the fall bears on the mattress. Only the free hem
     // loosens and flares: not a second slab, nor a gap all along the bed.
     const heel = clamp((.657 - base) / .095), corner = bell((v + .79 + .13 * side) / .079) + bell((u + .81 - .095 * foot) / .095);
-    pleat = .0014 + heel * (.008 + (guest ? .046 : .074) * corner);
+    pleat = .0024 + heel * (.0118 + (guest ? .046 : .074) * corner);
     if (side) x = s * (half * scale + pleat);
     if (foot) z = -(toe * scale + pleat);
   }
@@ -66,8 +60,9 @@ function clothPoint(w: number, u: number, v: number, under: boolean, guest: bool
     const length = r * Math.hypot(roundX,roundZ);
     x = s * (cx + length * Math.sin(angle));
     z = -(cz + length * Math.cos(angle));
-    if (end === 0) base = tickingAt(x,z,w) + .0013;
+    if (end === 0) base = bearing(x,z,w,guest) + .0013;
   }
+  if(!end)base+=.00284*bell((base-.755)/.016)+.00047*bell((base-.790)/.015);
   // Ridges originate at the displaced corner/turnover; their troughs die out
   // into flatter batting. No sine wave of identical peaks on the sleeping area.
   const field = .030 + .011 * bell((u + .1) / .7);
@@ -77,26 +72,17 @@ function clothPoint(w: number, u: number, v: number, under: boolean, guest: bool
   const stitched = .014 * bell((u + .39 + .073 * v) / .071) * bell((v + .09) / .80) + .013 * bell((u - .30 + .12 * v) / .059) * bell((v - .14) / .74);
   // Let the filling rise between stitches, tapering back to the original
   // shoulder. Both the wool runner and the turnover bear on this same face.
-  const crown = .014 * clamp((.93 - e) / .15) * clamp((.95 - Math.abs(v)) / .18);
   const t = under ? 0 : .017 + (1 - .47 * end) * (field + (guest ? .58 : 1.37) * ridge + dart - stitched) +
-    .008 * bell((end - .89) / .082) + crown * quiltLoft(quiltU(u, guest), (1 - v) / 2);
+    .008 * bell((end - .89) / .082) + fill;
   const n = normal(u, v); return [x + n[0] * t, base + n[1] * t, z + n[2] * t];
 }
 
-const columns = [-1, -.975, -.948, -.923, -.89, -.83, -.76, -.63, -.51, -.40, -.26, -.12, .03, .17, .31, .44, .57, .70, .80, .89, .923, .948, .975, 1];
-// A folded lip and a pair of corded lines along the leading edge of each cut.
-// Carry all these stations into the quilt so the underside bears on precisely
-// the same triangles even around the two tight bends at the mattress shoulder.
-const hemRows = (start: number, stop: number) => Array.from({ length: 5 }, (_, i) => start + (stop - start) * i / 4);
-const scarf = [...hemRows(-.72, -.69), -.58, -.47, ...hemRows(-.35, -.31)];
-const facing = [...hemRows(.56, .60), .73, .85, .93, .974, 1];
-const whole = [-1, -.988, -.975, -.948, -.919, -.86, ...scarf, -.09, .12, .35, ...facing];
 export type BedLayer = 'quilt' | 'throw' | 'facing';
 
 /** Knots are threaded through the folded end in *placed* cloth coordinates.
  * A tuft falls under gravity beyond the timber side rail. The two ends pay
  * out different amounts of yarn as the blanket slips to one side. */
-function fringed(g: THREE.BufferGeometry, w: number, guest: boolean) {
+function fringed(g: THREE.BufferGeometry, w: number, guest: boolean, columns:number[], scarf:number[]) {
   const skin = new FittingSkin(), uv: number[] = [], rgb: number[] = [];
   const pos = g.getAttribute('position'), nx = columns.length, count = guest ? 9 : 10;
   for (const side of [-1, 1]) for (let i = 0; i < count; i++) {
@@ -141,7 +127,8 @@ function fringed(g: THREE.BufferGeometry, w: number, guest: boolean) {
   return joined;
 }
 
-export function bedLayer(w: number, layer: BedLayer, guest: boolean) {
+export function bedLayer(w: number, layer: BedLayer, guest: boolean, fine=true) {
+  const {columns,whole,scarf,facing}=fitted(guest,fine);
   const rows = layer === 'quilt' ? whole : layer === 'throw' ? scarf : facing, start = rows[0], end = rows[rows.length - 1];
   const welt = (v: number) => {
     if (layer === 'quilt') return 0;
@@ -150,16 +137,23 @@ export function bedLayer(w: number, layer: BedLayer, guest: boolean) {
     const a = (v - rows[edge]) / (rows[edge + 4] - rows[edge]);
     return bell((a - .25) / .12) + bell((a - .75) / .12);
   };
-  const g = sheet(columns, rows, (u, v, under) => {
-    const p = clothPoint(w, u, v, layer === 'quilt' && under, guest); if (layer === 'quilt') return p;
-    const n = normal(u, v), t = (v - start) / (end - start);
+  const cut:DownCut[]=[];
+  let index=0;
+  const g = sheet(columns, rows, (a, b, under) => {
+    const sample=under?cut[index++]:cellAt(a,b,guest);
+    if(!under)cut.push(sample);
+    const {u,v,fill}=sample;
+    const p = clothPoint(w, u, v, layer === 'quilt' && under, guest, fill); if (layer === 'quilt') return p;
+    const n = normal(u, v), t = (b - start) / (end - start);
     // Identical triangles underneath both attached pieces, even on the eased
     // corners. Thickness is along the local normal (horizontal on the sides).
     const loft = layer === 'throw' ? .014 + .009 * bell((t - .12) / .10) + .007 * bell((u + .32 - .24 * t) / .19) :
       .010 + .063 * bell((t - .84) / .19) + .018 * (1 + u) * bell((t - .36) / .33);
-    const offset = under ? .00085 : loft + .0046 * welt(v);
+    const offset = under ? .00085 : loft + .00525 * welt(b);
     for (let i = 0; i < 3; i++) p[i] += n[i] * offset; return p;
   });
+  dartCorners(g,columns,rows);
+  levelNormals(g);
   // The two wool dyes take different amounts of undyed binding to reach the
   // same flax-coloured pinstripes. The contrast stays visible past arm's reach.
   const yarn = layer !== 'throw' ? [.34,.44,.52] : guest ? [1.48,1.16,.80] : [.99,1.98,2.60];
@@ -172,15 +166,74 @@ export function bedLayer(w: number, layer: BedLayer, guest: boolean) {
     // back under the mattress. The rest of the fabric follows house lighting.
     const roll = layer === 'facing' ? .08 * bell((t - .83) / .16) - .12 * bell((t - .25) / .23) : 0;
     const fall = layer === 'quilt' ? .19 * clamp((Math.max(Math.abs(u), -v) - .944) / .056) : 0;
-    const cord = welt(v), tone = (hem ? .88 : 1) - valley + roll - fall;
+    const cord = welt(v), tone = (hem ? .88 : 1) - valley + roll - fall +
+      (layer==='quilt'?cut[i%cut.length].dye-1:0);
     col.push(tone + yarn[0] * cord, tone + yarn[1] * cord, tone + yarn[2] * cord); uv.setXY(i, (u + 1) / 2, t);
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  const cloth = measuredSheet(layer === 'throw' ? fringed(g, w, guest) : g, w + .38, (end - start) * 1.42);
+  const cloth = measuredSheet(layer === 'throw' ? fringed(g, w, guest, columns, scarf) : g, w + .38, (end - start) * 1.42);
+  develop(cloth,columns.length,rows.length);
   if (layer === 'quilt') {
     // Keep the weave in metres. Only the finite dye panel uses head-first UVs.
     const chart = cloth.getAttribute('uv1');
-    for (let i = 0; i < chart.count; i++) chart.setXY(i, quiltU(chart.getX(i) * 2 - 1, guest), 1 - chart.getY(i));
+    for (let i = 0; i < chart.count; i++){
+      const c=cut[i%cut.length];chart.setXY(i,c.warp,c.weft);
+    }
   }
   return cloth;
+}
+
+// The edge is seen at grazing angles when lying down. The long return
+// must not outweigh the adjacent small top stitches at the shared rim.
+function levelNormals(g:THREE.BufferGeometry){
+  const p=g.getAttribute('position'),ids=g.index!;
+  const sum=new Float32Array(p.count*3);
+  const a=new THREE.Vector3(),b=a.clone(),c=a.clone(),n=a.clone();
+  for(let t=0;t<ids.count;t+=3)for(let i=0;i<3;i++){
+    const v=ids.getX(t+i);
+    a.fromBufferAttribute(p,v);
+    b.fromBufferAttribute(p,ids.getX(t+(i+1)%3)).sub(a);
+    c.fromBufferAttribute(p,ids.getX(t+(i+2)%3)).sub(a);
+    n.crossVectors(b,c);
+    const scale=Math.atan2(n.length(),b.dot(c))/n.length();
+    sum[3*v]+=n.x*scale;sum[3*v+1]+=n.y*scale;sum[3*v+2]+=n.z*scale;
+  }
+  g.setAttribute('normal',new THREE.BufferAttribute(sum,3));g.normalizeNormals();
+}
+// The two descending skirts meet along a folded diagonal. On the
+// left they share the opposite diagonal to the right. That distinction
+// is important where three corners bear on the same level of the bead.
+function dartCorners(g:THREE.BufferGeometry,columns:number[],rows:number[]){
+  const nx=columns.length,offset=columns.length*rows.length;
+  const ids=g.index!.array;
+  for(let j=0;j<rows.length-1&&rows[j]<-.82;j++){
+    for(let i=0;i<nx-1&&columns[i]<-.81;i++){
+      const start=6*((nx-1)*j+i),back=start+6*(rows.length-1)*(nx-1);
+      const a=j*nx+i,b=a+nx;
+      ids.set([a,b,b+1,a,b+1,a+1],start);
+      const x=a+offset,y=b+offset;
+      ids.set([x,x+1,y+1,x,y+1,y],back);
+    }
+  }
+}
+
+/** The top thread spends more fabric around the bolster than its planar
+ * projection. Pay out one length per warp interval and per weft interval
+ * by measuring all parallel courses on the finished top. The shell uses
+ * these same boundaries on the reverse, so the edge can be joined cleanly. */
+function develop(g:THREE.BufferGeometry,nx:number,nz:number){
+  const p=g.getAttribute('position'),uv=g.getAttribute('uv');
+  const width=new Float64Array(nx),length=new Float64Array(nz);
+  const step=(i:number,j:number)=>Math.hypot(p.getX(i)-p.getX(j),p.getY(i)-p.getY(j),p.getZ(i)-p.getZ(j));
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
+    const k=i+nx*j;
+    if(i)width[i]+=step(k,k-1)/nz;
+    if(j)length[j]+=step(k,k-nx)/nx;
+  }
+  for(let i=1;i<nx;i++)width[i]+=width[i-1];
+  for(let i=1;i<nz;i++)length[i]+=length[i-1];
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
+    const k=i+nx*j;
+    uv.setXY(k,width[i],length[j]);uv.setXY(k+nx*nz,width[i],length[j]);
+  }
 }

@@ -85,7 +85,7 @@ export const requiredCasters = [
     cinema:'black brass cord linen walnut',massage:'black brass ceramic cord linen walnut',
     'reading-hall':'black brass cord enamel',guest:'black brass ceramic cord enamel linen walnut'
   }).flatMap(([room,finishes])=>finishes.split(' ').map(k=>[furniture,'lighting/'+room+'-'+k])),
-  ...['master','guest'].flatMap(room=>['cover','felt','oak','walnut','brass'].map(k=>[furniture,'joinery/bed-'+room+'-'+k])),
+  ...['master','guest'].flatMap(room=>['cover','felt','oak','walnut','brass','linen'].map(k=>[furniture,'joinery/bed-'+room+'-'+k])),
   ...['dining','upper'].flatMap(tier=>['cover','felt','oak','walnut','ferrule'].map(k=>[furniture,'joinery/seats-'+tier+'-'+k])),
   ...['upper-service','thrown-porcelain','cut-quince','table-oak','table-walnut','table-satin','table-pad'].map(n=>[furniture,'salon/'+n]),
   [furniture, 'hearth/fired-surfaces'], [furniture, 'hearth/cast-grate'], batch(furniture,'tea-room/display-wall'), batch(garden), batch('villa-driving-course', 'garden-road'),

@@ -3,7 +3,6 @@ import type { SeatFitting } from './villaSeatCording.js';
 import * as THREE from 'three';
 import { bent, board, casting, loft, oval, rectRing, sheet, type FurnitureKit, type Point, type Ring } from './villaFurnitureForms.js';
 import { dress, measuredSheet, type ClothCut } from './villaUpholsteryFinish.js';
-import { bedLayer } from './villaBeddingDrape.js';
 import { casedPillow, chaiseThrow, setBackrest, tailoredPad } from './villaUpholsterySeats.js';
 
 /** Cut along the selvage. Top and underside are mapped in the same X/Z cloth
@@ -222,23 +221,6 @@ export function sofaFrame(k: FurnitureKit, w: number, fabric: THREE.Material, ch
       green ? '#faf7ed' : style === 'reading' ? '#a3775f' : '#9d746b', green),'case'), sewn, green ? offset - .07 : style === 'reading' ? -.271 : -offset,
       height, depth, -1.13, green ? .13 : -.10, green ? -.12 : .16);
   }
-}
-
-/** Mattress ticking is boxed around the coil core with two sewn beads. The
- * duvet is independent: generous drop at the foot, eased side hems and a rolled
- * turnover at the head. The narrow throw follows the actual quilt, not a slab. */
-export function mattress(w: number) {
-  const ring = (scale: number, y: number) => rectRing(w * scale, 3.55 * scale, .18, y, 0, 0, 5);
-  return sewnSkin([ring(.952, -.185), ring(.987, -.168), ring(.997, -.139), ring(1, -.124), ring(.994, -.110),
-    ring(.993, .087), ring(1, .110), ring(.994, .123), ring(.989, .147), ring(.949, .169), ring(.70, .185)], 2, 8);
-}
-export function bedstead(k: FurnitureKit, w: number, pillowWidth: number, guest: boolean, sewn: THREE.Material) {
-  const {put}=k;
-  put(dress(mattress(w), 'ticking', '#e4decd'), sewn, 0, .622, 0);
-  put(dress(bedLayer(w, 'quilt', guest), 'quilt', guest ? '#c0c9b9' : '#e4d7bd'), sewn, 0, 0, 0);
-  put(dress(bedLayer(w, 'throw', guest), 'throw', guest ? '#7b8790' : '#a56f53'), sewn, 0, 0, 0);
-  put(dress(bedLayer(w, 'facing', guest), 'facing', guest ? '#e2deca' : '#c7bea1'), sewn, 0, 0, 0);
-  put(dress(casedPillow(pillowWidth, .73, .245, 'bed', !guest), 'flax', '#ece4d5'), sewn, 0, .926, 1.25);
 }
 
 export function curtain(width: number, height: number, pleats: number, hand = 0) {
