@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { furnishVilla } from '../src/villaFurnishings.js';
 import {
@@ -110,6 +110,19 @@ describe('Villa authoritative estate terrain and layout', () => {
 });
 
 describe('Villa estate terrain-sampled static models and scenic routes', () => {
+  // The road sweep consumes collider records, while the facade sweep reads
+  // the triangles of the same, untouched assembly. Build it only once.
+  const interior = new THREE.Scene();
+  let fittings: VillaCollider[];
+  beforeAll(() => {
+    const paint = new Proxy({}, { get: () => () => undefined, set: () => true });
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => paint }) });
+    try { fittings = furnishVilla(interior).colliders; }
+    finally { vi.unstubAllGlobals(); }
+    interior.updateMatrixWorld(true);
+  });
+  afterAll(() => { dispose(interior); interior.clear(); });
+
   it('integrates a single terrain lawn with genuine water holes and fence chunks outside the support boundary', () => {
     const geometry = createVillaTerrainGeometry(), scene = new THREE.Group(), wood = new THREE.MeshStandardMaterial(), fence = createVillaEstateFence(scene, wood);
     try {
@@ -153,9 +166,11 @@ describe('Villa estate terrain-sampled static models and scenic routes', () => {
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => paint }) });
     const scene = new THREE.Scene();
     let colliders: VillaCollider[] = [];
-    try { const f = furnishVilla(scene); const g = createVillaGarden(scene); colliders = [...VILLA_WALL_COLLIDERS, ...f.colliders, ...g.colliders]; }
+    try { const g = createVillaGarden(scene); colliders = [...VILLA_WALL_COLLIDERS, ...fittings, ...g.colliders]; }
     finally { vi.unstubAllGlobals(); }
-    colliders = [...colliders, ...createVillaEstateModel(new THREE.Group()).colliders];
+    const estate = new THREE.Group();
+    colliders = [...colliders, ...createVillaEstateModel(estate).colliders];
+    dispose(scene); dispose(estate);
     const names = ['scenic-oval', 'south-road', 'garage-drive', 'front-link', 'east-link'];
     const blocked: string[] = [];
     VILLA_ESTATE_ROAD_PATHS.forEach((path, index) => {
@@ -287,11 +302,6 @@ describe('Villa estate terrain-sampled static models and scenic routes', () => {
     } finally { dispose(scene); }
   });
   it('never lets a furniture run straddle an exterior wall, which is how shelf, wardrobe, bench and board runs used to clip through the facade', () => {
-    const paint = new Proxy({}, { get: () => () => undefined, set: () => true });
-    vi.stubGlobal('document', { createElement: () => ({ getContext: () => paint }) });
-    const scene = new THREE.Scene();
-    try { furnishVilla(scene); } finally { vi.unstubAllGlobals(); }
-    scene.updateMatrixWorld(true);
     // Material batches merge whole rooms into one mesh, so the check has to run
     // per triangle: a triangle reaching past BOTH faces of a 0.2 m wall is a run
     // punched through the facade, while the wall's own triangles stay inside it.
@@ -309,32 +319,36 @@ describe('Villa estate terrain-sampled static models and scenic routes', () => {
     const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
     const offences = new Set<string>();
     let checked = 0;
-    scene.traverse(node => {
+    interior.traverse(node => {
       if (!(node instanceof THREE.Mesh)) return;
       const position = node.geometry.getAttribute('position'), index = node.geometry.index;
       const count = index ? index.count : position.count;
       for (let i = 0; i < count; i += 3) {
-        const [ia, ib, ic] = index ? [index.getX(i), index.getX(i + 1), index.getX(i + 2)] : [i, i + 1, i + 2];
+        const ia = index ? index.getX(i) : i;
+        const ib = index ? index.getX(i + 1) : i + 1;
+        const ic = index ? index.getX(i + 2) : i + 2;
         a.fromBufferAttribute(position, ia).applyMatrix4(node.matrixWorld);
         b.fromBufferAttribute(position, ib).applyMatrix4(node.matrixWorld);
         c.fromBufferAttribute(position, ic).applyMatrix4(node.matrixWorld);
         checked++;
+        // Every wall tests one of these two intervals. Don't allocate
+        // a new tuple for every wall and every triangle.
+        const minX = Math.min(a.x, b.x, c.x), maxX = Math.max(a.x, b.x, c.x);
+        const minZ = Math.min(a.z, b.z, c.z), maxZ = Math.max(a.z, b.z, c.z);
         for (const wall of walls) {
-          const values = [a[wall.axis], b[wall.axis], c[wall.axis]];
-          const lo = Math.min(...values), hi = Math.max(...values);
+          const lo = wall.axis === 'x' ? minX : minZ, hi = wall.axis === 'x' ? maxX : maxZ;
           const outside = wall.sign < 0 ? lo < wall.outer - .02 : hi > wall.outer + .02;
           const inside = wall.sign < 0 ? hi > wall.inner + .02 : lo < wall.inner - .02;
           if (!outside || !inside) continue;
           // A facade only exists where the house does, so poolside furniture west
           // of the wing must not be blamed for spanning the south wall's plane.
-          const cross = wall.axis === 'x' ? [a.z, b.z, c.z] : [a.x, b.x, c.x];
-          if (Math.min(...cross) < wall.crossLo || Math.max(...cross) > wall.crossHi) continue;
+          const a0 = wall.axis === 'x' ? minZ : minX, a1 = wall.axis === 'x' ? maxZ : maxX;
+          if (a0 < wall.crossLo || a1 > wall.crossHi) continue;
           offences.add(`${node.name || node.type} span ${lo.toFixed(2)}..${hi.toFixed(2)} straddles the ${wall.label} wall`);
         }
       }
     });
     expect(checked).toBeGreaterThan(10000);
     expect([...offences]).toEqual([]);
-    scene.traverse(n => { if (n instanceof THREE.Mesh) { n.geometry.dispose(); const m = n.material; (Array.isArray(m) ? m : [m]).forEach(x => x.dispose()); } });
   });
 });
