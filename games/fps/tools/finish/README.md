@@ -1,5 +1,22 @@
 # 武器、装备与港区表面
 
+## 2.22.32　勤务车与损坏车漆
+
+- [烟熏](cinder.ptex)和[漆片](flake.ptex)为 Carrick FPS 原创的 Material Maker 1.8 节点图。参照下方 1024 像素的 ORM 导出方法，将 `cinder flake` 各自导出两次，文件名保留 `cinder_orm.png` 和 `flake_orm.png`。外部照片、游戏模型和游戏贴图均未用于制作。
+- [离线合成](cinder.mjs)从线性绿通道生成烟尘、烧蚀、裸露底材和残漆。用同一张 1024 × 512 的 sRGB 图生成 64 × 32、每点四位的首帧颜色，高清图仅在附近有残骸且未启用节流时按需获取。使用已有的车体法线和粗糙度。贴图坐标由解码器在变形前按车体米制坐标和三角面投影方向重建。
+- [雕塑脚本](../courier.mjs)按停车位置复用模型，[运行时](../../dist/fleet.js)从现有涂装图下沿取车号。保留两个细节档的轮心和碰撞边界。玻璃朝内的衬层必须同时遮住对侧和斜前方的目标，改动时复测侧窗看向前风挡的角度。
+
+```bash
+node tools/finish/cinder.mjs "$out" --write
+node tools/finish/cinder.mjs "$second" --check
+sh tools/rebuild.sh atlas
+node tools/compact.mjs --models
+node tools/resources.mjs
+node tests/motorpool.test.mjs
+node tests/fleet.test.mjs
+node tests/compact.test.mjs
+```
+
 ## 2.22.30　港区地坪、标漆与水面
 
 - [积水](runoff.ptex)和[石粒](chips.ptex)均为本款使用 Material Maker 1.8 自制的周期节点图。按下文 1024 像素的 ORM 导出方式分别将 `runoff chips` 导出到两个独立目录。离线[地面制作](yard.mjs)只读取线性绿通道，将积水的纵向接缝在第二相位间平滑交接。旧路面原图及制作历史仍可在 2.22.29 的版本中查阅。

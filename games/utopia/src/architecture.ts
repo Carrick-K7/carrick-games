@@ -1,3 +1,4 @@
+import { cycleShelter } from './bicycles.ts'
 import { sailHall } from './sailShell.ts'
 import { observatory, beacon, skyPot, skyWalk, lobby, crownDeck } from './skylineHardware.ts'
 import { fanGuard, plantRoom } from './towerDetails.ts'
@@ -468,15 +469,7 @@ export function building(k: Kit, l: Lot) {
       k.box(0, 2.77, -0.54, 5.18, 0.09, 3.4, cream, 3)
       k.box(0, 1.46, -2, 4.58, 2.51, 0.14, glass, [1, 5, 1, 2])
       sign(k, 0, 2.68, 1.23, 3.72, 0.76, sage, 15)
-      for (let i = -2; i <= 2; i++) {
-        const x = i * 0.94
-        for (const v of [-0.56, 0.56]) k.add('ring', x, 0.66, 0.08 + v, 0.71, 0.71, 0.71, ink, 0, pi / 2)
-        k.rod(x, 0.7, -0.48, x, 1.14, 0.43, 0.084, sage)
-        k.rod(x, 0.61, 0.68, x, 1.48, 0.49, 0.074, iron)
-        k.box(x, 1.49, 0.49, 0.59, 0.082, 0.083, ink)
-        k.box(x, 1.26, -0.22, 0.22, 0.106, 0.31, ink)
-        k.rod(x, 0.7, 0.18, x, 1.2, -0.23, 0.081, gold)
-      }
+      cycleShelter(k)
       break
     default:
       low(k, l, r)

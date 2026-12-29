@@ -319,6 +319,8 @@ try {
     await p.waitForFunction(() => game.display.u.limestone.value?.image?.naturalHeight === 1024)
     await p.waitForFunction(() => game.display.u.brick.value?.image?.naturalHeight === 1024)
     assert(await ev('game.display.u.brick.value.image.naturalWidth === 2048'))
+    await p.waitForFunction(() => game.display.u.asphalt.value?.image?.naturalHeight === 1024)
+    assert(await ev('game.display.u.asphalt.value.image.naturalWidth === 2048'))
     assert(await ev('game.section.u.limestone.value === game.display.u.limestone.value'))
     assert(await ev('game.section.u.loomSurface.value === game.display.u.loomSurface.value'))
     await btn('cutBack')

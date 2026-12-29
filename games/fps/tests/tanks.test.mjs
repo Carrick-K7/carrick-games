@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.22.30'
-import {makePort,free,trace,move,impactSurface} from '../dist/world.js?v=2.22.30'
-import {advanceProp} from '../dist/handling.js?v=2.22.30'
-import {advanceRockets} from '../dist/armor.js?v=2.22.30'
-import {coverTop,plinth,radiusOf} from '../dist/tanks.js?v=2.22.30'
+import {Round} from '../dist/sim.js?v=2.22.33'
+import {makePort,free,trace,move,impactSurface} from '../dist/world.js?v=2.22.33'
+import {advanceProp} from '../dist/handling.js?v=2.22.33'
+import {advanceRockets} from '../dist/armor.js?v=2.22.33'
+import {coverTop,plinth,radiusOf} from '../dist/tanks.js?v=2.22.33'
 
 const boxes=makePort(),tanks=boxes.filter(b=>b.type==='tank')
 const same=(a,b)=>assert(Math.abs(a-b)<1e-6,a+' != '+b)

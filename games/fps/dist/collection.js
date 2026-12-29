@@ -1,12 +1,12 @@
-import {fallState} from './fallen.js?v=2.22.30'
-import {deckAt} from './layout.js?v=2.22.30'
-import {bind,characterPose,hanging} from './motion.js?v=2.22.30'
-import {mannequin} from './skin.js?v=2.22.30'
+import {fallState} from './fallen.js?v=2.22.33'
+import {deckAt} from './layout.js?v=2.22.33'
+import {bind,characterPose,hanging} from './motion.js?v=2.22.33'
+import {mannequin} from './skin.js?v=2.22.33'
 export {characterPose}
 import * as T from './vendor/three.core.js';
-import {texImage,texture} from './geo.js?v=2.22.30';
-import {carryFor} from './carry.js?v=2.22.30'
-import {kits,clamp,trace} from './world.js?v=2.22.30';
+import {texImage,texture} from './geo.js?v=2.22.33';
+import {carryFor} from './carry.js?v=2.22.33'
+import {kits,clamp,trace} from './world.js?v=2.22.33';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Undo tools/packing.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.
@@ -15,7 +15,10 @@ export function restoreGeometry(raw){
  if(!(src[3]&128))return raw
  const colourDelta=src[3]&0x40,zigzag=src[3]&0x20,predicted=src[3]&0x10
  if(predicted&&(!colourDelta||!zigzag))throw Error('Invalid mesh flags')
- const size=new DataView(raw).getUint32(0,true)&0x0fffffff
+ // Current headers have four-byte alignment. The low pair selects
+ // literal channels instead of accumulating adjacent byte differences.
+ const literal=predicted?src[0]&3:0
+ const size=(new DataView(raw).getUint32(0,true)&0x0fffffff)-literal
  const rows=JSON.parse(new TextDecoder().decode(new Uint8Array(raw,4,size)))
  const header=4+size
  let end=header,blocks=0
@@ -30,12 +33,12 @@ export function restoreGeometry(raw){
  if(end-blocks*12!==src.length)throw Error('Incomplete mesh archive')
  const dst=new Uint8Array(end)
  dst.set(src.subarray(0,header))
- dst[3]&=0x0f
+ dst[3]&=0x0f;dst[0]-=literal
  let offset=header
  for(const [column,stride] of [[0,16],[1,4]]){
   for(let b=0;b<stride;b++){
    let value=0
-   const absolute=zigzag&&(stride===4||b<6||(predicted&&b===8)||b>=12)
+   const absolute=zigzag&&(stride===4||b<6||(predicted&&b===8)||b>=12||(literal&(b<8?2:1)))
    for(const span of spans){
     for(let i=span[column]+b;i<span[column+1];i+=stride){
      value=absolute?src[offset++]:(value+src[offset++])&255
@@ -201,6 +204,8 @@ export function unpack(raw){
   let index=new Uint32Array(raw,offset,n);offset+=n*4
   let chunks=new Float32Array(raw,offset,cl);offset+=cl*4
   const overlay=density==='overlay',axial=density==='axial'||overlay
+  const wreck=name==='stranded'&&part==='buckled'
+  const scorch=axial&&material==='painted'&&(wreck||((part==='hulk'||part==='twisted')&&name.startsWith('salvage')))
   let codes
   if(axial){
    index=index.slice();chunks=chunks.slice()
@@ -208,7 +213,7 @@ export function unpack(raw){
   }
   const total=axial?codes.length:count,g=new T.BufferGeometry()
   const pos=new Float32Array(total*3),uv=new Float32Array(total*2),norm=new Float32Array(total*3),color=new Float32Array(total*3)
-  const detail=overlay?new Float32Array(total*2):uv
+  const detail=overlay||scorch?new Float32Array(total*2):uv
   const scale=axial?chartScale(name,material):0
   // Ease out the grain along the stock. Even on a three-way bevel the
   // projection stays within sqrt(3) * 8/7 of the transverse density.
@@ -234,14 +239,20 @@ export function unpack(raw){
     detail[i*2]=pos[3*i+(axis===2?0:2)]*along
     detail[i*2+1]=(axis===1?-pos[3*i]:pos[3*i+1])*scale
    }
-   if(projected){
+   if(scorch){
+    // The smoke and oxidised enamel use the same projection planes as
+    // the relief. Fit the wider, lower armored hull to the same sheet.
+    const axis=codes[i]&3
+    uv[i*2]=.5+pos[i*3+(axis===2?0:2)]/(wreck?5.76:5.4)
+    uv[i*2+1]=axis===1?.5+pos[i*3]/2.54:pos[i*3+1]/(wreck?1.69:2.54)
+   }else if(projected){
     const x=pos[i*3],y=pos[i*3+1],z=pos[i*3+2],wood=material==='walnut'
     uv[i*2]=(z+.14*x)*(wood?1.85:3)
     uv[i*2+1]=(y+.4*x)*(wood?4:5)
    }else if(!axial||overlay)for(let j=0;j<2;j++)uv[i*2+j]=view.getInt16(at+12+j*2,true)/tile
   }
   for(const [key,data,stride] of [['position',pos,3],['normal',norm,3],['color',color,3],['uv',uv,2]])g.setAttribute(key,new T.BufferAttribute(data,stride))
-  if(overlay)g.setAttribute('uv1',new T.BufferAttribute(detail,2))
+  if(overlay||scorch)g.setAttribute('uv1',new T.BufferAttribute(detail,2))
   g.setIndex(new T.BufferAttribute(index,1))
   g.userData.chunks=chunks;g.userData.forge=true
   if(wear)g.setAttribute('wear',new T.BufferAttribute(wear,1,true))
@@ -464,6 +475,117 @@ function binding(soft,dye){
  }
  return straps.get(soft)
 }
+// Tempered armour glazing. The top of each chart carries dense edge
+// frit, slanted run-off and the circular wiping path. The strip beneath
+// it belongs to the lamp reflectors. Sky direction still comes from
+// the real view in both renderers.
+function laminate(){
+ return texture(1024,512,c=>{
+  c.scale(2,1)
+  let seed=0x78403
+  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+  const tone=c.createLinearGradient(0,0,0,394)
+  for(const [a,v] of [[0,'#363633'],[.1,'#82837a'],[.33,'#e4e2c8'],[.7,'#bab89f'],[.94,'#656767'],[1,'#47463e']])
+   tone.addColorStop(a,v)
+  c.fillStyle=tone;c.fillRect(0,0,512,400)
+  for(let i=0;i<7;i++){
+   const x=-81+i*113+rand()*71
+   const width=14+rand()*55
+   const band=c.createLinearGradient(x,34,x+width,34+width*.61)
+   band.addColorStop(0,'#84939e00')
+   band.addColorStop(.52,'#39474d26')
+   band.addColorStop(1,'#42525a00')
+   c.fillStyle=band;c.fillRect(0,0,512,400)
+  }
+  for(let i=0;i<150;i++){
+   c.strokeStyle=i%2?'#5b593514':'#fff1e41f'
+   c.lineWidth=.35+rand()*2
+   const x=rand()*512,y=rand()*52
+   c.beginPath();c.moveTo(x,y);c.lineTo(x-rand()*11,y+rand()*170);c.stroke()
+  }
+  c.save()
+  c.scale(.5,1.45)
+  for(let i=0;i<95;i++){
+   const r=100+rand()*271
+   c.lineWidth=.3+rand()*.66
+   c.strokeStyle=i%6?'#77756824':'#e1d8c452'
+   const a=i%2?97:925
+   const t=i%2?5.1:3.34
+   c.beginPath();c.arc(a,313,r,t,t+.37+rand()*.67);c.stroke()
+  }
+  c.restore()
+  const shade=c.createLinearGradient(0,0,512,0)
+  for(const [x,a] of [[0,1],[.072,.49],[.23,.06],[.465,.13],[.51,.33],[.545,.1],[.73,.02],[.95,.47],[1,.96]])
+   shade.addColorStop(x,'rgba(26,30,26,'+a+')')
+  c.fillStyle=shade;c.fillRect(0,0,512,400)
+  c.fillStyle='#232a27'
+  for(let y=0;y<59;y+=6)for(let x=y%12?0:3;x<512;x+=6){
+   c.beginPath();c.arc(x,y,3.3-y*.052,0,2*Math.PI);c.fill()
+  }
+  for(let i=0;i<2803;i++){
+   const x=rand()*512,y=rand()*398,r=rand()
+   c.fillStyle=i%3?'#fff0b446':'#35291b57'
+   c.fillRect(x,y,.5+r*1.78,1+r*2.2)
+  }
+  c.fillStyle='#87867e';c.fillRect(0,400,512,112)
+  const lamp=c.createRadialGradient(276,452,9,256,455,213)
+  lamp.addColorStop(0,'#fff9e9');lamp.addColorStop(.55,'#f6dfc5');lamp.addColorStop(1,'#726659')
+  c.fillStyle=lamp;c.fillRect(0,409,512,94)
+  for(let i=16;i<500;i+=30){
+   c.fillStyle='#23221d72';c.fillRect(i,408,6,103)
+   c.fillStyle='#fffee26a';c.fillRect(i+7,408,6,103)
+  }
+ })
+}
+// The body paint uses the broad surface normals. Laminated glass picks
+// up the real sky at the reflected eye angle instead of a white hotspot.
+export function windscreen(m,near,kind='cab'){
+ if(!m.visor?.userData.sky)return m.glass
+ const canopy=kind==='canopy',armoured=kind!=='cab'
+ const key=canopy?'flightDeck':armoured?'ballisticGlass':near?'cabGlass':'windscreen'
+ if(m[key])return m[key]
+ const mat=m[key]=m.glass.clone()
+ if(near){
+  mat.transparent=true
+  mat.opacity=.58
+  mat.depthWrite=false
+ }
+ mat.userData.sky=m.visor.userData.sky
+ mat.userData.windscreen=true
+ mat.metalness=.16
+ mat.roughness=.245
+ if(armoured){
+  mat.userData.long=true
+  mat.map=(canopy?m.ballisticGlass:m.flightDeck)?.map??laminate()
+  mat.map.anisotropy=4
+  mat.userData.laminate=true
+  mat.userData.canopy=canopy
+ }
+ mat.customProgramCacheKey=()=>canopy?'pier-canopy':armoured?'pier-laminate':'pier-service-glazing'
+ mat.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 eye=normalize(vViewPosition);
+   float grazing=pow(1.-clamp(dot(eye,normal),0.,1.),3.);
+   diffuseColor.a=mix(diffuseColor.a,1.,grazing);
+   vec3 skyColour=reflectedLight.indirectSpecular;
+   #if defined(USE_ENVMAP) && defined(ENVMAP_TYPE_CUBE_UV)
+    vec3 ray=envMapRotation*inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+    skyColour=textureCubeUV(envMap,ray,.115).rgb;
+   #endif
+   outgoingLight-=.8*reflectedLight.directSpecular;
+   outgoingLight*=.67;
+   outgoingLight+=vec3(.083,.127,.156)*(.76+1.2*grazing)*skyColour;
+   #ifdef USE_MAP
+    vec3 film=texture2D(map,vMapUv).rgb;
+    outgoingLight*=mix(vec3(.29),vec3(1.6),film);
+    outgoingLight+=film*vec3(.021,.017,.011);
+    ${canopy?'outgoingLight+=skyColour*vec3(.046,.088,.133)*(.41+.59*film.g);':''}
+   #endif
+   #include <opaque_fragment>
+  `)
+ }
+ return mat
+}
 export function collect(m,key,rig=false){
  const root=new T.Group();root.name=key;
  const parts={};
@@ -474,7 +596,8 @@ export function collect(m,key,rig=false){
   const crown=material==='coating'&&/^addon_(compact|prism|precision|variable)_/.test(key)
   const strap=material==='soft'&&key.startsWith('addon_')&&m.shellac?.map
   const mat=strap?binding(m.soft,m.shellac.map):crown&&m.lensFilm?m.lensFilm:shell?powderCoat(m[material],m.rubber?.normalMap):enamel?castEnamel(m[material]):m[material]
-  const mesh=new T.Mesh(g,mat)
+  const coated=material==='glass'&&(key.startsWith('atlas')||key.startsWith('kestrel'))
+  const mesh=new T.Mesh(g,coated?windscreen(m,false,key.startsWith('atlas')?'armour':'canopy'):mat)
   if(crown)mesh.userData.curvedLens=true
   if(rig&&!parts[part]){const grp=parts[part]=new T.Group();grp.name=part;root.add(grp)}
   const parent=rig?parts[part]:root;parent.add(mesh);mesh.name=part

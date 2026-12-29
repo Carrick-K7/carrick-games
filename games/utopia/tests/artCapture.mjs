@@ -1,5 +1,7 @@
 import { floorViews } from './floorViews.mjs'
 import { skylineViews } from './skylineViews.mjs'
+import { quayViews } from './quayViews.mjs'
+import { roadViews } from './roadViews.mjs'
 import { landmarkViews } from './landmarkViews.mjs'
 // Usage (inside the repository browser lock):
 // node games/utopia/tests/artCapture.mjs <build directory or offline HTML> <new output> [suite] [width]
@@ -24,6 +26,8 @@ const samples = suite === 'city' ? [...cityViews] : []
 const storeys = ['floorSun','floorRain','floorDetail'].includes(suite)
 if (storeys) samples.push(...floorViews(suite,lights))
 if (['icons','vistas','building','compass'].includes(suite)) samples.push(...skylineViews(suite,lights))
+if (['foreshore','serviceRoad','corners'].includes(suite)) samples.push(...quayViews(suite,lights))
+if (['roads','overpasses','furniture'].includes(suite)) samples.push(...roadViews(suite,lights))
 if (['landmarks','brickwork','wharves','joinery'].includes(suite)) samples.push(...landmarkViews(suite,lights))
 if (['services','instruments','reading','civicLights','civicBeds'].includes(suite)) samples.push(...serviceViews(suite,lights))
 if (suite === 'frontage' || suite === 'entry') {
@@ -380,7 +384,7 @@ try {
     if (offline || u.origin !== 'https://localhost' || !u.pathname.startsWith('/utopia/')) return r.abort()
     const path = resolve(base, u.pathname.slice(8) || 'index.html')
     assert(path.startsWith(base + sep))
-    const map=/\/(mapleSurface|kilnSurface|loomSurface|limestone|brick)-[^/]+\.png$/.exec(u.pathname)
+    const map=/\/(mapleSurface|kilnSurface|loomSurface|limestone|brick|asphalt)-[^/]+\.png$/.exec(u.pathname)
     if(probe && map)return probe.respond(r,path,map[1])
     return r.fulfill({ path })
   })
@@ -403,6 +407,8 @@ try {
     })
     assert.equal(home,2198)
   }
+  const street = await page.evaluate(() => !!game.display.u.asphalt)
+  if (street) await page.waitForFunction(() => game.display.u.asphalt.value.image?.naturalWidth === 2048)
   const wall = await page.evaluate(() => !!game.display.u.brick)
   if (wall) await page.waitForFunction(() => game.display.u.brick.value.image?.naturalWidth === 2048)
   const stone = await page.evaluate(() => !!game.display.u.limestone)
@@ -453,8 +459,20 @@ try {
     d.fx.pixel.value.set(1 / x, 1 / y)
   }, native)
   if (native) await resize()
-  let mobile = false
+  let mobile = false, stage = 0
   for (const s of samples) {
+    if(s.stage>stage){
+      const result=await page.evaluate(()=>{
+        const before=game.world.lots.length
+        const message=game.expandCity(true)
+        return {message,stage:game.world.era.stage,balance:game.world.money.balance,added:game.world.lots.length-before}
+      })
+      assert.equal(result.stage,s.stage,result.message)
+      assert(result.added>0)
+      assert.equal(result.balance,s.stage===1?320000:0)
+      stage=s.stage
+      if(native)await resize()
+    }
     if (!!s.mobile !== mobile) {
       mobile = !!s.mobile
       await page.setViewportSize(mobile ? { width: 390, height: 844 } : desktop)
@@ -483,6 +501,7 @@ try {
   }
   if (revision) {
     assert([...production].some(path => path.endsWith('.js')), 'No immutable game script')
+    if (street) assert([...production].some(path => path.includes('asphalt-')), 'Missing basalt aggregate')
     if (wall) assert([...production].some(path => path.includes('brick-')), 'Missing campus clay')
     if (stone) assert([...production].some(path => path.includes('limestone-')), 'Missing architectural stone')
     if (cloth) assert([...production].some(path => path.includes('loomSurface-')), 'Missing upholstery')

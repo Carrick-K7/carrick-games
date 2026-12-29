@@ -163,7 +163,16 @@ void main(){gl_FragColor=vec4(.81,.909,1.,alpha);}`,
   )
   downpour.frustumCulled = false
   d.weather.add(downpour)
-  return (w: Simulation) => {
+  // The halo and its reflection must change together. Both meshes use the
+  // same geometry, so dispose the previous GPU allocation exactly once.
+  const streets = (kit:Kit, network:Simulation['network']) => {
+    const combined=streetLights(kit,network.edges,g)
+    const previous=lamps[0].geometry
+    if(previous===combined)return
+    for(const light of lamps)light.geometry=combined
+    previous.dispose()
+  }
+  const update = (w: Simulation) => {
     let index = 0, count = 0
     const coupe = w.coupe?.owned ? w.coupe : undefined
     const dark = w.minutes > 1010 || w.minutes < 435
@@ -224,4 +233,5 @@ void main(){gl_FragColor=vec4(.81,.909,1.,alpha);}`,
     downpour.visible = w.weather === 2 || w.weather === 3
     rain.setDrawRange(0, w.weather === 2 ? 4800 : 16400)
   }
+  return Object.assign(update,{streets})
 }

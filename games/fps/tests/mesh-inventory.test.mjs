@@ -3,7 +3,7 @@ import {inventory,compareInventory} from '../tools/mesh-inventory.mjs'
 const report=await inventory()
 for(const name of ['trim.mjs','field_deflate.py','glove-shape.mjs','edge-finish.mjs','props/pigment.mjs',
  'finish/nubuck.ptex','finish/selvedge.ptex','finish/oxide.ptex','finish/textile.mjs','finish/stock.mjs','finish/yard.mjs',
- 'finish/runoff.ptex','finish/chips.ptex']){
+ 'finish/cinder.ptex','finish/flake.ptex','finish/cinder.mjs','finish/runoff.ptex','finish/chips.ptex']){
  assert.match(report.inputs['tools/'+name],/^[a-f0-9]{64}$/,name)
 }
 for(const name of ['finish','blade-art','geo','demolition-art','rocket-art','port','quays','harbor-water','raster'])
@@ -29,6 +29,8 @@ for(const name of ['ak47','mosin'])for(const kind of ['base','n','orm']){
  assert.equal(record.group,kind==='base'?'sRGB':'linear')
  assert.equal(record.width,2048);assert.equal(record.height,2048)
 }
+assert.equal(report.textures['scorch.webp'].width,1024)
+assert.equal(report.textures['scorch.webp'].height,512)
 const update=structuredClone(report)
 update.packs.arms.encoded='repack'
 assert.deepEqual(compareInventory(report,update),{
