@@ -1,4 +1,5 @@
-import { Kit, cream, gold, ink, iron, sign, labels } from './kit.ts'
+export { liftCars } from './liftCabin.ts'
+import { Kit, cream, ink, iron, sign, labels } from './kit.ts'
 import {
   concourse as C,
   platform as P,
@@ -9,8 +10,6 @@ import {
   widthAt,
   links,
   riverbank,
-  shafts,
-  liftY,
   gateLayout,
   gates,
   beltSpeed,
@@ -61,18 +60,22 @@ function escalator(k: Kit, b: Link) {
   slat(0, -0.359, 2.213, 0.431, 0xe1dfcf)
   slat(0, -0.13, 2.126, 0.115, iron)
   for (const u of [-1.027, 0, 1.027]) {
-    slat(u, 0.161, 0.082, 0.535, panel)
+    k.add('b',u,.161-dy/2,run/2,.082,.535,length,panel,[35,length,.535],0,slope)
+    slat(u,.481,.046,.137,trim,49)
     slat(u, 0.421, 0.085, 0.049, warm, 3)
-    slat(u, 0.571, 0.098, 0.079, black)
+    slat(u, 0.571, 0.098, 0.079, black, 50)
     slat(u, -0.189, 0.097, 0.176, jade)
     for (const [d, h, dir] of [
       [0, 0, -1],
       [run, -dy, 1],
     ]) {
-      k.box(u, h + 0.237, d + dir * 0.29, 0.087, 0.449, 0.592, panel)
+      k.box(u, h + 0.237, d + dir * 0.29, 0.087, 0.449, 0.592, panel,[35,.592,.449])
       k.box(u, h + 0.566, d + dir * 0.244, 0.099, 0.061, 0.52, black)
       k.add('c', u, h + 0.364, d + dir * 0.51, 0.446, 0.102, 0.446, black, 0, 0, 0, pi / 2)
-      k.add('c', u, h + 0.364, d + dir * 0.51, 0.337, 0.107, 0.337, panel, 0, 0, 0, pi / 2)
+      k.add('c', u, h + 0.364, d + dir * 0.51, 0.337, 0.107, 0.337, panel, 49, 0, 0, pi / 2)
+      k.add('c',u,h+.364,d+dir*.51,.164,.114,.164,ink,49,0,0,pi/2)
+      k.add('c',u,h+.364,d+dir*.51,.106,.119,.106,warm,49,0,0,pi/2)
+      k.box(u,h+.498,d+dir*.142,.047,.129,.314,trim,49)
     }
   }
   for (const u of [-1, 1]) {
@@ -117,11 +120,30 @@ function tower(k: Kit, l: Shaft, station: string, upper = false, yaw = 0) {
     for (const z of [-0.838, 0.838]) {
       k.box(x, h / 2, z, 0.107, h, 0.107, cream)
       k.box(x * 1.069, h / 2, z, 0.026, h, 0.051, jade)
+      k.box(x*.931,h/2,z*.951,.036,h,.034,0x9ab0b4,49)
     }
   for (const z of [-0.81, 0.81]) {
     if (z > 0 && (upper || l.x !== riverbank.x)) k.box(0, h / 2, z, 0.217, h, 0.063, ink)
     for (const x of [-0.68, 0.68]) k.box(x, h / 2, z, 0.238, h, 0.049, panel)
   }
+  for(const side of [-1,1]){
+    k.add('c',side*.33,h-.059,0,.153,.069,.153,ink,49,0,0,pi/2)
+    k.box(side*.332,h-.042,0,.123,.082,.176,iron,49)
+  }
+  for(const y of [0,l.top-l.base]){
+    const cross=upper || (y>0 && l.x===riverbank.x)
+    const dir=y>0&&!upper?1:-1
+    const angle=cross?(dir>0?0:pi):dir*pi/2
+    k.at(l.x,l.base+y,l.z,yaw+angle)
+    k.box(0,1.268,.834,1.534,.11,.098,black,49)
+    k.box(0,1.266,.887,.871,.033,.017,warm,9)
+    for(const j of [-1,1]){
+      k.box(.652*j,.617,.838,.06,1.224,.073,trim,49)
+      k.box(.65*j,.519,.881,.069,.172,.033,black,49)
+      k.box(.65*j,.534,.899,.038,.036,.011,0xffe0a5,9)
+    }
+  }
+  k.at(l.x,l.base,l.z,yaw)
   for (let i = 0.025; i < h; i += 1.747) {
     for (const j of [-1, 1]) {
       k.box(0.834 * j, i, 0, 0.079, 0.064, 1.751, iron)
@@ -138,24 +160,6 @@ function tower(k: Kit, l: Shaft, station: string, upper = false, yaw = 0) {
   } else {
     for (const y of [1.48, h - 0.352])
       plaque(k, 0, y, -0.96, 1.936, 0.461, y > 2 ? '↓ 站厅' : '↑ 站台', pi, black)
-  }
-  k.at()
-}
-export function liftCars(k: Kit, t: number, x: number, z: number) {
-  for (const l of shafts) {
-    if ((x - l.x) ** 2 + (z - l.z) ** 2 > 150 ** 2) continue
-    const y = liftY(l, t)
-    k.at(l.x, y, l.z)
-    k.box(0, -0.069, 0, 1.506, 0.135, 1.51, ink)
-    k.box(0, 1.302, 0, 1.529, 0.116, 1.531, jade)
-    k.box(0, 1.232, 0, 1.442, 0.039, 1.448, 0xffeda9, 9)
-    for (const side of [-1, 1]) {
-      k.box(0, 0.214, side * 0.721, 1.457, 0.343, 0.06, panel)
-      k.box(0.726 * side, 0.212, 0, 0.052, 0.338, 1.459, jade)
-      for (const j of [-1, 1]) k.box(0.711 * j, 0.616, 0.714 * side, 0.051, 1.228, 0.05, gold, 3)
-      const dh = l.top + 1.875 - y - 1.341
-      k.cyl(side * 0.331, 1.341 + dh / 2, 0, 0.032, dh, ink)
-    }
   }
   k.at()
 }
