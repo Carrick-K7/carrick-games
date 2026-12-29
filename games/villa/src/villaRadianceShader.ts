@@ -4,37 +4,41 @@ import { VILLA_RADIANCE_SITES as sites, VILLA_FACADE_STATIONS as stations } from
 // rooms use at most two adjacent eyes; let the garage crossfade on both sides
 // of the middle eye instead of hopping between the three cars.
 const tuple = (p:readonly number[])=>'vec3('+p.map(x=>x.toFixed(5)).join(',')+')';
-function projectionBlocks() {
-  const blocks:string[]=[];
-  for(let i=0;i<sites.length;) {
-    const [room,origin,lo,hi]=sites[i]!;
+// Preserve authored order at the 12 mm overlaps. Storing the inclusive
+// extents as two compact tables avoids twenty nested branches per BRDF.
+// The fourth components are the first survey eye and number of eyes.
+function projectionTable(){
+  const lo:string[]=[],hi:string[]=[];
+  for(let i=0;i<sites.length;){
+    const [room,,lower,upper]=sites[i]!;
     let j=i+1;
     while(sites[j]?.[0]===room)j++;
-    const next=sites[i+1]?.[1], last=sites[i+2]?.[1];
-    const blend=(a:number, x:number, b:number, y:number)=>`
-          second = ${b}; first = ${a};
-          alpha = smoothstep(0., 1., (p.x - (${x.toFixed(4)})) / (${(y-x).toFixed(4)}));`;
-    const pairs=j-i===1 ? '' : j-i===2 ? blend(i,origin[0],i+1,next![0]) : `
-        if (p.x < ${next![0]!.toFixed(4)}) { ${blend(i,origin[0],i+1,next![0])} }
-        else { ${blend(i+1,next![0],i+2,last![0])} }`;
-    blocks.push(`if (all(greaterThanEqual(p, ${tuple(lo)} - .012)) && all(lessThanEqual(p, ${tuple(hi)} + .012))) {
-        lower = ${tuple(lo)}; upper = ${tuple(hi)};
-        first = ${i};${pairs}
-      }`);
+    if(j-i>3)throw Error('Unexpected projection span '+room);
+    lo.push('vec4('+tuple(lower)+','+i+'.)');
+    hi.push('vec4('+tuple(upper)+','+(j-i)+'.)');
     i=j;
   }
-  return blocks.join(' else ');
+  return `
+  const int villaRoomCount=${lo.length};
+  const vec4 villaLow[villaRoomCount]=vec4[villaRoomCount](${lo.join(',\n  ')});
+  const vec4 villaHigh[villaRoomCount]=vec4[villaRoomCount](${hi.join(',\n  ')});`;
 }
-
 export const VILLA_ROOM_RADIANCE = /* glsl */`
 #if defined(USE_ENVMAP) && defined(STANDARD)
   uniform highp sampler2DArray villaRoomAtlas;
   uniform vec4 villaLocalClimate;
   uniform vec4 villaLocalSources[${sites.length}];
-  const vec3 villaViewpoints[${sites.length}] = vec3[${sites.length}](
-    ${sites.map(site=>tuple(site[1])).join(',\n    ')}
+  // The fourth component is the signed eye spacing in the original
+  // projection's units. Keep its own rounding, even for descending X.
+  const vec4 villaViewpoints[${sites.length}] = vec4[${sites.length}](
+    ${sites.map(([id,eye],i)=>{
+      const next=sites[i+1];
+      const dx=next?.[0]===id ? next[1][0]-eye[0] : 0;
+      return 'vec4('+tuple(eye)+','+dx.toFixed(4)+')';
+    }).join(',\n    ')}
   );
 
+  ${projectionTable()}
   vec2 villaOctEncode(vec3 d) {
     d /= max(dot(abs(d),vec3(1.)), .00001);
     vec2 co = d.xz;
@@ -62,16 +66,25 @@ export const VILLA_ROOM_RADIANCE = /* glsl */`
     vec3 outside=mix(day,moon,night)*(1.-.62*lamp.w);
     return outside + artificial*lamp.rgb*(.10 + night*.90 + rain*.175);
   }
-  vec3 villaRoomSample(int index,vec3 hit,vec3 cellA,vec3 cellB,float f) {
-    vec2 uv=villaOctEncode(hit-villaViewpoints[index]);
-    return mix(villaBandLight(index,villaBand(uv,cellA)),villaBandLight(index,villaBand(uv,cellB)),f);
-  }
   vec3 villaReflectedRoom(vec3 base, vec3 p, vec3 ray, float r) {
     if (villaLocalClimate.w<.5 || r>=.87) return base;
     vec3 lower,upper;
     int first=-1,second=-1;
     float alpha=0.;
-    ${projectionBlocks()}
+    for(int room=0;room<villaRoomCount;room++){
+      vec4 lo=villaLow[room],hi=villaHigh[room];
+      if(all(greaterThanEqual(p,lo.xyz-.012)) && all(lessThanEqual(p,hi.xyz+.012))){
+        lower=lo.xyz;upper=hi.xyz;
+        first=int(lo.w);
+        if(hi.w>1.){
+          if(hi.w>2. && p.x>=villaViewpoints[first+1].x)first++;
+          second=first+1;
+          float here=villaViewpoints[first].x;
+          alpha=smoothstep(0.,1.,(p.x-here)/villaViewpoints[first].w);
+        }
+        break;
+      }
+    }
     if(first<0)return base;
 
     // Hit the wall, soffit or floor in the reflected direction. Ray origins
@@ -93,8 +106,23 @@ export const VILLA_ROOM_RADIANCE = /* glsl */`
     } else {
       a=vec3(452.,404.,28.);b=vec3(452.,436.,14.);f=min(1.,(r-.62)/.23);
     }
-    vec3 light=villaRoomSample(first,hit,a,b,f);
-    if(second>=0 && alpha>0.)light=mix(light,villaRoomSample(second,hit,a,b,f),alpha);
+    // Sample both roughness bands in each contributing eye. Only one copy
+    // of the full layered day, night and lamplight path has to be compiled.
+    // Blend the bands before the two eyes, in the same order as the survey.
+    int bands = second >= 0 && alpha > 0. ? 4 : 2;
+    vec3 light=vec3(0.),lowerBand=vec3(0.);
+    vec2 oct=vec2(0.);
+    for(int plane=0;plane<bands;plane++){
+      int eye=plane<2 ? first : second;
+      bool high=(plane & 1)!=0;
+      if(!high)oct=villaOctEncode(hit-villaViewpoints[eye].xyz);
+      vec3 sampleLight=villaBandLight(eye,villaBand(oct,high?b:a));
+      if(!high)lowerBand=sampleLight;
+      else {
+        vec3 current=mix(lowerBand,sampleLight,f);
+        light=plane==1 ? current : mix(light,current,alpha);
+      }
+    }
     // Fade through the boundaries of the volumes, including open doorways.
     // Retain the vertical floor and soffit responses at all heights.
     vec2 edge=min(p.xz-lower.xz,upper.xz-p.xz);

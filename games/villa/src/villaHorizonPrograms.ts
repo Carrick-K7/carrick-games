@@ -65,8 +65,8 @@ export class VillaHorizonPrograms {
   private wool?: THREE.MeshStandardMaterial;
   private uploaded = new WeakSet<THREE.Texture>();
 
-  gallery(vanity: THREE.Mesh, wool: THREE.MeshStandardMaterial, coats: readonly THREE.Mesh[] = []) {
-    this.galleryStock = [vanity, ...coats];
+  gallery(vanity: THREE.Mesh, wool: THREE.MeshStandardMaterial, details: readonly THREE.Mesh[] = []) {
+    this.galleryStock = [vanity, ...details];
     this.wool = wool;
   }
 

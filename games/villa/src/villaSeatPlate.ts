@@ -4,9 +4,9 @@ export const VILLA_SEAT_CONTACTS = {
     "path": "assets/lighting/seat-contacts.webp",
     "w": 4096,
     "h": 4096,
-    "bytes": 1739996,
-    "sha256": "6c7ee334c084177396dc72f252232bc7f712b2a2023a9236ff50007f3fb6742c",
-    "raw": "d623a5626ce3a0914499ed6ce41cfaca137828c520d164eb35dd396a71f9a4b0",
-    "input": "134b50481f67b52315417f67bb5d1137a5b0ef46f4897cf065bdf7fb1823c371"
+    "bytes": 1744588,
+    "sha256": "7cb6d565b14309829c8f9dd0e132579e2b38426cdc39b09dd81345e7e07770b7",
+    "raw": "6c9c668c39592feeeca86983c3db0be29acc5d508065ce0248bcef71d397cb78",
+    "input": "d211ff4db00b19220938d76373665740836d934f596a34a848658c802d118d1d"
   }
 } as const;

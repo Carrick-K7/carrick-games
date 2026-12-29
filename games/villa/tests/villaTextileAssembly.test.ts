@@ -6,7 +6,7 @@ import { clothCutAt } from '../src/villaUpholsteryFinish.js';
 import { isFixedRoomPart } from './villaInteriorContactBake.js';
 import { checkSection } from './villaTextileSection.js';
 
-// All three inspections read the same installed upholstery. The stock
+// The inspections read the same installed upholstery. The stock
 // switches restore the regular meshes even when a callback throws.
 const root = new THREE.Scene();
 let kit: ReturnType<typeof furnishVilla>;
@@ -85,6 +85,32 @@ it('fits the dyed edge to nine indoor sofas with shared stitch dies and no loose
     expect(stitches.filter((t,i)=>t.geometry!==old[i]).map(t=>t.name)).toEqual(['upholstery/stitch/sofa-living']);
   },1080);
   expect(stitches.every((t,i)=>t.geometry===old[i])).toBe(true);
+});
+
+it('culls the complete wool throw independently while keeping its shadow, contact card and dye',()=>{
+  const pieces=root.getObjectsByProperty('name','upholstery/folded-wool') as THREE.Mesh[];
+  expect(pieces).toHaveLength(1);
+  const m=pieces[0],g=m.geometry;
+  expect(m.material).toBe(kit.sewn);
+  expect(m.frustumCulled&&m.castShadow&&m.receiveShadow&&isFixedRoomPart(m)).toBe(true);
+  expect(g.boundingSphere!.radius).toBeLessThan(.72);
+  expect(g.getAttribute('position').count).toBe(11968*3);
+  const uv=g.getAttribute('uv'),card=g.getAttribute('uv3');
+  let other=0,face=0;
+  for(let i=0;i<uv.count;i++){
+    if(clothCutAt(uv.getX(i),uv.getY(i))!=='throw')other++;
+    if(card.getX(i)>0&&Math.floor(8*card.getX(i))+8*Math.floor(8*card.getY(i))===62)face++;
+  }
+  expect(other).toBe(0);expect(face).toBe(60*43*6);
+  const eye=new THREE.PerspectiveCamera(45,16/9,.05,120);
+  const sees=(z:number)=>{
+    eye.lookAt(g.boundingSphere!.center.clone().addScaledVector(new THREE.Vector3(0,0,1),z));
+    eye.updateMatrixWorld();
+    return new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)).intersectsObject(m);
+  };
+  eye.position.copy(g.boundingSphere!.center);eye.position.z+=2;
+  expect(sees(0)).toBe(true);expect(sees(4)).toBe(false);
+  kit.closeStock.withFine(()=>expect(m.geometry).toBe(g));
 });
 
 it('finds real texture area and exactly one fibre family per triangle on all the assembled cuts and knots',()=>{
