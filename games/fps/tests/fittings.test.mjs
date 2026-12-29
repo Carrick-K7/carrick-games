@@ -3,13 +3,13 @@
 // surface are accepted without a vertex on the exact contact edge.
 import assert from 'node:assert/strict'
 import {loadArt} from '../tools/framebench.cjs'
-import {galleryItems} from '../dist/loadout.js?v=2.22.22'
-import {sockets,variantsFor,pickAttachment} from '../dist/attachments.js?v=2.22.22'
-import {viewmodel} from '../dist/models.js?v=2.22.22'
-import {fitModel,setLegs} from '../dist/mounts.js?v=2.22.22'
-import {paint} from '../dist/geo.js?v=2.22.22'
-import {dress} from '../dist/collection.js?v=2.22.22'
-import {Triangle,Vector3,Box3,Matrix4,Ray} from '../dist/vendor/three.core.js'
+import {galleryItems} from '../dist/loadout.js?v=2.22.25'
+import {sockets,variantsFor,pickAttachment} from '../dist/attachments.js?v=2.22.25'
+import {viewmodel} from '../dist/models.js?v=2.22.25'
+import {fitModel,setLegs} from '../dist/mounts.js?v=2.22.25'
+import {paint} from '../dist/geo.js?v=2.22.25'
+import {dress} from '../dist/collection.js?v=2.22.25'
+import {Triangle,Vector3,Box3,Matrix4,Ray,Raycaster} from '../dist/vendor/three.core.js'
 import {createCanvas} from '@napi-rs/canvas'
 globalThis.document={createElement:()=>createCanvas(1,1)}
 const art=await loadArt(),m=dress(paint(art),art)
@@ -99,3 +99,58 @@ for(const id of galleryItems)for(const level of [1,2]){
 assert.equal(covered.size,34)
 assert.equal(count,562)
 console.log(count,'socket pairs, all 33 variants and the curved magazine touch the weapon at both levels.')
+
+// Each cross-slot pair is checked against the other visible meshes, not
+// against a nominal mounting position. Use the same LODs as the field and
+// the rack, and include the folded and deployed legs.
+const gaps=[]
+for(const level of [1,2]){
+ let pairs=0,poses=0
+ for(const id of galleryItems){
+  const gun=viewmodel(id,m,true,level)
+  const slots=sockets[id].map(({bit})=>variantsFor(id,bit).filter(part=>part.bit))
+  for(let i=0;i<slots.length;i++)for(let j=0;j<i;j++){
+   for(const u of slots[j])for(const v of slots[i]){
+    const key=[id,level,u.key,v.key].join('/')
+    const mask=pickAttachment(id,pickAttachment(id,0,u.bit,u.key),v.bit,v.key)
+    fitModel(gun,m,mask)
+    const d=gun.userData
+    assert.equal(d.accessories.length,2,key)
+    const pair=[u,v].map(part=>d.accessories.find(a=>a.name===part.key))
+    assert(pair.every(Boolean),key)
+    for(const open of u.key==='pod'||v.key==='pod'?[0,.5,1]:[0]){
+     setLegs(d,open)
+     gun.updateMatrixWorld(true)
+     const parts=pair.map(item=>{
+      const list=[]
+      item.traverseVisible(o=>{if(o.isMesh)list.push(o)})
+      return list
+     })
+     assert(parts.every(q=>q.length),key)
+     assert(!parts[0].some(a=>parts[1].some(b=>cut(a,b)||cut(b,a))),key+'/'+open)
+     // The cheek cover must actually sit on the stock wrap, not just
+     // be high enough to pass the penetration test. Probe all four feet.
+     if(v.key==='cheek'&&['loops','pouch'].includes(u.key)){
+      for(const s of [-1,1])for(const z of [-.034,.034]){
+       const at=pair[1].localToWorld(new Vector3(s*.024,-.030,z))
+       const down=new Raycaster(at.clone().add(new Vector3(0,.01,0)),new Vector3(0,-1,0))
+       const up=new Raycaster(at.clone().add(new Vector3(0,-.01,0)),new Vector3(0,1,0))
+       const seat=down.intersectObjects(parts[0],false)[0],foot=up.intersectObjects(parts[1],false)[0]
+       assert(seat&&foot,key+' missing seat')
+       const gap=foot.point.y-seat.point.y
+       assert(gap>=0&&gap<.001,key+' unsupported '+gap)
+       gaps.push(gap)
+      }
+     }
+     poses++
+    }
+    pairs++
+   }
+  }
+ }
+ assert.equal(pairs,1917)
+ assert.equal(poses,2337)
+ console.log('Level',level,pairs,'cross-slot pairs,',poses,'clear poses')
+}
+assert.equal(gaps.length,32)
+console.log(gaps.length,'contacts with largest seam (mm)',Math.max(...gaps)*1000)

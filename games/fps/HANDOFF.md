@@ -2,6 +2,12 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+- 2.22.25 [地面装备与真实踏步](MODELING.md#22225地面装备与真实踏步)若更换首局枪械模型，运行 `node tools/resting.mjs --write` 和 `node tools/resources.mjs`。复测 `node tools/resting.mjs --check` 与 `node tests/ground-gear.test.mjs`，`surface-study.mjs` 采集名后附 `--dropped --lens`。
+
+- 2.22.24 [同时安装的配件](MODELING.md#22224同时安装的配件)用 `node tests/fittings.test.mjs` 复测 1,917 组跨槽组合及支脚间隙，`surface-study.mjs` 采集名后附 `--joints --lens`。复查 `joint-5-loops-cheek-turn-0.64`、`joint-16-grip-beam-turn-0.344` 和 `joint-19-pod-can-turn-0.344`。
+
+- 2.22.23 [手持道具与安装近景](MODELING.md#22223手持道具与安装近景)用 `sh tools/rebuild.sh arms`、`node tools/compact.mjs --models` 和 `node tools/resources.mjs` 重建。运行 `node tests/prop-geometry.test.mjs` 和 `node tests/cast-contact.test.mjs`。`surface-study.mjs` 采集名后附加 `--hardware --lens`，复查 `pier-case-0.8`、`hall-disarm-0.627`、`pier-throw-0.3` 和 `pier-rocket-0.516`。
+
 - 2.22.22 [翻转中的金属与握柄](MODELING.md#22222翻转中的金属与握柄)用 `node tests/blade-surface.test.mjs` 核对刀具，`surface-study.mjs` 采集名后附加 `--blades --lens`。重点看 `spin-10-1-0.588`、`spin-11-0-0.335` 和 `shade-11-0.765`。复查时同步核对两张 `preview`。
 
 - 2.22.21 [配件与软件缩放](MODELING.md#22221随枪配件和换弹近景)用 `sh tools/rebuild.sh addons` 和[首包制作说明](README.md#22221重建首局模型)重建。运行 `node tests/shell-trim.test.mjs` 和 `node tests/raster-scale.test.mjs`。在 `surface-study.mjs` 的采集名后加 `--trim --lens`。用 `--cpu` 复查 `piece-vertical`、`piece-curve`、`mounted-loops`，再查高清、冷启动和低画质的换弹动作。

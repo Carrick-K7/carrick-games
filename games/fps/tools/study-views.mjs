@@ -47,6 +47,64 @@ export function studyViews(){
  return views
 }
 
+// Preserve the original drop coordinates, even where the navigation plane
+// interpolates between the noses of two visible treads.
+export function looseViews(){
+ const views=[]
+ function add(site,id,pose,yaw){
+  views.push({name:'drop-'+site+'-'+id,gun:9,pose,action:'observe',t:0,loose:[id,yaw]})
+ }
+ for(const id of galleryItems){
+  add('yard',id,[-12,189,-12,187.65,-.88],.51)
+  add('shade',id,[-20,46,-20,44.77,-.926],-.19)
+ }
+ add('roof',5,[39,3.25,39,2,-.92,6],.74)
+ add('catwalk',20,[16,-5.7,16,-7,-.9,3.8],-.03)
+ add('steps',14,[-25.21,38.3,-26.35,38.3,-.97,1.71],-.33)
+ add('across',0,[-11.7,-68.2,-11.7,-69.35,-.94,1.71],.02)
+ add('workshop',13,[44.6,-2,45.75,-2,-.94,1.8],-.57)
+ add('overpass',19,[32.42,133.72,32.42,132.5,-.93,4.004],-.1)
+ add('pier',8,[23.76,44.34,23.76,43,-.9,1.2672],-.35)
+ return views
+}
+
+// Mounts that share a crowded section of the display model. Resolve
+// masks from the regular inventory so a renamed option cannot silently
+// turn a comparison frame back into an unmodified rifle.
+export function jointViews(){
+ const frames=[]
+ for(const [gun,a,b] of [
+  [5,'grip','beam'],[5,'loops','cheek'],[5,'pouch','cheek'],
+  [6,'loops','cheek'],[6,'pouch','cheek'],[8,'pod','beam'],
+  [16,'grip','flash'],[16,'grip','beam'],[16,'vertical','greenBeam'],
+  [16,'pod','beam'],[16,'pod','miniBeam'],[16,'pod','greenBeam'],
+  [17,'flash','beam'],[19,'pod','flash'],[19,'pod','can']
+ ]){
+  const options=sockets[gun].flatMap(s=>variantsFor(gun,s.bit))
+  const pair=[a,b].map(key=>[options.find(o=>o.key===key).bit,key])
+  for(const [action,t] of [['turn',.344],['turn',.64],['load',.37],['aim',.97]]){
+   const name='joint-'+gun+'-'+a+'-'+b+'-'+action+'-'+t
+   frames.push({name,gun,pair,action,t,pose:[-12,189,-12,173,-.21]})
+  }
+ }
+ return frames
+}
+
+
+// Match the palm-sized details and the full overlay in the two
+// directions of the installation animation, outside and under cover.
+export function hardwareViews(){
+ const shots=[]
+ for(const [zone,pose] of [['pier',[11,198,-7,180,-.08]],['hall',[9,-2,9,-17,-.1]]]){
+  const add=(action,t)=>shots.push({name:zone+'-'+action+'-'+t,gun:14,t,action,pose})
+  for(const t of [.108,.19,.245,.3,.403,.46,.574])add('throw',t)
+  for(const t of [0,.235,.516,.73,.889,.956,1])add('rocket',t)
+  for(const action of ['case','disarm']){
+   for(const t of [.054,.09,.128,.209,.374,.482,.627,.8,.856,.93])add(action,t)
+  }
+ }
+ return shots
+}
 
 // Reproduce the three styles without advancing a real career or changing
 // the trick clock. Include independent draw catches in both lighting zones.

@@ -5,7 +5,7 @@ for(const name of ['trim.mjs','field_deflate.py','glove-shape.mjs','edge-finish.
  'finish/nubuck.ptex','finish/selvedge.ptex','finish/oxide.ptex','finish/textile.mjs','finish/stock.mjs']){
  assert.match(report.inputs['tools/'+name],/^[a-f0-9]{64}$/,name)
 }
-for(const name of ['finish','blade-art','demolition-art','rocket-art'])
+for(const name of ['finish','blade-art','geo','demolition-art','rocket-art'])
  assert.match(report.inputs['dist/'+name+'.js'],/^[a-f0-9]{64}$/,name)
 const rows=Object.entries(report.models)
 assert.equal(rows.length,132)

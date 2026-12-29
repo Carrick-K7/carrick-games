@@ -61,12 +61,12 @@ export class VillaGearBounds {
 export class VillaHorizonPrograms {
   private linked = new WeakSet<THREE.Mesh>();
   private gravelVersion = -1;
-  private vanity?: THREE.Mesh;
+  private galleryStock: readonly THREE.Mesh[] = [];
   private wool?: THREE.MeshStandardMaterial;
   private uploaded = new WeakSet<THREE.Texture>();
 
-  gallery(vanity: THREE.Mesh, wool: THREE.MeshStandardMaterial) {
-    this.vanity = vanity;
+  gallery(vanity: THREE.Mesh, wool: THREE.MeshStandardMaterial, coats: readonly THREE.Mesh[] = []) {
+    this.galleryStock = [vanity, ...coats];
     this.wool = wool;
   }
 
@@ -97,9 +97,9 @@ export class VillaHorizonPrograms {
       this.stage(renderer, this.wool.normalMap);
     }
     if (this.linked.has(pond) && (!mechanisms || this.linked.has(mechanisms)) &&
-        (!this.vanity || this.linked.has(this.vanity))) return;
+        this.galleryStock.every(m => this.linked.has(m))) return;
     if (!renderer.extensions.has('KHR_parallel_shader_compile')) return;
-    for (const mesh of [pond, mechanisms, this.vanity]) {
+    for (const mesh of [pond, mechanisms, ...this.galleryStock]) {
       if (!mesh || this.linked.has(mesh) || !mesh.layers.test(camera.layers)) continue;
       renderer.compile(mesh, camera, scene);
       this.linked.add(mesh);

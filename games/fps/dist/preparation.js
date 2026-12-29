@@ -1,5 +1,5 @@
-import {media} from './resources.js?v=2.22.22'
-import {galleryItems} from './world.js?v=2.22.22'
+import {media} from './resources.js?v=2.22.25'
+import {galleryItems} from './world.js?v=2.22.25'
 const cache=new Map(),decoded=new Set(),art={meshes:{}}
 // Hints share the document's native module map with import(). An
 // unavailable hint cannot reject a match. Actual imports decide readiness.
@@ -163,7 +163,7 @@ function mesh(k,required=false){
  const job=once('mesh:'+k,async(signal,progress)=>{
   const [buffer,{decodeModels}]=await Promise.all([
    download(file,signal,progress,required?'high':'auto'),
-   loadModule('decoder',()=>import('./collection.js?v=2.22.22')).catch(cause=>{
+   loadModule('decoder',()=>import('./collection.js?v=2.22.25')).catch(cause=>{
     throw Object.assign(Error('模型解码器不可用',{cause}),{permanent:true,decoder:true})
    })
   ])
@@ -271,6 +271,14 @@ function map(k,optional=false){
    art[k]=c
   }
  })
+}
+// Only a visible field drop can start the optional sheet. Keep the
+// baked-in mip if the player has enabled data saver or decoding fails.
+export async function gearContact(){
+ const key='gear-contact'
+ if(!art[key]&&!await map(key,true))return
+ const image=art[key]
+ if(image?.width===512&&image.height===512)return image
 }
 // One background map at a time. Active weapons and the high-contrast player
 // silhouette come first. Retain the small map on failure or data saver.

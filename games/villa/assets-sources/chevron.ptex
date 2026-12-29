@@ -1,0 +1,76 @@
+{
+  "type": "graph",
+  "name": "VillaSalonTWILL",
+  "label": "Carrick Villa / wool twill / cushioned seats",
+  "node_position": {
+    "x": 0,
+    "y": 0
+  },
+  "parameters": {},
+  "connections": [
+    {
+      "from": "twill",
+      "from_port": 0,
+      "to": "Material",
+      "to_port": 0
+    }
+  ],
+  "nodes": [
+    {
+      "type": "shader",
+      "name": "twill",
+      "node_position": {
+        "x": -240,
+        "y": 0
+      },
+      "parameters": {
+        "slub": 0.78
+      },
+      "shader_model": {
+        "name": "Two over two under carded twill",
+        "global": "",
+        "code": "",
+        "inputs": [],
+        "parameters": [
+          {
+            "name": "slub",
+            "type": "float",
+            "label": "Fibre variation",
+            "min": 0,
+            "max": 1,
+            "default": 0.78,
+            "step": 0.01
+          }
+        ],
+        "instance": "float hash_$name(vec2 p, vec2 n) {\n    p=mod(p,n);\n    vec3 q=fract(vec3(p.x,p.y,p.x)*vec3(.1031,.1030,.0973));\n    q+=dot(q,q.yzx+33.33);\n    return fract((q.x+q.y)*q.z);\n}\nfloat grain_$name(vec2 uv, vec2 n) {\n    vec2 p=floor(uv*n), f=fract(uv*n);\n    f=f*f*f*(f*(f*6.-15.)+10.);\n    return mix(mix(hash_$name(p,n),hash_$name(p+vec2(1.,0.),n),f.x),\n               mix(hash_$name(p+vec2(0.,1.),n),hash_$name(p+vec2(1.),n),f.x),f.y)-.5;\n}\nfloat villa_$name(vec2 uv){\n  vec2 grid=vec2(124.,140.);\n  vec2 warp=vec2(grain_$name(uv,vec2(29.,9.)),grain_$name(uv,vec2(17.,31.)));\n  vec2 p=uv*grid+.315*warp;\n  vec2 block=floor(p);\n  vec2 t=fract(p)-.5;\n  float over=mod(block.x-block.y,4.);\n  vec2 pad=mix(vec2(1.,.385),vec2(.385,1.),step(2.,over));\n  vec2 wool=vec2(grain_$name(uv,vec2(136.,12.)),grain_$name(uv,vec2(15.,148.)));\n  vec2 r=.49+.123*wool;\n  vec2 loft=sqrt(max(vec2(0.),1.-t*t/(r*r)));\n  vec2 fluff=vec2(grain_$name(uv,vec2(1124.,461.)),grain_$name(uv,vec2(472.,1045.)));\n  vec2 spin=sin(6.2831853*(t*3.+p.yx*1.25+.256*warp+wool*.23));\n  vec2 yarn=pad*loft*(.605+.241*wool+.057*spin+$slub*.229*fluff);\n  float crosspoint=.068*cos(6.2831853*(mod(p.x-p.y,2.)-.5)*.5);\n  return clamp(.211+max(yarn.x,yarn.y)+crosspoint+.138*grain_$name(uv,vec2(1630.,1841.)),.012,.986);\n}",
+        "outputs": [
+          {
+            "type": "f",
+            "f": "villa_$name($uv)",
+            "shortdesc": "Two over two under carded twill"
+          }
+        ]
+      }
+    },
+    {
+      "type": "material",
+      "name": "Material",
+      "node_position": {
+        "x": 100,
+        "y": 0
+      },
+      "parameters": {
+        "albedo_color": {
+          "type": "Color",
+          "a": 1,
+          "r": 1,
+          "g": 1,
+          "b": 1
+        },
+        "metallic": 0,
+        "roughness": 0.865,
+        "size": 11
+      }
+    }
+  ]
+}

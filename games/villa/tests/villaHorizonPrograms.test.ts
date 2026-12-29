@@ -1,3 +1,4 @@
+import { createVillaPetModel } from '../src/villaPetModel.js';
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { createVillaGrandJetModel } from '../src/villaGrandJetModel.js';
@@ -141,5 +142,38 @@ describe('A glimpse across the house floor toward the apron', () => {
     prepare(); prepare();
     expect(initTexture.mock.calls).toEqual([[grain],[relief],[grain],[relief]]);
     expect(compile).toHaveBeenCalledTimes(4);
+  });
+
+  it('links each real coat deformation before the salon opens onto the rabbits',()=>{
+    const programs=new VillaHorizonPrograms(),scene=new THREE.Scene(),c=eye();
+    const pets=createVillaPetModel(scene,{withRestPlaces:true});
+    const pond=new THREE.Mesh(), vanity=new THREE.Mesh();
+    const gravel=new THREE.Texture(), wool=new THREE.MeshStandardMaterial();
+    scene.add(pond,vanity);
+    const targets=(mesh:THREE.Mesh)=>mesh.geometry.morphAttributes.position?.length??0;
+    const counts=pets.coatPrograms.map(targets).sort((a,b)=>a-b);
+    expect(counts).toEqual([0,1,3,6,7]);
+    const real=scene.getObjectByName('rabbit/legs-0/surface') as THREE.Mesh;
+    expect(real.material).toBe(pets.coatPrograms.find(m=>targets(m)===3)!.material);
+    const place=real.parent,pose=real.morphTargetInfluences!.slice();
+    const compile=vi.fn();
+    const renderer={compile,extensions:{has:()=>true}} as unknown as THREE.WebGLRenderer;
+    programs.gallery(vanity,wool,pets.coatPrograms);
+    const pass=()=>programs.prepare(renderer,scene,c,gravel,pond);
+    try{
+      pass();pass();
+      const batch=[pond,vanity,...pets.coatPrograms].map(mesh=>[mesh,c,scene]);
+      expect(compile.mock.calls).toEqual(batch);
+      programs.invalidate();
+      pass();pass();
+      expect(compile.mock.calls).toEqual([...batch,...batch]);
+      expect(real.parent).toBe(place);
+      expect(real.morphTargetInfluences).toEqual(pose);
+    }finally{
+      const materials=new Set<THREE.Material>();
+      scene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();materials.add(o.material);}});
+      for(const m of materials){if(m instanceof THREE.MeshStandardMaterial)m.map?.dispose();m.dispose();}
+      scene.clear();wool.dispose();gravel.dispose();
+    }
   });
 });

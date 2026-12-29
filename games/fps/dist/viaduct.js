@@ -1,15 +1,39 @@
-import {spans,onEdges,facilities,dispatch,cabinWalls} from './elevation.js?v=2.22.22'
+import {spanAt,spans,onEdges,facilities,dispatch,cabinWalls} from './elevation.js?v=2.22.25'
 const dark=0x24343d,grey=0x677474,gold=0xeeb552,white=0xe8e4cd,light=0xffedb6
 const paints={rail:0x357b84,lock:0x285665,tanks:0x883d29}
+// The navigation height interpolates across a flight. A dropped prop needs
+// the top of one real tread, including a rest landing between flights.
+function sections(a){
+ const {run,h,landing}=a
+ const floor=a.floor??(d=>h*(1-d/run))
+ const limits=landing?[0,landing,landing+1,run]:[0,run]
+ return limits.slice(1).map((end,i)=>{
+  const start=limits[i],top=floor(start),bottom=floor(end)
+  const count=Math.max(1,Math.round((top-bottom)/.165))
+  return {start,end,top,bottom,count,depth:(end-start)/count}
+ })
+}
+export function serviceTread(x,z,y){
+ const f=dispatch.flights.find(b=>x>=b.x&&x<b.x+b.run&&Math.abs(z-b.z)<=b.w/2)
+ const a=f||spanAt(x,z)
+ if(!a)return
+ const cross=!!(f||a.cross),v=cross?x-a.x:z-a.z,d=Math.abs(v)-a.flat
+ if(d<0||Math.abs(a.floor(d)-y)>.04)return
+ const part=sections(a).find(p=>d>=p.start&&d<p.end)
+ if(!part)return
+ const {start,top,bottom,count,depth}=part
+ const i=Math.min(count-1,Math.floor((d-start)/depth))
+ const sign=Math.sign(v)||1,along=sign*(a.flat+start+(i+.5)*depth)
+ return {cross,x:a.x+(cross?along:0),z:a.z+(cross?0:along),y:top-(top-bottom)*i/count,
+  depth,width:a.stairWidth||a.w,sign}
+}
 // A compact stair core with one metre of level landing on taller crossings.
 // Render actual treads. Physics follows the continuous stair envelope.
 export function serviceSteps(g,a,s,paint){
- const {flat,run,h,landing,stairWidth:w=a.w}=a,edge=w/2-.12
- const floor=a.floor??(d=>h*(1-d/run))
- const flights=landing?[0,landing,landing+1,run]:[0,run]
- for(let j=1;j<flights.length;j++){
-  const start=flights[j-1],end=flights[j],top=floor(start),bottom=floor(end)
-  const count=Math.max(1,Math.round((top-bottom)/.165)),depth=(end-start)/count
+ const {flat,stairWidth:w=a.w}=a,edge=w/2-.12
+ const flights=sections(a)
+ for(let j=0;j<flights.length;j++){
+  const {start,end,top,bottom,count,depth}=flights[j]
   for(let i=0;i<count;i++){
    const y=top-(top-bottom)*i/count,z=s*(flat+start+(i+.5)*depth)
    const base=a.base||0
@@ -20,7 +44,7 @@ export function serviceSteps(g,a,s,paint){
   for(const x of [-edge,edge]){
    g.beam([x,top-.06,z0],[x,bottom-.06,z1],.18,.28,paint)
    for(const y of [.48,.94])g.beam([x,top+y,z0],[x,bottom+y,z1],.055,.055,grey)
-   for(let i=j===1?0:1;i<=posts;i++){
+   for(let i=j===0?0:1;i<=posts;i++){
     const t=i/posts
     g.box(x,top+(bottom-top)*t+.42,z0+(z1-z0)*t,.079,1.06,.079,paint)
    }

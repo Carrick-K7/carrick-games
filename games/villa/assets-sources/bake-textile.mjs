@@ -46,6 +46,40 @@ async function pack(name,w,h,bytes) {
 }
 
 const tau=Math.PI*2;
+// Develop the lap rug and the green lumbar pillow on the fine loom.
+// The coarse pattern remains the boot swatch. Resolve the picks against
+// the true 640 × 256 texels instead of magnifying its 128 × 64 grid.
+function brocade(x, y, pillow) {
+  const warp=(x+.5)/5, pick=(y+.5)/4;
+  const edgeX=Math.min(warp,128-warp), edgeY=Math.min(pick,64-pick);
+  const selvedge=Math.min(edgeX-8,edgeY-2);
+  const stripe=(p,c,r)=>Math.abs(p-c)<r;
+  const repeat=(v,d)=>Math.abs(v%d-d*.5);
+  const seed=(fleck(x,y)-.5)*11;
+  const spin=((x+((x>>2)%2?y:-y))&3)===0;
+  const knot=1+(seed+(spin?5:-2))/232;
+  const ivory=[237,213,165],bronze=[163,111,63];
+  let tint;
+  if(pillow) {
+    const pendant=Math.abs(edgeX-30.5)+repeat(pick+9.5,10);
+    const rose=repeat(warp+3.5,14)+repeat(pick+2.5,10);
+    const line=stripe(edgeX,23.5,.46)||stripe(edgeX,26.5,.45)||
+      stripe(edgeX,35.5,.49)||stripe(edgeX,37,.54)||stripe(edgeY,6.5,.46);
+    tint=selvedge<1.7 ? [91,111,105] :
+      line || stripe(pendant,3.72,.94) ? ivory :
+      pendant<2.78 ? bronze :
+      edgeX>=24 && edgeX<38 ? [56,84,78] :
+      edgeX>=38 && stripe(rose,4.78,.95) ? [98,134,116] : [75,111,101];
+  } else {
+    const branch=repeat(warp,16);
+    const herringbone=(branch+pick)%8;
+    tint=stripe(edgeY,9.5,.54)||stripe(edgeY,13.5,1.58)||stripe(edgeY,20.5,.51)
+      ? [232,218,195] : stripe(edgeY,11.5,.52)||stripe(edgeY,17.5,.52)
+      ? [172,130,79] : herringbone<3 ? [77,103,93] : [112,137,125];
+  }
+  return tint.map(c=>Math.max(40,Math.min(255,Math.round(c*knot))));
+}
+
 function dye() {
   const w=3840,h=4096,out=Buffer.alloc(w*h*3);
   // Artwork, knots, little irregular weft offsets and low-amplitude abrash
@@ -75,6 +109,11 @@ function dye() {
     const u=(x+.5)/5-.5,v=(y+.5)/4-.5;
     const col=Math.floor(u), row=Math.floor(v), a=u-col,b=v-row;
     const t=(y>>8)&7,knit=t===1?0:(x>>1)+(y>>1)&1;
+    if((t===6 || t===7) && x>=2560 && x<3200) {
+      const c=brocade(x-2560, y%256,t===7);
+      out[j]=c[0];out[j+1]=c[1];out[j+2]=c[2];
+      continue;
+    }
     const fibre=Math.round((fleck(x%640,y%64)-.5)*11+(knit?1:-2)+1.75*Math.sin(tau*x/5));
     const fetch=(cx,cy,c)=>cloth[4*(Math.min(1023,Math.max(512,cy))*768+((cx+768)%768))+c];
     for(let c=0;c<3;c++){

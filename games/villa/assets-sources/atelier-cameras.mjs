@@ -10,6 +10,7 @@ import { drapeViews } from './drape-views.mjs';
 import { rugsViews } from './rugs-views.mjs';
 import { runnerViews } from './runner-views.mjs';
 import { airfoilViews } from './airfoil-views.mjs';
+import { weltViews } from './welt-views.mjs';
 import { porticoViews } from './portico-views.mjs';
 import { rainStudies } from './weather-views.mjs';
 import { atelierViews } from '../tests/atelier-views.mjs';
@@ -156,6 +157,11 @@ export const airfoil=Object.keys(airfoilViews);
 for(const key of airfoil){
   if(Object.hasOwn(cameras,key))throw Error('Duplicate camera '+key);
   cameras[key]=airfoilViews[key];
+}
+export const welt=Object.keys(weltViews);
+for(const key of welt){
+  if(Object.hasOwn(cameras,key))throw Error('Duplicate camera '+key);
+  cameras[key]=weltViews[key];
 }
 export const portico=Object.keys(porticoViews);
 for(const key of portico){

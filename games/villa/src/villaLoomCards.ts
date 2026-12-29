@@ -4,9 +4,9 @@ export const VILLA_LOOM_CARDS = {
     "path": "assets/atelier/loom-dye.webp",
     "w": 3840,
     "h": 4096,
-    "bytes": 4269588,
-    "sha256": "767935471219d4fbfc167deae2c218764edeb1e6aef156488e8ba7580780303a",
-    "rgb": "8d135c74790f13f5109c4240abb7c8f601c3dfbe17e449d59653685dcf563cf1"
+    "bytes": 4274944,
+    "sha256": "05fcb0f1a1cc2387c9d74468104ad907d6bf5494edabc9e301821df0e8c8f720",
+    "rgb": "7aad594f51aa85c996d89bda02dce20f8da06cb093f703044dbad396ccf99d16"
   },
   "pile": {
     "path": "assets/atelier/loom-pile.webp",

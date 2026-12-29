@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {resolveObjectURL} from 'node:buffer'
 import {loadImage} from '@napi-rs/canvas'
-import {equipment} from '../dist/loadout.js?v=2.22.22'
-import {prepare,refinePreview,detailFor} from '../dist/preparation.js?v=2.22.22'
-import {rev} from '../dist/resources.js?v=2.22.22'
+import {equipment} from '../dist/loadout.js?v=2.22.25'
+import {prepare,refinePreview,detailFor} from '../dist/preparation.js?v=2.22.25'
+import {rev} from '../dist/resources.js?v=2.22.25'
 
 const read=file=>readFileSync(new URL('../dist/art/'+file,import.meta.url))
 for(const id of [...equipment,'-recon']){
