@@ -1,3 +1,4 @@
+import { civicShader } from './civicSurface.ts'
 import { atlasShader } from './signAtlas.ts'
 import { facadeShader } from './facadeSurface.ts'
 import { goodsShader } from './goodsSurface.ts'
@@ -41,6 +42,7 @@ ${portraitShader}
 ${wovenShader}
 ${homeShader}
 ${goodsShader}
+${civicShader}
 ${facadeShader}
 ${companionShader}
 uniform mat4 lightPV;
@@ -110,6 +112,7 @@ void main(){
      coat+=c*.36;
    }
  }
+ if(style==39.)coat=civicFinish(c,n,Q,eye,key,F.yz,day);
  if(style==99.){
    coat=marketFinish(c,n,P,Q,U,eye,key,F.yzw,day,lamps);
    lambert=max(dot(n,key),0.);
@@ -154,7 +157,7 @@ void main(){
    float a=texture2D(signs,labelUV(F.y,F.z,U)).a;
    c=mix(c,vec3(1.,.961,.796),a);
  }
- vec3 albedo=(style>=34.&&style<=36.)||style==38.||(style>=66.&&style<=91.)||(style>=97.&&style<=99.)||(style==50.&&(F.y==74.||F.y==97.))?c:C;
+ vec3 albedo=(style>=34.&&style<=36.)||style==38.||style==39.||(style>=66.&&style<=91.)||(style>=97.&&style<=99.)||(style==50.&&(F.y==74.||F.y==97.))?c:C;
  float shadow=1.-sun;
  vec3 fill=vec3(.74,.719,.694)+side+vec3(.03,.072,.104)*shadow;
  vec3 diffuse=vec3(1.,.934,.812)*(.36*lambert*sun+.048);

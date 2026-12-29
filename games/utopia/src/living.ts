@@ -1,3 +1,6 @@
+import { clinicCot, waitingSeat, pump, supply } from './wardObjects.ts'
+import { thin } from './civicObjects.ts'
+import { elevation as e } from './facadeSurface.ts'
 // Local coordinates use metres / 2. A single set of full-detail, furnished
 // rooms is needed at the camera. Tenancy and reservations live in the simulation.
 import { type Kit, cream, iron, ink, paper, gold, sign } from './kit.ts'
@@ -141,7 +144,7 @@ export function household(
     k.add('round',u.x,2.534,f-5.012,.279,.016,.137,ink,glaze.brushed)
     k.box(u.x,2.552,f-5.034,.067,.042,.048,iron,glaze.nickel)
     k.ball(u.x+.243,2.576,f-4.994,.012,.012,.007,0x8edcc0,glaze.paint)
-    k.box(u.x, 2.78, f - 4.988, 0.591, 0.349, 0.03, c, finish.desktop)
+    k.box(u.x, 2.78, f - 4.988, 0.591, 0.349, 0.03, c, finish.screenScene)
     k.add('round',u.x,2.539,f-4.746,.509,.027,.164,paper,glaze.paint)
     for(let i=0;i<4;i++)for(let j=0;j<13;j++){
       if(i===3&&j>=4&&j<=8)continue
@@ -208,32 +211,32 @@ export function household(
   }
 }
 export function clinic(k: Kit, short = false) {
+  k.add(thin,0,.239,-.805,3.343,.038,.309,0x415361,e.steel)
   k.box(0, 0.523, -0.805, 3.42, 0.57, 0.345, cream)
-  k.box(0, 0.811, -0.805, 3.5, 0.095, 0.405, teal)
+  k.add(thin,0,.811,-.805,3.5,.095,.405,teal,e.stone(3.5,.095,.405))
+  pump(k,-.908,.8585,-.812,teal)
   k.box(0, 0.54, -0.63, 3.44, 0.461, 0.054, teal)
   for (const j of [-1, 1]) {
     k.box(j * 1.89, short ? 0.536 : 1.24, -1.928, 1.52, short ? 0.461 : 1.822, 0.258, cream)
     for (let r = 0; r < (short ? 1 : 5); r++) {
-      k.box(j * 1.89, 0.452 + r * 0.341, -1.76, 1.49, 0.034, 0.242, iron)
+      k.add(thin,j * 1.89, .452+r*.341,-1.76,1.49,.034,.242,iron,e.steel)
       for (let q = 0; q < 8; q++) {
         const x = j * 1.89 - 0.616 + q * 0.173
-        k.box(x, 0.571 + r * 0.34, -1.724, 0.143, 0.218, 0.148, paper)
-        k.box(x, 0.601 + r * 0.34, -1.641, 0.141, 0.042, 0.023, [0x4b9a8f, 0x4e83b6, 0xde7766][(r + q) % 3])
+        supply(k,x,.469+r*.341,q+r)
       }
     }
     for (let a = -1; a <= 1; a++) {
       const x = j * 1.87 + a * 0.51
-      k.add('round', x, 0.442, 0.86, 0.489, 0.076, 0.498, teal)
-      k.add('round', x, 0.636, 1.09, 0.478, 0.446, 0.062, teal)
-      k.cyl(x, 0.332, 0.859, 0.073, 0.224, iron)
+      waitingSeat(k,x,teal)
     }
   }
   if (!short) sign(k, 0, 1.887, -2, 1.95, 0.504, teal, 21)
   for (const a of [0, 1]) k.box(0, 0.556, -0.583, a ? 0.103 : 0.312, a ? 0.312 : 0.103, 0.032, milk)
-  k.box(1.07, 1.087, -0.889, 0.601, 0.363, 0.069, ink)
+  k.add(thin,1.07,1.087,-.889,.601,.363,.069,ink,e.dark)
+  k.add(thin,1.07,1.087,-.925,.56,.319,.009,0x5596b4,[38,1])
+  k.add(thin,1.07,.87,-.889,.276,.023,.172,ink,e.dark)
+  k.add(thin,1.07,1.076,-.853,.067,.046,.011,teal,e.steel)
   k.cyl(1.07, 0.955, -0.905, 0.044, 0.21, ink)
   succulent(k, -1.34, 0.86, -0.793)
-  k.box(-2.61, 0.409, -0.574, 0.723, 0.395, 1.43, teal)
-  k.add('round', -2.61, 0.638, -0.574, 0.742, 0.111, 1.431, paper)
-  k.ball(-2.61, 0.76, -1.09, 0.577, 0.162, 0.286, milk)
+  clinicCot(k,teal)
 }

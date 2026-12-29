@@ -22,7 +22,7 @@ export const furnishing={
   edge:[97,5], paper:[97,6], leaves:[97,7],
   oak:[97,8], upright:[97,9], drawer:[97,10],
   shade:[97,11], fruit:[97,12], print:[97,13], vinyl:[97,14],
-  spine:[97,15], page:[97,16], ebony:[97,17], desktop:[97,18], reed:[97,19],
+  spine:[97,15], page:[97,16], ebony:[97,17], screenScene:[97,18], reed:[97,19],
 }
 export const homeShader=`
 uniform sampler2D loomSurface;

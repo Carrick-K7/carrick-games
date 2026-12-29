@@ -646,6 +646,7 @@ export const labels = [
   '港湾观光线',
   ...towerNames,
   ...hotelNames,
+  '综合医院', '社区学校', '消防救援站', '街区警局',
 ]
 export function signs() {
   return atlas(labels)
