@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import * as T from '../dist/vendor/three.core.js'
-import {barrier,precast,gantry,detailAreas,freightFinish,cargo} from '../dist/port.js?v=2.22.33'
-import {quayCurb} from '../dist/quays.js?v=2.22.33'
-import {Pack} from '../dist/geo.js?v=2.22.33'
-import {makePort} from '../dist/world.js?v=2.22.33'
+import {barrier,precast,gantry,detailAreas,freightFinish,cargo} from '../dist/port.js?v=2.22.34'
+import {quayCurb} from '../dist/quays.js?v=2.22.34'
+import {Pack} from '../dist/geo.js?v=2.22.34'
+import {makePort} from '../dist/world.js?v=2.22.34'
 import {dockViews} from '../tools/study-views.mjs'
 
 const boxes=makePort(),barriers=boxes.filter(b=>b.type==='block')
