@@ -211,6 +211,47 @@ export function jointViews(){
  return frames
 }
 
+export function quayViews(){
+ const frames=[]
+ const add=(name,pose)=>frames.push({name:'quay-'+name,gun:14,action:'',optic:'',pose,t:0})
+ for(const {id,x,z,w,d} of halls){
+  for(const s of [-1,1]){
+   add('sill'+id+'-'+(s>0?'s':'n'),[x-.43*s,z+s*(d/2+1.4),x,z,-.74])
+   add('bay'+id+'-'+(s>0?'s':'n'),[x+s*(w/2-3),z,x,z,-.67])
+  }
+ }
+ for(const s of [-1,1]){
+  const side=s<0?'west':'east'
+  for(const [i,z] of [-91,-11,18,71,135].entries())
+   add(side+'-water'+i,[107.42*s,z,117*s,z-1.75,-.195])
+  add(side+'-wash',[107.84*s,-41,115*s,-37,-.47])
+  add(side+'-grate',[3.44*s,12.4,4.6*s,13,-.9])
+  add(side+'-low',[1.72*s,32.55,0,25,-.195])
+  add(side+'-gust',[3.78*s,24.75,4.6*s,25,-.78])
+  add(side+'-joints',[27.2*s,54.79,29.32*s,47,-.62])
+  add(side+'-grit',[3.12*s,21,2.9*s,20,-1.28])
+  add(side+'-cut',[34.58*s,s>0?12:28,36*s,s>0?10:26,-.46])
+ }
+ add('sky',[1.75,38,-17,15,-.134])
+ add('rims',[17.75,78,10,55,-.21])
+ add('puddle',[1.3,20,1.5,6,-.53])
+ add('line',[-.64,50,0,51,-.79])
+ add('rain',[.84,38,-12,19,-.435])
+ // The soffit masks the cable ends from the door. Check from the two
+ // landings, the gallery bridge and a labelled close inspection as well.
+ for(const [key,pose] of [
+  ['north',[6.41,-13.17,5.35,-8.97,.29,upperLevel]],
+  ['south',[4.71,-.85,5.35,-4.35,.287,upperLevel]],
+  ['bridge',[16.24,-7.28,5.35,-6.65,.039,upperLevel]],
+  ['below',[9.61,-5.12,5.35,-6.65,.744]],
+  ['pin',[7.88,-3.12,6.72,-3.85,-.065,5.061]]
+ ]){
+  const times=key==='bridge'?[0,.058,.237,.493,.706,.88]:key==='pin'?[0,.038,.142,.5]:[0,.28,.87]
+  for(const t of times)frames.push({name:'quay-lift-'+key+'-'+Math.round(t*1000),pose,t,gun:14,action:'cargo',optic:''})
+ }
+ return frames
+}
+
 export function opticViews(){
  const views=[]
  for(const shot of fittingViews()){

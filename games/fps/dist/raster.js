@@ -1,9 +1,9 @@
 const dither=[.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5]
-import {onFullSize} from './preparation.js?v=2.22.29'
-import {coast} from './harbour.js?v=2.22.29'
+import {onFullSize} from './preparation.js?v=2.22.30'
+import {coast} from './harbour.js?v=2.22.30'
 const gx=coast.groundX,gz=coast.groundZ,ux=512/gx,uz=1024/gz
 // Portable perspective rasterizer. Consumes the same indexed meshes as the accelerated path.
-import {lightFrame,skyBelt} from './daylight.js?v=2.22.29'
+import {lightFrame,skyBelt} from './daylight.js?v=2.22.30'
 import * as T from './vendor/three.core.js';
 const textures=new WeakMap();
 const skyEdge=[51,83,114]
@@ -99,16 +99,56 @@ function unitScale(x,y,z){
 const ax=new Float32Array(8192),ay=new Float32Array(8192),az=new Float32Array(8192),au=new Float32Array(8192),av=new Float32Array(8192);
 const ar=new Float32Array(8192),ag=new Float32Array(8192),ab0=new Float32Array(8192);
 const poly=new Int32Array(6),camV=new T.Vector3();
+// Linear, periodic data. Sample at texel centres including negative XZ.
+// The texture is read directly, with no Canvas colour conversion.
+export function yardSample(data,u,v,channel=3){
+ const x=128*u-.5,z=128*v-.5,i=Math.floor(x),j=Math.floor(z)
+ const a=((i&127)<<2)+channel,b=(((i+1)&127)<<2)+channel
+ const c=(j&127)<<9,d=((j+1)&127)<<9
+ const tx=x-i,tz=z-j
+ return ((data[a+c]*(1-tx)+data[b+c]*tx)*(1-tz)+(data[a+d]*(1-tx)+data[b+d]*tx)*tz)/255
+}
+// Intersect the water a metre below the dock, then reflect the sky and
+// the same piers used by the hardware shader. No extra scene or timer.
+function tidePixel(view,px,pz,eye,d,vy,azimuth){
+ const y=eye.y,scale=(y+1)/Math.max(y,.01),vx=(px-eye.x)/d,vz=(pz-eye.z)/d
+ const x=eye.x+(px-eye.x)*scale,z=eye.z+(pz-eye.z)*scale
+ const data=view.yard,t=view.tide.value,{first,edge,spacing,lots}=view.front
+ const u=x/52+.011*t,v=z/15-.026*t,s=z/16-.024*t,w=x/5.7-.015*t
+ const nx=.182*(yardSample(data,u,v,0)+.43*yardSample(data,s,w,1)-.718)
+ const nz=.315*(yardSample(data,u,v,1)+.43*yardSample(data,s,w,0)-.718)
+ const a=-2*(vy+vx*nx+vz*nz)/(1+nx*nx+nz*nz)
+ const rx=vx+a*nx,rz=vz+a*nz,ry=vy+a
+ const slope=Math.max(.05,Math.abs(rx)),reach=(edge-Math.abs(x))/slope
+ const j=Math.round((z+rz*reach-first)/spacing)
+ let cover=0
+ if(j>=0&&j<lots&&reach>0&&x*rx>0){
+  const distance=reach+(4+6*(j%4))/slope,roof=9+(7*j)%8
+  const edgeZ=Math.abs(z+rz*distance-first-j*spacing)
+  const wall=Math.min(1,Math.max(0,(1.6-ry*reach)/.62))
+  const face=Math.min(1,Math.max(0,(16.1-edgeZ)/2.1))*Math.min(1,Math.max(0,(roof+1.6-ry*distance)*2.5))
+  cover=Math.max(wall,face)
+ }
+ const norm=1/Math.sqrt(vx*vx+vy*vy+vz*vz)
+ const sample=skyColour(view.sky,(azimuth+652*a*(nx*vz-nz*vx)|0)&4095,717-Math.max(0,652*ry*norm))
+ const glance=Math.max(0,1-.5*a*norm)
+ const f=.105+.748*glance**4
+ const coast=.75+.25*Math.max(0,Math.min(1,(Math.abs(x)-gx)/4.8))
+ const fade=d*d/(d*d+23040),gain=coast*(1-fade)
+ const clear=f*(1-.85*cover),steel=f*.85*cover
+ return rgb((47*(1-f)+86*steel+(sample&255)*clear)*gain+fade*163,
+  (79*(1-f)+101*steel+((sample>>8)&255)*clear)*gain+fade*184,
+  (85*(1-f)+105*steel+((sample>>16)&255)*clear)*gain+fade*195)
+}
 export class Raster{
  constructor(canvas,art){
   this.ctx=canvas.getContext('2d',{alpha:!art});this.canvas=canvas;this.shadowMap={};
   this.showroom=!art
   if(!art)return;
-  this.sky=skyPixels(art.sky);this.road=pixels(art.ground);this.detail=pixels(art.plate);this.slab=art.cement?pixels(art.cement):this.road;
+  this.sky=skyPixels(art.sky);this.road=pixels(art.ground);this.slab=art.cement?pixels(art.cement):this.road;
   this.frame=0;this.roadMip=pixels(art.ground,128,128)
   onFullSize(art.sky,img=>{this.sky=skyPixels(img)})
   onFullSize(art.ground,img=>{this.road=pixels(img);this.roadMip=pixels(img,128,128)})
-  onFullSize(art.plate,img=>{this.detail=pixels(img)})
   if(art.cement)onFullSize(art.cement,img=>{this.slab=pixels(img)})
  }
  setSize(w,h){
@@ -136,7 +176,7 @@ export class Raster{
   }
  }
  backdrop(cam){
-  const w=this.w,h=this.h,f=this.f,zbuf=this.z,buf=this.buf,pos=cam.position,sun=this.sky,road=this.road,ao=this.ao,noise=this.detail;
+  const w=this.w,h=this.h,f=this.f,zbuf=this.z,buf=this.buf,pos=cam.position,sun=this.sky,road=this.road,ao=this.ao,yard=this.yard;
   const cp=Math.cos(cam.rotation.x),sp=Math.sin(cam.rotation.x),cy=Math.cos(cam.rotation.y),sy=-Math.sin(cam.rotation.y);
   const yaw=-cam.rotation.y,roll=cam.rotation.z;
   // A rolled horizon needs a different floor depth at each pixel. Keep
@@ -187,24 +227,29 @@ export class Raster{
      }
      zbuf[ofs]=depth;
      if(Math.abs(px)>=gx||Math.abs(pz)>=gz){
-      const wave=noise[((px*19+pz*3)&511)+(((pz*57)&511)<<9)]&255
-      const shine=Math.min(1,Math.max(0,wave-72)*.005+.32*fade)
-      buf[ofs]=rgb(65+shine*83|0,99+shine*72|0,114+shine*68|0);continue
+      buf[ofs]=tidePixel(this,px,pz,pos,d,vy,u[x]);continue
      }
      const surface=ao[(((px+gx)*ux)|0)+((((pz+gz)*uz)|0)<<10)]
      const indoors=(surface&0xff00)===0
-     const texel=indoors?this.slab[((px*146.286)&511)+(((pz*146.286)&511)<<9)]:fine?sampleRGB(road,px*102.4,pz*102.4,511,511,9):road[((px*102.4)&511)+(((pz*102.4)&511)<<9)];
-     const base=indoors?0xff818683:this.roadMip[((px*25.6)&127)+(((pz*25.6)&127)<<7)];
-     const n=noise[((px*30)&511)+(((pz*30)&511)<<9)]&255;
+     const texel=indoors?this.slab[((px*146.286)&511)+(((pz*146.286)&511)<<9)]:fine?sampleRGB(road,px*151.032,-pz*151.032,511,511,9):road[((px*151.032)&511)+(((-pz*151.032)&511)<<9)];
+     const base=indoors?0xff818683:this.roadMip[((px*37.758)&127)+(((-pz*37.758)&127)<<7)];
      let light=(surface&255)/255
      if(indoors){
       const seam=Math.min(Math.abs(px-3.5*Math.round(px/3.5)),Math.abs(pz-3.5*Math.round(pz/3.5)))
       light=light*.858+.175
       if(seam<.017&&d<16)light*=.81
      }
-     const puddle=(noise[((px*9.5+133)&511)+(((pz*9.5+261)&511)<<9)]&255)
-     const wet=indoors?.066:Math.min(.64,Math.max(0,n*.55+puddle*.45-74)*.012)*(1+cs[x])*.51;
-     const reflect=sun[((595-80*vy|0)<<12)+u[x]];
+     // Stable large-scale wet areas, even in the 320px opening art.
+     const basin=indoors?0:yardSample(yard,px/13.5,pz/18.7)
+     const dust=indoors?0:yardSample(yard,(.88*pz-.47*px)/5.73,(.47*pz+.88*px)/5.73)
+     const fill=.68*basin+.32*dust
+     const margin=Math.min(1,Math.max(0,(fill-.47)*6.67))
+     const pool=Math.min(1,Math.max(0,(fill-.626)*37.04))
+     const wet=indoors?.066:.052+.25*margin+.62*pool
+     const glance=1+vy*cs[x]
+     const reflect=sun[(Math.max(0,Math.min(767,717+622*vy*cs[x]))<<12)+u[x]]
+     const glint=indoors?wet:wet*(.045+.54*glance*glance*glance)
+     if(!indoors)light*=(1-.107*margin-.076*pool)*(.914+.16*dust)
      let exposure=1-(1-((surface>>>16)&255)/255)*(indoors?.12:.28),heat=0;
      const xx=(px-ox)*16|0,zz=(pz-oz)*16|0;
      if(data&&((xx|zz)>>>0)<512){
@@ -216,10 +261,10 @@ export class Raster{
       }
      }
      const a=light*(1-fade)*exposure,shine=Math.max(0,1-Math.abs(u[x]-886)/290)*wet*Math.min(1,k*.18);
-     const haze=shine*48;
-     const cr=(((texel&255)*hi+(base&255)*lo)*.97+haze+(reflect&255)*wet*.53)*a+heat+fade*162;
-     const cg=((((texel>>8)&255)*hi+((base>>8)&255)*lo)*1.065+haze*.76+((reflect>>8)&255)*wet*.54)*a+heat*.427+fade*183;
-     const cb=((((texel>>16)&255)*hi+((base>>16)&255)*lo)*1.14+haze*.49+((reflect>>16)&255)*wet*.56)*a+heat*.099+fade*195;
+     const haze=shine*41;
+     const cr=(((texel&255)*hi+(base&255)*lo)*.97+haze+(reflect&255)*glint*.71)*a+heat+fade*162;
+     const cg=((((texel>>8)&255)*hi+((base>>8)&255)*lo)*(indoors?1.065:1.002)+haze*.76+((reflect>>8)&255)*glint*.72)*a+heat*.427+fade*183;
+     const cb=((((texel>>16)&255)*hi+((base>>16)&255)*lo)*(indoors?1.14:1.031)+haze*.49+((reflect>>16)&255)*glint*.73)*a+heat*.099+fade*195;
      buf[ofs]=0xff000000|Math.min(255,cr)|Math.min(255,cg)<<8|Math.min(255,cb)<<16
     }
    }
@@ -231,7 +276,14 @@ export class Raster{
   this.near=this.layer?.02:.11;
   let pending=!this.layer
   if(pending){
-   if(!this.ao)scene.traverse(o=>{const tex=o.material?.uniforms?.ao?.value;if(tex)this.ao=pixels(tex.image,1024,2048)});
+   if(!this.ao)scene.traverse(o=>{
+    const u=o.material?.uniforms
+    if(u?.ao){
+     this.ao=pixels(u.ao.value.image,1024,2048)
+     this.yard=u.yard.value.image.data
+    }
+    if(u?.ripple){this.tide=u.phase;this.front=o.userData.front}
+   })
    this.groundDepth(cam)
   }
   const sprites=[];

@@ -72,7 +72,7 @@ for(const r of [grain,hide,...stocks.map(s=>s.response)]){
  assert(r.seamU<1.2*r.du&&r.seamV<1.2*r.dv)
  assert(r.clipped===0)
 }
-for(const name of ['wash','etch','lichen','grip','selvedge','figure','vessels','resin','nubuck']){
+for(const name of ['wash','etch','lichen','grip','selvedge','figure','vessels','resin','nubuck','runoff','chips']){
  const graph=JSON.parse(readFileSync(new URL('../tools/finish/'+name+'.ptex',import.meta.url)))
  assert.equal(graph.nodes.find(n=>n.type==='material').parameters.size,10)
  assert(graph.connections.some(c=>c.to==='Material'&&c.to_port===2))
