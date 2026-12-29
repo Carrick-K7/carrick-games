@@ -1,9 +1,9 @@
 const dither=[.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5]
-import {onFullSize} from './preparation.js?v=2.22.31'
-import {coast} from './harbour.js?v=2.22.31'
+import {onFullSize} from './preparation.js?v=2.22.32'
+import {coast} from './harbour.js?v=2.22.32'
 const gx=coast.groundX,gz=coast.groundZ,ux=512/gx,uz=1024/gz
 // Portable perspective rasterizer. Consumes the same indexed meshes as the accelerated path.
-import {lightFrame,skyBelt,highAir} from './daylight.js?v=2.22.31'
+import {lightFrame,skyBelt,highAir} from './daylight.js?v=2.22.32'
 import * as T from './vendor/three.core.js';
 const textures=new WeakMap();
 function skyPixels(img){return pixels(img,4096,768,true)}
@@ -307,6 +307,7 @@ export class Raster{
   const metal=mat.metalness||0,rough=mat.roughness||.74,glass=mat.name==='glass'||mat.name==='airGlass',glint=mat.name==='lume'?1:mat.name==='unit'?mat.emissiveIntensity:0;
   const red=mat.color.r,green=mat.color.g,blue=mat.color.b;
   const coating=mat.name==='coating',curved=coating&&obj.userData.curvedLens
+  const roadGlass=mat.userData.windscreen&&mat.userData.sky?skyPixels(mat.userData.sky):null
   const mirror=(coating||mat.name==='visor')&&mat.userData.sky?skyPixels(mat.userData.sky):null
   const steel=mat.name==='blued'||mat.name==='edge'||mat.userData.finish==='steel',oil=mat.name==='walnut'||mat.userData.finish==='wood'
   const bright=baked&&mat.name.endsWith('_Bright')
@@ -409,6 +410,21 @@ export class Raster{
        ab0[j]+=fill*(oil?.71:1.09)
       }
      }
+     if(roadGlass){
+      // Same local normal and reflected world vector as the glass in WebGL.
+      const dx=-ax[j]/f,dy=ay[j]/f,inv=1/Math.sqrt(dx*dx+dy*dy+zz*zz+1e-8)
+      const eye=Math.min(1,Math.max(0,(dx*vx+dy*vy+zz*vz)*inv))
+      const rx=2*vx*eye-dx*inv,ry=2*vy*eye-dy*inv,rz=2*vz*eye-zz*inv
+      const a=cam.matrixWorld.elements
+      const x=a[0]*rx+a[4]*ry+a[8]*rz,y=a[1]*rx+a[5]*ry+a[9]*rz,z=a[2]*rx+a[6]*ry+a[10]*rz
+      const u=Math.floor((1+Math.atan2(z,x)/Math.PI)*2048)&4095
+      const v=horizonRow-Math.asin(Math.min(1,Math.max(0,y)))*skyScale
+      const rgb=skyColour(roadGlass,u,v)
+      const light=(.22+.137*(1-eye)**3)*(.42+.58*Math.min(1,Math.max(0,7*y+.32)))
+      ar[j]=(.061+light*(rgb&255)*.0032)*fade
+      ag[j]=(.09+light*((rgb>>>8)&255)*.0041)*fade
+      ab0[j]=(.106+light*((rgb>>>16)&255)*.0046)*fade
+     }
      if(mirror){
       // Reflection vector of the curved lens against the game's sky panorama.
       const elevation=Math.max(-1,Math.min(1,horizon)),dx=drift
@@ -469,7 +485,7 @@ export class Raster{
         (y0<.5&&y1<.5&&y2<.5)||(y0>h-.5&&y1>h-.5&&y2>h-.5))continue
      const cross=(x1-x0)*(y2-y0)-(x2-x0)*(y1-y0);
      if(cross>-.18&&(mat.side!==2||cross<.18))continue;
-     if(high){this.tri(x0,y0,za,x1,y1,zb,x2,y2,zc,cross,a,b,c,tex,ar[a],ag[a],ab0[a],fog,1);continue}
+     if(high){this.tri(x0,y0,za,x1,y1,zb,x2,y2,zc,cross,a,b,c,tex,ar[a],ag[a],ab0[a],fog,roadGlass?mat.opacity:1);continue}
      const ni=idx[j]*3;
      const x=nl[ni],y=nl[ni+1],z=nl[ni+2]
      const unit=scaled?unitScale(nw[0]*x+nw[4]*y+nw[8]*z,nw[1]*x+nw[5]*y+nw[9]*z,nw[2]*x+nw[6]*y+nw[10]*z):1
@@ -513,7 +529,11 @@ export class Raster{
      if(d<=depth[ix]||coverage<1&&coverage*16<=dither[(y&3)*4+(x&3)])continue;
      const p=tex?(this.filtered?sampleRGB(tex,u/d,v/d,this.sx,this.sy,this.shift):tex[((u/d)&this.sx)+(((v/d)&this.sy)<<this.shift)]):-1;
      if(!(p>>>24))continue;
-     buf[ix]=rgb((p&255)*R+kr,((p>>8)&255)*G+kg,((p>>16)&255)*B+kb);depth[ix]=d
+     const lit=rgb((p&255)*R+kr,((p>>8)&255)*G+kg,((p>>16)&255)*B+kb)
+     if(opacity<1){
+      const a=buf[ix],s=1-opacity
+      buf[ix]=rgb((lit&255)*opacity+(a&255)*s,((lit>>>8)&255)*opacity+((a>>>8)&255)*s,((lit>>>16)&255)*opacity+((a>>>16)&255)*s)
+     }else{buf[ix]=lit;depth[ix]=d}
     }
     continue
    }

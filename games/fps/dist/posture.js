@@ -1,8 +1,8 @@
-import {tankEntry} from './tanks.js?v=2.22.31'
-import {coast} from './harbour.js?v=2.22.31'
+import {tankEntry} from './tanks.js?v=2.22.32'
+import {coast} from './harbour.js?v=2.22.32'
 // All posture and collision decisions are made on the 60 Hz simulation clock.
 // Camera and listener use the result even on frames that draw multiple ticks.
-import {clamp} from './world.js?v=2.22.31'
+import {clamp} from './world.js?v=2.22.32'
 
 const duration=.74
 const approach=(a,b,h)=>a+(b-a)*(1-Math.exp(-h))

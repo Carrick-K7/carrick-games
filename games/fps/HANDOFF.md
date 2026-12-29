@@ -2,6 +2,8 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+- 2.22.32 的[勤务车和固定残骸](MODELING.md#22232courier-驾驶室轮胎和固定残骸)可用 `node tests/motorpool.test.mjs` 检查。`surface-study.mjs` 采集名后加 `--fleet --lens`。灰化涂层的离线复建说明见 [Material Maker 记录](tools/finish/README.md)。
+
 - 2.22.31 的[岸桥、货物五金和天顶](MODELING.md#22231岸桥货物五金和天顶)可用 `node tests/quay-art.test.mjs`、`node tests/dome.test.mjs` 复查。`surface-study.mjs` 采集名后加 `--docks --lens`，共 58 个岸边构件视角和 8 个天顶视角。
 
 - 2.22.30 的[四点吊具、地面标线和水面](MODELING.md#22230四点吊具地面标线和水面)可用 `node tests/spreader.test.mjs`、`node tests/yard-surface.test.mjs` 复查。`surface-study.mjs` 采集名后加 `--quay --lens`，包含 19 张检视吊具和释放过程的画面。

@@ -1,5 +1,5 @@
-import {media} from './resources.js?v=2.22.31'
-import {galleryItems} from './world.js?v=2.22.31'
+import {media} from './resources.js?v=2.22.32'
+import {galleryItems} from './world.js?v=2.22.32'
 const cache=new Map(),decoded=new Set(),art={meshes:{}}
 // Hints share the document's native module map with import(). An
 // unavailable hint cannot reject a match. Actual imports decide readiness.
@@ -163,7 +163,7 @@ function mesh(k,required=false){
  const job=once('mesh:'+k,async(signal,progress)=>{
   const [buffer,{decodeModels}]=await Promise.all([
    download(file,signal,progress,required?'high':'auto'),
-   loadModule('decoder',()=>import('./collection.js?v=2.22.31')).catch(cause=>{
+   loadModule('decoder',()=>import('./collection.js?v=2.22.32')).catch(cause=>{
     throw Object.assign(Error('模型解码器不可用',{cause}),{permanent:true,decoder:true})
    })
   ])
@@ -279,6 +279,11 @@ export async function gearContact(){
  if(!art[key]&&!await map(key,true))return
  const image=art[key]
  if(image?.width===512&&image.height===512)return image
+}
+// Paint damage never gates the first frame. A nearby wreck opts in.
+export async function scorchSheet(){
+ if(!art.scorch&&!await map('scorch',true))return
+ if(art.scorch?.width===1024&&art.scorch.height===512)return art.scorch
 }
 // One background map at a time. Active weapons and the high-contrast player
 // silhouette come first. Retain the small map on failure or data saver.
