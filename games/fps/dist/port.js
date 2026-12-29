@@ -1,25 +1,25 @@
-import {groundContact,groundSun} from './relight.js?v=2.22.29'
-import {skyBelt} from './daylight.js?v=2.22.29'
-import {tide} from './harbor-water.js?v=2.22.29'
-import {markPort} from './registry.js?v=2.22.29'
-import {fitStation,instrumentSheet} from './plant.js?v=2.22.29'
-import {onFullSize} from './preparation.js?v=2.22.29'
-import {galleryArt} from './gallery-art.js?v=2.22.29'
-import {roofArt} from './roof-art.js?v=2.22.29'
-import {roofAt} from './roofs.js?v=2.22.29'
-import {galleries,landingAt,upperLevel} from './gallery.js?v=2.22.29'
-import {control} from './control.js?v=2.22.29'
-import {viaducts} from './viaduct.js?v=2.22.29'
-import {spanAt} from './elevation.js?v=2.22.29'
-import {coast} from './harbour.js?v=2.22.29'
-import {quays} from './quays.js?v=2.22.29'
-import {district,screenPanel,hoist} from './district.js?v=2.22.29'
-import {halls,roomAt,deckAt} from './layout.js?v=2.22.29'
-import {marker} from './fabric.js?v=2.22.29'
-import {parked} from './fleet.js?v=2.22.29'
+import {groundContact,groundSun} from './relight.js?v=2.22.30'
+import {skyBelt} from './daylight.js?v=2.22.30'
+import {tide,yardField} from './harbor-water.js?v=2.22.30'
+import {markPort} from './registry.js?v=2.22.30'
+import {fitStation,instrumentSheet} from './plant.js?v=2.22.30'
+import {onFullSize} from './preparation.js?v=2.22.30'
+import {galleryArt} from './gallery-art.js?v=2.22.30'
+import {roofArt} from './roof-art.js?v=2.22.30'
+import {roofs,roofAt} from './roofs.js?v=2.22.30'
+import {galleries,landingAt,upperLevel} from './gallery.js?v=2.22.30'
+import {control} from './control.js?v=2.22.30'
+import {viaducts} from './viaduct.js?v=2.22.30'
+import {spanAt} from './elevation.js?v=2.22.30'
+import {coast} from './harbour.js?v=2.22.30'
+import {quays} from './quays.js?v=2.22.30'
+import {district,screenPanel,hoist} from './district.js?v=2.22.30'
+import {halls,roomAt,deckAt} from './layout.js?v=2.22.30'
+import {marker} from './fabric.js?v=2.22.30'
+import {parked} from './fleet.js?v=2.22.30'
 import * as T from './vendor/three.module.js';
-import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.22.29';
-import {zones} from './world.js?v=2.22.29';
+import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.22.30';
+import {zones} from './world.js?v=2.22.30';
 
 const steel=0x434b4a,dark=0x1e292b,yellow=0xe69836,rust=0xc14e2a,light=0xffdb8f;
 // Faded marine paint. Reserve the stronger cyan and vermilion for combatants.
@@ -248,6 +248,98 @@ function scenery(seed){
   return a+(b-a)*(seed/4294967296)
  }
 }
+// Mark the paved yard only. Cut the painted segments at the whole extent
+// of each structure, including the stairs, and keep drain frames intact.
+export function yardLines(boxes){
+ const solid=boxes.filter(b=>!b.y&&['customs','depot','tank'].includes(b.type))
+ const exclusions=[...halls,...solid,...roofs.map(({x,z})=>({x,z,w:16,d:16}))]
+ const stripes=[],drains=[]
+ const sections=(x,z,w,d,along)=>{
+  let spans=[along?[z-d/2,z+d/2]:[x-w/2,x+w/2]]
+  for(const b of exclusions){
+   if(Math.abs(x-b.x)>(w+b.w)*.5+.32||Math.abs(z-b.z)>(d+b.d)*.5+.32)continue
+   const mid=along?b.z:b.x,half=.32+(along?b.d:b.w)/2
+   const keep=[]
+   for(const [a,e] of spans){
+    if(a<mid-half)keep.push([a,Math.min(e,mid-half)])
+    if(e>mid+half)keep.push([Math.max(a,mid+half),e])
+   }
+   spans=keep
+  }
+  return spans
+ }
+ const paint=(x,z,w,d,color)=>{
+  const along=w<d
+  for(const [a,b] of sections(x,z,w,d,along)){
+   if(b-a<.62)continue
+   const c=(a+b)/2
+   stripes.push({x:along?x:c,z:along?c:z,w:along?w:b-a,d:along?b-a:d,color})
+  }
+ }
+ // The service roads used to draw each transverse dash twice.
+ for(const z of [-85,94])for(let x=-103;x<103;x+=8)paint(x,z,3.64,.15,0xb8a376)
+ for(const x of [-82,-49,49,82])for(let z=-coast.z+5;z<coast.z-4;z+=8)paint(x,z,.13,3.91,0xbba777)
+ for(let i=-95;i<coast.z-2;i+=7)paint(0,i,.115,3.3,0xa7a496)
+ for(const s of [-1,1]){
+  for(const x of [4.5,4.78,23,34,40])paint(x*s,0,.105,195,x===4.5?0xbca364:x>24?0x818783:0x9b895d)
+  for(let z=-95;z<95;z+=12){
+   paint(s*27,z,24,.105,0x939182)
+   const x=4.64*s
+   if(sections(x,z,.62,1.56,true).some(([a,b])=>b-a>=1.55999))drains.push({x,z})
+  }
+ }
+ return {stripes,drains}
+}
+// Eight strips of broken chalk paint. Keep a strong continuous centre at
+// long range. The edges are feathered by alpha testing the same samples
+// on CPU and GPU, without a second opaque layer or a shadow caster.
+export function linePaint(){
+ const rand=scenery(0x1f737517)
+ const map=texture(512,512,(ctx,w,h)=>{
+  const pixels=ctx.createImageData(w,h),p=pixels.data
+  for(let z=0;z<h;z++)for(let x=0;x<w;x++){
+   const i=4*(z*w+x),u=x&63
+   const bevel=Math.min(u,63-u)
+   const flakes=1.7*Math.sin((z-x)*.075)+2.3*Math.sin((z+x)*.042)
+   const scuff=rand()>.91?rand(15,58):0
+   const c=rand(192,242)+flakes*2.5-scuff
+   p[i]=c;p[i+1]=c;p[i+2]=c-5
+   p[i+3]=bevel<rand(-3,4)+flakes*.55||rand()<.009?0:255
+  }
+  for(let i=0;i<1320;i++){
+   const x=rand(0,w)|0,z=rand(0,h)|0,size=rand(.33,2.78)
+   const width=Math.round(size*rand(.61,3.2))
+   for(let j=0;j<Math.round(size);j++)for(let k=x;k<x+width;k++)
+    p[4*((k%w)+((z+j)%h)*w)+3]=0
+  }
+  ctx.putImageData(pixels,0,0)
+ })
+ map.wrapT=T.RepeatWrapping
+ map.anisotropy=4
+ return new T.MeshStandardMaterial({map,alphaTest:.39,vertexColors:true,roughness:.79})
+}
+export function apronTrim(t,lines,boxes){
+ const {stripes,drains}=yardLines(boxes)
+ // Small differences in elevation keep cross markings from z-fighting.
+ for(const [i,{x,z,w,d,color}] of stripes.entries()){
+  const length=Math.max(w,d)
+  lines.add('plane',x,w>d?.007:.009,z,Math.min(w,d),length,1,color,
+   'yardPaint',-PI/2,w>d?PI/2:0,0,.125,length/2.32,0,0,(i%8)/8)
+ }
+ for(const {x,z} of drains){
+  t.box(x,.012,z,.601,.007,1.54,0x413f39)
+  t.box(x,.016,z,.532,.005,1.452,0x141a1b)
+  for(const s of [-1,1]){
+   t.box(x+.242*s,.023,z,.048,.023,1.436,0x454840)
+   t.box(x,.023,z+.698*s,.44,.022,.04,0x525751)
+  }
+  t.box(x,.022,z,.023,.019,1.39,0x464a44)
+  for(let i=-8;i<=8;i++){
+   const v=z+i*.079
+   t.box(x,.024,v,.44,.017,.029,0x575b55)
+  }
+ }
+}
 export function scatterApron(g){
  const rand=scenery(0x5eabad)
  for(let i=0;i<238;i++){
@@ -263,6 +355,56 @@ export function scatterApron(g){
    g.add('rock',u,w*.027,v,w,w*.236,w*.72,color,'flat',0,yaw)
   }
  }
+}
+// Repaired areas are tied to the street, never to the repeating texture.
+// Work only in the contact map. The road is still a single flat surface.
+export function roadRepairs(ctx){
+ const rand=scenery(0xae932)
+ ctx.save()
+ ctx.beginPath()
+ ctx.rect(-coast.groundX,-coast.groundZ,2*coast.groundX,2*coast.groundZ)
+ for(const {x,z,w,d} of halls)ctx.rect(x-w*.5-.29,z-d*.5-.29,w+.58,d+.58)
+ for(const r of roofs)ctx.rect(r.x-8.31,r.z-8.31,16.62,16.62)
+ ctx.clip('evenodd')
+ ctx.globalCompositeOperation='multiply'
+ for(const [x,z,w,d,a] of [[2.4,16.36,2.31,5.94,-.083],[-.7,52,3.8,1.6,.1],
+   [-4.66,25,.98,2.4,0],[4.59,-47,1.22,2.62,0],[1.4,117,5.78,1.54,-.023],
+   [-31,137,3.71,4.12,.121],[11,-103,4.3,3.31,-.2],[68,4,2.5,10,.039],
+   [-82,46,9.4,2.63,-.062],[3.3,-126,2.02,8.11,.09]]){
+  ctx.save()
+  ctx.translate(x,z);ctx.rotate(a)
+  ctx.fillStyle='rgba(19,23,24,.131)'
+  ctx.strokeStyle='rgba(13,11,8,.346)';ctx.lineWidth=.094
+  ctx.beginPath()
+  for(let k=0;k<4;k++){
+   const n=Math.ceil((k%2?d:w)/.24)
+   for(let j=0;j<n;j++){
+    const t=(j/n-.5)*(k<2?1:-1),e=rand(-.029,.028)
+    const u=k%2?(k===1?.5:-.5):t
+    const v=k%2?t:(k===0?-.5:.5)
+    ctx.lineTo(u*w+e,v*d-e)
+   }
+  }
+  ctx.closePath();ctx.fill();ctx.stroke();ctx.clip()
+  for(let j=0;j<55;j++){
+   ctx.fillStyle='rgba(0,0,0,'+rand(.03,.12)+')'
+   ctx.fillRect(rand(-w/2,w/2),rand(-d/2,d/2),rand(.06,.38),rand(.07,.3))
+  }
+  ctx.restore()
+ }
+ ctx.lineCap='round'
+ for(const [x,z,sign,bend] of [[.5,11,1,8],[-6.4,67,-1,-3],[.37,151,1,9.2],
+   [-31,52,-1,-2.2],[1.1,-38,1,-3.4],[55,-102,1,-2.7],[71,141,-1,-9]]){
+  for(const s of [-1,1])for(let j=0;j<3;j++){
+   const u=x+.98*s+(j-1)*.108
+   ctx.lineWidth=.088;ctx.strokeStyle='rgba(12,12,12,.126)'
+   ctx.beginPath()
+   ctx.moveTo(u,z)
+   ctx.bezierCurveTo(u,z+sign*7,u,z+sign*9,u+bend,z+sign*(16-.42*s))
+   ctx.stroke()
+  }
+ }
+ ctx.restore()
 }
 export function wearFlecks(ctx,w,d){
  const rand=scenery(0x9c1093)
@@ -370,16 +512,12 @@ export function terrain(world,r,images,mats,software,maxSize=4096){
   }
  }
  for(const side of [-1,1])for(const z of [104,120,149,174,-109,-141,-178])street(t,side*18.6,z,-side)
- // Markings, rails, drainage and scattered debris.
- for(let i=-95;i<coast.z-2;i+=7)t.box(0,.014,i,.115,.013,3.3,0xb6ad94);
- for(const s of [-1,1]){
-  for(const x of [4.5,4.78,23,34,40])t.box(x*s,.014,0,.105,.012,195,x===4.5?0xd9be7a:x>24?0x8e9388:0xb19b65);
-  for(let z=-95;z<95;z+=12){
-   t.box(s*27,.014,z,24,.012,.105,0xaba793);
-   t.box(4.6*s,.02,z,.45,.017,1.37,0x232728);
-   for(let i=0;i<9;i++)t.box(s*4.6,.035,z-.6+i*.15,.4,.018,.028,0x747b7a);
-  }
- }
+ const lines=new Pack()
+ apronTrim(t,lines,r.boxes)
+ mats.yardPaint=linePaint()
+ const guides=lines.build(mats)
+ guides.children[0].receiveShadow=true
+ world.add(guides)
  // Keep the two sets of flags and painted boundaries independent. The same
  // cached world is used when the player swaps modes or loads a replay.
  const objectives=(list,indoor)=>{
@@ -428,6 +566,7 @@ export function terrain(world,r,images,mats,software,maxSize=4096){
    }
   }
   groundContact(ctx,r.boxes,w/W)
+  roadRepairs(ctx)
   wearFlecks(ctx,W,D)
   for(const [x,z] of fires){const grad=ctx.createRadialGradient(x,z,0,x,z,5);grad.addColorStop(0,'#100a06');grad.addColorStop(1,'#20150800');ctx.fillStyle=grad;ctx.fillRect(x-5,z-5,10,10)}
   // Preserve the red occlusion channel. Multiplying green by zero
@@ -437,7 +576,8 @@ export function terrain(world,r,images,mats,software,maxSize=4096){
   groundSun(ctx,r.boxes)
  });pad.colorSpace=T.NoColorSpace;
  const skytex=texImage(images.sky,skyBelt);skytex.wrapS=T.RepeatWrapping;skytex.wrapT=T.ClampToEdgeWrapping;
- const ground=new T.Mesh(new T.PlaneGeometry(W,D),new T.ShaderMaterial({lights:true,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),tex:{value:mats.ground.map},stain:{value:mats.plate.map},slab:{value:mats.cement.map},ao:{value:pad},sky:{value:skytex}},
+ const yard=yardField()
+ const ground=new T.Mesh(new T.PlaneGeometry(W,D),new T.ShaderMaterial({lights:true,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),tex:{value:mats.ground.map},yard:{value:yard},stain:{value:mats.plate.map},slab:{value:mats.cement.map},ao:{value:pad},sky:{value:skytex}},
  vertexShader:`varying vec3 pos;
  #include <shadowmap_pars_vertex>
  void main(){
@@ -447,13 +587,19 @@ export function terrain(world,r,images,mats,software,maxSize=4096){
    #endif
    gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
  }`,
- fragmentShader:`varying vec3 pos;uniform sampler2D tex,stain,slab,ao,sky,motionMap;uniform vec2 localBase;
+ fragmentShader:`varying vec3 pos;uniform sampler2D tex,yard,stain,slab,ao,sky,motionMap;uniform vec2 localBase;
  #include <common>
  #include <packing>
  #include <shadowmap_pars_fragment>
  void main(){
  vec2 p=pos.xz;vec3 v=cameraPosition-pos;float d=length(v);v=normalize(v);
- vec3 a=texture2D(tex,p/5.).rgb;float noise=texture2D(stain,p/17.).r;
+ vec3 a=texture2D(tex,p/3.39).rgb;
+ float noise=texture2D(stain,p/17.).r;
+ // The same tile supplies two uncorrelated wavelengths. Unlike the
+ // light vector these samples stay fixed in dock coordinates.
+ vec3 grit=texture2D(yard,p/1.22).rgb;
+ vec4 basin=texture2D(yard,p/vec2(13.5,18.7)).rgba;
+ float dust=texture2D(yard,vec2(.88*p.y-.47*p.x,.47*p.y+.88*p.x)/5.73).a;
  vec3 floorMap=texture2D(ao,vec2(p.x/${W}.+.5,.5-p.y/${D}.)).rgb;
  float f=floorMap.r;
  float inside=1.-smoothstep(.015,.51,floorMap.g/max(f,.02));
@@ -469,14 +615,35 @@ export function terrain(world,r,images,mats,software,maxSize=4096){
   }
  #endif
  float blocked=max((1.-openSun)*mix(.42,.21,inside),local.r*.99);
- vec3 c=a*vec3(.77,.90,.98)*(.82+noise*1.4)*f;
- float s=pow(max(0.,dot(normalize(vec3(.43,.58,.82)),v)),13.);
- float wet=.1+smoothstep(.062,.16,noise+a.g*.16+texture2D(stain,p/6.5).b*.32)*.55;
- vec3 reflected=vec3(-v.x,v.y,-v.z);
- vec2 skyUV=vec2(.5+atan(reflected.z,reflected.x+1e-7)*.15915494,.067+asin(clamp(v.y,0.,1.))*.87217);
- vec3 cloud=texture2D(sky,skyUV+(a.r-.1)*vec2(.05,.17)).rgb;
- c=mix(c,c*.43+cloud*.31*f,wet*pow(1.-v.y,2.));
- c+=vec3(1.,.74,.49)*s*(wet+a.r*.6)*f*.55*openSun;
+ // The dark binder between stones takes on water first. A few shallow
+ // pools reach a clear reflection, with a much wider satin margin.
+ float fill=.68*basin.a+.32*dust-.035*(grit.b-.5);
+ float rim=smoothstep(.47,.62,fill);
+ float pool=smoothstep(.626,.653,fill);
+ float wet=.052+rim*.25+.62*pool;
+ vec3 road=vec3(.075,.083,.086);
+ float peak=dot(a,vec3(.23,.66,.11));
+ float gravel=clamp(.149*(peak-.103)/(.08+peak),-.056,.066);
+ vec3 tint=clamp(a-peak,vec3(-.018),vec3(.018));
+ vec3 c=road+tint*.38+gravel*.61;
+ // Reconstruct the short stone bevel from the same filtered image,
+ // so the opening texture and the later replacement never disagree.
+ vec2 pitch=vec2(.0039,0.);
+ vec2 grain=vec2(texture2D(tex,(p+pitch)/3.39).g,texture2D(tex,(p+pitch.yx)/3.39).g)-a.g;
+ grain=clamp(grain*3.3,-.21,.21);
+ float rake=dot(normalize(vec2(.43,.82)),grain);
+ c*=.933+clamp(noise,.0,.17)*.76+.176*(grit.b-.5)+.28*(dust-.5);
+ c*=f*(1.-.213*rim-.165*pool)*(1.+openSun*rake*1.18*(1.-.85*pool));
+ vec2 slope=((grit.rg-.5)*.197+(basin.rg-.5)*.054-grain*.53)*(1.-pool*.946);
+ vec3 n=normalize(vec3(slope.x,1.,slope.y));
+ vec3 reflected=reflect(-v,n);
+ float shallow=1.-max(.0,dot(n,v));
+ float sheen=shallow*shallow;
+ vec2 skyUV=vec2(.5+atan(reflected.z,reflected.x+1e-7)*.15915494,.067+asin(clamp(reflected.y,0.,1.))*.87217);
+ vec3 cloud=texture2D(sky,skyUV).rgb;
+ float s=pow(max(0.,dot(reflected,normalize(vec3(-.43,.58,-.82)))),mix(21.,99.,pool));
+ c=mix(c,cloud*f*.68,wet*(.048+.78*sheen*shallow));
+ c+=vec3(1.,.79,.58)*s*(.038+.32*wet)*f*openSun;
  if(inside>.001){
   vec2 uv=p/3.5;
   vec2 cuts=abs(fract(uv+.5)-.5);
@@ -494,7 +661,7 @@ export function terrain(world,r,images,mats,software,maxSize=4096){
  #include <colorspace_fragment>
  }`}));
  ground.receiveShadow=true;ground.rotation.x=-PI/2;world.add(ground);
- const water=tide(skytex,mats.rescue.normalMap||mats.plate.map)
+ const water=tide(skytex,yard)
  world.add(water)
  const sky=new T.Mesh(new T.SphereGeometry(370,64,40),new T.ShaderMaterial({uniforms:{tex:{value:skytex}},side:T.BackSide,depthWrite:false,
  vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
