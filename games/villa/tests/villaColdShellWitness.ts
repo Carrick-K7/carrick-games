@@ -91,6 +91,11 @@ export async function observeVillaColdShell(page: Page, info: TestInfo, launch: 
   } finally {
     page.off('request', requested).off('response', response).off('requestfinished', done).off('requestfailed', failed)
       .off('console', consoleEvent).off('pageerror', errorEvent).off('crash', crash);
+    // Actions can complete without publishing attachments. Keep worker-side
+    // milestones, including timeouts, in its plain log as well. Do not print
+    // URLs, DOM text, error bodies or the frame's observed state.
+    const timeline = events.map(({ ms, event }) => [ms, event]);
+    console.log('Villa launch (worker ms)', JSON.stringify({ ready, timeline }));
     // Never ask a timed-out tab for a screenshot or a final evaluate: either could
     // obscure the failed assertion. Persist even for the list reporter's failed-evidence upload.
     try {
