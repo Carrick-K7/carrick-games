@@ -20,6 +20,7 @@ import { outcropShader } from './outcrop.ts'
 import { plantingShader } from './planting.ts'
 import { pavingShader } from './paving.ts'
 import { quiltMaterial } from './quilt.ts'
+import { brickShader } from './brick.ts'
 import { mapleShader } from './maple.ts'
 // Colours are authored in display space. These shaders form a single display-referred pipeline.
 export const common = `
@@ -128,6 +129,7 @@ ${homeShader}
 ${goodsShader}
 ${civicShader}
 ${facadeShader}
+${brickShader}
 ${curtainShader}
 ${companionShader}
 ${porchShader}
@@ -176,6 +178,10 @@ void main(){
    if(V.z==2.)spec=sailRibs(a,n,P,U,eye,sun,day,em);
    else spec=architecturalMetal(a,n,P,eye,sun,V.y,day);
  }
+ if(sty==43.)spec=solarGlass(a,Q,n,eye,sun,day);
+ if(sty==42.)spec=lathedStone(a,n,P,Q,eye,sun,day);
+ if(sty==41.)a=runningField(Q,n);
+ if(sty==40.)spec=masonryFinish(a,n,P,Q,eye,sun,V.yzw,day,wet);
  if(sty==39.)spec=civicFinish(a,n,Q,eye,sun,V.yz,day);
  if(sty==99.)spec=marketFinish(a,n,P,Q,U,eye,sun,V.yzw,day,fixture);
  if(sty==98.)spec=petFinish(a,n,Q,eye,sun,V.y,day,fixture);
@@ -506,7 +512,7 @@ void main(){
  ai*=.86+.14*n.y+.046*n.x;
  vec3 key=mix(vec3(.16,.20,.26),mix(vec3(.54,.49,.39),vec3(.81,.4,.17),dusk),day);
  key*=1.-.58*rain;
- if((sty>=93.&&sty<=95.)||sty==34.||sty==36.||sty==39.)spec*=.31+.69*sh;
+ if((sty>=93.&&sty<=95.)||sty==34.||sty==36.||sty==39.||sty==40.||sty==42.||sty==43.)spec*=.31+.69*sh;
  vec3 c=a*amb*(ai+key*(max(nl,0.)*(1.-soft)+soft)*(.07+.93*sh))+em+spec;
  if(sty==4.&&V.z>0.) c/=1.+.671*max(0.,max(c.r,c.g)-.92);
  if(sty==12.||sty==79.) c+=a*mix(vec3(.24,.17,.113),vec3(.246,.183,.143)*(1.-.79*sh*max(nl,0.)),day);

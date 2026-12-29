@@ -24,6 +24,20 @@ export function serviceViews(suite,lights){
   }
   for(const moment of ['morning','rain']){
     const [time,weather]=lights[moment]
+    if(suite==='civicBeds'){
+      for(const [lot,kind] of civic){
+        if(kind==='fire') continue
+        const front=kind==='school'
+        const views=[
+          ['garden',[3.35,1.172,4.358],[2.565,.621,3.117],46],
+          ['bloom',[-2.094,1.043,3.599],[-2.41,.757,3.132],37],
+          ['wall',[-1.816,1.814,4.922],[-2.249,2.108,2.327],46],
+          ['gate',front?[3.562,2.514,10.186]:[kind==='police'?-.318:.318,2.931,5.684],[.042,2.962,1.772],front?49:94],
+        ]
+        for(const [suffix,eye,aim,fov] of views)
+          samples.push({id:moment+'-'+kind+'-'+suffix,lot,time,weather,eye,aim,fov})
+      }
+    }
     if(suite==='services')for(const [lot,kind] of civic){
       const base={lot,time,weather}, prefix=moment+'-'+kind+'-'
       for(const [suffix,eye,aim,fov] of [

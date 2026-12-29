@@ -1,3 +1,4 @@
+import { civicBed, daisy, rosette } from '../src/civicBeds.ts'
 import assert from 'node:assert/strict'
 import { Box3, DoubleSide, Matrix4, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three'
 import { closeCastings, distantCanopies, Kit, labels, shapes } from '../src/kit.ts'
@@ -264,3 +265,64 @@ for(const low of [false,true]){
   }
 }
 console.log('PASS ward and clinic support chain, wheel and seat heights')
+
+let blades = 0, rooted = 0, sealed = 0
+for (const kind of [daisy, rosette]) for (const key of [kind, distantCanopies.get(kind)]) {
+  const g = shapes[key], edges = new Map(), point = i => new Vector3().fromBufferAttribute(g.attributes.position, i)
+  const groups = kind === daisy ? 8 : 6
+  const size = g.attributes.position.count / groups
+  const vols = new Array(groups).fill(0)
+  const edge = (a, b) => {
+    const key = a < b ? a + ':' + b : b + ':' + a
+    const ref = edges.get(key)
+    if (ref) {
+      assert.deepEqual(ref, [b, a])
+      edges.set(key, [])
+    } else edges.set(key, [a, b])
+  }
+  assert(Number.isInteger(size))
+  for (let i = 0; i < g.index.count; i += 3) {
+    const [a, b, c] = g.index.array.slice(i, i + 3)
+    const first = point(a), second = point(b), third = point(c)
+    const area = second.clone().sub(first).cross(third.clone().sub(first)).length()
+    assert(area > 1e-8)
+    const j = Math.floor(a / size)
+    assert.equal(j, Math.floor(b / size))
+    assert.equal(j, Math.floor(c / size))
+    vols[j] += first.dot(second.cross(third)) / 6
+    edge(a,b)
+    edge(b,c)
+    edge(c,a)
+  }
+  assert(vols.every(v => v > 0))
+  assert([...edges.values()].every(v => v.length === 0))
+  sealed += edges.size
+  blades += groups
+}
+for (const type of ['school', 'hospital', 'police']) for (const side of [-1,1]) {
+  const k = new Kit(null)
+  const x = side * 2.52
+  civicBed(k, type, x)
+  assert(!k.near)
+  for (const low of [true,false]) {
+    const arr = parts(k, low)
+    const soil = arr.find(p => Math.abs(p.y - .518) < 1e-6)
+    const daisies = arr.filter(p => p.kind === daisy)
+    assert.equal(daisies.length, 9)
+    assert.equal(arr.filter(p => p.kind === rosette).length, 18)
+    for (const p of arr) {
+      assert(!p.bounds.intersectsBox(nearby))
+      if (p.kind === daisy) {
+        const stalk = arr.find(q => q.x === p.x && q.z === p.z && q.y < p.y && q.y > .55)
+        assert(stalk && stalk.bounds.intersectsBox(soil.bounds))
+        almost(stalk.bounds.max.y, p.y)
+        rooted++
+      }
+      if (p.kind === rosette) {
+        assert(soil.bounds.containsPoint(new Vector3(p.x, p.y, p.z)))
+        rooted++
+      }
+    }
+  }
+}
+console.log('PASS sealed petals and leaves, earthing and support in both detail levels', {blades, rooted, sealed})

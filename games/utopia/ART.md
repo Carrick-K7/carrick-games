@@ -218,3 +218,25 @@ blender --background --factory-startup --python-exit-code 1 --python tools/mater
 - 学校钟面在游戏中的直径为 1.214 个单位，折合 2428 mm。表圈装配后另测中心、外径、深度和珐琅盘。检查两档一共 864 条径向射线，并逐分钟核对时针与分针。
 - [医院和诊所](src/wardObjects.ts)共用按压瓶与带滚边的织物枕头。病床有金属轮叉、横轴和扶手，检查床临过道一侧有两组柜门拉手。诊所座面分成织物和底架，黄铜色读书灯、藏书和桌椅见[阅览室](src/readingRoom.ts)。按层检查书和药盒底面，轮脚及椅座分别对齐室内地面和既有座面高度。
 - 夜间开关复测先以 1920 × 1080 跑 `artCapture.mjs` 的 `civicLights`，再从游戏目录运行 `python3 tests/civicLights.py <取景目录>`。四栋建筑都从背面正对上下两排窗，避开消防站正面的卷帘。固定大雨 20:15，关灯、开灯、再关灯。以同一横向范围 [706, 1214) 检查一层 [704, 960) 与二层 [119, 375) 的显示亮度。切换要照亮成片的一层玻璃，二层按原作息保持亮度。再关灯后，两层都回到初始状态。
+
+## V4.9.1　从大学城到西港
+
+- 六处固定地标仍由 [districtModels](src/districtModels.ts) 在地块局部坐标装配，地块 64001 至 64006 对应杉谷大学城、枫桥老街、晴川科技园、白石湖畔社区、风铃游艇码头和西港物流园。保持地块尺寸、朝向、入口、原有人员安排和随机树序列。
+- [大学城](src/academy.ts)的十四根柱在周向坐标刻出凹槽。校钟复用学校金属壳并放大 1.885 倍。操场用一个椭圆面绘制同心跑道及球场。四种新表面为 40 烧结红砖、41 操场、42 柱槽、43 太阳能电池板。[科技园](src/researchPark.ts)的五十块面板、斜梁、前后不同高度的支腿由同一倾角导出。材质代码见 [brick](src/brick.ts)。
+- Material Maker 1.8 打开原创 [brick.ptex](tools/brick.ptex)，选择 Blender 模板，在独立目录以 4096 输出砖面。每片 2,400 × 1,200 mm，十列十六皮，每两皮错开半砖。烘焙到 2048 × 1024，R 为密度和灰缝，GB 为 128 加 148 倍的切线法线水平分量。数据按线性空间读取。低于单像素时单独处理砖与砂浆平均色。制作文件、脚本和数据图均在本应用内。
+- [枫桥老街](src/oldTown.ts)两排各四栋，梁架与瓦面共用坡度和檐口。梁底位置由瓦脊高度反推。街口、街尾和背街使用 56 套实体木窗，窗楣、斜雨檐、中梃与锁片按各自法向装配。一层两侧有 216 片斜百叶。檐下柱脚、柜台和托盘按各自实际支承面定位。摊位复用茶壶和茶碗、陶艺件、饼点与水果。两边招牌向街心，木格窗向外。柱础、灯笼和流苏使用旋转剖面，和柱头木作一起保留近远档。
+- [湖畔](src/lakeside.ts)门廊台基覆盖两根支柱，门楣、屋脊、门把手与栏绳分件。[栈桥](src/jetty.ts)与码头使用相同木板、灯帽和双角缆桩。build123d 0.15 用毫米建造 [cleat](tools/cleat.py)，底面 Z=0，长边为 X。导出按 X、Z、负 Y 转到 Kit，放置尺寸 0.399 × 0.122 × 0.122。四根直径 22 mm 螺杆装入直径 26 mm 的孔，头部进入直径 46 mm 的沉孔，座面高 23 mm。
+- [船壳](src/yacht.ts)沿龙骨在 52 或 13 段上放样，船头收拢，船尾封口。舷边扶手跟随甲板半宽和高度。迎风帆采用两层曲面，下缘色带与帆布共用同一条曲线。各艘船首尾的系缆对应码头同侧的两个桩位。西港的[装卸区](src/freightYard.ts)按 0.155 的地坪装配卷帘门、三轴货车及集装箱角件。
+- 同一批烧结砖也用于社区学校。学校、医院和警局入口两边共六只[石砌花池](src/civicBeds.ts)。用有厚度的闭合网格放样六叶叶丛和八瓣花冠。两档共用茎的落点、花心和瓣尖，只改变曲面采样密度。光照下叶脉比叶缘更明亮，三种建筑各有一组花色。运行 [civicObjects](tests/civicObjects.mjs) 测量有向体积、封边、土面与茎的接触。用 [civicBeds](tests/civicViews.mjs) 机位复拍日夜。
+- 从游戏目录运行下列复建。选用已配置 build123d 的 Python，OUT 是独立空目录，MM 为材质导出目录。Blender 5.2.1 的 material_stage 在独立输出目录读取已提交网格，用于核对方向、法线、闭合与尺寸。
+
+```sh
+"$CAD_PYTHON" tools/cleat.py "$OUT"
+cmp "$OUT/cleat.json" src/cleat.json
+cmp "$OUT/cleatFar.json" src/cleatFar.json
+python3 tools/bake_brick.py "$MM/brick_albedo.png" "$OUT/brick.png" --channels "$OUT/maps"
+cmp "$OUT/brick.png" src/brick.png
+blender --background --factory-startup --python-exit-code 1 --python tools/material_stage.py -- --parts "$OUT/check" cleat cleatFar
+```
+
+- [几何检查](tests/sites.mjs)追踪双档网格的孔壁、甲板、封口、柱脚、摊位、屋瓦、轮组和货柜支撑。[砖面检查](tests/masonry.mjs)根据实际像素还原密度与高度。四套 [机位](tests/landmarkViews.mjs) 为 landmarks、brickwork、wharves、joinery，复核晴天和雨夜。手动复拍须使用独立输出目录。

@@ -300,20 +300,6 @@ export function treatmentTable(k: FurnitureKit) {
 /** A single service tray, not three identical upright bottles. The glazed
  * stoneware pump has a separate collar and outlet; the balm tin stands open,
  * its lid beside it, with a turned beech spatula resting across the tray. */
-export function treatmentSupplies(k: FurnitureKit) {
-  const {put,m}=k, y=.70;
-  put(sectionVessel([[0,.001],[.198,0,.127],[.222,.005,.147],[.230,.020,.156],[.228,.027,.153],
-    [.217,.024,.142],[.209,.009,.134],[0,.009]],14,.50),m.walnut,0,y,0);
-  put(turn([[0,0],[.033,0],[.042,.008],[.043,.106],[.040,.125],[.027,.144],[.017,.146],[.017,.164]],10),m.white,-.119,y+.009,-.027);
-  put(turn([[.0435,.001],[.044,.003],[.0435,.034]],10),m.sage,-.119,y+.054,-.027);
-  put(turn([[.015,0],[.021,0],[.021,.017],[.009,.020],[.008,.034]],9),m.steel,-.119,y+.165,-.027);
-  put(formedTube([[0,0,0,.008],[0,.009,0,.011],[.008,.013,0,.010],[.044,.012,0,.008],[.047,.008,0,.007]],6,.002,[0,0,1]),m.dark,-.119,y+.197,-.027);
-  put(turn([[0,0],[.057,0],[.064,.006],[.064,.049],[.061,.054],[.055,.053],[.054,.016],[0,.014]],10),m.steel,.034,y+.009,.004);
-  put(turn([[.054,0],[.053,.003],[.033,.005],[.013,.004],[0,.002]],10),m.cream,.034,y+.047,.004);
-  put(turn([[.059,0],[.064,0],[.066,.005],[.066,.016],[.063,.019],[0,.019]],10),m.dark,.142,y+.009,-.069);
-  put(board(.144,.019,.006,.009,.002),m.oak,.112,y+.012,.074,0,.30);
-}
-
 export function spaStorage(k: FurnitureKit) {
   const { m, put, box } = k;
   for (const x of [-.85, .85]) box(x,.98,-.016,.058,1.96,.458,m.walnut,0);

@@ -1,9 +1,11 @@
+import { treatmentSupplies } from './villaTreatmentTray.js';
 import { seatTrimmings } from './villaSeatCording.js';
 import { makeWarpShadow, warpShadow } from './villaWarpShadow.js';
 import { tieEdges } from './villaRugBindings.js';
 import * as THREE from 'three';
 import { VillaCloseStock } from './villaCloseStock.js';
 import { pleatedSalonShade } from './villaSalonShade.js';
+import { chinaServices } from './villaSideCups.js';
 import { salonTeaSetting } from './villaSalonCeramics.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -41,6 +43,9 @@ import { VILLA_BEDROOM_LAYOUT } from './villaBedroomLayout.js';
 import { board, casting, fieldFrame, rectXY, turn, type FurnitureKit } from './villaFurnitureForms.js';
 import { bench, bookcase, boundBook, cabinet, diningChair, joineryTable, lightFixture, teaSetting, vessel } from './villaFurnitureJoinery.js';
 import { insidePlanter, planter, type RoomSpecimen } from './villaFurniturePlanting.js';
+import { thrownVessels } from './villaSlipGlaze.js';
+import { arrangeQuince } from './villaQuince.js';
+import { salonTables } from './villaTableStock.js';
 import { cabinetChair, indoorTable, writingDesk } from './villaCabinetmaker.js';
 import { createDomesticPrintAtlas, HOUSE_PRINT, printChart, type PrintTile } from './villaDomesticArt.js';
 import { mountedPrint } from './villaLibrary.js';
@@ -56,7 +61,7 @@ import { createVillaHearth } from './villaHearth.js';
 import { CINEMA_PRINT, cinemaEquipment, recliner } from './villaInteriorCinema.js';
 import { panelImage, registerPanelImages } from './villaScreenReflection.js';
 import { gymEquipment } from './villaInteriorGym.js';
-import { bathFittings, spaStorage, treatmentTable, treatmentSupplies } from './villaInteriorBath.js';
+import { bathFittings, spaStorage, treatmentTable } from './villaInteriorBath.js';
 import { grillCart, grillHood, parasol, patioTable, poolLounger } from './villaFurnitureTerrace.js';
 import { stockroom, vacuumModel, workshop } from './villaInteriorWorkshop.js';
 import { VillaVacuumMachine, type VillaVacuumWorld } from './villaVacuum.js';
@@ -96,6 +101,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   warpShade: THREE.MeshBasicMaterial;
   sewn: THREE.MeshStandardMaterial;
   fired: THREE.MeshStandardMaterial;
+  porcelain: THREE.MeshPhysicalMaterial;
   bindVacuumWorld(world: VillaVacuumWorld): void;
   vacuumProbe(): ReturnType<VillaVacuumMachine['probe']>;
   vacuumObstacle: VillaCollider;
@@ -108,6 +114,8 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   scene.add(root);
   const colliders: VillaCollider[] = [];
   const closeStock = new VillaCloseStock();
+  const serviceSites:THREE.Box3[]=[];
+  const serviceStock=new VillaCloseStock(serviceSites,.0048);
   const bindings=new THREE.Group();
   bindings.name='rug/warp';
   const tie=tieEdges(bindings,closeStock);
@@ -197,6 +205,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     if (material.vertexColors && !g.hasAttribute('color')) g.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(count*3).fill(1),3));
     if (sewn && geometry.userData.villaLooseCushion) { cushions.push(g); return; }
     if (closeStock.collect(material,g)) return;
+    if (material!==linen && serviceStock.collect(material,g)) return;
     const batch = batches.get(material); if (batch) batch.push(g); else batches.set(material, [g]);
   }
   function box(x: number, y: number, z: number, w: number, h: number, d: number, material: THREE.Material, r = 0.035, yaw = 0) {
@@ -216,8 +225,13 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     return collider;
   }
   const kit: FurnitureKit = { put, box, at, hit, m: { oak, walnut, linen, sage, terra, cream, brass, black, steel, white, stone, dark, leaf, leafLight, soil, blue, coral, lampGlow } };
-  function table(w: number, d: number, h = .76, material = oak) {
+  cream.vertexColors=true;
+  const vases=thrownVessels(root,closeStock);
+  const quince=arrangeQuince(root,closeStock);
+  const trestles=salonTables(root,closeStock,kit.m);
+  function table(w: number, d: number, h = .76, material = oak, bearing?:number) {
     if (frame.elements[13] >= 7.19) terraceFurniture(() => joineryTable(kit, w, d, h, material));
+    else if(bearing!==undefined)trestles.place(frame,w,d,h,material===oak?'oak':'walnut',bearing);
     else indoorTable(kit, w, d, h, material);
     hit(0, 0, 0, w, h, d);
   }
@@ -256,15 +270,20 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     at(x, y, z, 0, () => {
       if (outdoor || frame.elements[13] >= 7.19) { planter(kit, s, flowers, random, outdoor); return; }
       const p = new THREE.Vector3().setFromMatrixPosition(frame), room = roomAt(p);
-      const species: RoomSpecimen = flowers ? 'flowering-quince' : room === 'kitchen' || s < .8 ? 'basil' :
+      if(flowers){
+        const scale=s/.46;
+        quince.add(frame,scale,vases.add(frame,scale));
+        return;
+      }
+      const species: RoomSpecimen = room === 'kitchen' || s < .8 ? 'basil' :
         room === 'living' ? 'zamioculcas' : room === 'reading-hall' ? (p.z > 2 ? 'bowstring-hemp' : p.x < 21 ? 'cast-iron' : 'rubber-fig') :
         room === 'tea-room' ? (p.x < -18 ? 'bowstring-hemp' : 'cast-iron') : room === 'massage' ? (p.x < 21 ? 'cast-iron' : 'bowstring-hemp') : 'rubber-fig';
       insidePlanter(kit, s, species, p.x*11.37+p.y*19.81+p.z*7.13, artMat, aspidistraBladeSpread);
     });
   }
   function books(x: number, y: number, z: number, edition: number, pair = false) {
-    boundBook(kit,x,y,z,.039,.325,.228,sage,true,0,{press:artMat,edition});
-    if (pair) at(x+.009,y+.039,z-.004,.067,()=>boundBook(kit,0,0,0,.027,.287,.208,terra,true,0,{press:artMat,edition:edition+6}));
+    boundBook(kit,x,y,z,.039,.325,.228,sage,true,0,{press:artMat,edition,folded:true});
+    if (pair) at(x+.009,y+.039,z-.004,.067,()=>boundBook(kit,0,0,0,.027,.287,.208,terra,true,0,{press:artMat,edition:edition+6,folded:true}));
   }
   function rug(x: number, y: number, z: number, w: number, d: number, h: number, weave?: RugWeave) {
     const bed=y-3.6*Math.round(y/3.6), hand=weave?w-.42*d:0;
@@ -303,7 +322,11 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
       put(printChart(new THREE.PlaneGeometry(w - .21, h - .21),tile), artMat, 0, 0, .002);
     });
   }
-  function tea(x: number, y: number, z: number) { teaSetting(kit, x, y, z, frame.elements[13] >= 7.19 ? 'terrace' : 'interior'); }
+  const upperTea=chinaServices(root,closeStock,kit);
+  function tea(x: number, y: number, z: number) {
+    if(frame.elements[13]>=7.19)teaSetting(kit,x,y,z,'terrace');
+    else upperTea(frame,x,y,z);
+  }
   function bed(definition: typeof VILLA_BEDS[number]) {
     const { origin, yaw, width: w, id } = definition;
     at(origin.x, origin.y, origin.z, yaw, () => {
@@ -323,7 +346,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   const living = VILLA_LIVING_SOFA;
   at(living.x, 0, living.z, 0, () => sofa(living.width, linen, true, 'sofa-living', living.cushions));
   rug(living.x, 0.018, 3.9, 6.1, 4.15, 0.028, 'madder');
-  at(-7.6, 0, 3.55, 0, () => { table(2.2, 1.25, 0.44, walnut); boundBook(kit, -.45, .44, .06, .065, .54, .39, sage, true, 0, {press:artMat,edition:8}); at(-.43, .505, .025, .09, () => boundBook(kit, 0, 0, 0, .047, .46, .34, terra, true, 0, {press:artMat,edition:0})); plant(.05, .44, -.25, 0.46, true); });
+  at(-7.6, 0, 3.55, 0, () => { table(2.2, 1.25, 0.44, walnut, .028); boundBook(kit, -.45, .44, .06, .065, .54, .39, sage, true, 0, {press:artMat,edition:8,folded:true}); at(-.43, .505, .025, .09, () => boundBook(kit, 0, 0, 0, .047, .46, .34, terra, true, 0, {press:artMat,edition:0,folded:true})); plant(.05, .44, -.25, 0.46, true); });
   at(-10.8, 0, 6.8, 0, () => lamp(true)); plant(-3, 0, 7.9, 1.45);
   // The live lawn cat occasionally visits; no duplicate static animal on the sofa.
   at(VILLA_FIREPLACE_WALL.x, 0, 0, 0, () => fireplace(kit, VILLA_FIREPLACE_WALL.backZ));
@@ -409,7 +432,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   fitTeaCabinet(kit, artMat); fitTeaTable(kit);
   colliders.push(...createTeaDisplayWall(root, artMat, oak.map));
   const teaService = createTeaService(root);
-  registerFurnitureReceivers(scene,teaService.contact,{ oak, walnut, rug:rugMat, tile, black });
+  registerFurnitureReceivers(scene,teaService.contact,{ oak, walnut, rug:rugMat, tile, black },trestles.finishes);
   // The working leaf caddy stands on the tea table, outside the baked batch.
   const teaCaddy = createTeaCaddy(root, artMat);
   at(-18.6, 0, -13.6, 0, () => {
@@ -538,8 +561,10 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
       hit(0, 0, -.06, .94, 1.08, 2.46);
     });
     at(1.45, 0, -.5, 0, () => {
-      table(.62, .44, .7, walnut);
-      treatmentSupplies(kit);
+      table(.62, .44, .7, walnut, .027);
+      serviceSites.push(new THREE.Box3(new THREE.Vector3(-.235,.7,-.162),
+        new THREE.Vector3(.235,.934,.162)).applyMatrix4(frame));
+      serviceStock.model(()=>treatmentSupplies(kit),()=>treatmentSupplies(kit,true));
     });
     at(-4.1, 0, -3.8, 0, () => {
       spaStorage(kit);
@@ -548,7 +573,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     at(3.9, 0, -3.9, 0, () => { bench(kit, 1.36, .55, .548, cream); hit(0, 0, 0, 1.4, .65, .6); });
     at(4.1, 0, 1.9, 0, () => lamp()); plant(-4.3, 0, 1.8, 1.25); plant(4.3, 0, 3.9, 1.1);
     at(-2.1, 0, 2.6, .3, () => {
-      joineryTable(kit, .54, .54, .47, walnut);
+      trestles.place(frame,.54,.54,.47,'walnut',0);
       put(vessel(.231, .159, .52, 18), stone, 0, .47, 0);
       put(turn([[.180, 0], [.180, .003], [0, .003]], 18), water, 0, .571, 0);
       hit(0, 0, 0, .6, .65, .6);
@@ -558,7 +583,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   at(19.4, 3.6, -10.4, 0, () => lamp(true)); plant(26.8, 3.6, -16.6, 1.3);
   // Upstairs guest suite: sofa, low table and a reading corner.
   at(24.6, 3.6, 6.9, 0, () => sofa(3.2, linen, false, 'sofa-east-suite'));
-  at(24.6, 3.6, 4.4, 0, () => { table(1.5, 0.9, 0.42, walnut); tea(.34, .42, 0); plant(-.35, .42, 0, 0.42, true); });
+  at(24.6, 3.6, 4.4, 0, () => { table(1.5, 0.9, 0.42, walnut, .027); tea(.34, .42, 0); plant(-.35, .42, 0, 0.42, true); });
   // One coherent lounge rug, not two overlapping coplanar rugs.
   rug(23, 3.617, 5.6, 9.2, 5.6, 0.028, 'reed');
   at(27.2, 3.6, -4.6, 0, () => lamp(true)); plant(18.6, 3.6, -16.6, 1.45);
@@ -568,7 +593,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   // real sitting group east. The entry and balcony routes stay outside the group.
   at(masterSuite.sofa.x, 3.6, masterSuite.sofa.z, masterSuite.sofa.yaw, () => sofa(masterSuite.sofa.width, sage, false, 'sofa-master', 2));
   at(masterSuite.chair.x, 3.6, masterSuite.chair.z, masterSuite.chair.yaw, () => chair(linen, 'chair-master-reading'));
-  at(masterSuite.coffee.x, 3.6, masterSuite.coffee.z, 0, () => { table(masterSuite.coffee.width, masterSuite.coffee.depth, .43, walnut); tea(0, .43, -.3); books(-.25, .43, .3, 7); });
+  at(masterSuite.coffee.x, 3.6, masterSuite.coffee.z, 0, () => { table(masterSuite.coffee.width, masterSuite.coffee.depth, .43, walnut, .026); tea(0, .43, -.3); books(-.25, .43, .3, 7); });
   rug(-10.7, 3.617, 6.1, 5.4, 4.1, .026, 'oat');
   at(masterSuite.bench.x, 3.6, masterSuite.bench.z, Math.PI, () => bedroomBench(masterSuite.bench.width, masterSuite.bench.depth, 'bench-master'));
   at(-7.5, 3.6, 7.1, 0, () => lamp(true)); plant(-14.2, 3.6, 7, 1.3);
@@ -593,7 +618,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   });
   at(guestSuite.chair.x, 3.6, guestSuite.chair.z, guestSuite.chair.yaw, () => chair(sage, 'chair-guest'));
   at(guestSuite.sofa.x, 3.6, guestSuite.sofa.z, guestSuite.sofa.yaw, () => sofa(guestSuite.sofa.width, linen, false, 'sofa-guest-lounge', 3));
-  at(guestSuite.coffee.x, 3.6, guestSuite.coffee.z, 0, () => { table(guestSuite.coffee.width, guestSuite.coffee.depth, .43, walnut); tea(.45, .43, 0); books(-.49, .43, .036, 11); });
+  at(guestSuite.coffee.x, 3.6, guestSuite.coffee.z, 0, () => { table(guestSuite.coffee.width, guestSuite.coffee.depth, .43, walnut, .027); tea(.45, .43, 0); books(-.49, .43, .036, 11); });
   rug(-10.5, 3.617, -11.35, 5.4, 3.7, .028, 'reed');
   at(-6.1, 3.6, -9.4, Math.PI, () => shelf(2.5,3));
   at(guestSuite.bench.x, 3.6, guestSuite.bench.z, 0, () => bedroomBench(guestSuite.bench.width, guestSuite.bench.depth, 'bench-guest-window'));
@@ -607,13 +632,13 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   at(18.45, 3.6, -8.62, 0, () => shelf(1.9,4)); at(25.45, 3.6, -8.62, 0, () => shelf(2.8,5));
   at(27.7, 3.6, 1.8, -Math.PI / 2, () => shelf(2.2,6));
   at(17.5, 3.6, 1.95, Math.PI / 2, () => shelf(2.2,7));
-  at(20.8, 3.6, -4.6, 0, () => { table(1.75, 0.8, 0.46); tea(.28, .46, 0); books(-.4, .46, 0, 20, true); }); rug(21, 3.617, -4.6, 6.4, 3, 0.028, 'madder');
+  at(20.8, 3.6, -4.6, 0, () => { table(1.75, 0.8, 0.46, oak, .027); tea(.28, .46, 0); books(-.4, .46, 0, 20, true); }); rug(21, 3.617, -4.6, 6.4, 3, 0.028, 'madder');
   at(18.6, 3.6, -4.6, -Math.PI / 2, () => sofa(1.4, linen, false, 'sofa-library-west'));
   at(23.1, 3.6, -4.6, Math.PI / 2, () => sofa(1.5, terra, false, 'sofa-library-east'));
   plant(18.2, 3.6, -7.5, 1.55); at(18.9, 3.6, -6.9, 0, () => lamp(true)); plant(27.3, 3.6, -7.4, 1.4);
   // South lounge corner: the original guest-suite sofa plus the moved bay sofa.
   at(20.2, 3.6, 6.4, 0.5, () => sofa(1.3, linen, false, 'sofa-library-bay'));
-  at(20.4, 3.6, 3.2, 0, () => { table(1.15, 0.75, 0.46); tea(.3, .46, 0); books(-.33, .46, .022, 9); });
+  at(20.4, 3.6, 3.2, 0, () => { table(1.15, 0.75, 0.46, oak, .027); tea(.3, .46, 0); books(-.33, .46, .022, 9); });
   plant(18, 3.6, 8.1, 1.4); at(19.2, 3.6, 1.6, 0, () => lamp(true));
 
   // Bathroom: the tub grew 50 % in both plan dimensions and a walk-in shower
@@ -703,7 +728,10 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   // Read the separate fabrication pieces before their staging buffers disappear.
   // Upstairs/raised parts reject by height; never infer a robot-sized passage
   // from a whole material batch or a standing person's enclosing tabletop box.
+  const porcelain=vases.finish();
+  quince.finish();
   vacuumFloor.registerRugs(batches.get(sewn) ?? []);
+  trestles.finish(g=>vacuumFloor.stock(g));
   for (const parts of batches.values()) for (const g of parts) vacuumFloor.stock(g);
   vacuumFloor.fixedRoot(snookerTable.root);
   for (const name of ['villa-tea-bar','tea-room/display-wall']) {
@@ -733,11 +761,13 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     geometry.computeBoundingSphere(); staticVertices += geometry.getAttribute('position').count;
     const mesh = new THREE.Mesh(geometry, material); mesh.name = 'Batched villa details'; mesh.castShadow = !material.transparent; mesh.receiveShadow = !material.transparent; root.add(mesh);
     closeStock.bind(mesh,material,parts);
+    serviceStock.bind(mesh,material,parts);
     for (const part of parts) part.dispose();
     // Retire staging arrays after the near and distant batches own their data.
     parts.length = 0;
   }
   root.add(bindings);
+  closeStock.include(serviceStock);
   closeStock.finish();
   root.userData.relaxSeats = VILLA_RELAX_SEATS;
   root.userData.aquarium = VILLA_AQUARIUM;
@@ -793,6 +823,6 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     return shadowChanged;
   };
   update(0, { evening: false, fireplace: true, gaming: true, fedUntil: 0 });
-  return { colliders, linenWeave: linen.map, closeStock, vanity: bedroom.vanity, sewn, fired, warpShade, update, bindVacuumWorld: world => cleaner.bind({ fixed: world.fixed, live: [...world.live, ...fridge.doorColliders] }),
+  return { colliders, linenWeave: linen.map, closeStock, vanity: bedroom.vanity, sewn, fired, porcelain, warpShade, update, bindVacuumWorld: world => cleaner.bind({ fixed: world.fixed, live: [...world.live, ...fridge.doorColliders] }),
     vacuumProbe: () => cleaner.probe(), vacuumObstacle: cleaner.obstacle, resetVacuum: () => { cleaner.reset(); poseVacuum(); } };
 }
