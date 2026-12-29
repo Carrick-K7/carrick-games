@@ -1,0 +1,165 @@
+{
+  "label": "Graph",
+  "name": "BaySward",
+  "node_position": {
+    "x": 0,
+    "y": 0
+  },
+  "parameters": {},
+  "type": "graph",
+  "nodes": [
+    {
+      "name": "Loam",
+      "type": "perlin",
+      "node_position": {
+        "x": -640,
+        "y": -180
+      },
+      "parameters": {
+        "scale_x": 578,
+        "scale_y": 282,
+        "iterations": 4,
+        "persistence": 0.524
+      },
+      "seed_int": 143791
+    },
+    {
+      "name": "Tufts",
+      "type": "perlin",
+      "node_position": {
+        "x": -640,
+        "y": 110
+      },
+      "parameters": {
+        "scale_x": 10,
+        "scale_y": 6,
+        "iterations": 4,
+        "persistence": 0.524
+      },
+      "seed_int": 177844
+    },
+    {
+      "name": "BentGrass",
+      "type": "shader",
+      "parameters": {},
+      "node_position": {
+        "x": -284,
+        "y": -132
+      },
+      "seed_int": 0,
+      "shader_model": {
+        "name": "Coastal bentgrass",
+        "shortdesc": "Pressed blades and loose loam",
+        "longdesc": "Periodic 2.4 x 1.2 metre turf sample. Blade bases follow a curved wind field, tips taper over the last third.",
+        "inputs": [
+          {
+            "name": "fine",
+            "label": "Soil structure",
+            "default": "0.5",
+            "type": "f"
+          },
+          {
+            "name": "vein",
+            "label": "Clump density",
+            "default": "0.5",
+            "type": "f"
+          }
+        ],
+        "parameters": [],
+        "global": "",
+        "instance": [
+          "vec3 $(name)_random(vec2 p){",
+          "  vec3 x=fract(p.xyx*vec3(.1017,.0913,.1231));",
+          "  x+=dot(x,x.yzx+39.31);",
+          "  return fract((x.xxy+x.yzz)*x.zyx);",
+          "}",
+          "float $(name)_layer(vec2 uv,vec2 size,vec2 seed,float lean){",
+          "  vec2 p=uv*size;",
+          "  vec2 home=floor(p);",
+          "  vec2 f=fract(p);",
+          "  float cover=0.;",
+          "  for(int v=-1;v<=1;v++){",
+          "    for(int u=-1;u<=1;u++){",
+          "      vec2 stepper=vec2(float(u),float(v));",
+          "      vec3 h=$(name)_random(mod(home+stepper,size)+seed);",
+          "      vec3 s=$(name)_random(mod(home+stepper,size)+seed.yx+41.);",
+          "      vec2 mid=.25+.5*h.xy;",
+          "      vec2 phase=6.28318531*(home+stepper+mid)/size;",
+          "      float a=lean+(s.x-.5)*3.98+1.68*sin(phase.x*6.+cos(phase.y*4.))+.44*cos(phase.y*11.);",
+          "      vec2 axis=vec2(cos(a),sin(a));",
+          "      vec2 d=f-stepper-mid;",
+          "      float along=dot(d,axis);",
+          "      float t=along/(.79+.86*h.z)+.5;",
+          "      float bend=(s.z-.5)*.247;",
+          "      float across=dot(d,vec2(-axis.y,axis.x))-bend*(4.*t*(1.-t));",
+          "      float r=(.046+.059*s.y)*(1.-.91*smoothstep(.35,1.,t));",
+          "      float edge=1.-smoothstep(.42*r,r+.018,abs(across));",
+          "      float end=smoothstep(0.,.05,t)*(1.-smoothstep(.93,1.,t));",
+          "      float ridge=1.-smoothstep(.0,.024,abs(across));",
+          "      cover=max(cover,edge*end*(.457+.276*s.z+.176*t+.087*ridge));",
+          "    }",
+          "  }",
+          "  return cover;",
+          "}",
+          "float $(name)_lawn(vec2 uv,float soil,float tuft){",
+          "  float green=$(name)_layer(uv,vec2(72.,36.),vec2(47.,11.),.53);",
+          "  float tips=$(name)_layer(uv,vec2(92.,46.),vec2(23.,79.),.26);",
+          "  float litter=$(name)_layer(uv,vec2(102.,51.),vec2(83.,20.),2.45);",
+          "  float turf=mix(.56,1.,smoothstep(.173,.581,tuft));",
+          "  return clamp(.132+.24*soil+.102*tuft+turf*max(.679*green,max(.592*tips,.406*litter)),.08,.997);",
+          "}"
+        ],
+        "code": "",
+        "outputs": [
+          {
+            "f": "$(name)_lawn($uv,$fine($uv),$vein($uv))",
+            "shortdesc": "Sward",
+            "longdesc": "Linear height of fallen blades, thatch and flecked soil"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Material",
+      "type": "material",
+      "node_position": {
+        "x": 54,
+        "y": -210
+      },
+      "parameters": {
+        "albedo_color": {
+          "type": "Color",
+          "r": 1,
+          "g": 1,
+          "b": 1,
+          "a": 1
+        },
+        "size": 8,
+        "metallic": 0,
+        "roughness": 0.888,
+        "normal_scale": 1
+      },
+      "seed_int": 0
+    }
+  ],
+  "connections": [
+    {
+      "from": "Loam",
+      "from_port": 0,
+      "to": "BentGrass",
+      "to_port": 0
+    },
+    {
+      "from": "Tufts",
+      "from_port": 0,
+      "to": "BentGrass",
+      "to_port": 1
+    },
+    {
+      "from": "BentGrass",
+      "from_port": 0,
+      "to": "Material",
+      "to_port": 0
+    }
+  ]
+}

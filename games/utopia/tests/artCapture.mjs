@@ -1,4 +1,5 @@
 import { floorViews } from './floorViews.mjs'
+import { fieldViews } from './fieldViews.mjs'
 import { marineViews } from './marineViews.mjs'
 import { flightViews } from './flightViews.mjs'
 import { skylineViews } from './skylineViews.mjs'
@@ -31,6 +32,7 @@ const storeys = ['floorSun','floorRain','floorDetail'].includes(suite)
 if (storeys) samples.push(...floorViews(suite,lights))
 if (['icons','vistas','building','compass'].includes(suite)) samples.push(...skylineViews(suite,lights))
 if (['airframes','terminal','gates'].includes(suite)) samples.push(...flightViews(suite,lights))
+if (['herbarium','understory','grassland'].includes(suite)) samples.push(...fieldViews(suite,lights))
 if (['vessels','ropeway'].includes(suite)) samples.push(...marineViews(suite,lights))
 if (['commuter','platforms'].includes(suite)) samples.push(...railViews(suite,lights))
 if (['fleet','running','cockpit'].includes(suite)) samples.push(...fleetViews(suite,lights))
@@ -392,7 +394,7 @@ try {
     if (offline || u.origin !== 'https://localhost' || !u.pathname.startsWith('/utopia/')) return r.abort()
     const path = resolve(base, u.pathname.slice(8) || 'index.html')
     assert(path.startsWith(base + sep))
-    const map=/\/(mapleSurface|kilnSurface|loomSurface|limestone|brick|asphalt)-[^/]+\.png$/.exec(u.pathname)
+    const map=/\/(mapleSurface|kilnSurface|loomSurface|limestone|brick|asphalt|sward)-[^/]+\.png$/.exec(u.pathname)
     if(probe && map)return probe.respond(r,path,map[1])
     return r.fulfill({ path })
   })
@@ -415,6 +417,8 @@ try {
     })
     assert.equal(home,2198)
   }
+  const lawn = await page.evaluate(() => !!game.display.u.sward)
+  if (lawn) await page.waitForFunction(() => game.display.u.sward.value.image?.naturalWidth === 2048)
   const street = await page.evaluate(() => !!game.display.u.asphalt)
   if (street) await page.waitForFunction(() => game.display.u.asphalt.value.image?.naturalWidth === 2048)
   const wall = await page.evaluate(() => !!game.display.u.brick)
@@ -509,6 +513,7 @@ try {
   }
   if (revision) {
     assert([...production].some(path => path.endsWith('.js')), 'No immutable game script')
+    if (lawn) assert([...production].some(path => path.includes('sward-')), 'Missing meadow surface')
     if (street) assert([...production].some(path => path.includes('asphalt-')), 'Missing basalt aggregate')
     if (wall) assert([...production].some(path => path.includes('brick-')), 'Missing campus clay')
     if (stone) assert([...production].some(path => path.includes('limestone-')), 'Missing architectural stone')

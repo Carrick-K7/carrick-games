@@ -321,6 +321,13 @@ try {
     assert(await ev('game.display.u.brick.value.image.naturalWidth === 2048'))
     await p.waitForFunction(() => game.display.u.asphalt.value?.image?.naturalHeight === 1024)
     assert(await ev('game.display.u.asphalt.value.image.naturalWidth === 2048'))
+    await p.waitForFunction(() => game.display.u.sward.value.image?.naturalHeight === 1024)
+    assert(await ev(`(() => {
+      const m=game.display.u.sward.value
+      return m===game.display.mat.uniforms.sward.value && m.image.naturalWidth===2048 &&
+        !('sward' in game.section.mat.uniforms) && m.name==='land.sward.cover-Nx-Nz' &&
+        m.generateMipmaps && m.anisotropy===8 && !m.flipY && m.colorSpace===''
+    })()`))
     assert(await ev('game.section.u.limestone.value === game.display.u.limestone.value'))
     assert(await ev('game.section.u.loomSurface.value === game.display.u.loomSurface.value'))
     await btn('cutBack')

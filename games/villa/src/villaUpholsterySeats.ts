@@ -175,7 +175,7 @@ function lumbarCase(w: number, d: number, h: number, used: boolean) {
 /** A separate ticking bag with a flattened bearing patch and a real pressed
  * knife edge. An envelope cuff consumes cloth on one end, the ears pull towards
  * the filling; the lower half doesn't mirror a floating, inflated upper half. */
-export function casedPillow(w: number, d: number, h: number, use: 'bed' | 'lumbar' | 'floor', used: boolean) {
+export function casedPillow(w: number, d: number, h: number, use: 'lumbar' | 'floor', used: boolean) {
   if (use === 'lumbar') return lumbarCase(w,d,h,used);
   const us = [-1, -.82, -.56, -.25, .06, .33, .62, .69, .76, 1], vs = [-1, -.79, -.45, -.11, .24, .58, .80, 1];
   const g = sheet(us, vs, (u, v, under) => {
@@ -185,10 +185,10 @@ export function casedPillow(w: number, d: number, h: number, use: 'bed' | 'lumba
     const cuff = bump(u - .69, 0, .04, 5) * brim;
     const nx = u * w * .5 * (1 - .083 * b * b + .090 * ear) + (used ? .008 * v * (1 - a) : 0);
     const nz = v * d * .5 * (1 - .118 * a * a + .052 * ear) + .014 * u * b * (used ? 1 : .38);
-    const edge = (use === 'bed' ? -.22 : -.05) + .10 * u * v + (use === 'floor' ? .02 : .075) * ear;
-    const land = use === 'bed' ? -.49 : -.47;
+    const edge = -.05 + .10 * u * v + .02 * ear;
+    const land = -.47;
     const head = used ? .105 * bump(u - .22, v - .24, .31, .39) : .034 * bump(u, v, .5, .49);
-    const ny = under ? Math.max(land, edge - .034 - .48 * crown) : edge + (use === 'bed' ? .78 : .62) * crown - .12 * dart - .039 * cuff - head;
+    const ny = under ? Math.max(land, edge - .034 - .48 * crown) : edge + .62 * crown - .12 * dart - .039 * cuff - head;
     return [nx, h * ny, nz];
   });
   const color: number[] = [], uv = g.getAttribute('uv');

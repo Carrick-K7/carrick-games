@@ -1,4 +1,5 @@
 import { trafficShader } from './vehicleSurface.ts'
+import { swardShader } from './sward.ts'
 import { roadMaterial } from './bitumen.ts'
 import { civicShader } from './civicSurface.ts'
 import { atlasShader } from './signAtlas.ts'
@@ -74,7 +75,11 @@ void main(){
    p.y+=size.y*exp(-line*line*(line<0.?.41:.25))*(1.-smoothstep(.38,.5,abs(position.x)))*(.99+.073*sin(p.x*1.52+time));
  }
  if(fx.x==22.)p.yz+=fx.zw*(fract(time*fx.y+.5)-.5);
- P=p.xyz;N=normalize(m*(normal/(size*size)));C=tint;Q=fx.x==48.?position*size:position;V=fx;U=uv;F=normal;
+ P=p.xyz;N=normalize(m*(normal/(size*size)));
+ // Ground cover is a sheared tangent frame on a hillside. Keep the
+ // inverse transpose valid on all slopes and on flat roadside beds.
+ if(fx.x==4.&&fx.y==1.)N=normalize(mat3(cross(m[1],m[2]),cross(m[2],m[0]),cross(m[0],m[1]))*normal);
+ C=tint;Q=fx.x==48.?position*size:position;V=fx;U=uv;F=normal;
  gl_Position=projectionMatrix*viewMatrix*p;
 }`
 const shade = `
@@ -135,6 +140,7 @@ ${civicShader}
 ${facadeShader}
 ${brickShader}
 ${roadMaterial}
+${swardShader}
 ${trafficShader}
 ${curtainShader}
 ${companionShader}
@@ -410,10 +416,17 @@ void main(){
    // of transmitted light keeps backlit petals from turning grey.
    if(V.y==1.&&V.w>0.){
      if(U.y>.5){
-       vec3 petal=mix(vec3(1.,.97,.83),vec3(1.,.59,.47),step(1.5,U.y));
-       a=mix(vec3(.98,.57,.09),petal,smoothstep(.22,.36,U.x));
+       vec3 petal=U.y<1.5?vec3(1.,.97,.83):U.y<2.5?vec3(1.,.59,.47)
+        :U.y<3.5?vec3(1.,.783,.214):U.y<4.5?vec3(.482,.64,.971)
+        :U.y<5.5?vec3(.858,.661,.987):vec3(1.,.891,.403);
+       a=U.y>7.5?vec3(1.,.909,.469):U.y>6.5?vec3(.929,.497,.04)
+        :mix(vec3(.98,.57,.09),petal,smoothstep(.22,.36,U.x));
        amb*=.94+.13*U.x;
-     }else a*=.71+.46*U.x;
+       em+=a*.083*day*max(0.,dot(-n,sun));
+     }else{
+       a*=.673+.554*U.x;
+       em+=a*day*max(0.,dot(-n,sun))*.128*U.x;
+     }
    }else if(V.y==2.){
      float tip=U.x;
      if(V.z==1.){
@@ -500,6 +513,9 @@ void main(){
      vec3 rock=mix(vec3(.34,.34,.30),vec3(.73,.66,.52),smoothstep(-.91,.13,P.y+.23*moss))*(.74+.22*grainy+.22*moss);
      float soil=smoothstep(-.39,.34,P.y+moss*.86-.42)*smoothstep(.32,.69,n.y+.14*moss);
      a=mix(rock,a,soil);
+     spec=lawnFinish(a,n,P,eye,sun,day,wet,soil);
+   }else if(sty==8.){
+     spec=lawnFinish(a,n,P,eye,sun,day,wet,1.);
    }
    if(sty==7.){
     float lateral=V.y<=0.?0.:(V.y==1.?U.y:Q.z*6.08);
