@@ -33,6 +33,7 @@ const kit = () => new Kit(mat, false, true)
 const map = kit()
 landscape(map)
 const g = Object.create(Game.prototype)
+let streetAttachments = 0
 const cam = new T.PerspectiveCamera(39, innerWidth / innerHeight, 0.16, 1000)
 Object.assign(g, {
   canvas: document.getElementById('game'),
@@ -82,11 +83,19 @@ Object.assign(g, {
     draw() {},
     weather: {},
   },
-  light() {},
+  light: Object.assign(() => {}, {
+    streets(kit, network) {
+      assert(kit === g.streets && network === g.world.network)
+      streetAttachments++
+    },
+  }),
 })
 const c = g.camera
 c.blocks = new BlockGrid(map)
 g.rebuild()
+assert.equal(streetAttachments, 1)
+g.rebuildStreets()
+assert.equal(streetAttachments, 1, 'unchanged roads retain their lights')
 c.update(0, g.world, true)
 const ui = new Interface(g)
 const btn = (name) => {

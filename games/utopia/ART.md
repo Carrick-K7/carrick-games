@@ -248,3 +248,31 @@ blender --background --factory-startup --python-exit-code 1 --python tools/mater
 - [公共空间](src/reception.ts)以 0.218 为楼面。大堂和实验室的地面复用外墙石材并按实际长宽铺缝，大堂沿四周嵌入铜条。门禁设在接待台侧边。壁灯及悬臂依附于背墙，窗帘跟随侧窗，降墙时一并收起。布帘在封闭长方体上沿折线与束带变形。诊所的隔帘自带立柱，在降墙时保留。医院输液架夹在床架上，灭火器退入消防队器材区。模型见 [careHardware](src/careHardware.ts)。
 - [阶梯教室](src/academyRooms.ts)两侧座区每排升高 0.152 个城市单位。中间两级踏步分别升高 0.076。每组桌椅、支柱和每排的讲义从本层标高装配。[茶楼与会所](src/clubRooms.ts)复用老街茶具和码头帆船，按 0.164 等比例缩放整艘船，展示柱根据龙骨截面定位。[研发室与西港](src/technicalRooms.ts)用同一组金属、织物、木材和贴面参数，显微镜、镜头、器皿、货托、货物和束带独立放置。
 - 从本游戏目录执行 `node --experimental-transform-types tests/storeys.mjs`，检查四方向、晨间及雨夜、降墙后的窗与帘、窗景间隔、讲堂座位与地板、帆船支座、货箱与托盘、诊所通行。执行 `node --experimental-transform-types tests/contact.mjs` 对七间诊所逐家复核。网页及单文件实拍用 [floorViews](tests/floorViews.mjs) 的 floorSun、floorRain 和 floorDetail 三套机位，分别指定独立输出目录。前两套各 140 帧，最后一套另查 54 处近景。
+
+## V4.10.0　从路边走上天桥
+
+- [路面](src/bitumen.ts)将基层、车辙、磨损标线、铺装和湿地反射拆开处理。世界平面 1.6 × 0.8 单位对应 3.2 × 1.6 米。碎石大、中、小三档按固定种子生成，扫过交叉路口时以世界坐标贴合。柏油底色不含方向光或阴影。车辙只来自道路自身的横向坐标。[人行道](src/paving.ts)沿道路里程与横向坐标计算交错砖缝，用曲面切向确定砖边朝向，手绘街区用等尺度局部坐标。
+- Material Maker 1.8 加载原创 [asphalt.ptex](tools/asphalt.ptex)，按 Blender 模板向独立目录输出 4096 级灰度碎石。使用下方命令生成线性 2048 × 1024 数据图。R 为骨料分量，GB 为 128 加 242 倍的 X、Z 方向法线分量。干面粗糙度为 0.808 减去 0.257 倍的骨料分量，雨后向 0.318 靠近。接近掠射角时依像素覆盖率收淡高频细节，结合原有积水和雨滴的投影。
+- 静态标线用 44，铸铁用 45，桥面和轿厢地坪用 46，灯具与分类箱用 47。行车道 7、铺地 58、缘石 59 继续使用原有坐标。信号灯发光面仍为 10，附加参数 4 只影响光点阵列。三色亮灯取原来的时序，入口与护栏阻挡范围不变。[遮光罩](src/signalHead.ts)在 X 轴正向逐渐伸长，最下方留开口，近景与远景共用透镜净空。
+- [候车亭](src/shelter.ts)的座板和靠板使用有倒角的木条，两根钢撑连接原有拱顶和立柱。标识牌的路线图形和照明位置保持不变。用 [shelter](tests/shelter.mjs) 在正反向、转向后复核五根板的承托面、机位远近过渡、四条人行线和撑伞包围体。
+- [天桥](src/skywalk.ts)沿既有环桥尺寸装配。轿厢削去四角，原有三根导柱和朝路口的通道不动。机箱底高于轿厢顶，通风框用 build123d 0.15 [参数化建模](tools/lift_vent.py)，四面圆角、四道长孔、四处沉孔，X 向右、Y 向上、Z 从安装面向外。两档独立建实体，避免复用前一次细分结果。原始尺寸 1,096 × 476 × 48 mm，放置尺寸 0.548 × 0.238 × 0.024。四片导风片分别向外下倾。
+- [导向砖](src/tactile.ts)沿中心线弧长和横向偏移计算四条圆顶纹路。现有地面横道两端使用每块 4 × 7 个实体凸点的提示砖。上下两档的凸点位置及高度一致，坡边从人行道高度 0.225 过渡到脚底平面 0.232。避让步道、天桥、高架、桥面和快速路。[铺装验证](tests/paving.mjs)量测上下表面、两档三角形朝向及各入口间距。
+- [快速路护栏](src/guardrail.ts)按十七道截面构成两侧波峰。固定道路按弧长放样，新区道路沿同一轮廓挤出并封口。保留既有立柱和反光片节奏。端头、垫片和紧固件均位于缘石带。执行 [guardrail](tests/guardrail.mjs) 复核两面、四种长度的射线和原有通行边界。
+- [新区照明](src/roadLights.ts)保留固定街道光源的初始实例。道路重建时只从当前新区模型和路网生成新增部分，[光晕与光斑](src/atmosphere.ts)共用新的实例缓冲。两者同步切换后释放旧缓冲。桥面反射使用局部坡度，删路及撤销可恢复固定灯光。
+- [分类箱](src/dropBox.ts)由折边外壳、带两个开口的正面、渐缩投口和斜背板组成。UV 的第一分量代表由外向内的深度，金属边缘与内胆分开着色。面向道路两侧的箱体在局部空间旋转，碰撞仍读取原来的 0.44 × 0.62 × 0.42 实例变换。用 `node --experimental-transform-types tests/lamppost.mjs` 核对箱体闭合、投口深度、四条通行线、光圈位置与旧版碰撞网格。
+- [树池](src/treeGuard.ts)用十二片 29.68° 的铸件围合。每片有四个上缘倒圆的通槽和一个双直径沉孔。单片用 [build123d](tools/tree_grate.py) 在毫米坐标建模，原点取树心投影和铸件底面，绕竖轴实例化。上部承压面保持在 0.178，滨水步道板面在 0.175，土层顶面在 0.147，根部进入土层。沿岸直段按树距切成五块带圆孔的铺板，相连的斜段按直段端面和侧面裁切。圆孔半径 0.466，铸件外径 1.856 米，保留约 4 毫米的周边间隙。主干附近的空隙、两圈开孔和每片的固定件均为真实几何。远景恢复原来的程序格栅。街边方池的石压顶分为六块，底面嵌入既有石沿，尺寸传给石材着色器。用 `node --experimental-transform-types tests/treeGuard.mjs` 核对插入深度、螺杆、孔壁、压顶和根部。
+- 从游戏目录运行。OUT 为空的独立输出目录，MM 为材质导出目录，CAD_PYTHON 为已配置 build123d 的解释器。
+
+```sh
+python3 tools/bake_asphalt.py "$MM/asphalt_albedo.png" "$OUT/asphalt.png" --channels "$OUT/maps"
+cmp "$OUT/asphalt.png" src/asphalt.png
+"$CAD_PYTHON" tools/lift_vent.py "$OUT"
+cmp "$OUT/liftVent.json" src/liftVent.json
+cmp "$OUT/liftVentFar.json" src/liftVentFar.json
+"$CAD_PYTHON" tools/tree_grate.py "$OUT"
+cmp "$OUT/treeGrate.json" src/treeGrate.json
+cmp "$OUT/treeGrateFar.json" src/treeGrateFar.json
+blender --background --factory-startup --python-exit-code 1 --python tools/material_stage.py -- --parts "$OUT/check" liftVent liftVentFar treeGrate treeGrateFar
+```
+
+- [路面检查](tests/aggregate.mjs)逐像素核对密度、法线、粗糙度、颗粒分布和边界。[天桥检查](tests/skywalk.mjs)测量导轨、轿厢净空、螺孔、叶片和信号灯开口。使用 [roads、overpasses、furniture](tests/roadViews.mjs) 的实机机位检查日照与雨夜，另跑游戏内步行、乘梯、过街和驾驶旅程。

@@ -1,34 +1,23 @@
 const dither=[.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5]
-import {onFullSize} from './preparation.js?v=2.22.30'
-import {coast} from './harbour.js?v=2.22.30'
+import {onFullSize} from './preparation.js?v=2.22.31'
+import {coast} from './harbour.js?v=2.22.31'
 const gx=coast.groundX,gz=coast.groundZ,ux=512/gx,uz=1024/gz
 // Portable perspective rasterizer. Consumes the same indexed meshes as the accelerated path.
-import {lightFrame,skyBelt} from './daylight.js?v=2.22.30'
+import {lightFrame,skyBelt,highAir} from './daylight.js?v=2.22.31'
 import * as T from './vendor/three.core.js';
 const textures=new WeakMap();
-const skyEdge=[51,83,114]
 function skyPixels(img){return pixels(img,4096,768,true)}
 function pixels(img,w=512,h=w,sky=false){
  const maps=textures.get(img)||{},key=sky?'sky':w;if(maps[key])return maps[key];
  const cv=document.createElement('canvas');cv.width=w;cv.height=h;
  const c=cv.getContext('2d',{willReadFrequently:true});c.drawImage(sky?skyBelt(img):img,0,0,w,h);
- // At high elevation the camera sees beyond the panorama. Blend to the
- // upper sky colour once per texture, matching the extension at row zero.
- if(sky){
-  const cap=c.createLinearGradient(0,3,0,165)
-  for(const t of [0,.2,.4,.6,.8,1])cap.addColorStop(t,'rgba('+skyEdge+','+(1-t*t*(3-2*t))+')')
-  c.fillStyle=cap;c.fillRect(0,0,w,165)
- }
  const p=new Uint32Array(c.getImageData(0,0,w,h).data.buffer);maps[key]=p;textures.set(img,maps);return p
 }
 const rgb=(r,g,b)=>0xff000000|Math.min(255,Math.max(0,r))|Math.min(255,Math.max(0,g))<<8|Math.min(255,Math.max(0,b))<<16;
-// The top row ends near 63°. Use the panorama's angular scale to extend
+// The top row ends near 61°. Use the panorama's angular scale to extend
 // the remaining latitudes to the zenith without another texture download.
 const horizonRow=717,skyScale=652,capHeight=Math.round(skyScale*Math.PI/2-horizonRow)
-const dome=Uint32Array.from({length:capHeight+1},(_,y)=>{
- const amount=.5-.5*Math.cos(Math.PI*y/capHeight)
- return rgb(Math.round(skyEdge[0]-16*amount),Math.round(skyEdge[1]-17*amount),Math.round(skyEdge[2]-15*amount))
-})
+const dome=Uint32Array.from({length:capHeight+1},(_,y)=>rgb(...highAir(y/capHeight)))
 function skyColour(tex,u,v){
  return v<0?dome[Math.min(capHeight,-v)|0]:tex[(Math.min(767,v)<<12)+u]
 }

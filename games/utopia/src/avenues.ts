@@ -1,5 +1,7 @@
+import { stoneLip } from './treeGuard.ts'
+import { signalTrim } from './signalHead.ts'
 import { lamp, litterBin } from './lamppost.ts'
-import { guardPost } from './guardrail.ts'
+import { corrugation, endCap, guardPost, fasteners } from './guardrail.ts'
 import { accessCovers } from './paving.ts'
 import { forestClearance } from './quarters.ts'
 import { garageAt, parkingReserve } from './parking.ts'
@@ -86,16 +88,14 @@ class Ribbons {
   }
 }
 export function signalMast(k: Kit) {
-  k.box(4.94, 0.117, -1.43, 0.13, 0.02, 2.62, paper)
+  k.box(4.94, 0.117, -1.43, 0.13, 0.02, 2.62, paper, 44)
   k.cyl(3.29, 0.95, -3.31, 0.058, 1.86, ink)
   k.box(3.29, 1.85, -3.31, 0.14, 0.47, 0.195, 0x263442)
+  const before=k.near
   k.near = true
-  k.cyl(3.29, 0.31, -3.31, 0.119, 0.275, iron)
-  for (let j = -1; j < 2; j++) {
-    k.add('c', 3.37, 1.85 + j * 0.142, -3.31, 0.116, 0.03, 0.116, 0x15212a, 0, 0, 0, pi / 2)
-    k.box(3.39, 1.917 + j * 0.142, -3.31, 0.11, 0.017, 0.157, ink)
-  }
-  k.near = false
+  k.cyl(3.29,.31,-3.31,.119,.275,iron,64)
+  signalTrim(k)
+  k.near = before
 }
 function follow(k: Kit, e: Edge, d: number) {
   const p = sampleAt(e, d)
@@ -197,18 +197,25 @@ function streets(k: Kit, m: Ribbons, r: () => number, links: Edge[]) {
       for (const side of [-1, 1]) {
         const z = 3.04 * side
         m.strip(e, z - 0.042, z + 0.042, 0.74, 0.74, cream, 3, 5.27, span - 5.27)
-        m.strip(e, z, z, 0.45, 0.74, 0x286766, 0, 5.27, span - 5.27)
-        m.strip(e, z, z, 0.74, 0.45, 0x286766, 0, 5.27, span - 5.27)
+        for (let j=0;j<corrugation.length;j++){
+          const [u,y]=corrugation[j], [v,h]=corrugation[(j+1)%corrugation.length]
+          m.strip(e,z+u,z+v,y,h,0x3c7577,[36,.392],5.27,span-5.27)
+        }
+        for (const d of [5.309,span-5.309]){
+          follow(k,e,d)
+          endCap(k,0,z)
+        }
         for (let d = 5.4, i = 0; d < span - 5.3; d += 1.72, i++) {
           follow(k, e, d)
           guardPost(k, z, i, false)
+          fasteners(k,0,z)
         }
       }
     }
     const count = Math.max(1, Math.round((end - start) / 2.84))
     for (let j = 0; j < count; j++) {
       const d = start + ((j + 0.5) * (end - start)) / count
-      m.strip(e, -0.051, 0.051, 0.102, 0.102, 0xffedb4, 0, d - 0.69, d + 0.69)
+      m.strip(e, -0.051, 0.051, 0.102, 0.102, 0xffedb4, 44, d - 0.69, d + 0.69)
     }
     for (const s of [-1, 1]) {
       const side = (u: number, v: number, y: number, color: number, from = 3, to = span - 3, fx = 0) =>
@@ -232,7 +239,7 @@ function streets(k: Kit, m: Ribbons, r: () => number, links: Edge[]) {
         m.strip(e, 3.04 * s, 3.04 * s, s > 0 ? 0.03 : 0.24, s > 0 ? 0.24 : 0.03, paper, 59, begin, finish)
         m.strip(e, outer * s, outer * s, s > 0 ? 0.23 : 0, s > 0 ? 0 : 0.23, paving, 0, begin, finish)
       }
-      side(2.72, 2.8, 0.102, cream, start - 0.6, end + 0.6)
+      side(2.72, 2.8, 0.102, cream, start - 0.6, end + 0.6, 44)
       if (bridge) continue
       const sites = Math.max(2, Math.round((end - start) / 7) + 1)
       for (let i = 0; i < sites; i++) {
@@ -248,6 +255,7 @@ function streets(k: Kit, m: Ribbons, r: () => number, links: Edge[]) {
         if (i === 1 && r() < 0.2) shelter(k, s)
         else {
           k.box(0, 0.29, 4.72 * s, 1.34, 0.19, 1.01, 0xb6bc99, 61)
+          stoneLip(k,4.72*s)
           treeBed(k, 4.71 * s, d)
           tree(k, 0, 4.71 * s, 2.18 + r() * 1.7, r, 0.34, r() < 0.055)
         }
@@ -288,7 +296,7 @@ export function avenues(k: Kit, r: () => number) {
       strip(side * 3.04, side * 3.04, side > 0 ? 0.03 : 0.24, paper, side > 0 ? 0.24 : 0.03, 59)
       strip(side * 2.76 - 0.04, side * 2.76 + 0.04, 0.102, cream)
     }
-    for (const d of [4.4, 7.4, 10.4]) m.strip(f, -0.05, 0.05, 0.104, 0.104, 0xffedb4, 0, d - 0.69, d + 0.69)
+    for (const d of [4.4, 7.4, 10.4]) m.strip(f, -0.05, 0.05, 0.104, 0.104, 0xffedb4, 44, d - 0.69, d + 0.69)
   }
   greenways(k, m)
   m.flush(k)

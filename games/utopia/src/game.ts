@@ -87,7 +87,7 @@ export class Game {
   private bridgeOpen = false
   dynamic: Kit
   preview: Kit
-  light: (w: Simulation) => void
+  light: ReturnType<typeof atmosphere>
   tool: Tool = 'browse'
   selected: Target | null = null
   kind: Kind | null = null
@@ -326,6 +326,7 @@ export class Game {
     k.reset()
     districtTerrain(k, this.quayStage)
     districtStreets(k, this.world, open)
+    this.light.streets(k,this.world.network)
     this.camera.blocks.overlay = new BlockGrid(k)
     k.flush()
   }

@@ -16,6 +16,7 @@ import { cycleArea, cycleWalk } from './cycleArt.ts'
 import { play } from './pets.ts'
 import { localPoint, offset, lotAngle, near, nearest, sampleAt } from './curves.ts'
 import { wood } from './botany.ts'
+import { recyclingCases } from './dropBox.ts'
 import { type Point, clamp, dist, cos, sin, pi, lerp } from './math.ts'
 import { inside, east, west, edges, nodes, highway, len, tideBridge, onBridge, between } from './map.ts'
 import { protectedRoad, nearestBridge, crossOnFoot, insideShaft, type bridges } from './bridges.ts'
@@ -207,7 +208,7 @@ export class BlockGrid {
   constructor(k?: Kit) {
     if (!k) return
     for (const b of k.buckets.values()) {
-      if (!['b', 'c', 'round', wood].includes(b.kind)) continue
+      if (!['b', 'c', 'round', wood].includes(b.kind) && !recyclingCases.has(b.kind)) continue
       for (let j = 0; j < b.mat.length; j += 16) {
         const m = b.mat,
           x = m[j + 12],

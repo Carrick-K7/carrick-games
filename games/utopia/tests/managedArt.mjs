@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { ShaderMaterial } from 'three'
+import { carPanel } from '../src/skywalk.ts'
+import { Box3, Matrix4, ShaderMaterial } from 'three'
 import { Kit, labels, shapes } from '../src/kit.ts'
 import { createRoadNetwork, green, greenEnd, phase, nodes, signalized } from '../src/map.ts'
 import { trafficSample, emptyMobility, parseMobility } from '../src/mobility.ts'
@@ -68,12 +69,28 @@ let trips = 0
 for (const b of managed) {
   live.reset()
   bridgeCars(live, 3.4, b.n.center, w.network)
-  const transforms = live.buckets.get('b').mat
+  // Measure both layers of the chamfered floor in world space. The deck
+  // centre alone no longer identifies the point supporting a rider.
+  const panels = live.buckets.get(carPanel)
+  const geometry = shapes[carPanel]
+  geometry.computeBoundingBox()
+  const levels = []
+  for(let i=0; i<panels.mat.length; i+=16){
+    const m = new Matrix4().fromArray(panels.mat,i)
+    const box = new Box3().copy(geometry.boundingBox).applyMatrix4(m)
+    levels.push({x:m.elements[12],z:m.elements[14],box})
+  }
   for (const lift of b.lifts) {
     assert(!clear(lift))
-    assert(transforms.some((y, i) =>
-      i % 16 === 13 && Math.abs(y - liftY(lift, 3.4) + 0.056) < 1e-5 &&
-      Math.hypot(transforms[i - 1] - lift.x, transforms[i + 1] - lift.z) < 1e-5))
+    const parts = levels.filter(p=>Math.hypot(p.x-lift.x,p.z-lift.z)<1e-5)
+      .map(p=>p.box).sort((a,b)=>a.min.y-b.min.y)
+    assert.equal(parts.length,3)
+    const [base,tread,roof] = parts
+    assert(Math.abs(tread.max.y-liftY(lift,3.4))<1e-5)
+    assert(tread.max.x-tread.min.x>=1.35 && tread.max.z-tread.min.z>=1.35)
+    assert(Math.abs(tread.min.y-base.max.y+.004)<1e-5)
+    assert(Math.abs(base.min.y-liftY(lift,3.4)+.112)<1e-5)
+    assert(roof.min.y-tread.max.y>1.48)
     for (const yaw of [0, Math.PI / 2]) {
       const { from, route } = crossOnFoot(b, lift, yaw)
       const end = route.at(-1)

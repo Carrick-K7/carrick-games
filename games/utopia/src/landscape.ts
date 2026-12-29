@@ -1,3 +1,5 @@
+import { cherryGrate, cherryPromenade, cherryCorner } from './treeGuard.ts'
+import { setback, warningPads } from './tactile.ts'
 import { terrain } from './terrainLOD.ts'
 import { riverRail } from './riverRail.ts'
 import { platformCanopy } from './platformCanopy.ts'
@@ -82,14 +84,17 @@ function roads(k: Kit, r: () => number) {
     for (const id of n.next) {
       const b = nodes[id]
       k.at(n.center.x, 0, n.center.z, bearing(n, b))
-      if (between(n, b).walkOnly) continue
+      const approach = between(n,b)
+      if (approach.walkOnly) continue
+      const pad = setback(n,approach)
+      if (pad!==undefined) warningPads(k,pad)
       if (n.rotary)
-        for (let j = -2; j <= 2; j++) k.box(7.82, 0.117, -1.43 + j * 0.49, 0.135, 0.02, 0.296, cream)
+        for (let j = -2; j <= 2; j++) k.box(7.82, 0.117, -1.43 + j * 0.49, 0.135, 0.02, 0.296, cream, 44)
       if (!n.footbridge)
         for (let j = -4; j <= 4; j++)
-          k.box(n.rotary || n.fillet ? 6.83 : 3.89, 0.113, j * 0.574, 1.08, 0.025, 0.31, 0xfaf4dc)
+          k.box(n.rotary || n.fillet ? 6.83 : 3.89, 0.113, j * 0.574, 1.08, 0.025, 0.31, 0xfaf4dc, 44)
       if (yieldsToMain(n, b)) {
-        for (let j = -2; j <= 2; j++) k.box(4.92, 0.117, -1.43 + j * 0.49, 0.135, 0.02, 0.296, cream)
+        for (let j = -2; j <= 2; j++) k.box(4.92, 0.117, -1.43 + j * 0.49, 0.135, 0.02, 0.296, cream, 44)
       }
       if (signalized(n)) signalMast(k)
     }
@@ -120,7 +125,7 @@ export function signals(
           0.021,
           0.104,
           go ? (amber ? 0xffab1c : 0x14d985) : 0xf43724,
-          10,
+          [10,4],
           0,
           0,
           pi / 2,
@@ -236,13 +241,19 @@ function shore(k: Kit, r: () => number) {
         a = Math.atan2(z - Z, X - x)
       k.at((x + X) * 0.5, 0, (z + Z) * 0.5, a)
       k.box(0, -0.6, 0, d + 0.5, 1.23, 1.7, stone)
+      const bays = x === 42 && X === 42 && (z === 39 && Z === 19 || z === -51 && Z === -73)
+      if (bays) cherryPromenade(k, d, paving)
+      const corner = x === 42 && (z === 19 || z === -73) ? 1 : X === 42 && (Z === -51 || Z === 39) ? -1 : 0
       const slices = Math.ceil(d / 1.8)
       for (let q = 0; q < slices; q++) {
         const dx = ((q + 0.5) * d) / slices - d / 2
         const X1 = (x + X) / 2 + dx * cos(a),
           Z1 = (z + Z) / 2 - dx * sin(a)
         if (forestClearance(X1, Z1) || !clearOfStreet(X1, Z1, 6.7)) continue
-        k.box(dx, 0.1, 0.63, d / slices + 0.018, 0.15, 2.48, paving)
+        const width = d / slices + 0.018
+        if (!bays && !(corner && cherryCorner(k, dx, width, d, corner, Math.abs(X-x)/d, Math.abs(Z-z)/d, paving))) {
+          k.box(dx, 0.1, 0.63, width, 0.15, 2.48, paving)
+        }
         k.box(dx, 0.24, -0.61, d / slices + 0.018, 0.24, 0.21, paper)
       }
 
@@ -329,7 +340,7 @@ function coastLife(k: Kit, r: () => number) {
     k.box(44.12, 0.054, z, 1.52, 0.12, 19.81, 0xe4d2ad)
     for (let i = -8; i <= 8; i += 4) {
       // A flush, slotted tree grate in the waterside promenade.
-      k.cyl(43.35, .133, z + i, .93, .09, 0x50575a, 62)
+      cherryGrate(k,43.35,z+i)
       tree(k, 43.35, z + i, 2.25 + r(), r, .16, true)
       if (i % 8 === 0) bench(k, 44.58, z + i, 1.57)
     }

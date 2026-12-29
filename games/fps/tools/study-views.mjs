@@ -211,6 +211,46 @@ export function jointViews(){
  return frames
 }
 
+export function dockViews(){
+ const frames=[]
+ const add=(name,pose)=>frames.push({name:'dock-'+name,gun:13,action:'',optic:'',pose,t:0})
+ for(const [i,[x,z]] of [[-1,9],[2,21],[-24,6],[25,-3]].entries()){
+  const axial=i===0
+  const end=[2.5,3,3.5,2.5][i]
+  add('barrier'+i,[x+2,z+3.1,x,z,-.28])
+  add('return'+i,[x+(axial?.71:end+1.5),z+(axial?end+1.71:.77),x,z,-.324])
+  add('eye'+i,[x+(axial?.89:-end*.56),z+(axial?-end*.56:.89),x-(axial?0:end*.56),z-(axial?end*.56:0),-.494])
+ }
+ for(const [i,[x,z]] of [[-7,12],[3.65,-1.8],[12,-4],[3.65,-12.2]].entries()){
+  add('chest'+i,[x+1.59,z+2.12,x,z,-.312])
+  add('strap'+i,[x+.717,z+1.65,x+.31,z,-.33])
+ }
+ for(const [i,[x,z]] of [[18,7],[6.75,29],[26,-20]].entries()){
+  add('barrel'+i,[x+1.14,z+.84,x,z,-.657])
+  add('cap'+i,[x-.635,z+.38,x,z,-.64])
+ }
+ for(const [i,[x,z,axis]] of [[13,14,1],[-16,18,-1],[0,-26,1],[26,5,-1]].entries()){
+  const pos=(u,v,p,y=0)=>axis>0?[x+u,z+v,x+5,z,p,y]:[x+v,z-u,x,z-5,p,y]
+  add('container'+i,pos(7.78,2.14,-.086))
+  add('catch'+i,pos(7.16,.55,-.236))
+  add('roof'+i,pos(4.54,1.04,-.955,3.05))
+  add('ribs'+i,pos(-1.4,2.63,.138))
+ }
+ for(const [i,[x,z]] of [[107,-9],[-107,42],[107,150],[-107,-66]].entries()){
+  const s=Math.sign(x)
+  add('trestle'+i,[x,z-4.5,s*115,z-6,.064])
+  add('hoist'+i,[x-s*4,z-1.3,s*116,z,.757])
+  add('capstan'+i,[x-s*.69,z+2,s*109,z,-.449])
+  add('girder'+i,[x-s*7.4,z-14,s*120,z,.498])
+ }
+ // Above the edge of the supplied sky, the sunward and reverse views
+ // used to drag the final scanline all the way to the pole.
+ for(const [i,a] of [-2.067,-.47,.9,2.572].entries())for(const [j,p] of [.94,1.34].entries()){
+  add('dome'+i+'-'+j,[34,11,34+3*Math.sin(a),11-3*Math.cos(a),p])
+ }
+ return frames
+}
+
 export function quayViews(){
  const frames=[]
  const add=(name,pose)=>frames.push({name:'quay-'+name,gun:14,action:'',optic:'',pose,t:0})
