@@ -19,6 +19,7 @@ export const rev={
  "field-surfaces.bin": "d5c637f4f3886408",
  "field-units.bin": "0c187a5f4438cbc5",
  "flight.bin": "12340625383e5529",
+ "gear-contact.webp": "71232ed640dfa7aa",
  "grain.webp": "c888eca6821f7460",
  "graphite.webp": "fa3e4abe945140a7",
  "ground.webp": "70cbf243e4123849",
@@ -84,5 +85,5 @@ export const rev={
  "tide.mp3": "f8844612976dcd5a"
 }
 export const media=file=>"art/"+file+"?v="+rev[file]
-export const rackHints=["fleet.js?v=2.22.24","geo.js?v=2.22.24","fallen.js?v=2.22.24","motion.js?v=2.22.24","carry.js?v=2.22.24","rigs.js?v=2.22.24","gaits.js?v=2.22.24","skin.js?v=2.22.24","squad.js?v=2.22.24","models.js?v=2.22.24","feed.js?v=2.22.24","mounts.js?v=2.22.24","blade-art.js?v=2.22.24","raster.js?v=2.22.24","daylight.js?v=2.22.24"]
-export const playHints=["fleet.js?v=2.22.24","geo.js?v=2.22.24","fallen.js?v=2.22.24","motion.js?v=2.22.24","carry.js?v=2.22.24","rigs.js?v=2.22.24","gaits.js?v=2.22.24","skin.js?v=2.22.24","demolition-art.js?v=2.22.24","models.js?v=2.22.24","feed.js?v=2.22.24","mounts.js?v=2.22.24","blade-art.js?v=2.22.24","rocket-art.js?v=2.22.24","squad.js?v=2.22.24","resolution-controller.js?v=2.22.24","render-diagnostics.js?v=2.22.24","daylight.js?v=2.22.24","ruins.js?v=2.22.24","finish.js?v=2.22.24","contact.js?v=2.22.24","relight.js?v=2.22.24","raster.js?v=2.22.24","port.js?v=2.22.24","harbor-water.js?v=2.22.24","registry.js?v=2.22.24","plant.js?v=2.22.24","gallery-art.js?v=2.22.24","roof-art.js?v=2.22.24","viaduct.js?v=2.22.24","quays.js?v=2.22.24","district.js?v=2.22.24","fabric.js?v=2.22.24","climb.js?v=2.22.24","posture.js?v=2.22.24","spawn.js?v=2.22.24","body.js?v=2.22.24","bot-personality.js?v=2.22.24"]
+export const rackHints=["fleet.js?v=2.22.25","geo.js?v=2.22.25","fallen.js?v=2.22.25","motion.js?v=2.22.25","carry.js?v=2.22.25","rigs.js?v=2.22.25","gaits.js?v=2.22.25","skin.js?v=2.22.25","squad.js?v=2.22.25","models.js?v=2.22.25","feed.js?v=2.22.25","mounts.js?v=2.22.25","blade-art.js?v=2.22.25","raster.js?v=2.22.25","daylight.js?v=2.22.25"]
+export const playHints=["fleet.js?v=2.22.25","geo.js?v=2.22.25","fallen.js?v=2.22.25","motion.js?v=2.22.25","carry.js?v=2.22.25","rigs.js?v=2.22.25","gaits.js?v=2.22.25","skin.js?v=2.22.25","demolition-art.js?v=2.22.25","models.js?v=2.22.25","feed.js?v=2.22.25","mounts.js?v=2.22.25","blade-art.js?v=2.22.25","rocket-art.js?v=2.22.25","viaduct.js?v=2.22.25","squad.js?v=2.22.25","resolution-controller.js?v=2.22.25","render-diagnostics.js?v=2.22.25","daylight.js?v=2.22.25","ruins.js?v=2.22.25","finish.js?v=2.22.25","contact.js?v=2.22.25","relight.js?v=2.22.25","raster.js?v=2.22.25","port.js?v=2.22.25","harbor-water.js?v=2.22.25","registry.js?v=2.22.25","plant.js?v=2.22.25","gallery-art.js?v=2.22.25","roof-art.js?v=2.22.25","quays.js?v=2.22.25","district.js?v=2.22.25","fabric.js?v=2.22.25","climb.js?v=2.22.25","posture.js?v=2.22.25","spawn.js?v=2.22.25","body.js?v=2.22.25","bot-personality.js?v=2.22.25"]

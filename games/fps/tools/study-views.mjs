@@ -47,6 +47,27 @@ export function studyViews(){
  return views
 }
 
+// Preserve the original drop coordinates, even where the navigation plane
+// interpolates between the noses of two visible treads.
+export function looseViews(){
+ const views=[]
+ function add(site,id,pose,yaw){
+  views.push({name:'drop-'+site+'-'+id,gun:9,pose,action:'observe',t:0,loose:[id,yaw]})
+ }
+ for(const id of galleryItems){
+  add('yard',id,[-12,189,-12,187.65,-.88],.51)
+  add('shade',id,[-20,46,-20,44.77,-.926],-.19)
+ }
+ add('roof',5,[39,3.25,39,2,-.92,6],.74)
+ add('catwalk',20,[16,-5.7,16,-7,-.9,3.8],-.03)
+ add('steps',14,[-25.21,38.3,-26.35,38.3,-.97,1.71],-.33)
+ add('across',0,[-11.7,-68.2,-11.7,-69.35,-.94,1.71],.02)
+ add('workshop',13,[44.6,-2,45.75,-2,-.94,1.8],-.57)
+ add('overpass',19,[32.42,133.72,32.42,132.5,-.93,4.004],-.1)
+ add('pier',8,[23.76,44.34,23.76,43,-.9,1.2672],-.35)
+ return views
+}
+
 // Mounts that share a crowded section of the display model. Resolve
 // masks from the regular inventory so a renamed option cannot silently
 // turn a comparison frame back into an unmodified rifle.

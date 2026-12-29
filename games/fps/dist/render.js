@@ -1,28 +1,30 @@
-import {rollAtlas} from './fleet.js?v=2.22.24'
-import {demolitionArt} from './demolition-art.js?v=2.22.24'
-import {rocketArt} from './rocket-art.js?v=2.22.24'
-import {squadArms} from './squad.js?v=2.22.24'
-import {deathView} from './fallen.js?v=2.22.24'
-import {fitModel,paintGlass} from './mounts.js?v=2.22.24'
-import {kits} from './world.js?v=2.22.24'
-import {createResolutionController} from './resolution-controller.js?v=2.22.24'
-import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.24'
-import {cast,castPose} from './handling.js?v=2.22.24'
-import {Daylight,skyBelt,paintProbe} from './daylight.js?v=2.22.24'
-import {Ruins} from './ruins.js?v=2.22.24'
-import {finish} from './finish.js?v=2.22.24'
-import {roomAt} from './layout.js?v=2.22.24'
-import {Contacts} from './contact.js?v=2.22.24'
-import {createLights,contactLight,anchorSun,sizeDepth} from './relight.js?v=2.22.24'
-import {Raster} from './raster.js?v=2.22.24';
+import {rollAtlas} from './fleet.js?v=2.22.25'
+import {demolitionArt} from './demolition-art.js?v=2.22.25'
+import {rocketArt} from './rocket-art.js?v=2.22.25'
+import {serviceTread} from './viaduct.js?v=2.22.25'
+import {roofAt} from './roofs.js?v=2.22.25'
+import {droppedGun,refineContact,squadArms} from './squad.js?v=2.22.25'
+import {deathView} from './fallen.js?v=2.22.25'
+import {fitModel,paintGlass} from './mounts.js?v=2.22.25'
+import {kits} from './world.js?v=2.22.25'
+import {createResolutionController} from './resolution-controller.js?v=2.22.25'
+import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.25'
+import {cast,castPose} from './handling.js?v=2.22.25'
+import {Daylight,skyBelt,paintProbe} from './daylight.js?v=2.22.25'
+import {Ruins} from './ruins.js?v=2.22.25'
+import {finish} from './finish.js?v=2.22.25'
+import {deckAt,roomAt} from './layout.js?v=2.22.25'
+import {Contacts} from './contact.js?v=2.22.25'
+import {createLights,contactLight,anchorSun,sizeDepth} from './relight.js?v=2.22.25'
+import {Raster} from './raster.js?v=2.22.25';
 import * as T from './vendor/three.module.js';
-import {clamp,rand,dist} from './world.js?v=2.22.24';
-import {handShadows,V,PI,paint,glow,flame} from './geo.js?v=2.22.24';
-import {infantry,dress,collect,finishProp} from './collection.js?v=2.22.24';
-import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.24';
-import {terrain} from './port.js?v=2.22.24';
+import {around,clamp,rand,dist} from './world.js?v=2.22.25';
+import {handShadows,V,PI,paint,glow,flame} from './geo.js?v=2.22.25';
+import {infantry,dress,collect,finishProp} from './collection.js?v=2.22.25';
+import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.25';
+import {terrain} from './port.js?v=2.22.25';
 
-import {prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.22.24'
+import {gearContact,prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.22.25'
 export const loadImages=(which='catalog',ids=[],progress)=>prepare(which,ids,progress)
 // A shared prefiltered sky provides directionally consistent reflections on coated and bare surfaces.
 function environment(renderer,art){
@@ -78,6 +80,47 @@ function* warmCombat(view,blade,breakthrough){
   yield
  }
 }
+// Crop both vertices and UVs. Squeezing the whole contact field into
+// a tread would move its darkest parts away from the supporting metal.
+function cropShadow(patch,center=0,depth=Infinity){
+ const {uv}=patch.geometry.attributes,w=patch.geometry.parameters.width
+ const left=Math.max(-w/2,center-depth/2),right=Math.min(w/2,center+depth/2)
+ patch.position.x=(left+right)/2
+ patch.scale.x=(right-left)/w
+ for(let i=0;i<4;i++)uv.setX(i,.5+(i%2?right:left)/w)
+ uv.needsUpdate=true
+}
+// Only the displayed pose moves. The round keeps the original point for
+// pickup, ammunition, expiration and replay, even on a discrete stair.
+function seatDrop(gun,q,boxes){
+ let {x,y,z}=q,yaw=q.yaw+1.1
+ let step=serviceTread(x,z,y)
+ if(!step)for(const b of around(boxes,x,z)){
+  if(!b.stair||x<b.minX||x>b.maxX||z<b.minZ||z>b.maxZ||Math.abs(b.top-y)>.21)continue
+  const cross=b.w<b.d
+  const dx=cross?.08:0,dz=cross?0:.08
+  const sign=Math.sign(deckAt(x-dx,z-dz,y)-deckAt(x+dx,z+dz,y))
+  step={x:b.x,z:b.z,y:b.top+(roofAt(x,z)?.003:.0005),width:Math.max(b.w,b.d),depth:Math.min(b.w,b.d),cross,sign}
+  break
+ }
+ const patch=gun.children[1]
+ if(!step)cropShadow(patch)
+ else{
+  const {width,depth,cross,sign}=step,size=gun.userData.size
+  const margin=Math.max(0,(width-size.z)/2-.24)
+  const across=clamp(cross?z-step.z:x-step.x,-margin,margin)
+  // Lay the long axis across the flight. Keep cases and magazines off
+  // the uphill riser and the shadow inside the edge of a narrow tread.
+  const free=(depth-size.x)/2-.012
+  const along=free<0?-sign*free:clamp(cross?x-step.x:z-step.z,-free,free)
+  x=step.x+(cross?along:across);z=step.z+(cross?across:along);y=step.y
+  yaw=cross?(Math.cos(yaw)<0?PI:0):(Math.sin(yaw)<0?-PI/2:PI/2)
+  cropShadow(patch,-along*(cross?Math.cos(yaw):-Math.sin(yaw)),depth)
+ }
+ gun.position.set(x,y+.0014,z)
+ gun.rotation.y=yaw
+}
+
 export class Display{
  constructor(canvas,context,art,r,cfg){
   this.saveData=!!navigator.connection?.saveData
@@ -98,7 +141,7 @@ export class Display{
   sh.mapSize.set(2048,2048);sh.normalBias=.055;sh.bias=-.00026;
   this.gl.shadowMap.type=T.PCFSoftShadowMap;this.gl.shadowMap.autoUpdate=false;
   this.materials=dress(paint(art),art)
-  this.loot=[]
+  this.loot=[];this.contactAtlas=art['gear-contact']
   if(!this.soft)finish(this.materials)
   this.roof=0;this.ambient=this.vm.children.find(o=>o.isHemisphereLight)
   this.map=terrain(this.s,r,art,this.materials,this.soft,this.gl.capabilities?.maxTextureSize)
@@ -198,32 +241,34 @@ export class Display{
   return gun
  }
  groundGear(r){
-  // Use the field kit already in memory. No first-person rigs or downloads.
-  for(const gun of this.loot)gun.visible=false
-  if(!r.drops.length)return
+  if(!r.drops.length&&!this.shownDrops?.length)return
   const nearby=r.drops.filter(q=>dist(q,r.p)<14&&Math.abs(q.y-r.p.y)<5)
   nearby.sort((a,b)=>dist(a,r.p)-dist(b,r.p))
-  for(const q of nearby.slice(0,5)){
+  nearby.length=Math.min(5,nearby.length)
+  // Drops are immutable within a round. Avoid rebuilding the shadow map,
+  // contact texture or support transform as the camera circles the site.
+  if(this.shownDrops?.length===nearby.length&&nearby.every(q=>this.shownDrops.includes(q)))return
+  this.shownDrops=nearby
+  if(nearby.length&&!this.contactAtlas&&!this.contactRequested&&!this.saveData){
+   this.contactRequested=true
+   gearContact().then(sheet=>{
+    if(!sheet)return
+    this.contactAtlas=sheet
+    for(const gun of this.loot)refineContact(gun,sheet)
+   })
+  }
+  for(const gun of this.loot)gun.visible=false
+  for(const q of nearby){
    const key='gear'+q.id+'_1'
    let gun=this.loot.find(o=>!o.visible&&o.name===key)
    if(!gun){
-    gun=new T.Group();gun.name=key
-    // Use the same collapsed factory parts as the rack. A raw mesh merge
-    // would also draw hidden spares, staging props and an extra sight.
-    const mesh=viewmodel(q.id,this.materials,true,1)
-    mesh.rotation.z=PI/2
-    mesh.updateMatrixWorld(true)
-    const box=new T.Box3(),scratch=new T.Box3()
-    mesh.traverseVisible(o=>{
-     if(!o.isMesh)return
-     if(!o.geometry.boundingBox)o.geometry.computeBoundingBox()
-     box.union(scratch.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld))
-    })
-    mesh.position.copy(box.getCenter(V()).negate());mesh.position.y=-box.min.y
-    gun.add(mesh);this.s.add(gun);this.loot.push(gun)
+    gun=droppedGun(this.materials,q.id,this.loot.find(o=>o.name===key),this.contactAtlas)
+    this.s.add(gun);this.loot.push(gun)
    }
-   gun.position.set(q.x,q.y+.027,q.z);gun.rotation.y=q.yaw+1.1;gun.visible=true
+   seatDrop(gun,q,r.boxes)
+   gun.visible=true
   }
+  this.gl.shadowMap.needsUpdate=true
  }
  resize(){
   const q=this.cfg.quality,gl=this.gl;
