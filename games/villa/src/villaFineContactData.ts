@@ -1,6 +1,6 @@
 // Rebuild via assets-sources/bake-floor-light.mjs. Counts and transformed positions:
-// [[273530,"0d5de734ccda362de578534f0d8d18fe6aafc967dc0f31fae108f75c163414f3"],[351181,"93b6adf5549539d6bc9f0d61a33634f4698ac4cd37f57ef7529fbb3682bb0934"]]
+// [[338503,"02aff7c0af3b2c2044f4dbcb7cec440dac2454552f21255872562a6cfe63c0a7"],[351181,"93b6adf5549539d6bc9f0d61a33634f4698ac4cd37f57ef7529fbb3682bb0934"]]
 export const VILLA_FINE_PATH = 'assets/lighting/interior-fine.bin';
-export const VILLA_FINE_BYTES_LENGTH = 2478783;
-export const VILLA_FINE_ENCODED_SHA256 = '24f6f5f18b0b80a33d3533dd80274ca81539e171d8969091510eebda560d9ede';
-export const VILLA_FINE_RAW_SHA256 = 'ca16a46c66bccb5d84b9125e3c348c5bcab8744f08ec6746eea58cd7b6d5d397';
+export const VILLA_FINE_BYTES_LENGTH = 2479031;
+export const VILLA_FINE_ENCODED_SHA256 = '809cbf98dcf69f98f3cba64b94c3719db9756716b4a8a26743183e1a86d4f901';
+export const VILLA_FINE_RAW_SHA256 = '9dde0954284786a5139f9619290af152335adb16806a7bed71dde7ec54b12d23';
