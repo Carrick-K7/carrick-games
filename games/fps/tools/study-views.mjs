@@ -1,3 +1,4 @@
+import {roofs} from '../dist/roofs.js'
 // Keep these view definitions in game coordinates. The first 27 reproduce
 // the field-surface review for 2.22.2. None of them write reference images.
 import {halls} from '../dist/layout.js'
@@ -47,49 +48,6 @@ export function studyViews(){
  return views
 }
 
-// Preserve the original drop coordinates, even where the navigation plane
-// interpolates between the noses of two visible treads.
-export function looseViews(){
- const views=[]
- function add(site,id,pose,yaw){
-  views.push({name:'drop-'+site+'-'+id,gun:9,pose,action:'observe',t:0,loose:[id,yaw]})
- }
- for(const id of galleryItems){
-  add('yard',id,[-12,189,-12,187.65,-.88],.51)
-  add('shade',id,[-20,46,-20,44.77,-.926],-.19)
- }
- add('roof',5,[39,3.25,39,2,-.92,6],.74)
- add('catwalk',20,[16,-5.7,16,-7,-.9,3.8],-.03)
- add('steps',14,[-25.21,38.3,-26.35,38.3,-.97,1.71],-.33)
- add('across',0,[-11.7,-68.2,-11.7,-69.35,-.94,1.71],.02)
- add('workshop',13,[44.6,-2,45.75,-2,-.94,1.8],-.57)
- add('overpass',19,[32.42,133.72,32.42,132.5,-.93,4.004],-.1)
- add('pier',8,[23.76,44.34,23.76,43,-.9,1.2672],-.35)
- return views
-}
-
-// Mounts that share a crowded section of the display model. Resolve
-// masks from the regular inventory so a renamed option cannot silently
-// turn a comparison frame back into an unmodified rifle.
-export function jointViews(){
- const frames=[]
- for(const [gun,a,b] of [
-  [5,'grip','beam'],[5,'loops','cheek'],[5,'pouch','cheek'],
-  [6,'loops','cheek'],[6,'pouch','cheek'],[8,'pod','beam'],
-  [16,'grip','flash'],[16,'grip','beam'],[16,'vertical','greenBeam'],
-  [16,'pod','beam'],[16,'pod','miniBeam'],[16,'pod','greenBeam'],
-  [17,'flash','beam'],[19,'pod','flash'],[19,'pod','can']
- ]){
-  const options=sockets[gun].flatMap(s=>variantsFor(gun,s.bit))
-  const pair=[a,b].map(key=>[options.find(o=>o.key===key).bit,key])
-  for(const [action,t] of [['turn',.344],['turn',.64],['load',.37],['aim',.97]]){
-   const name='joint-'+gun+'-'+a+'-'+b+'-'+action+'-'+t
-   frames.push({name,gun,pair,action,t,pose:[-12,189,-12,173,-.21]})
-  }
- }
- return frames
-}
-
 
 // Use the combat renderer itself. Avoid allied close-camera hiding, keep
 // the two teams at identical distances and match both sides of the LOD.
@@ -132,6 +90,49 @@ export function operatorViews(){
   }
  }
  return shots
+}
+
+// Preserve the original drop coordinates, even where the navigation plane
+// interpolates between the noses of two visible treads.
+export function looseViews(){
+ const views=[]
+ function add(site,id,pose,yaw){
+  views.push({name:'drop-'+site+'-'+id,gun:9,pose,action:'observe',t:0,loose:[id,yaw]})
+ }
+ for(const id of galleryItems){
+  add('yard',id,[-12,189,-12,187.65,-.88],.51)
+  add('shade',id,[-20,46,-20,44.77,-.926],-.19)
+ }
+ add('roof',5,[39,3.25,39,2,-.92,6],.74)
+ add('catwalk',20,[16,-5.7,16,-7,-.9,3.8],-.03)
+ add('steps',14,[-25.21,38.3,-26.35,38.3,-.97,1.71],-.33)
+ add('across',0,[-11.7,-68.2,-11.7,-69.35,-.94,1.71],.02)
+ add('workshop',13,[44.6,-2,45.75,-2,-.94,1.8],-.57)
+ add('overpass',19,[32.42,133.72,32.42,132.5,-.93,4.004],-.1)
+ add('pier',8,[23.76,44.34,23.76,43,-.9,1.2672],-.35)
+ return views
+}
+
+// Mounts that share a crowded section of the display model. Resolve
+// masks from the regular inventory so a renamed option cannot silently
+// turn a comparison frame back into an unmodified rifle.
+export function jointViews(){
+ const frames=[]
+ for(const [gun,a,b] of [
+  [5,'grip','beam'],[5,'loops','cheek'],[5,'pouch','cheek'],
+  [6,'loops','cheek'],[6,'pouch','cheek'],[8,'pod','beam'],
+  [16,'grip','flash'],[16,'grip','beam'],[16,'vertical','greenBeam'],
+  [16,'pod','beam'],[16,'pod','miniBeam'],[16,'pod','greenBeam'],
+  [17,'flash','beam'],[19,'pod','flash'],[19,'pod','can']
+ ]){
+  const options=sockets[gun].flatMap(s=>variantsFor(gun,s.bit))
+  const pair=[a,b].map(key=>[options.find(o=>o.key===key).bit,key])
+  for(const [action,t] of [['turn',.344],['turn',.64],['load',.37],['aim',.97]]){
+   const name='joint-'+gun+'-'+a+'-'+b+'-'+action+'-'+t
+   frames.push({name,gun,pair,action,t,pose:[-12,189,-12,173,-.21]})
+  }
+ }
+ return frames
 }
 
 // Match the palm-sized details and the full overlay in the two
@@ -365,4 +366,42 @@ export function fittingViews(){
   }
  }
  return views
+}
+
+// Pair both workshops by local distance. Use the player's normal eye
+// offset above each stair and the production hand pose on the ladder.
+export function accessViews(){
+ const shots=[]
+ for(const {ladder:l,flights,h,plant} of roofs){
+  const side=l.s===1?'west':'east'
+  const show=(name,x,z,tx,tz,pitch,y=0,action='',t=0)=>
+   shots.push({name:side+'-'+name,gun:14,pose:[x,z,tx,tz,pitch,y],action,t,optic:''})
+  const at=(name,u,d,pitch,y=0)=>show(name,l.x+u*l.s,l.z+d*l.s,l.x,l.z,pitch,y)
+  at('crossing',3.35,8,.21)
+  at('bracket',1.31,1.94,-.19)
+  at('foot',.09,1.96,-.51)
+  at('hoop',1.48,-2.2,-.42,h)
+  at('crown',.1,-1.62,-.64,h)
+  for(const t of [.09,.76,1.68,2.4,3.9,4.9,5.88]){
+   show('climb-'+t,l.x,l.z+l.s*.84,l.x,l.z,.16,t,side,t)
+  }
+  for(const f of flights){
+   const k=f.s===l.s?'outer':'inner'
+   const look=(name,t,offset,pitch,y,direction=1)=>{
+    const p=f.point(t),q=f.point(t+direction*3)
+    show(k+'-'+name,p.x+f.s*offset,p.z,q.x,q.z,pitch,y)
+   }
+   look('threshold',-2.1,-.43,.18,0)
+   look('rail',1.25,-.41,.09,.75)
+   look('rest',5.9,-.37,.22,3)
+   look('descent',12.49,.3,-.79,h,-1)
+  }
+  for(let i=0;i<plant.length;i++){
+   const u=plant[i],s=i?1:-1
+   show('grille-'+i,u.x-.66*s,u.z+2.28*s,u.x,u.z,-.45,h)
+   show('fan-'+i,u.x-.62*s,u.z+.76*s,u.x,u.z,-1.02,h+u.h)
+   show('cabinet-'+i,u.x-2.84*s,u.z+.77*s,u.x,u.z,-.31,h)
+  }
+ }
+ return shots
 }

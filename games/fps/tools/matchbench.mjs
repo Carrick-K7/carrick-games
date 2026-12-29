@@ -12,14 +12,14 @@ import {fieldLoad} from './field-load.mjs'
 
 const args=process.argv.slice(2)
 const full=args.includes('--full'),team=args.includes('--team=1')?1:0,software=args.includes('cpu')
-const slow=args.includes('--slow')
+const weak=args.includes('--opening'),slow=weak||args.includes('--slow')
 assert(!slow||!software&&!full,'The slow-load probe uses WebGL and live input')
 const modes=(args.find(a=>a.startsWith('--modes='))?.slice(8)??(full?'0,1,2,3':'0,3,apc')).split(',')
 assert(modes.every(id=>(full?['0','1','2','3']:['0','3','apc']).includes(id))&&(full||!team))
 const directory=fileURLToPath(new URL('../../../.ci/fps-matches/',import.meta.url))
 const root=fileURLToPath(new URL('../dist/',import.meta.url))
 const hook=`
-;window.probe={get view(){return view},get round(){return round},get mode(){return mode},
+;window.probe={startup:{compact,opening,startMs},get view(){return view},get round(){return round},get mode(){return mode},
  get step(){return position},play:(cfg,frames)=>play(new Tape(cfg,frames))}
 `
 const types={'.html':'text/html;charset=utf-8','.js':'text/javascript','.css':'text/css',
@@ -192,7 +192,7 @@ try{
     ...process.platform==='win32'?['--use-angle=d3d11']:[]]]})
  console.log('Browser',browser.version(),software?'CPU':'WebGL 2')
  const url='http://127.0.0.1:'+server.address().port+'/fps/'
- if(slow)await fieldLoad(browser,url,directory+'slow')
+ if(slow)await fieldLoad(browser,url,directory+(weak?'opening':'slow'),weak)
  else for(const mode of modes)await measure(browser,url,mode)
 }finally{
  await browser?.close()

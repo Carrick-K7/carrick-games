@@ -1,25 +1,25 @@
-import {groundContact,groundSun} from './relight.js?v=2.22.27'
-import {skyBelt} from './daylight.js?v=2.22.27'
-import {tide} from './harbor-water.js?v=2.22.27'
-import {markPort} from './registry.js?v=2.22.27'
-import {fitStation,instrumentSheet} from './plant.js?v=2.22.27'
-import {onFullSize} from './preparation.js?v=2.22.27'
-import {galleryArt} from './gallery-art.js?v=2.22.27'
-import {roofArt} from './roof-art.js?v=2.22.27'
-import {roofAt} from './roofs.js?v=2.22.27'
-import {galleries,landingAt,upperLevel} from './gallery.js?v=2.22.27'
-import {control} from './control.js?v=2.22.27'
-import {viaducts} from './viaduct.js?v=2.22.27'
-import {spanAt} from './elevation.js?v=2.22.27'
-import {coast} from './harbour.js?v=2.22.27'
-import {quays} from './quays.js?v=2.22.27'
-import {district,screenPanel,hoist} from './district.js?v=2.22.27'
-import {halls,roomAt,deckAt} from './layout.js?v=2.22.27'
-import {marker} from './fabric.js?v=2.22.27'
-import {parked} from './fleet.js?v=2.22.27'
+import {groundContact,groundSun} from './relight.js?v=2.22.28'
+import {skyBelt} from './daylight.js?v=2.22.28'
+import {tide} from './harbor-water.js?v=2.22.28'
+import {markPort} from './registry.js?v=2.22.28'
+import {fitStation,instrumentSheet} from './plant.js?v=2.22.28'
+import {onFullSize} from './preparation.js?v=2.22.28'
+import {galleryArt} from './gallery-art.js?v=2.22.28'
+import {roofArt} from './roof-art.js?v=2.22.28'
+import {roofAt} from './roofs.js?v=2.22.28'
+import {galleries,landingAt,upperLevel} from './gallery.js?v=2.22.28'
+import {control} from './control.js?v=2.22.28'
+import {viaducts} from './viaduct.js?v=2.22.28'
+import {spanAt} from './elevation.js?v=2.22.28'
+import {coast} from './harbour.js?v=2.22.28'
+import {quays} from './quays.js?v=2.22.28'
+import {district,screenPanel,hoist} from './district.js?v=2.22.28'
+import {halls,roomAt,deckAt} from './layout.js?v=2.22.28'
+import {marker} from './fabric.js?v=2.22.28'
+import {parked} from './fleet.js?v=2.22.28'
 import * as T from './vendor/three.module.js';
-import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.22.27';
-import {zones,rand} from './world.js?v=2.22.27';
+import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.22.28';
+import {zones} from './world.js?v=2.22.28';
 
 const steel=0x434b4a,dark=0x1e292b,yellow=0xe69836,rust=0xc14e2a,light=0xffdb8f;
 // Faded marine paint. Reserve the stronger cyan and vermilion for combatants.
@@ -240,6 +240,73 @@ function street(g,x,z,s){
  g.beam([0,10,0],[s*2,11,0],.12,.13,dark);g.box(2.3*s,11,0,1.1,.18,.45,dark);g.box(2.3*s,10.895,0,1,.05,.39,light,'light');
  g.reset()
 }
+// Authored scenery is independent of UUID allocation, material count and
+// combat effects. The small clusters and wear flecks use separate streams.
+function scenery(seed){
+ return (a=0,b=1)=>{
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0
+  return a+(b-a)*(seed/4294967296)
+ }
+}
+export function scatterApron(g){
+ const rand=scenery(0x5eabad)
+ for(let i=0;i<238;i++){
+  const x=rand(-105,105),z=rand(6-coast.z,coast.z-6)
+  const width=rand(.046,.244)
+  for(let j=0;j<3;j++){
+   const u=x+rand(-.72,.72)*j,v=z+rand(-.24,.24)*j
+   const w=j?width*rand(.28,.76):width
+   const yaw=rand(0,Math.PI*2),color=rand()>.5?0x55574f:0x777871
+   if(roomAt(u,v)>=0||roofAt(u,v))continue
+   // Rotate about the street normal. Tilting the compressed vertical
+   // axis used to produce upright slabs higher than a step.
+   g.add('rock',u,w*.027,v,w,w*.236,w*.72,color,'flat',0,yaw)
+  }
+ }
+}
+export function wearFlecks(ctx,w,d){
+ const rand=scenery(0x9c1093)
+ for(let i=0;i<9000;i++){
+  ctx.fillStyle='rgba(0,6,9,'+rand(0,.23)+')'
+  ctx.fillRect(rand(-w/2,w/2),rand(-d/2,d/2),rand(.02,.23),rand(.03,.42))
+ }
+}
+// Screen the secondary metalwork as a single material per building.
+// A higher pixel count or a narrower field of view increases the distance.
+// The parent façade, silhouettes and walkable edges always stay visible.
+export function detailAreas(){
+ const areas=[]
+ return {
+  add({x,z,w,d},edge){
+   const parts=new Pack()
+   areas.push({x,z,rx:w*.5,rz:d*.5,edge,parts})
+   return parts
+  },
+  build(world,mats){
+   for(const a of areas){
+    a.mesh=a.parts.build(mats,true)
+    a.parts=null
+    world.add(a.mesh)
+   }
+  },
+  update(camera,height){
+   const focal=height*.5*camera.projectionMatrix.elements[5]
+   const {x,z}=camera.position
+   let changed=false
+   for(const a of areas){
+    const dx=Math.max(0,Math.abs(x-a.x)-a.rx)
+    const dz=Math.max(0,Math.abs(z-a.z)-a.rz)
+    const limit=focal*a.edge/(a.mesh.visible?.38:.49)
+    const show=dx*dx+dz*dz<=limit*limit
+    if(show!==a.mesh.visible){
+     changed=true
+     a.mesh.visible=show
+    }
+   }
+   return changed
+  }
+ }
+}
 export function terrain(world,r,images,mats,software,maxSize=4096){
  surfaces(mats,images.pier);instrumentSheet(mats)
  if(!software){
@@ -254,7 +321,8 @@ export function terrain(world,r,images,mats,software,maxSize=4096){
  markPort(t,mats,r.boxes)
  district(world,mats)
  galleryArt(t,mats,word)
- roofArt(t,mats,word)
+ const details=detailAreas()
+ roofArt(t,mats,word,details)
  viaducts(t,mats,word)
  for(const b of r.boxes){
   if(fitStation(equipment,b))continue
@@ -342,12 +410,10 @@ export function terrain(world,r,images,mats,software,maxSize=4096){
   return {group,flags}
  }
  const sectors=objectives(zones,false),points=objectives(control.zones,true)
- for(let i=0;i<680;i++){
-  let x=rand(-105,105),z=rand(6-coast.z,coast.z-6),w=rand(.05,.4);
-  t.add('rock',x,.02,z,w,.28*w,w*.7,Math.random()>.5?0x504f49:0x7c7c74,'flat',rand(0,3),rand(0,6))
- }
+ scatterApron(t)
  for(const [x,z] of [[-37,68],[33,31],[-40,-5],[43,-45],[-34,-81],[-72,146],[53,-133],[-80,-82],[95,19],[-26,145]])fires.push([x,z]);
  world.add(t.build(mats,true),edge.build(mats,true),equipment.build(mats,true));
+ details.build(world,mats)
  const W=coast.groundX*2,D=coast.groundZ*2
  const size=software||maxSize<4096?1024:2048
  const pad=texture(size,2*size,(ctx,w,h)=>{
@@ -362,7 +428,7 @@ export function terrain(world,r,images,mats,software,maxSize=4096){
    }
   }
   groundContact(ctx,r.boxes,w/W)
-  for(let i=0;i<9000;i++){ctx.fillStyle='rgba(0,6,9,'+Math.random()*.23+')';ctx.fillRect(rand(-W/2,W/2),rand(-D/2,D/2),rand(.02,.23),rand(.03,.42))}
+  wearFlecks(ctx,W,D)
   for(const [x,z] of fires){const grad=ctx.createRadialGradient(x,z,0,x,z,5);grad.addColorStop(0,'#100a06');grad.addColorStop(1,'#20150800');ctx.fillStyle=grad;ctx.fillRect(x-5,z-5,10,10)}
   // Preserve the red occlusion channel. Multiplying green by zero
   // flags a dry indoor slab in the existing map, including on the CPU.
@@ -437,5 +503,5 @@ export function terrain(world,r,images,mats,software,maxSize=4096){
  gl_FragColor=vec4(mix(a,vec3(.075,.155,.25),smoothstep(.78,.96,v.y)),1.);
  #include <colorspace_fragment>
  }`}));sky.renderOrder=-10;world.add(sky);
- return {sky,water,fires,sectors,points,trucks,ground,...hoist(world,mats)}
+ return {sky,water,fires,sectors,points,trucks,ground,details,...hoist(world,mats)}
 }
