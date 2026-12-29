@@ -1,27 +1,27 @@
-// Offline measured linear radiance. Source entry SHA-256 8048c32d49cd012ac55a0914c838b3ce8bd09bf3830af3e63e267a8e3e6b892b
+// Offline measured linear radiance. Source entry SHA-256 de49fe9774df76168eec88d2536ffa353880cc7c99b2d4e6217a7198fe098acb
 export const VILLA_RADIANCE_MAPS = {
   "day": {
     "path": "assets/lighting/room-day.webp",
-    "bytes": 4265160,
-    "sha256": "b03f5359d7f3458904d0bdc73322de3a18b646201c84960a446763d2fecb839f",
-    "rgb": "10d16d83409ed15149a167335fb89c190119a25d7fb6c81a70d69716d3808351"
+    "bytes": 4265134,
+    "sha256": "320e32d35b2ffa0329703c4b7abb28adbec4b213f24ff4bf480443dcb530b39e",
+    "rgb": "a7672728ca1359fcbce08ffcffcf3ed2fae253dc466a6d041acbe5d544cbc1bc"
   },
   "night": {
     "path": "assets/lighting/room-night.webp",
-    "bytes": 3639028,
-    "sha256": "0e5269acfa4ccd673cbfedcdf285138940be271472b47e3676d4105a064d3646",
-    "rgb": "1f5d99271afcf9824cd11dd72f04c669cb156fde06313ec3a2dec88388fa3bf8"
+    "bytes": 3638142,
+    "sha256": "6f6a5a28955c993520140577c616651b5411c8b828db1d5fdbc8b1cf40d1d330",
+    "rgb": "1faf4501b98d768387a876df2b88df812871ed711a2c9a295b4064d1018cdb1a"
   },
   "lit": {
     "path": "assets/lighting/room-lit.webp",
-    "bytes": 4761334,
-    "sha256": "45284a8ee05122fc7d9274e3e0e73f85bd86b940bcc4ead9c5875fed2c03c658",
-    "rgb": "a42d5ae561ff55642c08bb7df519e981ca7dfd238427168abebbe2380cecb607"
+    "bytes": 4759670,
+    "sha256": "de25150adc24764288187ae3d5accf87ad514db9a72a9a3acfc7cdc3b49b480b",
+    "rgb": "dd93b8b3e81ae8198b327c8d441c9b1dae17c83c72c8064cb03febec25ae3c40"
   },
   "garden": {
     "path": "assets/lighting/room-garden.webp",
-    "bytes": 5052586,
-    "sha256": "51fc80bd7323a06faf1b33f6ae64924e8e96b6c4eeb318b45dfb3cdabfedc84e",
-    "rgb": "323a46386c9386fda5736bb11237aaa0d984540f88186f84f1b3f8ee657cc1c4"
+    "bytes": 5053464,
+    "sha256": "b9074b6b7240e13f95be095fc0896761fdf9494bf18eb04a50d1d050dbe2867b",
+    "rgb": "bdfbaa98b03c0d1506375d0bb93c7172ff738ee72bf0b2c0f269e5555e3a1650"
   }
 } as const;

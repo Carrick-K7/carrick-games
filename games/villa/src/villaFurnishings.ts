@@ -46,7 +46,8 @@ import { insidePlanter, planter, type RoomSpecimen } from './villaFurniturePlant
 import { thrownVessels } from './villaSlipGlaze.js';
 import { arrangeQuince } from './villaQuince.js';
 import { salonTables } from './villaTableStock.js';
-import { cabinetChair, indoorTable, writingDesk } from './villaCabinetmaker.js';
+import { chairStock } from './villaChairStock.js';
+import { indoorTable, writingDesk } from './villaCabinetmaker.js';
 import { createDomesticPrintAtlas, HOUSE_PRINT, printChart, type PrintTile } from './villaDomesticArt.js';
 import { mountedPrint } from './villaLibrary.js';
 import { VILLA_GALLERY_SHELVES } from './villaLandingLibraryData.js';
@@ -237,10 +238,11 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   }
   const sewn = makeInteriorTextiles();
   const trimSeat=seatTrimmings(root,closeStock,sewn);
+  const uprights=chairStock(root,closeStock,kit.m,sewn);
   function chair(material = sage, seatId?: string) {
     if (seatId?.startsWith('chair-roof-')) terraceFurniture(() => diningChair(kit, material));
-    else cabinetChair(textileSeatKit(kit, sewn, material === linen ? 'flax' : 'velvet', material === linen ? '#d8cdb5' : '#838e7f'), sewn,
-      seatId?.startsWith('chair-dining-') ? 'spindle' : seatId === 'chair-guest' ? 'ladder' : 'desk');
+    else uprights.place(frame,seatId?.startsWith('chair-dining-')?'spindle':
+      seatId==='chair-guest'?'ladder':seatId==='chair-master-reading'?'reading':'desk');
     hit(0, 0, 0, .65, 1.1, .68, seatId);
     if (seatId) seatMarker(seatId, .65, .68);
   }
@@ -387,7 +389,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   root.userData.kitchen = { components: ['fitted sage cabinetry', 'stone counters', 'four-zone hob', 'wall-mounted extractor', 'built-in oven', 'microwave', 'fridge-freezer', 'dishwasher', 'recessed sink', 'swan-neck tap', 'ceramic backsplash', 'warm under-cabinet LEDs', 'pot', 'kettle', 'cutting board', 'knife block', 'island', 'two bar stools', 'dining place settings'], extractorCenter: [-8.11, 2.04, -8.52], solidWallSpan: [-9, -6.4] };
   at(-5.2, 0, -5.6, 0, () => island(kit));
   for (const [i, x] of [-5.85, -4.55].entries()) at(x, 0, -4.48, 0, () => {
-    cabinetChair(textileSeatKit(kit, sewn, 'flax', '#cec6b4'), sewn, 'rush-stool');
+    uprights.place(frame,'rush-stool');
     hit(0, 0, 0, 0.54, 0.8, 0.51, `stool-kitchen-${i + 1}`); seatMarker(`stool-kitchen-${i + 1}`, 0.54, 0.51);
   });
   at(-8.5, 0, -2.8, 0, () => {
@@ -732,6 +734,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   quince.finish();
   vacuumFloor.registerRugs(batches.get(sewn) ?? []);
   trestles.finish(g=>vacuumFloor.stock(g));
+  uprights.complete(g=>vacuumFloor.stock(g));
   for (const parts of batches.values()) for (const g of parts) vacuumFloor.stock(g);
   vacuumFloor.fixedRoot(snookerTable.root);
   for (const name of ['villa-tea-bar','tea-room/display-wall']) {

@@ -9,6 +9,8 @@ import {groundAt,hillsNear} from './sg-relief.js'
 import {levelPlot,terrainMesh} from './sg-hills.js'
 import {prepareHalls,isHall,residence,hallTile,prepareSouth,southFront} from './sg-halls.js'
 import {facadeColumns,prepareFacade} from './sg-ntu-facade.js'
+import {curtainWall} from './sg-ntu-envelope.js'
+import {approachCurtain} from './sg-ntu-light.js'
 import {prepareFaculties,faculty,academicFrontage,facultyTile,academicPath} from './sg-faculties.js'
 import {prepareArc,drawArc} from './sg-arc-art.js'
 import {kerb} from './sg-kerbs.js'
@@ -458,6 +460,7 @@ function building(b,near){
    if(parking){
     if(!near||!b.jm16)parkingWall(b,u,v,l,d,base,y)
    }
+   else if(bays&&near)curtainWall(u,v,l,d,y,bays,medicine[bays],shade)
    else if(bays)wall(u+l*.5,h-.04,v+d*.5,len,y-base+.08,Math.atan2(d,l),WHITE,medicine[bays],shade)
    else wall(u+l*.5,h-.04,v+d*.5,len,y-base+.08,Math.atan2(d,l),WHITE,tex,shade,max(.2,len/w),max(.21,(y-base)/(glass?38:26)))
    if(!near)continue
@@ -739,7 +742,7 @@ export function drawWorld(cam,ratio=1.7,mirror=false,centre=null){
  if(!mirror)visibleLights.length=0
  if(drawWoodlands(cam,centre)||drawHub(cam,centre))return
  const [x,y,z,h]=cam,rx=S(h),rz=-C(h)
- if(!mirror){approachLift(x,z);approachWindow(x,z);approachDeck(x,z)}
+ if(!mirror){approachLift(x,z);approachWindow(x,z);approachDeck(x,z);approachCurtain(x,z)}
  const extent=mirror?350:software?(y>85?1380:1030):y>85?2010:1550
  drawSea(x,z)
  layers.length=texts.length=0

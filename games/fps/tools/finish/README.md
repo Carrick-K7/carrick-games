@@ -1,4 +1,19 @@
-# 武器与装备表面
+# 武器、装备与港区表面
+
+## 2.22.30　港区地坪、标漆与水面
+
+- [积水](runoff.ptex)和[石粒](chips.ptex)均为本款使用 Material Maker 1.8 自制的周期节点图。按下文 1024 像素的 ORM 导出方式分别将 `runoff chips` 导出到两个独立目录。离线[地面制作](yard.mjs)只读取线性绿通道，将积水的纵向接缝在第二相位间平滑交接。旧路面原图及制作历史仍可在 2.22.29 的版本中查阅。
+- 三档颗粒按同一重复尺度生成 2048² 不透明 sRGB 沥青图。道路不烘入固定太阳方向。线性数据每张 128²、四位量化，写入[水面模块](../../dist/harbor-water.js)。运行时共享一张有 mipmap 的独立 RGBA8 数据图，RG 为有符号坡度的偏移编码，B 为颗粒，A 为低频积水。软件渲染按相同世界坐标和纹素中心读取。车身材质替换不再改变波纹。
+- 从游戏目录运行以下命令。新脚本引用本地导出，不联网，第二次输出应能原样重建图像与内联数据。
+
+```bash
+node tools/finish/yard.mjs "$out" --write
+node tools/finish/yard.mjs "$second" --check
+node tools/compact.mjs --surfaces
+node tools/compact.mjs --surfaces --check
+node tools/resources.mjs
+node tests/yard-surface.test.mjs
+```
 
 ## 2.22.11　木托、皮革、聚合物与铸壳
 

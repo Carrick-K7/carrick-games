@@ -1,8 +1,8 @@
-import {waterfront,berth} from './harbor-water.js?v=2.22.28'
-import {plinth,radiusOf} from './tanks.js?v=2.22.28'
+import {waterfront,berth} from './harbor-water.js?v=2.22.30'
+import {plinth,radiusOf} from './tanks.js?v=2.22.30'
 // Docks extended along the railway. Static details share the port's material bins.
-import {tracks,coast} from './harbour.js?v=2.22.28'
-import {PI,lighter} from './geo.js?v=2.22.28'
+import {tracks,coast} from './harbour.js?v=2.22.30'
+import {PI,lighter} from './geo.js?v=2.22.30'
 const dark=0x263036,rail=0x655d50,gold=0xeeb047,red=0x9a4933,concrete=0xb5b2a7,
  pale=0xeff2dc,blue=0x356672,rust=0x803e29,steel=0x4b595a
 function wagon(g,b){
@@ -122,8 +122,6 @@ export function quays(g,bg,r,mats,word){
  }
  // Ballasted service roads and berth markers. The playable boundary ends at the kerb.
  for(const side of [-1,1]){
-  for(const x of [49,82])for(let z=-coast.z+5;z<coast.z-4;z+=8)g.box(x*side,.019,z,.13,.025,3.91,0xd9c08a)
-  for(const z of [-85,94])for(let x=-103;x<103;x+=8)g.box(x,.022,z,.15,.023,3.64,0xd8bc80,'flat',0,PI/2)
   for(let i=2-coast.z;i<coast.z;i+=5){
    const x=(coast.x+.25)*side
    g.box(x,.41,i,.54,.82,5,0x8d9796,'cement')

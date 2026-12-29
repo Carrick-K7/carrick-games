@@ -1,8 +1,13 @@
-# Carrick Reality · 2.13.0
+# Carrick Reality · 2.14.0
 
 2026 年 12 月 29 日
 
 从开始页选择深圳坂田或新加坡。方向键切换，回车进入。两张地图共用浏览器标题和入口，各自保存位置、车辆和行程。设置中的「切换地图」返回开始页。未指定城市的旧版分享链接仍进入坂田。新加坡链接支持 `?city=sg&place=nus`、`?city=sg&place=ntu`、`?city=sg&place=sentosa`、`?city=sg&bus=123&stop=10&ride=0`。stop 从零起算，ride=0 为驾驶。打开指定位置或线路后，该城市从新的位置继续。封面为概念图，实际场景由游戏实时渲染。
+
+## 2.14.0 · 南大医学院 40429
+
+- NTU 40429 的两段幕墙依据项目中的建筑轮廓和既有校园资料定位。沿用 © OpenStreetMap contributors 的 ODbL 数据和本作的南大设施资料。窗框分格、百叶、室内灯组和夜间照明均为游戏美术推演。
+- 59 Nanyang Drive 的楼高、地块及入口按原有位置，外侧两翼 29 个开间各设六层窗格。玻璃与拉丝铝采用本作 Material Maker 1.8 离线导出的纹理，亮灯分布采用固定配置。
 
 ## 2.13.0 · 裕廊西 659 停车楼
 
@@ -346,7 +351,6 @@ node check-coverage.mjs
 - [招商银行](https://www.amap.com/place/B0FFK1JNKR)、[平安银行](https://www.amap.com/place/B0FFLOWNRR)、[工商银行](https://www.amap.com/place/B0K09A1Y5U)、[银行网点参考](https://jt.dushiquan.net/shenzhen/station_3994/zb/14.html)、[建设银行](https://sz.city8.com/financial/861mre70e8y7bfe715)。
 - [木屋烧烤官网两店名录](https://www.muwubbq.com/)、[云谷二店](https://www.amap.com/place/B0H2PUP2J8)、[79号渔船](https://gs.ctrip.com/html5/you/foods/fooddetail/26/134822620.html)、[八合里](https://www.amap.com/place/B0FFHKX3WR)。
 - 其他新增餐饮参考开饭喇深圳地址，龙发鸡煲 r10903913，鸟鹏连锁编号 10049809，农耕记 r5719752，费大厨 r10763639，韩欢喜 r9635104，林里 r9526683，喜姐 r5729739，库迪连锁编号 10028318，煲珠公 10028265。地址冲突的铺位不作为本次新增点。
-
 
 ## 1.16.0 路网核查与天安云谷
 

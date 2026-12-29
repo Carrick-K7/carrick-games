@@ -37,6 +37,14 @@ async function select(){
    ['混凝土',s.concrete],['外饰',s.render],['屋面',s.membrane]
   ]]
  }
+ if(site==='medicine'){
+  const {envelope:s,prepareCurtain}=await import('../../dist/sg-ntu-light.js')
+  prepareCurtain()
+  return ['南洋理工大学   ·   医学院幕墙',[
+   ['层间带',s.skirt],['压板',s.trim],['遮阳帘',s.blind],
+   ['窗洞',s.reveal],['内墙',s.wall],['玻璃',s.glass]
+  ]]
+ }
  throw Error('Unknown material set '+site)
 }
 const [title,entries]=await select()

@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { board, casting, loft, rail, sheet, stock, turn, type FurnitureKit } from './villaFurnitureForms.js';
-import { seatPad } from './villaFurnitureTextiles.js';
+import { board, casting, loft, turn, type FurnitureKit } from './villaFurnitureForms.js';
 
 /** Dressed timber has faces, not tubular rings. Project on the long axis of
  * the STOCK before placing it, with a different across direction on each face. */
@@ -72,40 +71,6 @@ export function indoorTable(k:FurnitureKit,w:number,d:number,h:number,top:THREE.
     for(const s of [-1,1])plank(k,s*xx,h-t-.043,0,leg*.72,.086,zz*2,top,'z',s*.14);
   }
   for(const s of [-1,1])plank(k,0,h-t-.037,s*(low?d*.252:d/2-.08),low?w*.75:w-.18,.074,.046,top,'x',s*.17);
-}
-
-export type SeatPattern='spindle'|'ladder'|'desk'|'rush-stool';
-export function cabinetChair(k:FurnitureKit,fabric:THREE.Material,pattern:SeatPattern){
-  const m=k.m,stool=pattern==='rush-stool', ladder=pattern==='ladder', light=pattern==='desk';
-  const h=stool?.706:.442,w=stool?.48:.586,d=stool?.45:.555, wood=ladder||stool?m.oak:m.walnut,xx=w*.365,zz=d*.36;
-  for(const sx of [-1,1])for(const sz of [-1,1]){
-    const levels:[number,number,number,number,number][]=[[sx*(xx+.026),0,sz*(zz+.026),.034,.038],[sx*xx,h*.79,sz*zz,.047,.053],[sx*xx,h,sz*zz,.053,.052]];
-    if(!stool && sz>0)levels.push([sx*(xx+.011),h+.26,zz+.038,.039,.043],[sx*(xx+(light?.038:.029)),light?1.043:1.007,zz+.079,.037,.039]);
-    post(k,wood,levels,.09+sx*.16+sz*.19);
-  }
-  // Mortised H-stretcher ties the splayed legs under the seat; no front rail
-  // across shins on a desk chair. Stools need a footrest instead.
-  const railY=stool?.269:ladder?.194:.162;
-  for(const sx of [-1,1])plank(k,sx*(xx+.015),railY,0,.030,.039,zz*2+.037,wood,'z');
-  if(stool)for(const sz of [-1,1])rail(k,[-xx-.018,railY,sz*(zz+.017)],[xx+.018,railY,sz*(zz+.017)],.013,m.brass,7);
-  else plank(k,0,railY-.007,.046,xx*2+.034,.032,.032,wood,'x');
-  k.put(along(board(w,d,.052,.056,.014),'x'),wood,0,h,0);
-  k.put(seatPad(w+.021,d+.032,stool?.079:.113,light?.23:.19),fabric,0,h+.045,-.008);
-  if(stool)return;
-  function slat(center:number,ht:number,width:number,bow:number){
-    const blade=sheet([-1,-.68,0,.68,1],[-1,0,1],(u,v,back)=>[u*width/2, -(zz+.10-bow*u*u+(back?.013:-.013)), center+v*ht*.5+.016*(1-u*u)]);
-    k.put(along(blade.rotateX(-Math.PI/2),'x'),wood,0,0,0);
-  }
-  if(ladder){slat(.67,.052,.464,.053);slat(.79,.072,.483,.068);slat(.934,.099,.518,.083);}
-  else if(light){
-    slat(.967,.100,.538,.092);
-    for(const sx of [-1,1]) k.put(along(casting([[sx*.112,.526],[sx*.045,.544],[sx*.036,.680],[sx*.090,.807],[sx*.115,.932],[sx*.153,.939],[sx*.135,.773],[sx*.087,.670]],.031),'y'),m.oak,0,0,zz+.061,.045);
-  }else{
-    // Shaped yoke follows the shoulder line; visible stiles, paired dowels and
-    // an open centre at the small of the back are intentional.
-    slat(.925,.143,.566,.112);
-    for(const sx of [-1,1])k.put(along(stock([[sx*.072,.47,zz,.012],[sx*.088,.696,zz+.038,.014],[sx*.128,.888,zz+.079,.011]],7),'y'),m.oak,0,0,0);
-  }
 }
 
 /** Rail and stile are separate lengths. The field sits IN the rebate, a putty

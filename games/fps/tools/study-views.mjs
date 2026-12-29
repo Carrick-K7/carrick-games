@@ -1,3 +1,4 @@
+import {galleries,upperLevel,makeGalleries} from '../dist/gallery.js'
 import {roofs} from '../dist/roofs.js'
 // Keep these view definitions in game coordinates. The first 27 reproduce
 // the field-surface review for 2.22.2. None of them write reference images.
@@ -92,49 +93,6 @@ export function operatorViews(){
  return shots
 }
 
-// Preserve the original drop coordinates, even where the navigation plane
-// interpolates between the noses of two visible treads.
-export function looseViews(){
- const views=[]
- function add(site,id,pose,yaw){
-  views.push({name:'drop-'+site+'-'+id,gun:9,pose,action:'observe',t:0,loose:[id,yaw]})
- }
- for(const id of galleryItems){
-  add('yard',id,[-12,189,-12,187.65,-.88],.51)
-  add('shade',id,[-20,46,-20,44.77,-.926],-.19)
- }
- add('roof',5,[39,3.25,39,2,-.92,6],.74)
- add('catwalk',20,[16,-5.7,16,-7,-.9,3.8],-.03)
- add('steps',14,[-25.21,38.3,-26.35,38.3,-.97,1.71],-.33)
- add('across',0,[-11.7,-68.2,-11.7,-69.35,-.94,1.71],.02)
- add('workshop',13,[44.6,-2,45.75,-2,-.94,1.8],-.57)
- add('overpass',19,[32.42,133.72,32.42,132.5,-.93,4.004],-.1)
- add('pier',8,[23.76,44.34,23.76,43,-.9,1.2672],-.35)
- return views
-}
-
-// Mounts that share a crowded section of the display model. Resolve
-// masks from the regular inventory so a renamed option cannot silently
-// turn a comparison frame back into an unmodified rifle.
-export function jointViews(){
- const frames=[]
- for(const [gun,a,b] of [
-  [5,'grip','beam'],[5,'loops','cheek'],[5,'pouch','cheek'],
-  [6,'loops','cheek'],[6,'pouch','cheek'],[8,'pod','beam'],
-  [16,'grip','flash'],[16,'grip','beam'],[16,'vertical','greenBeam'],
-  [16,'pod','beam'],[16,'pod','miniBeam'],[16,'pod','greenBeam'],
-  [17,'flash','beam'],[19,'pod','flash'],[19,'pod','can']
- ]){
-  const options=sockets[gun].flatMap(s=>variantsFor(gun,s.bit))
-  const pair=[a,b].map(key=>[options.find(o=>o.key===key).bit,key])
-  for(const [action,t] of [['turn',.344],['turn',.64],['load',.37],['aim',.97]]){
-   const name='joint-'+gun+'-'+a+'-'+b+'-'+action+'-'+t
-   frames.push({name,gun,pair,action,t,pose:[-12,189,-12,173,-.21]})
-  }
- }
- return frames
-}
-
 // Match the palm-sized details and the full overlay in the two
 // directions of the installation animation, outside and under cover.
 export function hardwareViews(){
@@ -207,6 +165,90 @@ export function trimViews(){
   if(item.socket===16)frames.push({...item,name:'incoming-'+item.fitting,action:'load',t:.68})
  }
  for(const t of [.35,.58])frames.push({name:'bent-'+t,pose,gun:0,action:'load',t,fitting:'extended',socket:16})
+ return frames
+}
+
+// Preserve the original drop coordinates, even where the navigation plane
+// interpolates between the noses of two visible treads.
+export function looseViews(){
+ const views=[]
+ function add(site,id,pose,yaw){
+  views.push({name:'drop-'+site+'-'+id,gun:9,pose,action:'observe',t:0,loose:[id,yaw]})
+ }
+ for(const id of galleryItems){
+  add('yard',id,[-12,189,-12,187.65,-.88],.51)
+  add('shade',id,[-20,46,-20,44.77,-.926],-.19)
+ }
+ add('roof',5,[39,3.25,39,2,-.92,6],.74)
+ add('catwalk',20,[16,-5.7,16,-7,-.9,3.8],-.03)
+ add('steps',14,[-25.21,38.3,-26.35,38.3,-.97,1.71],-.33)
+ add('across',0,[-11.7,-68.2,-11.7,-69.35,-.94,1.71],.02)
+ add('workshop',13,[44.6,-2,45.75,-2,-.94,1.8],-.57)
+ add('overpass',19,[32.42,133.72,32.42,132.5,-.93,4.004],-.1)
+ add('pier',8,[23.76,44.34,23.76,43,-.9,1.2672],-.35)
+ return views
+}
+
+// Mounts that share a crowded section of the display model. Resolve
+// masks from the regular inventory so a renamed option cannot silently
+// turn a comparison frame back into an unmodified rifle.
+export function jointViews(){
+ const frames=[]
+ for(const [gun,a,b] of [
+  [5,'grip','beam'],[5,'loops','cheek'],[5,'pouch','cheek'],
+  [6,'loops','cheek'],[6,'pouch','cheek'],[8,'pod','beam'],
+  [16,'grip','flash'],[16,'grip','beam'],[16,'vertical','greenBeam'],
+  [16,'pod','beam'],[16,'pod','miniBeam'],[16,'pod','greenBeam'],
+  [17,'flash','beam'],[19,'pod','flash'],[19,'pod','can']
+ ]){
+  const options=sockets[gun].flatMap(s=>variantsFor(gun,s.bit))
+  const pair=[a,b].map(key=>[options.find(o=>o.key===key).bit,key])
+  for(const [action,t] of [['turn',.344],['turn',.64],['load',.37],['aim',.97]]){
+   const name='joint-'+gun+'-'+a+'-'+b+'-'+action+'-'+t
+   frames.push({name,gun,pair,action,t,pose:[-12,189,-12,173,-.21]})
+  }
+ }
+ return frames
+}
+
+export function quayViews(){
+ const frames=[]
+ const add=(name,pose)=>frames.push({name:'quay-'+name,gun:14,action:'',optic:'',pose,t:0})
+ for(const {id,x,z,w,d} of halls){
+  for(const s of [-1,1]){
+   add('sill'+id+'-'+(s>0?'s':'n'),[x-.43*s,z+s*(d/2+1.4),x,z,-.74])
+   add('bay'+id+'-'+(s>0?'s':'n'),[x+s*(w/2-3),z,x,z,-.67])
+  }
+ }
+ for(const s of [-1,1]){
+  const side=s<0?'west':'east'
+  for(const [i,z] of [-91,-11,18,71,135].entries())
+   add(side+'-water'+i,[107.42*s,z,117*s,z-1.75,-.195])
+  add(side+'-wash',[107.84*s,-41,115*s,-37,-.47])
+  add(side+'-grate',[3.44*s,12.4,4.6*s,13,-.9])
+  add(side+'-low',[1.72*s,32.55,0,25,-.195])
+  add(side+'-gust',[3.78*s,24.75,4.6*s,25,-.78])
+  add(side+'-joints',[27.2*s,54.79,29.32*s,47,-.62])
+  add(side+'-grit',[3.12*s,21,2.9*s,20,-1.28])
+  add(side+'-cut',[34.58*s,s>0?12:28,36*s,s>0?10:26,-.46])
+ }
+ add('sky',[1.75,38,-17,15,-.134])
+ add('rims',[17.75,78,10,55,-.21])
+ add('puddle',[1.3,20,1.5,6,-.53])
+ add('line',[-.64,50,0,51,-.79])
+ add('rain',[.84,38,-12,19,-.435])
+ // The soffit masks the cable ends from the door. Check from the two
+ // landings, the gallery bridge and a labelled close inspection as well.
+ for(const [key,pose] of [
+  ['north',[6.41,-13.17,5.35,-8.97,.29,upperLevel]],
+  ['south',[4.71,-.85,5.35,-4.35,.287,upperLevel]],
+  ['bridge',[16.24,-7.28,5.35,-6.65,.039,upperLevel]],
+  ['below',[9.61,-5.12,5.35,-6.65,.744]],
+  ['pin',[7.88,-3.12,6.72,-3.85,-.065,5.061]]
+ ]){
+  const times=key==='bridge'?[0,.058,.237,.493,.706,.88]:key==='pin'?[0,.038,.142,.5]:[0,.28,.87]
+  for(const t of times)frames.push({name:'quay-lift-'+key+'-'+Math.round(t*1000),pose,t,gun:14,action:'cargo',optic:''})
+ }
  return frames
 }
 
@@ -404,4 +446,38 @@ export function accessViews(){
   }
  }
  return shots
+}
+
+export function hallViews(){
+ makeGalleries(halls)
+ const frames=[]
+ for(const a of halls){
+  const {x,z,w,d,id}=a
+  const add=(name,pose)=>frames.push({name:'hall'+id+'-'+name,gun:14,action:'',optic:'',pose,t:0})
+  for(const s of [-1,1]){
+   const side=s>0?'south':'north'
+   add(side+'-front',[x-2.5*s,z+s*(d/2+5.6),x,z+s*d/2,.32])
+   add(side+'-side',[x+s*(w/2+4.4),z+.87*s,x,z,.17])
+   add(side+'-jamb',[x+(.5*a.gap-.39)*s,z+s*(d/2+1.87),x+.5*a.gap*s,z+s*d/2,-.12])
+   add(side+'-floor',[x+.76*s,z+s*(d/2-2),x,z,-.06])
+   add(side+'-crane',[x-1.16*s,z+s*(d/2-2.25),x,z,.47])
+  }
+  if(id===2)for(const s of [-1,1]){
+   const key=s>0?'south':'north'
+   add(key+'-corner',[x+2.56*s,z+s*(d/2+3.65),x+3.25*s,z+s*(d/2-.56),-.302])
+   add(key+'-corner-near',[x+1.73*s,z+s*(d/2+1.37),x+3.9*s,z+s*(d/2-.72),-.506])
+  }
+  if(!galleries[id])continue
+  const g=galleries[id]
+  const walk=g.landings.at(-1)
+  for(const f of g.flights){
+   const k=f.s>0?'up':'down',p=f.point(-1.87),q=f.point(5.2),u=f.point(2.32)
+   add(k+'-stairs',[p.x,p.z,q.x,q.z,.22])
+   add(k+'-flight',[u.x,u.z,q.x,q.z,.36,upperLevel*2.32/6])
+   const look=g.point(0,f.s*7.36)
+   add(k+'-deck',[look.x,look.z,x,z,-.36,upperLevel])
+   add(k+'-walk',[walk.x,walk.z,look.x,look.z,-.09,upperLevel])
+  }
+ }
+ return frames
 }

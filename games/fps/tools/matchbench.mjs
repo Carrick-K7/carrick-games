@@ -49,6 +49,22 @@ const server=createServer(async(req,res)=>{
 
 async function record({cfg,frames}){
  const start=performance.now(),events=[],rows=[],banners=[]
+ // Browser-only instrumentation. Separate the time between two frames
+ // from time spent drawing, focus loss and main-thread scheduling.
+ const long=[],focus=[],slowFrames=[]
+ const supported=PerformanceObserver.supportedEntryTypes
+ for(const type of ['longtask','long-animation-frame'])if(supported.includes(type)){
+  const observer=new PerformanceObserver(batch=>{
+   for(const e of batch.getEntries())long.push({
+    type,t:e.startTime,ms:e.duration,blocked:e.blockingDuration,
+    scripts:e.scripts?.map(s=>[s.sourceURL.split('/').at(-1),s.sourceFunctionName,s.startTime,s.duration,s.pauseDuration])
+   })
+  })
+  observer.observe({type})
+ }
+ const attention=e=>focus.push([performance.now(),e.type,document.hidden])
+ document.addEventListener('visibilitychange',attention)
+ for(const key of ['blur','focus'])window.addEventListener(key,attention)
  const banner=document.querySelector('#verdict')
  new MutationObserver(()=>{
   if(probe.round?.over)banners.push([performance.now(),banner.hidden,banner.dataset.result,probe.round.time])
@@ -67,6 +83,7 @@ async function record({cfg,frames}){
   const t=performance.now()
   draw(state,dt)
   const cost=performance.now()-t
+  if(t-last>50)slowFrames.push({step:probe.step,from:last,until:t,priorDraw:rows.at(-1)?.[2],draw:cost})
   let nearby=0
   for(const a of r.units)if(a.i&&a.hp>0&&Math.hypot(a.x-r.p.x,a.z-r.p.z)<20)nearby++
   rows.push([probe.step,t-last,cost,v.soft?null:v.drawCount,v.soft?null:v.triangles,v.diagnostics?.gpuMs??-1,
@@ -74,7 +91,7 @@ async function record({cfg,frames}){
   last=t
  }
  window.readReport=()=>({
-  ms:when-start,when,events,rows,banners,screen:[innerWidth,innerHeight],quality:v.cfg.quality,
+  ms:when-start,when,events,rows,banners,focus,long,slowFrames,screen:[innerWidth,innerHeight],quality:v.cfg.quality,
   initial,pixels:[canvas.width,canvas.height],soft:v.soft,gpu:v.soft?'CPU':v.diagnostics.device,
   outcome:{shots:r.shots,kills:r.p.kills,deaths:r.p.deaths,units:r.units.length,steps:probe.step},
   result:[+!!r.over,+!!r.win,+!!r.draw,r.scores,r.phase,r.tickets,r.p.captures,
@@ -90,7 +107,8 @@ function reportFrames(rows){
  const avg=i=>rows.reduce((sum,row)=>sum+row[i],0)/rows.length
  const round=n=>Math.round(n*10)/10
  return {frames:rows.length,fps:round(1000/avg(1)),p95:round(ms[Math.ceil(ms.length*.95)-1]),
-  slow:ms.filter(v=>v>50).length,max:round(ms.at(-1)),calls:software?null:Math.round(avg(3)),tris:software?null:Math.round(avg(4))}
+  slow:ms.filter(v=>v>50).length,over100:ms.filter(v=>v>100).length,over500:ms.filter(v=>v>500).length,
+  p99:round(ms[Math.ceil(ms.length*.99)-1]),max:round(ms.at(-1)),calls:software?null:Math.round(avg(3)),tris:software?null:Math.round(avg(4))}
 }
 
 async function measure(browser,url,id){
