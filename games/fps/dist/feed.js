@@ -1,8 +1,9 @@
 // Display props. The fixed underside stays part of the gun throughout the pose.
 // These meshes share materials and buffers with the rest of the accessory kit.
 import * as T from './vendor/three.core.js'
-import {collect} from './collection.js?v=2.22.33'
-import {smooth as ramp,seatAt,hasOptic} from './handling.js?v=2.22.33'
+import {spunCase,spentFinish} from './cases.js?v=2.22.35'
+import {collect} from './collection.js?v=2.22.35'
+import {smooth as ramp,seatAt,hasOptic} from './handling.js?v=2.22.35'
 const mix=(a,b,k)=>a+(b-a)*k
 const peak=(t,a,b,c,d)=>ramp(t,a,b)*(1-ramp(t,c,d))
 // Case scale and ejection anchor in each authored pose (scene millimetres).
@@ -38,11 +39,14 @@ export function assembleFeed(gun,m){
  if(topRound)d.parts.pack.add(topRound)
  for(const obj of [round,bridge,brass])obj?.removeFromParent()
  if(d.studio)return
+ // Keep the imported rifle shells and their authored finish. A turned
+ // open mouth and hollow interior replace the flat cap of the generic prop.
+ const local=brass?null:new T.Mesh(spunCase(ports[id][0]<.63?'short':'long'),spentFinish())
  d.shells=Array.from({length:4},()=>{
-  const o=brass?brass.clone():part('case')
-  if(brass)gun.add(o)
+  const o=(brass||local).clone()
+  gun.add(o)
   o.visible=false
-  if(!brass)o.scale.z=ports[id][0]
+  if(!brass)o.scale.setScalar(ports[id][0]<.63?.861:1).setZ(ports[id][0])
   return {o,origin:new T.Vector3(),velocity:new T.Vector3()}
  })
  if(!d.fixed){

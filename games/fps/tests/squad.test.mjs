@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import * as T from '../dist/vendor/three.core.js'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {Round} from '../dist/sim.js?v=2.22.33'
-import {infantry,unpack} from '../dist/collection.js?v=2.22.33'
-import {bind} from '../dist/motion.js?v=2.22.33'
-import {squadArms} from '../dist/squad.js?v=2.22.33'
-import {kits} from '../dist/world.js?v=2.22.33'
-import {carryFor,supportAt} from '../dist/carry.js?v=2.22.33'
-import {galleryItems,groupIndex} from '../dist/loadout.js?v=2.22.33'
+import {Round} from '../dist/sim.js?v=2.22.35'
+import {infantry,unpack} from '../dist/collection.js?v=2.22.35'
+import {bind} from '../dist/motion.js?v=2.22.35'
+import {squadArms} from '../dist/squad.js?v=2.22.35'
+import {kits} from '../dist/world.js?v=2.22.35'
+import {carryFor,supportAt} from '../dist/carry.js?v=2.22.35'
+import {galleryItems,groupIndex} from '../dist/loadout.js?v=2.22.35'
 
 const m={assets:{}}
 for(const pack of ['kit','addons','arms','recon']){
@@ -62,8 +62,10 @@ for(const software of [false,true]){
   arms.shot(a,p,r.time)
   close(p,v().set(0,rig.spec.bore/1000,-rig.spec.end/1000).applyMatrix4(model.matrixWorld))
   arms.cases.draw(r.time)
-  const shell=scene.children.find(o=>o.visible&&o.isInstancedMesh&&o.geometry.type==='CylinderGeometry')
+  const shell=scene.children.find(o=>o.visible&&o.isInstancedMesh&&o.name==='Spent cases')
   assert.equal(shell.count,1)
+  assert(shell.material.vertexColors&&shell.material.metalness>.5)
+  assert(shell.geometry.index.count>=18*12*3)
   arms.cases.draw(r.time+.55);assert(!shell.visible)
   a.ammo=0
   for(const t of [.21,.38,.46,.55,.67,.97]){

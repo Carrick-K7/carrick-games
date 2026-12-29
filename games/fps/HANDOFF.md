@@ -2,6 +2,10 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+- 2.22.35 的[火光与曳光](MODELING.md#22235枪口火抛壳和曳光)用 `node tests/ignition.test.mjs` 与 `node tools/surface-study.mjs <label> --flashes --lens` 复测。保留暗廊、开阔地、镜内、抛壳口和侧向火焰的同机位序列。 回放应跑过 `tape0` 第 466 步。该处有真实手雷，静态投掷手势不能检出飞行物的渲染错误。用 `node tests/handling.test.mjs` 检查离手后的双相机投影。
+
+- 2.22.34 的[受击图集与弹痕](MODELING.md#22234弹痕贴合与受击材料)用 `node tests/impact-art.test.mjs` 和 `node tools/surface-study.mjs <label> --impacts --lens` 核对。关注储罐圆壳、箱角、金属压筋、混凝土、木纹、干湿地坪和坠落货物。
+
 - 2.22.33 的[装甲车与直升机](MODELING.md#22233atlas-装甲车与-kestrel-直升机)使用 `sh tools/rebuild.sh atlas flight --check` 与 `node tools/compact.mjs --models --check` 重建。轮胎、玻璃和旋翼分别见 `tests/atlas.test.mjs` 和 `tests/airframe.test.mjs`。
 
 - 2.22.32 的[勤务车和固定残骸](MODELING.md#22232courier-驾驶室轮胎和固定残骸)可用 `node tests/motorpool.test.mjs` 检查。`surface-study.mjs` 采集名后加 `--fleet --lens`。灰化涂层的离线复建说明见 [Material Maker 记录](tools/finish/README.md)。

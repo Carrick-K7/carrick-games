@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url'
 import {join,extname} from 'node:path'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
-import {looseViews,jointViews,uniformGripViews,fleetViews,dockViews,quayViews,hallViews,accessViews,operatorViews,hardwareViews,bladeViews,trimViews,opticViews,castViews,separationViews,contactViews,groundViews,fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
+import {looseViews,jointViews,uniformGripViews,flashViews,impactViews,fleetViews,dockViews,quayViews,hallViews,accessViews,operatorViews,hardwareViews,bladeViews,trimViews,opticViews,castViews,separationViews,contactViews,groundViews,fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
 
 const [label,...args]=process.argv.slice(2)
 assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]+$/.test(label||''),'Specify a new name for this capture')
@@ -25,7 +25,7 @@ const version=(await readFile(new URL('../VERSION',import.meta.url),'utf8')).tri
 const directory=fileURLToPath(new URL('../../../.ci/fps-study/',import.meta.url))
 const out=join(directory,label)
 const subset=new RegExp(option('views','.*')),keep=new RegExp(option('keep','.*'))
-const views=(args.includes('--grips')?uniformGripViews():args.includes('--dropped')?looseViews():args.includes('--joints')?jointViews():args.includes('--fleet')?fleetViews():args.includes('--docks')?dockViews():args.includes('--quay')?quayViews():args.includes('--halls')?hallViews():args.includes('--access')?accessViews():args.includes('--operators')?operatorViews():args.includes('--hardware')?hardwareViews():args.includes('--blades')?bladeViews():args.includes('--trim')?trimViews():args.includes('--optics')?opticViews():args.includes('--cast')?castViews():args.includes('--separation')?separationViews():args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
+const views=(args.includes('--grips')?uniformGripViews():args.includes('--dropped')?looseViews():args.includes('--joints')?jointViews():args.includes('--flashes')?flashViews():args.includes('--impacts')?impactViews():args.includes('--fleet')?fleetViews():args.includes('--docks')?dockViews():args.includes('--quay')?quayViews():args.includes('--halls')?hallViews():args.includes('--access')?accessViews():args.includes('--operators')?operatorViews():args.includes('--hardware')?hardwareViews():args.includes('--blades')?bladeViews():args.includes('--trim')?trimViews():args.includes('--optics')?opticViews():args.includes('--cast')?castViews():args.includes('--separation')?separationViews():args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
 assert(views.length&&new Set(views.map(v=>v.name)).size===views.length)
 await mkdir(directory,{recursive:true})
 await mkdir(out)
@@ -119,7 +119,7 @@ try{
   // limit for every performance run and all unflagged captures.
   if(large){view.resize();view.gl.setSize(innerWidth,innerHeight,false)}
   const vehicle={...field.vehicle}
-  window.capture=({name,gun,pose,action,t,cook=0,optic,fitting,socket,sample,loose,pair,actor,variant=0,settle=5})=>{
+  window.capture=({name,gun,pose,action,t,cook=0,optic,fitting,socket,sample,loose,pair,actor,impact,shot,variant=0,settle=5})=>{
    const station=action==='case'||action==='disarm',tube=action==='rocket'
    const r=station?(bomb??=new Round({...config,format:2})):field,p=r.p
    seed()
@@ -137,6 +137,37 @@ try{
    r.arsenal[gun]=customize(gun,mask)
    r.supply[r.slot]=r.gun.mag
    r.inspection.stop();r.inspection.counts=[]
+   if(shot){
+    const {aim=0,seed=6,remote=false}=shot
+    const ix=remote?0:gun
+    const a=remote?{...all[16],x:tx,z:tz,y:0,team:1,voice:ix,walk:0,yaw:1.18,pitch:0,
+     travelYaw:1.18,moving:0,tracking:false,hp:100,markerY:undefined}:p
+    if(remote)r.units.push(a)
+    const at=remote?{x:tx+13,y:1.47,z:tz-5.36}:{x:tx,y:1.49,z:tz}
+    Object.assign(r,{shots:seed,ads:aim,lastArm:-1,lastShot:-10,shells:[],shotImpulse:1})
+    p.flash=0
+    view.draw(r,0)
+    r.time-=t
+    if(!remote){
+     r.lastShot=r.time;r.lastArm=gun
+     if(!r.gun.bolt||name.includes('-port'))r.shells.push({id:gun,at:r.time,seed})
+    }
+    a.flash=Math.max(0,.067*(remote?1:r.gun.flashScale??1)-t)
+    if(!Number.isFinite(a.flash))throw Error('Invalid flash '+name)
+    view.event('shot',{a,at,gun:remote?kits[ix]:r.gun},r)
+    r.time+=t
+   }
+   if(impact){
+    const {kind,at,index}=impact
+    if(kind==='fabric')r.units.push({...all[16],x:at.x,y:0,z:at.z-.15,team:1,hp:100,yaw:3,voice:14,walk:0,flash:0,moving:0})
+    // Resolve the same LOD as in combat before the hit, then advance the
+    // render clock by the requested age. Keep the real weapon pass.
+    view.draw(r,0)
+    r.time-=t
+    if(kind==='fabric')view.event('hit',{at,direct:true},r)
+    else view.event('shot',{a:p,at,box:r.boxes[index],surface:kind,gun:r.gun},r)
+    r.time+=t
+   }
    if(action==='cargo'){
     r.fallAt=r.time-t
     const load=r.load,y=Math.max(0,3.68-5.63*t*t)
@@ -201,7 +232,7 @@ try{
    }
    for(let i=0;i<settle;i++){
     near=port=finish=wear=curved=satin=depthCalls=depthFaces=0
-    view.draw(r,1/60)
+    view.draw(r,impact||shot?i===0?Math.min(.09,t):0:1/60)
    }
    if(stand){
     view.gl.render=render

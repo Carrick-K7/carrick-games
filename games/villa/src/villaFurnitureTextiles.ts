@@ -196,7 +196,11 @@ export function sofaFrame(k: FurnitureKit, w: number, fabric: THREE.Material, ch
       // aisle-side shell. No loose throw cushions in the theatre.
       const against = [.2177, .1893, .2095][i] ?? .215;
       covered(casedPillow(pitch * .81, .207, .151, 'lumbar', i === 1), x, 1.168 + lean * .007, against, -1.29 + lean * .032);
-    } else if (foldedWool) put(cards(dress(foldedWool, 'throw', '#f6f0de', true),'throw'), sewn, x, .559, -.66);
+    } else if (foldedWool) {
+      const cover=cards(dress(foldedWool, 'throw', '#f6f0de', true),'throw');
+      cover.userData.villaFoldedWool=true;
+      put(cover,sewn,x,.559,-.66);
+    }
   }
   const offset = w > 1.65 ? w / 2 - .61 : .15;
   if (outdoor) {

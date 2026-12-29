@@ -1,3 +1,4 @@
+import { WOOL_LOOM } from './villaThrowCut.js';
 import * as THREE from 'three';
 
 // 40 upholstered pads, the front & reverse of 11 cases and the throw.
@@ -44,7 +45,8 @@ export function sittingRoomCards(site:string){
     if(kind==='pad'&&pad>=n||kind==='case'&&side>=m)throw Error('Too many upholstered pieces at '+site);
     const card=kind==='pad'?start+pad++:kind==='throw'?62:first+side;
     if(kind==='case')side+=2;
-    const front=kind==='case'?24*18*6:10*15*6;
+    const {across,along}=WOOL_LOOM;
+    const front=kind==='case'?24*18*6:(across-1)*(along-1)*6;
     for(let i=0;i<chart.count;i++){
       const x=chart.getX(i),y=chart.getY(i);
       if(x<0||(kind==='throw'&&i>=front)){chart.setXY(i,-1,-1);continue;}

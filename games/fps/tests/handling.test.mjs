@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.22.33'
-import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.22.33'
-import {secondaries} from '../dist/loadout.js?v=2.22.33'
-import {cast,seatAt,castPose,release,advanceProp} from '../dist/handling.js?v=2.22.33'
-import {sourceName,Confirmation} from '../dist/confirmation.js?v=2.22.33'
-import {badges} from '../dist/ui.js?v=2.22.33'
-import {Tape} from '../dist/tape.js?v=2.22.33'
+import * as T from '../dist/vendor/three.module.js'
+import {Display} from '../dist/render.js?v=2.22.35'
+import {Round} from '../dist/sim.js?v=2.22.35'
+import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.22.35'
+import {secondaries} from '../dist/loadout.js?v=2.22.35'
+import {cast,seatAt,castPose,release,advanceProp} from '../dist/handling.js?v=2.22.35'
+import {sourceName,Confirmation} from '../dist/confirmation.js?v=2.22.35'
+import {badges} from '../dist/ui.js?v=2.22.35'
+import {Tape} from '../dist/tape.js?v=2.22.35'
 function start(id=0){
  const events=[],side=secondaries.includes(id)
  const r=new Round({seed:78,kit:side?0:id,secondary:side?id:3},(type,e)=>events.push({type,...e}))
@@ -48,6 +50,49 @@ for(const id of galleryItems){
  step(r,100);assert.equal(seen(r,'loaded').length,0);assert.equal(r.reload,0)
  r.spawn(r.p);r.throw();step(r,14);r.p.immune=0;r.damage(r.p,{...r.p,i:16,team:1},180)
  step(r,120);assert.equal(seen(r,'toss').length,0);assert.equal(r.throwTime,0)
+}
+{
+ // Use the release from a real throw. The free grenade must begin in
+ // the same place as the held prop, then converge on world projection.
+ const r=start(2)
+ r.throw();step(r,30)
+ const g=r.grenades[0],slot=new T.Group(),cam=new T.PerspectiveCamera()
+ const view={cam,frags:[slot,new T.Group()],lens:new T.PerspectiveCamera()}
+ const pos=new T.Vector3(g.x,g.y,g.z)
+ cam.position.set(3.6,1.62,-4.2)
+ cam.rotation.set(.29,-.74,.02,'YXZ')
+ cam.updateMatrixWorld()
+ const [x,y,z]=castPose(cast.release)
+ assert.equal(g.clean,true);assert.equal(g.owner,r.p);assert(g.impact<0)
+ for(const [fov,near,aspect] of [[72,59,16/9],[85,73,9/16],[91,59,21/9]]){
+  cam.fov=fov;view.lens.fov=near
+  cam.aspect=view.lens.aspect=aspect
+  cam.updateProjectionMatrix();view.lens.updateProjectionMatrix()
+  const ratio=Math.tan(fov*Math.PI/360)/Math.tan(near*Math.PI/360)
+  const held=new T.Vector3(x*ratio,y*ratio,z).applyMatrix4(cam.matrixWorld)
+  for(let i=0;i<=32;i++){
+   g.age=i/240
+   Display.prototype.placeGrenades.call(view,r,fov)
+   assert(slot.visible&&!view.frags[1].visible)
+   const ease=Math.max(0,1-g.age/.088)**2
+   const expected=pos.clone().addScaledVector(held.clone().sub(new T.Vector3(g.startX,g.startY,g.startZ)),ease)
+   assert(slot.position.distanceTo(expected)<1e-9)
+   assert(Math.abs(slot.scale.x-(1+(ratio-1)*ease))<1e-9)
+   if(!i){
+    const a=slot.position.clone().project(cam)
+    const b=new T.Vector3(x,y,z).project(view.lens)
+    assert(Math.hypot(a.x-b.x,a.y-b.y)<1e-7)
+   }
+  }
+ }
+ for(const change of [{owner:{}},{impact:0},{clean:false}]){
+  r.grenades[0]={...g,age:.005,...change}
+  Display.prototype.placeGrenades.call(view,r,75)
+  assert(slot.position.equals(pos)&&slot.scale.x===1)
+ }
+ r.grenades.length=0
+ Display.prototype.placeGrenades.call(view,r,75)
+ assert(!slot.visible)
 }
 {
  const r=start(2)

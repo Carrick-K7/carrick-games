@@ -1,3 +1,4 @@
+import { WOOL_LOOM } from '../src/villaThrowCut.js';
 import { support, cache } from './villaSupportingFaces.js';
 import { checkSection } from './villaTextileSection.js';
 import { VillaCloseStock } from '../src/villaCloseStock.js';
@@ -25,27 +26,33 @@ it('keeps the extra crown samples facing up even at the gathered shoulders and u
         const wool=chaiseThrow(.927,g);
         try{
           const q=wool.getAttribute('position'), u=wool.getAttribute('uv');
-          const rows=q.count/22;
-          expect(rows).toBe(16);
-          // The dyed repeat pays for the length of the actual bent cloth.
-          for(let j=1;j<rows;j++) {
-            let path=0;
-            for(let k=0;k<11;k++){
-              const a=j*11+k;
-              path+=new THREE.Vector3().fromBufferAttribute(q,a)
-                .distanceTo(new THREE.Vector3().fromBufferAttribute(q,a-11));
+          const {along:rows,across:n,div,toe}=WOOL_LOOM;
+          expect(rows).toBe(44);expect(n).toBe(61);
+          const face=rows*n,point=(i:number)=>new THREE.Vector3().fromBufferAttribute(q,i);
+          const measured=(count:number,countOther:number,step:number,other:number,axis:number)=>{
+            for(let j=1;j<count;j++){
+              let path=0;
+              for(let k=0;k<countOther;k++){
+                const a=j*step+k*other;
+                path+=point(a).distanceTo(point(a-step));
+              }
+              const delta=u.getComponent(j*step,axis)-u.getComponent((j-1)*step,axis);
+              expect(delta).toBeGreaterThan(0);
+              expect(delta).toBeCloseTo(path/countOther,6);
+              expect(u.getComponent(j*step+face,axis)).toEqual(u.getComponent(j*step,axis));
             }
-            const dy=u.getY(j*11)-u.getY((j-1)*11);
-            expect(dy).toBeGreaterThan(0);
-            expect(dy).toBeCloseTo(path/11,6);
-            expect(u.getY(j*11+q.count/2)).toEqual(u.getY(j*11));
-          }
+          };
+          measured(rows,n,n,1,1);
+          measured(n,rows,1,n,0);
+          // The original 44 stitches, including the four rows of the original
+          // underside, still coincide with the same pad triangles.
           for(let row=0;row<4;row++)for(let k=0;k<11;k++){
-            const upper=(rows*2-4+row)*11+k,base=row*11+k;
+            const upper=face+(toe+row*div)*n+k*div,base=row*11+k;
             expect(q.getX(upper)).toBeCloseTo(p.getX(base),6);
             expect(q.getY(upper)-p.getY(base)).toBeCloseTo(.002,6);
             expect(q.getZ(upper)).toBeCloseTo(p.getZ(base),6);
           }
+          checkSection(wool);
         }finally{wool.dispose();}
       }
     }finally{g.dispose();}

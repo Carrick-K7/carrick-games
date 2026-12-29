@@ -145,7 +145,7 @@ export function measuredSheet(g: THREE.BufferGeometry, w: number, length: number
  * The two triangles of each boxing strip need their own *physical*
  * area for the tangent frame. Carry the front edge over both returns.
  * Vertices are already expanded, in [A,B,b, A,b,a] order. */
-function yarnChart(g:THREE.BufferGeometry){
+function yarnChart(g:THREE.BufferGeometry,rolled?:{edges:number,bands:number}){
   const p=g.getAttribute('position'),q=g.getAttribute('uv').clone();
   const depth=(i:number,j:number)=>Math.hypot(p.getX(i)-p.getX(j),p.getY(i)-p.getY(j),p.getZ(i)-p.getZ(j));
   for(let i=0;i+5<q.count;i+=3){
@@ -162,6 +162,22 @@ function yarnChart(g:THREE.BufferGeometry){
     }
     i+=3;
   }
+  // At the second and subsequent turns of a rolled selvedge, start
+  // where the previous strip stopped. Each endpoint pays its own depth.
+  // Keep the dye registered at the original edge on all four bands.
+  if(rolled){
+    const stride=rolled.edges*6,from=q.count-stride*rolled.bands;
+    for(let i=from+stride;i<q.count;i+=6){
+      const j=i-stride;
+      const axis=q.getX(i)===q.getX(i+1)?0:1;
+      const offset=(k:number)=>q.getComponent(k,axis);
+      const sign=offset(i)>0?1:-1;
+      const a=offset(j+5),b=offset(j+2);
+      q.setComponent(i,axis,a);q.setComponent(i+3,axis,a);q.setComponent(i+1,axis,b);
+      q.setComponent(i+2,axis,b+sign*depth(i+1,i+2));q.setComponent(i+4,axis,offset(i+2));
+      q.setComponent(i+5,axis,a+sign*depth(i,i+5));
+    }
+  }
   return q;
 }
 
@@ -171,7 +187,7 @@ export function dress(source: THREE.BufferGeometry, cut: ClothCut, dye: THREE.Co
   const uv = g.getAttribute('uv'), shape = g.getAttribute('uv1'), shade = g.getAttribute('color');
   // Keep the continuous pattern in metres before cutting the dye and
   // the legacy micro-grain into separate strips, including both returns.
-  g.setAttribute('uv2',yarnChart(g));
+  g.setAttribute('uv2',yarnChart(g,source.userData.villaRolledEdge));
   if(!g.hasAttribute('uv3'))g.setAttribute('uv3',new THREE.BufferAttribute(new Float32Array(uv.count*2).fill(-1),2));
   const micro = new Float32Array(uv.count * 2), rgb = new Float32Array(uv.count * 3), tint = new THREE.Color(dye);
   const rug = rugWeaves.indexOf(cut as RugWeave), bolt = bolts.indexOf(cut as typeof bolts[number]), yarn = rug >= 0 ? 3 : family[bolt];

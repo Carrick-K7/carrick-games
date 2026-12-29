@@ -1,10 +1,11 @@
-import { finishKeepsBounds } from './villaSurfaceBounds.js';
+import { VillaRangePage } from './villaRangePage.js';
+import { finishKeepsBounds, finishUsesTuples } from './villaSurfaceBounds.js';
 import * as THREE from 'three';
 import type { VillaCloseStock } from './villaCloseStock.js';
 import { VillaVisibleRanges } from './villaVisibleRanges.js';
 import { VillaWallVisibility } from './villaWallVisibility.js';
 
-type Slot = {mesh:THREE.Mesh; source:THREE.BufferGeometry; ranges:VillaVisibleRanges|null;
+type Slot = {page?:VillaRangePage; mesh:THREE.Mesh; source:THREE.BufferGeometry; ranges:VillaVisibleRanges|null;
   material:THREE.Material|null; hook:THREE.Material['onBeforeCompile']|null; positions:THREE.BufferAttribute|null; version:number};
 
 /** Secondary box test for rigid material batches. A bounding sphere around a long, shallow
@@ -42,7 +43,12 @@ export class VillaStaticView {
       if (!g.userData.villaRigidBatch || (g.index?.count ?? g.getAttribute('position').count) < 900) return;
       const material = !Array.isArray(object.material) ? object.material : null, p=g.getAttribute('position');
       const positions=p instanceof THREE.BufferAttribute && p.usage===THREE.StaticDrawUsage ? p : null;
-      g.computeBoundingBox(); this.candidates.push({mesh:object,source:g,ranges:VillaVisibleRanges.forMesh(object,softwareWallCulling),
+      const ranges=VillaVisibleRanges.forMesh(object,softwareWallCulling);
+      const page=softwareWallCulling&&ranges&&material&&finishUsesTuples(material)&&
+        object.constructor===THREE.Mesh&&object.children.length===0&&
+        object.onBeforeRender===THREE.Object3D.prototype.onBeforeRender&&object.onAfterRender===THREE.Object3D.prototype.onAfterRender&&
+        material.onBeforeRender===THREE.Material.prototype.onBeforeRender ? new VillaRangePage() : undefined;
+      g.computeBoundingBox(); this.candidates.push({mesh:object,source:g,ranges,page,
         material,hook:material?.onBeforeCompile ?? null,positions,version:positions?.version ?? -1});
     };
     root.traverse(register);
@@ -121,7 +127,12 @@ export class VillaStaticView {
         this.targetMatrix = test && !mesh.matrixWorld.equals(this.identity) ? mesh.matrixWorld : null;
         const box = source.boundingBox!;
         const visibleInView = (this.frustum.intersectsBox(box) && !test?.(box)) || (casterShadow && this.shadowFrustum.intersectsBox(box));
-        const geometry = visibleInView ? (ranges ? ranges.select(this.frustum, test, casterShadow ? this.shadowFrustum : null, slot) : source) : null;
+        let geometry = visibleInView ? (ranges ? ranges.select(this.frustum, test, casterShadow ? this.shadowFrustum : null, slot) : source) : null;
+        if(geometry&&item.page&&slot===0&&!shadows.enabled&&!root.overrideMaterial&&
+          !Array.isArray(material)&&!('wireframe' in material&&material.wireframe)&&material.onBeforeRender===THREE.Material.prototype.onBeforeRender&&
+          mesh.onBeforeRender===THREE.Object3D.prototype.onBeforeRender&&mesh.onAfterRender===THREE.Object3D.prototype.onAfterRender){
+          geometry=geometry===source?item.page.promote(geometry):item.page.select(geometry);
+        }
         if (!geometry) { this.hidden.push(mesh); mesh.visible=false; }
         else if(geometry!==source) {this.replaced.push(item);mesh.geometry=geometry;}
       }
@@ -133,5 +144,5 @@ export class VillaStaticView {
       this.replaced.length=this.hidden.length=0;
     }
   }
-  dispose() { for(const item of this.candidates) item.ranges?.dispose(); this.candidates.length=0; }
+  dispose() { for(const item of this.candidates) {item.page?.dispose();item.ranges?.dispose();} this.candidates.length=0; }
 }

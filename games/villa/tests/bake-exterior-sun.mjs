@@ -78,7 +78,7 @@ export const requiredCasters = [
   ...pineGroups.flatMap(g=>['rooted-stems','fixed-needle-fans'].map(n=>['villa-alpine-retreat','villa-alpine-static',g,n])),
   batch('villa-fabric-and-joinery'), batch('villa-stair-and-balustrades'), batch('villa-mortised-pergola'),
   batch('villa-terraces-and-pool'), batch('villa-estate-fence'), batch('villa-smart-home', 'villa-room-light-fixtures'),
-  [furniture, 'Batched villa details'], [furniture, 'upholstery/loose-cushions'],
+  [furniture, 'Batched villa details'], [furniture, 'upholstery/loose-cushions'], [furniture, 'upholstery/folded-wool'],
   ...Object.entries({
     living:'black brass cord walnut',master:'black brass ceramic cord linen walnut',
     'tea-room':'black brass cord linen oak walnut',utility:'black brass cord linen walnut',
