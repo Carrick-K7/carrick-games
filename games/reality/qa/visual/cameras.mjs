@@ -15,7 +15,7 @@ export function cameras(group){
   for(const [name,cam] of Object.entries(bank))take(name+'-',cam)
  }
  if(group==='radar')return Object.fromEntries(Object.entries(cameras('sg')).filter(([,cam])=>cam[5]===0))
- if(group==='lane'||group==='cabedge'||group==='fleetedge'){
+ if(group==='lane'||group==='cabedge'||group==='fleetedge'||group==='serviceedge'){
   const bank=JSON.parse(readFileSync(new URL('./sg-poses.json',import.meta.url)))
   // A vehicle crossing both horizontal edges, with traffic on the
   // opposite grade in the side mirrors. Vehicle positions change by ID.
@@ -24,6 +24,33 @@ export function cameras(group){
   }
  }
  if(group==='street')for(const [name,pose] of Object.entries(street))take(name,aim(...pose))
+ if(group==='medicine'||group==='driveby'){
+  const from=(short,u,d,y,to,height,fov=1.08)=>{
+   const [x,z,a,b]=short?[-15718.95,651.35,-.3761309602286652,-.9265665117828629]:
+    [-15734.1,610.95,-.33574552671773317,-.9419527277358626]
+   return aim(x+a*u-b*d,z+b*u+a*d,x+a*to,z+b*to,y,height,fov)
+  }
+  if(group==='driveby'){
+   for(let i=0;i<=24;i++){
+    const s=-21.16+i*.15
+    take('lab'+String(i).padStart(2,'0')+'-',from(false,s,8.25,1.67,s,5.5))
+   }
+  }else{
+   const bank=JSON.parse(readFileSync(new URL('./sg-poses.json',import.meta.url)))
+   take('s13',bank['sg-bus-179-s13'])
+   take('school',from(false,-10,24.4,1.75,1,10.62,1.19),[0,1,2])
+   take('corner',from(false,-24,17,2,-17,9.51))
+   take('slope',from(false,-8.7,8.91,1.67,.3,6.23))
+   take('door',from(false,.54,6.77,1.68,0,4.42))
+   take('wing',from(true,2.42,18.34,1.67,0,11.3))
+   take('students',from(true,11.32,8.44,1.68,-1.76,6.55))
+   take('sill',from(true,3.11,1.98,1.68,2.33,4.63))
+   take('glass',from(false,.67,3.15,5.86,1.21,5.68))
+   take('return',from(false,-28.45,4.92,10.37,-26.56,10.66))
+   take('top',from(true,-1.32,9.37,22,0,21.46))
+   take('whole',from(false,-16,28.65,13.24,-16.41,11.37,1.46))
+  }
+ }
  if(group==='deck'||group==='frontage'){
   // JM16 centre and frontage as recorded before cutting the upper floors.
   const c=-.9967479138101977,s=.08058285372843638

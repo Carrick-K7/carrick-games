@@ -13,7 +13,7 @@
 | V01.1 · 2.11.0 裕廊西 621 | [门厅几何](../../check-sg-lift.mjs)、[逐帧对照](audit-lift.mjs)、[街景、车流和地图](audit-traffic.mjs)、[帧率](../materials/README.md) | 只覆盖这一栋，不替代整区复核 |
 | V01.2 · 2.12.0 丹戎巴葛路 78 | [橱窗与工具复建](window.md)、[两条渲染路径](window-images.json.gz)、[横移](window-motion.json.gz)、[几何](../../check-sg-tailor.mjs) | 保持骑楼净宽及真实门牌 |
 | V01.3 · 2.13.0 裕廊西 659（V01.05） | [空间立面和首层](deck.md)、[几何](../../check-sg-upper.mjs)、[两条渲染路径](deck-images.json.gz)、[横移](deck-motion.json.gz)、[坡地](terrain-proof.mjs)、[全城](deck-district.json.gz)、[车流](deck-edge.json.gz) | 329 个陈列位，240 辆车。五处驾驶通过，地下慢帧接近下限。上层只供观察 |
-| V01.4 · 南大医学院 40429 | 待验 | 两翼幕墙与 27111 站 |
+| V01.4 · 2.14.0 南大医学院 40429 | [幕墙与两翼](medicine.md)、[画面](medicine-images.json.gz)、[横移](medicine-motion.json.gz)、[几何](../../check-ntu-envelope.mjs)、[公交视野](medicine-edge.json.gz)、[镜面回读](medicine-mirrors.json.gz)、[提交给显卡的指令](medicine-clips.json.gz) | V01.06 采用两翼的 174 间模拟内装，保留 18 个地块角点和 27111 站位置。远景继续用完整立面。 |
 | V01.5 · MAN A22 | 待验 | 按原轮位、转向和开门包络查近景与动态 |
 | V01.6 · 路面 | 待验 | 干湿、接缝、坡道与标线 |
 | V01.7 · 坂田云谷 3B | 待验 | 商业街、店前细部与昼夜连续性 |

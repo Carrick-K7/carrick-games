@@ -1,5 +1,11 @@
 # Carrick Reality 进度交接 · 2026 年 12 月 29 日（新加坡）
 
+## 2.14.0 · 南大医学院 40429
+
+从 179 路的 27111 站面向 59 Nanyang Drive，沿路缘左右走动。观察窗框背后的卷帘、灯带和后墙随视角产生的遮挡。保留 18 个角点、首层校名、站台和通行位置。行驶中分别核对主视野和两侧后视镜。
+
+[空间和复建](qa/visual/medicine.md)、[静帧](qa/visual/medicine-images.json.gz)、[横移](qa/visual/medicine-motion.json.gz)、[驾驶帧率](qa/materials/README.md)及[验收索引](qa/visual/PROGRESS.md)。本批单独对照 2.13.0。正式状态请核对 [Reality 发布记录](https://games.carrick7.com/release-state/reality.json)。
+
 ## 2.13.0 · 裕廊西 659 停车楼
 
 本批对应 V01.05。按 K 选择 JM16，沿街平移查看上层车位、护栏、梁柱与顶板。首层封闭区也有纵深，保留练习区和站前路线。[按层复建与测量](qa/visual/deck.md)、[建模验收索引](qa/visual/PROGRESS.md)、[驾驶与昼夜横移帧率](qa/materials/README.md)。第六稿达到五场门槛，地下 169 路慢帧保留 90.09%，其中一次停顿约 744 毫秒。后续应保留该场全部样本，接着在南大 40429 做 V01.06。其他停车楼仍需逐片复验。
