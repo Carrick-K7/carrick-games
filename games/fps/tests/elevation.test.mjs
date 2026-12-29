@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import {Round,walkSpeed,sprintSpeed} from '../dist/sim.js?v=2.22.25'
-import {spans,overhang} from '../dist/elevation.js?v=2.22.25'
-import {deckAt} from '../dist/layout.js?v=2.22.25'
-import {zones,trace,mobility} from '../dist/world.js?v=2.22.25'
+import {Round,walkSpeed,sprintSpeed} from '../dist/sim.js?v=2.22.27'
+import {spans,overhang} from '../dist/elevation.js?v=2.22.27'
+import {deckAt} from '../dist/layout.js?v=2.22.27'
+import {zones,trace,mobility} from '../dist/world.js?v=2.22.27'
 const r=new Round({seed:234}),p=r.p,nav=r.nav,dt=1/60,ai=r.units[1]
 r.units=[p]
 function place(a,t,x,z,y,yaw){

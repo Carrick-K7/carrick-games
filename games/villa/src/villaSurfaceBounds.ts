@@ -16,3 +16,18 @@ export function installSurfaceFinish(material: THREE.Material, finish: Hook) {
   else installed.delete(material);
   material.onBeforeCompile = finish;
 }
+
+// Position preservation alone is insufficient for welding. These finishes
+// have also been checked to read only attributes (never gl_VertexID). Keep
+// the proof on each material, and only for the exact hook that was installed.
+const tuples=new WeakMap<THREE.Material, Hook>();
+export function finishUsesTuples(material:THREE.Material){
+  return material.onBeforeCompile===THREE.Material.prototype.onBeforeCompile ||
+    (tuples.has(material)&&tuples.get(material)===material.onBeforeCompile);
+}
+
+export function installTupleFinish(material:THREE.Material, finish:Hook) {
+  if(finishUsesTuples(material))tuples.set(material,finish);
+  else tuples.delete(material);
+  installSurfaceFinish(material,finish);
+}

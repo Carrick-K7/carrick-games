@@ -1,6 +1,6 @@
 // Shared linear blend skinning for WebGL, the CPU renderer and the model exporter.
 import * as T from './vendor/three.core.js'
-import {bind,boneNames,hierarchy} from './motion.js?v=2.22.25'
+import {bind,boneNames,hierarchy} from './motion.js?v=2.22.27'
 const V=(...a)=>new T.Vector3(...a),M=()=>new T.Matrix4(),ids=Object.fromEntries(boneNames.map((k,i)=>[k,i]))
 const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)}
 const templates=new WeakMap()
@@ -80,9 +80,81 @@ export function weighted(records){
   }
   g.setIndex(new T.BufferAttribute(index,1));g.setAttribute('skinIndex',new T.BufferAttribute(bones,4));g.setAttribute('skinWeight',new T.BufferAttribute(weights,4))
   g.userData.chunks=new Float32Array(steps);g.userData.forge=true
+  if(material==='painted'&&list.every(r=>r.part==='head'))g.userData.face=true
   groups.push({material,g})
  }
  templates.set(records,groups);return groups
+}
+
+// The eye, lids, brow and bridge are different strips of the same
+// painted head surface. Warp them together in bind space, tapering to
+// zero at the cloth and helmet seams. All dimensions here are metres.
+const faces=[
+ // Skin response, spacing, brow, bridge, cheek, asymmetry, lid,
+ // eye cant, brow arch and outer hair density.
+ [1,1,1,0,0,0,0,0,0,0,0,0],
+ [.63,.52,.45,.089,-.0026,.0031,.0021,-.0009,.26,-.071,.0014,.48],
+ [1.19,1.25,1.31,-.095,.0022,-.0024,-.0018,.0012,-.081,.098,.0018,-.27],
+ [.46,.37,.35,-.058,-.0019,-.0035,.0026,.0009,.125,.064,-.002,.3],
+ [1.02,.87,.78,.113,.0033,.0035,-.0024,-.0011,.31,-.094,.001,-.36],
+ [.79,.84,.91,-.113,.0019,.0016,.0033,-.0015,.16,.059,-.0025,-.42]
+]
+const facesByMesh=new WeakMap()
+function portrait(source,who){
+ const n=(who||0)%faces.length
+ if(!n||!source.userData.face)return source
+ let rows=facesByMesh.get(source)
+ if(!rows)facesByMesh.set(source,rows=[])
+ if(rows[n])return rows[n]
+ // Only these three short arrays vary. Joint weights, index, UVs, skin
+ // matrices and the head material are shared by the entire team.
+ const g=new T.BufferGeometry()
+ for(const [key,data] of Object.entries(source.attributes))
+  g.setAttribute(key,['normal','color','position'].includes(key)?data.clone():data)
+ g.setIndex(source.index);g.userData=source.userData
+ const {position,normal,color}=g.attributes
+ const [red,green,blue,spacing,brow,nose,cheek,asymmetry,lid,cant,arch,hair]=faces[n]
+ function surface(p,x,y,z){
+  const u=x/.091,v=(y-1.697)/.043
+  const a=Math.max(0,1-u*u),b=Math.max(0,1-v*v)
+  const f=a*a*b*b
+  const bridge=1/(1+65*u*u),orbit=4*u*u/(.38+4*u*u)
+  const temple=Math.abs(x)-.032
+  const line=y-1.68665-.073*temple
+  const upper=1/(1+((y-1.699)*159)**2)
+  const lidWeight=1/(1+(line*114)**2)
+  const outer=orbit*(1+v)*brow
+  const bend=upper*(1-2300*temple*temple)*arch
+  const eye=lidWeight*(cant*temple-lid*line)
+  return p.set(x+spacing*x*f,
+   y+f*(outer+bend+eye+asymmetry*u*2.1),
+   z-f*(nose*bridge+cheek*orbit*(1-v)))
+ }
+ // Inverse transpose of the local warp, including the derivative of
+ // the seam taper. Recalculating triangle normals would split the lids.
+ const p=V(),a=V(),b=V(),v=V(),step=.0001
+ for(let i=0;i<position.count;i++){
+  const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
+  surface(p,x,y,z)
+  surface(a,x+step,y,z).sub(p).multiplyScalar(1/step)
+  surface(b,x,y+step,z).sub(p).multiplyScalar(1/step)
+  const nx=normal.getX(i),ny=normal.getY(i),nz=normal.getZ(i)
+  v.crossVectors(a,b).multiplyScalar(nz)
+  v.x+=nx*b.y-ny*a.y;v.y+=ny*a.x-nx*b.x
+  v.normalize()
+  position.setXYZ(i,p.x,p.y,p.z)
+  normal.setXYZ(i,v.x,v.y,v.z)
+  // Leave the sclera and catchlights neutral.
+  const r=color.getX(i),k=color.getY(i),t=color.getZ(i)
+  const w=smooth(1.25,1.91,r/(k+.0001))
+  // Preserve the skin gradient under the overhanging brow. Dark fibres
+  // vary independently from skin tone across the six profiles.
+  const hairLine=smooth(1.691,1.697,y)*(1-smooth(.08,.13,r))*w
+  const shade=1-hair*hairLine
+  color.setXYZ(i,r*(1+(red-1)*w)*shade,k*(1+(green-1)*w)*shade,t*(1+(blue-1)*w)*shade)
+ }
+ rows[n]=g
+ return g
 }
 function dynamicCopy(source){
  const out=new T.BufferGeometry()
@@ -123,9 +195,13 @@ export function mannequin(materials,key='recon2',software=true){
    return {original:g,copy}
   })
   const mat=[]
-  root.updatePose=j=>{
+  root.updatePose=(j,who=0)=>{
    for(let i=0;i<boneNames.length;i++)mat[i]=j[boneNames[i]].elements
-   for(const {original,copy} of models)deform(original,copy,mat)
+   for(const {original,copy} of models){
+    const surface=original.userData.face?portrait(original,who):original
+    if(original.userData.face)copy.setAttribute('color',surface.attributes.color)
+    deform(surface,copy,mat)
+   }
   }
  }else{
   const lookup={},bones=[],inverses=[],parents=[],world=[],inverse=[]
@@ -135,12 +211,15 @@ export function mannequin(materials,key='recon2',software=true){
    const holder=parent?lookup[parent]:root
    holder.add(joint);bones.push(joint);inverses.push(M().makeTranslation(-p.x,-p.y,-p.z))
   }
+  let face,base
   const skeleton=new T.Skeleton(bones,inverses)
   for(const {material,g} of groups){
    const mesh=new T.SkinnedMesh(g,materials[material]);mesh.name=material;mesh.bind(skeleton,identity);mesh.frustumCulled=false
+   if(g.userData.face){base=g;face=mesh}
    mesh.receiveShadow=mesh.castShadow=true;root.add(mesh)
   }
-  root.updatePose=j=>{
+  root.updatePose=(j,who=0)=>{
+   if(face)face.geometry=portrait(base,who)
    for(let i=0;i<bones.length;i++){
     const key=boneNames[i],v=bind[key],parent=parents[i],bone=bones[i]
     world[i].multiplyMatrices(j[key],pivot.makeTranslation(v.x,v.y,v.z))

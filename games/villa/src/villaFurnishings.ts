@@ -50,6 +50,7 @@ import { dress, makeInteriorTextiles, measuredSheet, textileSeatKit } from './vi
 import { casedPillow } from './villaUpholsterySeats.js';
 import type { RugWeave } from './villaUpholsteryLoom.js';
 import { island, kitchenRun, placeSetting, utilityLaundry } from './villaInteriorKitchen.js';
+import { fitFirebox } from './villaFirebox.js';
 import { fireplace } from './villaInteriorHearth.js';
 import { createVillaHearth } from './villaHearth.js';
 import { CINEMA_PRINT, cinemaEquipment, recliner } from './villaInteriorCinema.js';
@@ -94,6 +95,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   vanity: THREE.Mesh;
   warpShade: THREE.MeshBasicMaterial;
   sewn: THREE.MeshStandardMaterial;
+  fired: THREE.MeshStandardMaterial;
   bindVacuumWorld(world: VillaVacuumWorld): void;
   vacuumProbe(): ReturnType<VillaVacuumMachine['probe']>;
   vacuumObstacle: VillaCollider;
@@ -324,7 +326,8 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   at(-7.6, 0, 3.55, 0, () => { table(2.2, 1.25, 0.44, walnut); boundBook(kit, -.45, .44, .06, .065, .54, .39, sage, true, 0, {press:artMat,edition:8}); at(-.43, .505, .025, .09, () => boundBook(kit, 0, 0, 0, .047, .46, .34, terra, true, 0, {press:artMat,edition:0})); plant(.05, .44, -.25, 0.46, true); });
   at(-10.8, 0, 6.8, 0, () => lamp(true)); plant(-3, 0, 7.9, 1.45);
   // The live lawn cat occasionally visits; no duplicate static animal on the sofa.
-  at(VILLA_FIREPLACE_WALL.x, 0, 0, 0, () => fireplace(kit, VILLA_FIREPLACE_WALL.backZ, artMat));
+  at(VILLA_FIREPLACE_WALL.x, 0, 0, 0, () => fireplace(kit, VILLA_FIREPLACE_WALL.backZ));
+  const fired = fitFirebox(root, VILLA_FIREPLACE_WALL.x, VILLA_FIREPLACE_WALL.backZ, artMat.map!);
   hit(VILLA_FIREPLACE_WALL.x, 0, VILLA_FIREPLACE_WALL.centerZ, 2.5, 3.4, VILLA_FIREPLACE_WALL.depth);
   artwork(-10, 2.24, .145, 2.25, 1.08, HOUSE_PRINT.water); hit(-10, 0, 0.35, 2.88, 1.61, 0.9);
   const hearth = createVillaHearth(root, VILLA_FIREPLACE_WALL.x);
@@ -790,6 +793,6 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     return shadowChanged;
   };
   update(0, { evening: false, fireplace: true, gaming: true, fedUntil: 0 });
-  return { colliders, linenWeave: linen.map, closeStock, vanity: bedroom.vanity, sewn, warpShade, update, bindVacuumWorld: world => cleaner.bind({ fixed: world.fixed, live: [...world.live, ...fridge.doorColliders] }),
+  return { colliders, linenWeave: linen.map, closeStock, vanity: bedroom.vanity, sewn, fired, warpShade, update, bindVacuumWorld: world => cleaner.bind({ fixed: world.fixed, live: [...world.live, ...fridge.doorColliders] }),
     vacuumProbe: () => cleaner.probe(), vacuumObstacle: cleaner.obstacle, resetVacuum: () => { cleaner.reset(); poseVacuum(); } };
 }

@@ -1,3 +1,4 @@
+import { planServices } from '../src/civicPanel.ts'
 import { meshData } from './meshData.mjs'
 // Export the production model, camera, shadows and shader programs for headless QA.
 import fs from 'node:fs'
@@ -10,6 +11,7 @@ import { isCoffee } from '../src/designs.ts'
 import * as shaders from '../src/sectionShaders.ts'
 fs.mkdirSync('shots', { recursive: true })
 const world = new Simulation(sample(), Number(process.env.MINUTE || 1016))
+if (process.argv.slice(2).some(n=>/^(hospital|police|school|fire)(-|$)/.test(n))) world.connect(planServices(world))
 for (let i = 0; i < 90; i++) world.step(0.15)
 const width = Number(process.env.FRAME_W || 1280),
   height = Number(process.env.FRAME_H || Math.round((width * 9) / 16))

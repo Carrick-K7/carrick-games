@@ -1,12 +1,12 @@
-import {fallState} from './fallen.js?v=2.22.25'
-import {deckAt} from './layout.js?v=2.22.25'
-import {bind,characterPose,hanging} from './motion.js?v=2.22.25'
-import {mannequin} from './skin.js?v=2.22.25'
+import {fallState} from './fallen.js?v=2.22.27'
+import {deckAt} from './layout.js?v=2.22.27'
+import {bind,characterPose,hanging} from './motion.js?v=2.22.27'
+import {mannequin} from './skin.js?v=2.22.27'
 export {characterPose}
 import * as T from './vendor/three.core.js';
-import {texImage,texture} from './geo.js?v=2.22.25';
-import {carryFor} from './carry.js?v=2.22.25'
-import {kits,clamp,trace} from './world.js?v=2.22.25';
+import {texImage,texture} from './geo.js?v=2.22.27';
+import {carryFor} from './carry.js?v=2.22.27'
+import {kits,clamp,trace} from './world.js?v=2.22.27';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Undo tools/packing.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.
@@ -541,11 +541,11 @@ export function infantry(world,m,software,arms){
   });batches.push(parts)
  }
  const pools=Array.from({length:4},()=>[]),used=new Uint8Array(4)
- function applySkin(team,lod,joints){
+ function applySkin(team,lod,joints,who){
   const k=team*2+lod-2,n=used[k]++
   let actor=pools[k][n]
   if(!actor){actor=mannequin(teams[team],'recon'+(lod-1),software);pools[k].push(actor);world.add(actor)}
-  actor.visible=true;actor.updatePose(joints)
+  actor.visible=true;actor.updatePose(joints,who)
  }
  // Keep settled models separate from the live 16-player instance buffers.
  // A still figure is skinned only once. Reuse its meshes after cleanup.
@@ -593,7 +593,7 @@ export function infantry(world,m,software,arms){
    entry.seen=true;entry.model.visible=true
    if(!entry.still){
     const joints=characterPose(a,a.time,a.angle,a.pitch,a.fall,a.step)
-    if(entry.skin)entry.model.updatePose(joints)
+    if(entry.skin)entry.model.updatePose(joints,body.i)
     else for(const [key,o] of Object.entries(entry.model.userData.parts)){
      o.matrixAutoUpdate=false;o.matrix.copy(joints[key]);o.matrixWorldNeedsUpdate=true
     }
@@ -680,7 +680,7 @@ export function infantry(world,m,software,arms){
    // Match the flags and scoreboard after changing factions or replaying.
    const opponent=+(a.team!==r.team)
    arms?.attach(a,state,joints)
-   if(lod>1)applySkin(opponent,lod,joints)
+   if(lod>1)applySkin(opponent,lod,joints,a.i)
    else for(const {part,mesh} of batches[opponent*2+lod])mesh.setMatrixAt(mesh.count++,joints[part])
    if(field&&d<28)field.person(a,joints)
   }

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { furnishVilla } from '../src/villaFurnishings.js';
 import { HOUSE_PRINT, HOUSE_TITLES, spineTile, type PrintTile } from '../src/villaDomesticArt.js';
-import { VILLA_AQUARIUM } from '../src/villaLivingLayout.js';
+import { VILLA_AQUARIUM, VILLA_FIREPLACE_WALL, VILLA_TEA_BAR } from '../src/villaLivingLayout.js';
 
 type Point = [number, number, number];
 const scene = new THREE.Scene(), meshes: THREE.Mesh[] = [], captions = new Set<string>();
@@ -92,17 +92,47 @@ describe('domestic cabinetmaking in the furnished house',()=>{
     expect(front(hingeX,hy)-front(hingeX,fieldY)).toBeGreaterThan(.034);
   });
   it('really cuts rear mortar joints, beds a layer of ash under the grate, and keeps cold wood when switched off',()=>{
-    const seamX=-10.924+.318*3, shoot=(x:number,y:number)=>ray([x,y,.09],[0,0,-1],.58)!;
+    const lining=scene.getObjectByName('hearth/fired-surfaces') as THREE.Mesh;
+    const seamX=-10.924+.318*3, shoot=(x:number,y:number)=>ray([x,y,.09],[0,0,-1],.58,[...meshes,lining])!;
     const seam=shoot(seamX,.606),brick=shoot(seamX+.06,.606),bond=shoot(seamX,.766);
     expect(brick.point.z-seam.point.z).toBeGreaterThan(.037);expect(bond.point.z-seam.point.z).toBeGreaterThan(.037);
     expect(inTile(brick.uv!,HOUSE_PRINT.brick)).toBe(true);
-    const ash=down(-10.23,.307,.342,.1,[prints])!;expect(inTile(ash.uv!,HOUSE_PRINT.ash)).toBe(true);
-    const fuel=down(-10.18,.615,.326,.31,[prints])!;expect(inTile(fuel.uv!,HOUSE_PRINT.char)).toBe(true);expect(fuel.point.y-ash.point.y).toBeGreaterThan(.18);
+    const ash=down(-10.23,.307,.342,.1,[lining])!;expect(inTile(ash.uv!,HOUSE_PRINT.ash)).toBe(true);
+    const fuel=down(-10.18,.615,.326,.31,[lining])!;expect(inTile(fuel.uv!,HOUSE_PRINT.char)).toBe(true);expect(fuel.point.y-ash.point.y).toBeGreaterThan(.18);
     const fire:THREE.Mesh[]=[];scene.traverse(o=>{if(o instanceof THREE.Mesh && o.material instanceof THREE.MeshBasicMaterial && o.material.blending===THREE.AdditiveBlending && Math.abs(o.position.x+10)<.8)fire.push(o);});
     expect(fire.length).toBeGreaterThan(2);expect(fire.every(f=>f.geometry.hasAttribute('color'))).toBe(true);
     const state={evening:false,fireplace:false,gaming:false,fedUntil:0};furniture.update(2,state);
-    try{expect(fire.every(f=>!f.visible)).toBe(true);expect(down(-10.18,.615,.326,.31,[prints])!.point.y).toBeCloseTo(fuel.point.y,5);}
+    try{expect(fire.every(f=>!f.visible)).toBe(true);expect(down(-10.18,.615,.326,.31,[lining])!.point.y).toBeCloseTo(fuel.point.y,5);}
     finally{furniture.update(0,{...state,fireplace:true});}
+  });
+  it('fits the dry splits, brass and the four feet in the real alcove behind the tea counter front',()=>{
+    const basket=scene.getObjectByName('hearth/cast-grate') as THREE.Mesh;
+    const wood=scene.getObjectByName('hearth/fired-surfaces') as THREE.Mesh;
+    const x=VILLA_FIREPLACE_WALL.x;
+    const counter=VILLA_TEA_BAR.x-VILLA_TEA_BAR.width/2;
+    for(const z of [.023,.301])for(const foot of [1.495,1.789]){
+      const hit=ray([x+foot,-.025,z],[0,1,0],.035,[basket]);
+      expect(hit?.point.y).toBeCloseTo(0,6);
+    }
+    for (const q of [1.561,1.721]) {
+      const face=ray([x+q,.128,.513],[0,0,-1],.205,[...meshes,wood,basket]);
+      expect(face?.object===wood).toBe(true);
+      expect(inTile(face!.uv!,HOUSE_PRINT.endGrain)).toBe(true);
+    }
+    const bounds=new THREE.Box3();
+    const point=new THREE.Vector3();
+    for (const mesh of [wood,basket]){
+      const p=mesh.geometry.getAttribute('position');
+      for(let i=0;i<p.count;i++){
+        point.fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld);
+        if(point.x>x+1.43)bounds.expandByPoint(point);
+      }
+    }
+    expect(bounds.min.x-x).toBeGreaterThan(1.44);
+    expect(counter-bounds.max.x).toBeGreaterThan(.014);
+    expect(VILLA_TEA_BAR.z+VILLA_TEA_BAR.depth/2-bounds.max.z).toBeGreaterThan(.08);
+    expect(bounds.max.y).toBeLessThan(.46);
+    expect(bounds.min.y).toBeCloseTo(0,6);
   });
   it('places distinct garden prints in the three actual frames and seats the indoor fig below a returning pot lip',()=>{
     for(const [p,d,tile] of [ [[-10,2.24,.54],[0,0,-1],HOUSE_PRINT.water], [[-4.60,5.65,5.1],[1,0,0],HOUSE_PRINT.herbarium], [[-10.5,5.65,-9.59],[0,0,1],HOUSE_PRINT.glasshouse] ] as [Point,Point,PrintTile][]){

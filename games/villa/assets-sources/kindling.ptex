@@ -1,0 +1,76 @@
+{
+  "type": "graph",
+  "name": "VillaKindling",
+  "label": "Carrick Villa / cross checks on carbonised hardwood",
+  "node_position": {
+    "x": 0,
+    "y": 0
+  },
+  "parameters": {},
+  "connections": [
+    {
+      "from": "kindling",
+      "from_port": 0,
+      "to": "Material",
+      "to_port": 0
+    }
+  ],
+  "nodes": [
+    {
+      "type": "shader",
+      "name": "kindling",
+      "node_position": {
+        "x": -240,
+        "y": 0
+      },
+      "parameters": {
+        "slub": 0.94
+      },
+      "shader_model": {
+        "name": "Split charcoal with transverse checks",
+        "global": "",
+        "code": "",
+        "inputs": [],
+        "parameters": [
+          {
+            "name": "slub",
+            "type": "float",
+            "label": "Depth of burn",
+            "min": 0,
+            "max": 1,
+            "default": 0.94,
+            "step": 0.01
+          }
+        ],
+        "instance": "float hash_$name(vec2 p, vec2 n) {\n    p=p-floor((p+.25)/n)*n;\n    vec3 q=fract(vec3(p.x,p.y,p.x)*vec3(.1031,.1030,.0973));\n    q+=dot(q,q.yzx+33.33);\n    return fract((q.x+q.y)*q.z);\n}\nfloat grain_$name(vec2 uv, vec2 n) {\n    vec2 p=floor(uv*n), f=fract(uv*n);\n    f=f*f*f*(f*(f*6.-15.)+10.);\n    return mix(mix(hash_$name(p,n),hash_$name(p+vec2(1.,0.),n),f.x),\n               mix(hash_$name(p+vec2(0.,1.),n),hash_$name(p+vec2(1.),n),f.x),f.y)-.5;\n}\nvec2 cell_$name(vec2 uv, vec2 grid) {\n  vec2 f=uv*grid;\n  vec2 b=floor(f);\n  vec2 dist=vec2(20.);\n  for(int i=-1;i<=1;i++){\n    for(int j=-1;j<=1;j++){\n      vec2 h=b+vec2(float(i),float(j));\n      vec2 q=h+.5+.435*(2.*vec2(hash_$name(h,grid),hash_$name(h+vec2(49.,41.),grid))-1.)-f;\n      float d=dot(q,q);\n      dist=vec2(min(d,dist.x),min(dist.y,max(dist.x,d)));\n    }\n  }\n  return sqrt(dist);\n}\nfloat villa_$name(vec2 uv) {\n  // The stem runs along X. Cambium tears are longer than checks across\n  // the grain. Two warped neighbourhoods share some but not all breaks.\n  vec2 drift=vec2(grain_$name(uv,vec2(5.,13.)),grain_$name(uv,vec2(4.,6.)));\n  vec2 cleft=vec2(grain_$name(uv,vec2(18.,64.)),grain_$name(uv,vec2(31.,92.)));\n  vec2 p=uv+drift*vec2(.052,.031)+.0043*cleft;\n  vec2 grain=p+.0017*vec2(grain_$name(uv,vec2(66.,152.)),grain_$name(uv,vec2(211.,327.)));\n  vec2 plates=cell_$name(grain,vec2(12.,28.));\n  vec2 ribs=cell_$name(grain+.0031*cleft,vec2(7.,63.));\n  vec2 crumbs=cell_$name(grain,vec2(36.,47.));\n  float rough=grain_$name(uv,vec2(801.,827.));\n  float soot=grain_$name(uv,vec2(8.,16.));\n  float joint=1.-smoothstep(.009,.102+.06*soot,plates.y-plates.x);\n  float furrow=1.-smoothstep(.002,.132,ribs.y-ribs.x);\n  float cross=1.-smoothstep(.006,.102,crumbs.y-crumbs.x);\n  float ash=grain_$name(grain,vec2(118.,199.));\n  float growth=grain_$name(grain,vec2(12.,337.));\n  float level=.66-.126*plates.x+.126*growth+.167*soot+.164*ash+.19*rough;\n  level-=.056*cross+$slub*max(joint*.47,furrow*(.266+.38*cleft.x));\n  return clamp(level,.019,.985);\n}",
+        "outputs": [
+          {
+            "type": "f",
+            "f": "villa_$name($uv)",
+            "shortdesc": "Split charcoal with transverse checks"
+          }
+        ]
+      }
+    },
+    {
+      "type": "material",
+      "name": "Material",
+      "node_position": {
+        "x": 100,
+        "y": 0
+      },
+      "parameters": {
+        "albedo_color": {
+          "type": "Color",
+          "a": 1,
+          "r": 1,
+          "g": 1,
+          "b": 1
+        },
+        "metallic": 0,
+        "roughness": 0.91,
+        "size": 11
+      }
+    }
+  ]
+}

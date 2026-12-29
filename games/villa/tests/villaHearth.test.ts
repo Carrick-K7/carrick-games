@@ -3,6 +3,10 @@ import * as THREE from 'three';
 import { createDomesticPrintAtlas, HOUSE_PRINT, inkUV } from '../src/villaDomesticArt.js';
 import { bindVillaHearthReflection, createVillaHearth } from '../src/villaHearth.js';
 import { VILLA_FIREPLACE_WALL } from '../src/villaLivingLayout.js';
+import { fitFirebox } from '../src/villaFirebox.js';
+import { loadEmbers } from '../src/villaEmberSurface.js';
+import { VILLA_FIRE_TRANSFER } from '../src/villaKilnPlate.js';
+import { VILLA_EMBER_PLATE } from '../src/villaEmberPlate.js';
 import { addSurveyedSun } from '../src/villaSolarSurvey.js';
 
 function compileHook(material: THREE.Material) {
@@ -44,6 +48,11 @@ describe('Villa wood fire', () => {
       expect(data.uniforms.villaFire).toBe(fire);
       expect(data.vertexShader).toContain('flameRoot');
       const source = f.geometry.getAttribute('flameRoot');
+      const flow = f.geometry.getAttribute('flameFlow');
+      expect(flow.count).toBe(source.count);
+      expect(flow.itemSize).toBe(2);
+      expect(data.fragmentShader).toContain('plumeCell');
+      expect(data.fragmentShader).not.toContain('gl_FragCoord.xy /');
       for (let i = 0; i < source.count; i++) roots.add(source.getW(i));
     }
     expect(roots.size).toBeGreaterThan(8);
@@ -87,6 +96,66 @@ describe('Villa wood fire', () => {
     expect(fire.value.y).toBe(0);
     hearth.update(NaN,true,Infinity);
     expect(snapshot().every(Number.isFinite)).toBe(true);
+  });
+
+  it.each([true,false])('pairs the live heat with the independent kiln height map and preserves the surveyed sun (%s)',async valid=>{
+    const {fire,hearth}=fixture();
+    const map=new THREE.Texture(),close=vi.fn(),retire=vi.fn(),redraw=vi.fn();
+    map.name='house-impressions / library press';
+    const m=fitFirebox(scene,VILLA_FIREPLACE_WALL.x,VILLA_FIREPLACE_WALL.backZ,map);
+    const hardware=scene.getObjectByName('hearth/cast-grate') as THREE.Mesh;
+    const cast=compileHook(hardware.material as THREE.Material);
+    expect(cast.vertexShader).toContain('vCasting=position');
+    expect(cast.fragmentShader).toContain('ironSand');
+    expect(cast.fragmentShader).not.toContain('splitBand');
+    const plates=[VILLA_EMBER_PLATE.relief,VILLA_FIRE_TRANSFER.shade];
+    const image=vi.fn(async({size}:{size:number})=>{
+      const p=plates.find(t=>t.bytes===size)!;
+      return {width:p.w,height:valid||p===plates[0]?p.h:1024,close};
+    });
+    vi.stubGlobal('fetch',async(path:string)=>({ok:true,blob:async()=>({size:plates.find(p=>p.path===path)!.bytes})}));
+    vi.stubGlobal('createImageBitmap',image);
+    const job=loadEmbers(m,p=>p,redraw),neutral=m.normalMap!;
+    neutral.addEventListener('dispose',retire);
+    const provisional=m.aoMap!;
+    provisional.addEventListener('dispose',retire);
+    const sun=addSurveyedSun(scene);
+    try{
+      expect(m.normalScale.x).toBe(0);
+      const before=compileHook(m);
+      bindVillaHearthReflection(scene);
+      expect(await job.ready).toEqual({relief:'decoded',shade:valid?'decoded':'failed'});
+      expect(image).toHaveBeenCalledWith(expect.anything(),{colorSpaceConversion:'none',premultiplyAlpha:'none'});
+      expect(redraw).toHaveBeenCalledTimes(+valid);
+      expect(retire).toHaveBeenCalledTimes(2*Number(valid));
+      expect(m.map).toBe(map);
+      expect(m.normalScale.x).toBe(+valid);
+      expect(m.normalMap===neutral).toBe(!valid);
+      expect(m.normalMap!.channel).toBe(1);
+      expect(m.normalMap!.colorSpace).toBe(THREE.NoColorSpace);
+      expect(m.aoMap===provisional).toBe(!valid);
+      expect(m.aoMap!.channel).toBe(2);
+      expect(m.aoMap!.colorSpace).toBe(THREE.NoColorSpace);
+      const active=compileHook(m);
+      expect(active.fragmentShader).toContain('fromHotspot');
+      expect(active.fragmentShader).toContain('vAoMapUv');
+      expect(active.vertexShader).toBe(before.vertexShader);
+      expect(active.uniforms.villaSunDepth).toBeDefined();
+      expect(active.uniforms.villaSunDepth).toBe(before.uniforms.villaSunDepth);
+      expect(active.uniforms.villaFire).toBe(fire);
+      expect(active.uniforms.villaChar).toBeUndefined();
+      expect(active.fragmentShader.match(/uniform vec4 villaFire;/g)).toHaveLength(1);
+      expect(active.fragmentShader).toContain('vNormalMapUv');
+      expect(active.fragmentShader).toContain('splitBand');
+      hearth.update(2,true,.6);
+      expect(active.uniforms.villaFire.value.y).toBeGreaterThan(.7);
+      hearth.update(2,false,.6);
+      expect(active.uniforms.villaFire.value.y).toBe(0);
+    }finally{
+      sun.dispose();job.dispose();job.dispose();m.normalMap!.dispose();m.aoMap!.dispose();
+    }
+    expect(close).toHaveBeenCalledTimes(2);
+    expect(retire).toHaveBeenCalledTimes(2);
   });
 
   it('binds coals to the transformed print islands and firelight to the actual parquet alongside the sun', () => {
