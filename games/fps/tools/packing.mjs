@@ -10,7 +10,7 @@ export function header(meta){
 }
 // Keep every bit of the selected meshes. Adjacent positions, colours and
 // indices tend to be close, so gzip their byte-wise differences in planes.
-function planes(blocks,stride){
+function planes(blocks,stride,literal=0){
  const src=Buffer.concat(blocks),out=Buffer.alloc(src.length)
  // The baked lighting varies across a surface but usually tints RGB together.
  // Store R−G, G, B−G modulo 256 so all three channels round-trip exactly.
@@ -47,7 +47,7 @@ function planes(blocks,stride){
  }
  let offset=0
  for(let b=0;b<stride;b++){
-  const absolute=stride!==16||b<6||b===8||b>=12
+  const absolute=stride!==16||b<6||b===8||b>=12||(literal&(b<8?2:1))
   let previous=0
   for(let i=b;i<src.length;i+=stride){
    out[offset++]=src[i]-previous
@@ -77,7 +77,8 @@ function ranges(src,vertices,indices){
 export function packMeshes(archives,accept){
  return gzipSync(meshPayload(archives,accept),{level:9,memLevel:6})
 }
-export function meshPayload(archives,accept=()=>true){
+export function meshPayload(archives,accept=()=>true,literal=0){
+ assert(Number.isInteger(literal)&&literal>=0&&literal<4)
  const rows=[],points=[],faces=[],bounds=[]
  for(const src of archives){
   let offset=4+src.readUInt32LE()
@@ -98,7 +99,11 @@ export function meshPayload(archives,accept=()=>true){
  const meta=header(rows)
  // Planes, colour differences, ZigZag deltas, normal and chunk predictors.
  meta[3]|=0xf0
+ // Metadata is padded to a 4-byte boundary. Use the two low zero bits
+ // for literal colour (bit 0) and normal (bit 1) planes, respectively.
+ assert.equal(meta[0]&3,0)
+ meta[0]|=literal
  // These planes alternate between dense normals and long zero runs on
  // either side of a UV seam. Smaller deflate blocks adapt to each field.
- return Buffer.concat([meta,planes(points,16),planes(faces,4),planes(bounds,20)])
+ return Buffer.concat([meta,planes(points,16,literal),planes(faces,4),planes(bounds,20)])
 }

@@ -1,7 +1,7 @@
 import * as T from './vendor/three.core.js'
-import {onFullSize} from './preparation.js?v=2.22.32'
-import {texture} from './geo.js?v=2.22.32'
-import {collect} from './collection.js?v=2.22.32'
+import {onFullSize} from './preparation.js?v=2.22.33'
+import {texture} from './geo.js?v=2.22.33'
+import {collect,windscreen} from './collection.js?v=2.22.33'
 
 const cast=o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true}
 
@@ -11,7 +11,8 @@ const tires=['L','R'].flatMap(side=>[373,593,739].map((z,i)=>({
  key:'wheel_'+side+'_'+i,z:(z-543.5)*.00915
 })))
 const axis=(342.5-279.2)*.00915
-export const wheelRadius=62*.00915
+// The outer tread reaches the deck. Match its travel to the baked axle height.
+export const wheelRadius=axis
 export function rotateAxles(model,angle){
  const c=1-Math.cos(angle),s=Math.sin(angle)
  for(const {key,z} of tires){
@@ -69,6 +70,12 @@ function charred(m){
  })
  mat.map.anisotropy=4
  return mat
+}
+export function collapsedAtlas(m){
+ const hull=collect(m,'stranded')
+ for(const part of hull.children)if(part.name==='buckled'&&part.material===m.painted)part.material=charred(m)
+ hull.traverse(cast)
+ return hull
 }
 export function refineScorch(m,image){
  if(image?.width!==1024||image.height!==512)return
@@ -164,40 +171,6 @@ function livery(m){
   // Use a new source image so the software texture cache refreshes too.
   mat.map.image=draw(img).image;mat.map.needsUpdate=true
  })
- return mat
-}
-// The body paint uses the broad surface normals. Laminated glass picks
-// up the real sky at the reflected eye angle instead of a white hotspot.
-function windscreen(m,near){
- const key=near?'cabGlass':'windscreen'
- if(m[key])return m[key]
- const mat=m[key]=m.glass.clone()
- if(near){
-  mat.transparent=true
-  mat.opacity=.58
-  mat.depthWrite=false
- }
- mat.userData.sky=m.visor.userData.sky
- mat.userData.windscreen=true
- mat.metalness=.16
- mat.roughness=.245
- mat.customProgramCacheKey=()=>'pier-service-glazing'
- mat.onBeforeCompile=shader=>{
-  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-   vec3 eye=normalize(vViewPosition);
-   float grazing=pow(1.-clamp(dot(eye,normal),0.,1.),3.);
-   diffuseColor.a=mix(diffuseColor.a,1.,grazing);
-   vec3 skyColour=reflectedLight.indirectSpecular;
-   #if defined(USE_ENVMAP) && defined(ENVMAP_TYPE_CUBE_UV)
-    vec3 ray=envMapRotation*inverseTransformDirection(reflect(-eye,normal),viewMatrix);
-    skyColour=textureCubeUV(envMap,ray,.115).rgb;
-   #endif
-   outgoingLight-=.8*reflectedLight.directSpecular;
-   outgoingLight*=.67;
-   outgoingLight+=vec3(.083,.127,.156)*(.76+1.2*grazing)*skyColour;
-   #include <opaque_fragment>
-  `)
- }
  return mat
 }
 // Damage stays attached to a parking site. Local Z of the impact,
