@@ -1,9 +1,10 @@
+import { gatherings } from './villaGatherings.js';
 import * as THREE from 'three';
 import { board, casting, type FurnitureKit } from './villaFurnitureForms.js';
 import { along, panelDoor } from './villaCabinetmaker.js';
 import { HOUSE_PRINT, HOUSE_TITLES, inkUV, jacketTile, printChart, spineTile, type PrintTile } from './villaDomesticArt.js';
 
-export type Imprint={ press:THREE.Material; edition:number };
+export type Imprint={ press:THREE.Material; edition:number; folded?:boolean };
 /** A sewn volume, not a painted block. The case overhangs; the end of the
  * gatherings is slightly concave and does not coincide with the boards. */
 export function sewnVolume(k:FurnitureKit,x:number,y:number,z:number,w:number,h:number,d:number,cover:THREE.Material,lying=false,lean=0,ink?:Imprint){
@@ -31,16 +32,20 @@ export function sewnVolume(k:FurnitureKit,x:number,y:number,z:number,w:number,h:
   // Only the cut edges of paper are exposed. The first and last endpapers are
   // pasted to the boards; modelling hidden side walls there adds no surface.
   const pa=a-t, head=h*.5-.006, fore=-b+.009, rear=b-(hard?curve*1.65:t);
-  const pages=new THREE.BufferGeometry(),xyz:number[]=[],puv:number[]=[];
-  for(const py of [-head,head])for(const [px,pz] of [[-pa,fore],[0,fore+.005],[pa,fore],[pa,rear],[-pa,rear]]){
-    xyz.push(px,py,pz);puv.push(.5+px/w,.5+pz/d);
+  if(lying&&ink?.folded){
+    k.put(gatherings(pa,head,fore,rear,ink.edition),k.m.cream,x,cy,z,0,0,r);
+  }else{
+    const pages=new THREE.BufferGeometry(),xyz:number[]=[],puv:number[]=[];
+    for(const py of [-head,head])for(const [px,pz] of [[-pa,fore],[0,fore+.005],[pa,fore],[pa,rear],[-pa,rear]]){
+      xyz.push(px,py,pz);puv.push(.5+px/w,.5+pz/d);
+    }
+    // Concave fore-edge: head and tail use their actual polygon, not a fan
+    // crossing the centre notch. Wind separately for the top, bottom and mouth.
+    pages.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+    pages.setAttribute('uv',new THREE.Float32BufferAttribute(puv,2));
+    pages.setIndex([0,1,4,1,3,4,1,2,3, 5,9,6,6,9,8,6,8,7, 0,6,1,0,5,6,1,7,2,1,6,7]);
+    pages.computeVertexNormals();k.put(pages,k.m.cream,x,cy,z,0,0,r);
   }
-  // Concave fore-edge: head and tail use their actual polygon, not a fan
-  // crossing the centre notch. Wind separately for the top, bottom and mouth.
-  pages.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
-  pages.setAttribute('uv',new THREE.Float32BufferAttribute(puv,2));
-  pages.setIndex([0,1,4,1,3,4,1,2,3, 5,9,6,6,9,8,6,8,7, 0,6,1,0,5,6,1,7,2,1,6,7]);
-  pages.computeVertexNormals();k.put(pages,k.m.cream,x,cy,z,0,0,r);
   if(!ink || ink.edition%6===0){
     const band=new THREE.PlaneGeometry(w*.67,h*.012,2,1),v=band.getAttribute('position');
     for(let i=0;i<v.count;i++)v.setZ(i,b+curve*.65+.0005-Math.abs(v.getX(i)/a)*curve*.94);

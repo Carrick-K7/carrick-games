@@ -17,6 +17,7 @@ import { createSport } from './villaSportsModel.js';
 import { woodlandMaterial } from './villaWoodlandAtlas.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { loadSlip } from './villaSlipGlaze.js';
 import { loadEmbers } from './villaEmberSurface.js';
 import { loadSeatContacts } from './villaSeatContact.js';
 import { loadUpholstery } from './villaSalonFinish.js';
@@ -356,6 +357,7 @@ export class VillaScene {
   private readonly bronze?: ReturnType<typeof loadBronze>;
   private readonly quarry?: ReturnType<typeof loadVillaQuarry>;
   private readonly warpShadow?: ReturnType<typeof loadWarpShadow>;
+  private readonly slip?: ReturnType<typeof loadSlip>;
   private readonly embers?: ReturnType<typeof loadEmbers>;
   private readonly seatShadows?: ReturnType<typeof loadSeatContacts>;
   private readonly salonTextiles?: ReturnType<typeof loadUpholstery>;
@@ -640,6 +642,7 @@ export class VillaScene {
     const roomHDR = this.contactLight && this.renderer.capabilities.maxTextureSize >= 4096;
     if (roomHDR && resolveAsset && typeof createImageBitmap === 'function') {
       this.salonTextiles=loadUpholstery(this.furnishings.sewn,resolveAsset,indoorReady);
+      this.slip=loadSlip(this.furnishings.porcelain,resolveAsset,indoorReady);
       this.embers=loadEmbers(this.furnishings.fired,resolveAsset,indoorReady);
       this.seatShadows=loadSeatContacts(this.furnishings.sewn,resolveAsset,indoorReady);
       this.loom = loadVillaLoom(this.furnishings.sewn,resolveAsset,indoorReady);
@@ -1142,6 +1145,7 @@ export class VillaScene {
     this.quarry?.dispose();
     this.warpShadow?.dispose();
     this.embers?.dispose();
+    this.slip?.dispose();
     this.seatShadows?.dispose();
     this.salonTextiles?.dispose();
     this.loom?.dispose();

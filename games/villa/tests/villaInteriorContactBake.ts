@@ -26,6 +26,7 @@ export function isFixedRoomPart(m:THREE.Mesh){
   const rest=indoorPetFittings.get(m.parent.name);
   if(rest) return m.parent.parent instanceof THREE.Scene && m.name===rest.path[1] && m.material.name===rest.material && !m.morphTargetInfluences;
   return fixedOwners.has(m.parent.name) && (m.parent.name!==rootName||m.name==='Batched villa details'||
+    m.name==='salon/upper-service'||m.name==='salon/thrown-porcelain'||m.name==='salon/cut-quince'||/^salon\/table-(oak|walnut|satin|pad)$/.test(m.name)||
     m.name==='hearth/fired-surfaces'||m.name==='hearth/cast-grate'||m.name==='upholstery/loose-cushions');
 }
 // The emitters need a canvas to *describe* other materials, but no canvas colour is used for this measurement.

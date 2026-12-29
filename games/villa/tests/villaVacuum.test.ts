@@ -29,7 +29,8 @@ beforeAll(()=>{
   fixed=['villaGaming','garage-maintenance-equipment','garage-charging-pedestal'].map(name=>scene.getObjectByName(name)!);
   const beforeBind=performance.now();furniture.bindVacuumWorld({fixed,live:parked});
   if(process.env.CG_VACUUM_TRACE)console.info('1F static graph + external equipment bind (CPU ms):',Math.round(performance.now()-beforeBind));
-  stock=[...fixed,...['villa-snooker-table','villa-tea-bar','tea-room/display-wall','Kitchen/fridge-freezer','Villa pet rest furniture/living','Villa pet rest furniture/garage'].map(n=>scene.getObjectByName(n)!),...scene.getObjectsByProperty('name','Batched villa details')];
+  stock=[...fixed,...['villa-snooker-table','villa-tea-bar','tea-room/display-wall',
+    'salon/table-oak','salon/table-walnut','salon/table-satin','salon/table-pad','Kitchen/fridge-freezer','Villa pet rest furniture/living','Villa pet rest furniture/garage'].map(n=>scene.getObjectByName(n)!),...scene.getObjectsByProperty('name','Batched villa details')];
   scene.updateMatrixWorld(true);
 });
 afterAll(()=>{
