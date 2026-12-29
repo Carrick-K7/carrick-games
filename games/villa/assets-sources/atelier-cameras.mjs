@@ -1,3 +1,5 @@
+import { casingViews } from './casing-views.mjs';
+import { hemViews } from './hem-views.mjs';
 import { quiltViews } from './quilt-views.mjs';
 import { bowerViews } from './bower-views.mjs';
 import { woolViews } from './wool-views.mjs';
@@ -238,4 +240,16 @@ export const bedcovers=Object.keys(quiltViews);
 for(const name of bedcovers){
   if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
   cameras[name]=quiltViews[name];
+}
+
+export const hemlines=Object.keys(hemViews);
+for(const name of hemlines){
+  if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
+  cameras[name]=hemViews[name];
+}
+
+export const bedlinen=Object.keys(casingViews);
+for(const name of bedlinen){
+  if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
+  cameras[name]=casingViews[name];
 }

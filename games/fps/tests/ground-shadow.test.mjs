@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
-import {LightField,groundContact,groundSun} from '../dist/relight.js?v=2.22.37'
-import {free,makePort,trace} from '../dist/world.js?v=2.22.37'
-import {deckAt} from '../dist/layout.js?v=2.22.37'
+import {LightField,groundContact,groundSun} from '../dist/relight.js?v=2.22.38'
+import {free,makePort,trace} from '../dist/world.js?v=2.22.38'
+import {deckAt} from '../dist/layout.js?v=2.22.38'
 import {contactViews,groundViews} from '../tools/study-views.mjs'
 
 const port=makePort()

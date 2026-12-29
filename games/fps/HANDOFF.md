@@ -2,6 +2,8 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+- 2.22.38 的[摄影棚和转台](MODELING.md#22238武器库布光试装取景与模型检视)用 `node tools/studio-frames.mjs --check`、`node tests/studio.test.mjs` 与 `node tests/exhibit.test.mjs` 复查。用 `tools/studio-study.mjs` 在同一浏览器切换武器库、试装、性能卡和模型页，核对旧存档与原装预览。
+
 - 2.22.37 的[火焰、烟柱和漂尘](MODELING.md#22237爆炸烟柱和港区浮尘)执行 `node tools/finish/volume.mjs --check` 和 `node tests/volumes.test.mjs`。`--plumes --lens` 复查爆炸、车头、车门和港区扬尘。
 
 - 2.22.36 的[落地碎片和焦痕](MODELING.md#22236坠落碎片和地面沉积)用 `node tests/ruins.test.mjs`，`--settling --lens` 和[离线配方](tools/finish/README.md)复查。

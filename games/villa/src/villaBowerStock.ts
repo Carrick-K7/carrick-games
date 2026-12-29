@@ -13,6 +13,9 @@ import { headChannels } from './villaHeadboard.js';
 type Cut=THREE.BufferGeometry;
 type Pair=[Cut[],Cut[]];
 
+// Metres at one screen pixel. See measure-bedding-lod.mjs.
+export const BOWER_DEVIATION=.0042;
+
 /** Keep the bedrooms independent. A look from the main bed must not
  * promote the headboard on the opposite side of the house. */
 export function fitBower(root:THREE.Object3D,stock:VillaCloseStock,kit:FurnitureKit['m'],
@@ -21,7 +24,7 @@ export function fitBower(root:THREE.Object3D,stock:VillaCloseStock,kit:Furniture
   const finishes={oak:kit.oak,walnut:kit.walnut,brass:kit.brass,felt:kit.dark,cover};
   const w=bedHalf(room);
   const box=new THREE.Box3(new THREE.Vector3(-w,0,-1.87),new THREE.Vector3(w,1.8,1.95)).applyMatrix4(frame);
-  const toggle=new VillaCloseStock([box],.0042);
+  const toggle=new VillaCloseStock([box],BOWER_DEVIATION);
   const parts=new Map<BedFinish,Pair>();
   for(const tier of [0,1] as const){
     let origin=room==='master'?107:529;

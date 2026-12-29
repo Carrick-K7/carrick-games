@@ -464,3 +464,48 @@ it.each(VILLA_BEDS)('seats all four $id feet on the fitted pile, and the mattres
   },1080);
   expect(group.every((g,i)=>g.geometry===stock[i])).toBe(true);
 });
+
+it.each(VILLA_BEDS)('keeps all three woven cuts pinned while crossing $id at 1080p and 4K',bed=>{
+  const mesh=scene.getObjectByName('joinery/'+bed.id+'-linen') as THREE.Mesh;
+  const stock=furniture.closeStock;
+  const distant=mesh.geometry;
+  const eye=new THREE.PerspectiveCamera(62,16/9,.03,96);
+  let close:THREE.BufferGeometry|undefined;
+  let limit=0;
+  let seat:THREE.Box3|undefined;
+  stock.withFine(active=>{
+    const change=active.find(item=>item.mesh===mesh)!;
+    close=change.near;seat=change.sites![0];limit=change.deviation!;
+    expect(limit).toBe(.0042);
+    expect(mesh.geometry).toBe(close);
+    for(const [key,plane] of Object.entries(distant.attributes))expect(close.getAttribute(key)).toBe(plane);
+    const a=distant.index!,b=close.index!,uv=distant.getAttribute('uv');
+    const fixed=new Set(['quilt','throw','facing']);
+    const woven=(i:number)=>clothCutAt(uv.getX(i),uv.getY(i));
+    let pin=0;
+    const seen=new Set<string>();
+    while(pin<a.count&&fixed.has(woven(a.getX(pin)))){
+      seen.add(woven(a.getX(pin)));
+      pin++;
+    }
+    expect(seen).toEqual(fixed);
+    expect(pin%3).toBe(0);
+    expect(pin).toBeGreaterThan(250000);
+    let drift=0;
+    for(let i=0;i<pin;i++)if(a.getX(i)!==b.getX(i))drift++;
+    for(const idx of [a,b])for(let j=pin;j<idx.count;j+=3)if(fixed.has(woven(idx.getX(j))))drift++;
+    expect(drift).toBe(0);
+    expect(b.count).toBeGreaterThan(a.count);
+    if(process.env.DUVET_STUDY)console.log('pinned',bed.id,pin/3,a.count/3,b.count/3,uv.count);
+  });
+  const site=seat!,centre=site.getCenter(new THREE.Vector3());
+  for(const height of [1080,2160]){
+    const metres=height*.5*eye.projectionMatrix.elements[5]*limit;
+    for(const delta of [.001,-.001,.001]){
+      eye.position.copy(centre);eye.position.z=site.max.z+metres+delta;
+      eye.lookAt(centre);eye.updateMatrixWorld();
+      stock.draw(eye,()=>expect(mesh.geometry).toBe(delta>0?distant:close!),height);
+      expect(mesh.geometry).toBe(distant);
+    }
+  }
+});

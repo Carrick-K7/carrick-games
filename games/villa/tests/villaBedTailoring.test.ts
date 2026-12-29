@@ -102,7 +102,7 @@ describe.each([{room:'master', w:2.55, guest:false}, {room:'guest', w:2.1, guest
     } finally { g.dispose(); }
   });
 
-  it('anchors every tuft in an actual folded end and clears both timber rails along its full length', () => {
+  it('knots each common tuft into a hem, with manifold ends clear of the rails', () => {
     const g = bedLayer(w,'throw',guest), p = g.getAttribute('position'), [runner,...tufts] = cuts(g);
     const body = new THREE.BufferGeometry().setAttribute('position',p).setIndex(runner);
     const material = new THREE.MeshBasicMaterial({side:THREE.DoubleSide}), mesh = new THREE.Mesh(body,material);
@@ -111,7 +111,7 @@ describe.each([{room:'master', w:2.55, guest:false}, {room:'guest', w:2.1, guest
     try {
       for (const side of [-1,1]) {
         const end = tufts.filter(part => p.getX(part[0]) * side > 0);
-        expect(end.length).toBeGreaterThanOrEqual(8);
+        expect(end.length).toBe(guest?19:21);
         const anchors: THREE.Vector3[] = [];
         for (const part of end) {
           const knot = Array.from(new Set(part), point).sort((a,b) => b.y - a.y);
@@ -123,10 +123,24 @@ describe.each([{room:'master', w:2.55, guest:false}, {room:'guest', w:2.1, guest
           expect(anchor.y - seam.point.y).toBeLessThan(.009);
           anchors.push(anchor);
           const local = (i:number) => { const v = point(i); v.x *= side; return v; };
+          let clash=0,volume=0,min=Infinity;
+          const edges=new Set<number>(),stride=p.count;
           for (let i = 0; i < part.length; i += 3) {
+            for(let j=0;j<3;j++){
+              const a=part[i+j],b=part[i+(j+1)%3];
+              if(!edges.delete(b*stride+a))edges.add(a*stride+b);
+            }
+
             const tri = new THREE.Triangle(local(part[i]), local(part[i+1]), local(part[i+2]));
-            expect(sideRail.intersectsTriangle(tri)).toBe(false);
+            if(sideRail.intersectsTriangle(tri))clash++;
+            min=Math.min(min,tri.getArea());
+            volume+=side*tri.a.dot(tri.b.clone().cross(tri.c))/6;
           }
+          if(process.env.DUVET_STUDY&&(clash||min<1e-9||volume<=0||edges.size))console.log('branch',guest,side,edges.size,clash,min,volume);
+          expect(clash).toBe(0);
+          expect(edges.size).toBe(0);
+          expect(min).toBeGreaterThan(1e-9);
+          expect(volume).toBeGreaterThan(0);
         }
         const box = new THREE.Box3().setFromPoints(anchors);
         expect(box.max.z - box.min.z).toBeGreaterThan(.40);
