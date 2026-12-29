@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { type Kit, cream, custom, gold, ink, labels, paper, sign } from './kit.ts'
+import { type Kit, cream, custom, gold, ink, labels, paper, sign, iron } from './kit.ts'
 import { stations } from './map.ts'
 import { pi } from './math.ts'
 
@@ -79,6 +79,29 @@ export function platformCanopy(k: Kit, index: number) {
     const near = k.near
     k.near = true
     railing(k, index, side)
+    const metal=[0xe1b360,0xda815d,0x72b7c4][index]
+    // Drainage follows the outside of the arch. The downpipes are on
+    // columns away from Coral Bay's stairs and the airport passage.
+    k.box(0,3.069,side*4.463,23,.096,.127,iron,49)
+    k.box(0,3.143,side*4.516,23,.084,.028,metal,49)
+    k.box(0,2.91,side*4.283,6.529,.047,.15,metal,49)
+    k.box(0,1.895,side*4.283,6.529,.043,.152,metal,49)
+    for(const signX of [-1,1]){
+      k.box(signX*3.233,2.4,side*4.285,.055,1.047,.159,metal,49)
+      const x=signX*6
+      k.cyl(x,1.632,side*3.714,.072,2.445,0x68868b,49)
+      k.rod(x,2.845,side*3.714,x,3.073,side*4.467,.071,0x68868b,49)
+      for(const y of [.739,1.76,2.787])k.cyl(x,y,side*3.714,.094,.045,metal,49)
+      k.box(x,2.077,side*3.45,2.5,.591,.092,metal,49)
+    }
+    // Each arch sits on two diagonals with a gusset and a suspended
+    // strip light. The gables above the bridge guys remain open.
+    for(let x=-9;x<=9;x+=3){
+      k.rod(x,crown(3.38)-.116,3.38*side,x,crown(1.89)-.392,1.89*side,.066,cream,49,'b')
+      k.rod(x,crown(1.89)-.393,1.89*side,x,crown(1.89)-.046,1.89*side,.061,iron,49,'b')
+      k.box(x,crown(1.89)-.385,side*1.898,.153,.127,.155,metal,49)
+      if(x<9)k.box(x+1.5,crown(1.89)-.392,1.899*side,2.952,.062,.078,0xffe4ac,9)
+    }
     for (let x = -9; x <= 9; x += 3) {
       k.box(x, 0.587, side * 3.59, 0.219, 0.275, 0.224, enamel)
       k.box(x, 0.734, side * 3.59, 0.22, 0.04, 0.226, gold)

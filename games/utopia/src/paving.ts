@@ -64,6 +64,27 @@ vec3 pavingStone(vec3 a,vec2 p,bool curb,inout vec3 n){
  stone=mix(stone,stone*vec3(.54,.575,.61),seam);
  return mix(a,stone,fade);
 }
+// Two rows of truncated domes on the platform. The sheet coordinates
+// belong to the platform itself, so oblique stations keep parallel bands.
+vec3 tactileStrip(vec3 a, vec2 uv, vec2 metres, inout vec3 n){
+ if(n.y<.95)return a*.84;
+ bool north=metres.y>metres.x;
+ vec2 st=north?uv.yx:uv;
+ vec2 size=north?metres.yx:metres;
+ float columns=floor(size.x/.072);
+ vec2 cell=(st+.5)*vec2(columns,2.);
+ vec2 aa=fwidth(cell);
+ vec2 d=(fract(cell)-.5)*vec2(size.x/columns,size.y*.5);
+ float r=length(d);
+ float vis=1.-smoothstep(.16,.86,max(aa.x,aa.y));
+ float shoulder=smoothstep(.009,.014,r)*(1.-smoothstep(.015,.02,r));
+ n=fibreNormal(P,st*size,n,-d/max(.001,r)*(.62*vis*shoulder));
+ float button=1.-smoothstep(.011,.018,r);
+ float seat=smoothstep(.014,.018,r)*(1.-smoothstep(.019,.023,r));
+ float joint=abs(fract(cell.x/7.)-.5);
+ float seam=smoothstep(.479,.499,joint)*(1.-smoothstep(.18,.55,aa.x/7.));
+ return a*(.944+vis*(.171*button-.295*seat)-.292*seam);
+}
 // The waterfront uses a continuous distance coordinate through all eight
 // mitres. Its limestone face takes the same pores as the adjoining city,
 // with a salt fringe and damp stone following world height, even at bends.

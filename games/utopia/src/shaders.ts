@@ -207,8 +207,22 @@ void main(){
    spec=roadFinish(a,n,P,eye,sun,58.,0.,day,wet);
  }else if(sty==46.){
    vec2 p=Q.xz*V.yz;
-   a=pavingStone(a,vec2(p.x,p.y+4.73),false,n);
+   if(V.w==2.){
+     float along=V.y>V.z?p.x:p.y;
+     float t=along/.037;
+     float slot=1.-smoothstep(.186,.249,abs(fract(t)-.5));
+     a*=1.-.64*slot*(1.-smoothstep(.21,.63,fwidth(t)));
+   }else if(V.w>.5)a=tactileStrip(a,Q.xz,V.yz,n);
+   else a=pavingStone(a,vec2(p.x,p.y+4.73),false,n);
    spec=roadFinish(a,n,P,eye,sun,sty,0.,day,wet);
+ }
+ if(sty==22.){
+   float t=Q.x*62.;
+   float vis=1.-smoothstep(.156,.62,fwidth(t));
+   float q=fract(t);
+   float tooth=1.-smoothstep(.093,.176,abs(q-.5));
+   a*=1.-vis*tooth*.439;
+   spec=vis*(1.-smoothstep(.041,.123,abs(q-.306)))*vec3(.127,.149,.16);
  }
  if(sty==41.)a=runningField(Q,n);
  if(sty==40.)spec=masonryFinish(a,n,P,Q,eye,sun,V.yzw,day,wet);

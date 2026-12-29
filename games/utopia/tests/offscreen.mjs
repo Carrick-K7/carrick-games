@@ -3,6 +3,20 @@ import { LocalShade } from '../src/localShade.ts'
 import { roomDaylight, roomUniforms, setRoomLights, petPatch } from '../src/roomLight.ts'
 import { wetProjection } from '../src/wetStreet.ts'
 import { meshData } from './meshData.mjs'
+import { endianness } from 'node:os'
+
+// Use the same float32 inputs as WebGL. Expanding every scalar to decimal
+// JSON can exceed V8's single-string limit on a fully populated reef.
+const nativeLE = endianness() === 'LE'
+function packed(values) {
+  const f = new Float32Array(values)
+  for (let i = 0; i < f.length; i++) {
+    if (!Number.isFinite(f[i])) throw Error('Invalid offscreen attribute at ' + i)
+    if (f[i] === 0) f[i] = 0 // Match JSON's unsigned zero.
+  }
+  const bytes = Buffer.from(f.buffer)
+  return (nativeLE ? bytes : bytes.swap32()).toString('base64')
+}
 // Headless geometry / shader regression input. This does not require a browser or DOM.
 import { reefArt } from '../src/oceanArt.ts'
 import { flightAt } from '../src/flights.ts'
@@ -80,9 +94,9 @@ function record(name, hour = 15.13) {
       kinds.add(renderedKind)
       meshes.push({
         kind: renderedKind,
-        mat: b.mat.slice(0, b.mesh.count * 16),
-        col: b.col.slice(0, b.mesh.count * 3),
-        fx: b.fx.slice(0, b.mesh.count * 4),
+        mat: packed(b.mat.slice(0, b.mesh.count * 16)),
+        col: packed(b.col.slice(0, b.mesh.count * 3)),
+        fx: packed(b.fx.slice(0, b.mesh.count * 4)),
         show,
         reflect: !b.near && (k === dyn || mirrorFrustum.intersectsObject(b.mesh)),
         static: k === stat,
@@ -90,7 +104,7 @@ function record(name, hour = 15.13) {
     }
   const geo = {}
   for (const id of kinds) {
-    geo[id] = meshData(shapes[id])
+    geo[id] = meshData(shapes[id]).map(packed)
   }
   const indoor = rig.street?.building || w.rooms.watching?.visit?.l
   const unit = rig.street?.unit ?? w.rooms.watching?.visit?.unit ?? 0
