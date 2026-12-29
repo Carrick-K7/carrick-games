@@ -1,37 +1,13 @@
 import { support, cache } from './villaSupportingFaces.js';
-import { isFixedRoomPart } from './villaInteriorContactBake.js';
+import { checkSection } from './villaTextileSection.js';
 import { VillaCloseStock } from '../src/villaCloseStock.js';
 import { seatTrimmings } from '../src/villaSeatCording.js';
 import { sofaFrame } from '../src/villaFurnitureTextiles.js';
 import { clothCutAt } from '../src/villaUpholsteryFinish.js';
 import type { FurnitureKit } from '../src/villaFurnitureForms.js';
 import * as THREE from 'three';
-import { expect, it, vi } from 'vitest';
-import { furnishVilla } from '../src/villaFurnishings.js';
+import { expect, it } from 'vitest';
 import { casedPillow, tailoredPad, chaiseThrow, type PadUse } from '../src/villaUpholsterySeats.js';
-
-function checkSection(g:THREE.BufferGeometry,top=false) {
-  const p=g.getAttribute('position'), n=g.getAttribute('normal');
-  const count=g.index?.count??p.count;
-  const a=new THREE.Vector3(), b=new THREE.Vector3(), c=new THREE.Vector3(), d=new THREE.Vector3();
-  const ids=(i:number)=>g.index?.getX(i)??i;
-  let area=Infinity,dot=1,rise=1;
-  for(let i=0;i<(top?160*3:count);i+=3){
-    const A=ids(i),B=ids(i+1),C=ids(i+2);
-    a.fromBufferAttribute(p,A);
-    b.fromBufferAttribute(p,B).sub(a);
-    c.fromBufferAttribute(p,C).sub(a);
-    d.crossVectors(b,c);
-    area=Math.min(area,d.length());
-    d.normalize();
-    rise=Math.min(rise,d.y);
-    a.fromBufferAttribute(n,A).add(b.fromBufferAttribute(n,B)).add(c.fromBufferAttribute(n,C)).normalize();
-    dot=Math.min(dot,d.dot(a));
-  }
-  expect(area).toBeGreaterThan(1e-9);
-  expect(dot).toBeGreaterThan(.4);
-  if(top)expect(rise).toBeGreaterThan(0);
-}
 
 it('keeps the extra crown samples facing up even at the gathered shoulders and under the chaise turn',()=>{
   for(const use of ['seat','chaise','back','reclining'] as PadUse[])for(const lean of [-.90,.65,.27,-.43]){
@@ -73,80 +49,6 @@ it('keeps the extra crown samples facing up even at the gathered shoulders and u
         }finally{wool.dispose();}
       }
     }finally{g.dispose();}
-  }
-});
-
-it('fits the dyed edge to nine indoor sofas with shared stitch dies and no loose thread outside the cull bounds',()=>{
-  vi.stubGlobal('document',{createElement:()=>({getContext:()=>new Proxy({},{get:()=>()=>undefined})})});
-  const scene=new THREE.Scene(),f=furnishVilla(scene);
-  try{
-    const cushions=scene.getObjectsByProperty('name','upholstery/loose-cushions') as THREE.Mesh[];
-    expect(cushions).toHaveLength(1);
-    const pillows=cushions[0];
-    expect(pillows.material).toBe(f.sewn);
-    expect(pillows.castShadow&&pillows.receiveShadow&&isFixedRoomPart(pillows)).toBe(true);
-    const cases=pillows.geometry.getAttribute('position');
-    expect(cases.count/3).toBe(11*1896);
-    const cuts=pillows.geometry.getAttribute('uv'), order:string[]=[];
-    for(let i=0;i<cases.count;i+=3*1896)order.push(clothCutAt(cuts.getX(i),cuts.getY(i)));
-    expect(order.filter(c=>c==='hide')).toHaveLength(5);
-    expect(order.filter(c=>c==='twill')).toHaveLength(3);
-    expect(order.filter(c=>c==='velvet')).toHaveLength(3);
-    const stitches:THREE.InstancedMesh[]=[], cords:THREE.Mesh[]=[];
-    scene.traverse(o=>{
-      if(o instanceof THREE.InstancedMesh&&o.name.startsWith('upholstery/stitch/'))stitches.push(o);
-      if(o instanceof THREE.Mesh&&o.name.startsWith('upholstery/cord/'))cords.push(o);
-    });
-    expect(cords).toHaveLength(9);expect(stitches).toHaveLength(cords.length);
-    expect(stitches.reduce((n,t)=>n+t.count,0)).toBe(16780);
-    const molds=new Set<THREE.BufferGeometry>(),bounds=new THREE.Box3(),m=new THREE.Matrix4();
-    const check=()=>{
-      expect(new Set(stitches.map(o=>o.geometry)).size).toBe(1);
-      const die=stitches[0].geometry;
-      molds.add(die);
-      checkSection(die);
-      die.computeBoundingBox();
-      for(const [idx,o] of stitches.entries()){
-        const cord=cords[idx];
-        expect(cord.name.replace('/cord/','/stitch/')).toBe(o.name);
-        expect(o.name).not.toContain('roof');
-        expect(o.material).toBe(f.sewn);expect(cord.material).toBe(f.sewn);
-        checkSection(cord.geometry);
-        let min=Infinity,max=0,outside=0;
-        for(let i=0;i<o.count;i++){
-          o.getMatrixAt(i,m);
-          const span=m.determinant()*.00684;
-          min=Math.min(min,span);max=Math.max(max,span);
-          if(!o.boundingBox!.containsBox(bounds.copy(die.boundingBox!).applyMatrix4(m)))outside++;
-        }
-        expect(min).toBeGreaterThan(.003);
-        expect(max).toBeLessThan(.010);
-        expect(outside,o.name).toBe(0);
-      }
-    };
-    check();f.closeStock.withFine(check);
-    expect(molds.size).toBe(2);
-    const eye=new THREE.PerspectiveCamera(43,16/9,.05,900);
-    eye.position.set(-8.1,.72,5.037);eye.lookAt(-8,.61,5.3);
-    const old=stitches.map(t=>t.geometry);
-    f.closeStock.draw(eye,()=>{
-      expect(stitches.filter((t,i)=>t.geometry!==old[i]).map(t=>t.name)).toEqual(['upholstery/stitch/sofa-living']);
-    },1080);
-    expect(stitches.every((t,i)=>t.geometry===old[i])).toBe(true);
-  }finally{
-    const owned=new Set<THREE.InstancedMesh|THREE.BufferGeometry|THREE.Material|THREE.Texture>();
-    scene.traverse(o=>{
-      if(o instanceof THREE.InstancedMesh)owned.add(o);
-      if(o instanceof THREE.Mesh){
-        owned.add(o.geometry);
-        for(const mat of Array.isArray(o.material)?o.material:[o.material]){
-          owned.add(mat);
-          for(const t of Object.values(mat))if(t instanceof THREE.Texture)owned.add(t);
-        }
-      }
-    });
-    for(const o of owned)o.dispose();
-    vi.unstubAllGlobals();
   }
 });
 

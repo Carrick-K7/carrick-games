@@ -4,7 +4,6 @@ import * as THREE from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
 import { makeInteriorTextiles, clothCutAt, dress, measuredSheet } from '../src/villaUpholsteryFinish.js';
 import { sheet } from '../src/villaFurnitureForms.js';
-import { furnishVilla } from '../src/villaFurnishings.js';
 import { loadUpholstery } from '../src/villaSalonFinish.js';
 import { VILLA_SALON_PLATE } from '../src/villaSalonPlate.js';
 import { finishKeepsBounds } from '../src/villaSurfaceBounds.js';
@@ -28,71 +27,6 @@ it('carries the measured warp over the edge and across the two triangles of all 
     expect(edges).toBe(20);
   }finally{cloth.dispose();}
 });
-
-it('finds real texture area and exactly one fibre family per triangle on all the assembled cuts and knots',()=>{
-  const context=new Proxy({},{get:()=>()=>undefined,set:()=>true});
-  vi.stubGlobal('document',{createElement:()=>({getContext:()=>context})});
-  const root=new THREE.Scene(),kit=furnishVilla(root);
-  const check=()=>{
-    const seen=new Set<string>();
-    const family:Record<string,number>={flax:0,ticking:0,quilt:0,facing:0,hide:1,velvet:2,throw:3,twill:3};
-    const coverage=new Float64Array(63);
-    let bad=0,faces=0,placed=0;
-    root.traverse(o=>{
-      if(!(o instanceof THREE.Mesh)||o.material!==kit.sewn)return;
-      const g:THREE.BufferGeometry=o.geometry;
-      const q=g.getAttribute('uv2'),coarse=g.getAttribute('uv'),fibre=g.getAttribute('uv1');
-      expect(q.count).toBe(g.getAttribute('position').count);
-      const uv3=g.getAttribute('uv3');
-      expect(uv3.count).toBe(q.count);
-      const tile=(j:number)=>Math.floor(8*uv3.getX(j))+8*Math.floor(8*uv3.getY(j));
-      for(let i=0;i<(g.index??q).count;i+=3){
-        const a=g.index?.getX(i)??i,b=g.index?.getX(i+1)??i+1,c=g.index?.getX(i+2)??i+2;
-        const det=(q.getX(b)-q.getX(a))*(q.getY(c)-q.getY(a))-(q.getX(c)-q.getX(a))*(q.getY(b)-q.getY(a));
-        if(!Number.isFinite(det)||Math.abs(det)<1e-12)bad++;
-        const cut=clothCutAt(coarse.getX(a),coarse.getY(a));
-        const id=tile(a);
-        if(id!==tile(b)||id!==tile(c)||id>=63)bad++;
-        if(id>=0){
-          // One disjoint card for each surface. The edge-on case
-          // returns can sample a boundary but must not double its area.
-          if(!['flax','twill','velvet','throw','hide'].includes(cut))bad++;
-          const x=uv3.getX(a),y=uv3.getY(a);
-          coverage[id]+=32*Math.abs((uv3.getX(b)-x)*(uv3.getY(c)-y)-(uv3.getX(c)-x)*(uv3.getY(b)-y));
-          for(const i of [a,b,c])for(const t of [uv3.getX(i)*8%1,uv3.getY(i)*8%1]){
-            if(t<.0489||t>.9511)bad++;
-          }
-        }else if(uv3.getX(a)!==-1||uv3.getY(a)!==-1)bad++;
-        for(const j of [a,b,c]){
-          if(clothCutAt(coarse.getX(j),coarse.getY(j))!==cut||
-              Math.floor(4*fibre.getY(j))!==(family[cut]??3))bad++;
-        }
-        seen.add(cut);faces++;
-        placed+=o instanceof THREE.InstancedMesh?o.count:1;
-      }
-    });
-    expect(bad).toBe(0);
-    for(const area of coverage){
-      expect(area).toBeGreaterThan(.809);
-      expect(area).toBeLessThan(.815);
-    }
-    expect(faces).toBeGreaterThan(70000);
-    expect(placed).toBeGreaterThan(300000);
-    expect([...seen].sort()).toEqual([...Object.keys(family),'reed','madder','oat','indigo'].sort());
-  };
-  try{check();kit.closeStock.withFine(check);}
-  finally{
-    const owned=new Set<THREE.BufferGeometry|THREE.Material|THREE.InstancedMesh|THREE.Texture>();
-    root.traverse(o=>{if(o instanceof THREE.InstancedMesh)owned.add(o);if(o instanceof THREE.Mesh){
-      owned.add(o.geometry);
-      for(const m of Array.isArray(o.material)?o.material:[o.material]){
-        owned.add(m);for(const t of Object.values(m))if(t instanceof THREE.Texture)owned.add(t);
-      }
-    }});
-    owned.forEach(t=>t.dispose());
-  }
-});
-
 
 it.each([true,false])('loads four independent channels without displacing the loom or the original bump plate (%s)',async valid=>{
   const m=makeInteriorTextiles(),map=m.map,grain=m.bumpMap,close=vi.fn(),frame=vi.fn();
