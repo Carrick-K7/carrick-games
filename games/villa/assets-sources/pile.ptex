@@ -1,0 +1,76 @@
+{
+  "type": "graph",
+  "name": "VillaSalonVELOURS",
+  "label": "Carrick Villa / short nap / brushed seat",
+  "node_position": {
+    "x": 0,
+    "y": 0
+  },
+  "parameters": {},
+  "connections": [
+    {
+      "from": "velours",
+      "from_port": 0,
+      "to": "Material",
+      "to_port": 0
+    }
+  ],
+  "nodes": [
+    {
+      "type": "shader",
+      "name": "velours",
+      "node_position": {
+        "x": -240,
+        "y": 0
+      },
+      "parameters": {
+        "slub": 0.78
+      },
+      "shader_model": {
+        "name": "Sheared velvet with brushed pile",
+        "global": "",
+        "code": "",
+        "inputs": [],
+        "parameters": [
+          {
+            "name": "slub",
+            "type": "float",
+            "label": "Fibre variation",
+            "min": 0,
+            "max": 1,
+            "default": 0.78,
+            "step": 0.01
+          }
+        ],
+        "instance": "float hash_$name(vec2 p, vec2 n) {\n    p=mod(p,n);\n    vec3 q=fract(vec3(p.x,p.y,p.x)*vec3(.1031,.1030,.0973));\n    q+=dot(q,q.yzx+33.33);\n    return fract((q.x+q.y)*q.z);\n}\nfloat grain_$name(vec2 uv, vec2 n) {\n    vec2 p=floor(uv*n), f=fract(uv*n);\n    f=f*f*f*(f*(f*6.-15.)+10.);\n    return mix(mix(hash_$name(p,n),hash_$name(p+vec2(1.,0.),n),f.x),\n               mix(hash_$name(p+vec2(0.,1.),n),hash_$name(p+vec2(1.),n),f.x),f.y)-.5;\n}\nfloat villa_$name(vec2 uv) {\n  float sweep=grain_$name(uv,vec2(9.,7.));\n  float tuft=grain_$name(uv,vec2(32.,23.));\n  vec2 wave=uv+vec2(.003*sweep,.001*tuft);\n  float under=grain_$name(wave,vec2(52.,28.));\n  float nap=grain_$name(wave,vec2(750.,411.));\n  float fibre=grain_$name(wave,vec2(1289.,1063.));\n  float cluster=grain_$name(wave,vec2(275.,138.));\n  return clamp(.515+.178*sweep+.128*tuft+.069*under+.167*cluster+$slub*(.546*nap+.407*fibre),.023,.976);\n}",
+        "outputs": [
+          {
+            "type": "f",
+            "f": "villa_$name($uv)",
+            "shortdesc": "Sheared velvet with brushed pile"
+          }
+        ]
+      }
+    },
+    {
+      "type": "material",
+      "name": "Material",
+      "node_position": {
+        "x": 100,
+        "y": 0
+      },
+      "parameters": {
+        "albedo_color": {
+          "type": "Color",
+          "a": 1,
+          "r": 1,
+          "g": 1,
+          "b": 1
+        },
+        "metallic": 0,
+        "roughness": 0.9,
+        "size": 11
+      }
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "type": "graph",
+  "name": "VillaSalonPEBBLE",
+  "label": "Carrick Villa / saddle hide / irregular grain",
+  "node_position": {
+    "x": 0,
+    "y": 0
+  },
+  "parameters": {},
+  "connections": [
+    {
+      "from": "pebble",
+      "from_port": 0,
+      "to": "Material",
+      "to_port": 0
+    }
+  ],
+  "nodes": [
+    {
+      "type": "shader",
+      "name": "pebble",
+      "node_position": {
+        "x": -240,
+        "y": 0
+      },
+      "parameters": {
+        "slub": 0.78
+      },
+      "shader_model": {
+        "name": "Pebbled full grain and hair pores",
+        "global": "",
+        "code": "",
+        "inputs": [],
+        "parameters": [
+          {
+            "name": "slub",
+            "type": "float",
+            "label": "Fibre variation",
+            "min": 0,
+            "max": 1,
+            "default": 0.78,
+            "step": 0.01
+          }
+        ],
+        "instance": "float hash_$name(vec2 p, vec2 n) {\n    p=p-floor((p+.25)/n)*n;\n    vec3 q=fract(vec3(p.x,p.y,p.x)*vec3(.1031,.1030,.0973));\n    q+=dot(q,q.yzx+33.33);\n    return fract((q.x+q.y)*q.z);\n}\nfloat grain_$name(vec2 uv, vec2 n) {\n    vec2 p=floor(uv*n), f=fract(uv*n);\n    f=f*f*f*(f*(f*6.-15.)+10.);\n    return mix(mix(hash_$name(p,n),hash_$name(p+vec2(1.,0.),n),f.x),\n               mix(hash_$name(p+vec2(0.,1.),n),hash_$name(p+vec2(1.),n),f.x),f.y)-.5;\n}\nvec2 hide_$name(vec2 uv, vec2 grid) {\n  vec2 f=uv*grid;\n  vec2 b=floor(f);\n  vec2 dist=vec2(20.);\n  for(int i=-1;i<=1;i++){\n    for(int j=-1;j<=1;j++){\n      vec2 h=b+vec2(float(i),float(j));\n      vec2 q=h+.5+.435*(2.*vec2(hash_$name(h,grid),hash_$name(h+vec2(49.,41.),grid))-1.)-f;\n      float d=dot(q,q);\n      dist=vec2(min(d,dist.x),min(dist.y,max(dist.x,d)));\n    }\n  }\n  return sqrt(dist);\n}\nfloat villa_$name(vec2 uv) {\n  vec2 n=vec2(grain_$name(uv,vec2(17.,29.)),grain_$name(uv,vec2(33.,13.)));\n  vec2 r=vec2(grain_$name(uv,vec2(84.,75.)),grain_$name(uv,vec2(92.,119.)));\n  vec2 q=uv+.0063*n+.00278*r;\n  vec2 skin=hide_$name(q,vec2(154.,195.));\n  vec2 block=hide_$name(q,vec2(16.,26.));\n  float crease=mix(.07,.32,grain_$name(uv,vec2(87.,97.))+.5);\n  float mid=smoothstep(-.069,crease,skin.y-skin.x);\n  float patches=grain_$name(uv,vec2(39.,65.));\n  float variation=grain_$name(uv,vec2(236.,297.));\n  float deep=smoothstep(0.,.081,block.y-block.x);\n  float hair=grain_$name(q,vec2(584.,866.));\n  float pores=smoothstep(.214,.475,hair);\n  float body=(.206+.22*patches)*mid+.092*deep+.33*sqrt(max(0.,1.-skin.x*skin.x));\n  return clamp(.125+body-$slub*.348*pores+.184*grain_$name(q,vec2(693.,823.))+.096*variation+.145*n.y,.069,.978);\n}",
+        "outputs": [
+          {
+            "type": "f",
+            "f": "villa_$name($uv)",
+            "shortdesc": "Pebbled full grain and hair pores"
+          }
+        ]
+      }
+    },
+    {
+      "type": "material",
+      "name": "Material",
+      "node_position": {
+        "x": 100,
+        "y": 0
+      },
+      "parameters": {
+        "albedo_color": {
+          "type": "Color",
+          "a": 1,
+          "r": 1,
+          "g": 1,
+          "b": 1
+        },
+        "metallic": 0,
+        "roughness": 0.49,
+        "size": 11
+      }
+    }
+  ]
+}

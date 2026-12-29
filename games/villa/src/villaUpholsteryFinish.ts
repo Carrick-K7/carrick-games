@@ -140,9 +140,39 @@ export function measuredSheet(g: THREE.BufferGeometry, w: number, length: number
   return g;
 }
 
+/** Continue the yarn down the thickness of a cut. sheet() gives both
+ * faces the same dye coordinates so the pattern matches the reverse.
+ * The two triangles of each boxing strip need their own *physical*
+ * area for the tangent frame. Carry the front edge over both returns.
+ * Vertices are already expanded, in [A,B,b, A,b,a] order. */
+function yarnChart(g:THREE.BufferGeometry){
+  const p=g.getAttribute('position'),q=g.getAttribute('uv').clone();
+  const depth=(i:number,j:number)=>Math.hypot(p.getX(i)-p.getX(j),p.getY(i)-p.getY(j),p.getZ(i)-p.getZ(j));
+  for(let i=0;i+5<q.count;i+=3){
+    const u=q.getX(i),v=q.getY(i);
+    if(q.getX(i+1)!==q.getX(i+2)||q.getY(i+1)!==q.getY(i+2)||
+      u!==q.getX(i+5)||v!==q.getY(i+5)||depth(i,i+3)!==0||depth(i+2,i+4)!==0)continue;
+    const a=depth(i,i+5),b=depth(i+1,i+2);
+    if(u===q.getX(i+1)&&v!==q.getY(i+1)){
+      const out=u>0?1:-1;
+      q.setX(i+2,u+out*b);q.setX(i+4,u+out*b);q.setX(i+5,u+out*a);
+    }else if(v===q.getY(i+1)&&u!==q.getX(i+1)){
+      const out=v>0?1:-1;
+      q.setY(i+2,v+out*b);q.setY(i+4,v+out*b);q.setY(i+5,v+out*a);
+    }
+    i+=3;
+  }
+  return q;
+}
+
 export function dress(source: THREE.BufferGeometry, cut: ClothCut, dye: THREE.ColorRepresentation = 0xffffff, bordered = false) {
   const g = source.index ? source.toNonIndexed() : source; if (source !== g) source.dispose();
+  if (source.userData.villaLooseCushion) g.userData.villaLooseCushion = true;
   const uv = g.getAttribute('uv'), shape = g.getAttribute('uv1'), shade = g.getAttribute('color');
+  // Keep the continuous pattern in metres before cutting the dye and
+  // the legacy micro-grain into separate strips, including both returns.
+  g.setAttribute('uv2',yarnChart(g));
+  if(!g.hasAttribute('uv3'))g.setAttribute('uv3',new THREE.BufferAttribute(new Float32Array(uv.count*2).fill(-1),2));
   const micro = new Float32Array(uv.count * 2), rgb = new Float32Array(uv.count * 3), tint = new THREE.Color(dye);
   const rug = rugWeaves.indexOf(cut as RugWeave), bolt = bolts.indexOf(cut as typeof bolts[number]), yarn = rug >= 0 ? 3 : family[bolt];
   // Choose a period-equivalent chart for each triangle. High-frequency detail

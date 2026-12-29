@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.22.22'
-import {Tape,action} from '../dist/tape.js?v=2.22.22'
-import {fullMask,customize,withSight,opticChoices} from '../dist/attachments.js?v=2.22.22'
-import {checkMatch} from '../dist/matches.js?v=2.22.22'
-import {outcome} from '../dist/outcome.js?v=2.22.22'
-import {tricks} from '../dist/tricks.js?v=2.22.22'
-import {knifeTime} from '../dist/loadout.js?v=2.22.22'
+import {Round} from '../dist/sim.js?v=2.22.23'
+import {Tape,action} from '../dist/tape.js?v=2.22.23'
+import {fullMask,customize,withSight,opticChoices} from '../dist/attachments.js?v=2.22.23'
+import {checkMatch} from '../dist/matches.js?v=2.22.23'
+import {outcome} from '../dist/outcome.js?v=2.22.23'
+import {tricks} from '../dist/tricks.js?v=2.22.23'
+import {knifeTime} from '../dist/loadout.js?v=2.22.23'
 import {Group,Vector3} from '../dist/vendor/three.module.js'
-import {flourish} from '../dist/blade-art.js?v=2.22.22'
+import {flourish} from '../dist/blade-art.js?v=2.22.23'
 
 for(const format of [0,1,2,3]){
  const tape=new Tape({seed:40524,kit:6,sidearm:3,mods:{3:1},format})

@@ -1,5 +1,5 @@
 import * as T from './vendor/three.core.js';
-import {onFullSize} from './preparation.js?v=2.22.22'
+import {onFullSize} from './preparation.js?v=2.22.23'
 const primitives={
  cube:new T.BoxGeometry(),plane:new T.PlaneGeometry(),ball:new T.SphereGeometry(.5,10,7),smooth:new T.SphereGeometry(.5,16,10),
  wheel:new T.TorusGeometry(.45,.05,6,20),cyl:new T.CylinderGeometry(.5,.5,1,12),round:new T.CylinderGeometry(.5,.5,1,24),silo:new T.CylinderGeometry(.5,.5,1,72),cone:new T.CylinderGeometry(.38,.5,1,10),rock:new T.DodecahedronGeometry(.5,0)
@@ -7,6 +7,103 @@ const primitives={
 const m=new T.Matrix4(),n=new T.Matrix3(),p=new T.Vector3(),v=new T.Vector3(),sc=new T.Vector3(),e=new T.Euler(),quat=new T.Quaternion(),col=new T.Color(),axis=new T.Vector3(0,1,0);
 export const PI=Math.PI;
 export const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
+// In local art space the profile is normalised for Pack.add. Pick the
+// chart axis on the physical shape, then restore the old transform.
+// No atlas is allocated and the software path reuses the same chunks.
+function hardSurface(xyz,normal,index,scale,frequency){
+ const pos=[],norm=[],uv=[],faces=[],corners=new Int32Array(xyz.length)
+ for(let j=0;j<index.length;j+=3){
+  const a=index[j]*3,b=index[j+1]*3,c=index[j+2]*3
+  const dx=(xyz[b]-xyz[a])*scale[0],dy=(xyz[b+1]-xyz[a+1])*scale[1],dz=(xyz[b+2]-xyz[a+2])*scale[2]
+  const ex=(xyz[c]-xyz[a])*scale[0],ey=(xyz[c+1]-xyz[a+1])*scale[1],ez=(xyz[c+2]-xyz[a+2])*scale[2]
+  const x=Math.abs(dy*ez-dz*ey),y=Math.abs(dz*ex-dx*ez),z=Math.abs(dx*ey-dy*ex)
+  const plane=x>y&&x>z?0:y>z?1:2
+  const u=plane===2?0:2,v=plane===1?0:1
+  for(let k=j;k<j+3;k++){
+   const p=index[k]*3,id=p+plane
+   if(!corners[id]){
+    corners[id]=pos.length/3+1
+    pos.push(xyz[p],xyz[p+1],xyz[p+2])
+    norm.push(normal[p],normal[p+1],normal[p+2])
+    uv.push(xyz[p+u]*scale[u]*frequency+.5,xyz[p+v]*scale[v]*frequency+.5)
+   }
+   faces.push(corners[id]-1)
+  }
+ }
+ const g=new T.BufferGeometry()
+ for(const [key,p,size] of [['position',pos,3],['normal',norm,3],['uv',uv,2]])
+  g.setAttribute(key,new T.Float32BufferAttribute(p,size))
+ g.setIndex(faces)
+ return g
+}
+// Unit geometry enters the same material batches and per-part culling
+// ranges as the other Pack shapes. Keep the flat faces planar, the lips
+// rounded and the texture scale continuous where the rubber turns.
+function roundedCase(w,h,d,r,bevel){
+ const xyz=[],normal=[],index=[]
+ const n=Math.max(w,h)>.09?5:3,m=4*(n+1),u=.5*w-r,v=.5*h-r
+ const ring=(z,b,theta)=>{
+  const offset=xyz.length/3
+  for(let j=0;j<m;j++){
+   const side=Math.floor(j/(n+1))
+   const a=(side+j%(n+1)/n)*PI*.5
+   const x=Math.cos(a),y=Math.sin(a)
+   const px=(side===0||side===3?u:-u)+(r-b)*x,py=(side>=2?-v:v)+(r-b)*y
+   xyz.push(px/w,py/h,z/d)
+   normal.push(w*x*Math.cos(theta),h*y*Math.cos(theta),d*Math.sin(theta))
+   if(offset){
+    const i=offset+j,k=offset+(j+1)%m
+    index.push(i-m,k-m,i,k-m,k,i)
+   }
+  }
+ }
+ const half=d*.5
+ for(const s of [-1,1])for(let i=0;i<=3;i++){
+  const theta=s<0?(i-3)*PI/6:i*PI/6
+  ring(s*(half-bevel)+Math.sin(theta)*bevel,(1-Math.cos(theta))*bevel,theta)
+ }
+ for(const end of [0,1]){
+  const offset=end?7*m:0,c=xyz.length/3
+  xyz.push(0,0,end?.5:-.5);normal.push(0,0,end?1:-1)
+  for(let j=0;j<m;j++){
+   const i=offset+j,k=offset+(j+1)%m
+   if(end)index.push(c,i,k)
+   else index.push(c,k,i)
+  }
+ }
+ return hardSurface(xyz,normal,index,[w,h,d],8)
+}
+// Revolve an artist's silhouette about Z. Duplicate the cap rim so
+// the highlights belong to the lip, not the flat end of the shell.
+// Each row gives local depth and diameter, from back to front.
+function turnedCase(rows,count,diameter,depth){
+ const xyz=[],normal=[],index=[],middle=rows[0][0]+depth*.5
+ for(let j=0;j<rows.length;j++){
+  const [z,width]=rows[j],a=rows[Math.max(j-1,0)],b=rows[Math.min(j+1,rows.length-1)]
+  const slope=(a[1]-b[1])*.5/(b[0]-a[0])
+  for(let i=0;i<count;i++){
+   const angle=2*PI*i/count,x=Math.cos(angle),y=Math.sin(angle)
+   xyz.push(x*width*.5/diameter,y*width*.5/diameter,(z-middle)/depth)
+   normal.push(x*diameter,y*diameter,slope*depth)
+   if(j){
+    const r=count*j+i,s=count*j+(i+1)%count
+    index.push(r-count,s-count,r,s-count,s,r)
+   }
+  }
+ }
+ for(const sign of [-1,1]){
+  const c=xyz.length/3,first=sign<0?0:count*(rows.length-1)
+  xyz.push(0,0,sign*.5);normal.push(0,0,sign)
+  for(let i=0;i<count;i++){
+   const p=3*(first+i)
+   xyz.push(xyz[p],xyz[p+1],sign*.5);normal.push(0,0,sign)
+   const j=c+i+1,k=c+(i+1)%count+1
+   if(sign<0)index.push(c,k,j)
+   else index.push(c,j,k)
+  }
+ }
+ return hardSurface(xyz,normal,index,[diameter,diameter,depth],8)
+}
 export class Pack{
  constructor(surface='flat'){this.surface=surface;this.bins=new Map();this.reset()}
  reset(){this.base=new T.Matrix4();return this}
@@ -15,13 +112,24 @@ export class Pack{
   // Keep one transform per part until we know the exact buffer sizes.
   // This also avoids retaining several copies of all the packed floats.
   if(!this.bins.has(mat))this.bins.set(mat,{vertices:0,indices:0,parts:[]})
-  const b=this.bins.get(mat),g=primitives[shape],count=g.attributes.position.count
+  const b=this.bins.get(mat),g=typeof shape==='string'?primitives[shape]:shape,count=g.attributes.position.count
   if(rx?.isQuaternion)quat.copy(rx);else quat.setFromEuler(e.set(rx,ry,rz,'YXZ'))
   m.compose(p.set(x,y,z),quat,sc.set(w,h,d)).premultiply(this.base)
   if(typeof color==='number'||typeof color==='string')col.set(color);else col.copy(color)
   b.parts.push({g,matrix:m.clone(),r:col.r,gc:col.g,b:col.b,tx,ty,curbY,curbH,startX,
    high:Math.max(1,Math.abs(h)),radius:Math.hypot(w,h,d)*.505})
   b.vertices+=count;b.indices+=g.index?g.index.count:count
+ }
+ // Solid, soft-cornered cases and trim. Keep the backing and front
+ // panel at the specified depths, including both sides of each bevel.
+ pad(x,y,z,w,h,d,color,mat,r,bevel=.002,rx=0,ry=0,rz=0){
+  const radius=Math.min(.48*Math.min(w,h),r)
+  const roll=Math.min(bevel,d*.42,radius*.86)
+  this.add(roundedCase(w,h,d,radius,roll),x,y,z,w,h,d,color,mat,rx,ry,rz)
+ }
+ turn(x,y,rows,color,mat,count=36){
+  const d=rows.at(-1)[0]-rows[0][0],w=Math.max(...rows.map(row=>row[1]))
+  this.add(turnedCase(rows,count,w,d),x,y,rows[0][0]+d*.5,w,w,d,color,mat)
  }
  box(...args){this.add('cube',...args)}
  ball(...args){this.add('ball',...args)}
@@ -79,6 +187,19 @@ export class Pack{
    const mesh=new T.Mesh(g,materials[key]);mesh.castShadow=shadows&&key!=='light';mesh.receiveShadow=shadows;o.add(mesh)
   }
   return o
+ }
+}
+
+// Legacy scene primitives have normalised UVs. Rescale just the held
+// props at packing time so a skinny stripe and a wide pad share a pitch.
+// Leave the architectural tiling and its material batches untouched.
+export class PropPack extends Pack{
+ add(shape,x,y,z,w,h,d,...args){
+  if(shape==='cube'||shape==='round'||shape==='cyl'){
+   const {attributes:a,index}=primitives[shape]
+   shape=hardSurface(a.position.array,a.normal.array,index.array,[w,h,d],8)
+  }
+  super.add(shape,x,y,z,w,h,d,...args)
  }
 }
 export function texture(w,h,draw){

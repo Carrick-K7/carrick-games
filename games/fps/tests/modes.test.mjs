@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.22.22'
-import {formats,stations,checkMatch,chooseLane} from '../dist/matches.js?v=2.22.22'
-import {deckAt} from '../dist/layout.js?v=2.22.22'
-import {Tape} from '../dist/tape.js?v=2.22.22'
+import {Round} from '../dist/sim.js?v=2.22.23'
+import {formats,stations,checkMatch,chooseLane} from '../dist/matches.js?v=2.22.23'
+import {deckAt} from '../dist/layout.js?v=2.22.23'
+import {Tape} from '../dist/tape.js?v=2.22.23'
 const game=(format,team=0,seed=46)=>new Round({format,team,seed,kit:0,secondary:5})
 for(const [i,count]of [32,16,10,32].entries()){
  const r=game(i)

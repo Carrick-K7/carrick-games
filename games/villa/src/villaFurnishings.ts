@@ -1,3 +1,4 @@
+import { seatTrimmings } from './villaSeatCording.js';
 import { makeWarpShadow, warpShadow } from './villaWarpShadow.js';
 import { tieEdges } from './villaRugBindings.js';
 import * as THREE from 'three';
@@ -109,6 +110,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   bindings.name='rug/warp';
   const tie=tieEdges(bindings,closeStock);
   const warpShade=makeWarpShadow();
+  const cushions: THREE.BufferGeometry[] = [];
   const batches = new Map<THREE.Material, THREE.BufferGeometry[]>();
   let frame = new THREE.Matrix4();
   let seed = 8147;
@@ -184,12 +186,14 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
       const seed = Math.round(o.x*51+o.y*37+o.z*109) + (geometry.userData.villaTeakBoard ?? 0);
       chartMillStock(g,stock,insideOccupiedFabric(o.x,o.y,o.z),seed,geometry.userData.villaFinishCharted===true,terrace);
     } else if (sewn && !g.hasAttribute('uv1')) g.setAttribute('uv1',g.getAttribute('uv').clone());
+    if (sewn && !g.hasAttribute('uv2')) throw Error('Missing measured bolt');
     if (material === brass) chartBrass(g);
     if (g !== geometry) geometry.dispose(); g.applyMatrix4(frame.clone().multiply(transform));
-    for (const key of Object.keys(g.attributes)) if (key !== 'position' && key !== 'normal' && key !== 'uv' && !(key==='uv1'&&(sewn||stock)) && !(key==='color'&&material.vertexColors)) g.deleteAttribute(key);
+    for (const key of Object.keys(g.attributes)) if (key !== 'position' && key !== 'normal' && key !== 'uv' && !(key==='uv1'&&(sewn||stock)) && !((key==='uv2'||key==='uv3')&&sewn) && !(key==='color'&&material.vertexColors)) g.deleteAttribute(key);
     if (material === linen) shades.chart(g,shadeRoom);
     if (material === sage || material === terra) chartTerraceCloth(g, terrace, material === terra);
     if (material.vertexColors && !g.hasAttribute('color')) g.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(count*3).fill(1),3));
+    if (sewn && geometry.userData.villaLooseCushion) { cushions.push(g); return; }
     if (closeStock.collect(material,g)) return;
     const batch = batches.get(material); if (batch) batch.push(g); else batches.set(material, [g]);
   }
@@ -216,6 +220,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     hit(0, 0, 0, w, h, d);
   }
   const sewn = makeInteriorTextiles();
+  const trimSeat=seatTrimmings(root,closeStock,sewn);
   function chair(material = sage, seatId?: string) {
     if (seatId?.startsWith('chair-roof-')) terraceFurniture(() => diningChair(kit, material));
     else cabinetChair(textileSeatKit(kit, sewn, material === linen ? 'flax' : 'velvet', material === linen ? '#d8cdb5' : '#838e7f'), sewn,
@@ -237,8 +242,10 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   }
   function sofa(w = 3.4, material = linen, chaise = false, seatId?: string, cushions?: number) {
     const style = seatId === 'sofa-roof' ? 'terrace' : seatId?.startsWith('sofa-library-') ? 'reading' : seatId?.includes('cinema') ? 'cinema' : 'tailored';
-    const build = () => sofaFrame(kit, w, material, chaise, cushions ?? Math.max(1, Math.round(w / 1.1)), style, sewn, seatId ?? '');
+    const trim=style==='terrace'?undefined:trimSeat(frame,seatId??'settee');
+    const build = () => sofaFrame(kit, w, material, chaise, cushions ?? Math.max(1, Math.round(w / 1.1)), style, sewn, seatId ?? '',trim);
     if (style === 'terrace') terraceFurniture(build); else build();
+    trim?.hang();
     hit(0, 0, 0, w, 1.26, 1.3, seatId);
     if (chaise) hit(-w / 2 + .63, 0, -1.05, 1.24, .7, 1.4, seatId);
     if (seatId) seatMarker(seatId, w, 1.3);
@@ -702,6 +709,19 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   for (const c of fridge.colliders) vacuumFloor.addFixture(c);
 
   // Static geometry is merged per material, not per chair/slat/book/leaf.
+  // One shadow caster for the deep filled cases. Tracking this assembly
+  // independently from the frame preserves it when a close-stock
+  // variant is drawn. The material and its measured charts stay shared.
+  const cases = mergeGeometries(cushions, false);
+  if (!cases) throw Error('Invalid loose cushions');
+  cases.userData.villaRigidBatch = true;
+  cases.computeBoundingSphere();
+  const pillows = new THREE.Mesh(cases, sewn);
+  pillows.name = 'upholstery/loose-cushions';
+  pillows.castShadow = pillows.receiveShadow = true;
+  root.add(pillows);
+  for (const part of cushions) part.dispose();
+  cushions.length = 0;
   let staticVertices = 0;
   for (const [material, parts] of batches) {
     const geometry = mergeGeometries(parts, false);
@@ -721,7 +741,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   const aquariumMarker = new THREE.Object3D(); aquariumMarker.name = 'aquarium/cabinet';
   aquariumMarker.position.set(VILLA_AQUARIUM.x, 0, VILLA_AQUARIUM.z); aquariumMarker.userData = { ...VILLA_AQUARIUM };
   root.add(aquariumMarker);
-  root.userData.furnishings = { colliders: colliders.length, staticBatches: batches.size, staticVertices, fish: aquariumLife.metadata.fish.count, pointLights: 2 };
+  root.userData.furnishings = { colliders: colliders.length, staticBatches: batches.size, staticVertices, caseVertices: cases.getAttribute('position').count, fish: aquariumLife.metadata.fish.count, pointLights: 2 };
   const poseVacuum = () => {
     vacuum.position.copy(cleaner.position); vacuum.rotation.set(cleaner.pitch,cleaner.yaw,0,'YXZ');
     vacuumBrush.position.y=.007+cleaner.brushLift; vacuumBrush.rotation.y=cleaner.brushAngle;
