@@ -55,7 +55,25 @@ const body:Station[]=[
   [.995,.724,.92],[.998,.727,.98],[.9994,.729,1]
 ];
 const jacket:Station[]=[...body,...shoulder.map(([q,y]):Station=>[q,y,y>.748?1:y>.739?.95:.996])];
-const keep=new Set([0,2,4,6,8,10,12,13,15,17,19,20,21,23,25,27,29,31,32,33,35,36,37,39]);
+const keep=new Set([0,2,4,5,6,8,10,12,13,15,17,19,20,21,23,25,27,29,31,32,33,35,36,37,39]);
+// The fitted sheet continues over both head corners. Fold the seam
+// allowance towards the side, with two smaller tension lines that die out
+// before the pillow footprint. The fitted return shares the actual casing
+// instead of laying a nearly coplanar second sheet over the sprung deck.
+export function turnIn(x:number,z:number,w:number,guest:boolean){
+  const a=Math.abs(x)-w*.5+.18,b=z-depth+.18;
+  if(a<-.164||b<-.254)return {take:0,shade:1,s:0};
+  const guestShift=guest?-.019:.016;
+  const distance=.18-(a+b)*Math.SQRT1_2;
+  const orientation=x>0?1:-1;
+  const line=(a-b)*Math.SQRT1_2+(orientation*.224-.11)*distance+guestShift;
+  const taut=Math.exp(-square(distance/.213))*smooth(a,-.164,-.034)*smooth(b,-.254,-.053);
+  const main=Math.exp(-square(line/.016)),returnFold=Math.exp(-square((line-.025)/.016));
+  const curl=Math.exp(-square((line+.071+.20*distance)/.029));
+  const wrinkle=Math.exp(-square((line-.088-.41*distance)/.023));
+  const take=(.00461*main-.00118*returnFold+.00291*curl+.00201*wrinkle+.00121)*taut;
+  return {take,shade:1+taut*(.063*returnFold-.202*main-.043*curl-.024*wrinkle),s:line};
+}
 function boxLoop(w:number,station:Station,fine:boolean,guest:boolean,shrink=1){
   const [ratio,y]=station,u=w*.5*ratio-.18,v=depth*ratio-.18;
   const round=fine?26:16,long=fine?72:29,short=fine?58:22;
@@ -63,7 +81,11 @@ function boxLoop(w:number,station:Station,fine:boolean,guest:boolean,shrink=1){
   function point(a:number,b:number){
     const x=a*shrink,z=b*shrink;
     const sag=shrink<1?flex(x,z,w,guest):0;
-    points.push([x,y-sag,z]);
+    const {take}=turnIn(x,z,w,guest);
+    const rest=smooth(y,.704,.748),shoulder=smooth(y,.750,.789);
+    const edge=take*rest*(1-shoulder);
+    const angle=Math.atan2(Math.max(0,z-depth+.18),Math.max(0,Math.abs(x)-w*.5+.18));
+    points.push([x-Math.sign(x)*Math.cos(angle)*edge,y-sag-shoulder*take,z-Math.sin(angle)*edge]);
   }
   for(let q=0;q<4;q++){
     const a=q===0||q===3?u:-u,b=q<2?-v:v;
@@ -131,7 +153,8 @@ export function deepMattress(w:number,guest:boolean,fine:boolean){
         }
       }
       const light=row<pattern.length?pattern[row][2]:y<.438?.72:1;
-      colour.set([light*red,light*green,light*blue],t*3);
+      const fitted=mix(1,turnIn(x,z,w,guest).shade,smooth(y,.709,.753)),value=light*fitted;
+      colour.set([value*red,value*green,value*blue],t*3);
     }
   }
   raw.dispose();

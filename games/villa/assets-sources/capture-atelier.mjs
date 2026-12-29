@@ -6,7 +6,7 @@ import { createWriteStream } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { atelierRoot as root, readAtelierBuild, sha } from './read-atelier-build.mjs';
-import { cameras, light, salon, travels, travelling, originalViews, downpour, portico, terrace, glazing, ascent, ceiling, lining, softfloor, drape, rugs, runner, airfoil, welt, firework, store, stilllife, trays, chairs, fixtures, blankets, bedframes, bedcovers } from './atelier-cameras.mjs';
+import { cameras, light, salon, travels, travelling, originalViews, downpour, portico, terrace, glazing, ascent, ceiling, lining, softfloor, drape, rugs, runner, airfoil, welt, firework, store, stilllife, trays, chairs, fixtures, blankets, bedframes, bedcovers, hemlines, bedlinen } from './atelier-cameras.mjs';
 
 // Multiple studies may share the browser executable. Each gets an
 // independent context, instance, clock, material inventory and output folder.
@@ -28,7 +28,7 @@ async function inspect(args) {
   const [w,h]=pixels.split('x').map(Number), frames=Number(n);
   assert(w>=320 && h>=320 && w<=7680 && h<=4320 && Number.isInteger(frames) && (frames===0||frames>=2));
   const out=join(root,'.ci','atelier',label);
-  const selection=({salon,travels,portico,terrace,glazing,ascent,ceiling,lining,softfloor,drape,rugs,runner,airfoil,welt,firework,store,stilllife,trays,chairs,fixtures,blankets,bedframes,bedcovers,downpour,all:originalViews})[ids]??ids.split(',');
+  const selection=({salon,travels,portico,terrace,glazing,ascent,ceiling,lining,softfloor,drape,rugs,runner,airfoil,welt,firework,store,stilllife,trays,chairs,fixtures,blankets,bedframes,bedcovers,hemlines,bedlinen,downpour,all:originalViews})[ids]??ids.split(',');
   for (const id of selection) assert(Object.hasOwn(cameras,id),id);
   const periods=lights.split(',');
   for(const period of periods)assert(Object.hasOwn(light,period),period);

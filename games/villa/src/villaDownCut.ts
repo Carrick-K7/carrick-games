@@ -67,17 +67,15 @@ function stations(fixed:number[],work:number[],gap:number){
   return kept;
 }
 const hem=(a:number,b:number)=>Array.from({length:5},(_,j)=>a+(b-a)*j/4);
-export function fitted(guest:boolean,fine:boolean){
-  const chord=fine?[0,.024,.056,.101,.168,.252,.351,.438,.5,.568,.657,.749,.832,.899,.944,.976]:
-    [0,.062,.158,.308,.5,.692,.842,.938];
+export function fitted(guest:boolean){
+  const chord=[0,.024,.056,.101,.168,.252,.351,.438,.5,.568,.657,.749,.832,.899,.944,.976];
   const across:number[]=[],down:number[]=[];
   for(let i=0;i<(guest?6:7);i++)for(const u of chord)across.push(fromCell(i+u,guest));
   for(let j=0;j<6;j++)for(const v of chord)down.push(1-(j+v)/3);
   // Register the shoulder, raised bead and flat boxing by elevation,
   // then permit the last length of fabric to drape to its free corner.
   const falls=[.95,.953,.955,.957,.959,.961,.964,.968,.973,.98,.988,.996,1];
-  const turn=fine?[.794,.817,.836,.859,.875,.89,.898,.906,.914,.919,.925,.931,.935,.94,.943,.945,.947,.948,...falls]:
-    [.794,.817,.852,.881,.89,.906,.918,.928,.934,.94,.944,.947,.948,...falls];
+  const turn=[.794,.817,.836,.859,.875,.89,.898,.906,.914,.919,.925,.931,.935,.94,.943,.945,.947,.948,...falls];
   const columns=stations([0,...turn,...turn.map(x=>-x)],across.filter(x=>Math.abs(x)<.79),.003);
   const rim=[...falls.map(x=>-x).reverse(),-.948,-.947,-.945,-.943,-.94,-.938,-.934,-.931,-.928,
     -.924,-.918,-.91,-.901,-.895,-.886,-.875,-.86,-.841,-.814];
