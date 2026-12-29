@@ -1,3 +1,4 @@
+import { VILLA_WALL_COLLIDERS } from '../src/villaWorld.js';
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { furnishVilla } from '../src/villaFurnishings.js';
@@ -43,7 +44,7 @@ function stillLife() {
     .map(part=>scene.getObjectByName('salon/'+part) as THREE.Mesh);
 }
 const caster = new THREE.Raycaster();
-function cast(p: XYZ, dir: XYZ, far: number, list: THREE.Object3D[] = [...staticSurfaces,...stillLife(),...seating()]) {
+function cast(p: XYZ, dir: XYZ, far: number, list: THREE.Object3D[] = [...staticSurfaces,...stillLife(),...bowers(),...seating()]) {
   caster.set(new THREE.Vector3(...p), new THREE.Vector3(...dir).normalize()); caster.far = far;
   return caster.intersectObjects(list, true)[0];
 }
@@ -381,4 +382,65 @@ it('beds all 36 chair glides on the timber or on the installed principal-suite p
     },1080);
     expect(stage.every((m,i)=>m.geometry===volumes[i])).toBe(true);
   }
+});
+
+function bowers(){
+  return ['master','guest'].flatMap(room=>['cover','felt','oak','walnut','brass']
+    .map(finish=>scene.getObjectByName('joinery/bed-'+room+'-'+finish) as THREE.Mesh));
+}
+it.each(VILLA_BEDS)('seats all four $id feet on the fitted pile, and the mattress on the slats',bed=>{
+  const type=bed.id==='bed-master'?'master':'guest';
+  const group=bowers();
+  const meshes=group.filter(m=>m.name.includes('-'+type+'-'));
+  const stock=group.map(m=>m.geometry);
+  const rugs=staticSurfaces.filter(m=>m.material===furniture.sewn);
+  const m=new THREE.Matrix4().makeRotationY(bed.yaw).setPosition(bed.origin.x,3.6,bed.origin.z);
+  const pads=meshes.filter(g=>g.name.endsWith('-felt'));
+  const inspect=()=>{
+    expect(meshes.length).toEqual(5);
+    expect(meshes.every(g=>g.castShadow&&g.receiveShadow&&g.geometry.userData.villaRigidBatch)).toBe(true);
+    for(const side of [-1,1])for(const z of [-1.646,1.62]){
+      for(const [a,b] of [[.002,.001],[-.03,0],[.03,0],[0,-.03],[0,.03]]){
+        const p=new THREE.Vector3(side*(bed.width/2-.13)+a,0,z+b).applyMatrix4(m);
+        const foot=cast([p.x,p.y-.011,p.z],[0,1,0],.063,pads);
+        const pile=down(p.x,p.y+.064,p.z,.078,rugs)??p.y;
+        expect(foot).toBeDefined();
+        const press=pile-foot!.point.y;
+        if(process.env.BED_AUDIT)console.info('bed contact',type,side,z,a,b,(press*1000).toFixed(3));
+        expect(press).toBeGreaterThanOrEqual(-.000015);
+        expect(press).toBeLessThan(.0021);
+      }
+    }
+    const oak=meshes.filter(g=>g.name.endsWith('-oak'));
+    const ticking=matchingCut('ticking');
+    for(let i=0;i<10;i++){
+      const z=(i-4.5)*.345-.022;
+      for(const x of [-.37,.021,.37]){
+        const p=new THREE.Vector3(x*bed.width,0,z).applyMatrix4(m);
+        const rib=down(p.x,p.y+.516,p.z,.108,oak);
+        const underside=cast([p.x,p.y+.395,p.z],[0,1,0],.12,ticking);
+        expect(rib).toBeCloseTo(p.y+.437,5);
+        expect(underside).toBeDefined();
+        expect(underside!.point.y).toBeCloseTo(rib!,5);
+      }
+    }
+    // The back of the moulding, rather than the upholstery, is nearest
+    // the partition behind each bed. Include the actual room wall stock.
+    const timber=meshes.find(g=>g.name.endsWith('-oak'))!.geometry;
+    const bounds=timber.boundingBox!;
+    const wall=VILLA_WALL_COLLIDERS.find(w=>w.minY<4.3&&w.maxY>4.3&&w.minX<bounds.min.x&&w.maxX>bounds.max.x&&
+      Math.abs((w.minZ+w.maxZ)/2-(type==='master'?0:-9))<.001)!;
+    const clearance=type==='master'?bounds.min.z-wall.maxZ:wall.minZ-bounds.max.z;
+    expect(clearance).toBeCloseTo(.049,5);
+    const cover=meshes.find(g=>g.name.endsWith('cover'))!.geometry;
+    expect(['color','uv','uv1','uv2','uv3'].every(tag=>cover.getAttribute(tag)?.count===cover.getAttribute('position').count)).toBe(true);
+  };
+  inspect();furniture.closeStock.withFine(inspect);
+  const eye=new THREE.PerspectiveCamera(62,16/9,.03,96);
+  eye.position.set(.21,1.24,-2.2).applyMatrix4(m);
+  eye.lookAt(new THREE.Vector3(0,1.36,1.8).applyMatrix4(m));eye.updateMatrixWorld();
+  furniture.closeStock.draw(eye,()=>{
+    for(const [j,g] of group.entries())expect(g.geometry!==stock[j]).toBe(meshes.includes(g));
+  },1080);
+  expect(group.every((g,i)=>g.geometry===stock[i])).toBe(true);
 });
