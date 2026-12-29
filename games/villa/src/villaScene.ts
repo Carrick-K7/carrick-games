@@ -653,7 +653,7 @@ export class VillaScene {
     this.roomMirrors=installVillaRoomMirrors(this.scene,indoorReady, resolveAsset);
     this.weather=createVillaWeather(this.scene,this.lowSpec);
     bindVillaHearthReflection(this.scene);
-    if (!this.lowSpec) this.horizon.gallery(this.furnishings.vanity, rooms.floor.wool, this.pets.coatPrograms);
+    if (!this.lowSpec) this.horizon.gallery(this.furnishings.vanity, rooms.floor.wool, [...this.pets.coatPrograms, this.course.canopy]);
     this.staticView.sealEstateFinishes();
     this.collection=createVillaDecorScene(this.scene,this.surveyedSun.wireReceiver);
     this.handTea=buildCarriedTea(this.scene);

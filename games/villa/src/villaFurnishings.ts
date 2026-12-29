@@ -205,6 +205,18 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     if (material === linen) shades.chart(g,shadeRoom);
     if (material === sage || material === terra) chartTerraceCloth(g, terrace, material === terra);
     if (material.vertexColors && !g.hasAttribute('color')) g.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(count*3).fill(1),3));
+    // All 11,968 faces occupy a single corner of one room. Give both
+    // eyes and the shadow camera its actual envelope instead of carrying
+    // the fold with the rugs and beds on every floor.
+    if (sewn && geometry.userData.villaFoldedWool) {
+      g.userData.villaRigidBatch=true;
+      g.computeBoundingBox(); g.computeBoundingSphere();
+      const cover=new THREE.Mesh(g,material);
+      cover.name='upholstery/folded-wool';
+      cover.castShadow=cover.receiveShadow=true;
+      root.add(cover);
+      return;
+    }
     if (sewn && geometry.userData.villaLooseCushion) { cushions.push(g); return; }
     if (closeStock.collect(material,g)) return;
     if (material!==linen && serviceStock.collect(material,g)) return;

@@ -28,7 +28,8 @@ export function isFixedRoomPart(m:THREE.Mesh){
   return fixedOwners.has(m.parent.name) && (m.parent.name!==rootName||m.name==='Batched villa details'||
     m.name.startsWith('joinery/seats-')||
     m.name==='salon/upper-service'||m.name==='salon/thrown-porcelain'||m.name==='salon/cut-quince'||/^salon\/table-(oak|walnut|satin|pad)$/.test(m.name)||
-    m.name==='hearth/fired-surfaces'||m.name==='hearth/cast-grate'||m.name==='upholstery/loose-cushions');
+    m.name==='hearth/fired-surfaces'||m.name==='hearth/cast-grate'||m.name==='upholstery/loose-cushions'||
+    m.name==='upholstery/folded-wool');
 }
 // The emitters need a canvas to *describe* other materials, but no canvas colour is used for this measurement.
 export function analyticScene(){
