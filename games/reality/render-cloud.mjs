@@ -43,8 +43,10 @@ for(let q of retail){
  scenes[q.slug]=[x,elev+1.635,z,a,q.tilt??-.102,0,1.187]
 }
 const sel=process.argv.slice(3)
+const record=process.env.RECORD?JSON.parse(fs.readFileSync(process.env.RECORD)):null
+if(record&&record.city!=='sz')throw Error('Expected a Shenzhen camera record')
 let buffer=createCanvas(w,h),g=buffer.getContext('2d')
-for(let [name,cam] of Object.entries(scenes)){
+for(let [name,cam] of Object.entries(record?.cameras??scenes)){
  if(sel.length&&!sel.includes(name)&&!(sel.includes('all')&&!name.startsWith('cloud-'))&&!(sel.includes('stores')&&name.startsWith('cloud-')))continue
  startFrame(cam);showCity(cam,w/h,false);finish()
  g.drawImage(sky,0,0);g.drawImage(view,0,0)

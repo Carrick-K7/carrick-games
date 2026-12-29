@@ -64,6 +64,13 @@ export function face(a,b,c,d,col=WHITE,tex=0,shade=1,u=1,v=1){
  push(o,a,0,0,tint);push(o,b,u,0,tint);push(o,c,u,v,tint);
  if(d){push(o,a,0,0,tint);push(o,c,u,v,tint);push(o,d,0,v,tint)}
 }
+// Offline triangles retain their own UVs and three baked corner intensities.
+export function bakedTriangle(a,b,c,tex,col,ka,kb,kc){
+ let o=batch.get(tex);if(!o)batch.set(tex,o=[])
+ push(o,a,a[3],a[4],rgb(col,ka))
+ push(o,b,b[3],b[4],rgb(col,kb))
+ push(o,c,c[3],c[4],rgb(col,kc))
+}
 export function wall(x,y,z,w,h,a,col,tex=0,l=1,u=1,v=1){
  let dx=w*C(a)/2,dz=w*S(a)/2,b=y-h/2,t=y+h/2;
  face([x-dx,t,z-dz],[x+dx,t,z+dz],[x+dx,b,z+dz],[x-dx,b,z-dz],col,tex,l,u,v)

@@ -1,8 +1,20 @@
-# Carrick Reality · 2.9.0
+# Carrick Reality · 2.12.0
 
-2026 年 12 月 26 日
+2026 年 12 月 28 日
 
 从开始页选择深圳坂田或新加坡。方向键切换，回车进入。两张地图共用浏览器标题和入口，各自保存位置、车辆和行程。设置中的「切换地图」返回开始页。未指定城市的旧版分享链接仍进入坂田。新加坡链接支持 `?city=sg&place=nus`、`?city=sg&place=ntu`、`?city=sg&place=sentosa`、`?city=sg&bus=123&stop=10&ride=0`。stop 从零起算，ride=0 为驾驶。打开指定位置或线路后，该城市从新的位置继续。封面为概念图，实际场景由游戏实时渲染。
+
+## 2.12.0 · 丹戎巴葛路 78 号橱窗
+
+- 只在 78 Tanjong Pagar Road 的骑楼退界处增加双层次橱窗、原创建模的两套西装和折布陈列。真实门牌沿用道路与商户数据，底图 © OpenStreetMap contributors，ODbL。装修、衣物、拉手和灯具是美术模拟，未按具体商户或当前在售货品复刻。
+- 服装在 Blender 5.2.1 制作，拉手用 build123d 0.15.0 放样，门框金属与布纹承接本项目 Material Maker 1.8 表面配方。模型、程序纹理与昼夜光照随版本提供，游戏不依赖外部建模服务。
+
+## 2.11.0 · 裕廊西 621 门厅
+
+- 新加坡地图搜索 22241 站（Opp Blk 622），向北偏东约 100 米处是 Jurong West Street 65 的 621 门厅。绕到北侧雨棚下，可从侧面看到信箱、公告栏和电梯门。保留原楼体边界，门后空间仅供街面观看，电梯和按钮不提供交互。
+- 楼号和门点沿用[街面资料](qa/address-review.md)，含 © OpenStreetMap contributors 的 [ODbL 数据](https://www.openstreetmap.org/copyright)和 HDB 资料。内装、灯具、信箱排列与无名公告为原创模拟，未采集住户或内部资料。
+- [复建与对照](qa/visual/README.md)列出本地 build123d 0.15.0 面板模型、Material Maker 1.8 拉丝钢节点图与本游戏生成的昼夜光照。网页不依赖这两款制作工具。
+- [公交路面高程](dist/sg/profiles.bin)来自本游戏同版道路和线路匹配，沿用 © OpenStreetMap contributors 的 ODbL 1.0 署名及新加坡政府资料来源。每条轨迹按不超过 4 米等距采样。高程为游戏中的桥面与地面高差，未做实地测量。新加坡页地图说明和离线包都可下载。[编码与验证](qa/visual/README.md)。
 
 ## 2.10.0 · 新加坡街面和车库
 

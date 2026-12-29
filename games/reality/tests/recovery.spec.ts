@@ -4,7 +4,13 @@ import { gzipSync } from 'node:zlib';
 test.use({ viewport: { width: 940, height: 580 } });
 
 async function openMap(page: Page, sg: boolean) {
-  await expect(page.locator(sg ? '#loader' : '#boot')).toBeHidden({ timeout: 70000 });
+  // The entry document redirects to a city. A missing loader counts as
+  // hidden, and the map button can already be painted under the splash.
+  // Both cities set hidden on their actual loader after the first frame.
+  const loader = page.locator(sg ? '#loader' : '#boot');
+  await expect(loader).toHaveJSProperty('hidden', true, { timeout: 70000 });
+  await expect(loader).toBeHidden();
+  await expect(page.locator(sg ? '#scene' : '#play')).toHaveJSProperty('inert', false);
   await expect(page.locator(sg ? '#mapBtn' : '#openAtlas')).toBeVisible();
   await page.keyboard.press('m');
   await expect(page.locator('#mapSwitch')).toBeVisible();

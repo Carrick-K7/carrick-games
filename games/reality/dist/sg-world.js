@@ -27,6 +27,9 @@ import {markedAt} from './sg-markings.js'
 import {roadStrip,prepareRoad,infrastructure,edgeIndex} from './sg-road.js'
 import {prepareTunnels,openPortals,tunnelStrip,drawSea,trimTunnels} from './sg-tunnels.js'
 import {prepareStreets,streetFacade,streetText} from './sg-streets.js'
+import {liftOpening,approachLift} from './sg-vestibule.js'
+import {windowAt,tailorWindow,approachWindow} from './sg-tailor.js'
+import {wallOpening} from './sg-aperture.js'
 import {parkingDeck,parkingWall,parkingLining,jurongDeck} from './sg-mscp.js'
 import {drawSGVehicle} from './sg-fleet.js'
 import {xy,cellSize,cell,key,tiles,nearby,db,nearRoad,inside,decimal,inBlock,floorOf} from './sg-net.js'
@@ -34,7 +37,7 @@ import {shopDoor} from './sg-entry.js'
 import {drawBinCentre} from './sg-bin-centres.js'
 import {lowerWalls,lowerRoof,openFloor,trimScenery} from './sg-clearance.js'
 import {model,meshOffsets,box,pole,wall,plane,face,patch,local,WHITE,PI,T,S,C,clamp,blob} from './geo.js'
-import {draw,surface,materials,refreshTexture,streamMeshes,dropMesh,LIT,software,setAltitude} from './render.js'
+import {draw,surface,materials,refreshTexture,streamMeshes,dropMesh,LIT,software,setAltitude,sphereVisible} from './render.js'
 import {initPaint,nightWindows,trees,palms,mats,rect,txt,label,facades} from './paint.js'
 import {campusMasks,nus,ntu,sentosa} from './sg-campus.js'
 import {changi,marina,marinaMasks} from './sg-marina.js'
@@ -328,21 +331,31 @@ function arcade(b,cut,near,tex,roof,parking){
    }
   }
  }
+ const hall=near&&liftOpening(b)
  for(const [x,z,u,v,recess,row] of lowerWalls(a,cut,inside)){
   const w=hypot(u,v),angle=Math.atan2(v,u),cx=x+u/2,cz=z+v/2
   if(parking&&recess)parkingLining(cx,cz,w,angle,bottom,cap)
   else if(parking)parkingWall(b,x,z,u,v,bottom,cap)
   else if(!recess||!near||cap-bottom<4){
-   wall(cx,(cap+bottom)/2,cz,w,cap-bottom,angle,WHITE,tex,.86+.12*u/w-.075*v/w,max(.14,w/12),max(.16,(cap-bottom)/26))
+   const shade=.86+.12*u/w-.075*v/w,us=max(.14,w/12),vs=max(.16,(cap-bottom)/26)
+   if(hall&&!recess&&wallOpening(hall,x,z,u,v,bottom,cap,tex,shade,us,vs))continue
+   wall(cx,(cap+bottom)/2,cz,w,cap-bottom,angle,WHITE,tex,shade,us,vs)
   }else{
-   wall(cx,bottom+.39,cz,w,.78,angle,0x838d8d)
-   wall(cx,bottom+1.99,cz,w,2.42,angle,WHITE,art.glass,.86,max(.14,w/4.2))
+   const shop=windowAt(b,row,w)
+   if(shop)local(cx,0,cz,angle,()=>{
+    wallOpening(shop,-w/2,0,w,0,bottom,bottom+.78,0,1,1,1,true,0x838d8d)
+    wallOpening(shop,-w/2,0,w,0,bottom+.78,bottom+3.2,art.glass,.86,max(.14,w/4.2),1,true)
+   })
+   else{
+    wall(cx,bottom+.39,cz,w,.78,angle,0x838d8d)
+    wall(cx,bottom+1.99,cz,w,2.42,angle,WHITE,art.glass,.86,max(.14,w/4.2))
+   }
    wall(cx,bottom+3.29,cz,w,.18,angle,0xddbc6a)
    wall(cx,(cap+bottom+3.38)/2,cz,w,cap-bottom-3.38,angle,0x9ba3a0)
    if(row!=null&&w>=2.1){
     local(cx,0,cz,angle,()=>{
      plane(0,.014,.767,w,1.534,0xc7bfaa,mats.pave,w/2.7,.6)
-     shopDoor(streetText,b.sg,0,w-.18,1.24,.014)
+     shopDoor(streetText,b.sg,0,w-.18,1.24,.014,shop?tailorWindow:null)
      plane(0,3.175,.462,w,.914,0xe6d9bd)
      wall(0,3.172,.915,w,.174,0,0xa2afa6)
     })
@@ -612,14 +625,19 @@ function signAt(s,i,cam,lights){
  const depth=back&&s.reverseDepth||0
  draw(slot[kind],s.x+S(s.h)*depth,s.y+groundAt(s.x,s.z),s.z-C(s.h)*depth,s.h+(back?PI:0))
 }
+// Mirrors and the main camera are drawn serially. Reuse the selection
+// records, retaining the same iteration order on exact distance ties.
+const layerPool=[],textPool=[],layers=[],texts=[]
+const depthOrder=(a,b)=>a.d-b.d,signOrder=(a,b)=>a.distance-b.distance
 export function drawWorld(cam,ratio=1.7,mirror=false,centre=null){
  if(!mirror)visibleLights.length=0
  if(drawWoodlands(cam,centre)||drawHub(cam,centre))return
  const [x,y,z,h]=cam,rx=S(h),rz=-C(h)
+ if(!mirror){approachLift(x,z);approachWindow(x,z)}
  const extent=mirror?350:software?(y>85?1380:1030):y>85?2010:1550
  drawSea(x,z)
- const layers=[],texts=[]
- const half=Math.atan(Math.tan(cam[6]/2)*ratio)
+ layers.length=texts.length=0
+ const half=Math.atan(Math.tan(cam[6]/2)*ratio),cosHalf=C(half),sinHalf=S(half)
  for(const icon of icons){
   const u=icon.x-x,v=icon.z-z,d=hypot(u,v)
   if(d<extent+icon.rad&&u*rx+v*rz> -icon.rad)draw(icon.mesh)
@@ -627,10 +645,11 @@ export function drawWorld(cam,ratio=1.7,mirror=false,centre=null){
  nearby(x,z,o=>{
   const u=o.x-x,v=o.z-z,d=hypot(u,v),ahead=u*rx+v*rz
   const radius=max(285,o.radius||0)
-  if(d>extent+radius||ahead< -radius-y*.85||abs(u*rz-v*rx)*C(half)>ahead*S(half)+radius+14+y)return
-  layers.push({o,d})
+  if(d>extent+radius||ahead< -radius-y*.85||abs(u*rz-v*rx)*cosHalf>ahead*sinHalf+radius+14+y)return
+  const record=layerPool[layers.length]??={}
+  record.o=o;record.d=d;layers.push(record)
  },Math.ceil(extent/cellSize)+1)
- layers.sort((a,b)=>a.d-b.d)
+ layers.sort(depthOrder)
  if(!mirror)tick++
  for(const {o,d}of layers){
   let old=packed.get(o)
@@ -643,14 +662,19 @@ export function drawWorld(cam,ratio=1.7,mirror=false,centre=null){
    if(!mirror)visibleLights.push(...o.lights)
    if(!mirror)for(const q of o.labels){
     const distance=hypot(x-q.x,z-q.z)
-    if(distance<(q.advance?310:q.board?236:q.info?52:136)&&(q.x-x)*rx+(q.z-z)*rz>0)texts.push({q,distance:q.advance?distance*.28:q.board?distance*.49:distance})
+    if(distance<(q.advance?310:q.board?236:q.info?52:136)&&(q.x-x)*rx+(q.z-z)*rz>0){
+     const record=textPool[texts.length]??={}
+     record.q=q;record.distance=q.advance?distance*.28:q.board?distance*.49:distance
+     texts.push(record)
+    }
    }
   }
  }
  if(!mirror){
-  texts.sort((a,b)=>a.distance-b.distance)
+  texts.sort(signOrder)
   const lamps=centre?.spec&&runningLights(centre)
   for(let i=0;i<min(signs.length,texts.length);i++)signAt(texts[i].q,i,cam,lamps)
+  for(const text of texts)text.q=null
   for(let [o,p] of packed)if(p.tick<tick-45||p.tick<tick-2&&(packed.size>180||hypot(o.x-x,o.z-z)>extent+450)){
    dropMesh(p.mesh);packed.delete(o)
   }
@@ -659,11 +683,14 @@ export function drawWorld(cam,ratio=1.7,mirror=false,centre=null){
 export function trafficAt(c,time,night=false,obstacles=[],cars=stepTraffic(c,time,obstacles)){
  for(const [u,v,r,x,z,y]of visibleLights)if(hypot(c.x-u,c.z-v)<240)draw(signals[signalPhase(x,z,r,time)],u,y+groundAt(u,v),v,r)
  for(const p of cars){
-  const d=hypot(c.x-p.x,c.z-p.z)
   // Centre distance cannot tell adjacent lanes from an overlap. Depth
   // testing handles occlusion, including a car alongside a double decker.
   if(p.id%12===0){
    drawSGVehicle({...p,spec:'taxi',travel:p.d,hired:!!(Math.floor(p.id/12)%3),night})
-  }else drawLocal(p.id,p.x,p.elev,p.z,p.h,p.d,d,p.brake,night,p.pitch,p)
+  }else if(sphereVisible(p.x,(p.elev??0)+groundAt(p.x,p.z),p.z,6)){
+   // Enclose the entire car, wheels, lamps and ground shadow on any grade.
+   const d=hypot(c.x-p.x,c.z-p.z)
+   drawLocal(p.id,p.x,p.elev,p.z,p.h,p.d,d,p.brake,night,p.pitch,p)
+  }
  }
 }
