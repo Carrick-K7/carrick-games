@@ -11,6 +11,7 @@ import {readSeries,validateSeries} from './repeat.mjs'
 
 const [site,root,out]=process.argv.slice(2)
 const scenes={
+ tarmac:{previous:'axle',version:'2.16.0',groups:['paving','flow','bore'],maps:2,control:'bore'},
  axle:{previous:'medicine',version:'2.15.0',groups:['axle','rotation','medicine'],maps:1,control:'medicine',same:['partner0','partner2','cockpit0','cockpit2']},
  medicine:{previous:'deck',version:'2.14.0',groups:['medicine','driveby','deck'],maps:6,control:'deck'},
  window:{previous:'lobby',version:'2.12.0',groups:['tailor','arcade','hall'],maps:10,control:'hall'},
@@ -23,7 +24,8 @@ const valid=h=>/^[0-9a-f]{64}$/.test(h)
 const load=name=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.json.gz',import.meta.url))))
 const {files,device}=load('../materials/'+site)
 const previous=load('../materials/'+spec.previous)
-const origin=site==='axle'?(await import('./berth.mjs')).release:previous.files.trial
+const origin=site==='axle'?(await import('./berth.mjs')).release:
+ site==='tarmac'?(await import('./park-return.mjs')).release:previous.files.trial
 assert.deepEqual(files.base,origin)
 const {groups,control}=spec
 const take=Object.assign({},...groups.filter(g=>g!==control).map(cameras))
@@ -34,6 +36,7 @@ const read=path=>JSON.parse(readFileSync(join(root,path)))
 function collect(){
  const proofs={png:read(site+'-png.json'),jpg:read(site+'-jpg.json')}
  const guards=read(site+'-control.json')
+ if(site==='tarmac')guards.wasm=read('tarmac-control-wasm.json')
  if(site==='deck')guards.repeat=readSeries(root)
  const capture=side=>{
   const name=site+'-'+side+'-gpu',i=side==='trial'?2:1
@@ -51,6 +54,7 @@ function collect(){
    for(const row of proof.hashes)verify(ext==='png'?'gpu':'wasm',row[0],ext,row[i])
   }
   for(const row of guards.rows)verify('gpu',row.id,'png',i===1?row.before:row.after)
+  if(site==='tarmac')for(const row of guards.wasm.rows)verify('wasm',row.id,'jpg',i===1?row.before:row.after)
   return {hardware,digest,batches}
  }
  return {version:spec.version,poses,proofs,guards,board:read(site+'-maps.json'),base:capture('base'),trial:capture('trial')}
@@ -67,10 +71,22 @@ for(const side of ['base','trial']){
  assert.deepEqual(batches.map(r=>[r.group,r.j]),expected)
  for(const r of batches)assert.deepEqual([r.renderer,r.w,r.h,r.err],[device.gl,1920,1080,0])
  if(site==='axle')for(const r of batches)assert.deepEqual([r.msaa,r.samples],[false,0])
+ if(site==='tarmac')for(const r of batches)assert.deepEqual([r.msaa,r.samples],[true,4])
 }
 assert.equal(guards.group,control)
 assert.deepEqual([guards.w,guards.h,guards.ext],[1920,1080,'png'])
 assert.deepEqual(guards.rows.map(r=>r.id),Object.keys(reference))
+if(site==='tarmac'){
+ const {group,w,h,ext,changed,rows}=guards.wasm
+ assert.deepEqual([group,w,h,ext,changed],['bore',1280,720,'jpg',[]])
+ assert.deepEqual(rows.map(o=>[o.id,o.cam]),Object.entries(reference))
+ assert.equal(rows.length,6)
+ for(const r of rows){
+  assert(valid(r.before))
+  assert.equal(r.before,r.after,r.id)
+  assert.deepEqual([r.count,r.diff,r.region],[0,0,null])
+ }
+}
 if(site==='deck')validateSeries(guards.repeat,device,files,guards.rows)
 for(const r of guards.rows){
  assert.deepEqual(r.cam,reference[r.id])
@@ -91,6 +107,12 @@ for(const {name,day,night}of board){
    assert(valid(m.hash)&&valid(m.source)&&m.samples===513893)
    assert(m.clipped/m.samples<.01)
   }else assert(valid(m.hash)&&m.clipped/(m.w*m.h)<.01)
+  if(site==='tarmac'){
+   assert.deepEqual([m.w,m.h,m.flags,m.mips],[1024,2048,1,8])
+   assert(valid(m.source))
+   if(name==='干燥')assert.deepEqual(m.range,[255,255])
+   else assert(name==='湿润'&&m.range[0]>=148&&m.range[0]<170&&m.range[1]>240)
+  }
   assert(m.levels[0]>0&&m.levels[0]<m.levels[1]&&m.levels[1]<m.levels[2]&&m.levels[2]<255)
   if(m.flags&4)assert(m.alpha[0]>0&&m.alpha[0]<m.alpha[1]&&m.alpha[1]<255)
   mapDigests.add(m.hash)
@@ -105,6 +127,55 @@ for(const ext of ['png','jpg']){
  for(const [name,before,after]of hashes){
   assert(valid(before)&&valid(after))
   assert.equal(before===after,same(name),name)
+ }
+ if(site==='tarmac'){
+  const {windows,paint,flow}=proofs[ext]
+  assert.equal(hashes.length,90)
+  // A generic invocation of the offline renderer ignores the rain
+  // prefix. A before/after difference alone cannot detect this error.
+  const wet=new Map(hashes.map(([id,...pair])=>[id,pair]))
+  const dry=hashes.filter(([id])=>id.startsWith('dry'))
+  assert.equal(dry.length,20)
+  const {revisit}=proofs[ext]
+  assert.deepEqual(revisit.map(r=>[r.name,r.still,r.side]),[0,2].flatMap(m=>
+   ['base','trial'].map(s=>['rainWalk12-'+m,'rainWest'+m,s])))
+  for(const {name,still,side,inside,pixels,peak,box}of revisit){
+   const i=side==='base'?0:1
+   assert.deepEqual(take[name],take[still])
+   assert.equal(inside,0)
+   assert.equal(wet.get(name)[i]===wet.get(still)[i],pixels===0)
+   if(!pixels){assert.equal(box,null);assert.equal(peak,0);continue}
+   assert.equal(ext,'jpg')
+   assert(peak>0&&peak<=255&&pixels>0)
+   const [x,y,X,Y]=box
+   assert(x>=0&&y>=0&&x<=X&&y<=Y&&X<538*scale&&Y<542*scale)
+   assert(pixels<=(X-x+1)*(Y-y+1))
+  }
+  for(const [name,a,b]of dry){
+   const other=name.replace(/^dry/,'rain')
+   assert.deepEqual(take[name],take[other])
+   const [oldRain,newRain]=wet.get(other)
+   assert.notEqual(a,oldRain,ext+' original '+other)
+   assert.notEqual(b,newRain,ext+' candidate '+other)
+  }
+  assert.equal(windows.length,12)
+  assert.equal(paint.length,4)
+  for(const r of windows){
+   assert(r.sky===0&&r.changed>w*h*.012&&r.mean>0,r.name)
+  }
+  for(const p of paint){
+   assert(p.count>w*h*.00025&&p.lost===0&&p.difference<5,p.name)
+  }
+  for(const mode of [0,2]){
+   const rows=flow[mode]
+   assert.deepEqual(rows.map(r=>r.at),Array.from({length:25},(_,i)=>i))
+   assert(rows.every(r=>r.means.every(v=>v>0&&v<255)))
+   assert(rows.slice(1).every(r=>r.delta.every(v=>v>0)))
+   const average=i=>rows.slice(1).reduce((s,r)=>s+r.delta[i],0)/24
+   assert(average(1)<average(0),ext+' temporal change '+mode)
+  }
+  console.log(site,ext,w,h,hashes.length,'pairs',paint.map(r=>r.count),'marking pixels')
+  continue
  }
  assert.equal(signs.length,2)
  for(const sign of signs)assert(sign.bright>w*h*.008&&sign.changed===0)

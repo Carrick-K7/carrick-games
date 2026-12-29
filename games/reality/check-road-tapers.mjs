@@ -19,29 +19,33 @@ prepareRoad()
 // Inspect the actual uploaded sources. Wet variants must be confined to
 // exposed roads and wheel paths must remain readable without a tile edge.
 {
- const lanes=materials.filter((m,i)=>laneTexture(i)&&m.c?.width===256&&m.c.height===512)
- const dry=lanes.find(m=>m.wet),covered=lanes.find(m=>!m.wet),wet=materials[dry.wet]
+ const lanes=materials.filter((m,i)=>laneTexture(i))
+ const dry=lanes.find(m=>m.wet),covered=lanes.find(m=>m.c?.width===256&&m.c.height===512&&!m.wet),wet=materials[dry.wet]
  assert(covered&&wet.wetRoad)
+ assert.equal(covered.mips,6)
+ const w=1024,h=2048
  const sample=m=>{
-  assert.equal(m.mips,6)
-  assert.equal(m.c.width,256)
-  assert.equal(m.c.height,512)
-  return m.c.getContext('2d').getImageData(0,0,256,512).data
+  assert.equal(m.mips,8)
+  assert.equal(m.c.width,w)
+  assert.equal(m.c.height,h)
+  return m.c.getContext('2d').getImageData(0,0,w,h).data
  }
  const src=sample(dry),rain=sample(wet)
  const bands=new Float64Array(16)
  let seamX=0,seamY=0,delta=0
- for(let i=0;i<256*512;i++){
-  const k=i*4,x=i%256
+ for(let i=0;i<w*h;i++){
+  const k=i*4,x=i%w
   assert.equal(src[k+3],255)
   assert.equal(src[k+2]-src[k],8)
-  bands[x>>4]+=src[k]/8192
+  assert(rain[k+3]>=148)
+  bands[x>>6]+=src[k]/(w*h/16)
   delta+=src[k]-rain[k]
-  if(!x)seamX+=abs(src[k]-src[k+4*255])
-  if(i<256)seamY+=abs(src[k]-src[k+4*256*511])
+  if(!x)seamX+=abs(src[k]-src[k+4*(w-1)])
+  if(i<w)seamY+=abs(src[k]-src[k+4*w*(h-1)])
  }
- assert(delta/(256*512)>20)
- assert(seamX/512<14&&seamY/256<14)
+ console.log('aggregate',delta/(w*h),seamX/h,seamY/w,bands[0]-bands[3],bands[8]-bands[11])
+ assert(delta/(w*h)>20)
+ assert(seamX/h<14&&seamY/w<14)
  for(const offset of [0,8])assert(bands[offset]-bands[offset+3]>6)
 }
 const g=roadGraph()

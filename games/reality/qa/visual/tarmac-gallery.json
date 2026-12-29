@@ -1,0 +1,352 @@
+{
+ "title": "新加坡 · 路面细节与雨后反光",
+ "caption": "同一视角对比轮迹与排水，查看裕廊西的车道接头。连续画面覆盖 24 米。RTX 5070 · Chrome 159 · WebGL。材质与雨后反光均为模拟。",
+ "sets": [
+  {
+   "label": "2.15.0",
+   "path": "before"
+  },
+  {
+   "label": "2.16.0",
+   "path": "after"
+  }
+ ],
+ "scenes": [
+  {
+   "id": "dryWest",
+   "label": "裕廊西 · 路缘接头 · 晴天",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "dryWest0",
+    "dryWest2"
+   ]
+  },
+  {
+   "id": "rainWest",
+   "label": "裕廊西 · 路缘接头 · 雨天",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "rainWest0",
+    "rainWest2"
+   ]
+  },
+  {
+   "id": "dryBay",
+   "label": "滨海湾 · 五车道 · 晴天",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "dryBay0",
+    "dryBay2"
+   ]
+  },
+  {
+   "id": "rainBay",
+   "label": "滨海湾 · 五车道 · 雨天",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "rainBay0",
+    "rainBay2"
+   ]
+  },
+  {
+   "id": "dryStop",
+   "label": "南大 · 27111 站 · 晴天",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "dryStop0",
+    "dryStop2"
+   ]
+  },
+  {
+   "id": "rainStop",
+   "label": "南大 · 27111 站 · 雨天",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "rainStop0",
+    "rainStop2"
+   ]
+  },
+  {
+   "id": "dryKerb",
+   "label": "黄线和排水沟 · 晴天",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "dryKerb0",
+    "dryKerb2"
+   ]
+  },
+  {
+   "id": "rainKerb",
+   "label": "黄线和排水沟 · 雨天",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "rainKerb0",
+    "rainKerb2"
+   ]
+  },
+  {
+   "id": "dryMineral",
+   "label": "骨料与轮迹 · 晴天",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "dryMineral0",
+    "dryMineral2"
+   ]
+  },
+  {
+   "id": "rainMineral",
+   "label": "骨料与轮迹 · 雨天",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "rainMineral0",
+    "rainMineral2"
+   ]
+  },
+  {
+   "id": "dryRake",
+   "label": "低机位逆向透视 · 晴天",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "dryRake0",
+    "dryRake2"
+   ]
+  },
+  {
+   "id": "rainRake",
+   "label": "低机位逆向透视 · 雨天",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "rainRake0",
+    "rainRake2"
+   ]
+  },
+  {
+   "id": "dryClimb",
+   "label": "武吉巴督 · 高处 · 晴天",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "dryClimb0",
+    "dryClimb2"
+   ]
+  },
+  {
+   "id": "rainClimb",
+   "label": "武吉巴督 · 高处 · 雨天",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "rainClimb0",
+    "rainClimb2"
+   ]
+  },
+  {
+   "id": "dryApron",
+   "label": "下坡段 · 晴天",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "dryApron0",
+    "dryApron2"
+   ]
+  },
+  {
+   "id": "rainApron",
+   "label": "下坡段 · 雨天",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "rainApron0",
+    "rainApron2"
+   ]
+  },
+  {
+   "id": "dryTaper",
+   "label": "洛阳大道 · 收窄 · 晴天",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "dryTaper0",
+    "dryTaper2"
+   ]
+  },
+  {
+   "id": "rainTaper",
+   "label": "洛阳大道 · 收窄 · 雨天",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "rainTaper0",
+    "rainTaper2"
+   ]
+  },
+  {
+   "id": "dryOrchard",
+   "label": "乌节路 · 晴天",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "dryOrchard0",
+    "dryOrchard2"
+   ]
+  },
+  {
+   "id": "rainOrchard",
+   "label": "乌节路 · 雨天",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "rainOrchard0",
+    "rainOrchard2"
+   ]
+  },
+  {
+   "id": "flow",
+   "label": "大雨 · 穿过接头 24 米",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "rainWalk00-0",
+    "rainWalk00-2",
+    "rainWalk01-0",
+    "rainWalk01-2",
+    "rainWalk02-0",
+    "rainWalk02-2",
+    "rainWalk03-0",
+    "rainWalk03-2",
+    "rainWalk04-0",
+    "rainWalk04-2",
+    "rainWalk05-0",
+    "rainWalk05-2",
+    "rainWalk06-0",
+    "rainWalk06-2",
+    "rainWalk07-0",
+    "rainWalk07-2",
+    "rainWalk08-0",
+    "rainWalk08-2",
+    "rainWalk09-0",
+    "rainWalk09-2",
+    "rainWalk10-0",
+    "rainWalk10-2",
+    "rainWalk11-0",
+    "rainWalk11-2",
+    "rainWalk12-0",
+    "rainWalk12-2",
+    "rainWalk13-0",
+    "rainWalk13-2",
+    "rainWalk14-0",
+    "rainWalk14-2",
+    "rainWalk15-0",
+    "rainWalk15-2",
+    "rainWalk16-0",
+    "rainWalk16-2",
+    "rainWalk17-0",
+    "rainWalk17-2",
+    "rainWalk18-0",
+    "rainWalk18-2",
+    "rainWalk19-0",
+    "rainWalk19-2",
+    "rainWalk20-0",
+    "rainWalk20-2",
+    "rainWalk21-0",
+    "rainWalk21-2",
+    "rainWalk22-0",
+    "rainWalk22-2",
+    "rainWalk23-0",
+    "rainWalk23-2",
+    "rainWalk24-0",
+    "rainWalk24-2"
+   ]
+  },
+  {
+   "id": "control3670",
+   "label": "隧道对照 · 3670",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "t3670-0",
+    "t3670-2"
+   ]
+  },
+  {
+   "id": "control2412",
+   "label": "隧道对照 · 2412",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "t2412-0",
+    "t2412-2"
+   ]
+  },
+  {
+   "id": "control4340",
+   "label": "隧道对照 · 4340",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "t4340-0",
+    "t4340-2"
+   ]
+  }
+ ]
+}
