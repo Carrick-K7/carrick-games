@@ -23,12 +23,21 @@ function geometry(file,archives,accept){
   const raw=gunzipSync(readFileSync(art+name+'.bin'))
   return Buffer.from(restoreGeometry(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength)))
  })
- // The same byte planes and gzip envelope, with a denser offline
- // deflate pass. Compare the entire stream before accepting its bytes.
- const payload=meshPayload(source,accept)
- const packed=execFileSync('python3',['-B','tools/field_deflate.py',String(payload.length)],{input:payload,timeout:60000,maxBuffer:32<<20})
- assert(gunzipSync(packed).equals(payload),'Field mesh mismatch '+file)
- return [file+'.bin',packed]
+ // The colour or normal of a small detail does not always resemble
+ // its neighbour. Compare literal and differential channels on the
+ // real archive, and keep the smallest verified gzip stream.
+ let winner,reference
+ for(let literal=0;literal<4;literal++){
+  const payload=meshPayload(source,accept,literal)
+  const packed=execFileSync('python3',['-B','tools/field_deflate.py',String(payload.length)],{input:payload,timeout:60000,maxBuffer:32<<20})
+  const bytes=gunzipSync(packed)
+  assert(bytes.equals(payload),'Field mesh mismatch '+file)
+  const decoded=Buffer.from(restoreGeometry(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)))
+  reference??=decoded
+  assert(reference.equals(decoded),'Plane decoding changed '+file)
+  if(!winner||packed.length<winner.length)winner=packed
+ }
+ return [file+'.bin',winner]
 }
 const openingOnly=process.argv.includes('--opening')
 if(!openingOnly&&!surfaceOnly){

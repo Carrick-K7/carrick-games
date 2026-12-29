@@ -1,9 +1,9 @@
 const dither=[.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5]
-import {onFullSize} from './preparation.js?v=2.22.32'
-import {coast} from './harbour.js?v=2.22.32'
+import {onFullSize} from './preparation.js?v=2.22.33'
+import {coast} from './harbour.js?v=2.22.33'
 const gx=coast.groundX,gz=coast.groundZ,ux=512/gx,uz=1024/gz
 // Portable perspective rasterizer. Consumes the same indexed meshes as the accelerated path.
-import {lightFrame,skyBelt,highAir} from './daylight.js?v=2.22.32'
+import {lightFrame,skyBelt,highAir} from './daylight.js?v=2.22.33'
 import * as T from './vendor/three.core.js';
 const textures=new WeakMap();
 function skyPixels(img){return pixels(img,4096,768,true)}
@@ -420,7 +420,8 @@ export class Raster{
       const u=Math.floor((1+Math.atan2(z,x)/Math.PI)*2048)&4095
       const v=horizonRow-Math.asin(Math.min(1,Math.max(0,y)))*skyScale
       const rgb=skyColour(roadGlass,u,v)
-      const light=(.22+.137*(1-eye)**3)*(.42+.58*Math.min(1,Math.max(0,7*y+.32)))
+      const skyWeight=mat.userData.canopy?.457:.22
+      const light=(skyWeight+.137*(1-eye)**3)*(.42+.58*Math.min(1,Math.max(0,7*y+.32)))
       ar[j]=(.061+light*(rgb&255)*.0032)*fade
       ag[j]=(.09+light*((rgb>>>8)&255)*.0041)*fade
       ab0[j]=(.106+light*((rgb>>>16)&255)*.0046)*fade
