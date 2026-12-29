@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { hearthPenumbra } from './villaEmberSurface.js';
+import { installSurfaceFinish } from './villaSurfaceBounds.js';
 import { HOUSE_PRINT, inkUV, type PrintTile } from './villaDomesticArt.js';
 
 /** Use the exact charcoal and ash islands on the library sheet. Its appended
@@ -66,19 +68,23 @@ export function bindHearthSurfaces(scene: THREE.Scene, fire: THREE.IUniform<THRE
     if (seen.has(m) || (!oak && m.map?.name !== 'house-impressions / library press')) return;
     seen.add(m);
     const previous = m.onBeforeCompile.bind(m), key = m.customProgramCacheKey();
-    const bounds = oak ? '' : 'uniform vec4 villaChar, villaAsh;';
-    m.onBeforeCompile = (shader, renderer) => {
+    // In the dedicated relief pass the fuel and ash are already selected by
+    // the second chart. Supply the live uniform once and skip the printed mask.
+    const relief = m.name==='hearth/kinetic-embers' && m.normalMap!==null;
+    const bounds = oak || relief ? '' : 'uniform vec4 villaChar, villaAsh;';
+    installSurfaceFinish(m, (shader, renderer) => {
       previous(shader, renderer);
       shader.uniforms.villaFire = fire;
-      if (!oak && m.map) {
+      if (!oak && !relief && m.map) {
         shader.uniforms.villaChar = tileBounds(m.map, HOUSE_PRINT.char);
         shader.uniforms.villaAsh = tileBounds(m.map, HOUSE_PRINT.ash);
       }
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>\nuniform vec4 villaFire;\n${bounds}`)
-        .replace('#include <opaque_fragment>', `${oak ? parquet : coal}\n#include <opaque_fragment>`);
-    };
-    m.customProgramCacheKey = () => key + (oak ? '|hearth-oak-v1' : '|hearth-coals-v1');
+        .replace('#include <opaque_fragment>', `${oak ? parquet : relief ? '' : coal}\n#include <opaque_fragment>`);
+      if (relief) shader.fragmentShader=hearthPenumbra(shader.fragmentShader);
+    });
+    m.customProgramCacheKey = () => key + (oak ? '|hearth-oak-v1' : relief ? '|hearth-field-v1' : '|hearth-coals-v1');
     m.needsUpdate = true;
   });
 }

@@ -2,6 +2,10 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+- 2.22.27 [背心、腰袋与第三人称手套](MODELING.md#22227背心腰袋与第三人称手套)复测 `node tests/pouches.test.mjs` 和 `node tests/gauntlet.test.mjs`。`surface-study.mjs` 采集名后附 `--grips --lens` 检查全部 17 枪，另用 `--operators --lens` 看转身和距离变化。改动共享手套曲面时同时复查第一人称。
+
+- 2.22.26 [头盔、眼睑与六组面部轮廓](MODELING.md#22226头盔眼睑与六组面部轮廓)重建用 `sh tools/rebuild.sh recon`，联查 `node tests/helmet-fit.test.mjs` 与 `node tests/portraits.test.mjs`。`surface-study.mjs` 采集名后附 `--operators --lens`，机位需避开 0.94 米内的队友剔除区。
+
 - 2.22.25 [地面装备与真实踏步](MODELING.md#22225地面装备与真实踏步)若更换首局枪械模型，运行 `node tools/resting.mjs --write` 和 `node tools/resources.mjs`。复测 `node tools/resting.mjs --check` 与 `node tests/ground-gear.test.mjs`，`surface-study.mjs` 采集名后附 `--dropped --lens`。
 
 - 2.22.24 [同时安装的配件](MODELING.md#22224同时安装的配件)用 `node tests/fittings.test.mjs` 复测 1,917 组跨槽组合及支脚间隙，`surface-study.mjs` 采集名后附 `--joints --lens`。复查 `joint-5-loops-cheek-turn-0.64`、`joint-16-grip-beam-turn-0.344` 和 `joint-19-pod-can-turn-0.344`。

@@ -1,4 +1,4 @@
-import { installSurfaceFinish } from './villaSurfaceBounds.js';
+import { installTupleFinish } from './villaSurfaceBounds.js';
 import * as THREE from 'three';
 import { VILLA_FINISH_DATA } from './villaFinishData.js';
 import type { InteriorSwatches, RoomSwatch } from './villaInteriorSurfaces.js';
@@ -65,7 +65,7 @@ export function bindVillaRelief(material: THREE.MeshStandardMaterial) {
     || material.name === 'inside/waxed-ash' || material.name === 'inside/limed-oak-wall'
     || material.name === 'inside/quartered-oak' || material.name === 'inside/honed-mineral-floor';
   const before = material.onBeforeCompile.bind(material), program = material.customProgramCacheKey();
-  installSurfaceFinish(material, (s, renderer) => {
+  installTupleFinish(material, (s, renderer) => {
     before(s, renderer);
     if (centroid) useCoveredSample(s);
     s.uniforms.villaFinishBias = { value: bias };
@@ -96,7 +96,7 @@ function useCoveredSample(shader:{vertexShader:string;fragmentShader:string}) {
 /** For solid cast edges that do not require packed relief textures. */
 export function coverCastEdges(material:THREE.MeshStandardMaterial) {
   const before=material.onBeforeCompile.bind(material),program=material.customProgramCacheKey();
-  installSurfaceFinish(material, (shader,renderer)=>{
+  installTupleFinish(material, (shader,renderer)=>{
     before(shader,renderer);
     useCoveredSample(shader);
   });

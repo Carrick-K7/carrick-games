@@ -1,3 +1,4 @@
+import { fireworkViews } from './firework-views.mjs';
 // Metres, Y up, actual vertical FOV in degrees. Named poses are inspection eyes,
 // not spawn points. Do not drag objects for a photo or borrow legacy seat state.
 import { roofViews } from './roof-views.mjs';
@@ -179,3 +180,11 @@ export function travelling(id,t) {
 
 light.gathering={...light.day,travel:'in'};
 light.parting={...light.closed,travel:'out'};
+
+export const firework=Object.keys(fireworkViews).filter(id=>!['fired-dry','fired-rings','fired-basket','fired-bronze','fired-rear','fired-pair'].includes(id));
+export const store=Object.keys(fireworkViews).filter(id=>!firework.includes(id));
+for(const name of Object.keys(fireworkViews)){
+  if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
+  cameras[name]=fireworkViews[name];
+}
+light.cold={...light.fire,fireplace:false};
