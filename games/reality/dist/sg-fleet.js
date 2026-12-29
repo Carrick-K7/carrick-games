@@ -6,7 +6,7 @@
 // https://landtransportguru.net/man-a22-euro-6/
 // Coachwork, dashboard layout, fittings and plates are original approximations.
 import {PI,T,C,S,WHITE,clamp,model,face,wall,plane,box,blob,pole,local} from './geo.js'
-import {LIT,surface,materials,refreshTexture,rearPass,software} from './render.js'
+import {LIT,surface,materials,refreshTexture,rearPass,software,uploadMaterials} from './render.js'
 import {onGround,groundCamera} from './sg-hills.js'
 import {txt,rect} from './paint.js'
 import {prepareCars,drawCar} from './sg-coachwork.js'
@@ -612,6 +612,74 @@ function led(ctx,no,dest){
 function paintSign(ctx,name,color){
  rect(ctx,'#121b22',0,0,256,128);txt(ctx,name,128,64,101,color,227,900)
 }
+// Bus bodies share static buffers. Drawing alternating buses through one
+// mutable sign uploads the entire dot matrix, number and both plates again
+// at every pass, even when no lettering changed. Reuse by exact content.
+export function displaySlots(create,limit=10){
+ const slots=[]
+ let tick=0
+ return (route,dest,plate)=>{
+  let slot,oldest
+  for(const row of slots){
+   if(row.route===route&&row.dest===dest&&row.plate===plate){row.tick=++tick;return row.value}
+   if(!oldest||row.tick<oldest.tick)oldest=row
+  }
+  if(slots.length<limit){
+   slot={value:create(slots.length)}
+   slots.push(slot)
+  }else slot=oldest
+  slot.value.paint(route,dest,plate)
+  slot.route=route;slot.dest=dest;slot.plate=plate;slot.tick=++tick
+  return slot.value
+ }
+}
+function registrations(){
+ return ['#f3f7f5','#ffce34'].map(bg=>{
+  const paint=(ctx,value)=>{rect(ctx,bg,0,0,256,64);txt(ctx,value,128,32,50,'#141a1f',244,800)}
+  const plate=stream(256,64,ctx=>paint(ctx,'SG 1882 R'))
+  return {id:plate.id,set:name=>plate.update(name,ctx=>paint(ctx,name))}
+ })
+}
+function paintCoach(target,no,name,plate){
+ for(const surface of target.registration)surface.set(plate)
+ target.line.update(JSON.stringify([no,name]),ctx=>led(ctx,no,name))
+ target.number.update(no,ctx=>paintSign(ctx,no,'#ffad28'))
+}
+function displaySet(index){
+ // Only allocate after WebGL upload. WASM, offline geometry collection
+ // and every first-person panel keep their original canvas ownership.
+ const start=materials.length
+ const target=index===0?g:{
+  line:stream(1024,128,()=>{}),number:stream(256,128,()=>{}),registration:registrations()
+ }
+ const bindings=new Map()
+ if(index)for(const [a,b]of [[g.line,target.line],[g.number,target.number],
+  [g.registration[0],target.registration[0]],[g.registration[1],target.registration[1]]]){
+  bindings.set(materials[a.id],materials[b.id])
+ }
+ const bodies=new WeakMap()
+ let fresh=index!==0
+ return {
+  paint(route,dest,plate){
+   paintCoach(target,route,dest,plate)
+   if(fresh){uploadMaterials(start);fresh=false}
+  },
+  body(mesh){
+   if(!index)return mesh
+   let cached=bodies.get(mesh)
+   if(!cached){
+    const parts=mesh.parts.map(part=>{
+     const m=bindings.get(part.m)
+     return m?{...part,m}:part
+    })
+    cached={handle:mesh.handle,parts}
+    bodies.set(mesh,cached)
+   }
+   return cached
+  }
+ }
+}
+const coachDisplays=displaySlots(displaySet)
 function prepareArt(){
  g.mirror={}
  for(const s of [-1,0,1]){
@@ -665,11 +733,7 @@ function prepareArt(){
   ctx.beginPath();ctx.moveTo(51,38);ctx.lineTo(56,73);ctx.lineTo(85,73)
   ctx.lineTo(101,102);ctx.lineTo(112,98);ctx.moveTo(55,51);ctx.lineTo(79,51);ctx.stroke()
  },2)
- g.registration=['#f3f7f5','#ffce34'].map(bg=>{
-  const paint=(ctx,value)=>{rect(ctx,bg,0,0,256,64);txt(ctx,value,128,32,50,'#141a1f',244,800)}
-  const plate=stream(256,64,ctx=>paint(ctx,'SG 1882 R'))
-  return {id:plate.id,set:name=>plate.update(name,ctx=>paint(ctx,name))}
- })
+ g.registration=registrations()
  g.busFront=g.registration[0].id
  g.busRear=g.registration[1].id
  g.rearPlate=badge('SHD 5032 L','#ffcc37','#11171d')
@@ -1440,16 +1504,16 @@ export function drawSGVehicle(c,first=false){
   drawPedals(c,v.pedals,m.column,offset,draw)
   return
  }
+ let body=v.body
  if(bus){
   const plate=c.plate||coachPlate(c.model,c.runKey)
-  for(const surface of g.registration)surface.set(plate)
-  g.line.update(no+'/'+name,ctx=>led(ctx,no,name))
-  g.number.update(no,ctx=>paintSign(ctx,no,'#ffad28'))
+  if(!software&&materials[g.line.id].handle&&body.parts)body=coachDisplays(no,name,plate).body(body)
+  else paintCoach(g,no,name,plate)
   if(v.op?.[c.operator])base(v.op[c.operator])
   drawBusDoors(c,v,false,draw)
  }else base(v.flag[c.hired?1:0])
  if(!c.studio)base(v.shadow)
- base(v.body)
+ base(body)
  if(c.brake)base(v.brake)
  if(v.indicators&&c.flash&&c.blink)base(v.indicators[c.blink<0?0:1])
  const wheelbase=(m.axles[1]+m.axles.at(-1))*.5-m.axles[0]

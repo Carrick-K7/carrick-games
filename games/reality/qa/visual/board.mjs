@@ -29,6 +29,14 @@ async function select(){
    ['地垫',s.mat],['门玻璃',s.glass]
   ]]
  }
+ if(site==='deck'){
+  const {fixtures:s,prepareDeck}=await import('../../dist/sg-jm16-light.js')
+  prepareDeck()
+  return ['裕廊西 659   ·   停车楼',[
+   ['楼板',s.slab],['顶面',s.ceiling],['后墙',s.back],
+   ['混凝土',s.concrete],['外饰',s.render],['屋面',s.membrane]
+  ]]
+ }
  throw Error('Unknown material set '+site)
 }
 const [title,entries]=await select()

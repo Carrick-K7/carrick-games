@@ -43,7 +43,8 @@ async function render(city,cameras,seconds,group){
   const {drawLots}=await import('./lot-model.js')
   const {onGround}=await import('./sg-hills.js')
   draw=cam=>{staticWorld(cam,()=>drawWorld(cam,w/h,false));drawLots('sg',cam,null,onGround)}
-  if(group==='lane'){
+  if(group==='lane'||group==='cabedge'||group==='fleetedge'){
+   const {drawSGVehicle}=await import('./sg-fleet.js')
    const mirrors=[-1,1].map(side=>{
     const screen=document.createElement('canvas')
     screen.width=256;screen.height=128
@@ -56,10 +57,25 @@ async function render(city,cameras,seconds,group){
      [1,6,at],[2,19,-1],[3,43,3],[4,-9,-at],[5,-28,0],
      [6,-19,8],[7,120,2],[8,10,-70],[9,-38,82],[10,8,64]
     ].map(([id,d,u])=>({
-     id,x:x+s*d+c*u,z:z-c*d+s*u,h:heading+(id===1?1.57:id===4?-1.57:0),
-     elev:0,pitch:0,d:n*1.25,steer:0,brake:n%2===1
+     id:group==='cabedge'?id*12:id,x:x+s*d+c*u,z:z-c*d+s*u,h:heading+(id===1?1.57:id===4?-1.57:0),
+     elev:0,pitch:group==='cabedge'?(n-8)*.012:0,d:n*1.25,steer:group==='cabedge'?.23:0,brake:n%2===1
     }))
-    const paint=()=>trafficAt({x,z},12,mode===2,[],cars)
+    const paint=()=>{
+     if(group!=='fleetedge')return trafficAt({x,z},12,mode===2,[],cars)
+     // Only change one of route, destination and registration at a time.
+     // Reuse the near plates in both mirror passes and return after eviction.
+     const stage=n===16?0:n
+     for(const [model,dist,across,turn,route,dest,plate]of [
+      ['A22',14,1.6+at*.19,Math.PI,stage%4<2?'179':'179A','Boon Lay','SG 1882 R'],
+      ['A95',17,-3.1+at*.11,0,'97',stage%4===0?'Jurong East':'Marina Centre','SG 5802 Y'],
+      ['K230UB',-16,2.2-at*.17,0,'95','Kent Ridge','SBS '+(8001+stage)+' T'],
+      ['A22',-26,-3.4,Math.PI,'179','Boon Lay','SG 1883 M']
+     ]){
+      drawSGVehicle({spec:'bus',model,route,dest,plate,h:heading+turn,
+       x:x+s*dist+c*across,z:z-c*dist+s*across,elev:0,pitch:0,travel:n*.2,
+       door:n%4/3,flash:n%2===0,blink:n%4<2?-1:1,brake:n%3===0,night:mode===2},false)
+     }
+    }
     for(const {screen,side} of mirrors){
      const rear=[x+c*side*1.53,y,z+s*side*1.53,heading+Math.PI-.081*side,.13,mode,.788]
      rearPass(rear,screen,()=>{drawWorld(rear,2,true);paint()})

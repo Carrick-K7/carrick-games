@@ -59,6 +59,15 @@ export function registerPantryFinish(k: FurnitureKit, material: THREE.Material, 
   material.map = surfaceMap(rgb, true); material.roughnessMap = material.metalnessMap = surfaceMap(rm, false);
   material.needsUpdate = true; instance.set(k, { surface: material, glass });
 }
+// Share the fired surfaces and all glaze coordinates with a local batch.
+export function sharePantryGlaze(k:FurnitureKit,put:FurnitureKit['put']):FurnitureKit{
+  const enamel=instance.get(k);
+  if(!enamel)throw Error('The upper floor needs a fired glaze palette');
+  const local={...k,put};
+  instance.set(local,enamel);
+  return local;
+}
+
 export const pantryGlass = (k: FurnitureKit) => instance.get(k)?.glass ?? k.m.white;
 const fallback: Record<PantrySwatch, keyof FurnitureKit['m']> = { chalk: 'white', tile: 'cream', lacquer: 'sage', nickel: 'steel', celadon: 'sage', oatmeal: 'cream', iron: 'black', brass: 'brass', biscuit: 'stone', ochre: 'terra', linen: 'linen', indigo: 'blue', pear: 'leafLight', russet: 'coral', tenmoku: 'dark', oil: 'leaf' };
 /** Assign slip, rim and pool colours at the lathe's profile rings. The ring

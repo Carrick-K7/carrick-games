@@ -4,7 +4,8 @@ import { createVillaBedroom, VILLA_MASTER_VANITY as V } from '../src/villaBedroo
 import { createVillaWardrobes, VILLA_MASTER_WARDROBE as W } from '../src/villaWardrobe.js';
 import { createVillaSuiteFittings } from '../src/villaSuiteFittings.js';
 import { createVillaBathDoorModel } from '../src/villaBathDoors.js';
-import { bathFittings, treatmentTable, spaStorage, treatmentSupplies } from '../src/villaInteriorBath.js';
+import { bathFittings, treatmentTable, spaStorage } from '../src/villaInteriorBath.js';
+import { treatmentSupplies } from '../src/villaTreatmentTray.js';
 import { IndexedFittingBuilder } from '../src/villaFittingGeometry.js';
 import type { FurnitureKit } from '../src/villaFurnitureForms.js';
 
@@ -32,9 +33,15 @@ const bedroomRoot=scene(), suiteRoot=scene(), doorsRoot=scene(), bathRoot=scene(
 let bedroom:ReturnType<typeof createVillaBedroom>;
 const makeKit=(root:THREE.Group) => {
   const b=new IndexedFittingBuilder(root,'fixture-section'), m=Object.fromEntries(['oak','walnut','linen','sage','terra','cream','brass','black','steel','white','stone','dark','leaf','leafLight','soil','blue','coral','lampGlow'].map(name=>{
-    const mat=new THREE.MeshStandardMaterial();mat.name=name;return [name,mat];
+    const mat=new THREE.MeshStandardMaterial({vertexColors:name==='linen'});mat.name=name;return [name,mat];
   })) as FurnitureKit['m'];
-  const kit:FurnitureKit={m, put:(g,m,x,y,z,rx=0,ry=0,rz=0)=>b.geometry(g,m,[x,y,z],[rx,ry,rz]),at:b.at.bind(b),
+  const kit:FurnitureKit={m, put:(g,m,x,y,z,rx=0,ry=0,rz=0)=>{
+    // Match furnishVilla's neutral white where the linen shares a
+    // draw with vertex-dyed cotton. Preserve the actual dyed vertices.
+    if(m.vertexColors&&!g.hasAttribute('color'))
+      g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count*3).fill(1),3));
+    b.geometry(g,m,[x,y,z],[rx,ry,rz]);
+  },at:b.at.bind(b),
     box:(x,y,z,w,h,d,m,r,yaw)=>b.at(x,y,z,yaw??0,()=>b.box(0,0,0,w,h,d,m,r)),hit:b.collide.bind(b)};
   return {kit,b};
 };

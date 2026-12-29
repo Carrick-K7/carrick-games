@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {writeFile} from 'node:fs/promises'
 
-export async function fieldLoad(browser,url,prefix){
+export async function fieldLoad(browser,url,prefix,weak=false){
  const p=await browser.newPage({viewport:{width:2560,height:1440},deviceScaleFactor:1})
  const files=[],held=[],errors=[]
  let release
@@ -23,19 +23,19 @@ export async function fieldLoad(browser,url,prefix){
    await gate
    await route.continue()
   })
-  await p.addInitScript(()=>{
+  await p.addInitScript(weak=>{
    localStorage.setItem('breakwater-settings-v1',JSON.stringify({
     quality:2,kit:14,team:0,format:0,level:1,secondary:9,fps:0,music:42,volume:55,mute:false
    }))
-   Object.defineProperty(navigator,'connection',{value:{downlink:10,effectiveType:'4g',saveData:false}})
+   Object.defineProperty(navigator,'connection',{value:{downlink:10,effectiveType:weak?'3g':'4g',saveData:false}})
    document.addEventListener('click',e=>{
     if(e.target.closest('[data-do="play"]'))window.fieldClick=performance.now()
    },true)
-  })
+  },weak)
   await p.goto(url)
   await p.evaluate(()=>{
    const loading=document.querySelector('#loading')
-   const state=window.sample={frames:0,stable:true}
+   const state=window.sample={frames:0,stable:true,startup:probe.startup}
    const observer=new MutationObserver(()=>{
     if(!loading.hidden||probe.mode!=='fight')return
     observer.disconnect()
@@ -79,7 +79,15 @@ export async function fieldLoad(browser,url,prefix){
   assert.deepEqual(high.geometry,low.geometry)
   assert(result.displacement<.008)
   assert.deepEqual(files.filter(file=>file.startsWith('portrait')),['portrait14.bin'])
-  for(const key of ['gear','units','kit','surfaces'])assert(files.includes('field-'+key+'.bin'))
+  // The lobby itself may take more than 3.2 s on the same throttled
+  // connection. Check exactly the archive selected at bootstrap. The
+  // opening path resumes individual textures after the delayed portrait.
+  const {compact,opening,startMs}=result.startup
+  console.log('Lobby sample and texture path',startMs,opening?'opening':'compact')
+  assert(compact&&Number.isFinite(startMs))
+  assert.equal(opening,weak||startMs>=3200)
+  assert.deepEqual(files.filter(name=>/^field-(mips|surfaces|gear|units|kit)\.bin$/.test(name)).sort(),
+   ['field-gear.bin','field-kit.bin',opening?'field-mips.bin':'field-surfaces.bin','field-units.bin'])
   assert.deepEqual(errors,[])
  }finally{
   release()

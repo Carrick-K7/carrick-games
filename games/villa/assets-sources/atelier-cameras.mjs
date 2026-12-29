@@ -1,3 +1,5 @@
+import { trayViews } from './tray-views.mjs';
+import { stillLifeViews } from './still-life-views.mjs';
 import { fireworkViews } from './firework-views.mjs';
 // Metres, Y up, actual vertical FOV in degrees. Named poses are inspection eyes,
 // not spawn points. Do not drag objects for a photo or borrow legacy seat state.
@@ -188,3 +190,15 @@ for(const name of Object.keys(fireworkViews)){
   cameras[name]=fireworkViews[name];
 }
 light.cold={...light.fire,fireplace:false};
+
+export const stilllife=Object.keys(stillLifeViews);
+for(const name of stilllife){
+  if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
+  cameras[name]=stillLifeViews[name];
+}
+
+export const trays=Object.keys(trayViews);
+for(const name of trays){
+  if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
+  cameras[name]=trayViews[name];
+}

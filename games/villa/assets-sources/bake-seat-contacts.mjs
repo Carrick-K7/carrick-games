@@ -22,7 +22,8 @@ const point=new THREE.Vector3(),normal=new THREE.Vector3(),matrix=new THREE.Matr
 
 function receive(m){
   if(!(m instanceof THREE.Mesh)||!m.visible||m.material.transparent)return;
-  if(!['Batched villa details','hearth/fired-surfaces','hearth/cast-grate','upholstery/loose-cushions'].includes(m.name)&&!m.name.startsWith('upholstery/cord/'))return;
+  if(!['Batched villa details','hearth/fired-surfaces','hearth/cast-grate','upholstery/loose-cushions'].includes(m.name)&&
+    !m.name.startsWith('upholstery/cord/')&&!/^salon\/(table-(oak|walnut|satin|pad)|upper-service|thrown-porcelain|cut-quince)$/.test(m.name))return;
   const g=m.geometry,p=g.getAttribute('position'),uv=g.getAttribute('uv3'),n=g.getAttribute('normal');
   const count=(g.index??p).count, records=new Float32Array(count/3*25);
   matrix.getNormalMatrix(m.matrixWorld);

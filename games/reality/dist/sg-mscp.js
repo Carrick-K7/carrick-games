@@ -8,6 +8,8 @@ import {lowerWalls} from './sg-clearance.js'
 import {doorsOnWall,estateFinish,onWall,wallCoords} from './sg-frontage.js'
 import {rect} from './paint.js'
 import {jmGates,jm16,jmDoors} from './sg-jm16.js'
+import {upperFloors} from './sg-jm16-upper.js'
+import {fixtures} from './sg-jm16-light.js'
 import {walkSign} from './sg-entry.js'
 import {concreteGrain} from './sg-slab.js'
 
@@ -191,20 +193,30 @@ export function deckLayout(b){
  }
  return {edges,cap,h,rise:h/(b.hdb?.floors||b.sg.levels)}
 }
-function courses(x,w,lo,hi,rise,col){
+function courses(x,w,lo,hi,rise,col,render=0){
  if(w<.6||hi-lo<.35)return
  // Precast parapets with a folded cap and vertical return faces. The
  // repeated shadow and parked cars share one sheet for all blocks.
+ const n=max(1,round(w/7.5))
  for(let y=Math.ceil(lo/rise)*rise;y<hi-.23;y+=rise){
   const h=min(hi-y,.71)
-  wall(x,y+h/2,.118,w,h,0,concrete)
+  wall(x,y+h/2,.118,w,h,0,concrete,render,1,render?n:1)
   wall(x,y+.124,.13,w,.22,0,col)
   plane(x,y+h,.083,w,.17,edge)
+  if(render){
+   // Folded flashing conceals the slab/guard interface.
+   wall(x,y+h-.024,.168,w,.048,0,edge)
+   plane(x,y+h-.048,.142,w,.052,metal)
+   wall(x,y+.248,.121,w,.023,0,edge)
+   wall(x,y+.017,.133,w,.024,0,metal)
+  }
  }
- const n=max(1,round(w/7.5))
  for(let i=0;i<=n;i++){
   const at=x+(i/n-.5)*(w-.36),y=(lo+hi)/2,height=hi-lo
   box(at,y,.107,.342,height,.238,concrete)
+  if(render)for(const s of [-1,1]){
+   wall(at+s*.161,y,.229,.018,height,0,s===-1?edge:0x9da79e)
+  }
   if(!i||i===n)wall(at,y,.234,.213,height,0,col)
  }
 }
@@ -242,13 +254,19 @@ function stairDoor(x,col,b,text,e){
 }
 export function dressParking(b,text){
  const {edges,cap,h,rise}=deckLayout(b),number=b.sg.number
+ // Match the first visible course to JM16's surveyed ground floor.
+ // 3.24 / (16.2 / 5) rounds above 1 and otherwise skips a whole row.
+ const pitch=b.jm16&&abs(cap-rise)<1e-9?cap:rise
+ const render=b.jm16?fixtures.render:0
  const col=/^#[a-f0-9]{6}$/i.test(b.sg.colour)?parseInt(b.sg.colour.slice(1),16):estateFinish(b.sg,b.hdb)?.band||0x317b73
  const main=edges.reduce((m,e)=>!m||e.w>m.w?e:m,null)
  for(const e of edges){
   local(e.x,0,e.z,e.a,()=>{
-   if(cap)courses(0,e.w,cap,h,rise,col)
+   if(cap)courses(0,e.w,cap,h,pitch,col,render)
    for(const [l,r]of e.solid){
-    courses((l+r)/2,r-l,0,cap||h,rise,col)
+    // The driveway is slightly oblique. An 8 mm reveal at either end
+    // keeps the projecting trim behind the actual cut, not just its axis.
+    courses((l+r)/2,r-l-(b.jm16?.016:0),0,cap||h,rise,col,render)
     if((cap||h)>2.9)for(const {along} of e.doors){
      if(along>l+1.24&&along<r-1.24)stairDoor(along,col,b,text,e)
     }
@@ -305,7 +323,8 @@ function walkway(x,v,length,across){
  }
 }
 export function jurongDeck(b,text){
- const {edges,cap}=deckLayout(b)
+ const {edges,cap,rise}=deckLayout(b)
+ upperFloors(edges,rise)
  local(jm16.x,0,jm16.z,jm16.h,()=>{
   for(const g of edges[0].gates){
    laneSign(text,g,cap)
