@@ -1,10 +1,12 @@
+import { makeDuvet } from './villaDuvetStock.js';
+import type { VILLA_BEDS } from './villaSeating.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { FurnitureKit } from './villaFurnitureForms.js';
 import { VillaCloseStock } from './villaCloseStock.js';
 import { chartMillStock } from './villaMillFinish.js';
 import { chartBrass } from './villaFurnitureFinish.js';
-import { bedHalf,type Side } from './villaBowerProfile.js';
+import { bedHalf } from './villaBowerProfile.js';
 import { fitBed,type BedFinish,type PieceSink } from './villaBedRail.js';
 import { headChannels } from './villaHeadboard.js';
 
@@ -14,7 +16,8 @@ type Pair=[Cut[],Cut[]];
 /** Keep the bedrooms independent. A look from the main bed must not
  * promote the headboard on the opposite side of the house. */
 export function fitBower(root:THREE.Object3D,stock:VillaCloseStock,kit:FurnitureKit['m'],
-                         cover:THREE.Material,frame:THREE.Matrix4,room:Side){
+                         cover:THREE.Material,frame:THREE.Matrix4,bed:typeof VILLA_BEDS[number]){
+  const room=bed.id==='bed-guest'?'guest':'master';
   const finishes={oak:kit.oak,walnut:kit.walnut,brass:kit.brass,felt:kit.dark,cover};
   const w=bedHalf(room);
   const box=new THREE.Box3(new THREE.Vector3(-w,0,-1.87),new THREE.Vector3(w,1.8,1.95)).applyMatrix4(frame);
@@ -58,6 +61,7 @@ export function fitBower(root:THREE.Object3D,stock:VillaCloseStock,kit:Furniture
     root.add(mesh);toggle.variant(mesh,close);
     installed.push(far);
   }
+  installed.push(makeDuvet(root,toggle,cover,frame,bed));
   stock.include(toggle);
   return installed;
 }

@@ -87,11 +87,21 @@ function triangle(a:usize,b:usize,c:usize):void {
       const dist=f32(1)/q
       let color:u32=0xffffffff
       if(ptr!=0){
-        const off=(i32(Mathf.floor(u*dist*mip))&maskX)+(i32(Mathf.floor(v*dist*mip))&maskY)*(maskX+1)
-        color=load<u32>(ptr+(off<<2))
+        if((flags&16)!=0){
+          const a=u*dist,b=v*dist
+          color=mineral(a,b,(ux-a*qx)*dist,(vx-b*qx)*dist,(uy-a*qy)*dist,(vy-b*qy)*dist)
+        }else{
+          const off=(i32(Mathf.floor(u*dist*mip))&maskX)+(i32(Mathf.floor(v*dist*mip))&maskY)*(maskX+1)
+          color=load<u32>(ptr+(off<<2))
+        }
         if((color>>24)<(blend?3:96))continue
       }
       let rr=cr*<f32>(color&255),gg=cg*<f32>((color>>8)&255),bb=cb*<f32>((color>>16)&255)
+      if((flags&32)!=0){
+        const k=f32(x-start)/focal,dx=wx+k*co,dz=wz+k*sn
+        const rim=rainFilm(cx+dist*dx,cz+dist*dz,dx,wy,dz,color)
+        rr+=lightR*f32(.285)*rim;gg+=lightG*f32(.332)*rim;bb+=lightB*f32(.38)*rim
+      }
       if(ground&&sunU!=0){
         const k=<f32>(x-start)/focal
         const d=districtShade((cx-sunX)+(wx+k*co)*dist,cy+wy*dist,(cz-sunZ)+(wz+k*sn)*dist)
@@ -118,6 +128,46 @@ function triangle(a:usize,b:usize,c:usize):void {
       store<u32>(frame+p,0xff000000|channel(rr)|(channel(gg)<<8)|(channel(bb)<<16))
     }
   }
+}
+// Two independent 16-bit accumulators for R/B, then G/A. Even two white
+// taps plus the rounding bias fit in each lane (255*256 + 128).
+@inline function lerpBytes(a:u32,b:u32,t:u32):u32{
+  const mask:u32=0x00ff00ff,bias:u32=0x00800080,r=256-t
+  const rb=((a&mask)*r+(b&mask)*t+bias)>>8
+  const ga=((a>>8)&mask)*r+((b>>8)&mask)*t+bias
+  return (rb&mask)|(ga&0xff00ff00)
+}
+function linearTap(u:f32,v:f32,m:i32):u32{
+  const ptr=load<usize>(tex+4*m),w=wt>>m,h=ht>>m,s=f32(1)/f32(1<<m)
+  const x=u*s-.5,y=v*s-.5,i=i32(Mathf.floor(x)),j=i32(Mathf.floor(y))
+  const dx=u32((x-f32(i))*256),dy=u32((y-f32(j))*256)
+  const l=(i&(w-1))*4,r=((i+1)&(w-1))*4
+  const a=ptr+(j&(h-1))*w*4,b=ptr+((j+1)&(h-1))*w*4
+  return lerpBytes(lerpBytes(load<u32>(a+l),load<u32>(a+r),dx),
+                   lerpBytes(load<u32>(b+l),load<u32>(b+r),dx),dy)
+}
+// Derivatives are in level-zero texels per screen pixel. A single mip
+// at the centre of a long triangle gives a hard edge across road joins.
+// Blend the two nearest levels. At grazing angles split the long axis.
+function mineral(u:f32,v:f32,ax:f32,ay:f32,bx:f32,by:f32):u32{
+  const sx=ax*ax+ay*ay,sy=bx*bx+by*by
+  const major=Mathf.max(sx,sy),minor=Mathf.min(sx,sy)
+  const split=major>Mathf.max(2.25,minor*f32(2.25))
+  const footprint=Mathf.sqrt(split?Mathf.max(major*f32(.25),minor):major)
+  const m=clampLevel(footprint,levels)
+  const dx=(sx>sy?ax:bx)*f32(.25),dy=(sx>sy?ay:by)*f32(.25)
+  const a=split?lerpBytes(linearTap(u-dx,v-dy,m),linearTap(u+dx,v+dy,m),128):linearTap(u,v,m)
+  if(footprint<=1||m==levels-1)return a
+  const b=split?lerpBytes(linearTap(u-dx,v-dy,m+1),linearTap(u+dx,v+dy,m+1),128):linearTap(u,v,m+1)
+  return lerpBytes(a,b,u32((footprint/f32(1<<m)-1)*256))
+}
+function rainFilm(x:f32,z:f32,dx:f32,dy:f32,dz:f32,c:u32):f32{
+  const a=(x*f32(.052)+z*f32(.038))*f32(wt),b=(z*f32(.032)-x*f32(.024))*f32(ht)
+  const broad=f32(linearTap(a,b,min(3,levels-1))>>24)/255
+  const raw=f32(c>>24)/255+f32(.47)*(broad-f32(.738))
+  const t=Mathf.max(0,Mathf.min(1,(raw-f32(.596))*f32(2.5)))
+  const rim=f32(1)-Mathf.abs(dy)/Mathf.sqrt(dx*dx+dy*dy+dz*dz)
+  return (f32(.17)+f32(.83)*t*t*(3-2*t))*rim*rim*rim*rim*255
 }
 @inline function clampLevel(r:f32,n:i32):i32{return min(n-1,max(0,i32(reinterpret<u32>(r)>>23)-127))}
 @inline function cut(dst:usize,a:usize,b:usize):void {

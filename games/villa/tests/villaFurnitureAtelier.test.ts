@@ -11,15 +11,24 @@ import { plantRay, plantSection } from './villaHedgeProbes.js';
 type XYZ = [number, number, number];
 const scene = new THREE.Scene(), staticSurfaces: THREE.Mesh[] = [];
 let furniture: ReturnType<typeof furnishVilla>;
-const clothSections = new Map<ClothCut, THREE.Mesh[]>();
+const clothSections = new Map<THREE.BufferGeometry, Map<ClothCut,THREE.Mesh>>();
 function matchingCut(cut: ClothCut) {
-  if (clothSections.has(cut)) return clothSections.get(cut)!;
-  const meshes = staticSurfaces.filter(m => (m.material as THREE.Material).name === 'interior/sewn-textiles').map(m => {
-    const g = new THREE.BufferGeometry(), uv = m.geometry.getAttribute('uv'), p = m.geometry.getAttribute('position'), ids: number[] = [];
-    for (let i = 0; i < p.count; i += 3) if (clothCutAt(uv.getX(i), uv.getY(i)) === cut) ids.push(i, i + 1, i + 2);
-    g.setAttribute('position', p); g.setIndex(ids); return new THREE.Mesh(g, m.material);
+  return bowers().filter(m=>m.name.endsWith('-linen')).map(m=>{
+    const source=m.geometry;
+    const cuts=clothSections.get(source)??new Map<ClothCut,THREE.Mesh>();
+    if(cuts.has(cut))return cuts.get(cut)!;
+    const g=new THREE.BufferGeometry(),uv=source.getAttribute('uv'),p=source.getAttribute('position'),ids:number[]=[];
+    const index=source.index,at=(i:number)=>index?.getX(i)??i;
+    for(let i=0;i<(index??p).count;i+=3){
+      const a=at(i);
+      if(clothCutAt(uv.getX(a),uv.getY(a))===cut)ids.push(a,at(i+1),at(i+2));
+    }
+    if(!ids.length)throw Error('Missing '+cut+' on '+m.name);
+    g.setAttribute('position',p);g.setIndex(ids);
+    const sample=new THREE.Mesh(g,m.material);
+    cuts.set(cut,sample);clothSections.set(source,cuts);
+    return sample;
   });
-  clothSections.set(cut, meshes); return meshes;
 }
 beforeAll(() => {
   const context = new Proxy({}, { get: () => () => undefined, set: () => true });
@@ -385,7 +394,7 @@ it('beds all 36 chair glides on the timber or on the installed principal-suite p
 });
 
 function bowers(){
-  return ['master','guest'].flatMap(room=>['cover','felt','oak','walnut','brass']
+  return ['master','guest'].flatMap(room=>['cover','felt','oak','walnut','brass','linen']
     .map(finish=>scene.getObjectByName('joinery/bed-'+room+'-'+finish) as THREE.Mesh));
 }
 it.each(VILLA_BEDS)('seats all four $id feet on the fitted pile, and the mattress on the slats',bed=>{
@@ -397,7 +406,7 @@ it.each(VILLA_BEDS)('seats all four $id feet on the fitted pile, and the mattres
   const m=new THREE.Matrix4().makeRotationY(bed.yaw).setPosition(bed.origin.x,3.6,bed.origin.z);
   const pads=meshes.filter(g=>g.name.endsWith('-felt'));
   const inspect=()=>{
-    expect(meshes.length).toEqual(5);
+    expect(meshes.length).toEqual(6);
     expect(meshes.every(g=>g.castShadow&&g.receiveShadow&&g.geometry.userData.villaRigidBatch)).toBe(true);
     for(const side of [-1,1])for(const z of [-1.646,1.62]){
       for(const [a,b] of [[.002,.001],[-.03,0],[.03,0],[0,-.03],[0,.03]]){
@@ -432,6 +441,17 @@ it.each(VILLA_BEDS)('seats all four $id feet on the fitted pile, and the mattres
       Math.abs((w.minZ+w.maxZ)/2-(type==='master'?0:-9))<.001)!;
     const clearance=type==='master'?bounds.min.z-wall.maxZ:wall.minZ-bounds.max.z;
     expect(clearance).toBeCloseTo(.049,5);
+    const linen=meshes.find(g=>g.name.endsWith('-linen'))!.geometry;
+    const ids=linen.index!,uv=linen.getAttribute('uv');
+    expect(ids).toBeTruthy();
+    expect(uv.count).toBeLessThan(.46*ids.count);
+    let split=0;
+    for(let i=0;i<ids.count;i+=3){
+      const at=(j:number)=>clothCutAt(uv.getX(ids.getX(i+j)),uv.getY(ids.getX(i+j)));
+      if(at(0)!==at(1)||at(1)!==at(2))split++;
+    }
+    if(process.env.DUVET_STUDY)console.info('bed stock',type,ids.count/3,uv.count,uv.count/ids.count);
+    expect(split).toBe(0);
     const cover=meshes.find(g=>g.name.endsWith('cover'))!.geometry;
     expect(['color','uv','uv1','uv2','uv3'].every(tag=>cover.getAttribute(tag)?.count===cover.getAttribute('position').count)).toBe(true);
   };
