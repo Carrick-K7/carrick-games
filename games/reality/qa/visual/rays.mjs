@@ -19,11 +19,11 @@ export function streetMesh(building){
  if(!mesh)throw Error('Missing street mesh')
  return mesh
 }
-export function section(mesh,edge,centre,lo,hi){
+export function section(mesh,edge,centre,lo,hi,datum){
  const triangles=[]
  const toLocal=(v,i)=>{
   const x=v[i],z=v[i+2],[a,d]=wallCoords(edge,x,z)
-  return [a-centre,v[i+1]-groundAt(x,z),d]
+  return [a-centre,v[i+1]-(datum??groundAt(x,z)),d]
  }
  for(const [tex,vs] of mesh)for(let i=0;i<vs.length;i+=24){
   const a=toLocal(vs,i),b=toLocal(vs,i+8),c=toLocal(vs,i+16)

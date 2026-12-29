@@ -6,13 +6,25 @@ import {gzipSync,gunzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
 import {join} from 'node:path'
 import {cameras} from './cameras.mjs'
-const [root,out]=process.argv.slice(2)
+const isolated=process.argv[2]==='--traffic-only'
+const service=isolated||process.argv[2]==='--service'
+const [root,out]=process.argv.slice(service?3:2)
+const site=service?'medicine':'deck'
 const sha=b=>createHash('sha256').update(b).digest('hex')
 const saved=file=>JSON.parse(gunzipSync(readFileSync(new URL(file+'.json.gz',import.meta.url))))
-const {device,files}=saved('../materials/deck')
-const groups=['lane','cabedge','fleetedge']
+const {device,files:input}=saved('../materials/'+site)
+const files={...input}
+if(isolated){
+ const prototype=saved('../materials/medicine-first')
+ assert.deepEqual(prototype.device,device)
+ assert.deepEqual(prototype.files.base,files.base)
+ files.base=prototype.files.trial
+ assert.deepEqual(Object.keys(files.base.hash),Object.keys(files.trial.hash))
+ assert.deepEqual(Object.keys(files.trial.hash).filter(k=>files.base.hash[k]!==files.trial.hash[k]),['sg-traffic.js'])
+}
+const groups=service?['serviceedge']:['lane','cabedge','fleetedge']
 function read(){
- const rows=groups.map(group=>JSON.parse(readFileSync(join(root,'deck-'+group+'.json'))))
+ const rows=groups.map(group=>JSON.parse(readFileSync(join(root,site+'-'+group+'.json'))))
  const take=(side,index)=>{
   const f=join(root,'edge-'+side)
   const [hardware,...frames]=readFileSync(f+'.log','utf8').trim().split('\n').map(r=>JSON.parse(r))
@@ -31,13 +43,17 @@ function read(){
  return {rows,base:take('base','before'),trial:take('trial','after')}
 }
 assert.equal(!!root,!!out)
-const q=root?read():saved('deck-edge')
+const q=root?read():saved(site+(isolated?'-traffic':'-edge'))
 for(const side of ['base','trial']){
  const {hardware,digest,frames}=q[side]
  assert.deepEqual(hardware,device)
  assert.equal(digest,files[side].digest)
  assert.deepEqual(frames.map(r=>[r.group,r.j]),groups.flatMap(g=>Array.from({length:17},(_,i)=>[g,i*4])))
  for(const f of frames)assert.deepEqual([f.renderer,f.w,f.h,f.err],[device.gl,1920,1080,0])
+ if(service)for(const f of frames){
+  assert.deepEqual([f.msaa,f.samples],[false,0])
+  assert.equal(f.stop??13,isolated?13:0)
+ }
 }
 assert.deepEqual(q.rows.map(r=>r.group),groups)
 for(const record of q.rows){
@@ -50,5 +66,28 @@ for(const record of q.rows){
   assert.deepEqual([count,diff,region],[0,0,null])
  }
  console.log(group,rows.length,'identical pairs, including mirrors')
+}
+if(service){
+ const before=[0,0],after=[0,0]
+ for(const [n,f]of q.base.frames.entries()){
+  const paired=q.trial.frames[n]
+  const frames=Object.keys(cameras(f.group)).slice(f.j,f.j+4)
+  for(const r of [f,paired])assert.deepEqual(Object.keys(r.calls),frames)
+  for(const id of frames){
+   const a=f.calls[id],b=paired.calls[id]
+   assert.equal(a.length,2)
+   assert.equal(b.length,2)
+   for(let i=0;i<2;i++){
+    assert(Number.isSafeInteger(a[i])&&Number.isSafeInteger(b[i]))
+    assert(b[i]>0&&b[i]<=a[i],id)
+    before[i]+=a[i]
+    after[i]+=b[i]
+   }
+  }
+ }
+ // The same pictures must cost fewer draw calls AND vertices. No mock
+ // GPU counters or substitution of visible-only vehicle statistics.
+ assert(before[0]>after[0]&&before[1]>after[1])
+ console.log('Main and two mirrors, drawArrays calls and vertices',before,after)
 }
 if(out)writeFileSync(out,gzipSync(JSON.stringify(q),{level:9}),{flag:'wx'})

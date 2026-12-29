@@ -19,6 +19,15 @@ function freeze(){
   return next(()=>{n++;cb(now())})
  }
 }
+// Extra 1:1 control for individual pixel centres on the same GPU.
+// This is an additional camera pass, never used for live frame timing.
+function centre(){
+ const original=HTMLCanvasElement.prototype.getContext
+ HTMLCanvasElement.prototype.getContext=function(type,options){
+  if(type==='webgl')return original.call(this,type,{...options,antialias:false})
+  return original.apply(this,arguments)
+ }
+}
 function mapAtlas(){
  // Chrome can rasterize the 3960-wide overview in different tiles even
  // when revisiting the same URL. Only the separate map pass pins this 2D
@@ -36,15 +45,16 @@ async function render(city,cameras,seconds,group){
  const canvas=document.createElement('canvas')
  const w=canvas.width=view.width,h=canvas.height=view.height,g=canvas.getContext('2d')
  const gl=software?null:view.getContext('webgl')||view.getContext('webgl2')
- const images={}
+ const images={},calls={},stream=window.realitySubmission?.(gl),inputs={}
  let draw,lane
  if(city==='sg'){
   const {drawWorld,trafficAt}=await import('./sg-world.js')
   const {drawLots}=await import('./lot-model.js')
   const {onGround}=await import('./sg-hills.js')
   draw=cam=>{staticWorld(cam,()=>drawWorld(cam,w/h,false));drawLots('sg',cam,null,onGround)}
-  if(group==='lane'||group==='cabedge'||group==='fleetedge'){
+  if(group==='lane'||group==='cabedge'||group==='fleetedge'||group==='serviceedge'){
    const {drawSGVehicle}=await import('./sg-fleet.js')
+   const {drawServices}=await import('./sg-traffic.js')
    const mirrors=[-1,1].map(side=>{
     const screen=document.createElement('canvas')
     screen.width=256;screen.height=128
@@ -61,6 +71,22 @@ async function render(city,cameras,seconds,group){
      elev:0,pitch:group==='cabedge'?(n-8)*.012:0,d:n*1.25,steer:group==='cabedge'?.23:0,brake:n%2===1
     }))
     const paint=()=>{
+     if(group==='serviceedge'){
+      // Cross the left and right edges and move into the two rear views.
+      // Keep front and rear plates active when the same vehicle returns.
+      const services=[
+       ['A22',19,at*3.7,Math.PI,'179','Boon Lay','SG 1882 R'],
+       ['A95',31,-at*4.2,0,'97','Marina Centre','SG 5802 Y'],
+       ['K230UB',-21,at*2.8,Math.PI,'95','Kent Ridge','SBS 8000 T'],
+       ['B9TL',-35,-at*3.4,0,'179A','NTU','SG 3875 E']
+      ].map(([model,d,u,turn,route,dest,plate],i)=>({
+       spec:'bus',model,route,dest,plate,runKey:route+'/0/'+(100+i),
+       x:x+s*d+c*u,z:z-c*d+s*u,h:heading+turn,elev:0,pitch:.014*(n-8),
+       travel:n*.2,door:n%4/3,flash:true,blink:n%4<2?-1:1,brake:n%3===0,night:mode===2
+      }))
+      drawServices({x,z,elev:0},services)
+      return
+     }
      if(group!=='fleetedge')return trafficAt({x,z},12,mode===2,[],cars)
      // Only change one of route, destination and registration at a time.
      // Reuse the near plates in both mirror passes and return after eviction.
@@ -115,14 +141,24 @@ async function render(city,cameras,seconds,group){
    renderer:gl?.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL)}
  }
  for(const [key,cam] of cameras){
-  if(lane)lane(key,cam)
+  stream?.begin()
+  if(group==='serviceedge'){
+   const original=gl.drawArrays
+   let draws=0,vertices=0
+   gl.drawArrays=function(type,first,count){draws++;vertices+=count;return original.call(this,type,first,count)}
+   try{lane(key,cam)}finally{gl.drawArrays=original}
+   calls[key]=[draws,vertices]
+  }else if(lane)lane(key,cam)
   else{
    startFrame(cam);draw(cam);finish()
    g.drawImage(sky,0,0);g.drawImage(view,0,0)
   }
+  if(stream)inputs[key]=await stream.end(group==='serviceedge')
   images[key]=canvas.toDataURL('image/png').split(',')[1]
  }
- return {images,w,h,err:gl?.getError(),renderer:gl?.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL)}
+ return {images,w,h,...(group==='serviceedge'?{calls}:{}),...(stream?{inputs}:{}),
+  samples:gl?.getParameter(gl.SAMPLES),msaa:gl?.getContextAttributes()?.antialias,err:gl?.getError(),
+  renderer:gl?.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL)}
 }
 async function maps(samples,readback){
  const {radar}=await import('./sg-map.js')
@@ -164,10 +200,23 @@ module.exports=async function capture({ask,run,root,duration}){
  if(!['sg','sz'].includes(city)||records.some(r=>r.city!==city))throw Error('One city per browser')
  mkdirSync(output,{recursive:true})
  await ask('Page.addScriptToEvaluateOnNewDocument',{source:'('+freeze.toString()+')()'})
+ if(process.argv[3]==='--capture'){
+  const single=process.env.CGR_PIXEL_CENTRE==='1',trace=process.env.CGR_TRACE_GPU==='1'
+  if(single&&trace)throw Error('Record production inputs separately')
+  if(single||trace){
+   const install=single?centre:require('./submission.cjs')
+   await ask('Page.addScriptToEvaluateOnNewDocument',{source:'('+install.toString()+')()'})
+  }
+ }
  if(records.length===1&&records[0].group==='radar'){
   await ask('Page.addScriptToEvaluateOnNewDocument',{source:'('+mapAtlas.toString()+')()'})
  }
- const url=city==='sg'?root+'bus=179&ride=0&stop=13&view=cab&time=day':root.replace('city=sg','city=sz')+'place=yungu&time=day'
+ // A rear-view display holds the live street at the spawn stop before
+ // the four-frame pause. For the 0/11 crossing, start the bus at stop 0
+ // itself so the mirrors carry the same physical street on both runs.
+ const trip=process.env.CGR_FROM_TERMINAL==='1'&&records.length===1&&records[0].group==='serviceedge'
+ const stop=trip?0:13
+ const url=city==='sg'?root+'bus=179&ride=0&stop='+stop+'&view=cab&time=day':root.replace('city=sg','city=sz')+'place=yungu&time=day'
  const nav=await ask('Page.navigate',{url})
  if(nav.errorText)throw Error(nav.errorText)
  let ready=false
@@ -209,7 +258,15 @@ module.exports=async function capture({ask,run,root,duration}){
     if(!/^[a-zA-Z0-9_-]+$/.test(name))throw Error('Invalid frame name')
     writeFileSync(join(output,name+'.png'),Buffer.from(bytes,'base64'))
    }
-   console.log(JSON.stringify({group,j,...info}))
+   if(info.inputs&&group==='serviceedge'){
+    const {gzipSync}=require('node:zlib')
+    for(const [id,p]of Object.entries(info.inputs)){
+     const {stream,values,sources,...small}=p
+     writeFileSync(join(output,id+'.json.gz'),gzipSync(JSON.stringify(p)),{flag:'wx'})
+     info.inputs[id]=small
+    }
+   }
+   console.log(JSON.stringify({group,j,...(trip?{stop}:{}),...info}))
   }
  }
 }

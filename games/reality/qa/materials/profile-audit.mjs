@@ -7,6 +7,8 @@ import {createHash} from 'node:crypto'
 
 const sample=process.argv[2]??'desktop'
 const sites={
+ 'medicine-first':['index.html','sg-ntu-envelope.js','sg-ntu-light.js','sg-world.js'],
+ medicine:['index.html','sg-ntu-envelope.js','sg-ntu-light.js','sg-traffic.js','sg-world.js'],
  deck:['index.html','sg-fleet.js','sg-hills.js','sg-jm16-light.js','sg-jm16-upper.js','sg-locals.js','sg-mscp.js','sg-world.js'],
  window:['geo.js','index.html','sg-aperture.js','sg-entry.js','sg-hardware.js','sg-interior.js','sg-jacket.js',
   'sg-lift-art.js','sg-pull.js','sg-tailor-art.js','sg-tailor.js','sg-world.js']

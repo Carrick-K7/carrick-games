@@ -1,0 +1,222 @@
+{
+ "title": "南大 · 医学院沿街幕墙",
+ "caption": "沿 Nanyang Drive 比较玻璃、压板、卷帘与室内。选择街面横移查看视差。RTX 5070 · Chrome 159 · WebGL。室内、灯光与细部为游戏模拟。",
+ "sets": [
+  {
+   "label": "2.13.0",
+   "path": "before"
+  },
+  {
+   "label": "2.14.0",
+   "path": "after"
+  }
+ ],
+ "scenes": [
+  {
+   "id": "s13",
+   "label": "179 路 · 27111",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "s130",
+    "s132"
+   ]
+  },
+  {
+   "id": "school",
+   "label": "校名与主楼",
+   "modes": [
+    "0",
+    "1",
+    "2"
+   ],
+   "names": [
+    "school0",
+    "school1",
+    "school2"
+   ]
+  },
+  {
+   "id": "corner",
+   "label": "折角",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "corner0",
+    "corner2"
+   ]
+  },
+  {
+   "id": "slope",
+   "label": "沿坡驶过",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "slope0",
+    "slope2"
+   ]
+  },
+  {
+   "id": "door",
+   "label": "首层入口",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "door0",
+    "door2"
+   ]
+  },
+  {
+   "id": "wing",
+   "label": "短翼",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "wing0",
+    "wing2"
+   ]
+  },
+  {
+   "id": "students",
+   "label": "人行道",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "students0",
+    "students2"
+   ]
+  },
+  {
+   "id": "sill",
+   "label": "仰看檐口",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "sill0",
+    "sill2"
+   ]
+  },
+  {
+   "id": "glass",
+   "label": "玻璃与窗内",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "glass0",
+    "glass2"
+   ]
+  },
+  {
+   "id": "return",
+   "label": "两翼交接",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "return0",
+    "return2"
+   ]
+  },
+  {
+   "id": "top",
+   "label": "上部楼层",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "top0",
+    "top2"
+   ]
+  },
+  {
+   "id": "whole",
+   "label": "整面幕墙",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "whole0",
+    "whole2"
+   ]
+  },
+  {
+   "id": "lab",
+   "label": "街面横移",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "lab00-0",
+    "lab00-2",
+    "lab01-0",
+    "lab01-2",
+    "lab02-0",
+    "lab02-2",
+    "lab03-0",
+    "lab03-2",
+    "lab04-0",
+    "lab04-2",
+    "lab05-0",
+    "lab05-2",
+    "lab06-0",
+    "lab06-2",
+    "lab07-0",
+    "lab07-2",
+    "lab08-0",
+    "lab08-2",
+    "lab09-0",
+    "lab09-2",
+    "lab10-0",
+    "lab10-2",
+    "lab11-0",
+    "lab11-2",
+    "lab12-0",
+    "lab12-2",
+    "lab13-0",
+    "lab13-2",
+    "lab14-0",
+    "lab14-2",
+    "lab15-0",
+    "lab15-2",
+    "lab16-0",
+    "lab16-2",
+    "lab17-0",
+    "lab17-2",
+    "lab18-0",
+    "lab18-2",
+    "lab19-0",
+    "lab19-2",
+    "lab20-0",
+    "lab20-2",
+    "lab21-0",
+    "lab21-2",
+    "lab22-0",
+    "lab22-2",
+    "lab23-0",
+    "lab23-2",
+    "lab24-0",
+    "lab24-2"
+   ]
+  }
+ ]
+}

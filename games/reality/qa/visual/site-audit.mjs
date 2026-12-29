@@ -11,6 +11,7 @@ import {readSeries,validateSeries} from './repeat.mjs'
 
 const [site,root,out]=process.argv.slice(2)
 const scenes={
+ medicine:{previous:'deck',version:'2.14.0',groups:['medicine','driveby','deck'],maps:6,control:'deck'},
  window:{previous:'lobby',version:'2.12.0',groups:['tailor','arcade','hall'],maps:10,control:'hall'},
  deck:{previous:'window',version:'2.13.0',groups:['deck','frontage','tailor'],maps:6,control:'tailor',same:['marked0','marked2']}
 }
@@ -105,7 +106,8 @@ for(const ext of ['png','jpg']){
   assert.deepEqual(rows.map(r=>r.frame),Array.from({length:25},(_,j)=>j))
   const visible=rows.filter(r=>r.glass===undefined||Math.abs(r.glass)>.03&&Math.abs(r.glass)<.8)
   assert.equal(visible.length,site==='window'?23:25)
-  assert(visible.every((r,j)=>Number.isFinite(r.px)&&(!j||r.px>visible[j-1].px)))
+  const direction=site==='medicine'?-1:1
+  assert(visible.every((r,j)=>Number.isFinite(r.px)&&(!j||direction*(r.px-visible[j-1].px)>0)))
   const t=travel[i]
   const d=key=>visible.at(-1)[key]-visible[0][key]
   assert(Math.abs(d('px')-t.actual)<.011&&Math.abs(d('cx')-t.expected)<.011)
@@ -117,6 +119,10 @@ for(const ext of ['png','jpg']){
   if(site==='deck'){
    assert(t.actual<t.facade*.86&&t.expected>310*scale&&t.expected<312*scale)
    assert(visible.every(r=>r.count>=130*scale*scale&&Math.abs(r.error)<1.8*scale&&Math.abs(r.py-r.cy)<1.8*scale))
+  }
+  if(site==='medicine'){
+   assert(t.actual>t.facade*.91&&t.expected< -200*scale&&t.expected> -202*scale)
+   assert(visible.every(r=>r.count>100*scale*scale&&Math.abs(r.error)<3*scale&&Math.abs(r.py-r.cy)<2*scale))
   }
  }
  console.log(site,ext,w,h,hashes.length,'pairs',travel.map(t=>t.actual),'px')
