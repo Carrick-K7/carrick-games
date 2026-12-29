@@ -62,3 +62,34 @@ for (const bridge of [true, false]) for (const s of [-1, 1]) {
   assert(k.near)
 }
 console.log('PASS guardrail clearance, unchanged collision footprints, inward reflectors and distance tiers')
+
+const {corrugation,rolledRail,endCap,fasteners}=await import('../src/guardrail.ts')
+const profile=shapes[rolledRail]
+profile.computeBoundingBox()
+assert(Math.abs(profile.boundingBox.min.x+.5)<1e-7 && Math.abs(profile.boundingBox.max.x-.5)<1e-7)
+const caster=new T.Raycaster()
+const mesh=new T.Mesh(profile,new T.MeshBasicMaterial())
+let bearings=0
+for(const s of [-1,1])for(const len of [.67,5.219,27.006,84.132]){
+  const test=new Kit(material,false,true)
+  const z=3.04*s
+  test.add(rolledRail,0,0,z,len,1,1,0x3c7577,[36,.392])
+  for(const a of [-1,1])endCap(test,a*(len/2-.039),z)
+  fasteners(test,0,z)
+  assert(!test.near)
+  assert.equal(new BlockGrid(test).cells.size,0)
+  mesh.scale.set(len,1,1)
+  mesh.position.z=z
+  mesh.updateMatrixWorld()
+  for(const a of [-1,1])for(let i=1;i<16;i++)for(let j=0;j<9;j++){
+    const y=.451+.258*(i+.381)/16
+    const line=corrugation.filter(([q])=>q*a>0).sort((p,q)=>p[1]-q[1])
+    const u=line[i][0]*.619+line[i+1][0]*.381
+    caster.set(new T.Vector3((j-4)*.121*len,y,z+a*.309),new T.Vector3(0,0,-a))
+    const [hit]=caster.intersectObject(mesh,false)
+    assert(hit && Math.abs(hit.point.z-z-u)<1e-6,'opening in rolled beam')
+    assert(Math.abs(hit.point.z-z)<.068)
+    bearings++
+  }
+}
+console.log('PASS both faces of the W-beam, rail ends, clear markings and unchanged traffic obstacles',{bearings})

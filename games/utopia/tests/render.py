@@ -53,6 +53,10 @@ def run(name):
  brick=ctx.texture(earth.size,3,earth.tobytes(),alignment=1)
  brick.build_mipmaps()
  brick.use(14)
+ rockbed=Image.open(Path(__file__).resolve().parents[1]/'src'/'asphalt.png')
+ asphalt=ctx.texture(rockbed.size,3,rockbed.tobytes(),alignment=1)
+ asphalt.build_mipmaps()
+ asphalt.use(15)
  clay=Image.open(Path(__file__).resolve().parents[1]/'src'/'kilnSurface.png')
  kiln=ctx.texture(clay.size,3,clay.tobytes(),alignment=1)
  kiln.build_mipmaps()
@@ -89,6 +93,7 @@ def run(name):
  uniforms['loomSurface']=12
  uniforms['limestone']=13
  uniforms['brick']=14
+ uniforms['asphalt']=15
  for pr in [shadow,mat,back,water,post,blur]:
   for key,val in uniforms.items():
    if key not in pr:continue

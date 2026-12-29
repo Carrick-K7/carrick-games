@@ -1,0 +1,157 @@
+{
+  "label": "Graph",
+  "name": "QingyuAsphalt",
+  "node_position": {
+    "x": 0,
+    "y": 0
+  },
+  "parameters": {},
+  "type": "graph",
+  "nodes": [
+    {
+      "name": "Sand",
+      "type": "perlin",
+      "node_position": {
+        "x": -640,
+        "y": -180
+      },
+      "parameters": {
+        "scale_x": 437,
+        "scale_y": 221,
+        "iterations": 3,
+        "persistence": 0.498
+      },
+      "seed_int": 93543
+    },
+    {
+      "name": "Bitumen",
+      "type": "perlin",
+      "node_position": {
+        "x": -640,
+        "y": 110
+      },
+      "parameters": {
+        "scale_x": 38,
+        "scale_y": 21,
+        "iterations": 5,
+        "persistence": 0.48
+      },
+      "seed_int": 143368
+    },
+    {
+      "name": "Pavement",
+      "type": "shader",
+      "parameters": {},
+      "node_position": {
+        "x": -284,
+        "y": -132
+      },
+      "seed_int": 0,
+      "shader_model": {
+        "name": "Crushed aggregate",
+        "shortdesc": "Marine basalt in a rolled binder",
+        "longdesc": "Periodic bed of crushed basalt in three sieve fractions on a 3.2 x 1.6 metre sample.",
+        "inputs": [
+          {
+            "name": "fine",
+            "label": "Stone dust",
+            "default": "0.5",
+            "type": "f"
+          },
+          {
+            "name": "vein",
+            "label": "Bitumen",
+            "default": "0.5",
+            "type": "f"
+          }
+        ],
+        "parameters": [],
+        "global": "",
+        "instance": [
+          "vec3 $(name)_hash(vec2 p){",
+          "  vec3 t=fract(p.xyx*vec3(.1031,.103,.0973));",
+          "  t+=dot(t,t.yzx+33.33);",
+          "  return fract((t.xxy+t.yzz)*t.zyx);",
+          "}",
+          "float $(name)_grade(vec2 p,vec2 count){",
+          "  vec2 block=floor(p*count);",
+          "  vec2 local=fract(p*count);",
+          "  float exposure=0.;",
+          "  for(int j=-1;j<=1;j++){",
+          "    for(int i=-1;i<=1;i++){",
+          "      vec2 offset=vec2(float(i),float(j));",
+          "      vec3 key=$(name)_hash(mod(block+offset,count));",
+          "      vec2 r=local-offset-(.21+.58*key.xy);",
+          "      float a=6.2831853*key.z;",
+          "      vec2 d=mat2(cos(a),-sin(a),sin(a),cos(a))*r;",
+          "      d.y*=1.06+.67*key.y;",
+          "      float size=.247+.237*key.z;",
+          "      float edge=max(max(abs(d.x),abs(d.y)),max(abs(d.x*.73-d.y*.67),abs(d.x*.81+d.y*.62)));",
+          "      float coverage=1.-smoothstep(size-.122,size,edge);",
+          "      exposure=max(exposure,coverage*(.28+.72*key.x));",
+          "    }",
+          "  }",
+          "  return exposure;",
+          "}",
+          "float $(name)_asphalt(vec2 p,float dust,float tar){",
+          "  float large=$(name)_grade(p,vec2(147.,74.));",
+          "  float stone=$(name)_grade(p.yx,vec2(139.,279.));",
+          "  float grit=$(name)_grade(p,vec2(619.,310.));",
+          "  float rock=max(.64*large,.47*stone);",
+          "  return clamp(.295+.091*(tar-.5)+.169*(dust-.5)+rock+.15*grit,.105,.977);",
+          "}"
+        ],
+        "code": "",
+        "outputs": [
+          {
+            "f": "$(name)_asphalt($uv,$fine($uv),$vein($uv))",
+            "shortdesc": "Road pavement",
+            "longdesc": "Basalt coarse stone, chips and grit in linear data"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Material",
+      "type": "material",
+      "node_position": {
+        "x": 54,
+        "y": -210
+      },
+      "parameters": {
+        "albedo_color": {
+          "type": "Color",
+          "r": 1,
+          "g": 1,
+          "b": 1,
+          "a": 1
+        },
+        "size": 8,
+        "metallic": 0,
+        "roughness": 0.68,
+        "normal_scale": 1
+      },
+      "seed_int": 0
+    }
+  ],
+  "connections": [
+    {
+      "from": "Sand",
+      "from_port": 0,
+      "to": "Pavement",
+      "to_port": 0
+    },
+    {
+      "from": "Bitumen",
+      "from_port": 0,
+      "to": "Pavement",
+      "to_port": 1
+    },
+    {
+      "from": "Pavement",
+      "from_port": 0,
+      "to": "Material",
+      "to_port": 0
+    }
+  ]
+}

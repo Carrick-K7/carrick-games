@@ -1,3 +1,4 @@
+import { aggregateTexture } from './bitumen.ts'
 import { brickTexture } from './brick.ts'
 import { limestoneTexture } from './facadeSurface.ts'
 import { nearestShop } from './shopWalls.ts'
@@ -73,6 +74,7 @@ export class Display {
     kilnSurface: uniform(kilnTexture()),
     loomSurface: uniform(upholsteryTexture()),
     brick: uniform(brickTexture()),
+    asphalt: uniform(aggregateTexture()),
     limestone: uniform(limestoneTexture()),
     coast: uniform(coastTexture()),
     traffic: uniform(vessels(0)),
