@@ -591,3 +591,23 @@ export function impactViews(){
  }
  return frames
 }
+
+// Shot ages in milliseconds are in the capture names. These are actual
+// field lenses, actor sockets, fitted parts and extraction poses.
+export function flashViews(){
+ const views=[],pose=[-20,54,-20,44,-.032],sun=[-12,189,-12,173,-.066]
+ function series(key,gun,place,frames,shot={},pair){
+  for(const t of frames)views.push({name:'burn-'+key+'-'+t,pose:place,gun,action:'fire',t:t/1000,shot,pair})
+ }
+ const full=[0,8,17,25,33,42,50,58,67,84,114,166,221,302,337]
+ series('bay',14,pose,full)
+ series('deck',0,sun,full,{seed:11})
+ series('optic',14,pose,full,{aim:1},[[1,'vmx']])
+ series('quiet',0,sun,[0,17,42,84,166],{seed:11},[[2,'pbs']])
+ series('hider',14,pose,[0,17,42,84,166],{},[[2,'flash']])
+ series('across',14,[-12,187,-12,183,-.047],full,{remote:true})
+ series('crossing',14,[-6,174,-6,171,-.065],full,{remote:true})
+ for(let seed=1;seed<=6;seed++)series('burst'+seed,14,pose,[17,50],{seed})
+ for(const gun of galleryItems)series('port'+gun,gun,pose,[36,93],{seed:gun+2})
+ return views
+}

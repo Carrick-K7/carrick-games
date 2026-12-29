@@ -1,11 +1,11 @@
 // Camera-local light transport for the apron. Red records soft projected
 // silhouettes, green is diffuse firelight, blue is its rippled reflection.
 import * as T from './vendor/three.module.js'
-import {plinth,radiusOf} from './tanks.js?v=2.22.34'
-import {halls,roomAt} from './layout.js?v=2.22.34'
-import {overhang} from './elevation.js?v=2.22.34'
-import {trace} from './world.js?v=2.22.34'
-import {bind} from './motion.js?v=2.22.34'
+import {plinth,radiusOf} from './tanks.js?v=2.22.35'
+import {halls,roomAt} from './layout.js?v=2.22.35'
+import {overhang} from './elevation.js?v=2.22.35'
+import {trace} from './world.js?v=2.22.35'
+import {bind} from './motion.js?v=2.22.35'
 const {hypot,abs,min,max,sin,cos}=Math
 const N=512,S=16,HALF=N/2
 const p=new T.Vector3(),q=new T.Vector3()
@@ -27,11 +27,11 @@ export class LightField{
   this.offset=new T.Vector2()
   this.sources=[];this.flash=[];this.local=0
  }
- burst(x,z,life,power){
-  this.flash.push({x,z,left:life,life,power})
+ burst(x,z,life,power,y=1.45){
+  this.flash.push({x,y,z,left:life,life,power})
   if(this.flash.length>9)this.flash.shift()
  }
- begin(r,dt,fires){
+ begin(r,dt,fires,pulse){
   const a=r.p
   this.x=Math.round((a.x+sin(a.yaw)*6)*S)/S-N/(2*S)
   this.z=Math.round((a.z-cos(a.yaw)*6)*S)/S-N/(2*S)
@@ -45,7 +45,11 @@ export class LightField{
   for(let i=this.flash.length-1;i>=0;i--){
    const s=this.flash[i];s.left-=dt
    if(s.left<=0){this.flash.splice(i,1);continue}
-   this.emitter(s.x,s.z,2.4+s.power,s.power*(s.left/s.life)**1.6,a)
+   this.emitter(s.x,s.z,2.4+s.power,s.power*(s.left/s.life)**1.6,a,s.y)
+  }
+  if(pulse){
+   const {x,y,z}=pulse.position
+   this.emitter(x,z,1.82,pulse.energy,a,y)
   }
   this.sources.sort((x,y)=>x.d-y.d)
   this.local=this.light(a.x,a.z)
@@ -56,9 +60,9 @@ export class LightField{
   if(u<0||u>=N||v<0||v>=N)return 0
   return this.data[4*(v*N+u)+1]*.00392
  }
- emitter(x,z,r,power,player){
+ emitter(x,z,r,power,player,y=1.45){
   let dx=player.x-x,dz=player.z-z,d=Math.sqrt(dx*dx+dz*dz)
-  this.sources.push({x,z,d,power})
+  this.sources.push({x,y,z,d,power})
   const R=r*S,cx=(x-this.x)*S,cz=(z-this.z)*S
   if(cx< -R||cx>N+R||cz< -R||cz>N+R)return
   dx/=d+.001;dz/=d+.001
@@ -242,8 +246,8 @@ export function createLights(view){
  })
  const hands=new T.PointLight(0xff9250,0,3.1,1.25)
  hands.position.set(-.6,.21,-.72);view.vm.add(hands)
- return function(r,dt){
-  field.begin(r,dt,view.pillars)
+ return function(r,dt,pulse){
+  field.begin(r,dt,view.pillars,pulse)
   lightHands(view,r,dt)
   orientLights(view,inverse)
   if(view.soft){
@@ -254,7 +258,7 @@ export function createLights(view){
    for(let i=0;i<sources.length;i++){
     const o=field.sources[i],lamp=sources[i]
     if(!o||o.d>24){lamp.intensity=0;continue}
-    lamp.position.set(o.x,1.45,o.z)
+    lamp.position.set(o.x,o.y,o.z)
     lamp.intensity=(flashing?47:39)*o.power
    }
    hands.intensity=1.4*field.local
