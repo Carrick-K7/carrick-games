@@ -6,21 +6,22 @@ import {gzipSync,gunzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
 import {join} from 'node:path'
 import {cameras} from './cameras.mjs'
-const isolated=process.argv[2]==='--traffic-only'
+const wheel=process.argv[2]==='--wheels'
+const isolated=wheel||process.argv[2]==='--traffic-only'
 const service=isolated||process.argv[2]==='--service'
 const [root,out]=process.argv.slice(service?3:2)
-const site=service?'medicine':'deck'
+const site=wheel?'axle':service?'medicine':'deck'
 const sha=b=>createHash('sha256').update(b).digest('hex')
 const saved=file=>JSON.parse(gunzipSync(readFileSync(new URL(file+'.json.gz',import.meta.url))))
-const {device,files:input}=saved('../materials/'+site)
+const {device,files:input}=saved('../materials/'+(wheel?'axle-screen':site))
 const files={...input}
 if(isolated){
- const prototype=saved('../materials/medicine-first')
+ const prototype=saved(wheel?'../materials/axle-berth':'../materials/medicine-first')
  assert.deepEqual(prototype.device,device)
  assert.deepEqual(prototype.files.base,files.base)
  files.base=prototype.files.trial
  assert.deepEqual(Object.keys(files.base.hash),Object.keys(files.trial.hash))
- assert.deepEqual(Object.keys(files.trial.hash).filter(k=>files.base.hash[k]!==files.trial.hash[k]),['sg-traffic.js'])
+ assert.deepEqual(Object.keys(files.trial.hash).filter(k=>files.base.hash[k]!==files.trial.hash[k]),[wheel?'sg-fleet.js':'sg-traffic.js'])
 }
 const groups=service?['serviceedge']:['lane','cabedge','fleetedge']
 function read(){
@@ -43,7 +44,7 @@ function read(){
  return {rows,base:take('base','before'),trial:take('trial','after')}
 }
 assert.equal(!!root,!!out)
-const q=root?read():saved(site+(isolated?'-traffic':'-edge'))
+const q=root?read():saved(site+(isolated&&!wheel?'-traffic':'-edge'))
 for(const side of ['base','trial']){
  const {hardware,digest,frames}=q[side]
  assert.deepEqual(hardware,device)
