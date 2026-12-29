@@ -7,10 +7,12 @@ import {createHash} from 'node:crypto'
 import {join} from 'node:path'
 import {gunzipSync,gzipSync} from 'node:zlib'
 import {cameras} from './cameras.mjs'
+import {readSeries,validateSeries} from './repeat.mjs'
 
 const [site,root,out]=process.argv.slice(2)
 const scenes={
- window:{previous:'lobby',version:'2.12.0',groups:['tailor','arcade','hall'],maps:10,control:'hall'}
+ window:{previous:'lobby',version:'2.12.0',groups:['tailor','arcade','hall'],maps:10,control:'hall'},
+ deck:{previous:'window',version:'2.13.0',groups:['deck','frontage','tailor'],maps:6,control:'tailor',same:['marked0','marked2']}
 }
 const spec=scenes[site]
 assert(spec&&!!out===!!root)
@@ -29,6 +31,7 @@ const read=path=>JSON.parse(readFileSync(join(root,path)))
 function collect(){
  const proofs={png:read(site+'-png.json'),jpg:read(site+'-jpg.json')}
  const guards=read(site+'-control.json')
+ if(site==='deck')guards.repeat=readSeries(root)
  const capture=side=>{
   const name=site+'-'+side+'-gpu',i=side==='trial'?2:1
   const metadata=JSON.parse(readFileSync(join(root,name+'-server.log'),'utf8').split('\n')[0])
@@ -64,9 +67,11 @@ for(const side of ['base','trial']){
 assert.equal(guards.group,control)
 assert.deepEqual([guards.w,guards.h,guards.ext],[1920,1080,'png'])
 assert.deepEqual(guards.rows.map(r=>r.id),Object.keys(reference))
+if(site==='deck')validateSeries(guards.repeat,device,files,guards.rows)
 for(const r of guards.rows){
  assert.deepEqual(r.cam,reference[r.id])
  assert(valid(r.before)&&valid(r.after))
+ if(site==='deck'&&(r.id==='brass0'||r.id==='brass2'))continue
  assert.equal(r.before,r.after,r.id)
  assert.deepEqual([r.count,r.diff,r.region],[0,0,null])
 }
@@ -108,6 +113,10 @@ for(const ext of ['png','jpg']){
   if(site==='window'){
    assert(t.actual<t.glassPlane*.45&&t.expected>413*scale&&t.expected<416*scale)
    assert(visible.every(r=>r.n>=9&&Math.abs(r.error)<3))
+  }
+  if(site==='deck'){
+   assert(t.actual<t.facade*.86&&t.expected>310*scale&&t.expected<312*scale)
+   assert(visible.every(r=>r.count>=130*scale*scale&&Math.abs(r.error)<1.8*scale&&Math.abs(r.py-r.cy)<1.8*scale))
   }
  }
  console.log(site,ext,w,h,hashes.length,'pairs',travel.map(t=>t.actual),'px')

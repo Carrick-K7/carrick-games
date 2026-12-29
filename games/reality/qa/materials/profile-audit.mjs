@@ -7,11 +7,14 @@ import {createHash} from 'node:crypto'
 
 const sample=process.argv[2]??'desktop'
 const sites={
+ deck:['index.html','sg-fleet.js','sg-hills.js','sg-jm16-light.js','sg-jm16-upper.js','sg-locals.js','sg-mscp.js','sg-world.js'],
  window:['geo.js','index.html','sg-aperture.js','sg-entry.js','sg-hardware.js','sg-interior.js','sg-jacket.js',
   'sg-lift-art.js','sg-pull.js','sg-tailor-art.js','sg-tailor.js','sg-world.js']
 }
 if(sample==='window-early')sites[sample]=sites.window
 if(sample==='window-radius')sites[sample]=sites.window
+if(sample==='deck-signs')sites[sample]=sites.deck.filter(f=>f!=='sg-hills.js')
+if(['deck-radial','deck-first','deck-reserve'].includes(sample))sites[sample]=sites.deck.filter(f=>f!=='sg-fleet.js'&&f!=='sg-hills.js')
 const site=Object.hasOwn(sites,sample)
 assert(site||['desktop','initial','detail','streets','lobby','lobby-first','lobby-lazy','lobby-pool','lobby-cull'].includes(sample))
 const raw=readFileSync(new URL('./'+sample+'.json.gz',import.meta.url))

@@ -80,18 +80,39 @@ test('driver controls in Singapore separate looking, steering and pedals', async
 test('driver controls on bus 179 flash and cancel indicators and call the next stop', async ({ page }) => {
   test.setTimeout(130000);
   await voices(page);
+  await page.clock.install();
   await page.goto('/reality/?city=sg&cpu=1&bus=179&ride=0&time=day');
+  await expect(page.locator('#loader')).toBeHidden({ timeout: 65000 });
   await expect(page.locator('#signals')).toBeVisible({ timeout: 65000 });
   const left = page.locator('#leftTurn'), right = page.locator('#rightTurn');
-  await page.keyboard.press('q');
-  await expect(left).toHaveAttribute('aria-pressed', 'true');
-  await expect(left).toHaveClass(/lit/);
-  await expect(left).not.toHaveClass(/lit/);
-  await page.keyboard.press('e');
-  await expect(right).toHaveAttribute('aria-pressed', 'true');
-  await expect(left).toHaveAttribute('aria-pressed', 'false');
+  // At a 900 ms period, polling a slow software frame can repeatedly
+  // sample the dark half. Drive real game frames inside each half-cycle.
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 3000)));
+  try {
+    await page.keyboard.press('q');
+    await page.clock.fastForward(200);
+    await expect(left).toHaveAttribute('aria-pressed', 'true');
+    await expect(left).toHaveClass(/lit/);
+    await expect(left.locator('svg')).toHaveCSS('filter', /drop-shadow/);
+    await expect(right).not.toHaveClass(/lit/);
+    await page.clock.fastForward(400);
+    await expect(left).toHaveAttribute('aria-pressed', 'true');
+    await expect(left).not.toHaveClass(/lit/);
+    await expect(left.locator('svg')).toHaveCSS('filter', 'none');
+    await page.clock.fastForward(400);
+    await expect(left).toHaveClass(/lit/);
+    await page.keyboard.press('e');
+    await page.clock.fastForward(200);
+    await expect(right).toHaveAttribute('aria-pressed', 'true');
+    await expect(right).toHaveClass(/lit/);
+    await expect(left).toHaveAttribute('aria-pressed', 'false');
+    await expect(left).not.toHaveClass(/lit/);
+  } finally {
+    await page.clock.resume();
+  }
   await right.click();
   await expect(right).toHaveAttribute('aria-pressed', 'false');
+  await expect(right).not.toHaveClass(/lit/);
   await page.keyboard.press('t');
   await expect.poll(() => lastCall(page), { timeout: 15000 }).toMatch(/^en-US Next stop\. /);
   await page.keyboard.press('n');

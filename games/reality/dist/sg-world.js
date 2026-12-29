@@ -1,3 +1,4 @@
+import {meshCollector} from './render.js'
 import {signLight} from './sg-weather.js'
 import {runningLights} from './sg-wipers.js'
 import {prepareTerminals,terminalTile} from './sg-terminal-art.js'
@@ -31,6 +32,8 @@ import {liftOpening,approachLift} from './sg-vestibule.js'
 import {windowAt,tailorWindow,approachWindow} from './sg-tailor.js'
 import {wallOpening} from './sg-aperture.js'
 import {parkingDeck,parkingWall,parkingLining,jurongDeck} from './sg-mscp.js'
+import {parkedVehicles,deckRoof} from './sg-jm16-upper.js'
+import {approachDeck} from './sg-jm16-light.js'
 import {drawSGVehicle} from './sg-fleet.js'
 import {xy,cellSize,cell,key,tiles,nearby,db,nearRoad,inside,decimal,inBlock,floorOf} from './sg-net.js'
 import {shopDoor} from './sg-entry.js'
@@ -335,7 +338,9 @@ function arcade(b,cut,near,tex,roof,parking){
  for(const [x,z,u,v,recess,row] of lowerWalls(a,cut,inside)){
   const w=hypot(u,v),angle=Math.atan2(v,u),cx=x+u/2,cz=z+v/2
   if(parking&&recess)parkingLining(cx,cz,w,angle,bottom,cap)
-  else if(parking)parkingWall(b,x,z,u,v,bottom,cap)
+  else if(parking){
+   if(!near||!b.jm16)parkingWall(b,x,z,u,v,bottom,cap)
+  }
   else if(!recess||!near||cap-bottom<4){
    const shade=.86+.12*u/w-.075*v/w,us=max(.14,w/12),vs=max(.16,(cap-bottom)/26)
    if(hall&&!recess&&wallOpening(hall,x,z,u,v,bottom,cap,tex,shade,us,vs))continue
@@ -443,13 +448,16 @@ function building(b,near){
    if(b.jm16&&near)jurongDeck(b,streetText)
    if(base>=y)return
   }
-  tri(a,t,y,roof)
+  if(near&&b.jm16)deckRoof(a,y)
+  else tri(a,t,y,roof)
   for(let i=0,j=a.length-2;i<a.length;j=i,i+=2){
    const u=a[j],v=a[j+1],l=a[i]-u,d=a[i+1]-v,len=hypot(l,d)
    if(len<.02)continue
    const h=(base+y)*.5,w=glass?15:12,shade=.83+.14*l/len-.08*d/len
    const bays=facadeColumns(b,j,i)
-   if(parking)parkingWall(b,u,v,l,d,base,y)
+   if(parking){
+    if(!near||!b.jm16)parkingWall(b,u,v,l,d,base,y)
+   }
    else if(bays)wall(u+l*.5,h-.04,v+d*.5,len,y-base+.08,Math.atan2(d,l),WHITE,medicine[bays],shade)
    else wall(u+l*.5,h-.04,v+d*.5,len,y-base+.08,Math.atan2(d,l),WHITE,tex,shade,max(.2,len/w),max(.21,(y-base)/(glass?38:26)))
    if(!near)continue
@@ -513,14 +521,86 @@ function roadItems(o,labels,overlaps){
  }
 
 }
+// A brief turn can hide a whole neighbourhood, then expose it again.
+// Keep evicted static buffers separate from the visible set: they must
+// never extend either the rear camera's reach or the near LOD hysteresis.
+// A tile still owns its labels, stops and lights until rebuilt.
+export function recentDistricts(dispose,capacity=24*1024*1024,limit=80){
+ const retired=new Map()
+ let used=0
+ function remove(tile){
+  const row=retired.get(tile)
+  if(!row)return
+  retired.delete(tile)
+  used-=row.bytes
+  return row.layer
+ }
+ function take(tile,lod){
+  const layer=remove(tile)
+  if(!layer)return
+  if(layer.lod===lod)return layer
+  dispose(layer)
+ }
+ function retire(tile,layer){
+  // Only plain static WebGL batches. CPU buffers have their own pool.
+  const mesh=layer.mesh
+  if(software||!mesh.parts)return dispose(layer)
+  let bytes=0
+  for(const part of mesh.parts)bytes+=part.count*32
+  if(limit<1||!bytes||bytes>capacity)return dispose(layer)
+  while(retired.size>=limit||used+bytes>capacity)dispose(remove(retired.keys().next().value))
+  retired.set(tile,{layer,bytes})
+  used+=bytes
+ }
+ return {take,retire}
+}
+const recent=recentDistricts(layer=>dropMesh(layer.mesh))
+// Street parts have world coordinates. Bound each non-empty material
+// after trimming and elevation, in the same insertion order as bake().
+// A sphere contains the full box (including long spans outside a tile).
+// The extra quarter metre covers conversion to float on both GPU inputs.
+export function districtBounds(batch){
+ const bounds=[]
+ for(const a of batch.values()){
+  if(!a.length)continue
+  let l=Infinity,b=l,t=l,r=-l,u=r,v=r
+  for(let j=0;j<a.length;j+=8){
+   l=min(l,a[j]);r=max(r,a[j])
+   b=min(b,a[j+1]);u=max(u,a[j+1])
+   t=min(t,a[j+2]);v=max(v,a[j+2])
+  }
+  bounds.push({x:(l+r)*.5,y:(b+u)*.5,z:(t+v)*.5,r:hypot(r-l,u-b,v-t)*.5+.25})
+ }
+ return {bounds,parts:[],handle:null}
+}
+// Select again in each rear pass. Only the scratch list is mutable.
+// draw() copies deferred glass draws, so the full ordered mesh stays
+// available to the next camera, off-line inspectors and the tile cache.
+export function districtView(layer,visible=sphereVisible){
+ const {mesh,slice}=layer
+ if(!slice)return mesh
+ const {parts,bounds}=slice
+ let n=0
+ for(let i=0;i<bounds.length;i++){
+  const b=bounds[i]
+  if(visible(b.x,b.y,b.z,b.r))parts[n++]=mesh.parts[i]
+ }
+ parts.length=n
+ slice.handle=mesh.handle
+ return slice
+}
 let serial=0
 function build(o,lod){
  let cached=packed.get(o)
+ if(!cached){
+  cached=recent.take(o,lod)
+  if(cached)packed.set(o,cached)
+ }
  if(cached&&cached.lod===lod){cached.tick=tick;return cached}
  if(cached)dropMesh(cached.mesh)
  const near=lod===2
  o.labels=[];o.stops=[];o.lights=[]
- let start
+ let start,slice,deck=false
  const overlaps=edgeIndex(o)
  const mesh=model(()=>{
   ground(o,near)
@@ -541,6 +621,7 @@ function build(o,lod){
   start=meshOffsets()
   infrastructure(o,near,tree,overlaps)
   for(const b of o.b)if(!b[7]&&!isHall(b)&&!faculty(b)){
+   if(near&&b.jm16)deck=true
    if(b.canopy){
     if(near)levelPlot(b[5],b[6],()=>canopyMesh(b,tri))
     continue
@@ -559,8 +640,9 @@ function build(o,lod){
   trimScenery(batch,db.roads,overlaps,start)
   if(Math.abs(o.x-9119)<430&&Math.abs(o.z+6162)<430)clearGaragePortal(batch)
   if(hillsNear(o.x,o.z,max(o.radius||0,cellSize)))terrainMesh(batch)
+  if(!software&&!meshCollector)slice=districtBounds(batch)
  })
- cached={mesh,lod,tick};packed.set(o,cached);serial++
+ cached={mesh,lod,tick,deck,slice};packed.set(o,cached);serial++
  return cached
 }
 export function info(){return {loaded:packed.size,generated:serial}}
@@ -577,11 +659,35 @@ export function visitStreetMeshes(districts,visit){
  }
 }
 const signKind=s=>s.bore?'bore':s.tunnel?'tunnel':s.advance?'advance':s.board?'board':s.info?'info':s.bus?'bus':s.exit?'exit':'mesh'
-function signAt(s,i,cam,lights){
+// A change of rank must not force every lower-ranked sign to be painted
+// and sent to the GPU again. Retain slots by immutable label identity, not
+// by street name (opposite stops can have different service lists).
+export function assignLabels(signs,texts,cam,lights,paint=signAt){
+ const n=min(signs.length,texts.length)
+ for(const slot of signs)slot.used=false
+ for(let i=0;i<n;i++){
+  const entry=texts[i]
+  entry.slot=null
+  for(const slot of signs)if(!slot.used&&slot.last===entry.q){
+   slot.used=true;entry.slot=slot;break
+  }
+ }
+ let next=0
+ for(let i=0;i<n;i++){
+  const entry=texts[i]
+  let slot=entry.slot
+  if(!slot){
+   while(signs[next].used)next++
+   slot=signs[next++];slot.used=true
+  }
+  paint(entry.q,slot,cam,lights)
+  entry.slot=null
+ }
+}
+function signAt(s,slot,cam,lights){
  const [x,,z]=cam,reflect=signLight(s,cam,lights)
- const slot=signs[i],kind=signKind(s)
- const key=[reflect,kind,s.name,s.sub,s.ref,s.exit,s.express,s.distance,s.side,s.fork].join('|')
- if(slot.last!==key){
+ const kind=signKind(s)
+ if(slot.last!==s||slot.reflect!==reflect){
   const g=slot.canvas.getContext('2d')
   g.save()
   rect(g,s.info?'#f4f6e9':s.bus?'#204541':s.board?'#106048':'#096246',0,0,512,128)
@@ -618,7 +724,7 @@ function signAt(s,i,cam,lights){
    txt(g,s.name,256,66,s.exit?72:s.name.length>23?48:72,'#fff',476)
   }
   if(reflect<1)rect(g,'rgba(9,20,31,'+(1-reflect)+')',0,0,512,128)
-  g.restore();refreshTexture(slot.tex,slot.canvas);slot.last=key
+  g.restore();refreshTexture(slot.tex,slot.canvas);slot.last=s;slot.reflect=reflect
  }
  const back=(z-s.z)*C(s.h)<(x-s.x)*S(s.h)
  if(back&&!s.reverseDepth&&(s.advance||s.board||s.bus||s.info||s.exit))return
@@ -633,7 +739,7 @@ export function drawWorld(cam,ratio=1.7,mirror=false,centre=null){
  if(!mirror)visibleLights.length=0
  if(drawWoodlands(cam,centre)||drawHub(cam,centre))return
  const [x,y,z,h]=cam,rx=S(h),rz=-C(h)
- if(!mirror){approachLift(x,z);approachWindow(x,z)}
+ if(!mirror){approachLift(x,z);approachWindow(x,z);approachDeck(x,z)}
  const extent=mirror?350:software?(y>85?1380:1030):y>85?2010:1550
  drawSea(x,z)
  layers.length=texts.length=0
@@ -656,9 +762,14 @@ export function drawWorld(cam,ratio=1.7,mirror=false,centre=null){
   if(mirror&&!old)continue
   const lod=d<max(software?435:560,(o.radius||0)+112)+(old?.lod===2?95:0)?2:1
   const a=mirror?old:build(o,lod)
-  draw(a.mesh)
+  draw(districtView(a))
+  if(a.deck)parkedVehicles(cam,ratio)
   if(a.lod===2){
-   for(const [u,v,r]of o.stops)draw(busStop,u,groundAt(u,v),v,r)
+   for(const [u,v,r]of o.stops){
+    const elevation=groundAt(u,v)
+    // The canopy, tactile paving, poles and rear timetable fit in 6.3 m.
+    if(sphereVisible(u,elevation,v,9))draw(busStop,u,elevation,v,r)
+   }
    if(!mirror)visibleLights.push(...o.lights)
    if(!mirror)for(const q of o.labels){
     const distance=hypot(x-q.x,z-q.z)
@@ -673,19 +784,27 @@ export function drawWorld(cam,ratio=1.7,mirror=false,centre=null){
  if(!mirror){
   texts.sort(signOrder)
   const lamps=centre?.spec&&runningLights(centre)
-  for(let i=0;i<min(signs.length,texts.length);i++)signAt(texts[i].q,i,cam,lamps)
+  assignLabels(signs,texts,cam,lamps)
   for(const text of texts)text.q=null
   for(let [o,p] of packed)if(p.tick<tick-45||p.tick<tick-2&&(packed.size>180||hypot(o.x-x,o.z-z)>extent+450)){
-   dropMesh(p.mesh);packed.delete(o)
+   recent.retire(o,p);packed.delete(o)
   }
  }
 }
 export function trafficAt(c,time,night=false,obstacles=[],cars=stepTraffic(c,time,obstacles)){
- for(const [u,v,r,x,z,y]of visibleLights)if(hypot(c.x-u,c.z-v)<240)draw(signals[signalPhase(x,z,r,time)],u,y+groundAt(u,v),v,r)
+ for(const [u,v,r,x,z,y]of visibleLights){
+  if(hypot(c.x-u,c.z-v)>=240)continue
+  const elevation=y+groundAt(u,v)
+  if(sphereVisible(u,elevation,v,7))draw(signals[signalPhase(x,z,r,time)],u,elevation,v,r)
+ }
  for(const p of cars){
   // Centre distance cannot tell adjacent lanes from an overlap. Depth
   // testing handles occlusion, including a car alongside a double decker.
   if(p.id%12===0){
+   // Ordinary traffic has no projected light pool, wet streak or rider.
+   // Keep those special cases and the extra margin for tyres and shadow.
+   // Only the mesh submission can be omitted, never the traffic update.
+   if(!p.clock&&!p.rain&&!p.stage&&!sphereVisible(p.x,(p.elev??0)+groundAt(p.x,p.z),p.z,8))continue
    drawSGVehicle({...p,spec:'taxi',travel:p.d,hired:!!(Math.floor(p.id/12)%3),night})
   }else if(sphereVisible(p.x,(p.elev??0)+groundAt(p.x,p.z),p.z,6)){
    // Enclose the entire car, wheels, lamps and ground shadow on any grade.

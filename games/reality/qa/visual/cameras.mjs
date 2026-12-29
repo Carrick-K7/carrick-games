@@ -15,15 +15,42 @@ export function cameras(group){
   for(const [name,cam] of Object.entries(bank))take(name+'-',cam)
  }
  if(group==='radar')return Object.fromEntries(Object.entries(cameras('sg')).filter(([,cam])=>cam[5]===0))
- if(group==='lane'){
+ if(group==='lane'||group==='cabedge'||group==='fleetedge'){
   const bank=JSON.parse(readFileSync(new URL('./sg-poses.json',import.meta.url)))
   // A vehicle crossing both horizontal edges, with traffic on the
   // opposite grade in the side mirrors. Vehicle positions change by ID.
   for(const stop of [0,11])for(let i=0;i<=16;i++){
-   take('lane'+stop+'-'+String(i).padStart(2,'0')+'-',bank['sg-bus-179-s'+stop])
+   take(group+stop+'-'+String(i).padStart(2,'0')+'-',bank['sg-bus-179-s'+stop])
   }
  }
  if(group==='street')for(const [name,pose] of Object.entries(street))take(name,aim(...pose))
+ if(group==='deck'||group==='frontage'){
+  // JM16 centre and frontage as recorded before cutting the upper floors.
+  const c=-.9967479138101977,s=.08058285372843638
+  const world=(u,d)=>[-13120.2+u*c+d*s,1396.15+u*s-d*c]
+  const from=(u,d,y,a,b,target,fov=1.08)=>aim(...world(u,d),...world(a,b),y,target,fov)
+  if(group==='frontage'){
+   for(let i=0;i<=24;i++){
+    const u=10.95-i*.305
+    take('track'+String(i).padStart(2,'0')+'-',from(u,-10.31,1.67,u,0,5.8))
+   }
+  }else{
+   take('arrival',from(18.81,-5.35,1.34,18.76,2.6,1.39,1.164))
+   take('marked',from(0,11.3,1.34,0,22,1.14))
+   take('foot',from(17,-8.3,1.67,13,0,5.11))
+   take('overview',from(-2.3,-32.7,1.87,0,0,8.12,1.28))
+   take('atGrade',from(-11.4,-16.8,1.7,1,0,6.17))
+   take('wide',from(-34.31,-18.3,2.7,-8.4,0,7.1,1.2))
+   take('edge',from(40.98,-7.76,1.77,32.2,0,6.2))
+   take('rail',from(8.74,-5,4.845,7.24,2.19,4.768))
+   take('front',from(1.16,-11.5,5.55,2.46,1,5.39),[0,1,2])
+   take('side',from(51.5,17.1,4.59,40.3,16.5,6.12))
+   take('left',from(-49.95,19,7.77,-40.3,16,7.72))
+   take('rear',from(-3.12,47,6.12,.3,33.16,8.21))
+   take('label',from(.2,-9,13.62,0,0,13.19))
+   take('roof',from(20,-21,19.63,9,9.1,11.63))
+  }
+ }
  if(group==='tailor'||group==='arcade'){
   // 78 Tanjong Pagar Road. The coordinate frame belongs to the road
   // recess, not to the original footprint wall above the walkway.
