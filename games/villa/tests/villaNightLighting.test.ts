@@ -176,16 +176,32 @@ describe('Villa night optics, field and existing lamp budget',()=>{
   it('marks exactly the triangles beside the seven rooms’ actual shaded bulbs, leaving all other linen dark',()=>{
     const batched=surfaces(scene).filter(m=>m.name==='Batched villa details');expect(batched.length).toBeLessThanOrEqual(41);
     const linen=batched.filter(m=>m.material instanceof THREE.MeshStandardMaterial && bindVillaLinenShade(m.material));expect(linen).toHaveLength(1);
-    const m=linen[0], g=m.geometry, pos=g.getAttribute('position'), ids=g.getAttribute('uv1');expect(ids.count).toBe(pos.count);
+    const shared=surfaces(scene).filter(o=>o.material===linen[0].material);
+    expect(shared.filter(m=>m!==linen[0]).map(m=>m.name).sort()).toEqual(
+      ['cinema','guest','massage','master','tea-room','utility'].map(room=>'lighting/'+room+'-linen'));
     const unique=new Set<number>();let neutral=0, mixed=false, furthest=0;
-    for(let i=0;i<pos.count;i+=3){const id=ids.getX(i);mixed ||= ids.getX(i+1)!==id || ids.getX(i+2)!==id;
-      if(id===0){neutral++;continue;}unique.add(id);
-      const room=VILLA_HOME_LIGHTS[id-1].id;const bulbs=points.filter(q=>q.room===room);
-      for(let j=i;j<i+3;j++){const p=new THREE.Vector3().fromBufferAttribute(pos,j);furthest=Math.max(furthest,Math.min(...bulbs.map(q=>q.position.distanceTo(p))));}
+    for(const m of shared){
+      const g=m.geometry, pos=g.getAttribute('position'),ids=g.getAttribute('uv1');
+      expect(ids.count).toBe(pos.count);
+      const room=m===linen[0]?'living':m.name.slice(9,-6);
+      const bulbs=points.filter(q=>q.room===room);
+      const index=(k:number)=>g.index?.getX(k)??k;
+      let active=0;
+      for(let i=0;i<(g.index?.count??pos.count);i+=3){
+        const id=ids.getX(index(i));
+        mixed ||= ids.getX(index(i+1))!==id || ids.getX(index(i+2))!==id;
+        if(id===0){neutral++;mixed ||= m!==linen[0];continue;}
+        mixed ||= id!==villaShadeCircuit(room);
+        unique.add(id);active++;
+        for(let j=i;j<i+3;j++){
+          const p=new THREE.Vector3().fromBufferAttribute(pos,index(j));
+          furthest=Math.max(furthest,Math.min(...bulbs.map(q=>q.position.distanceTo(p))));
+        }
+      }
+      expect(active).toBeGreaterThan(0);
     }
     expect(mixed).toBe(false);expect(furthest).toBeLessThan(.50);expect(neutral).toBeGreaterThan(500);
     expect(unique).toEqual(new Set(['living','master','guest','tea-room','utility','cinema','massage'].map(villaShadeCircuit)));
-    expect(surfaces(scene).filter(o=>o.material===m.material)).toEqual([m]);
   });
   it('uses the actual positioned floor, dining and bedside bulbs and leaves the hearth, aquarium and sleeping corners independent',()=>{
     const state=createVillaHome(), eye=vec(-10.3,1.65,4.8);state.darkness=1;state.rain=0;
@@ -215,4 +231,73 @@ describe('Villa night optics, field and existing lamp budget',()=>{
     live(false);expect(light.intensity).toBe(0);expect(slots.map(l=>l.uuid)).toEqual(all);
     if(process.env.VILLA_NIGHT_REPORT)console.info('Hearth incident at flagstone / far parquet:',near,far,'; master bedside / far corner:',pillowSide,farCorner,'; authored practical bulbs:',points.length);
   });
+});
+
+it('seats sixteen weighted fixtures, preserving all room bulbs and the guest floor covering on each cut',()=>{
+  const bodies=surfaces(scene).filter(m=>m.name.startsWith('lighting/'));
+  const cases=surfaces(scene).filter(m=>m.name==='Batched villa details');
+  const incoming=points.filter(p=>['standing','bedside','reading'].includes(p.kind));
+  expect(bodies).toHaveLength(43);
+  const screened=bodies.filter(m=>/-(brass|black|oak|walnut|enamel)$/.test(m.name));
+  const materials=screened.map(m=>m.material as THREE.MeshStandardMaterial);
+  expect(new Set(materials).size).toBe(5);
+  expect(materials.every(m=>m.userData.villaCoveredLamp===true)).toBe(true);
+  for(const m of cases)expect(materials).not.toContain(m.material);
+  expect(incoming).toHaveLength(16);
+  const locations:[string,number,number,number,number][]=[
+    ['living',-10.8,0,6.8,1.5609],['master',-16.475,4.2,.83,.43506],['master',-20.125,4.2,.83,.43506],
+    ['tea-room',-15.8,0,-17.7,1.419],['utility',-11.4,0,-9.9,1.5609],['cinema',26.6,0,-10.2,1.5609],
+    ['massage',26.7,3.6,-11.7,.43506],['massage',19.4,3.6,-10.4,1.5609],
+    ['reading-hall',27.2,3.6,-4.6,1.38],['master',-7.5,3.6,7.1,1.5609],
+    ['guest',-22.9,4.2,-9.83,.43506],['guest',-19.7,4.2,-9.83,.43506],
+    ['guest',-7.203,4.36,-17.597,.374],['guest',-12.8,3.6,-9.8,1.5609],
+    ['reading-hall',18.9,3.6,-6.9,1.38],['reading-hall',19.2,3.6,1.6,1.38]
+  ];
+  const measure=()=>{
+    const cast=new THREE.Raycaster();
+    for(const [room,x,y,z,h] of locations){
+      const lift=room==='guest'&&h===1.5609?.027:0;
+      let c=vec(x,y+h,z);
+      if(h===1.38||h===.374) {
+        const scale=h===1.38?1:.71;
+        const axis=vec(0,1,0).applyEuler(new THREE.Euler(.24,0,.23));
+        const offset=vec(.32*scale,.071*scale,.013).addScaledVector(axis,-.192*.74*scale);
+        if(h<1)offset.applyAxisAngle(vec(0,1,0),Math.PI);
+        c=c.add(offset);
+      }
+      expect(incoming.filter(v=>v.room===room&&c.distanceTo(v.position)<.000002)).toHaveLength(1);
+      const parts=bodies.filter(o=>o.name.startsWith('lighting/'+room+'-'));
+      const ground=y+lift;
+      for(const a of [.325,1.806,3.987,5.491]){
+        const px=x+.049*Math.cos(a),pz=z+.049*Math.sin(a);
+        cast.set(vec(px,ground-.008,pz),vec(0,1,0));cast.far=.017;
+        const base=cast.intersectObjects(parts,false)[0];
+        expect(base,[x,y,z,a].join()).toBeDefined();
+        expect(base.point.y).toBeCloseTo(ground,5);
+        cast.set(vec(px,ground+.009,pz),vec(0,-1,0));cast.far=.021;
+        const support=cast.intersectObjects(cases,false)[0];
+        const gap=base.point.y-(support?.point.y??y);
+        if(process.env.VILLA_LIGHT_STATS)console.info('foot',room,x,y,z,a,(gap*1000).toFixed(3));
+        if(lift||y>4)expect(support).toBeDefined();
+        expect(gap).toBeLessThan(.0001);expect(gap).toBeGreaterThan(-.0023);
+      }
+    }
+  };
+  measure();furnishings.closeStock.withFine(measure);
+  const defaults=bodies.map(o=>o.geometry);
+  const lens=new THREE.PerspectiveCamera(62,16/9,.04,75);
+  lens.position.set(-10.55,1.58,6.26);
+  lens.lookAt(-10.80,1.47,6.80);lens.updateMatrixWorld();
+  // At double the projected height the principal suite is inside the
+  // same detail distance. Other rooms should keep their measured stock.
+  for(const height of [540,1080]){
+    furnishings.closeStock.draw(lens,()=>{
+      for(let i=0;i<bodies.length;i++){
+        const tag=bodies[i].name;
+        const close=tag.startsWith('lighting/living-')||height===1080&&tag.startsWith('lighting/master-');
+        expect(bodies[i].geometry!==defaults[i],tag+' at '+height).toBe(close);
+      }
+    },height);
+    expect(bodies.every((o,i)=>o.geometry===defaults[i])).toBe(true);
+  }
 });

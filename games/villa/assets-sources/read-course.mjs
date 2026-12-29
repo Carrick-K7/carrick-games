@@ -53,15 +53,16 @@ export async function matchedCourse([prior,now],views,periods=['day','raking','n
       }
       function rect(x0,z0,x1,z1){
         assert(x0>=0&&z0>=0&&x1>x0&&z1>z0&&x1<=w&&z1<=h);
-        let sum=0,square=0,step=0,pairs=0,total=0;
+        let sum=0,square=0,step=0,pairs=0,total=0,white=0;
         for(let z=z0;z<z1;z++)for(let x=x0;x<x1;x++){
           const i=z*w+x,l=y[i];
           sum+=l;square+=l*l;total++;
+          if(l>=250&&data[3*i]>=250&&data[3*i+1]>=250&&data[3*i+2]>=250)white++;
           if(x>x0){step+=(l-y[i-1])**2;pairs++;}
           if(z>z0){step+=(l-y[i-w])**2;pairs++;}
         }
         const mean=sum/total;
-        return {mean,sigma:Math.sqrt(Math.max(0,square/total-mean*mean)),rms:Math.sqrt(step/pairs)};
+        return {mean,sigma:Math.sqrt(Math.max(0,square/total-mean*mean)),rms:Math.sqrt(step/pairs),clipped:white/total};
       }
       return {black,atPoint,rect};
     }
