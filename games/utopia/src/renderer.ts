@@ -1,3 +1,4 @@
+import { groundTexture } from './sward.ts'
 import { aggregateTexture } from './bitumen.ts'
 import { brickTexture } from './brick.ts'
 import { limestoneTexture } from './facadeSurface.ts'
@@ -75,6 +76,7 @@ export class Display {
     loomSurface: uniform(upholsteryTexture()),
     brick: uniform(brickTexture()),
     asphalt: uniform(aggregateTexture()),
+    sward: uniform(groundTexture()),
     limestone: uniform(limestoneTexture()),
     coast: uniform(coastTexture()),
     traffic: uniform(vessels(0)),

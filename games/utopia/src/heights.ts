@@ -1,6 +1,7 @@
 import { cableCars, drive, haul, saddles } from './ropeway.ts'
 import * as T from 'three'
-import { terrain } from './terrainLOD.ts'
+import { reliefGrid } from './landform.ts'
+import { bankGrass } from './meadow.ts'
 import { Kit, custom, cream, ink, iron, gold } from './kit.ts'
 import {
   cableLine,
@@ -10,7 +11,7 @@ import {
   trailGround,
 } from './places.ts'
 import { cos, sin, rand, smooth, pi } from './math.ts'
-import { tree, grass } from './botany.ts'
+import { tree } from './botany.ts'
 
 function alpine(k: Kit) {
   // Two overlapping watersheds. Warped horizontal coordinates generate
@@ -131,11 +132,8 @@ function tramway(k: Kit) {
 export function highlands(k: Kit) {
   alpine(k)
   const r = rand(421)
-  const geo = new T.PlaneGeometry(168, 156, 213, 197).rotateX(-pi / 2)
-  const p = geo.getAttribute('position')
-  for (let i = 0; i < p.count; i++) p.setY(i, ridgeY(p.getX(i) - 192, p.getZ(i) - 118))
-  geo.computeVertexNormals()
-  k.at().add(terrain(geo), -192, 0, -118, 1, 1, 1, 0x8ca458, 17)
+  const slope=reliefGrid(-192,-118,168,156,213,197,ridgeY)
+  k.at().add(slope.id, -192, 0, -118, 1, 1, 1, 0x8ca458, 17)
   for (let i = 0; i < 1690; i++) {
     const x = -275 + r() * 164,
       z = -193 + r() * 150,
@@ -151,7 +149,7 @@ export function highlands(k: Kit) {
     if (m > -0.65 && r() < 0.65 && y < 34) tree(k, x, z, 2.66 + r() * 4.32, r, y - 0.49)
     else if (m < -0.65)
       k.add('boulder', x, y - 0.31, z, 1.9 + r(), 1 + r() * 1.5, 1.5 + r() * 2, 0x9c9786, 60, r() * pi, 0.2, 0.26)
-    else grass(k, x, y - 0.21, z, 1.74, 0.87, pi * r())
+    else bankGrass(k,slope.ground,x,z,1.74,.87,pi*r())
   }
   let last: { x: number; y: number; z: number } | undefined
   for (let i = 1; i < trail.length; i++) {

@@ -8,7 +8,7 @@ import * as T from 'three'
 import { webPlate } from '../src/diagrid.ts'
 import { escutcheon } from '../src/doorLever.ts'
 import { hipTiles, eastTiles, westTiles } from '../src/roofTiles.ts'
-import { Kit, marketParts, fineFoliage, shapes, closeCastings, tiledRoofs } from '../src/kit.ts'
+import { Kit, marketParts, groundCover, fineFoliage, shapes, closeCastings, tiledRoofs } from '../src/kit.ts'
 import { landscape } from '../src/landscape.ts'
 import { sample } from '../src/city.ts'
 import { building } from '../src/architecture.ts'
@@ -40,7 +40,7 @@ function verify(eye, dist) {
     assert.equal(m.visible, (!b.near || near) && count > 0)
     if (!m.visible) continue
     assert.equal(m.count, count)
-    const distance = civicParts.has(b.kind) || b.kind===alertTile || b.kind===spinner || b.kind===rollerPart ? 9 : reach.get(b.kind) ?? Math.max(49, dist * .49)
+    const distance = groundCover.has(b.kind) || civicParts.has(b.kind) || b.kind===alertTile || b.kind===spinner || b.kind===rollerPart ? 9 : reach.get(b.kind) ?? Math.max(49, dist * .49)
     const base = b.skyline && (d > 178 || !dist) ? b.skyline
       : b.reduced && d > distance ? b.reduced : b.full
     const expected = d > 480 && b.overview ? b.overview : base

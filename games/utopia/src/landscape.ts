@@ -2,7 +2,7 @@ import { coping } from './platformEdge.ts'
 import { rails, bearer } from './permanentWay.ts'
 import { cherryGrate, cherryPromenade, cherryCorner } from './treeGuard.ts'
 import { setback, warningPads } from './tactile.ts'
-import { terrain } from './terrainLOD.ts'
+import { reliefGrid } from './landform.ts'
 import { riverRail } from './riverRail.ts'
 import { platformCanopy } from './platformCanopy.ts'
 import { parkingLots, parkingReserve } from './parking.ts'
@@ -20,7 +20,6 @@ import { districtTerrain, inBridgeReserve } from './districtArt.ts'
 import { bearing, eastWest, project, nearest, near } from './curves.ts'
 import { phase, signalized, greenEnd, yieldsToMain } from './map.ts'
 import { overpasses } from './bridgeModels.ts'
-import * as T from 'three'
 import { gardenSeat, cascade } from './gardenStone.ts'
 import { Kit, cream, iron, ink, paper, glass, gold, land } from './kit.ts'
 import { edges, nodes, east, west, rail, between, length, stations, green, segmentDist, type RoadNetwork } from './map.ts'
@@ -53,17 +52,11 @@ function relief(k: Kit) {
   highlands(k)
   k.at()
   for (const [id, [x, z, w, , d]] of hills.entries()) {
-    const g = new T.PlaneGeometry(2, 2, Math.ceil(w * 1.36), Math.ceil(d * 1.36)).rotateX(-pi / 2),
-      p = g.getAttribute('position')
     const height = (a: number, b: number) => headland(id, a, b)
-    for (let i = 0; i < p.count; i++) {
-      let a = p.getX(i),
-        b = p.getZ(i)
-      p.setXYZ(i, a * w, height(a, b), b * d)
-    }
-    g.computeVertexNormals()
-    k.add(terrain(g), x, 0, z, 1, 1, 1, 0x89a057, 17)
-    woodland(k, x, z, w, d, height)
+    const hill=reliefGrid(x,z,2*w,2*d,Math.ceil(w*1.36),Math.ceil(d*1.36),
+      (a,b)=>height((a-x)/w,(b-z)/d))
+    k.add(hill.id, x, 0, z, 1, 1, 1, 0x89a057, 17)
+    woodland(k, x, z, w, d, height, hill.ground)
   }
 }
 const clearOfStreet = (x: number, z: number, d: number) =>

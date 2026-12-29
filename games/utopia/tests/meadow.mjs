@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { Box3, Matrix4, Vector3 } from 'three'
-import { Kit, fineFoliage, shapes } from '../src/kit.ts'
-import { meadow } from '../src/meadow.ts'
+import { Kit, distantCanopies, fineFoliage, shapes } from '../src/kit.ts'
+import { varieties } from '../src/wildflowers.ts'
+import { meadow, variety } from '../src/meadow.ts'
 import { harvest } from '../src/village.ts'
 
 const k = new Kit(null, false, true)
@@ -15,11 +16,12 @@ for (let i = 0; i < 2; i++) {
 }
 assert.equal(k.buckets.size, 2)
 const [flowers, grass] = k.buckets.values()
+const palette=varieties[variety(k,0,4.71)].palette
 for (const b of [flowers, grass]) {
   assert(b.near && fineFoliage.has(b.kind))
   assert.equal(b.mat.length, 32, 'one shared planted mesh per patch')
   assert.deepEqual(b.fx, [4, 1, 0, 1, 4, 1, 0, 1])
-  const g = shapes[b.kind], { position, normal, uv } = g.attributes
+  const g = shapes[distantCanopies.get(b.kind)], { position, normal, uv } = g.attributes
   assert(g.index.count / 3 <= 152)
   const points = Array.from({ length: position.count }, (_, j) => {
     const p = new Vector3().fromBufferAttribute(position, j)
@@ -39,11 +41,11 @@ for (const b of [flowers, grass]) {
     assert(edge.cross(points[c].clone().sub(points[a])).length() > 1e-6)
   }
   const tones = new Set(points.map((_, j) => uv.getY(j)))
-  assert.deepEqual([...tones], b === flowers ? [0, 1, 2] : [0])
+  assert.deepEqual([...tones], b === flowers ? [0, ...palette] : [0])
   const world = new Matrix4().fromArray(b.mat)
   const bounds = new Box3().setFromPoints(points.map(p => p.clone().applyMatrix4(world)))
   assert(bounds.min.y < .385 && bounds.min.y > .195 && bounds.max.y < .678)
-  for (const tone of [1, 2]) {
+  for (const tone of palette) {
     if (!tones.has(tone)) continue
     const center = points.find((_, j) => uv.getY(j) === tone && uv.getX(j) === 0)
     const tips = points.filter((_, j) => uv.getY(j) === tone && uv.getX(j) === 1)
@@ -64,8 +66,8 @@ const field = new Kit(null, true)
 for (const t of [60, 126, 196, 226]) for (const z of [-26.5, 26.5]) {
   field.reset()
   harvest(field, t, { x: -310, y: 2, z })
-  const crops = [...field.buckets.values()].filter(b => b.kind === grass.kind)
+  const crops = [...field.buckets.values()].filter(b => b.kind === distantCanopies.get(grass.kind))
   assert.equal(crops.reduce((count, patch) => count + patch.mat.length / 16, 0), 4 * 12 * 9 * 2)
-  assert(![...field.buckets.values()].some(b => b.kind === flowers.kind))
+  assert(![...field.buckets.values()].some(b => b.kind === distantCanopies.get(flowers.kind)))
 }
 console.log('PASS grass, five-petal wildflowers, rooted stems, street clearance, near culling and crops')
