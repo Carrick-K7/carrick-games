@@ -1,5 +1,6 @@
 import * as T from './vendor/three.core.js'
-import {coast} from './harbour.js?v=2.22.30'
+import {coast} from './harbour.js?v=2.22.31'
+import {skyShader} from './daylight.js?v=2.22.31'
 
 // The R/G components hold periodic slopes, B holds chips and A holds
 // low-frequency runoff. Both paths use world XZ, irrespective of camera.
@@ -46,6 +47,7 @@ export function tide(sky,yard){
   fragmentShader:`varying vec3 p;
   uniform sampler2D ripple,sky;
   uniform float phase;
+  ${skyShader}
   void main(){
    vec3 ray=normalize(p-cameraPosition);
    // Cross-wind capillaries travel along the long wake. Both scales
@@ -59,7 +61,7 @@ export function tide(sky,yard){
    vec3 r=reflect(ray,n);
    float d=distance(cameraPosition,p);
    vec2 uv=vec2(.5+atan(r.z,r.x)*.15915494,.067+asin(clamp(r.y,0.,1.))*.87217);
-   vec3 cloud=texture2D(sky,uv).rgb;
+   vec3 cloud=skyRadiance(texture2D(sky,uv).rgb,uv.y);
    float slope=max(.05,abs(r.x));
    float reach=(${edge}.0-abs(p.x))/slope;
    float unit=(p.z+r.z*reach-(${first}.0))/${spacing}.0;
