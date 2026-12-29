@@ -1,3 +1,4 @@
+import { indexCloth } from './villaCutFaces.js';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { createVillaCurtains, hangVillaCurtains, VILLA_CURTAIN_BAYS } from '../src/villaCurtains.js';
@@ -10,6 +11,7 @@ describe('Soft furnishings in a furnished room', () => {
   it('keeps the living-room cushion and wool wrap clear of the upholstered backing and seat welts', () => {
     const material = new THREE.MeshStandardMaterial(), frame = new THREE.MeshStandardMaterial();
     const pieces: THREE.Mesh[] = [];
+    let cloth: ReturnType<typeof indexCloth> | undefined;
     const kit = {
       m: { walnut: frame, linen: frame },
       put(g, m, x, y, z, rx = 0, ry = 0, rz = 0) {
@@ -26,6 +28,8 @@ describe('Soft furnishings in a furnished room', () => {
       };
       const support = pieces.filter(m => cut(m) === 'flax');
       material.side = THREE.DoubleSide;
+      cloth = indexCloth(pieces);
+      const { trace } = cloth;
       for (const fabric of ['throw', 'twill', 'velvet']) {
         const piece = pieces.find(m => cut(m) === fabric)!;
         const p = piece.geometry.getAttribute('position');
@@ -40,7 +44,7 @@ describe('Soft furnishings in a furnished room', () => {
             a.fromBufferAttribute(positions, i); b.fromBufferAttribute(positions, i % 3 === 2 ? i - 2 : i + 1);
             ray.ray.origin.copy(a); ray.ray.direction.subVectors(b, a).normalize();
             ray.far = a.distanceTo(b);
-            for (const hit of ray.intersectObjects(target, false)) {
+            for (const hit of trace(ray, target)) {
               // A coplanar edge on the hem plane cannot pierce the cloth.
               if (Math.abs(hit.face!.normal.dot(ray.ray.direction)) > 1e-8) crossed.expandByPoint(hit.point);
             }
@@ -56,13 +60,31 @@ describe('Soft furnishings in a furnished room', () => {
           ray.ray.direction.copy(direction); ray.far = .2;
           for (let i = 0; i < p.count; i++) {
             ray.ray.origin.fromBufferAttribute(p, i);
-            const hit = ray.intersectObjects(support, false)[0];
+            const hit = trace(ray, support)[0];
             if (hit) closest = Math.min(closest, hit.distance);
           }
           expect(closest, fabric + ' over ' + direction.toArray()).toBeLessThan(.012);
         }
       }
-    } finally { for (const mesh of pieces) mesh.geometry.dispose(); material.dispose(); frame.dispose(); }
+    } finally { cloth?.dispose(); for (const mesh of pieces) mesh.geometry.dispose(); material.dispose(); frame.dispose(); }
+  });
+
+  it('preserves finite two-sided hits at a seam, on its boundary and just outside it', () => {
+    const g = new THREE.PlaneGeometry(1, 1, 8, 8);
+    const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    const fabric = new THREE.Mesh(g.toNonIndexed(), m), target = [fabric];
+    const index = indexCloth(target);
+    const signature = (hit: THREE.Intersection) => [hit.faceIndex, hit.distance, ...hit.point.toArray(), ...hit.face!.normal.toArray()];
+    try {
+      for (const sign of [-1, 1]) for (const x of [-.501, -.5, -.149, 0, .5, .501]) {
+        for (const length of [.999, 1, 1.01]) {
+          const ray = new THREE.Raycaster(new THREE.Vector3(x,0,sign), new THREE.Vector3(0,0,-sign), 0, length);
+          const hits = index.trace(ray,target);
+          expect(hits.map(signature)).toEqual(ray.intersectObjects(target,false).map(signature));
+          expect(hits.length > 0).toBe(Math.abs(x) <= .5 && length >= 1);
+        }
+      }
+    } finally { index.dispose(); fabric.geometry.dispose(); g.dispose(); m.dispose(); }
   });
 
   it('keeps five pairs on their rails, with fixed yarns, clear open bays and an overlapping closure', () => {
