@@ -1,5 +1,11 @@
 # Carrick Reality 进度交接 · 2026 年 12 月 29 日（新加坡）
 
+## 2.15.0 · MAN A22 双轴轮组
+
+在 22521 站附近观察 MAN A22。近看凸起的前轮心和内凹的驱动轮盘，缓慢转动时看侧壁的小平衡点、轮缘和通风孔。车轮仍使用原转向、行程和接地点。另有 B9TL 和驾驶舱的对照。
+
+[空间和复建](qa/visual/axle.md)、[静帧](qa/visual/axle-images.json.gz)、[轮胎旋转](qa/visual/axle-motion.json.gz)、[驾驶帧率](qa/materials/README.md)及[验收索引](qa/visual/PROGRESS.md)。本批单独对照 2.14.0。2.14.0 已于 2026 年 12 月 29 日上线，第 7 代。对应提交 [0ee295b2](https://github.com/Carrick-K7/carrick-games/commit/0ee295b298d827519946bf05eb3f731c2e7e2c87) 和 [V4 验证第 1 次](https://github.com/Carrick-K7/carrick-games/actions/runs/52463872593)。核过当前版本、收据和公网 3,595 份文件，共 147,982,384 字节。旧入口、两城 2.10.0 存档与 JM16 存车重载均通过。另一次 Windows Chrome 公网冷启动停在 40.8%，30 分钟退出。该次未进入游戏，不计入帧率。随后用同一台 RTX 5070 的 Windows Chrome 强制 HTTP/1.1 诊断。冷启动耗时 357.0 秒，其中 blocks.bin 290.7 秒，JM16-02 热重载 5.6 秒。25 张 1920 × 1080、四采样的南大实机画面与发布前逐像素一致。传输慢仍须单独调查。
+
 ## 2.14.0 · 南大医学院 40429
 
 从 179 路的 27111 站面向 59 Nanyang Drive，沿路缘左右走动。观察窗框背后的卷帘、灯带和后墙随视角产生的遮挡。保留 18 个角点、首层校名、站台和通行位置。行驶中分别核对主视野和两侧后视镜。

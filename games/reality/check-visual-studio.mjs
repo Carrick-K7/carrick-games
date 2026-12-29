@@ -47,6 +47,17 @@ for(const [key,id,category,version,group,pose,priority,resolved,evidence,detail]
   assert.deepEqual(cameras(group)[pose],focus[pose])
   assert.equal(focus[pose].length,8)
   assert(focus[pose].every(Number.isFinite))
+ }else if(group==='axle'){
+  const frame=cameras(group)[pose]
+  assert.equal(frame.length,10,key)
+  assert(frame.slice(0,8).every(Number.isFinite))
+  // Require the original Pioneer pose and its complete live vehicle
+  // record, including steering. The control must be outside the cab.
+  const {spec,model,route,steer,door,travel,h,x,z,elev}=frame[8]
+  assert.deepEqual([pose,spec,model,route,steer,door,travel,frame[9]],
+   ['leftTurn0','bus','A22','179',-.59,0,0,false])
+  assert.deepEqual([h,x,z,elev],[-1.5719375709554044,-13595.199997702426,1385.4020953896984,.072])
+  assert.deepEqual(frame.slice(0,8),cameras(group).rim0.slice(0,8))
  }else{
   assert.equal(cameras(group)[pose].length,8,key)
  }

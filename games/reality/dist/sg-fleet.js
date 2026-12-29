@@ -6,12 +6,13 @@
 // https://landtransportguru.net/man-a22-euro-6/
 // Coachwork, dashboard layout, fittings and plates are original approximations.
 import {PI,T,C,S,WHITE,clamp,model,face,wall,plane,box,blob,pole,local} from './geo.js'
-import {LIT,surface,materials,refreshTexture,rearPass,software,uploadMaterials} from './render.js'
+import {LIT,surface,materials,refreshTexture,rearPass,software,uploadMaterials,draw as levelDraw,sphereVisible,apparentRadius} from './render.js'
 import {onGround,groundCamera} from './sg-hills.js'
 import {txt,rect} from './paint.js'
 import {prepareCars,drawCar} from './sg-coachwork.js'
 import {personalCar} from './sg-cars.js'
 import {a22FrontRims} from './sg-a22-wheel.js'
+import {buildA22Gear} from './sg-a22-running.js'
 import {drawPedals,wheelAngle,wheelRoll} from './sg-running.js'
 import {coachPlate,coachPlateHeight,coachInset,electricCoach,recovery,fleetSpecs as specifications} from './sg-coaches.js'
 import {doorCount,doorProgress,doorLeaves} from './sg-doors.js'
@@ -1400,7 +1401,7 @@ function prepareCoaches(){
   }
  }
 }
-export function prepareSGFleet(onBody){
+export function prepareSGFleet(onBody,onGear){
  if(g.taxi)return
  prepareArt()
  coachArt()
@@ -1440,6 +1441,8 @@ export function prepareSGFleet(onBody){
  }
  prepareCoaches()
  g.a22FrontRims=a22FrontRims(sides,s=>rubber(s,true,true))
+ g.a22Gear=buildA22Gear(sides)
+ onGear?.(g.a22Gear)
  if(onBody){
   onBody('taxi',g.taxi.body)
   onBody('A22',g.bus.body)
@@ -1478,6 +1481,13 @@ export function updateSGMirrors(c,mode,time,show,pan=0){
  const cam=groundCamera(c,[...offset(c,...pos),c.h+PI-.081*s,(electricCoach(c.model)?.221:.13)+(c.pitch||0),mode,bus?.788:s?.485:.276])
  rearPass(cam,screen.canvas,()=>show(cam,screen.canvas.width/screen.canvas.height))
  refreshTexture(screen.id,screen.canvas)
+}
+// Only the two detailed MAN wheels. The measured swept radius includes
+// the tread, protruding hub and fixing caps. Steering and rolling are
+// rigid rotations about at[]. Keep the grade transform and software
+// paths unchanged. Recompute visibility for each mirror and main view.
+export function axleInView(at,r,draw,visible=sphereVisible){
+ return r<9||draw!==levelDraw||software||visible(at[0],at[1],at[2],.7)
 }
 export function drawSGVehicle(c,first=false){
  const draw=onGround(c.x,c.elev||0,c.z)
@@ -1519,7 +1529,13 @@ export function drawSGVehicle(c,first=false){
  const wheelbase=(m.axles[1]+m.axles.at(-1))*.5-m.axles[0]
  for(let i=0;i<2;i++)for(let j=0;j<m.axles.length;j++){
   const x=sides[i]*m.track,turn=j?0:wheelAngle(steer,wheelbase,x)
-  const rims=bus&&c.model==='A22'&&!j?g.a22FrontRims:j===1&&v.driveRims||v.rims
-  draw(rims[i],...offset(c,x,m.radius,m.axles[j]),h+turn,wheelRoll(c,x,m.radius,!j))
+  const at=offset(c,x,m.radius,m.axles[j])
+  let rims=j===1&&v.driveRims||v.rims
+  if(bus&&c.model==='A22'){
+   const r=apparentRadius(...at,m.radius)
+   if(!axleInView(at,r,draw))continue
+   rims=r>=32?g.a22Gear.near[j]:r>=9?g.a22Gear.middle[j]:j?rims:g.a22FrontRims
+  }
+  draw(rims[i],...at,h+turn,wheelRoll(c,x,m.radius,!j))
  }
 }

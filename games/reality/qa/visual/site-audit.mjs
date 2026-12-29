@@ -11,6 +11,7 @@ import {readSeries,validateSeries} from './repeat.mjs'
 
 const [site,root,out]=process.argv.slice(2)
 const scenes={
+ axle:{previous:'medicine',version:'2.15.0',groups:['axle','rotation','medicine'],maps:1,control:'medicine',same:['partner0','partner2','cockpit0','cockpit2']},
  medicine:{previous:'deck',version:'2.14.0',groups:['medicine','driveby','deck'],maps:6,control:'deck'},
  window:{previous:'lobby',version:'2.12.0',groups:['tailor','arcade','hall'],maps:10,control:'hall'},
  deck:{previous:'window',version:'2.13.0',groups:['deck','frontage','tailor'],maps:6,control:'tailor',same:['marked0','marked2']}
@@ -22,7 +23,8 @@ const valid=h=>/^[0-9a-f]{64}$/.test(h)
 const load=name=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.json.gz',import.meta.url))))
 const {files,device}=load('../materials/'+site)
 const previous=load('../materials/'+spec.previous)
-assert.deepEqual(files.base,previous.files.trial)
+const origin=site==='axle'?(await import('./berth.mjs')).release:previous.files.trial
+assert.deepEqual(files.base,origin)
 const {groups,control}=spec
 const take=Object.assign({},...groups.filter(g=>g!==control).map(cameras))
 const poses=Object.entries(take)
@@ -64,6 +66,7 @@ for(const side of ['base','trial']){
  const expected=groups.flatMap(group=>Array.from({length:Math.ceil(Object.keys(cameras(group)).length/4)},(_,i)=>[group,i*4]))
  assert.deepEqual(batches.map(r=>[r.group,r.j]),expected)
  for(const r of batches)assert.deepEqual([r.renderer,r.w,r.h,r.err],[device.gl,1920,1080,0])
+ if(site==='axle')for(const r of batches)assert.deepEqual([r.msaa,r.samples],[false,0])
 }
 assert.equal(guards.group,control)
 assert.deepEqual([guards.w,guards.h,guards.ext],[1920,1080,'png'])
@@ -83,7 +86,11 @@ for(const {name,day,night}of board){
  assert.deepEqual([day.w,day.h,day.flags],[night.w,night.h,night.flags])
  for(const m of [day,night]){
   assert(m.w>0&&m.h>0&&m.mips>=1)
-  assert(valid(m.hash)&&m.clipped/(m.w*m.h)<.01)
+  if(site==='axle'){
+   assert.deepEqual([m.w,m.h,m.mips],[1024,1024,6])
+   assert(valid(m.hash)&&valid(m.source)&&m.samples===513893)
+   assert(m.clipped/m.samples<.01)
+  }else assert(valid(m.hash)&&m.clipped/(m.w*m.h)<.01)
   assert(m.levels[0]>0&&m.levels[0]<m.levels[1]&&m.levels[1]<m.levels[2]&&m.levels[2]<255)
   if(m.flags&4)assert(m.alpha[0]>0&&m.alpha[0]<m.alpha[1]&&m.alpha[1]<255)
   mapDigests.add(m.hash)
@@ -123,6 +130,11 @@ for(const ext of ['png','jpg']){
   if(site==='medicine'){
    assert(t.actual>t.facade*.91&&t.expected< -200*scale&&t.expected> -202*scale)
    assert(visible.every(r=>r.count>100*scale*scale&&Math.abs(r.error)<3*scale&&Math.abs(r.py-r.cy)<2*scale))
+  }
+  if(site==='axle'){
+   assert(t.rotation===90&&t.expected>291*scale&&t.expected<293*scale)
+   assert(visible.every(r=>r.count>8*scale*scale&&Math.abs(r.error)<2*scale&&Math.abs(r.py-r.cy)<2*scale))
+   assert(visible[12].py>visible[0].py+44*scale&&visible[12].py>visible[24].py+65*scale)
   }
  }
  console.log(site,ext,w,h,hashes.length,'pairs',travel.map(t=>t.actual),'px')
