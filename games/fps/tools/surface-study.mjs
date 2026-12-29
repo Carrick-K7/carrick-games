@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url'
 import {join,extname} from 'node:path'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
-import {looseViews,jointViews,hardwareViews,bladeViews,trimViews,opticViews,castViews,separationViews,contactViews,groundViews,fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
+import {looseViews,jointViews,operatorViews,hardwareViews,bladeViews,trimViews,opticViews,castViews,separationViews,contactViews,groundViews,fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
 
 const [label,...args]=process.argv.slice(2)
 assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]+$/.test(label||''),'Specify a new name for this capture')
@@ -25,7 +25,7 @@ const version=(await readFile(new URL('../VERSION',import.meta.url),'utf8')).tri
 const directory=fileURLToPath(new URL('../../../.ci/fps-study/',import.meta.url))
 const out=join(directory,label)
 const subset=new RegExp(option('views','.*')),keep=new RegExp(option('keep','.*'))
-const views=(args.includes('--dropped')?looseViews():args.includes('--joints')?jointViews():args.includes('--hardware')?hardwareViews():args.includes('--blades')?bladeViews():args.includes('--trim')?trimViews():args.includes('--optics')?opticViews():args.includes('--cast')?castViews():args.includes('--separation')?separationViews():args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
+const views=(args.includes('--dropped')?looseViews():args.includes('--joints')?jointViews():args.includes('--operators')?operatorViews():args.includes('--hardware')?hardwareViews():args.includes('--blades')?bladeViews():args.includes('--trim')?trimViews():args.includes('--optics')?opticViews():args.includes('--cast')?castViews():args.includes('--separation')?separationViews():args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
 assert(views.length&&new Set(views.map(v=>v.name)).size===views.length)
 await mkdir(directory,{recursive:true})
 await mkdir(out)
@@ -114,7 +114,7 @@ try{
   // limit for every performance run and all unflagged captures.
   if(large){view.resize();view.gl.setSize(innerWidth,innerHeight,false)}
   const vehicle={...field.vehicle}
-  window.capture=({name,gun,pose,action,t,cook=0,optic,fitting,socket,sample,loose,pair,variant=0,settle=5})=>{
+  window.capture=({name,gun,pose,action,t,cook=0,optic,fitting,socket,sample,loose,pair,actor,variant=0,settle=5})=>{
    const station=action==='case'||action==='disarm',tube=action==='rocket'
    const r=station?(bomb??=new Round({...config,format:2})):field,p=r.p
    seed()
@@ -154,6 +154,11 @@ try{
     Object.assign(r,{operator:p,sent,carrier:p,channel:t*(sent?7:4),pauseLeft:0,contest:false})
    }
    if(action==='atlas')Object.assign(r.vehicle,{x:tx,z:tz,y:0,yaw:0})
+   if(action==='uniform'){
+    const {team,angle,move,phase}=actor,yaw=Math.PI+angle
+    r.units.push({...all[actor.person??(team?16:1)],x:tx,y:0,z:tz,team,yaw,travelYaw:yaw,walk:phase,phase,
+     voice:14,moving:move,flash:0,hp:100,pitch:0,markerY:undefined,tracking:false})
+   }
    if(action==='line')for(const team of [0,1])r.units.push({...all[team?16:1],
     x:tx+(team?1:-1)*.92,z:tz,y:0,team,hp:100,yaw:2.8,pitch:0,voice:team?9:16,walk:0,flash:0,moving:0})
    if(action==='east'||action==='west'){
@@ -198,6 +203,7 @@ try{
    }
    if(fitting&&!view.held?.userData.accessories?.some(o=>o.name===fitting))
     throw Error('Wrong fitting '+name)
+   if(actor&&!Number.isFinite(r.units[1].markerY))throw Error('Crew outside visible area '+name)
    if(gl?.isContextLost())throw Error('Context loss '+name)
    if(action==='turn'&&!r.inspection.active||action==='load'&&!r.reload)throw Error('Pose failed '+name)
    if(loose&&!view.loot.some(o=>o.visible&&o.name==='gear'+loose[0]+'_1'))throw Error('Missing drop '+name)

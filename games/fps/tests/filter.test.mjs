@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
 import * as T from '../dist/vendor/three.module.js'
-import {Raster} from '../dist/raster.js?v=2.22.25'
+import {Raster} from '../dist/raster.js?v=2.22.26'
 
 // The four texels around the wrap seam have distinct green levels. Exercise
 // the actual software draw path on both sides and across repeated tiles.
