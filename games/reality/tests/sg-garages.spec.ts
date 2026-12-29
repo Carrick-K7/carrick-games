@@ -49,10 +49,25 @@ test('a basement bay survives walking, another map and a new tab before release'
   await enter(page, 'sz');
   const again = await context.newPage();
   again.on('pageerror', err => errors.push(err.message));
+  await again.clock.install();
   await enter(again);
   await expect(again.locator('#parkHint')).toContainText('B1 PGB-02');
-  await again.keyboard.press('f');
-  await expect(again.locator('#parkHint')).toContainText('已驻车');
+  // Returning from another tab can delay the next rendered frame.
+  // The saved seat and the available parking action must agree immediately.
+  await again.clock.pauseAt(new Date(await again.evaluate(() => Date.now() + 1500)));
+  try {
+    await again.keyboard.press('f');
+    expect((await sg(again)).foot).toBeNull();
+    await expect(again.locator('#parkHint')).toContainText('已驻车 · PGB-02');
+    await again.keyboard.press('f');
+    expect((await sg(again)).foot.garage.id).toBe('PGL');
+    await expect(again.locator('#parkHint')).toContainText('我的车 · B1 PGB-02');
+    await again.keyboard.press('f');
+    expect((await sg(again)).foot).toBeNull();
+    await expect(again.locator('#parkHint')).toContainText('已驻车 · PGB-02');
+  } finally {
+    await again.clock.resume();
+  }
   await again.keyboard.press('k');
   await expect(again.locator('#parkHint')).toBeHidden();
   expect((await sg(again)).car.parked).toBeNull();

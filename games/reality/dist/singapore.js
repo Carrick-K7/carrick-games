@@ -209,6 +209,14 @@ function exitPlatform(){
  bus.index=bus.served
  return previous
 }
+function setWalking(person){
+ foot=person
+ resetCam()
+ // A new tab can finish restoring a parked car before frames resume.
+ // Keep its action label in sync with the seat saved by this input.
+ if(car.parked)parkingUI.update()
+ save()
+}
 function board(){
  stop()
  if(fare?.boarding>0){toast('请等乘客上下车并关好车门');return}
@@ -236,7 +244,7 @@ function board(){
    toast('请跟随车位标记，回到同一层车旁再上车');return
   }
   if(foot.fromArcBus&&bus&&k?.id!=='27211'){toast('沿原路返回 27211 站候车区，再按 F 上车');return}
-  foot=null;resetCam();save();return
+  setWalking(null);return
  }
  if(Math.abs(car.v)>.17){toast('请先停车');return}
  if(bus?.live&&bus.auto&&(!car.open||car.door<.93)){
@@ -268,14 +276,14 @@ function board(){
  if(car.garage&&!bus){
   const spot=pedestrianExit(car)
   if(spot){
-   foot=spot;resetCam();save()
+   setWalking(spot)
    if(spot.garage.id==='PGL')toast('沿青色指示步行到 B1 楼梯，可上楼进入商场。',4100)
    return
   }
   if(localPoint(garageAt(car),car).v>0){toast('请在平层车位停稳再下车');return}
  }
  const arrival=!bus&&!fare&&guidanceLanding(car)
- if(arrival){foot={...arrival,base:0,ok:true};resetCam();save();return}
+ if(arrival){setWalking({...arrival,base:0,ok:true});return}
  const dir=car.spec==='bus'?-1:1
  for(const k of [dir,-dir])for(let n of [1.95,2.8,4]){
   let x=car.x+C(car.h)*n*k,z=car.z+S(car.h)*n*k
@@ -284,7 +292,7 @@ function board(){
   if(below?!tunnelAt(x,z,car.elev-.073,-.2):!dry(x,z)&&car.elev<.6||inBlock(x,z,car.elev))continue
   const landing={x,z,h:car.h,y:car.elev+1.65,base:0,ok:true}
   if(bus?.parkedCar)stepOff(landing)
-  else{foot=landing;resetCam();save()}
+  else setWalking(landing)
   return
  }
  toast('请在路边空地停车后下车')
