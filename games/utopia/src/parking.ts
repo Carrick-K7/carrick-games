@@ -1,8 +1,10 @@
+import { chargeBay, parkingSign } from './parkingHardware.ts'
+import { elevation } from './facadeSurface.ts'
 import { edges, type Edge } from './map.ts'
 import { cubic, localPoint, measured, offset, sampleAt, type Path } from './curves.ts'
 import { clamp, type Point } from './math.ts'
 import type { Car } from './simulation.ts'
-import { type Kit, iron, cream, paper, ink, gold } from './kit.ts'
+import { type Kit, iron, cream, paper, gold } from './kit.ts'
 
 // Each lot has a single aisle and two curb cuts on the near side of its road.
 // The same dimensions drive paint, reserved space, paths and the town register.
@@ -39,47 +41,38 @@ export function parkingReserve(p: Point, r: number) {
   return false
 }
 const along = (g: Garage, j: number) => (j - (g.count - 1) / 2) * 1.84
+export const roadTop=.078,lotTop=.19,entranceStart=3.04,entranceRun=2.08
+
 export function parkingLots(k: Kit) {
   for (const g of garages) {
     const { p, count } = g,
       L = g.finish - g.mid
     k.at(p.x, 0, p.z, p.a)
     k.box(0, 0.095, 8.74, 2 * L, 0.19, 7.25, 0x61707b, 7)
-    k.box(0, 0.245, 12.24, 2 * L, 0.27, 0.28, cream)
-    k.box(0, 0.206, 8.99, count * 1.84, 0.022, 0.065, paper)
+    k.box(0, 0.245, 12.24, 2 * L, 0.27, 0.28, cream,elevation.stone(2*L,.27,.28))
+    k.box(0, 0.206, 8.99, count * 1.84, 0.022, 0.065, paper,44)
     for (let i = 0; i <= count; i++) {
       const x = along(g, i - 0.5)
-      k.box(x, 0.204, 10.56, 0.063, 0.025, 3.16, paper)
-      if (i < count) {
-        k.add('round', x + 0.92, 0.98, 12.18, 0.48, 1.36, 0.31, 0xeaf5f0)
-        k.add('round', x + 0.92, 1.31, 12, 0.32, 0.38, 0.055, ink)
-        k.box(x + 0.92, 1.37, 11.96, 0.22, 0.081, 0.04, 0x46ffdd, 10)
-        k.box(x + 0.62, 0.77, 12.11, 0.072, 0.76, 0.084, ink)
-        k.box(x + 0.92, 0.258, 11.84, 1.02, 0.137, 0.19, 0xf6c468)
-        for (const s of [-1, 1]) k.box(x + 0.92 + s * 0.29, 0.332, 11.84, 0.18, 0.017, 0.195, ink)
-      }
+      k.box(x, 0.204, 10.56, 0.063, 0.025, 3.16, paper,44)
+      if (i < count) chargeBay(k,along(g,i))
     }
     for (const s of [-1, 1]) {
-      k.box(s * (L - 1.37), 0.116, 4.32, 3.52, 0.18, 2.65, 0x7b8890, 7)
+      // Pitch the top plane between the road ribbon and the forecourt.
+      // Offset the solid along its normal to keep both endpoints exact.
+      const rise=lotTop-roadTop, angle=Math.atan2(rise,entranceRun)
+      k.add('b',s*(L-1.37), (roadTop+lotTop)/2-.041*Math.cos(angle),
+        entranceStart+entranceRun/2+.041*Math.sin(angle),3.52,.082,
+        Math.hypot(entranceRun,rise),0x7b8890,7,0,-angle)
       k.box(s * (L - 0.1), 0.235, 9.02, 0.21, 0.22, 6.51, cream)
       k.add('round', s * (L - 1.96), 0.34, 10.9, 3.48, 0.3, 2.38, cream)
       k.add('round', s * (L - 1.96), 0.53, 10.9, 3.19, 0.52, 2.08, 0x749a51, 4)
       k.cyl(s * (L - 0.86), 1.73, 10.41, 0.1, 3.1, iron)
       k.box(s * (L - 0.86), 3.23, 10.09, 0.47, 0.14, 0.95, gold, 9)
     }
-    // Raised white P on a blue enamel sign, readable on either side.
-    const x = -L + 3.8
-    k.cyl(x, 1.17, 4.56, 0.098, 2.13, iron)
-    k.add('round', x, 2.29, 4.56, 1.31, 1.36, 0.17, 0x1871a1)
-    for (const v of [-1, 1]) {
-      const z = 4.56 + v * 0.1
-      k.box(x - 0.23 * v, 2.27, z, 0.155, 0.93, 0.052, paper)
-      for (const h of [2.68, 2.22]) k.box(x, h, z, 0.6, 0.139, 0.052, paper)
-      k.box(x + 0.23 * v, 2.45, z, 0.14, 0.51, 0.052, paper)
-    }
+    parkingSign(k,-L+3.8)
     for (let x = -L + 3.7; x < L - 3; x += 5.88) {
-      k.box(x, 0.204, 7, 0.97, 0.016, 0.108, cream)
-      for (const s of [-1, 1]) k.box(x + 0.28, 0.205, 7 + s * 0.15, 0.49, 0.016, 0.105, cream, s * 0.7)
+      k.box(x, 0.204, 7, 0.97, 0.016, 0.108, cream,44)
+      for (const s of [-1, 1]) k.box(x + 0.28, 0.205, 7 + s * 0.15, 0.49, 0.016, 0.105, cream,44, s * 0.7)
     }
   }
   k.at()

@@ -1,12 +1,15 @@
-import { instruments, mirror, vents } from './cockpit.ts'
+import { panels, arch, tub } from './coupeSkin.ts'
+import { tyrePlane } from './tyrePlane.ts'
+import { roadWheel } from './alloy.ts'
+import { enamelPaint, smokedGlass } from './vehicleSurface.ts'
+import { cabinTrim, instruments, mirror, vents } from './cockpit.ts'
 import type { Coupe } from './coupe.ts'
-import { BufferGeometry, Float32BufferAttribute, TorusGeometry } from 'three'
+import { BufferGeometry, Float32BufferAttribute } from 'three'
 import { custom, type Kit } from './kit.ts'
 import { cos, pi, sin, TAU } from './math.ts'
 import { tyre } from './runningGear.ts'
 
-// Horizontal sections from sill to beltline. A narrower last section rolls
-// the shoulders over to the bonnet; the glass tapers in both axes.
+// The glass tapers in both axes.
 function shell(rows: number[][]) {
   const p: number[] = [], tri: number[] = []
   const count = 20
@@ -36,22 +39,13 @@ function shell(rows: number[][]) {
   geometry.computeVertexNormals()
   return custom(geometry)
 }
-const panels = shell([
-  [.142, -.806, .804, .389, .103],
-  [.17, -.825, .823, .403, .117],
-  [.277, -.83, .83, .429, .124],
-  [.343, -.82, .822, .435, .133],
-  [.371, -.809, .778, .423, .13],
-  [.4, -.77, .588, .39, .119],
-  [.408, -.663, .435, .354, .104],
-])
 const glass = shell([
   [.392, -.635, .436, .367, .117],
   [.431, -.589, .388, .363, .107],
   [.574, -.372, .207, .333, .09],
   [.61, -.337, .161, .319, .088],
 ])
-const arch = custom(new TorusGeometry(.174, .013, 6, 22, pi))
+
 
 // The odometer is unsigned. Integrate the direction of each new leg so
 // stopping after reversing does not flip the spokes back to forward travel.
@@ -84,6 +78,7 @@ export function coupeArt(
     braking: boolean
   },
   near: boolean,
+  fine = true,
 ) {
   const paint = car.color,
     dark = 0x172839,
@@ -92,13 +87,28 @@ export function coupeArt(
   const red = car.braking ? 0xff552e : 0xe42343,
     glow = car.braking ? 10 : 9
   const shape = near ? 'round' : 'b', rotation = near ? roll(car) : 0
-  k.at(car.x, car.y, car.z, car.a).grade(car.slope)
-  k.add(shape, 0, 0.146, 0, 1.63, 0.09, 0.79, dark)
+  const plane = tyrePlane(car)
+  k.at(car.x, plane.y, car.z, car.a).grade(plane.slope)
+  k.add(shape, 0, .146, 0, 1.63, .09, near ? .42 : .79, dark)
   if (near) {
-    k.add(panels, 0, 0, 0, 1, 1, 1, paint)
-    k.add(glass, 0, 0, 0, 1, 1, 1, 0x294961)
-    k.add('round', -.088, .612, 0, .547, .04, .664, pearl)
-    k.add('round', -.09, .633, 0, .346, .008, .49, dark)
+    k.add(shape,0,.142,0,.675,.077,.846,dark)
+    for(const side of [-1,1]){
+      k.add(shape,.774*side,.142,0,.097,.081,.737,dark)
+      k.box(-.021,.146,side*.42,.623,.014,.022,steel,49)
+      k.box(-.202,.352,side*.431,.096,.021,.015,dark,49)
+      k.box(-.201,.356,side*.439,.082,.009,.006,steel,49)
+      for(const x of [-.281,.299]){
+        k.box(x,.273,side*.427,.006,.158,.01,0x612e20,48)
+        k.rod(x,.35,side*.428,x-.013,.39,side*.374,.007,dark,0,'b')
+      }
+    }
+  }
+  if (near) {
+    for(const x of [-.531,.531])k.add(tub,x,.169,0,1,1,1,dark,50)
+    k.add(panels, 0, 0, 0, 1, 1, 1, paint, enamelPaint)
+    k.add(glass, 0, 0, 0, 1, 1, 1, 0x294961, smokedGlass)
+    k.add('round', -.088, .612, 0, .547, .04, .664, pearl, enamelPaint)
+    k.add('round', -.09, .633, 0, .346, .008, .49, dark, smokedGlass)
     for (let i = -1; i <= 1; i++)
       k.box(.832, .224 + i * .023, 0, .012, .008, .481, steel)
     k.box(.811, .356, 0, .018, .009, .058, pearl)
@@ -118,30 +128,11 @@ export function coupeArt(
     k.box(-0.836, 0.334, side * 0.295, 0.014, 0.053, 0.096, red, glow)
     for (const x of [-0.531, 0.531]) {
       const a = x > 0 ? car.steer : 0
-      const wheel = (offset: number, d: number, width: number, color: number, kind = 'c') =>
-        k.add(
-          kind,
-          x + side * Math.sin(a) * offset,
-          0.169,
-          side * (0.386 + Math.cos(a) * offset),
-          d,
-          width,
-          d,
-          color,
-          0,
-          a,
-          Math.PI / 2,
-        )
-      wheel(0, 0.338, 0.128, 0x14212d, near ? tyre : 'c')
+      k.add(near ? tyre : 'c',x,.169,.386*side,.338,.128,.338,0x14212d,
+        near ? [50,rotation,-1] : 0,a,pi/2)
       if (near) {
-        wheel(0, .205, .129, dark)
-        wheel(0.064, 0.231, 0.012, steel)
-        wheel(0.072, 0.187, 0.01, dark)
-        k.add(arch, x, .171, side * .429, 1, 1, 1, dark)
-        for (let i = 0; i < 3; i++)
-          k.add('b', x + side * sin(a) * .079, .169, side * (.386 + cos(a) * .079),
-            .019, .183, .011, steel, 0, a, 0, rotation + i * pi / 3)
-        wheel(.086, .058, .01, paint)
+        k.add(arch,x,.169,side*.327,1,1,1,dark)
+        roadWheel(k,x,.386*side,.169,.128,side,a,rotation,true,fine,paint)
       }
     }
     if (!near) continue
@@ -178,7 +169,7 @@ export function cockpitArt(k: Kit, c: Coupe) {
     c.a,
   ).grade(c.slope)
   k.add('round', .54, -.302, 0, .31, .052, .78, c.color)
-  k.add('round', .37, -.273, 0, .24, .132, .91, leather)
+  k.add('round', .37, -.273, 0, .24, .132, .91, leather, [50,0,2])
   k.add('round', .418, -.218, 0, .151, .039, .878, trim)
   k.box(.28, -.213, 0, .058, .021, .87, trim)
   k.box(.25, -.205, 0, .004, .005, .86, c.color)
@@ -189,5 +180,6 @@ export function cockpitArt(k: Kit, c: Coupe) {
     mirror(k, side, .44, side * .396, c.color)
     vents(k, side * .175)
   }
+  cabinTrim(k,c.color,true)
   instruments(k, c.color, c.speed * 3.6, c.steer, c.gas, c.braking, !!c.assist, true)
 }

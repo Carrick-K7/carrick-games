@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url'
 import {join,extname} from 'node:path'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
-import {looseViews,jointViews,uniformGripViews,quayViews,hallViews,accessViews,operatorViews,hardwareViews,bladeViews,trimViews,opticViews,castViews,separationViews,contactViews,groundViews,fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
+import {looseViews,jointViews,uniformGripViews,impactViews,fleetViews,dockViews,quayViews,hallViews,accessViews,operatorViews,hardwareViews,bladeViews,trimViews,opticViews,castViews,separationViews,contactViews,groundViews,fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
 
 const [label,...args]=process.argv.slice(2)
 assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]+$/.test(label||''),'Specify a new name for this capture')
@@ -25,7 +25,7 @@ const version=(await readFile(new URL('../VERSION',import.meta.url),'utf8')).tri
 const directory=fileURLToPath(new URL('../../../.ci/fps-study/',import.meta.url))
 const out=join(directory,label)
 const subset=new RegExp(option('views','.*')),keep=new RegExp(option('keep','.*'))
-const views=(args.includes('--grips')?uniformGripViews():args.includes('--dropped')?looseViews():args.includes('--joints')?jointViews():args.includes('--quay')?quayViews():args.includes('--halls')?hallViews():args.includes('--access')?accessViews():args.includes('--operators')?operatorViews():args.includes('--hardware')?hardwareViews():args.includes('--blades')?bladeViews():args.includes('--trim')?trimViews():args.includes('--optics')?opticViews():args.includes('--cast')?castViews():args.includes('--separation')?separationViews():args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
+const views=(args.includes('--grips')?uniformGripViews():args.includes('--dropped')?looseViews():args.includes('--joints')?jointViews():args.includes('--impacts')?impactViews():args.includes('--fleet')?fleetViews():args.includes('--docks')?dockViews():args.includes('--quay')?quayViews():args.includes('--halls')?hallViews():args.includes('--access')?accessViews():args.includes('--operators')?operatorViews():args.includes('--hardware')?hardwareViews():args.includes('--blades')?bladeViews():args.includes('--trim')?trimViews():args.includes('--optics')?opticViews():args.includes('--cast')?castViews():args.includes('--separation')?separationViews():args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
 assert(views.length&&new Set(views.map(v=>v.name)).size===views.length)
 await mkdir(directory,{recursive:true})
 await mkdir(out)
@@ -47,9 +47,9 @@ try{
   return route.fulfill({path:join(root,url.pathname.slice(1)),contentType:mime[extname(url.pathname)]||'application/octet-stream'})
  })
  await page.goto(origin)
- const device=await page.evaluate(async({soft,compact,large,lens,quality,brightness,version,ids,drops})=>{
+ const device=await page.evaluate(async({soft,compact,large,lens,quality,brightness,version,ids,drops,fleet})=>{
   const load=name=>import('/'+name+'.js?v='+version)
-  const [{Round},{Display},{prepare,propDetail,propAtlas,gearContact},{groupIndex},{collect,finishProp},{roofs},{pickAttachment,customize},{cast},{kits}]=
+  const [{Round},{Display},{prepare,propDetail,propAtlas,gearContact,scorchSheet},{groupIndex},{collect,finishProp},{roofs},{pickAttachment,customize},{cast},{kits}]=
    await Promise.all(['sim','render','preparation','loadout','collection','roofs','attachments','handling','world'].map(load))
   const drawSight=lens?(await load('hud')).drawSight:null
   const composite=lens?document.createElement('canvas'):null
@@ -65,6 +65,11 @@ try{
   let bomb
   const view=new Display(canvas,gl,art,field,config)
   view.saveData=true
+  if(fleet&&!compact&&scorchSheet){
+   const sheet=await scorchSheet()
+   if(!sheet)throw Error('Missing burnt paint')
+   ;(await load('fleet')).refineScorch(view.materials,sheet)
+  }
   // r180 clears renderer.info between shadow and colour rendering.
   // Count near depth submission independently, only in this capture tool.
   let depthCalls=0,depthFaces=0,near=0,port=0,finish=0,wear=0,curved=0,satin=0
@@ -114,7 +119,7 @@ try{
   // limit for every performance run and all unflagged captures.
   if(large){view.resize();view.gl.setSize(innerWidth,innerHeight,false)}
   const vehicle={...field.vehicle}
-  window.capture=({name,gun,pose,action,t,cook=0,optic,fitting,socket,sample,loose,pair,actor,variant=0,settle=5})=>{
+  window.capture=({name,gun,pose,action,t,cook=0,optic,fitting,socket,sample,loose,pair,actor,impact,variant=0,settle=5})=>{
    const station=action==='case'||action==='disarm',tube=action==='rocket'
    const r=station?(bomb??=new Round({...config,format:2})):field,p=r.p
    seed()
@@ -132,6 +137,17 @@ try{
    r.arsenal[gun]=customize(gun,mask)
    r.supply[r.slot]=r.gun.mag
    r.inspection.stop();r.inspection.counts=[]
+   if(impact){
+    const {kind,at,index}=impact
+    if(kind==='fabric')r.units.push({...all[16],x:at.x,y:0,z:at.z-.15,team:1,hp:100,yaw:3,voice:14,walk:0,flash:0,moving:0})
+    // Resolve the same LOD as in combat before the hit, then advance the
+    // render clock by the requested age. Keep the real weapon pass.
+    view.draw(r,0)
+    r.time-=t
+    if(kind==='fabric')view.event('hit',{at,direct:true},r)
+    else view.event('shot',{a:p,at,box:r.boxes[index],surface:kind,gun:r.gun},r)
+    r.time+=t
+   }
    if(action==='cargo'){
     r.fallAt=r.time-t
     const load=r.load,y=Math.max(0,3.68-5.63*t*t)
@@ -153,7 +169,8 @@ try{
     const sent=action==='disarm'
     Object.assign(r,{operator:p,sent,carrier:p,channel:t*(sent?7:4),pauseLeft:0,contest:false})
    }
-   if(action==='atlas')Object.assign(r.vehicle,{x:tx,z:tz,y:0,yaw:0})
+   if(action==='atlas'||action==='stranded')Object.assign(r.vehicle,{x:tx,z:tz,y:0,yaw:0,hp:action==='stranded'?0:vehicle.hp})
+   if(action==='flyover')r.time=t
    if(action==='uniform'){
     const {team,angle,move,phase,voice=14,feed}=actor,yaw=Math.PI+angle
     r.units.push({...all[actor.person??(team?16:1)],x:tx,y:0,z:tz,team,yaw,travelYaw:yaw,walk:phase,phase,
@@ -195,7 +212,7 @@ try{
    }
    for(let i=0;i<settle;i++){
     near=port=finish=wear=curved=satin=depthCalls=depthFaces=0
-    view.draw(r,1/60)
+    view.draw(r,impact?i===0?Math.min(.09,t):0:1/60)
    }
    if(stand){
     view.gl.render=render
@@ -256,7 +273,7 @@ try{
   }
   const ext=gl?.getExtension('WEBGL_debug_renderer_info')
   return gl?(ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'WebGL 2'):'Raster'
- },{soft,compact,large,lens,quality,brightness,version,drops:views.some(v=>v.loose),ids:[...new Set(views.map(v=>v.gun))]})
+ },{soft,compact,large,lens,quality,brightness,version,fleet:args.includes('--fleet'),drops:views.some(v=>v.loose),ids:[...new Set(views.map(v=>v.gun))]})
  const report={version,device,browser:browser.version(),soft,compact,large,lens,quality,brightness,frames:[]}
  console.log(label,version,device,views.length,'views')
  for(const v of views){

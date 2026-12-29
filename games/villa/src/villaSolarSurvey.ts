@@ -124,7 +124,7 @@ export function addSurveyedSun(
     const rugs = mat.name === 'interior/sewn-textiles';
     const chalk = mat.name === 'inside/chalk-soffit';
     const shade = mat.userData.villaCoveredLamp;
-    const screened = chalk||shade ? screenNearLamp(lights,chalk,shade==='shared') : lights;
+    const screened = chalk||shade ? screenNearLamp(lights,chalk,shade==='shared',shade==='cloth') : lights;
     mat.onBeforeCompile = (shader, renderer) => {
       prev(shader, renderer);
       if (rugs) shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>',
@@ -173,7 +173,7 @@ export function addSurveyedSun(
       if(hairline)shader.fragmentShader=filterVillaMetalLight(shader.fragmentShader);
     };
     allowVillaWallLighting(mat, original);
-    mat.customProgramCacheKey = () => key + '|estate-sun-and-room-field-v4|local-lamp-loop-v1' + (softwareSurvey?'|unshadowed-visible-v1':'') + (pathReceiver?'|path-irradiance-v1':'') + (houseBounce?'|house-bounce-v1':'') + (localRadiance?'|measured-room-v1':'') + (facade?'|measured-garden-v1':'') + (fineContacts?'|fine-contact-v1':'') + (rugs?'|wool-contact-v1':'') + (chalk?'|chalk-v2':shade==='shared'?'|baffled-shared-v1':shade?'|baffled-v1':'') + (hairline?'|hairline-v1':'');
+    mat.customProgramCacheKey = () => key + '|estate-sun-and-room-field-v4|local-lamp-loop-v1' + (softwareSurvey?'|unshadowed-visible-v1':'') + (pathReceiver?'|path-irradiance-v1':'') + (houseBounce?'|house-bounce-v1':'') + (localRadiance?'|measured-room-v1':'') + (facade?'|measured-garden-v1':'') + (fineContacts?'|fine-contact-v1':'') + (rugs?'|wool-contact-v1':'') + (chalk?'|chalk-v2':shade==='cloth'?'|cloth-aperture-v1':shade==='shared'?'|baffled-shared-v1':shade?'|baffled-v1':'') + (hairline?'|hairline-v1':'');
     mat.needsUpdate = true;
   };
   root.traverse(object => {

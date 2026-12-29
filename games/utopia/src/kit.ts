@@ -110,6 +110,7 @@ export const closeCastings = new Set<string>()
 export const tiledRoofs = new Set<string>()
 export const marketParts = new Set<string>()
 export const fineFoliage = new Set<string>()
+export const streetGroups = new Set<string>()
 export const forestGroups = new Set<string>()
 type InstanceEffect = (parent: T.ShaderMaterial) => T.ShaderMaterial
 const effects = new Map<string, InstanceEffect>()
@@ -297,9 +298,9 @@ export class Kit {
     let key = (this.near ? '!' : '') + k
     if (
       this.chunk &&
-      (this.near || forestGroups.has(k) || ['b', 'leaf', 'c', 'tuft', 'boulder', 'round', 'orb', 'disc'].includes(k))
+      (this.near || streetGroups.has(k) || forestGroups.has(k) || ['b', 'leaf', 'c', 'tuft', 'boulder', 'round', 'orb', 'disc'].includes(k))
     ) {
-      const tile = closeCastings.has(k) ? 18 : marketParts.has(k) ? 24 : tiledRoofs.has(k) ? 32 : fineFoliage.has(k) ? 44 : 96
+      const tile = streetGroups.has(k) ? 96 : closeCastings.has(k) ? 18 : marketParts.has(k) ? 24 : tiledRoofs.has(k) ? 32 : fineFoliage.has(k) ? 44 : 96
       key += ':' + Math.floor(m[12] / tile) + ',' + Math.floor(m[14] / tile)
     }
     let b = this.buckets.get(key)
@@ -422,7 +423,10 @@ export class Kit {
           b.skyline = variant(horizonCanopies.get(b.kind))
           b.overview = variant(mapCanopies.get(b.kind))
         }
-        b.mesh = new T.InstancedMesh(g, effects.get(b.kind)?.(this.material) ?? this.material, b.cap)
+        // Measurement-only kits have no material or GPU resources.
+        // Keep their complete instance list without creating a glass pass.
+        const effect = this.material && effects.get(b.kind)
+        b.mesh = new T.InstancedMesh(g, effect ? effect(this.material) : this.material, b.cap)
         if (this.dynamic) b.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
         b.mesh.frustumCulled = !this.dynamic
         b.mesh.matrixAutoUpdate = false

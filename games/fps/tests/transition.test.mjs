@@ -1,9 +1,9 @@
-import {loadout,hotKey,nextKey,cycleChoice} from '../dist/loadout.js?v=2.22.30'
+import {loadout,hotKey,nextKey,cycleChoice} from '../dist/loadout.js?v=2.22.34'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.22.30'
-import {sideName,checkMatch,stations} from '../dist/matches.js?v=2.22.30'
-import {Tape,action as drive} from '../dist/tape.js?v=2.22.30'
+import {Round} from '../dist/sim.js?v=2.22.34'
+import {sideName,checkMatch,stations} from '../dist/matches.js?v=2.22.34'
+import {Tape,action as drive} from '../dist/tape.js?v=2.22.34'
 // Drive the shipped key events, round boundary and result handlers. Only DOM,
 // pointer lock, rendering and persistent storage are stubs.
 const code=readFileSync(new URL('../dist/app.js',import.meta.url),'utf8')

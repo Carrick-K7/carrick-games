@@ -16,6 +16,7 @@ import { cycleArea, cycleWalk } from './cycleArt.ts'
 import { play } from './pets.ts'
 import { localPoint, offset, lotAngle, near, nearest, sampleAt } from './curves.ts'
 import { wood } from './botany.ts'
+import { recyclingCases } from './dropBox.ts'
 import { type Point, clamp, dist, cos, sin, pi, lerp } from './math.ts'
 import { inside, east, west, edges, nodes, highway, len, tideBridge, onBridge, between } from './map.ts'
 import { protectedRoad, nearestBridge, crossOnFoot, insideShaft, type bridges } from './bridges.ts'
@@ -27,7 +28,7 @@ import { type Simulation, type Car, choices, onExpress } from './simulation.ts'
 import { local, street, room, depth, walkable } from './interiors.ts'
 import { fleet } from './fleet.ts'
 import type { Kit } from './kit.ts'
-import { instruments, mirror, vents } from './cockpit.ts'
+import { cabinTrim, instruments, mirror, vents } from './cockpit.ts'
 import { steering } from './runningGear.ts'
 
 export type StreetMode = 'walk' | 'drive' | 'inside'
@@ -207,7 +208,7 @@ export class BlockGrid {
   constructor(k?: Kit) {
     if (!k) return
     for (const b of k.buckets.values()) {
-      if (!['b', 'c', 'round', wood].includes(b.kind)) continue
+      if (!['b', 'c', 'round', wood].includes(b.kind) && !recyclingCases.has(b.kind)) continue
       for (let j = 0; j < b.mat.length; j += 16) {
         const m = b.mat,
           x = m[j + 12],
@@ -770,6 +771,7 @@ export function cabin(k: Kit, s: Street) {
   }
   // The assisted fleet shares the street HUD's speed scale. Match the
   // accelerator and brake controls even during a parked handover.
+  cabinTrim(k,c.color,false,bus)
   instruments(k, c.color, c.speed * 7.2, steering(c), Math.max(0, s.w.throttle),
     s.w.throttle < 0, s.w.cruise, false)
   // On a bus the right side is the aisle. Otherwise carry the fascia

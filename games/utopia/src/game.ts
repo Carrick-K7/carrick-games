@@ -27,6 +27,7 @@ import { landscape } from './landscape.ts'
 import { building } from './architecture.ts'
 import type { Simulation, Person, Car } from './simulation.ts'
 import { carLength } from './fleet.ts'
+import { CourierGround } from './courierGround.ts'
 import { move } from './motion.ts'
 import { WindowLights } from './windowLights.ts'
 import { setRoomLights, petPatch } from './roomLight.ts'
@@ -36,6 +37,7 @@ import { available, check, makeLot, size, plans, type Lot, type Kind } from './c
 import { snapshot, read, write, fresh, restoreCity, type State } from './save.ts'
 export type Tool = 'browse' | 'build' | 'move' | 'remove' | 'plan' | 'traffic'
 type Edit = { lots: Lot[]; roads: readonly RoadLink[]; mobility: Mobility }
+import { softwarePresenter } from './presentation.ts'
 const qa = new URLSearchParams(location.search).has('qa')
 function localStorageSafe(report: string) {
   try {
@@ -75,6 +77,8 @@ export class Game {
   private windows!: WindowLights
   private growthWindows!: WindowLights
   zone: Zone | null = null
+  private streetscape: Kit
+  private deliveryFloor?: CourierGround
   evolving: Kit
   growthRevision = 0
   scene: Kit
@@ -87,7 +91,7 @@ export class Game {
   private bridgeOpen = false
   dynamic: Kit
   preview: Kit
-  light: (w: Simulation) => void
+  light: ReturnType<typeof atmosphere>
   tool: Tool = 'browse'
   selected: Target | null = null
   kind: Kind | null = null
@@ -255,7 +259,7 @@ export class Game {
     d.fx.dof.value = Number(s.dof)
     this.world = preview ?? restoreCity(s)
     this.stars = new Set(s.favorites)
-    const map = d.kit(false, true)
+    const map = this.streetscape = d.kit(false, true)
     landscape(map, true)
     this.camera.blocks = new BlockGrid(map)
     this.evolving = d.kit(false, true)
@@ -326,6 +330,7 @@ export class Game {
     k.reset()
     districtTerrain(k, this.quayStage)
     districtStreets(k, this.world, open)
+    this.light.streets(k,this.world.network)
     this.camera.blocks.overlay = new BlockGrid(k)
     k.flush()
   }
@@ -338,6 +343,7 @@ export class Game {
     this.world.footpaths = new Footpaths([this.camera.blocks, this.buildings, new BlockGrid(k)])
     k.flush()
     this.growthWindows.bind(k)
+    this.deliveryFloor = new CourierGround([this.streetscape,this.streets,this.scene,k])
     this.display.dirty = true
     this.needsSave = true
   }
@@ -746,7 +752,7 @@ export class Game {
     }
     if (this.reef) this.reef.root.visible = submerged
     const street = this.camera.street
-    move(this.dynamic, w, d.cam, street, this.moving)
+    move(this.dynamic, w, d.cam, street, this.moving, this.deliveryFloor)
     const f = this.camera.following
     const person = f?.type === 'person' ? (f as Person) : null
     if (f && !person?.hidden)
@@ -813,8 +819,12 @@ export class Game {
           document.getElementById('loading')?.remove()
         }
       }
-      if (!qa) requestAnimationFrame(loop)
+      if (!qa) {
+        if (present && !document.hidden) present(ms)
+        else requestAnimationFrame(loop)
+      }
     }
+    const present = this.qualityHint ? softwarePresenter(loop) : undefined
     window.addEventListener('resize', () => this.display.resize())
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {

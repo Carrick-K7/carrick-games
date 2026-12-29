@@ -1,3 +1,4 @@
+import { tyrePlane } from './tyrePlane.ts'
 import { fleetCount, citizens, fleet } from './fleet.ts'
 import { stature } from './childhood.ts'
 import * as T from 'three'
@@ -163,7 +164,16 @@ void main(){gl_FragColor=vec4(.81,.909,1.,alpha);}`,
   )
   downpour.frustumCulled = false
   d.weather.add(downpour)
-  return (w: Simulation) => {
+  // The halo and its reflection must change together. Both meshes use the
+  // same geometry, so dispose the previous GPU allocation exactly once.
+  const streets = (kit:Kit, network:Simulation['network']) => {
+    const combined=streetLights(kit,network.edges,g)
+    const previous=lamps[0].geometry
+    if(previous===combined)return
+    for(const light of lamps)light.geometry=combined
+    previous.dispose()
+  }
+  const update = (w: Simulation) => {
     let index = 0, count = 0
     const coupe = w.coupe?.owned ? w.coupe : undefined
     const dark = w.minutes > 1010 || w.minutes < 435
@@ -188,19 +198,20 @@ void main(){gl_FragColor=vec4(.81,.909,1.,alpha);}`,
       const traffic = w.cars[j], car = traffic ?? coupe!
       const l = traffic ? fleet[traffic.kind][1] : 1.66
       const width = traffic ? fleet[traffic.kind][2] : .87
-      const slope = Math.tan(car.slope)
-      posn.setXYZ(index, car.x, car.y + .013, car.z)
+      const plane = tyrePlane(car)
+      const slope = Math.tan(plane.slope)
+      posn.setXYZ(index, car.x, plane.y + .013, car.z)
       scaleYaw.setXYZ(index, .54 * l + .215, .5 * width + .214, car.a)
       grade.setX(index++, slope)
       if (!dark || (traffic ? traffic.parking?.phase === 'park' : !coupe!.active)) continue
       const tx = Math.cos(car.a), tz = -Math.sin(car.a)
-      const cs = Math.cos(car.slope), sn = Math.sin(car.slope)
+      const cs = Math.cos(plane.slope), sn = Math.sin(plane.slope)
       for (let end = 0; end < (wet ? 2 : 1); end++) {
         const sign = end ? -1 : 1
         const light = !traffic ? sport[end] : traffic.response ? emergency[traffic.kind][end] : lenses[traffic.kind]
         const x = light.x * sign * cs - light.y * sn
         const y = light.x * sign * sn + light.y * cs
-        lamp.setXYZ(count, car.x + tx * x, car.y + y, car.z + tz * x)
+        lamp.setXYZ(count, car.x + tx * x, plane.y + y, car.z + tz * x)
         lens.setXY(count, tx * sign, tz * sign)
         surface.setXYZW(count++, y - slope * x - .013, slope * tx, slope * tz, sign * light.z)
       }
@@ -224,4 +235,5 @@ void main(){gl_FragColor=vec4(.81,.909,1.,alpha);}`,
     downpour.visible = w.weather === 2 || w.weather === 3
     rain.setDrawRange(0, w.weather === 2 ? 4800 : 16400)
   }
+  return Object.assign(update,{streets})
 }

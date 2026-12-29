@@ -12,6 +12,14 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 # Identifier, position transform, tessellation deflection and angular tolerance.
 PARTS = {
+    "forged": ((1, 2, 3), (428, 428, 36), .017, .143),
+    "forgedFar": ((1, 2, 3), (428, 428, 36), .28, .46),
+    "windmill": ((1, 2, 3), (428, 428, 36), .017, .143),
+    "windmillFar": ((1, 2, 3), (428, 428, 36), .28, .46),
+    'treeGrate': ((1, 3, -2), (1860, 62, 1860), .024, .132),
+    'treeGrateFar': ((1, 3, -2), (1860, 62, 1860), .5, .501),
+    'liftVent': ((1, 2, 3), (1096, 476, 48), .085, .214),
+    'liftVentFar': ((1, 2, 3), (1096, 476, 48), .64, .57),
     'cleat': ((1, 3, -2), (798, 244, 244), .029, .149),
     'cleatFar': ((1, 3, -2), (798, 244, 244), .61, .51),
     'clockCase': ((1, 2, 3), (2784, 2784, 152), .021, .113),

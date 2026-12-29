@@ -544,7 +544,7 @@ for (const scope of [false, true]) test(`fallen camera, loadout and frozen ${sco
 test.describe('touch pause', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 932, height: 430 } });
   test('a tap pauses on a ladder until the player resumes and releases their grip', async ({ page }) => {
-    test.setTimeout(90000);
+    test.setTimeout(135000);
     const errors: string[] = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
@@ -555,7 +555,26 @@ test.describe('touch pause', () => {
       const { roofs } = await import(src.replace('app.js?', 'roofs.js?'));
       const { Round } = await import(src.replace('app.js?', 'sim.js?'));
       const draw = Display.prototype.draw;
-      let placed = false;
+      // Measure the fall on the game clock. Slow software frames can
+      // contain many 60 Hz steps, including the entire release event.
+      const move = Round.prototype.player;
+      let placed = false, steps = 0, landed = false;
+      Round.prototype.player = function (...args: unknown[]) {
+        const held = !!this.p.climb, height = this.p.y;
+        const result = move.apply(this, args);
+        if (placed && !landed && (steps || (held && !this.p.climb))) {
+          if (this.p.climb || this.p.y > height || this.p.y < 0 || args[0] !== 1 / 60) {
+            throw Error('Invalid ladder descent on step ' + (steps + 1));
+          }
+          if (!steps) document.body.dataset.releaseHeight = String(height);
+          steps++;
+          if (this.p.y === 0) {
+            landed = true;
+            document.body.dataset.fallSteps = String(steps);
+          }
+        }
+        return result;
+      };
       Display.prototype.draw = function (r: InstanceType<typeof Round>, dt: number) {
         if (!placed && !r.pauseLeft) {
           placed = true;
@@ -578,7 +597,11 @@ test.describe('touch pause', () => {
     await expect(dialog).toBeHidden();
     await expect(body).toHaveAttribute('data-grip', height!);
     await page.locator('[data-key=jump]').tap();
-    await expect(body).toHaveAttribute('data-grip', 'ground');
+    // Require the *drawn* ground pose as well as the release step.
+    await expect(body).toHaveAttribute('data-grip', 'ground', { timeout: 30000 });
+    await expect(body).toHaveAttribute('data-release-height', height!);
+    expect(Number(height)).toBeCloseTo(1.92, 5);
+    await expect(body).toHaveAttribute('data-fall-steps', '29');
     await page.locator('[data-key=pause]').tap();
     await expect(dialog).toBeVisible();
     await page.locator('#overlay').tap({ position: { x: 5, y: 5 } });

@@ -1,3 +1,4 @@
+import {makePort} from '../dist/world.js'
 import {galleries,upperLevel,makeGalleries} from '../dist/gallery.js'
 import {roofs} from '../dist/roofs.js'
 // Keep these view definitions in game coordinates. The first 27 reproduce
@@ -207,6 +208,46 @@ export function jointViews(){
    const name='joint-'+gun+'-'+a+'-'+b+'-'+action+'-'+t
    frames.push({name,gun,pair,action,t,pose:[-12,189,-12,173,-.21]})
   }
+ }
+ return frames
+}
+
+export function dockViews(){
+ const frames=[]
+ const add=(name,pose)=>frames.push({name:'dock-'+name,gun:13,action:'',optic:'',pose,t:0})
+ for(const [i,[x,z]] of [[-1,9],[2,21],[-24,6],[25,-3]].entries()){
+  const axial=i===0
+  const end=[2.5,3,3.5,2.5][i]
+  add('barrier'+i,[x+2,z+3.1,x,z,-.28])
+  add('return'+i,[x+(axial?.71:end+1.5),z+(axial?end+1.71:.77),x,z,-.324])
+  add('eye'+i,[x+(axial?.89:-end*.56),z+(axial?-end*.56:.89),x-(axial?0:end*.56),z-(axial?end*.56:0),-.494])
+ }
+ for(const [i,[x,z]] of [[-7,12],[3.65,-1.8],[12,-4],[3.65,-12.2]].entries()){
+  add('chest'+i,[x+1.59,z+2.12,x,z,-.312])
+  add('strap'+i,[x+.717,z+1.65,x+.31,z,-.33])
+ }
+ for(const [i,[x,z]] of [[18,7],[6.75,29],[26,-20]].entries()){
+  add('barrel'+i,[x+1.14,z+.84,x,z,-.657])
+  add('cap'+i,[x-.635,z+.38,x,z,-.64])
+ }
+ for(const [i,[x,z,axis]] of [[13,14,1],[-16,18,-1],[0,-26,1],[26,5,-1]].entries()){
+  const pos=(u,v,p,y=0)=>axis>0?[x+u,z+v,x+5,z,p,y]:[x+v,z-u,x,z-5,p,y]
+  add('container'+i,pos(7.78,2.14,-.086))
+  add('catch'+i,pos(7.16,.55,-.236))
+  add('roof'+i,pos(4.54,1.04,-.955,3.05))
+  add('ribs'+i,pos(-1.4,2.63,.138))
+ }
+ for(const [i,[x,z]] of [[107,-9],[-107,42],[107,150],[-107,-66]].entries()){
+  const s=Math.sign(x)
+  add('trestle'+i,[x,z-4.5,s*115,z-6,.064])
+  add('hoist'+i,[x-s*4,z-1.3,s*116,z,.757])
+  add('capstan'+i,[x-s*.69,z+2,s*109,z,-.449])
+  add('girder'+i,[x-s*7.4,z-14,s*120,z,.498])
+ }
+ // Above the edge of the supplied sky, the sunward and reverse views
+ // used to drag the final scanline all the way to the pole.
+ for(const [i,a] of [-2.067,-.47,.9,2.572].entries())for(const [j,p] of [.94,1.34].entries()){
+  add('dome'+i+'-'+j,[34,11,34+3*Math.sin(a),11-3*Math.cos(a),p])
  }
  return frames
 }
@@ -478,6 +519,75 @@ export function hallViews(){
    add(k+'-deck',[look.x,look.z,x,z,-.36,upperLevel])
    add(k+'-walk',[walk.x,walk.z,look.x,look.z,-.09,upperLevel])
   }
+ }
+ return frames
+}
+
+export function fleetViews(){
+ const frames=[]
+ const add=(name,pose,action='',t=0)=>frames.push({name:'fleet-'+name,gun:13,action,pose,t,optic:''})
+ // Use existing vehicle placements and the production local -Z axis.
+ for(const [i,b] of makePort().filter(b=>b.type==='car').entries()){
+  const pos=(x,z,u,v,p)=>b.w>b.d?[b.x+z,b.z-x,b.x+v,b.z-u,p]:[b.x+x,b.z+z,b.x+u,b.z+v,p]
+  add('road'+i,pos(i===6?3.16:-3.16,-4.44,0,-.55,-.099))
+  if(![0,2,4,7,8,12].includes(i))continue
+  add('lamp'+i,pos(.28,-4.22,0,-2,-.274))
+  add('hub'+i,pos(2.55,-2.07,.95,-1.72,-.641))
+  add('panel'+i,pos(3.86,.329,0,.32,-.112))
+  add('back'+i,pos(-1.68,4.24,0,1.93,-.156))
+ }
+ for(const action of ['atlas','stranded']){
+  for(const [key,x,z,p] of [
+   ['angle',-3.65,-6,-.054],['cab',.7,-4.92,-.095],['tail',-1,5.28,-.027],
+   ['side',-5.4,.55,-.063],['roof',3.62,3.6,.079],
+   ['distant',-19,2.5,.007],['field',34.2,9.1,.007]
+  ])add(action+'-'+key,[x,196+z,0,196,p],action)
+  for(const s of [-1,1])add(action+'-axle'+(s+1),[s*2.56,193.88,0,196,-.629],action)
+ }
+ // Six bearings at the two ends of the harbour. Both ranges sit
+ // outside the buildings and see the moving aircraft from ground level.
+ const flights=[[3.25,.1],[6.5,1.42],[65,-1.52],[30.7,2.48],[96.5,-2.44],[58,-.65]]
+ for(const [i,[t,bearing]] of flights.entries()){
+  const a=t*.107-.42,x=Math.sin(a)*64,z=-Math.cos(a)*64*1.74+18,y=21+Math.sin(t*.77)*1.7
+  for(const d of [14,44])add('hawk'+i+'-'+d,[x+Math.cos(a+bearing)*d,z+Math.sin(a+bearing)*d,x,z,Math.atan2(y-1.62,d)],'flyover',t)
+ }
+ return frames
+}
+
+// Fixed material impacts use a separate shot event. They do not advance
+// the round or change inventory, aim, damage, or the simulation clock.
+export function impactViews(){
+ const boxes=makePort(),frames=[]
+ const place=(key,b,at,offset,kind,times=[.018,.084,.48])=>{
+  const [dx,dy,dz]=offset,[x,y,z]=at
+  const pitch=-Math.atan2(dy,Math.hypot(dx,dz))
+  const pose=[x+dx,z+dz,x,z,pitch,y+dy-1.61]
+  for(const t of times)frames.push({name:'chip-'+key+'-'+Math.round(t*1000),gun:13,pose,t,
+   action:'impact',impact:{at:{x,y,z},index:b?.index,kind},optic:''})
+ }
+ const tank=boxes.find(b=>b.type==='tank')
+ for(const [angle,key] of [[0,'tank'],[Math.PI/24,'joint']]){
+  const x=Math.cos(angle),z=Math.sin(angle),rad=tank.w*.5-.27
+  place(key,tank,[tank.x+x*rad,4.33,tank.z+z*rad],[x*.48-z*.69,.15,z*.48+x*.69],'metal')
+ }
+ const drum=boxes.find(b=>b.type==='drum')
+ place('drum',drum,[drum.maxX,.76,drum.z+.129],[.796,.22,.21],'metal')
+ place('rim',drum,[drum.maxX,.879,drum.z+.245],[.31,.06,.75],'metal')
+ const block=boxes.find(b=>b.type==='block')
+ place('stone',block,[block.maxX,.89,block.z],[.697,.17,.133],'stone')
+ place('edge',block,[block.maxX,.66,block.maxZ-.041],[.51,.04,.351],'stone')
+ const slope=boxes.find(b=>b.incline&&b.transverse)
+ place('ramp',slope,[slope.x,slope.top-.5*Math.abs(slope.incline),slope.z],[-.48,.81,.44],'metal')
+ const crate=boxes.find(b=>b.type==='crate'&&b.area===undefined)
+ place('wood',crate,[crate.x+.24,1.261,crate.maxZ],[.13,.249,.786],'timber')
+ place('corner',crate,[crate.maxX-.048,1.23,crate.maxZ],[.487,.226,.395],'timber')
+ const car=boxes.find(b=>b.type==='car')
+ place('steel',car,[car.x,car.h*.45,car.maxZ],[.093,.16,.87],'metal')
+ place('dry',null,[0,0,16],[.198,.92,.659],'dirt')
+ place('pool',null,[0,0,10],[.198,.92,.659],'dirt')
+ place('epoxy',null,[-20,0,44],[.198,.92,.659],'dirt')
+ for(const [key,x,z] of [['field',0,16],['hall',-20,44]]){
+  place(key,null,[x,1.25,z],[.27,.314,2.371],'fabric',[.016,.047,.114,.209])
  }
  return frames
 }

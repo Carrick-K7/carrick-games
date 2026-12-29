@@ -1,3 +1,5 @@
+import { trafficShader } from './vehicleSurface.ts'
+import { roadMaterial } from './bitumen.ts'
 import { civicShader } from './civicSurface.ts'
 import { atlasShader } from './signAtlas.ts'
 import { facadeShader } from './facadeSurface.ts'
@@ -18,6 +20,7 @@ import { wetPostShader, wetStreetShader } from './wetStreet.ts'
 import { tideShader } from './shoreline.ts'
 import { outcropShader } from './outcrop.ts'
 import { plantingShader } from './planting.ts'
+import { tactileShader } from './tactile.ts'
 import { pavingShader } from './paving.ts'
 import { quiltMaterial } from './quilt.ts'
 import { brickShader } from './brick.ts'
@@ -71,7 +74,7 @@ void main(){
    p.y+=size.y*exp(-line*line*(line<0.?.41:.25))*(1.-smoothstep(.38,.5,abs(position.x)))*(.99+.073*sin(p.x*1.52+time));
  }
  if(fx.x==22.)p.yz+=fx.zw*(fract(time*fx.y+.5)-.5);
- P=p.xyz;N=normalize(m*(normal/(size*size)));C=tint;Q=position;V=fx;U=uv;F=normal;
+ P=p.xyz;N=normalize(m*(normal/(size*size)));C=tint;Q=fx.x==48.?position*size:position;V=fx;U=uv;F=normal;
  gl_Position=projectionMatrix*viewMatrix*p;
 }`
 const shade = `
@@ -102,6 +105,7 @@ ${cafeSurfaceShader}
 ${finishShader}
 ${quiltMaterial}
 ${pavingShader}
+${tactileShader}
 uniform vec4 jets[2];
 uniform vec4 subject;
 // The daylight shadow map is cached. Project a soft silhouette on the apron
@@ -130,6 +134,8 @@ ${goodsShader}
 ${civicShader}
 ${facadeShader}
 ${brickShader}
+${roadMaterial}
+${trafficShader}
 ${curtainShader}
 ${companionShader}
 ${porchShader}
@@ -164,7 +170,11 @@ void main(){
  float fixture=wired?(power?1.:0.):(terrace<2.5?1.:0.);
  if(sty>=66.&&sty<=78.)spec=cafeSurface(a,P,Q,n,eye,vec4(sty,V.yzw),day,fixture);
  if(sty>=79.&&sty<=82.)spec=portraitFinish(a,Q,n,eye,sun,V,day,fixture);
- if(sty==94.&&F.y>.5)spec=swimWater(a,n,eye,Q.xz,V.yz);
+ if(sty==94.&&F.y>.5){
+   if(V.w>0.)spec=parkWater(a,n,eye,Q.xz,V.yz,V.w);
+   else if(V.w<0.)spec=parkPaving(a,Q.xz,-V.w);
+   else spec=swimWater(a,n,eye,Q.xz,V.yz);
+ }
  if(sty==96.&&V.y==5.){
    float r=length(Q.xz);
    a*=1.-.287*(1.-smoothstep(.065,.485,r));
@@ -180,6 +190,26 @@ void main(){
  }
  if(sty==43.)spec=solarGlass(a,Q,n,eye,sun,day);
  if(sty==42.)spec=lathedStone(a,n,P,Q,eye,sun,day);
+ if(sty==44.)spec=roadFinish(a,n,P,eye,sun,sty,0.,day,wet);
+ if(sty==45.)spec=streetCasting(a,n,P,Q,eye,sun,V.y,day,wet);
+ if(sty>=48.&&sty<=52.)spec=autoFinish(a,P,Q,n,eye,sun,V,day,wet);
+ if(sty==47.){
+   spec=streetEnamel(a,n,P,Q,eye,sun,V.y,day,wet);
+   if(V.y==2.){
+     float lip=smoothstep(.003,.04,U.x)*(1.-smoothstep(.096,.43,U.x));
+     a=mix(a,vec3(.638,.706,.654),lip*.83);
+     a*=1.-.858*smoothstep(.09,.854,U.x);
+     spec*=1.-.93*smoothstep(.17,.89,U.x);
+   }
+ }
+ if(sty==46.&&V.w==4.){
+   a=tideFinish(limestone,a,U,P,V.y,n);
+   spec=roadFinish(a,n,P,eye,sun,58.,0.,day,wet);
+ }else if(sty==46.){
+   vec2 p=Q.xz*V.yz;
+   a=pavingStone(a,vec2(p.x,p.y+4.73),false,n);
+   spec=roadFinish(a,n,P,eye,sun,sty,0.,day,wet);
+ }
  if(sty==41.)a=runningField(Q,n);
  if(sty==40.)spec=masonryFinish(a,n,P,Q,eye,sun,V.yzw,day,wet);
  if(sty==39.)spec=civicFinish(a,n,Q,eye,sun,V.yz,day);
@@ -200,7 +230,9 @@ void main(){
  if(sty==58.||sty==59.){
    bool rim=sty==59.;
    vec2 p=V.y==0.?U:vec2(Q.x*V.y,(rim?3.12:4.14)+Q.z*V.z*(rim?.16:2.2));
-   a=pavingStone(a,p,rim);
+   if(V.w!=2.)a=pavingStone(a,p,rim,n);
+   if(!rim)a=tactileTile(a,p,n,V.w);
+   spec=roadFinish(a,n,P,eye,sun,sty,0.,day,wet);
  }
  bool roundBay=sty==13.||sty==32.;
  bool curtain=sty==1.||roundBay||sty==31.||sty==33.;
@@ -337,12 +369,22 @@ void main(){
    float uplight=.58+.42*smoothstep(-.25,.5,Q.y);
    em=lit*metal*(sty==15.?.42*uplight:.62);
    a=mix(a,metal*.66,lit);
+ }else if(sty==3.&&(V.y==7.||V.y==8.)){
+   spec=fountainJet(a,n,eye,U,V.z,V.y);
+   em=lit*a*.197;
  }else if(sty==3.||sty==9.||sty==10.){
    bool indoorBulb=(sty==10.&&(V.y==1.||V.y==2.||V.y==3.))||(sty==9.&&V.y==1.);
    if(indoorBulb){
      a*=.61+.106*fixture;
      em=fixture*a*(sty==9.?.152+.627*lit:V.y==2.?.334+.358*lit:.557+.527*lit);
    }else em=a*(sty==10.?1.15:lit*(sty==9.?1.52:1.08));
+   if(sty==10.&&V.y==4.){
+     vec2 cell=Q.xz*10.;
+     float gain=1.-smoothstep(.235,.837,max(fwidth(cell.x),fwidth(cell.y)));
+     float spot=1.-smoothstep(.16,.45,length(fract(cell)-.5));
+     em*=mix(1.,.4+1.47*spot,gain);
+     a*=1.-.43*gain;
+   }
  }else if(sty==4.){
    vec2 loc=P.xz+P.y*vec2(.51,.78);
    float branch=noise(loc*.009);
@@ -446,7 +488,9 @@ void main(){
      a=mix(rock,a,soil);
    }
    if(sty==7.){
-    if(V.y>0.)a=laneFinish(a,V.y==1.?U.y:Q.z*6.08);
+    float lateral=V.y==0.?0.:(V.y==1.?U.y:Q.z*6.08);
+    if(V.y>0.)a=laneFinish(a,lateral);
+    spec=roadFinish(a,n,P,eye,sun,sty,lateral,day,wet);
     // Warm pools on the expressway are centred beneath each span's light.
     vec2 q=abs(P.xz-vec2(-60.,-136.));
     if(lit>0.&&max(q.x,q.y)<55.){
@@ -512,7 +556,7 @@ void main(){
  ai*=.86+.14*n.y+.046*n.x;
  vec3 key=mix(vec3(.16,.20,.26),mix(vec3(.54,.49,.39),vec3(.81,.4,.17),dusk),day);
  key*=1.-.58*rain;
- if((sty>=93.&&sty<=95.)||sty==34.||sty==36.||sty==39.||sty==40.||sty==42.||sty==43.)spec*=.31+.69*sh;
+ if((sty>=93.&&sty<=95.)||sty==34.||sty==36.||sty==39.||sty==40.||sty==42.||sty==43.||sty==7.||sty==44.||sty==45.||sty==46.||(sty>=47.&&sty<=52.)||sty==58.||sty==59.)spec*=.31+.69*sh;
  vec3 c=a*amb*(ai+key*(max(nl,0.)*(1.-soft)+soft)*(.07+.93*sh))+em+spec;
  if(sty==4.&&V.z>0.) c/=1.+.671*max(0.,max(c.r,c.g)-.92);
  if(sty==12.||sty==79.) c+=a*mix(vec3(.24,.17,.113),vec3(.246,.183,.143)*(1.-.79*sh*max(nl,0.)),day);

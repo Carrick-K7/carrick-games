@@ -7,8 +7,11 @@ import type { Kit } from './kit.ts'
 // Extract the actual light boxes once. Do not lower every pool by the
 // same amount: a viaduct lantern is taller than a street light and its
 // receiving surface follows the local grade, not the ground below.
-export function streetLights(source: Kit) {
-  const lamps: number[] = [], surfaces: number[] = [], lanes: number[] = []
+export function streetLights(source: Kit, roads = edges, fixed?: T.InstancedBufferGeometry) {
+  // Keep the immutable map as a CPU template. A district edit replaces
+  // just its suffix, never appending to the previously edited layout.
+  const seed = (key:string):number[] => fixed ? Array.from(fixed.getAttribute(key).array) : []
+  const lamps = seed('lamp'), surfaces = seed('surface'), lanes = seed('lane')
   for (const { kind, fx, mat } of source.buckets.values()) {
     if (kind !== 'b') continue
     for (let i = 0; i < mat.length; i += 16) {
@@ -18,7 +21,7 @@ export function streetLights(source: Kit) {
       const tx = mat[i] / w, tz = mat[i + 2] / w
       let height = 2.97 - .12, slope = 0, reach = 1, lateral = 0, span = 3.04
       if (Math.abs(w - .239) < .001 && Math.abs(d - .514) < .001) {
-        for (const e of edges) {
+        for (const e of roads) {
           if (!near({ x, z }, e, 3)) continue
           const { d, gap } = nearest({ x, z }, e)
           if (Math.abs(gap - 2.76) > .06) continue
@@ -50,6 +53,7 @@ export function streetLights(source: Kit) {
       surfaces.push(height, slope * tx, slope * tz, reach)
     }
   }
+  if (fixed && lamps.length === fixed.instanceCount * 3) return fixed
   const geo = quad()
   geo.setAttribute('lamp', new T.InstancedBufferAttribute(new Float32Array(lamps), 3))
   geo.setAttribute('lane', new T.InstancedBufferAttribute(new Float32Array(lanes), 3))

@@ -1,25 +1,25 @@
-import {groundContact,groundSun} from './relight.js?v=2.22.30'
-import {skyBelt} from './daylight.js?v=2.22.30'
-import {tide,yardField} from './harbor-water.js?v=2.22.30'
-import {markPort} from './registry.js?v=2.22.30'
-import {fitStation,instrumentSheet} from './plant.js?v=2.22.30'
-import {onFullSize} from './preparation.js?v=2.22.30'
-import {galleryArt} from './gallery-art.js?v=2.22.30'
-import {roofArt} from './roof-art.js?v=2.22.30'
-import {roofs,roofAt} from './roofs.js?v=2.22.30'
-import {galleries,landingAt,upperLevel} from './gallery.js?v=2.22.30'
-import {control} from './control.js?v=2.22.30'
-import {viaducts} from './viaduct.js?v=2.22.30'
-import {spanAt} from './elevation.js?v=2.22.30'
-import {coast} from './harbour.js?v=2.22.30'
-import {quays} from './quays.js?v=2.22.30'
-import {district,screenPanel,hoist} from './district.js?v=2.22.30'
-import {halls,roomAt,deckAt} from './layout.js?v=2.22.30'
-import {marker} from './fabric.js?v=2.22.30'
-import {parked} from './fleet.js?v=2.22.30'
+import {groundContact,groundSun} from './relight.js?v=2.22.34'
+import {skyBelt,skyShader} from './daylight.js?v=2.22.34'
+import {tide,yardField} from './harbor-water.js?v=2.22.34'
+import {markPort} from './registry.js?v=2.22.34'
+import {fitStation,instrumentSheet} from './plant.js?v=2.22.34'
+import {onFullSize} from './preparation.js?v=2.22.34'
+import {galleryArt} from './gallery-art.js?v=2.22.34'
+import {roofArt} from './roof-art.js?v=2.22.34'
+import {roofs,roofAt} from './roofs.js?v=2.22.34'
+import {galleries,landingAt,upperLevel} from './gallery.js?v=2.22.34'
+import {control} from './control.js?v=2.22.34'
+import {viaducts} from './viaduct.js?v=2.22.34'
+import {spanAt} from './elevation.js?v=2.22.34'
+import {coast} from './harbour.js?v=2.22.34'
+import {quays} from './quays.js?v=2.22.34'
+import {district,screenPanel,hoist} from './district.js?v=2.22.34'
+import {halls,roomAt,deckAt} from './layout.js?v=2.22.34'
+import {marker} from './fabric.js?v=2.22.34'
+import {parked} from './fleet.js?v=2.22.34'
 import * as T from './vendor/three.module.js';
-import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.22.30';
-import {zones} from './world.js?v=2.22.30';
+import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.22.34';
+import {zones} from './world.js?v=2.22.34';
 
 const steel=0x434b4a,dark=0x1e292b,yellow=0xe69836,rust=0xc14e2a,light=0xffdb8f;
 // Faded marine paint. Reserve the stronger cyan and vermilion for combatants.
@@ -61,10 +61,69 @@ function surfaces(mats,sheet){
   mat.userData.long=long
  }
 }
-function container(g,b){
+// Group small high-contrast parts by area. The container posts, bars,
+// roof, straps and full silhouette remain in the base instance.
+export function freightFinish(details){
+ const cells=new Map()
+ return (b,variant,top)=>{
+  const binX=Math.floor(b.x/22),binZ=Math.floor(b.z/22),key=binX+','+binZ
+  let g=cells.get(key)
+  if(!g){
+   g=details.add({x:22*binX+11,z:22*binZ+11,w:34.2,d:34.2},.0084)
+   cells.set(key,g)
+  }
+  g.at(b.x,b.y,b.z,b.type==='container'&&b.d>b.w?PI/2:0)
+  if(b.type==='container'){
+   const latch=variant?0x978972:0x818982
+   for(const s of [-1,1]){
+    for(const k of [-1,1]){
+     // Recesses inside the corner castings and three hinge leaves.
+     for(const y of [.089,2.959]){
+      g.box(s*6.059,y,k*1.41,.013,.067,.089,dark)
+      g.box(s*5.942,y,k*1.526,.065,.067,.018,dark)
+     }
+     for(const y of [.52,1.615,2.5]){
+      g.box(s*6.016,y,k*1.257,.067,.095,.345,0x525755)
+      g.box(s*6.04,y,k*1.426,.072,.176,.084,latch)
+     }
+    }
+    for(const u of [-.96,-.46,.46,.96]){
+     const end=u-Math.sign(u)*.214
+     g.box(s*6.031,1.076,end,.034,.177,.088,dark)
+     g.box(s*6.066,1.08,end,.041,.083,.063,latch)
+     g.box(s*6.048,1.214,u,.028,.035,.114,latch)
+    }
+    if(top)for(const x of [-5.78,5.78])g.box(x,3.022,s*1.277,.285,.034,.267,steel)
+   }
+  }else if(b.type==='crate'){
+   for(let j=0;j<b.c;j++){
+    const y=.741+j*1.48
+    for(const s of [-1,1])for(const k of [-1,1]){
+     for(const h of [-.678,.667]){
+      const tone=variant?0x6a6860:0x887358
+      g.box(k*.734,y+h,s*.823,.177,.111,.02,tone)
+      g.box(k*.817,y+h,s*.722,.019,.111,.202,tone)
+      g.box(k*.705,y+h,s*.836,.024,.027,.013,0x363a39)
+      g.box(k*.829,y+h,s*.665,.009,.027,.024,0x363a39)
+     }
+     if(variant){
+      g.box(k*.581,y+.144,s*.837,.095,.105,.014,dark)
+      g.box(k*.581,y+.144,s*.849,.064,.124,.013,0x847b69)
+     }
+    }
+   }
+  }
+  g.reset()
+ }
+}
+function container(g,b,top){
  const col=cans[b.c],color=lit(col,b.c===2?1.78:2.61)
  g.at(b.x,b.y,b.z,b.w>b.d?0:PI/2);
  g.box(0,1.515,0,11.89,2.91,2.87,lit(col,2.32),'plate',0,0,0,3,1);
+ if(top){
+  g.box(0,2.986,0,11.878,.046,2.878,lit(col,1.86),'plate',0,0,0,4.17,1.08)
+  for(let j=-9;j<=9;j++)g.box(.601*j,3.017,0,.191,.042,2.574,lit(col,2.28),'plate',0,0,0,.073,.948)
+ }
  for(const s of [-1,1]){
   const h=1.524;
   g.add('plane',0,h,s*1.455,11.97,3.01,1,color,'bayWall',0,s===1?0:PI)
@@ -98,25 +157,81 @@ function fittings(g,variant){
   for(let i=0;i<4;i++)g.box(s*6.006,.089+2.87*(i%2),i<2?-1.41:1.41,.096,.172,.164,steel)
  }
 }
-function barrier(g,b){
- const len=Math.max(b.w,b.d);
- g.at(b.x,0,b.z,b.w>b.d?0:PI/2);
- const profile=[[0,.485],[.21,.485],[.27,.441],[.53,.284],[1.064,.235],[1.125,.183]];
- const base=lit(0xb8b4a7,1.59);
- for(let j=0;j<profile.length-1;j++){
-  const [a,x]=profile[j],[b,y]=profile[j+1],h=b-a;
-  g.box(0,(a+b)*.5,0,len,h,y*2,base,'cement',0,0,0,2,.22)
-  for(const side of [-1,1]){
-   const rot=Math.atan2(y-x,h);
-   g.add('plane',0,(a+b)*.5,side*((x+y)/2+.003),len,Math.hypot(h,y-x),1,0xf8f8f2,'traffic',
-    rot,side===1?0:PI,0,len>6.1?2:1,1.125,a,h)
-   // Sloped end returns sit flush with the textured side planes.
-   if(x-y>.035)g.box(0,(a+b)*.5,side*((x+y)/2-.029),len-.006,Math.hypot(h,y-x),.038,base,'cement',rot*side)
+// A constant cross-section between two chamfered ends. The painted
+// side and the cast returns share their actual vertices at every change
+// in slope. Coordinates are normalised for the packed bounding sphere.
+const sections=new Map()
+const liftEye=new T.TorusGeometry(.42,.079,6,12,PI)
+export function precast(len){
+ if(sections.has(len))return sections.get(len)
+ const half=len*.5,tip=.061
+ const bounds=[[0,.472],[.038,.485],[.201,.485],[.274,.441],
+  [.516,.299],[.563,.285],[1.051,.235],[1.092,.22],[1.125,.183]]
+ const loop=([h,w])=>[[-half+tip,h,w],[half-tip,h,w],[half,h,w-tip],
+   [half,h,-w+tip],[half-tip,h,-w],[-half+tip,h,-w],[-half,h,-w+tip],[-half,h,w-tip]]
+ const rows=bounds.map(loop)
+ function sheet(paint){
+  const xyz=[],st=[],index=[]
+  const put=(p,u,v)=>{
+   xyz.push(p[0]/len,(p[1]-.5625)/1.125,p[2]/.97)
+   st.push(u,v)
   }
+  for(let j=0;j<8;j++){
+   const front=j===0||j===4
+   if(front!==paint)continue
+   const q=(j+1)%8
+   let t=0
+   for(let i=1;i<rows.length;i++){
+    const a=rows[i-1][j],b=rows[i-1][q],c=rows[i][q],d=rows[i][j]
+    const start=xyz.length/3
+    const u=Math.hypot(a[0]-b[0],a[2]-b[2])
+    const rise=Math.hypot(d[1]-a[1],d[2]-a[2])*.55
+    if(paint){
+     const w=len>6.1?2:1
+     put(a,0,a[1]/1.125);put(b,w,a[1]/1.125)
+     put(c,w,c[1]/1.125);put(d,0,d[1]/1.125)
+    }else{
+     const y0=t,y1=t+rise
+     put(a,.5-u*.25,y0);put(b,.5+u*.25,y0)
+     const top=Math.hypot(d[0]-c[0],d[2]-c[2])
+     put(c,.5+top*.25,y1);put(d,.5-top*.25,y1);t=y1
+    }
+    index.push(start,start+1,start+2,start,start+2,start+3)
+   }
+  }
+  if(!paint)for(const row of [rows[0],rows.at(-1)]){
+   const base=xyz.length/3
+   const add=p=>put(p,p[0]*.57+.5,p[2]*.57+.5)
+   add([0,row[0][1],0])
+   for(const p of row)add(p)
+   for(let i=1;i<=8;i++){
+    const j=i%8+1
+    if(row===rows[0])index.push(base,base+j,base+i)
+    else index.push(base,base+i,base+j)
+   }
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(st,2))
+  g.setIndex(index);g.computeVertexNormals()
+  return g
  }
+ const result={body:sheet(false),face:sheet(true)}
+ sections.set(len,result)
+ return result
+}
+export function barrier(g,b){
+ const len=Math.max(b.w,b.d)
+ g.at(b.x,0,b.z,b.w>b.d?0:PI/2)
+ const {body,face}=precast(len)
+ g.add(body,0,.5625,0,len,1.125,.97,lit(0xb8b4a7,1.59),'cement')
+ g.add(face,0,.5625,0,len,1.125,.97,0xf8f8f2,'traffic')
  for(const x of [-len*.28,len*.28]){
-  for(const s of [-1,1])g.cyl(x+s*.067,1.153,0,.023,.101,.023,0x493a2c)
-  g.cyl(x,1.2,0,.022,.149,.022,0x665345,'flat',0,0,PI/2)
+  for(const s of [-1,1]){
+   g.cyl(x+s*.067,1.128,0,.062,.009,.062,0x3e3d36)
+   g.box(x+s*.067,1.135,0,.024,.034,.024,0x61483a)
+  }
+  g.add(liftEye,x,1.145,0,.16,.154,.16,0x58473b)
  }
  g.reset()
 }
@@ -173,14 +288,34 @@ function depot(g,b){
  }
  g.reset()
 }
-function cargo(g,b,variant){
+// Form the two beads in the painted shell. The end rings are rolled
+// steel, the centre disk is inset, and the UV follows physical height.
+const drumRows=[
+ [0,.391],[.019,.411],[.061,.407],[.33,.408],
+ [.356,.413],[.373,.424],[.397,.425],[.418,.414],[.44,.409],
+ [.744,.409],[.763,.413],[.786,.425],[.807,.425],[.827,.413],[.851,.408],
+ [1.122,.406],[1.164,.408],[1.186,.42],[1.198,.417],[1.208,.396],[1.183,.383]
+]
+const rolledLip=new T.TorusGeometry(.48,.017,8,28)
+const drumWall=new T.LatheGeometry(drumRows.map(([y,r])=>new T.Vector2(r/.85,y/1.208-.5)),28)
+for(let i=0;i<drumWall.attributes.uv.count;i++)drumWall.attributes.uv.setY(i,drumRows[i%drumRows.length][0]/1.208)
+export function cargo(g,b,variant){
  if(b.type==='drum'){
-  g.add('round',0,.61,0,.827,1.202,.827,lit(0xfff6e0,1.35),'drumPaint',0,0,0,2,1);
-  for(const y of [.024,.43,.797,1.202])g.add('round',0,y,0,.85,.035,.85,0x63362a);
-  g.add('round',0,1.222,0,.79,.013,.79,lit(0x983f2c,1.9),'plate')
-  g.cyl(.18,1.237,0,.115,.038,.115,dark)
+  g.add(drumWall,0,.612,0,.85,1.208,.85,lit(0xfff6e0,1.35),'drumPaint',0,0,0,2,1)
+  g.add('round',0,.028,0,.849,.049,.849,0x503933)
+  g.add('round',0,1.179,0,.788,.025,.788,lit(0x8e493d,1.6),'plate')
+  g.add(rolledLip,0,1.211,0,.848,.848,.848,0x614941,'flat',PI/2)
+  for(const s of [-1,1]){
+   const d=s>0?.134:.082
+   const x=s*.209,z=-s*.104
+   g.cyl(x,1.196,z,d,.016,d,0x482f2c)
+   g.add('cone',x,1.207,z,.92*d,.018,.92*d,0x806350)
+   g.cyl(x,1.218,z,d*.68,.009,d*.68,0x443c35)
+   g.box(x,1.225,z,d*.47,.009,.016,0x938776,'flat',0,-.36)
+  }
  }else for(let j=0;j<b.c;j++){
   let y=.741+j*1.48;
+  for(const x of [-.455,-.15,.15,.455])g.box(x,y+.733,0,.009,.004,1.556,0x4d4435)
   g.box(0,y,0,1.587,1.466,1.586,variant?0xddd1ba:0xfff6ed,'pallet');
   for(const s of [-1,1]){
    for(const i of [-.68,.68]){
@@ -192,6 +327,7 @@ function cargo(g,b,variant){
     g.box(s*.581,y,s*.802,.078,1.471,.035,steel)
     g.box(-s*.581,y,s*.802,.078,1.471,.035,steel)
     g.box(s*.581,y+.733,0,.078,.011,1.618,steel)
+    for(const k of [-1,1])g.box(s*.581,y+.679,k*.797,.079,.083,.049,0x656052)
     g.box(s*.581,y+.14,s*.812,.113,.162,.025,0x8c8d81)
     g.box(s*.804,y+.28,0,.024,.061,1.611,steel)
    }else{
@@ -201,7 +337,53 @@ function cargo(g,b,variant){
   }
  }
 }
-function gantry(g,x,z,sgn){
+// Each bridge foot transfers its load through two equalising beams.
+// Both rows of flanged wheels rest on the top of the same continuous rail.
+function carriage(g,detail,x,z){
+ const iron=0x404648,cap=0x91938b,oxide=0x884329
+ const beam=lit(0x9d5036,1.87)
+ for(const k of [-1,1]){
+  const v=z+k*1.36
+  for(const j of [-1,1]){
+   const w=v+j*.468
+   g.cyl(x,.495,w,.792,.349,.792,iron,'flat',0,0,PI/2)
+   g.cyl(x+.191,.495,w,.9,.044,.9,dark,'flat',0,0,PI/2)
+   g.box(x,.535,w,1.49,.34,.325,steel)
+   detail.cyl(x+.765,.511,w,.376,.18,.376,dark,'flat',0,0,PI/2)
+   detail.cyl(x+.857,.511,w,.241,.063,.241,cap,'flat',0,0,PI/2)
+  }
+  g.box(x,.929,v,1.72,.356,2.09,beam,'plate',0,0,0,1,.17)
+  g.box(x,1.154,v,1.21,.19,1.18,iron)
+  g.cyl(x,1.17,v,.451,1.87,.451,steel,'flat',0,0,PI/2)
+  detail.cyl(x+.947,1.17,v,.309,.08,.309,cap,'flat',0,0,PI/2)
+  for(const j of [-1,1]){
+   g.box(x+.697,.663,v+j*.468,.108,.502,.46,oxide)
+   detail.box(x+.862,.916,v+j*.53,.023,.186,.777,j<0?0xb69b5e:0x686359)
+   detail.box(x+.869,.94,v+j*.72,.037,.233,.067,iron,'flat',-.375)
+  }
+ }
+ g.box(x,1.45,z,1.81,.53,3.92,beam,'plate',0,0,0,1.51,.5)
+ g.box(x,1.729,z,2.04,.149,4.12,iron)
+ g.box(x,1.849,z,1.98,.12,2.32,oxide)
+ for(const j of [-1,1]){
+  g.box(x,1.525,z+j*1.978,2.08,.441,.193,steel)
+  g.cyl(x,1.491,z+j*2.247,.44,.401,.44,dark,'flat',PI/2)
+  g.beam([x,1.8,z+j*1.74],[x-Math.sign(x)*.27,3.85,z-j*.238],.52,.23,oxide)
+  detail.box(x+j*.715,1.392,z,.162,.65,3.24,rust)
+  for(const k of [-1,1]){
+   detail.cyl(x+j*.88,1.994,z+k*.905,.123,.263,.123,cap)
+   detail.box(x+.931,1.472,z+k*1.18+j*.337,.108,.494,.087,steel)
+  }
+ }
+ // Hydraulic cover, service grille and inspection step.
+ g.box(x+.956,1.473,z,.155,.652,1.053,iron)
+ detail.box(x+1.039,1.474,z,.043,.53,.897,dark)
+ for(let j=-2;j<=2;j++)detail.box(x+1.071,1.473+j*.09,z,.083,.038,.781,0x76756c,'flat',0,0,-.21)
+ detail.box(x+1.14,1.052,z,.43,.049,1.5,cap)
+}
+export function gantry(g,x,z,sgn,details){
+ const detail=details.add({x,z,w:17,d:17},.027)
+ detail.at(x,0,z,sgn===1?0:PI)
  g.at(x,0,z,sgn===1?0:PI)
  // Rail shoes bear on a pier tied back into the existing quay.
  const shore=Math.abs(x)-coast.groundX
@@ -210,7 +392,7 @@ function gantry(g,x,z,sgn){
   g.box(s*7,.025,0,.55,.148,20.11,steel)
   for(const j of [-1,1]){
    g.box(s*7,-.956,6*j,3.1,1.46,5.144,0x858476,'cement')
-   g.box(s*7,1.2,6*j,2.8,2.4,5,steel)
+   carriage(g,detail,s*7,6*j)
    g.beam([s*7,1,6*j],[s*4.8,23,4*j],1.58,1.38,lit(rust,2.4),'plate');
    g.beam([s*7,3,6*j],[s*5.4,12,0],.55,.55,rust);
    g.beam([s*6.2,11,5*j],[0,19,4*j],.39,.39,rust);
@@ -223,15 +405,45 @@ function gantry(g,x,z,sgn){
   g.box(6.4,22,4*s,63,.14,.14,steel);
   for(let k=-24;k<38;k+=2.5){
    g.beam([k,20,4*s],[k+1.3,22,4*s],.14,.15,0x753b2e);
-   g.box(k,20,0,.21,.26,8.5,rust);
+   if(s===1)g.box(k,20,0,.21,.26,8.5,rust);
   }
   g.box(0,35.9,4*s,.34,.38,.34,0xff421a,'light');
-  g.box(23,19.73,s*3,1.3,.2,.59,0xffdb8d,'light')
+  g.box(22,18.414,s*2.89,1.3,.143,.59,0xffdb8d,'light')
  }
- g.box(0,35.8,0,.8,.7,9,rust);g.box(-15,23.3,0,9,3.2,8.4,0x9e4430);
- g.box(12,19.5,0,5,1.5,8,yellow);g.box(10,18,4,2.4,2.4,2.1,0x9a9e92);g.box(10,18.3,4,2.52,1.14,2.22,0x324557);
- for(const i of [17,22])for(const k of [-1,1])g.cyl(i,15,k,.055,11,.055,steel);
- g.box(19.5,9.5,0,7,.66,2.48,yellow);g.reset()
+ // Suspended spreader below a travelling trolley. All four lines meet
+ // the sheaves, and the glass booth attaches to the outer bridge.
+ const crane=lit(0xcd943a,1.64)
+ g.box(0,35.8,0,.8,.7,9,rust)
+ g.box(-15,23.3,0,9,3.2,8.4,lit(rust,2.14),'plate',0,0,0,4,2)
+ for(const s of [-1,1]){
+  g.box(-15,23.32,s*4.27,7.75,1.846,.19,dark)
+  for(let k=-3;k<=3;k++)g.box(-15,23.3+k*.238,s*4.39,7.81,.086,.23,steel)
+  g.box(19.5,19.94,s*3.72,6.94,1.4,.75,crane,'plate',0,0,0,3,.6)
+  g.box(19.5,18.675,s*2.89,7.302,.44,.61,dark)
+  g.box(19.5,9.655,s*1.06,7.302,.52,.43,crane,'plate',0,0,0,3,.24)
+  g.box(19.5,9.302,s*1.11,7.44,.159,.47,steel)
+  g.beam([16.18,9.56,s*.95],[19.45,9.56,-s*.95],.169,.26,steel)
+  g.beam([19.4,9.56,s*.95],[22.77,9.56,-s*.95],.169,.26,steel)
+  for(const i of [17,22]){
+   g.cyl(i,18.795,s*1.24,.95,1.57,.95,dark,'flat',PI/2)
+   g.cyl(i,14.24,s*1.06,.07,8.99,.07,steel)
+   g.box(i,9.5,s*1.09,.696,.793,.56,0x5a5240)
+   g.box(i,8.947,s*1.093,.347,.38,.43,0x282b2a)
+   g.box(i,19.357,0,.77,.94,7.69,steel)
+   g.cyl(i,20.63,s*2.5,1.11,.65,1.11,dark,'flat',PI/2)
+  }
+ }
+ g.box(19.5,19.69,0,5.12,.43,7.553,crane,'plate',0,0,0,3,2)
+ g.box(19.5,20.389,0,2.95,1.31,3.19,steel)
+ g.box(17.44,18.29,4.279,2.72,1.95,2.05,0x395460)
+ for(const a of [-1,1])for(const b of [-1,1])g.box(17.44+a*1.34,18.237,4.279+b*1.021,.145,2.46,.159,steel)
+ for(const s of [-1,1]){
+  g.box(17.44,18.303+s*1.1,4.279,2.867,.334,2.396,crane)
+  g.box(17.44,18.37,4.279+s*1.038,.113,2.05,.106,dark)
+  g.box(17.44+s*.996,19.677,4.34,.28,.63,.53,steel)
+ }
+ g.reset()
+ detail.reset()
 }
 function street(g,x,z,s){
  if(spanAt(x,z)||roofAt(x,z))return
@@ -466,9 +678,12 @@ export function terrain(world,r,images,mats,software,maxSize=4096){
  galleryArt(t,mats,word,details)
  roofArt(t,mats,word,details)
  viaducts(t,mats,word)
+ const trim=freightFinish(details)
+ const containers=r.boxes.filter(b=>b.type==='container')
+ const covered=new Set(containers.filter(b=>containers.some(t=>t!==b&&t.y>b.y&&t.x===b.x&&t.z===b.z&&t.w===b.w)))
  for(const b of r.boxes){
   if(fitStation(equipment,b))continue
-  if(b.type==='container')container(t,b);
+  if(b.type==='container')container(t,b,!covered.has(b));
   if(b.type==='block')barrier(t,b);
   if(b.type==='depot')depot(t,b);
   if(b.type==='car'){
@@ -478,6 +693,7 @@ export function terrain(world,r,images,mats,software,maxSize=4096){
   }
   if(['crate','drum','panel','container'].includes(b.type)){
    const variant=b.type==='drum'?0:((b.index*37+Math.round(b.z*7))>>>2)&1
+   if(b.type==='container'||b.type==='crate')trim(b,variant,!covered.has(b))
    const key=b.type+'-'+b.h+'-'+variant
    let group=props.find(p=>p.key===key)
    if(!group){
@@ -499,11 +715,12 @@ export function terrain(world,r,images,mats,software,maxSize=4096){
    const yaw=b.type==='container'&&b.d>b.w?PI/2:0
    inst.setMatrixAt(i,placement.makeRotationY(yaw).setPosition(b.x,b.y,b.z))
   })
+  inst.userData.covers=list
   inst.instanceMatrix.needsUpdate=true
   inst.frustumCulled=false;world.add(inst)
  }
- quays(t,edge,r,mats,word)
- for(const [x,z,s] of [[-122,42,1],[123,-9,-1],[-122,-66,1],[-119,135,1],[121,150,-1],[119,-165,-1]])gantry(edge,x,z,s);
+ quays(t,edge,r,mats,word,details)
+ for(const [x,z,s] of [[-122,42,1],[123,-9,-1],[-122,-66,1],[-119,135,1],[121,150,-1],[119,-165,-1]])gantry(edge,x,z,s,details);
  for(let j=-coast.z+13;j<coast.z;j+=27)for(const sign of [-1,1])street(t,sign*103.7,j,-sign)
  for(let j=-92;j<100;j+=22){
   for(const sign of [-1,1]){
@@ -591,6 +808,7 @@ export function terrain(world,r,images,mats,software,maxSize=4096){
  #include <common>
  #include <packing>
  #include <shadowmap_pars_fragment>
+ ${skyShader}
  void main(){
  vec2 p=pos.xz;vec3 v=cameraPosition-pos;float d=length(v);v=normalize(v);
  vec3 a=texture2D(tex,p/3.39).rgb;
@@ -640,7 +858,7 @@ export function terrain(world,r,images,mats,software,maxSize=4096){
  float shallow=1.-max(.0,dot(n,v));
  float sheen=shallow*shallow;
  vec2 skyUV=vec2(.5+atan(reflected.z,reflected.x+1e-7)*.15915494,.067+asin(clamp(reflected.y,0.,1.))*.87217);
- vec3 cloud=texture2D(sky,skyUV).rgb;
+ vec3 cloud=skyRadiance(texture2D(sky,skyUV).rgb,skyUV.y);
  float s=pow(max(0.,dot(reflected,normalize(vec3(-.43,.58,-.82)))),mix(21.,99.,pool));
  c=mix(c,cloud*f*.68,wet*(.048+.78*sheen*shallow));
  c+=vec3(1.,.79,.58)*s*(.038+.32*wet)*f*openSun;
@@ -665,10 +883,16 @@ export function terrain(world,r,images,mats,software,maxSize=4096){
  world.add(water)
  const sky=new T.Mesh(new T.SphereGeometry(370,64,40),new T.ShaderMaterial({uniforms:{tex:{value:skytex}},side:T.BackSide,depthWrite:false,
  vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:`varying vec2 v;uniform sampler2D tex;void main(){
- vec3 a=texture2D(tex,vec2(1.-v.x,(v.y-.5)*2.74+.067)).rgb;
- gl_FragColor=vec4(mix(a,vec3(.075,.155,.25),smoothstep(.78,.96,v.y)),1.);
+ fragmentShader:`varying vec2 v;uniform sampler2D tex;
+ ${skyShader}
+ void main(){
+ float h=(v.y-.5)*2.74+.067;
+ vec3 a=skyRadiance(texture2D(tex,vec2(1.-v.x,h)).rgb,h);
+ // Sub-code-value dither on the high gradient only. No temporal noise.
+ float d=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))-.5;
+ a+=d*.0021*smoothstep(.8,1.,h);
+ gl_FragColor=vec4(a,1.);
  #include <colorspace_fragment>
  }`}));sky.renderOrder=-10;world.add(sky);
- return {sky,water,fires,sectors,points,trucks,ground,details,...hoist(world,mats)}
+ return {sky,water,fires,sectors,points,trucks,ground,guides,details,...hoist(world,mats)}
 }

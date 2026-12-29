@@ -1,6 +1,8 @@
+import { transitPane } from './transitGlass.ts'
+import { roadWheel } from './alloy.ts'
 import * as T from 'three'
 import { fleet } from './fleet.ts'
-import { custom, gold, ink, type Kit, paper } from './kit.ts'
+import { custom, gold, type Kit, paper } from './kit.ts'
 import { clamp, cos, pi, sin, TAU } from './math.ts'
 import type { Car } from './simulation.ts'
 
@@ -36,42 +38,15 @@ export const tyre = custom(new T.LatheGeometry([
   [.294, -.51], [.402, -.506], [.468, -.429], [.496, -.342],
   [.5, -.173], [.478, -.147], [.5, -.12], [.5, .12],
   [.478, .147], [.5, .173], [.496, .342], [.468, .429], [.402, .506], [.294, .51],
-].map(([r, z]) => new T.Vector2(r, z)), 20))
+].map(([r, z]) => new T.Vector2(r, z)), 48))
 
-function alloy(n: number) {
-  const v: number[] = [], tris: number[] = []
-  for (let i = 0; i < n; i++) {
-    const t = i * TAU / n
-    const pt = (r: number, a: number) => v.push(r * cos(t + a), r * sin(t + a), 0)
-    const j = v.length / 3
-    pt(.035, -.324)
-    pt(.31, .046)
-    pt(.31, .192)
-    pt(.035, .324)
-    tris.push(j, j + 1, j + 2, j, j + 2, j + 3)
-    for (let t = 0; t < 4; t++) {
-      const a = t * TAU / (4 * n), b = (t + 1) * TAU / (4 * n), k = v.length / 3
-      pt(.281, a)
-      pt(.312, a)
-      pt(.312, b)
-      pt(.281, b)
-      tris.push(k, k + 1, k + 2, k, k + 2, k + 3)
-    }
-  }
-  const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(v, 3))
-  g.setIndex(tris)
-  g.computeVertexNormals()
-  return custom(g)
-}
-const split = alloy(5), turbine = alloy(8)
 const black = 0x172231, silver = 0xc8d4d6, warm = 0xfff1bc, red = 0xee3c38
 
-export function wheels(k: Kit, c: Car, r: number, close: boolean, detail: boolean) {
+export function wheels(k: Kit, c: Car, r: number, close: boolean, detail: boolean, fine = true) {
   const [, l, w] = fleet[c.kind], axle = l * (c.kind === 9 ? .344 : .317)
   const p = detail ? axles(c) : undefined
   const roll = p ? -p.distance / r % TAU : 0
-  const rim = c.ev || c.kind === 5 ? turbine : split
+  const swept = !!c.ev || c.kind === 5 || c.kind === 6 || c.kind === 12
   for (const j of [-1, 1]) for (const side of [-1, 1]) {
     const turn = p && j === 1 ? p.steer : 0
     const x = j * axle, z = side * w * .462
@@ -84,16 +59,19 @@ export function wheels(k: Kit, c: Car, r: number, close: boolean, detail: boolea
       k.add('pole', x, r, z + .084 * side, 1.17 * r, .017, 1.17 * r, silver, 0, 0, pi / 2)
       continue
     }
-    const dx = side * sin(turn), dz = side * cos(turn)
-    k.add(tyre, x, r, z, 2 * r, .164, 2 * r, black, 0, turn, pi / 2)
-    k.add('c', x, r, z, r * 1.23, .16, r * 1.23, ink, 0, turn, pi / 2)
-    k.add(rim, x + .084 * dx, r, z + .084 * dz, 2 * r, 2 * r, 1, silver, 0,
-      side < 0 ? turn + pi : turn, 0, side * roll)
-    k.add('pole', x + .088 * dx, r, z + .088 * dz, .69 * r, .016, .69 * r, silver, 0, turn, pi / 2)
-    k.add('pole', x + .099 * dx, r, z + .099 * dz, .4 * r, .009, .4 * r, black, 0, turn, pi / 2)
+    k.add(tyre, x, r, z, 2*r, .164, 2*r, black, [50, roll, -1], turn, pi/2)
+    roadWheel(k,x,z,r,.164,side,turn,roll,swept,fine,c.color)
   }
 }
 
+// Revolved rather than painted rings. The polished lip rises around a
+// recessed, flared reflector. Its axis points forward (+X after -pi/2).
+const recess=(points:number[][])=>custom(new T.LatheGeometry(
+  points.map(([r,h])=>new T.Vector2(r,h)),72))
+export const bezel=recess([[.334,0],[.421,0],[.429,.012],[.429,.129],[.422,.157],
+  [.406,.166],[.381,.166],[.369,.159],[.364,.143],[.36,.069],[.334,0]])
+export const bowl=recess([[.141,.012],[.339,.015],[.368,.113],[.366,.129],[.346,.128],
+  [.321,.097],[.273,.064],[.198,.044],[.141,.041],[.141,.012]])
 export function runningLights(k: Kit, c: Car, belt: number, close: boolean, detail: boolean) {
   const [, l, w] = fleet[c.kind]
   const f = l / 2, y = belt - .158, sport = c.kind === 5
@@ -101,7 +79,7 @@ export function runningLights(k: Kit, c: Car, belt: number, close: boolean, deta
   const lens = close ? 'round' : 'b', h = sport ? .066 : .096
   for (const s of [-1, 1]) {
     const z = s * .328 * w
-    k.add(lens, f + .019, y, z, .058, h, .216 * w, warm, head)
+    k.add(lens, f + .019, y, z, .058, h, .216 * w, detail?0x243644:warm, detail?0:head)
     k.add(lens, -f - .019, y, z, .052, h, .22 * w, red, tail)
     if (!close) continue
     // Surrounds sit behind the lenses and ahead of the body, clear of the bonnet.
@@ -111,8 +89,16 @@ export function runningLights(k: Kit, c: Car, belt: number, close: boolean, deta
     if (detail) k.add('round', s * (f - .029), .247, 0, .096, .044, w * .875, black)
     k.box(s * (f + .038), .312, 0, .024, .084, .258, c.kind === 1 ? gold : paper)
     if (!detail) continue
-    k.box(f + .049, y - h * .19, z, .006, .012, .196 * w, silver)
-    k.box(f + .045, y, z * 1.28, .016, h * .84, .028, gold, head)
+    for(const d of [-1,1]){
+      const u=z+d*w*.048
+      k.add(bezel,f+.045,y,u,h,h,h,0xbdd1d4,49,0,0,-pi/2)
+      k.add(bowl,f+.045,y,u,h,h,h,0x8298a7,49,0,0,-pi/2)
+      k.add('disc',f+.045+h*.06,y,u,h*.337,.004,h*.337,warm,head,0,0,pi/2)
+      k.add('disc',f+.045+h*.086,y,u,h*.219,.004,h*.219,0xfffbd8,head,0,0,pi/2)
+      k.add(transitPane,f+.045+h*.174,y,u,h*.852,h*.852,1,0x91bbcd,[0,2],pi/2)
+    }
+    k.add('round',f+.049,y-h*.514,z,.01,.006,.188*w,warm,head)
+    k.box(f + .045, y, z + s*.109*w, .016, h * .84, .019*w, gold, head)
     k.box(-f - .046, y + .008, z, .009, .017, .138 * w, 0xffbd80, tail)
     k.box(-f - .039, y, z * .665, .01, .036, .043, paper)
   }

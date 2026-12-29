@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import {
   EYE_HEIGHT, PLAYER_RADIUS, POOL, STAIR_TREAD_THICKNESS, STOREY, VILLA_BLOCKS, VILLA_ENTRANCE, VILLA_HOTSPOTS,
@@ -20,8 +20,7 @@ type Waypoint = readonly [number, number];
 let furnitureScene: THREE.Scene | null = null;
 let furnitureColliders: VillaCollider[] = [];
 let furnishings: ReturnType<typeof furnishVilla> | null = null;
-function villaFurnitureColliders(): VillaCollider[] {
-  if (furnitureScene) return furnitureColliders;
+function prepareFurniture() {
   const context = new Proxy({
     fillRect: () => {}, fillStyle: '', font: '', textAlign: '', textBaseline: '', strokeStyle: '', lineWidth: 0,
     createLinearGradient: () => ({ addColorStop: () => {} }),
@@ -37,7 +36,6 @@ function villaFurnitureColliders(): VillaCollider[] {
     furnishings = furnishVilla(furnitureScene);
     furnitureColliders = furnishings.colliders;
   } finally { vi.unstubAllGlobals(); }
-  return furnitureColliders;
 }
 afterAll(() => {
   if (!furnitureScene) return;
@@ -198,6 +196,7 @@ describe('Villa four-way staircase branch', () => {
 });
 
 describe('Villa doors and furniture-free room reachability', () => {
+  beforeAll(prepareFurniture);
   const doors = [
     { name: 'front entrance', from: [0, 0, 11.5], to: [0, 7.5] },
     { name: 'rear garden entrance', from: [0, 0, -10.5], to: [0, -8] },
@@ -216,7 +215,7 @@ describe('Villa doors and furniture-free room reachability', () => {
   it('opens the primary suite through a real cased doorway that the fitted joinery cannot block', () => {
     // The real furniture, not only the walls: the master wardrobe, the ensuite
     // fittings and every other piece the house places on that storey.
-    const furniture = villaFurnitureColliders();
+    const furniture = furnitureColliders;
     const furnished = [...architecture, ...furniture];
     const door = -9.85;                       // the cased opening at x=-10.6..-9.1
     const master = { x: door, y: STOREY, z: 1.2 }, ensuite = { x: door, y: STOREY, z: -1.2 };
@@ -239,7 +238,7 @@ describe('Villa doors and furniture-free room reachability', () => {
     // ensuite doorway, the low storage divider's north end takes the floor in
     // front of the middle doors: a hotspot there sits inside a collider, and the
     // door-swing guard then rolls every opening back (progress stays 0).
-    const furniture = villaFurnitureColliders();
+    const furniture = furnitureColliders;
     const furnished = [...architecture, ...furniture];
     const hotspot = VILLA_MASTER_WARDROBE.approach;
     expect(villaCollides(hotspot, furnished, 1.75)).toBe(false);
@@ -261,7 +260,7 @@ describe('Villa doors and furniture-free room reachability', () => {
     // cabinet embedded in the carcass hides the first compartment and stops its
     // leaf from opening. The wardrobe's own joinery is all thin panels, shelves
     // and leaves, so any solid furniture collider inside the carcass is a defect.
-    const w = VILLA_MASTER_WARDROBE, furniture = villaFurnitureColliders();
+    const w = VILLA_MASTER_WARDROBE, furniture = furnitureColliders;
     const carcass: VillaCollider = { minX: w.x - w.width / 2, maxX: w.x + w.width / 2, minZ: w.z - w.depth / 2, maxZ: w.z + w.depth / 2, minY: w.y, maxY: w.y + w.height };
     // The wardrobe's own panels, shelves and leaves are thin in one axis
     // (<= 0.15 m), so a box at least 0.3 m thick in every axis can only be

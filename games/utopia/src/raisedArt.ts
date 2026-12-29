@@ -1,3 +1,5 @@
+import { pierHardware, seam } from './bridgeBearings.ts'
+import { elevation as m } from './facadeSurface.ts'
 import { type Kit, cream, gold, ink, iron, labels, paper, sign } from './kit.ts'
 import { type Edge, type RoadNetwork } from './map.ts'
 import { near, nearest, sampleAt } from './curves.ts'
@@ -28,7 +30,8 @@ function slab(k: Kit, e: Edge, start: number, end: number) {
     k.box(0, 0.246, s * shoulder, length + 0.048, 0.417, 0.259, concrete)
     k.box(0, 0.492, s * shoulder, length + 0.066, 0.108, 0.26, steel)
     k.box(0, 0.835, s * shoulder, length + 0.086, 0.078, 0.118, cream, 3)
-    k.box(0, -0.198, s * 3.28, length + 0.06, 0.212, 0.065, steel)
+    k.box(0, -0.198, s * 3.28, length + 0.06, 0.212, 0.065, steel,m.steel)
+    k.box(0,-.461,s*3.244,length+.074,.128,.118,ink,m.dark)
   }
 }
 
@@ -56,11 +59,16 @@ export function raisedRoad(k: Kit, e: Edge, network: RoadNetwork) {
     slab(k, e, start, end)
     slab(k, e, e.span - end, e.span - start)
   }
+  for(const d of [ramp+.081,e.span-ramp-.081]){
+    const p=sampleAt(e,d)
+    k.at(p.x,p.y,p.z,p.a)
+    seam(k,.078,0)
+  }
   const marks = Math.round((e.span - 2 * begin) / 2.84)
   for (let i = 0; i < marks; i++) {
     const d = begin + ((i + 0.5) * (e.span - 2 * begin)) / marks
     const length = alignment(k, e, d - 0.65, d + 0.65)
-    k.box(0, 0.108, 0, length, 0.017, 0.109, 0xffedb4)
+    k.box(0, 0.108, 0, length, 0.017, 0.109, 0xffedb4, 44)
   }
   for (let i = 0; i <= 2 * marks; i++) {
     const d = begin + (i * (e.span - 2 * begin)) / (2 * marks)
@@ -89,10 +97,13 @@ export function raisedRoad(k: Kit, e: Edge, network: RoadNetwork) {
     if (p.y < 1.5) continue
     k.add('round', 0, 0.158, 0, 1.81, 0.32, 2.91, iron)
     k.add('round', 0, (p.y - 0.75) / 2, 0, 1.19, p.y - 0.75, 1.76, concrete)
-    k.box(0, p.y - 0.68, 0, 1.36, 0.409, 5.71, concrete)
+    k.at(p.x,p.y,p.z,p.a)
+    const slope=Math.atan2(sampleAt(e,d+.5).y-sampleAt(e,d-.5).y,1)
+    pierHardware(k,p.y,.534,slope,true)
+    k.at(p.x,0,p.z,p.a)
     for (const s of [-1, 1]) {
-      k.rod(0, p.y - 2.21, s * 0.43, 0, p.y - 0.89, s * 2.35, 0.526, concrete, 0, 'b')
-      k.box(0, p.y - 0.91, s * 2.61, 0.774, 0.062, 0.297, 0xffda9b, 9)
+      k.rod(0, Math.max(.35,p.y-2.21), s * 0.43, 0, p.y - .966, s * 2.35, 0.526, concrete, 0, 'b')
+      k.box(0, p.y - 1.068, s * 2.61, 0.774, 0.062, 0.297, 0xffda9b, 9)
     }
   }
 }

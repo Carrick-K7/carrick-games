@@ -79,6 +79,12 @@ export const requiredCasters = [
   batch('villa-fabric-and-joinery'), batch('villa-stair-and-balustrades'), batch('villa-mortised-pergola'),
   batch('villa-terraces-and-pool'), batch('villa-estate-fence'), batch('villa-smart-home', 'villa-room-light-fixtures'),
   [furniture, 'Batched villa details'], [furniture, 'upholstery/loose-cushions'],
+  ...Object.entries({
+    living:'black brass cord walnut',master:'black brass ceramic cord linen walnut',
+    'tea-room':'black brass cord linen oak walnut',utility:'black brass cord linen walnut',
+    cinema:'black brass cord linen walnut',massage:'black brass ceramic cord linen walnut',
+    'reading-hall':'black brass cord enamel',guest:'black brass ceramic cord enamel linen walnut'
+  }).flatMap(([room,finishes])=>finishes.split(' ').map(k=>[furniture,'lighting/'+room+'-'+k])),
   ...['dining','upper'].flatMap(tier=>['cover','felt','oak','walnut','ferrule'].map(k=>[furniture,'joinery/seats-'+tier+'-'+k])),
   ...['upper-service','thrown-porcelain','cut-quince','table-oak','table-walnut','table-satin','table-pad'].map(n=>[furniture,'salon/'+n]),
   [furniture, 'hearth/fired-surfaces'], [furniture, 'hearth/cast-grate'], batch(furniture,'tea-room/display-wall'), batch(garden), batch('villa-driving-course', 'garden-road'),

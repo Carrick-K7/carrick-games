@@ -2,12 +2,12 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import * as T from '../dist/vendor/three.module.js'
-import {unpack,dress,finishProp} from '../dist/collection.js?v=2.22.30'
-import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.22.30'
-import {propAtlas} from '../dist/preparation.js?v=2.22.30'
-import {customize} from '../dist/attachments.js?v=2.22.30'
-import {fitModel} from '../dist/mounts.js?v=2.22.30'
-import {loadPlan} from '../dist/handling.js?v=2.22.30'
+import {unpack,dress,finishProp} from '../dist/collection.js?v=2.22.34'
+import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.22.34'
+import {propAtlas} from '../dist/preparation.js?v=2.22.34'
+import {customize} from '../dist/attachments.js?v=2.22.34'
+import {fitModel} from '../dist/mounts.js?v=2.22.34'
+import {loadPlan} from '../dist/handling.js?v=2.22.34'
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url))
 const art={meshes:{}}

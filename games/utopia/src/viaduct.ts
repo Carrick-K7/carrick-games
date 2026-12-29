@@ -1,3 +1,5 @@
+import { pierHardware, rampShoe, seam } from './bridgeBearings.ts'
+import { elevation as m } from './facadeSurface.ts'
 import * as T from 'three'
 import { Kit, custom, cream, paper, ink, iron, gold, sign } from './kit.ts'
 import { IX, IZ, deckY, lead, arcLen, ramp, world } from './express.ts'
@@ -51,7 +53,14 @@ export function viaduct(k: Kit) {
       k.at(a.x, (y + u) / 2, a.z, (-i * pi) / 2)
       const part = (h: number, z: number, w: number, v: number, c: number, fx = 0) =>
         k.add('b', 0, h, z, 1.028, v, w, c, fx, 0, 0, slope)
-      if (!i) part(-0.34, 0, 6.42, 0.63, cement)
+      if (!i) {
+        part(-0.34, 0, 6.42, 0.63, cement)
+        for(const s of [-1,1]){
+          k.add('b',0,-.29,s*3.205,1.035,.176,.049,teal,m.steel,0,0,slope)
+          k.add('b',0,-.593,s*3.123,1.041,.135,.226,ink,m.dark,0,0,slope)
+        }
+        if(Math.abs(t)===13||Math.abs(t)===38)seam(k,.078,slope)
+      }
       part(0.006, 0, 6.12, 0.096, asphalt, 7)
       part(0.091, 0, 0.11, 0.017, stripe)
       if (t % 3 === 0) part(0.1, 0.16, 0.054, 0.011, cream)
@@ -70,7 +79,8 @@ export function viaduct(k: Kit) {
       if (i === 0 && [8, 19, 30, 41].includes(Math.abs(t))) {
         const h = (y + u) / 2
         k.add('round', 0, -0.45 - h * 0.5, 0, 1.22, h, 2.18, cement)
-        k.box(0, -0.83, 0, 1.72, 0.49, 5.64, iron)
+        if(h>1.85)pierHardware(k,h,.655,slope)
+        else k.box(0, -.83, 0, 1.72, .49, 5.64, iron,m.steel)
         k.box(0, -h + 0.19, 0, 1.87, 0.38, 3.13, cement)
       }
     }
@@ -93,7 +103,10 @@ export function viaduct(k: Kit) {
       k.at(p.x, y, p.z, p.a)
       const rib = (u: number, z: number, h: number, w: number, c: number, f = 0) =>
         k.add('b', 0, u, z, step * 1.065, h, w, c, f, 0, 0, slope)
-      if (end >= 3) rib(-0.26, 0, 0.5, 3.01, cement)
+      if (end >= 3){
+        rib(-.26,0,.5,3.01,cement)
+        for(const s of [-1,1])k.add('b',0,-.294,s*1.503,step*1.09,.134,.037,teal,m.steel,0,0,slope)
+      }
       rib(-0.056, 0, 0.144, 2.93, asphalt, 7)
       for (const s of [-1, 1]) {
         if (s < 0 && end < 16) continue
@@ -110,7 +123,7 @@ export function viaduct(k: Kit) {
       }
       if (j % 9 === 4 && y > 0.6 && end > 9) {
         k.cyl(0, -y / 2 - 0.18, 0, 0.87, y, cement)
-        k.box(0, -0.51, 0, 1.08, 0.34, 2.48, cement)
+        rampShoe(k,y,slope)
       }
       if (j % 16 === 8)
         for (const s of [-1, 1])

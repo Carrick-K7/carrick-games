@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import {
   VILLA_ESTATE_BOUNDS, VILLA_ESTATE_FENCE_SEGMENTS, VILLA_GARAGE_ALL_BAYS, VILLA_GARAGE_BAYS,
@@ -36,7 +36,7 @@ const FLEET = [
 
 /** Everything the garage floor actually carries: the shell, the rails, the
  *  columns, the workshop props and the house furniture beside the door. */
-function garageColliders(): VillaCollider[] {
+function createGarageColliders(): VillaCollider[] {
   const paint = new Proxy({}, { get: () => () => undefined, set: () => true });
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => paint }) });
   const scene = new THREE.Scene();
@@ -60,6 +60,9 @@ const turnRadius = (wheelbase: number, maxSteer: number) => wheelbase / Math.tan
  *  vehicle's own wheelbase and lock radius allow, then the last stretch north
  *  into the bay. The swept box is checked, not just the centre point. */
 describe('Villa big garage: five displays, one aisle and a marked walkway', () => {
+  // All three surveys use the parked, unmodified house and estate.
+  let stock: readonly VillaCollider[];
+  beforeAll(() => { stock = createGarageColliders(); });
   it('has five displays in one row, every one at least 4.45 m wide and 5.5 m deep', () => {
     expect(VILLA_GARAGE_ALL_BAYS).toHaveLength(5);
     expect(southBays).toHaveLength(6);
@@ -127,7 +130,7 @@ describe('Villa big garage: five displays, one aisle and a marked walkway', () =
   });
 
   it('walks the marked walkway from the house door to the east end of the garage', () => {
-    const colliders = [...garageColliders(), ...parkedFleet()];
+    const colliders = [...stock, ...parkedFleet()];
     const route: readonly (readonly [number, number])[] = [[27.6, .5], [29.1, .5], [29.1, -6.65], [61, -6.65]];
     let p: VillaPosition = { x: 27.6, y: 0, z: .5 };
     for (const [x, z] of route) {
@@ -155,7 +158,7 @@ describe('Villa big garage: five displays, one aisle and a marked walkway', () =
     // bay's mouth are left out of it.
     const inDoorMouth = (c: VillaCollider) => c.maxZ > 1.6 && c.minZ < 2.4 && c.maxY > .2
       && southBays.some(b => c.minX >= b.doorMinX - .12 && c.maxX <= b.doorMaxX + .12);
-    const colliders = garageColliders().filter(c => !inDoorMouth(c));
+    const colliders = stock.filter(c => !inDoorMouth(c));
     // The roller-door row takes a straight run from the apron through the
     // bay's own door.
     for (const vehicle of FLEET) for (const bay of southBays) {
@@ -213,7 +216,7 @@ describe('Villa big garage: five displays, one aisle and a marked walkway', () =
   });
 
   it('closes the garage west side, so nothing can drive out sideways onto the lawn', () => {
-    const colliders = garageColliders();
+    const colliders = stock;
     const north = VILLA_GARAGE_EXTENT.minZ - .11, south = VILLA_NORTH_WALL.inner;
     // The wall's own edges are computed from the two ends, so they land on the
     // house's north wall to within a float; a 1 mm tolerance keeps the check

@@ -7,18 +7,18 @@ export const rev={
  "ak47-orm.jpg": "3cdaf9dc21a9cda9",
  "alloy.webp": "40aa4f542cd48980",
  "arms.bin": "cb74537626ebaecf",
- "atlas.bin": "c02555ac4150e7f6",
+ "atlas.bin": "4bbe069f7a10bb63",
  "breakline.webp": "a319a0b99bd7d707",
  "carrick-fps.webp": "89517aba8efdf6dd",
  "cement.webp": "5f51f4d588649653",
  "field-bank.mp3": "dad4ac0fb884dfcb",
  "field-fx.mp3": "8153b6984c8b8381",
- "field-gear.bin": "e31f0bfa73f5dca0",
- "field-kit.bin": "868088c4a017613b",
+ "field-gear.bin": "6f43ec575379f618",
+ "field-kit.bin": "1de3231751a6e706",
  "field-mips.bin": "77d88cfc47e8bd36",
  "field-surfaces.bin": "f458e4d3a5dea61c",
- "field-units.bin": "776d66c5c725c453",
- "flight.bin": "12340625383e5529",
+ "field-units.bin": "beb412feee3d05a7",
+ "flight.bin": "c6a4f861f6112e1b",
  "gear-contact.webp": "71232ed640dfa7aa",
  "grain.webp": "c888eca6821f7460",
  "graphite.webp": "fa3e4abe945140a7",
@@ -78,6 +78,7 @@ export const rev={
  "recon.bin": "aeb23d029dfce5cc",
  "recovery.webp": "42d0f0d46fb4215c",
  "ripstop.webp": "82c2a13e56ce61e0",
+ "scorch.webp": "b4d2062607c04d2a",
  "sky.webp": "d32d9ef7e4dccdbf",
  "surge-cue.mp3": "07a3b625460b3331",
  "surge.mp3": "aa4fe56499730d5d",
@@ -85,5 +86,5 @@ export const rev={
  "tide.mp3": "f8844612976dcd5a"
 }
 export const media=file=>"art/"+file+"?v="+rev[file]
-export const rackHints=["fleet.js?v=2.22.30","geo.js?v=2.22.30","fallen.js?v=2.22.30","motion.js?v=2.22.30","carry.js?v=2.22.30","rigs.js?v=2.22.30","gaits.js?v=2.22.30","skin.js?v=2.22.30","squad.js?v=2.22.30","models.js?v=2.22.30","feed.js?v=2.22.30","mounts.js?v=2.22.30","blade-art.js?v=2.22.30","raster.js?v=2.22.30","daylight.js?v=2.22.30"]
-export const playHints=["fleet.js?v=2.22.30","geo.js?v=2.22.30","fallen.js?v=2.22.30","motion.js?v=2.22.30","carry.js?v=2.22.30","rigs.js?v=2.22.30","gaits.js?v=2.22.30","skin.js?v=2.22.30","demolition-art.js?v=2.22.30","models.js?v=2.22.30","feed.js?v=2.22.30","mounts.js?v=2.22.30","blade-art.js?v=2.22.30","rocket-art.js?v=2.22.30","viaduct.js?v=2.22.30","squad.js?v=2.22.30","resolution-controller.js?v=2.22.30","render-diagnostics.js?v=2.22.30","daylight.js?v=2.22.30","ruins.js?v=2.22.30","finish.js?v=2.22.30","contact.js?v=2.22.30","relight.js?v=2.22.30","raster.js?v=2.22.30","port.js?v=2.22.30","harbor-water.js?v=2.22.30","registry.js?v=2.22.30","plant.js?v=2.22.30","gallery-art.js?v=2.22.30","roof-art.js?v=2.22.30","quays.js?v=2.22.30","district.js?v=2.22.30","fabric.js?v=2.22.30","climb.js?v=2.22.30","posture.js?v=2.22.30","spawn.js?v=2.22.30","body.js?v=2.22.30","bot-personality.js?v=2.22.30"]
+export const rackHints=["fleet.js?v=2.22.34","geo.js?v=2.22.34","fallen.js?v=2.22.34","motion.js?v=2.22.34","carry.js?v=2.22.34","rigs.js?v=2.22.34","gaits.js?v=2.22.34","skin.js?v=2.22.34","squad.js?v=2.22.34","models.js?v=2.22.34","feed.js?v=2.22.34","mounts.js?v=2.22.34","blade-art.js?v=2.22.34","raster.js?v=2.22.34","daylight.js?v=2.22.34"]
+export const playHints=["fleet.js?v=2.22.34","geo.js?v=2.22.34","fallen.js?v=2.22.34","motion.js?v=2.22.34","carry.js?v=2.22.34","rigs.js?v=2.22.34","gaits.js?v=2.22.34","skin.js?v=2.22.34","demolition-art.js?v=2.22.34","models.js?v=2.22.34","feed.js?v=2.22.34","mounts.js?v=2.22.34","blade-art.js?v=2.22.34","rocket-art.js?v=2.22.34","viaduct.js?v=2.22.34","squad.js?v=2.22.34","resolution-controller.js?v=2.22.34","render-diagnostics.js?v=2.22.34","daylight.js?v=2.22.34","ruins.js?v=2.22.34","finish.js?v=2.22.34","contact.js?v=2.22.34","raster.js?v=2.22.34","impact-art.js?v=2.22.34","receivers.js?v=2.22.34","relight.js?v=2.22.34","port.js?v=2.22.34","harbor-water.js?v=2.22.34","registry.js?v=2.22.34","plant.js?v=2.22.34","gallery-art.js?v=2.22.34","roof-art.js?v=2.22.34","quays.js?v=2.22.34","district.js?v=2.22.34","fabric.js?v=2.22.34","climb.js?v=2.22.34","posture.js?v=2.22.34","spawn.js?v=2.22.34","body.js?v=2.22.34","bot-personality.js?v=2.22.34"]

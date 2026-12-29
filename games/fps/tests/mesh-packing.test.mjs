@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {readFileSync} from 'node:fs'
 import {header,packMeshes,meshPayload} from '../tools/packing.mjs'
-import {restoreGeometry} from '../dist/collection.js?v=2.22.30'
+import {restoreGeometry} from '../dist/collection.js?v=2.22.34'
 
 function decode(bytes){
  return Buffer.from(restoreGeometry(Uint8Array.from(bytes).buffer))
@@ -28,6 +28,12 @@ const blob=gunzipSync(packMeshes([raw]))
 assert.equal(blob[3],0xf0)
 assert.equal(blob.length,raw.length-4*12)
 assert(decode(blob).equals(raw))
+for(let literal=0;literal<4;literal++){
+ const candidate=meshPayload([raw],undefined,literal)
+ assert.equal(candidate[0]&3,literal)
+ assert(decode(candidate).equals(raw),'Changed signed extrema or triangle ordering')
+}
+for(const invalid of [-1,4,1.25])assert.throws(()=>meshPayload([raw],undefined,invalid))
 const broken=Buffer.from(blob)
 broken[broken.length-1]++
 assert.throws(()=>decode(broken),/mesh chunks/)
@@ -53,7 +59,7 @@ assert(decode(legacy).equals(Buffer.concat([original,point,Buffer.alloc(12),rang
 for(const id of ['kit','recon','atlas','flight','arms','addons','field-gear','field-kit','field-units']){
  const z=gunzipSync(readFileSync(new URL('../dist/art/'+id+'.bin',import.meta.url)))
  assert.equal(z[3],0xf0,id)
- if(id.startsWith('field-'))assert(z.equals(meshPayload([decode(z)])),id+' plane data')
+ if(id.startsWith('field-'))assert(z.equals(meshPayload([decode(z)],undefined,z[0]&3)),id+' plane data')
  assert(decode(z).equals(decode(gunzipSync(packMeshes([decode(z)])))),id)
 }
 console.log('Predictive normals, signed extremes, exact bounds and legacy byte planes verified.')

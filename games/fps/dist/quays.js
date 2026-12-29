@@ -1,8 +1,8 @@
-import {waterfront,berth} from './harbor-water.js?v=2.22.30'
-import {plinth,radiusOf} from './tanks.js?v=2.22.30'
+import {waterfront,berth} from './harbor-water.js?v=2.22.34'
+import {plinth,radiusOf} from './tanks.js?v=2.22.34'
 // Docks extended along the railway. Static details share the port's material bins.
-import {tracks,coast} from './harbour.js?v=2.22.30'
-import {PI,lighter} from './geo.js?v=2.22.30'
+import {tracks,coast} from './harbour.js?v=2.22.34'
+import {PI,lighter} from './geo.js?v=2.22.34'
 const dark=0x263036,rail=0x655d50,gold=0xeeb047,red=0x9a4933,concrete=0xb5b2a7,
  pale=0xeff2dc,blue=0x356672,rust=0x803e29,steel=0x4b595a
 function wagon(g,b){
@@ -70,7 +70,38 @@ function refinery(g,b){
  }
  g.reset()
 }
-export function quays(g,bg,r,mats,word){
+// Cast concrete, worn coping and mooring posts. The outer faces sit
+// below the old kerb height and never extend into the playable strip.
+export function quayCurb(g,details,side){
+ const x=(coast.x+.25)*side
+ let section
+ for(let i=2-coast.z,k=0;i<coast.z;i+=5,k++){
+  if(k%8===0)section=details.add({x,z:i+17.5,w:1,d:40},.016)
+  const cast=lighter(k%3===0?0xa9a498:0xb0b0a6,1.47)
+  g.box(x,.396,i,4.978,.792,.535,cast,'cement',0,PI/2,0,1.66,.264)
+  g.box(x,.407,i+2.491,.487,.76,.055,dark)
+  g.box(x,.801,i,.526,.064,4.944,steel)
+  const bollard=i%3===0
+  for(const s of [-1,1]){
+   const len=bollard?1.983:2.439
+   const offset=bollard?1.48:1.23
+   const cap=s===1?lighter(0xf4c872,2.03):0x8d9695
+   g.box(x,.846,i+s*offset,len,.048,.536,cap,'plate',0,PI/2,0,len*.42,.225)
+   section.box(x-side*.244,.868,i+s*offset,.053,.019,len-.014,s>0?0xb69350:0x727978)
+   section.box(x-side*.271,.718,i+s*offset,.035,.14,len,s>0?0xaa803c:0x353b39)
+  }
+  if(!bollard)continue
+  g.box(x,.876,i,.545,.091,.965,rail)
+  g.cyl(x,.984,i,.421,.143,.421,dark)
+  g.cyl(x,1.193,i,.304,.369,.304,0x363935)
+  g.add('cone',x,1.387,i,.453,.157,.453,steel,'flat',PI)
+  g.cyl(x,1.461,i,.469,.083,.469,0x393d39)
+  section.cyl(x,1.511,i,.438,.024,.438,0x685e52)
+  for(const a of [-1,1])for(const b of [-1,1])
+   section.cyl(x+a*.177,.941,i+b*.327,.082,.066,.082,0x746c5d)
+ }
+}
+export function quays(g,bg,r,mats,word,details){
  word(mats,'station','A    /    SOUTH   YARD','#16525c','#f9f2d6',51)
  word(mats,'shutterLock','LOCKED','#792e22','#fff3d7',85)
  word(mats,'oilmark','E   /   PETROL','#8c3724','#f6e9ce',61)
@@ -122,12 +153,7 @@ export function quays(g,bg,r,mats,word){
  }
  // Ballasted service roads and berth markers. The playable boundary ends at the kerb.
  for(const side of [-1,1]){
-  for(let i=2-coast.z;i<coast.z;i+=5){
-   const x=(coast.x+.25)*side
-   g.box(x,.41,i,.54,.82,5,0x8d9796,'cement')
-   g.box(x,.85,i,.56,.07,2.48,gold)
-   if(i%3===0)g.cyl(x,1.21,i,.44,.98,.44,dark)
-  }
+  quayCurb(g,details,side)
   for(let x=-102;x<=105;x+=12)bg.box(x,2.34,side*(coast.z+2),11.94,4.7,3,lighter((x%5)?steel:blue,1.52),'plate',0,0,0,4,1)
   // Coastal chimneys, distant housing and water towers along the outer industrial belt.
   for(let j=0;j<waterfront.lots;j++){
