@@ -4,7 +4,8 @@ import { makeWarpShadow, warpShadow } from './villaWarpShadow.js';
 import { tieEdges } from './villaRugBindings.js';
 import * as THREE from 'three';
 import { VillaCloseStock } from './villaCloseStock.js';
-import { pleatedSalonShade } from './villaSalonShade.js';
+import { lampCentre, opalBulb, type HouseLamp } from './villaLampFoundry.js';
+import { lampWorkshop } from './villaLampStock.js';
 import { chinaServices } from './villaSideCups.js';
 import { salonTeaSetting } from './villaSalonCeramics.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -41,7 +42,7 @@ import { createVillaFridge } from './villaWardrobe.js';
 import { createVillaSuiteFittings } from './villaSuiteFittings.js';
 import { VILLA_BEDROOM_LAYOUT } from './villaBedroomLayout.js';
 import { board, casting, fieldFrame, rectXY, turn, type FurnitureKit } from './villaFurnitureForms.js';
-import { bench, bookcase, boundBook, cabinet, diningChair, joineryTable, lightFixture, teaSetting, vessel } from './villaFurnitureJoinery.js';
+import { bench, bookcase, boundBook, cabinet, diningChair, joineryTable, teaSetting, vessel } from './villaFurnitureJoinery.js';
 import { insidePlanter, planter, type RoomSpecimen } from './villaFurniturePlanting.js';
 import { thrownVessels } from './villaSlipGlaze.js';
 import { arrangeQuince } from './villaQuince.js';
@@ -239,6 +240,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   const sewn = makeInteriorTextiles();
   const trimSeat=seatTrimmings(root,closeStock,sewn);
   const uprights=chairStock(root,closeStock,kit.m,sewn);
+  const lamps=lampWorkshop(root,closeStock,kit.m,shades);
   function chair(material = sage, seatId?: string) {
     if (seatId?.startsWith('chair-roof-')) terraceFurniture(() => diningChair(kit, material));
     else uprights.place(frame,seatId?.startsWith('chair-dining-')?'spindle':
@@ -306,16 +308,13 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   function shelf(w: number, edition: number) { bookcase(kit, w, artMat, edition); hit(0, 0, 0, w + .1, 2.34, .43); }
   function lamp(tall = false, task = false) {
     const room = roomAt(new THREE.Vector3().setFromMatrixPosition(frame));
-    const style = task || room === 'reading-hall' ? 'swing' : room === 'tea-room' ? 'lantern' : !tall ? 'bedside' : 'standard';
-    // Only cloth physically cut for this fitting carries its room circuit.
-    // It stays in the very same textured linen draw as the nonemitting fabric.
-    lightFixture({...kit, put(g,m,x,y,z,rx,ry,rz){
-      if(m===lampGlow) addPractical?.(room,new THREE.Vector3(x,y,z).applyMatrix4(frame),style==='swing'?'reading':tall?'standing':'bedside');
-      if(m===linen && style==='standard' && room==='living'){
-        closeStock.model(()=>put(g,m,x,y,z,rx,ry,rz,room),
-          ()=>put(pleatedSalonShade(),m,x,y,z,rx,ry,rz,room));
-      } else put(g,m,x,y,z,rx,ry,rz,m===linen?room:undefined);
-    }},tall,style);
+    const style:HouseLamp=task||room==='reading-hall'?'swing':room==='tea-room'?'lantern':tall?'standard':'bedside';
+    const c=lampCentre(style,tall);
+    addPractical?.(room,c.clone().applyMatrix4(frame),style==='swing'?'reading':tall?'standing':'bedside');
+    put(opalBulb(style,tall),lampGlow,c.x,c.y,c.z);
+    lamps.place(frame,room,style,tall,(distant,fine)=>closeStock.model(
+      ()=>put(distant,linen,0,0,0,0,0,0,room),
+      ()=>put(fine,linen,0,0,0,0,0,0,room)));
   }
   function artwork(x: number, y: number, z: number, w: number, h: number, tile: PrintTile, yaw = 0) {
     at(x, y, z, yaw, () => {
@@ -731,6 +730,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   // Upstairs/raised parts reject by height; never infer a robot-sized passage
   // from a whole material batch or a standing person's enclosing tabletop box.
   const porcelain=vases.finish();
+  lamps.finish(porcelain,g=>vacuumFloor.stock(g));
   quince.finish();
   vacuumFloor.registerRugs(batches.get(sewn) ?? []);
   trestles.finish(g=>vacuumFloor.stock(g));

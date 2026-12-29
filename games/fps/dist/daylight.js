@@ -59,18 +59,34 @@ export class Daylight{
   }
  }
 }
+// Elevation in panorama UVs. The last source row lies 61.3° above
+// the horizon. Give it one colour at every azimuth, then continue the
+// same atmospheric gradient in the sky, wet apron, water and probe.
+const edge=[51,83,114],zenith=[35,66,99]
+export function highAir(t){
+ const q=t*t*(3-2*t)
+ return edge.map((c,i)=>Math.round(c+(zenith[i]-c)*q))
+}
+export const skyShader=`
+vec3 skyRadiance(vec3 sampleColour,float height){
+ float at=smoothstep(1.,1.437,height);
+ return mix(sampleColour,vec3(.0168074,.0544803,.1247718),at);
+}
+`
+
 // One panorama for the sky and its reflection. The bright strip under
 // the waterline is the wet apron reflecting the sky at grazing angles.
 // Fade it into a rough concrete bounce before reaching the lower pole.
 export function paintProbe(ctx,belt){
  const height=512/2.74,top=256-height*.933
  ctx.fillStyle='#4d6e89';ctx.fillRect(0,0,1024,512)
- // Clamp the last row like the scene shader until it fades into the cap.
- ctx.drawImage(belt,0,0,belt.width,1,0,0,1024,Math.ceil(top))
+ // A single analytic high-sky gradient. Keep its end at exactly
+ // the latitude of the uppermost texel, including in compressed mips.
+ const dome=ctx.createLinearGradient(0,0,0,top)
+ for(const t of [0,.125,.25,.375,.5,.625,.75,.875,1])
+  dome.addColorStop(1-t,'rgb('+highAir(t)+')')
+ ctx.fillStyle=dome;ctx.fillRect(0,0,1024,Math.ceil(top)+1)
  ctx.drawImage(belt,0,top,1024,height)
- const dome=ctx.createLinearGradient(0,20,0,113)
- for(const u of [0,.2,.4,.6,.8,1])dome.addColorStop(u,'rgba(77,110,137,'+(1-u*u*(3-2*u))+')')
- ctx.fillStyle=dome;ctx.fillRect(0,0,1024,113)
  ctx.save()
  ctx.translate(0,512);ctx.scale(1,-1)
  ctx.beginPath();ctx.rect(0,0,1024,256);ctx.clip()
@@ -106,6 +122,13 @@ export function skyBelt(image){
  c.globalCompositeOperation='destination-over'
  c.drawImage(image,0,0,image.width*.43,h,0,0,w,h)
  c.restore()
+ // Feather the top of the photograph before its edge is clamped.
+ // One opaque pixel alone is not enough when sampling mipmaps.
+ const end=Math.max(3,h*.211),pad=Math.max(2,h*.012)
+ const band=c.createLinearGradient(0,pad,0,Math.max(pad+1,end))
+ for(const t of [0,.125,.25,.375,.5,.625,.75,.875,1])
+  band.addColorStop(t,'rgba('+edge+','+(1-t*t*(3-2*t))+')')
+ c.fillStyle=band;c.fillRect(0,0,2*w,Math.ceil(end))
  panoramas.set(image,belt)
  return belt
 }

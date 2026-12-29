@@ -1,3 +1,4 @@
+import { lampViews } from './lamp-views.mjs';
 import { chairViews } from './chair-views.mjs';
 import { trayViews } from './tray-views.mjs';
 import { stillLifeViews } from './still-life-views.mjs';
@@ -33,6 +34,8 @@ export const light = Object.fromEntries([
 for(const [key,shade] of [['pinch',.43],['closed',1],['bedtime',1]]){
   light[key]={...light[key==='bedtime'?'night':'day'],closed:shade===1,drapes:shade};
 }
+
+light.unlit={...light.night,lamps:false};
 
 const eyes = [];
 function eye(name, x,y,z, tx,ty,tz, fov=64) {
@@ -208,4 +211,10 @@ export const chairs=Object.keys(chairViews);
 for(const name of chairs){
   if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
   cameras[name]=chairViews[name];
+}
+
+export const fixtures=Object.keys(lampViews);
+for(const name of fixtures){
+  if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
+  cameras[name]=lampViews[name];
 }
