@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {createCanvas,Path2D} from '@napi-rs/canvas'
-import {Round} from '../dist/sim.js?v=2.22.23'
-import {Interface} from '../dist/hud.js?v=2.22.23'
+import {Round} from '../dist/sim.js?v=2.22.25'
+import {Interface} from '../dist/hud.js?v=2.22.25'
 
 // The final tick can end a game before another world draw. A score or a
 // respawn countdown baked into the sight would then contradict the verdict.
