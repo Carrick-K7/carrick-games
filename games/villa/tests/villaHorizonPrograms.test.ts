@@ -1,3 +1,5 @@
+import { createVillaDrivingCourse } from '../src/villaDrivingCourse.js';
+import { indexVillaRigidSurfaces } from '../src/villaIndexedSurface.js';
 import { createVillaPetModel } from '../src/villaPetModel.js';
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
@@ -176,4 +178,45 @@ describe('A glimpse across the house floor toward the apron', () => {
       scene.clear();wool.dispose();gravel.dispose();
     }
   });
+});
+
+it('links the colour pass for the real leaves beyond the lamp once per context',()=>{
+  const scene=new THREE.Scene(),c=eye(),programs=new VillaHorizonPrograms();
+  const pond=new THREE.Mesh(),vanity=new THREE.Mesh();
+  const floor=new THREE.MeshStandardMaterial(),gravel=new THREE.Texture();
+  scene.add(pond,vanity);
+  const paint=new Proxy({},{get:()=>()=>undefined,set:()=>true});
+  vi.stubGlobal('document',{createElement:()=>({getContext:()=>paint})});
+  try{
+    const course=createVillaDrivingCourse(scene);
+    indexVillaRigidSurfaces(scene);
+    const mesh=course.canopy,geometry=mesh.geometry,group=mesh.parent;
+    expect(group?.name).toBe('garden-road');
+    if(!(mesh.material instanceof THREE.MeshStandardMaterial))throw Error('Expected a standard leaf surface');
+    expect(mesh.material.map?.name).toBe('estate-leaves/hornbeam-ranks');
+    expect(mesh.material.alphaTest).toBeCloseTo(.31);
+    expect(mesh.material.side).toBe(THREE.DoubleSide);
+    expect(geometry.index).toBeTruthy();
+    const compile=vi.fn(),initTexture=vi.fn();
+    const renderer={compile,initTexture,extensions:{has:(key:string)=>key==='KHR_parallel_shader_compile'}} as unknown as THREE.WebGLRenderer;
+    const pass=()=>programs.prepare(renderer,scene,c,gravel,pond);
+    programs.gallery(vanity,floor,[mesh]);
+    c.layers.set(3);pass();expect(compile).not.toHaveBeenCalled();
+    c.layers.set(0);pass();pass();
+    const batch=[pond,vanity,mesh].map(o=>[o,c,scene]);
+    expect(compile.mock.calls).toEqual(batch);
+    programs.invalidate();
+    pass();pass();
+    expect(compile.mock.calls).toEqual([...batch,...batch]);
+    expect(initTexture).not.toHaveBeenCalled();
+    expect(mesh.geometry).toBe(geometry);
+    expect(mesh.parent).toBe(group);
+    expect(mesh.castShadow&&mesh.receiveShadow).toBe(true);
+  }finally{
+    vi.unstubAllGlobals();
+    const materials=new Set<THREE.Material>();
+    scene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();materials.add(o.material);}});
+    for(const m of materials){if(m instanceof THREE.MeshStandardMaterial)m.map?.dispose();m.dispose();}
+    scene.clear();floor.dispose();gravel.dispose();
+  }
 });

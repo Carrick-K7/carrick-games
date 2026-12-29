@@ -80,7 +80,7 @@ function entryParking(model: VillaModelBuilder, shoulder: THREE.Material) {
 }
 /** Every road vertex samples authoritative terrain, including cross-road slope.
  * Broad ribbons are subdivided across width to avoid bridging the gentle hills. */
-export function createVillaDrivingCourse(parent: THREE.Object3D): { colliders: VillaCollider[]; update(state: VillaDrivingState): void } {
+export function createVillaDrivingCourse(parent: THREE.Object3D): { canopy: THREE.Mesh; colliders: VillaCollider[]; update(state: VillaDrivingState): void } {
   const root = new THREE.Group(); root.name = 'villa-driving-course'; parent.add(root);
   root.userData = { kind: 'scenic-loop', roadWidth: VILLA_SCENIC_ROAD.width, drivewayWidth: VILLA_SCENIC_ROAD.drivewayWidth, examination: false, southExtent: 150, terrainSampled: true };
   const model = new VillaModelBuilder(root, 'garden-road');
@@ -112,5 +112,9 @@ export function createVillaDrivingCourse(parent: THREE.Object3D): { colliders: V
     model.collide(x, y, z, .3, height, .3);
   }
   model.finish();
-  return { colliders: model.colliders, update(state) { root.userData.contact = state.contact; root.userData.distance = state.distance; } };
+  // The garden island first appears through a narrow gap past the
+  // salon lamp. Its alpha-tested leaves need a separate colour program.
+  const canopy = model.root.children.find(o=>o instanceof THREE.Mesh&&o.material===leaf);
+  if (!(canopy instanceof THREE.Mesh)) throw Error('Missing hornbeam foliage');
+  return { canopy, colliders: model.colliders, update(state) { root.userData.contact = state.contact; root.userData.distance = state.distance; } };
 }

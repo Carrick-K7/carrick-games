@@ -1,3 +1,4 @@
+import { woolOverCrown } from './villaThrowCut.js';
 import { crownChart, caseChart } from './villaSeatCharts.js';
 import * as THREE from 'three';
 import { sheet, type Point } from './villaFurnitureForms.js';
@@ -198,57 +199,10 @@ export function casedPillow(w: number, d: number, h: number, use: 'bed' | 'lumba
   g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3)); return measuredSheet(g, w, d);
 }
 
-/** A thick, folded lap blanket hooked over the long cushion, away from the
- * seated eye. Follow the real toe and return inwards, with an uneven folded end. */
+// Pay for the actual turn, the diagonal ridges and the lifted hem.
 export function chaiseThrow(w: number, pad: THREE.BufferGeometry) {
-  // Share the first four rows of the actual crown, including its diagonal
-  // splits. Independent cuts can bridge a rounded corner and expose the welt.
-  const top = pad.getAttribute('position'), vs = [
-    -1, -.975, -.936, -.83, -.691, -.54, -.46, -.45, -.44, -.43, -.42, -.41, -.40, -.209, .10, 1];
-  const nose = vs.indexOf(-.40);
-  const g = sheet(cols, vs, (u, v, under) => {
-    const row = Math.max(0, vs.indexOf(v) - nose), i = row * cols.length + cols.indexOf(u);
-    const drop = Math.max(0, (-.40 - v) / .60), turn = Math.min(1, drop / .10) * Math.PI / 2;
-    const fold = .029 * bump(u + .47 - .12 * v, v - .36 * u, .24, .86) + .022 * bump(u - .37, v - .22, .16, .87);
-    // Turn the thickness with the hanging face, purl clear of the raised
-    // cord and stop above the upholstered plinth.
-    const curl = .014 + .005 * u ** 2, apron = Math.max(0,(drop-.10)/.90);
-    const plush = .010 + fold;
-    const wool = under ? 0 : plush - .0027 * bump(0,v+.974,1,.027);
-    const fall = curl*(1-Math.cos(turn))+(.140+.008*u-curl)*apron;
-    const hem = .0028*bump(0,v+.972,1,.031);
-    const pleat = (.0048+.0023*Math.sin(11*u-4*apron))*Math.sin(Math.PI*apron)+hem;
-    // Fan the two outer columns around the curved corners. A purely
-    // vertical return would cut straight through the new raised piping.
-    const fan = Math.sin(turn) * Math.abs(u) ** 6;
-    return [top.getX(i) + 0.012*u*fan, top.getY(i) + .002 + wool * Math.cos(turn) - fall,
-      top.getZ(i) - (curl + wool) * Math.sin(turn) - pleat - 0.006*fan];
-  });
-  // Undyed wool picked across the exposed turn. The hem shares the pressed
-  // blanket surface so it cannot float away from the chaise.
-  const rgb: number[] = [], uv = g.getAttribute('uv');
-  for (let i = 0; i < uv.count; i++) {
-    const u = uv.getX(i) * 2 - 1, v = uv.getY(i) * 2 - 1;
-    const stripe = bump(0, v + .83, 1, .04);
-    const shade = 1 - .22 * bump(u + .15, v + .05, .20, .80) - .24 * Math.abs(u) ** 8 - .17 * v ** 8;
-    rgb.push(shade + 1.57 * stripe, shade + 1.22 * stripe, shade + .74 * stripe);
-  }
-  g.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
-  // Develop the rounded toe on the outer face. A chart based on the
-  // animation-free design stations alone would stretch both the diagonal
-  // picks and the border on the upright face. Keep one unbroken repeat
-  // through the turn and share the measured length with the reverse.
-  const points=g.getAttribute('position'), along=[0];
-  for(let j=1;j<vs.length;j++) {
-    let paid=0;
-    for(let i=0;i<cols.length;i++){
-      const b=j*cols.length+i,a=b-cols.length;
-      paid+=Math.hypot(points.getX(b)-points.getX(a),points.getY(b)-points.getY(a),points.getZ(b)-points.getZ(a));
-    }
-    along.push(along[j-1]+paid/cols.length);
-  }
-  const length=along[along.length-1];
-  for(let i=0;i<uv.count;i++)uv.setY(i,along[Math.floor(i/cols.length)%vs.length]/length);
+  const {g,width,length}=woolOverCrown(cols,pad);
+  if(width>w*1.1||width<w*.85)throw Error('Mismatched chaise cover');
   caseChart(g);
-  return measuredSheet(g, w * .90, length);
+  return measuredSheet(g,width,length);
 }
