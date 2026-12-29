@@ -1,4 +1,5 @@
 import { skylineViews } from './skylineViews.mjs'
+import { landmarkViews } from './landmarkViews.mjs'
 // Usage (inside the repository browser lock):
 // node games/utopia/tests/artCapture.mjs <build directory or offline HTML> <new output> [suite] [width]
 // Never updates a reference in the repository. Camera parameters belong to the game.
@@ -20,7 +21,8 @@ const url = revision ? 'https://games.carrick7.com/utopia/' : offline ? pathToFi
 const lights = { morning: [572, 0], noon: [750, 0], dusk: [1066, 0], rain: [1215, 3] }
 const samples = suite === 'city' ? [...cityViews] : []
 if (['icons','vistas','building','compass'].includes(suite)) samples.push(...skylineViews(suite,lights))
-if (['services','instruments','reading','civicLights'].includes(suite)) samples.push(...serviceViews(suite,lights))
+if (['landmarks','brickwork','wharves','joinery'].includes(suite)) samples.push(...landmarkViews(suite,lights))
+if (['services','instruments','reading','civicLights','civicBeds'].includes(suite)) samples.push(...serviceViews(suite,lights))
 if (suite === 'frontage' || suite === 'entry') {
   const shots=[
     ['door',2057,[3.93,1.185,4.18],[2.668,1.179,2.44],39],
@@ -375,7 +377,7 @@ try {
     if (offline || u.origin !== 'https://localhost' || !u.pathname.startsWith('/utopia/')) return r.abort()
     const path = resolve(base, u.pathname.slice(8) || 'index.html')
     assert(path.startsWith(base + sep))
-    const map=/\/(mapleSurface|kilnSurface|loomSurface|limestone)-[^/]+\.png$/.exec(u.pathname)
+    const map=/\/(mapleSurface|kilnSurface|loomSurface|limestone|brick)-[^/]+\.png$/.exec(u.pathname)
     if(probe && map)return probe.respond(r,path,map[1])
     return r.fulfill({ path })
   })
@@ -386,7 +388,7 @@ try {
   await page.goto(url + '?qa=1&quality=2')
   await page.waitForFunction(() => window.game?.first)
   const gpu = await page.evaluate(() => game.gpuName)
-  if (['services','instruments','civicLights'].includes(suite)) await prepareServices(page)
+  if (['services','instruments','civicLights','civicBeds'].includes(suite)) await prepareServices(page)
   console.log(browser.version(), gpu)
   const finish = process.argv.includes('--uniform') ? 'uniform' : process.argv.includes('--roughness') ? 'roughness' : 'original'
   if(suite==='nursery'){
@@ -398,6 +400,8 @@ try {
     })
     assert.equal(home,2198)
   }
+  const wall = await page.evaluate(() => !!game.display.u.brick)
+  if (wall) await page.waitForFunction(() => game.display.u.brick.value.image?.naturalWidth === 2048)
   const stone = await page.evaluate(() => !!game.display.u.limestone)
   if (stone) await page.waitForFunction(() => game.display.u.limestone.value.image?.naturalWidth === 2048)
   const cloth = await page.evaluate(() => !!game.display.u.loomSurface)
@@ -476,6 +480,7 @@ try {
   }
   if (revision) {
     assert([...production].some(path => path.endsWith('.js')), 'No immutable game script')
+    if (wall) assert([...production].some(path => path.includes('brick-')), 'Missing campus clay')
     if (stone) assert([...production].some(path => path.includes('limestone-')), 'Missing architectural stone')
     if (cloth) assert([...production].some(path => path.includes('loomSurface-')), 'Missing upholstery')
     if (clay) assert([...production].some(path => path.includes('kilnSurface-')), 'Missing kiln map')

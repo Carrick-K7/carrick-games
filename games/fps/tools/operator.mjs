@@ -1,3 +1,4 @@
+import {gloveFinger,glovePad,gripRib} from './glove-shape.mjs'
 import {relaxPanel} from './panel-uv.mjs'
 import {Vector3 as V} from '../dist/vendor/three.module.js'
 import {Sculpt,reliefChart,PI,TAU,cos,sin,clip,max,min,abs,vec,sp} from './mesh.mjs'
@@ -89,16 +90,20 @@ function tailored(g,s,shoulder,elbow,hand){
   const sleeve=relaxPanel(points,tri.slice(cut),points.map(p=>p.uv.map(z=>z*.72)))
   return (face,j)=>face<cut?top[j]:sleeve[j]
  }})
- for(let k=0;k<=K;k++)for(let i=0;i<=N;i++){
+ // Stop the camouflage underneath the gauntlet. Continue the same
+ // wrist curve with a fitted cuff instead of running the printed sleeve
+ // to the middle of the moving palm.
+ const last=K-(hi?6:2)
+ for(let k=0;k<=last;k++)for(let i=0;i<=N;i++){
   const a=i*TAU/N-PI,p=surf(k,a),b=pts.length,c=b+N+1
   p.uv=[i/N,along[k]-along[cap]]
   pts.push(p);lights.push(.97+.063*sin(90*k/K+cos(a*3)))
-  if(i<N&&k<K)tri.push([b,c,b+1],[b+1,c,c+1])
+  if(i<N&&k<last)tri.push([b,c,b+1],[b+1,c,c+1])
  }
  g.poly(pts,tri,null,lights)
  if(hi){
   for(const a of [-.93,1.49]){
-   const path=frames.slice(2,-4).map((_,j)=>surf(j+2,a,.48))
+   const path=frames.slice(2,last).map((_,j)=>surf(j+2,a,.48))
    g.use('cloth',0x9a927f,textile)
    g.tube(path,1.03,4)
   }
@@ -130,15 +135,43 @@ function tailored(g,s,shoulder,elbow,hand){
   for(const edge of [0,6])g.tube(Array.from({length:10},(_,j)=>shield[edge+j*7]),1.15,5)
  }
  g.joint('elbow'+s)
- const cuff=(t,r,width,shade)=>{
-  g.use('rubber',shade,grip)
-  const {c,a}=frames[Math.round(K*t)]
-  g.pin(c.clone().addScaledVector(a,-width).toArray(),c.clone().addScaledVector(a,width).toArray(),r,hi?20:9)
+ // One section through the glove cuff and its compression band.
+ // A separate rigid cylinder clips the cuff under wrist flexion.
+ const rim=hi?[
+  [.803,22,.37],[.834,32.9,.9],[.852,34.6,1.13],[.866,34.4,.84],
+  [.872,32.3,.45],[.885,31.6,.67],[.914,29.4,.58],[.919,28.85,.35],
+  [.924,27.19,.89],[.948,25.5,1.12],[.973,20.8,1],[.994,12.7,.58]
+ ]:[[.829,23,.5],[.866,34.8,.94],[.893,34,.45],[.948,25.5,.98],[.994,12.7,.54]]
+ const count=hi?16:9,ref=frames[K]
+ const at=(t,r,angle)=>curve(t).addScaledVector(ref.u,r*cos(angle)).addScaledVector(ref.b,r*sin(angle)).toArray()
+ const cuff=[],sides=[],colors=[]
+ let reach=0
+ for(const [k,[t,r,value]] of rim.entries()){
+  if(k)reach+=Math.hypot(r-rim[k-1][1],curve(t).distanceTo(curve(rim[k-1][0])))
+  for(let i=0;i<=count;i++){
+   const angle=TAU*(i/count-.5),p=at(t,r,angle),a=cuff.length,b=a+count+1
+   p.uv=[.34*i/count,.0037*reach]
+   cuff.push(p);colors.push(value+.032*cos(angle*6))
+   if(k<rim.length-1&&i<count)sides.push([a,b,a+1],[a+1,b,b+1])
+  }
  }
- cuff(.9,29,11,0x393830);cuff(.94,27,6,0x282823)
+ const binding=relaxPanel(cuff,sides)
+ cuff.forEach((p,i)=>p.uv=binding[i])
+ g.use('weave',[.685,.672,.614],p=>p.uv)
+ g.poly(cuff,sides,null,colors,count)
  if(hi){
-  g.use('rubber',0x696452,grip)
-  const edge=frames[Math.round(K*.9)].c;g.box(edge.x+s*25,edge.y,edge.z,7,19,23,2)
+  // Bent hook and loop tab. Ends lap under the upper and lower lips.
+  const p=[],f=[],shade=[]
+  for(const [k,[t,r]] of rim.slice(3,8).entries()){
+   for(let j=-2;j<=2;j++){
+    const a=p.length,low=k===0||k===4||abs(j)===2
+    p.push(at(t,r+(low?-1.34:j===-1?2.26:1.36),TAU*j/count))
+    shade.push(low?.43:k===1?.74:j===-1?1.24:.85)
+    if(k&&j>-2)f.push([a-6,a-1,a-5],[a-5,a-1,a])
+   }
+  }
+  g.use('rubber',0x424136,grip)
+  g.poly(p,f,null,shade)
  }
  g.joint('upper'+s)
  const c=frames[Math.round(K*.23)].c
@@ -194,27 +227,87 @@ function gloves(g,s,[x,h,z]){
  // Cup the fore-end with the palm, with the thumb and fingertips on opposing sides.
  if(s<0){x+=2;h-=5}
  g.joint('hand'+s)
- g.use('weave',[.59,.579,.55],textile)
- if(s===1)g.pod(x+4,932-h,z,18,27,28,hi?12:7,hi?7:4,.73)
- else g.pod(x-5,932-h,z,18,22,34,hi?12:7,hi?7:4,.73)
- const finger=points=>g.tube(points.map(([dx,dh,dz])=>[x+dx,932-h-dh,z+dz]),points.length===5?[6.7,6.2,5.8,5.2,4]:[6.7,6.2,5.8,4],hi?7:4)
- g.use('weave',[.68,.655,.612],textile)
+ g.use('weave',[.61,.612,.58],textile)
+ if(s===1)glovePad(g,hi,x+4,932-h,z,18,27,28,hi?14:7,hi?8:4,.73)
+ else glovePad(g,hi,x-5,932-h,z,18,22,34,hi?14:7,hi?8:4,.73)
+ const finger=points=>{
+  const curve=points.map(([dx,dh,dz])=>[x+dx,932-h-dh,z+dz])
+  const radii=points.length===5?[6.55,6.3,5.64,5.49,4.81]:[6.71,6.34,5.71,4.96]
+  const surface=gloveFinger(g,hi,curve,radii)
+  if(hi){
+   const target=points.length===5?[.95,-.51,0]:points[0][2]>0?[s,.74,0]:[.86,0,-.57]
+   let best=-Infinity,center=0
+   for(let i=0;i<8;i++){
+    const a=surface(1,i),b=surface(1,i,1)
+    const score=target.reduce((n,k,j)=>n+k*(b[j]-a[j]),0)
+    if(score>best){best=score;center=i}
+   }
+   g.use('rubber',0x2d2c28,grip)
+   // Scale the inspection glove rib to the narrow finger panel.
+   gripRib(g,(u,v,h)=>surface(1+(u-1)*1.29,center+(v-center)*1.25,h*.38),1,center)
+   g.use('weave',[.79,.765,.72],textile)
+  }
+ }
+ g.use('weave',[.79,.765,.72],textile)
  if(s===1)finger([[3,-7,21],[-11,-17,17],[-23,-25,8],[-21,-28,-7]])
  else finger([[-10,0,17],[-8,-12,7],[-6,-22,-8],[-3,-27,-21]])
- if(!hi)return
+ if(!hi){
+  // A continuous mitten at distance. Keep the channel between the two
+  // finger pairs, but remove the two internal walls and buried root caps.
+  const along=s>0?new V(0,1,0):new V(0,0,1),far=s>0?19.2:21.5
+  const arc=(s>0?[[11,0,-16],[1,0,-31],[-14,0,-26],[-23,0,-12]]:
+   [[-2,12,0],[16,9,0],[25,-7,0],[21,-24,0]]).map(([u,v,w])=>new V(x+u,932-h-v,z+w))
+  const ring=[[-1,-2],[-.91,5],[-.54,8],[0,6],[.54,8],[.91,5],[1,-2],[0,-7]]
+  const p=[],f=[],shade=[]
+  for(const [i,c] of arc.entries()){
+   const bend=arc[min(3,i+1)].clone().sub(arc[max(0,i-1)]).cross(along).normalize()
+   const scale=i===3?.83:1
+   for(const [k,[u,v]] of ring.entries()){
+    const a=p.length,b=i*8+(k+1)%8
+    p.push(c.clone().addScaledVector(along,u*far*scale).addScaledVector(bend,v*scale).toArray())
+    shade.push(k===3?.58:v<0?.76:1)
+    if(i)f.push([a-8,a,b-8],[b-8,a,b])
+   }
+  }
+  // Keep the curved end closed when the support hand leaves the gun.
+  for(let i=0;i<6;i++)f.push([31,25+i,24+i])
+  g.poly(p,f,null,shade)
+  return
+ }
  for(let j=0;j<4;j++){
   if(s===1){
    const y=-17+11.5*j
-   finger([[11,y,-19],[1,y-2,j===0?-44:-32],[-14,y-2,-27],[-23,y,-12]])
+   finger([[11,y,-19],[1,y-2,j===0?-39.5:-31],[-14,y-2,-26],[-23+.46*j,y,-12+j*.46]])
   }else{
    const k=-19+j*13
    finger([[-2,14,k],[16,10,k-1],[26,-5,k-1],[25,-18,k-3],[22,-29+j*1.5,k-4]])
   }
  }
- g.use('rubber',0x373631,grip)
+ // The guard follows the dorsal superellipsoid, with the border sunk
+ // into the textile. Its four crowns line up with the finger roots.
+ const exponent=2/.73
+ const back=(u,v,offset)=>{
+  const y=s>0?-u:v,zp=s>0?v:u,ry=s>0?27:22,rz=s>0?28:34
+  const f=max(.026,1-(abs(y)/ry)**exponent-(abs(zp)/rz)**exponent)
+  return [x+s*((s>0?4:5)+18*f**(1/exponent)+offset),932-h+y,z+zp]
+ }
+ g.use('rubber',0x393833,grip)
  for(let j=0;j<4;j++){
-  if(s===1)g.pod(x+19,932-h+17-j*11.2,z-10,5,4.3,10,8,4,.67)
-  else g.pod(x-21,932-h-3,z-19+j*12,5,10,4.8,8,4,.67)
+  const points=[],tris=[],shade=[],centre=(j-1.5)*(s>0?11:13.3)
+  for(const [r,v] of [[0,-18],[.65,-14],[1,-7],[.9,.5],[0,4]]){
+   for(let i=-2;i<=2;i++){
+    const t=i/2,at=points.length,f=1-t**4
+    const u=centre+t*(s>0?5.27:6.34)*(.76+.24*r)
+    const offset=4.7*r*f-1.85
+    points.push(back(u,v+(s<0?8:0),offset))
+    shade.push(.66+.33*f+.25*r)
+    if(i>-2&&at>5){
+     if(s>0)tris.push([at-6,at-1,at-5],[at-5,at-1,at])
+     else tris.push([at-6,at-5,at-1],[at-5,at,at-1])
+    }
+   }
+  }
+  g.poly(points,tris,null,shade)
  }
 }
 
@@ -541,6 +634,66 @@ function headgear(g){
  g.pod(-17,932-112,-74,9,4.5,4.4,hi?12:6,hi?6:4,.7)
 }
 
+// Local +Y is up, the flap faces -Z. Side and waist pouches are
+// rotated as complete assemblies, including the backing and the keeper.
+// A continuous crown and folded bottom replace the flat box/light tab.
+function webPouch(g,position,rotation,width,height,depth,variant){
+ const hi=g.l===2,n=hi?12:8,a=width*.5,b=height*.5,c=depth*.5
+ const [x,h,z]=position
+ const canvas=(v=1)=>g.use('weave',[v,v*.968,v*.856],textile)
+ const elastic=col=>g.use('rubber',col,grip)
+ g.setPivot(x,932-h,z,...rotation)
+ // Bottom corners are tucked. The print follows the two bellows.
+ g.use('cloth',variant?0xc9c5b7:0xe2dccb,textile)
+ const bag=[[-1,.74,.57],[-.91,.94,.89],[-.65,1,.97],[-.44,.974,.956],[.36,1,1],[.72,.96,.948],[.88,.86,.74]]
+ g.loft((hi?bag:[bag[0],bag[2],bag[5]]).map(([y,w,d])=>[y*b,0,.065*c,w*a,c*d]),
+  n,.43,hi?(t,k)=>[1,.74*sin(t*2.4+k*.7),.933+.084*cos(3*t-k*.63)]:null)
+ // Bent webbing lying over the crown. Tuck its corners into the body.
+ canvas(variant?1.16:1.057)
+ if(!hi){
+  // Follow one continuous piece of webbing over the crown and tuck it
+  // under the front lip. The body already fills the inside of the flap.
+  const points=[],seed=[],tri=[],light=[]
+  let length=0,prev
+  for(const [h,d,w,tuck] of [[-.038,.77,.73,.31],[.026,1.145,.86,.52],
+   [.54,1.164,.95,.58],[.914,.763,.91,.41],[1,-.144,.815,.17],[.646,-.64,.776,0]]){
+   if(prev)length+=Math.hypot(h*b-prev[0],d*c-prev[1])
+   prev=[h*b,d*c]
+   const first=points.length
+   for(const t of [-1,-.71,0,.71,1]){
+    const x=t*a*w,y=h*b-abs(t)**3*.074*b,z=-c*(d-tuck*t**6)
+    const j=points.length
+    if(first&&j>first)tri.push([j-6,j-1,j-5],[j-5,j-1,j])
+    points.push([x,y,z])
+    light.push(1.047-.16*t**4)
+    seed.push([x*size*2,length*size*2])
+   }
+  }
+  const uv=relaxPanel(points,tri,seed)
+  g.project={chart:()=>((i,j)=>uv[j])}
+  g.poly(points,tri,null,light)
+  g.restore()
+  return
+ }
+ const face=[[-.013,-.99,.69,.139],[.085,-.957,.944,.208],[.59,-.79,1,.342],[.851,-.34,.982,.704],[1,-.028,.82,.682]]
+ g.loft(face.map(([y,z,w,d])=>[y*b,0,z*c,w*a,d*c]),
+  10,.42,(t,k)=>[1,-1.41*(max(0,-sin(t))**4)/(k+1),1+.076*cos(2*t+.45*k)])
+ {
+  elastic(0x4b4b3c)
+  g.box(0,-b*.089,-c*1.037,10.6,b*.91,3.2)
+  // A single low shoulder on each clasp gives a line of reflected
+  // light while the cut corner separates it from the strap below.
+  elastic(0x282b27)
+  g.panel(2,-c*1.142,3.5,[[-5,-7],[5,-7],[5,3],[3.5,5],[-3.5,5],[-5,3]],.85)
+  elastic(0x88816b)
+  g.box(0,-2,-c*1.142-1.91,5.8,5,1.72)
+  canvas(1.57)
+  g.tube([[-a*.775,b*.06,-1.09*c],[-a*.43,.055*b,-c*1.163],[0,-.01*b,-c*1.214],
+   [a*.47,b*.055,-c*1.163],[a*.775,b*.065,-1.09*c]],.88,4)
+ }
+ g.restore()
+}
+
 export function buildTrooper(l){
  const g=new Sculpt('recon'+l,l),hi=l===2,mid=l>0,N=hi?24:mid?12:7;
  const ring=(rows,n=N,k=1,fn)=>g.loft(rows.slice().reverse().map(([py,x,z,w,d,e])=>[932-py,x,z,w,d,e]),n,k,fn);
@@ -598,14 +751,7 @@ export function buildTrooper(l){
   }
   g.joint('chest')
   for(let s=-1;s<=1;s++){
-   wearer(g,'vest',1,1.21)
-   box(39*s,313,-97,36,79,41,7,[.035,s*.102,0])
-   solid(soot);box(39*s,274,-99,26,7,26,2)
-   if(hi){
-    solid(trim);box(39*s,302,-120,32,12,4,1)
-    solid(soot);box(39*s,321,-121,10,14,3,1)
-    solid(pale);box(39*s,323,-123,5,5,2)
-   }
+   webPouch(g,[38*s,313,-95+3*abs(s)],[.026,-s*.096,.016*s],36,77,42,!s)
   }
   solid(ink);box(-59,230,-97,29,50,15,5);pipe([[-63,222,-91],[-74,158,-75],[-86,115,-67]],1.6)
   solid(trim);box(-59,233,-107,23,30,6,1.2)
@@ -637,18 +783,15 @@ export function buildTrooper(l){
  if(mid){
   ring([[395,0,2,99,66],[400,0,1,105,69],[421,0,3,106,73],[430,0,1,98,68]],N,.72)
   for(let s of [-1,1]){
-   g.use('weave',[1.18,1.13,1.01],textile)
-   box(95*s,410,4,34,63,51,7,[0,.19*s,-.18*s]);box(104*s,328,0,31,56,68,6)
-   if(hi){
-    solid(web)
-    box(121*s,309,0,6,17,65,2)
-    box(112*s,391,4,7,18,48,2)
-    for(const [x,y] of [[123,321],[115,405]]){
-     solid(soot);box(x*s,y,0,6,17,13,1.5)
-     solid(pale);box((x+3)*s,y,0,3,8,9,1)
-    }
-   }
-   if(hi){solid(web);box(44*s,402,70,33,54,33,5);box(102*s,415,-18,24,36,19,4);solid(soot);box(44*s,402,88,8,19,3)}
+   // The upper bag follows the ribs. The lower one stays on the belt
+   // through a turn or a crouch. Keep their straps on the same joints.
+   g.joint('chest')
+   g.use('weave',[.76,.73,.64],textile)
+   box(91*s,322,0,17,48,77)
+   webPouch(g,[104*s,325,0],[0,-s*PI/2,-s*.029],68,61,34,true)
+   g.joint('pelvis')
+   webPouch(g,[108*s,411,5],[0,-s*1.67,-s*.118],52,61,35,false)
+   if(hi){solid(web);box(44*s,402,70,33,54,33,5);box(101*s,409,-24,24,33,17,3);solid(soot);box(44*s,402,88,8,19,3)}
   }
   solid(soot);box(0,419,-68,30,21,8,3);solid(trim);box(0,418,-74,19,14,3,1)
  }

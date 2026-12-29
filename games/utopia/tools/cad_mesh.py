@@ -12,6 +12,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 # Identifier, position transform, tessellation deflection and angular tolerance.
 PARTS = {
+    'cleat': ((1, 3, -2), (798, 244, 244), .029, .149),
+    'cleatFar': ((1, 3, -2), (798, 244, 244), .61, .51),
     'clockCase': ((1, 2, 3), (2784, 2784, 152), .021, .113),
     'clockCaseFar': ((1, 2, 3), (2784, 2784, 152), .43, .35),
     'webPlate': ((1, 2, 3), (680, 920, 104), .035, .16),

@@ -3,8 +3,8 @@ import {mock} from 'node:test'
 import {readFileSync} from 'node:fs'
 import {resolveObjectURL} from 'node:buffer'
 import {setImmediate as drain} from 'node:timers/promises'
-import {detailFor,once,prepare} from '../dist/preparation.js?v=2.22.26'
-import {AudioEngine} from '../dist/sound.js?v=2.22.26'
+import {detailFor,once,prepare} from '../dist/preparation.js?v=2.22.27'
+import {AudioEngine} from '../dist/sound.js?v=2.22.27'
 
 // Exercise the packaged bytes through the real stream reader and model decoder.
 // Advance a deterministic clock instead of waiting out real network stalls.
@@ -128,7 +128,7 @@ try{
 
  // A fresh page starts a preload, then a match joins while field-kit.bin retries.
  // A 503, a broken stream and a stalled transfer all recover in the same launch.
- const {prepare:load}=await import('../dist/preparation.js?v=2.22.26#retry')
+ const {prepare:load}=await import('../dist/preparation.js?v=2.22.27#retry')
  const attempts=new Map(),events=[]
  globalThis.fetch=async(path,options)=>{
   const file=path.split('?')[0],n=(attempts.get(file)||0)+1
@@ -163,7 +163,7 @@ try{
 
  // Missing models fail immediately. Temporary failures get two retries, and a
  // later manual launch reuses all the other assets, including the rack close-up.
- const {prepare:rack}=await import('../dist/preparation.js?v=2.22.26#rack')
+ const {prepare:rack}=await import('../dist/preparation.js?v=2.22.27#rack')
  attempts.clear()
  let status=404
  globalThis.fetch=async(path,options)=>{
@@ -187,7 +187,7 @@ try{
 
  // A slow first round defers large textures until the portrait has finished
  // or timed out. Simulate the exact idle boundary instead of racing the GPU.
- const opening=await import('../dist/preparation.js?v=2.22.26#opening-timeout')
+ const opening=await import('../dist/preparation.js?v=2.22.27#opening-timeout')
  globalThis.fetch=(path,opts)=>serve(path,opts,path.startsWith('art/portrait0.bin?'))
  const weak=await opening.prepare('field',[],undefined,{opening:true})
  const small=weak['ak47-base']

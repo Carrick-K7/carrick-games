@@ -93,6 +93,20 @@ export function jointViews(){
 
 // Use the combat renderer itself. Avoid allied close-camera hiding, keep
 // the two teams at identical distances and match both sides of the LOD.
+// Compare the trigger hand, the support hand and the transfer to the
+// magazine with the production third-person carriage of every weapon.
+export function uniformGripViews(){
+ const frames=[]
+ for(const voice of galleryItems){
+  for(const [key,angle,feed] of [['stock',1.05,0],['front',-.85,0],['feed',-.73,.45]]){
+   const person=18+voice%6
+   const actor={team:1,angle,move:0,phase:0,person,voice,feed}
+   frames.push({name:'grip-'+key+'-'+voice,gun:14,action:'uniform',actor,pose:[11,198,11,197.08,-.246]})
+  }
+ }
+ return frames
+}
+
 export function operatorViews(){
  const shots=[]
  for(const [place,x,z] of [['pier',11,198],['hall',9,-2]]){

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import * as T from '../dist/vendor/three.module.js'
-import {Pack} from '../dist/geo.js?v=2.22.26'
-import {Daylight} from '../dist/daylight.js?v=2.22.26'
+import {Pack} from '../dist/geo.js?v=2.22.27'
+import {Daylight} from '../dist/daylight.js?v=2.22.27'
 const flat=new T.MeshStandardMaterial(),edge=new T.MeshBasicMaterial()
 const geometry=new Pack()
 geometry.at(1,0,1)

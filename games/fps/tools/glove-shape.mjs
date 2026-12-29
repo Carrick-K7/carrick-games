@@ -26,7 +26,8 @@ export function glovePad(g,hi,x,y,z,a,b,c,n=hi?12:7,m=hi?6:4,e=.7){
 export function gloveFinger(g,hi,points,radii){
  const centers=points.map(p=>new Vector3(...p)),p=[],normal=[],tri=[]
  const thumb=g.j.startsWith('thumb'),outside=g.j.startsWith('digit')
- const n=hi?12:7
+ const uniform=g.j==='hand1'||g.j==='hand-1'
+ const n=uniform?(hi?8:4):(hi?12:7)
  const last=centers.length-1,tip=centers[last],dir=tip.clone().sub(centers[last-1]).normalize()
  const radius=radii[last]
  const tangents=centers.map((a,i)=>centers[Math.min(i+1,last)].clone().sub(centers[Math.max(i-1,0)]).normalize())
@@ -57,7 +58,7 @@ export function gloveFinger(g,hi,points,radii){
   section(centers[j],tangents[j],radii[j],angle)
   if(hi&&j<last){
    const next=centers[j+1],span=centers[j].distanceTo(next)
-   if(span>(thumb?21:outside?20:28)){
+   if(span>(uniform?17:thumb?21:outside?20:28)){
     // Cubic midpoint with unit tangents. Keep the roll of the adjacent
     // sections and a shallow compression line at the glove's flexion.
     const mid=centers[j].clone().lerp(next,.5)
@@ -72,7 +73,7 @@ export function gloveFinger(g,hi,points,radii){
  // the gloved fingers tucked behind it.
  const length=radius*(hi&&thumb?.87:.72)
  if(hi){
-  const bands=thumb?4:3
+  const bands=uniform?2:thumb?4:3
   for(let i=1;i<bands;i++){
    const a=PI*i/(2*bands)
    section(tip.clone().addScaledVector(dir,length*sin(a)),dir,radius*cos(a),Math.atan2(radius*sin(a),length*cos(a)))
