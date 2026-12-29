@@ -233,6 +233,34 @@ describe('Villa night optics, field and existing lamp budget',()=>{
   });
 });
 
+// The four vertical probes stay within 49 mm of the centre, between
+// y-12 and y+9 mm. Retain every triangle whose bounds touch that volume,
+// including spanning faces with all three vertices outside. Keep the
+// original positions, winding and material for the actual Three casts.
+function aroundFoot(meshes:THREE.Mesh[],x:number,y:number,z:number) {
+  const region:THREE.Mesh[]=[];
+  for(const m of meshes){
+    const g=m.geometry,p=g.getAttribute('position'),k=g.index;
+    if(!m.matrixWorld.equals(new THREE.Matrix4())||m instanceof THREE.InstancedMesh||
+      Array.isArray(m.material)||g.drawRange.count!==Infinity||g.drawRange.start!==0){
+      region.push(m);continue;
+    }
+    const ids:number[]=[];
+    for(let t=0;t<(k??p).count;t+=3){
+      const a=k?.getX(t)??t,b=k?.getX(t+1)??t+1,c=k?.getX(t+2)??t+2;
+      const ax=p.getX(a),bx=p.getX(b),cx=p.getX(c);
+      if(Math.min(ax,bx,cx)>x+.05||Math.max(ax,bx,cx)<x-.05)continue;
+      const az=p.getZ(a),bz=p.getZ(b),cz=p.getZ(c);
+      if(Math.min(az,bz,cz)>z+.05||Math.max(az,bz,cz)<z-.05)continue;
+      const ay=p.getY(a),by=p.getY(b),cy=p.getY(c);
+      if(Math.min(ay,by,cy)>y+.01||Math.max(ay,by,cy)<y-.013)continue;
+      ids.push(a,b,c);
+    }
+    if(ids.length)region.push(new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position',p).setIndex(ids),m.material));
+  }
+  return region;
+}
+
 it('seats sixteen weighted fixtures, preserving all room bulbs and the guest floor covering on each cut',()=>{
   const bodies=surfaces(scene).filter(m=>m.name.startsWith('lighting/'));
   const cases=surfaces(scene).filter(m=>m.name==='Batched villa details');
@@ -268,14 +296,15 @@ it('seats sixteen weighted fixtures, preserving all room bulbs and the guest flo
       expect(incoming.filter(v=>v.room===room&&c.distanceTo(v.position)<.000002)).toHaveLength(1);
       const parts=bodies.filter(o=>o.name.startsWith('lighting/'+room+'-'));
       const ground=y+lift;
+      const feet=aroundFoot(parts,x,ground,z),under=aroundFoot(cases,x,ground,z);
       for(const a of [.325,1.806,3.987,5.491]){
         const px=x+.049*Math.cos(a),pz=z+.049*Math.sin(a);
         cast.set(vec(px,ground-.008,pz),vec(0,1,0));cast.far=.017;
-        const base=cast.intersectObjects(parts,false)[0];
+        const base=cast.intersectObjects(feet,false)[0];
         expect(base,[x,y,z,a].join()).toBeDefined();
         expect(base.point.y).toBeCloseTo(ground,5);
         cast.set(vec(px,ground+.009,pz),vec(0,-1,0));cast.far=.021;
-        const support=cast.intersectObjects(cases,false)[0];
+        const support=cast.intersectObjects(under,false)[0];
         const gap=base.point.y-(support?.point.y??y);
         if(process.env.VILLA_LIGHT_STATS)console.info('foot',room,x,y,z,a,(gap*1000).toFixed(3));
         if(lift||y>4)expect(support).toBeDefined();

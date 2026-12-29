@@ -1,3 +1,4 @@
+import {makePort} from '../dist/world.js'
 import {galleries,upperLevel,makeGalleries} from '../dist/gallery.js'
 import {roofs} from '../dist/roofs.js'
 // Keep these view definitions in game coordinates. The first 27 reproduce
@@ -518,6 +519,37 @@ export function hallViews(){
    add(k+'-deck',[look.x,look.z,x,z,-.36,upperLevel])
    add(k+'-walk',[walk.x,walk.z,look.x,look.z,-.09,upperLevel])
   }
+ }
+ return frames
+}
+
+export function fleetViews(){
+ const frames=[]
+ const add=(name,pose,action='',t=0)=>frames.push({name:'fleet-'+name,gun:13,action,pose,t,optic:''})
+ // Use existing vehicle placements and the production local -Z axis.
+ for(const [i,b] of makePort().filter(b=>b.type==='car').entries()){
+  const pos=(x,z,u,v,p)=>b.w>b.d?[b.x+z,b.z-x,b.x+v,b.z-u,p]:[b.x+x,b.z+z,b.x+u,b.z+v,p]
+  add('road'+i,pos(i===6?3.16:-3.16,-4.44,0,-.55,-.099))
+  if(![0,2,4,7,8,12].includes(i))continue
+  add('lamp'+i,pos(.28,-4.22,0,-2,-.274))
+  add('hub'+i,pos(2.55,-2.07,.95,-1.72,-.641))
+  add('panel'+i,pos(3.86,.329,0,.32,-.112))
+  add('back'+i,pos(-1.68,4.24,0,1.93,-.156))
+ }
+ for(const action of ['atlas','stranded']){
+  for(const [key,x,z,p] of [
+   ['angle',-3.65,-6,-.054],['cab',.7,-4.92,-.095],['tail',-1,5.28,-.027],
+   ['side',-5.4,.55,-.063],['roof',3.62,3.6,.079],
+   ['distant',-19,2.5,.007],['field',34.2,9.1,.007]
+  ])add(action+'-'+key,[x,196+z,0,196,p],action)
+  for(const s of [-1,1])add(action+'-axle'+(s+1),[s*2.56,193.88,0,196,-.629],action)
+ }
+ // Six bearings at the two ends of the harbour. Both ranges sit
+ // outside the buildings and see the moving aircraft from ground level.
+ const flights=[[3.25,.1],[6.5,1.42],[65,-1.52],[30.7,2.48],[96.5,-2.44],[58,-.65]]
+ for(const [i,[t,bearing]] of flights.entries()){
+  const a=t*.107-.42,x=Math.sin(a)*64,z=-Math.cos(a)*64*1.74+18,y=21+Math.sin(t*.77)*1.7
+  for(const d of [14,44])add('hawk'+i+'-'+d,[x+Math.cos(a+bearing)*d,z+Math.sin(a+bearing)*d,x,z,Math.atan2(y-1.62,d)],'flyover',t)
  }
  return frames
 }

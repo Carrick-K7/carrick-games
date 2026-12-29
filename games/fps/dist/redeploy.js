@@ -1,8 +1,8 @@
-import {installed} from './attachments.js?v=2.22.31'
-import {groups,groupIndex,equipped,slotShort} from './loadout.js?v=2.22.31'
-import {kits,clamp} from './world.js?v=2.22.31'
-import {silhouette} from './ui.js?v=2.22.31'
-import {workbench,bindBench} from './workbench.js?v=2.22.31'
+import {installed} from './attachments.js?v=2.22.32'
+import {groups,groupIndex,equipped,slotShort} from './loadout.js?v=2.22.32'
+import {kits,clamp} from './world.js?v=2.22.32'
+import {silhouette} from './ui.js?v=2.22.32'
+import {workbench,bindBench} from './workbench.js?v=2.22.32'
 
 // The editor owns input while the match continues behind the preview.
 export class Redeploy{

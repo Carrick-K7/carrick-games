@@ -1,30 +1,30 @@
-import {rollAtlas} from './fleet.js?v=2.22.31'
-import {demolitionArt} from './demolition-art.js?v=2.22.31'
-import {rocketArt} from './rocket-art.js?v=2.22.31'
-import {serviceTread} from './viaduct.js?v=2.22.31'
-import {roofAt} from './roofs.js?v=2.22.31'
-import {droppedGun,refineContact,squadArms} from './squad.js?v=2.22.31'
-import {deathView} from './fallen.js?v=2.22.31'
-import {fitModel,paintGlass} from './mounts.js?v=2.22.31'
-import {kits} from './world.js?v=2.22.31'
-import {createResolutionController} from './resolution-controller.js?v=2.22.31'
-import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.31'
-import {cast,castPose} from './handling.js?v=2.22.31'
-import {Daylight,skyBelt,paintProbe} from './daylight.js?v=2.22.31'
-import {Ruins} from './ruins.js?v=2.22.31'
-import {finish} from './finish.js?v=2.22.31'
-import {deckAt,roomAt} from './layout.js?v=2.22.31'
-import {Contacts} from './contact.js?v=2.22.31'
-import {createLights,contactLight,anchorSun,sizeDepth} from './relight.js?v=2.22.31'
-import {Raster} from './raster.js?v=2.22.31';
+import {rollAtlas,refineScorch} from './fleet.js?v=2.22.32'
+import {demolitionArt} from './demolition-art.js?v=2.22.32'
+import {rocketArt} from './rocket-art.js?v=2.22.32'
+import {serviceTread} from './viaduct.js?v=2.22.32'
+import {roofAt} from './roofs.js?v=2.22.32'
+import {droppedGun,refineContact,squadArms} from './squad.js?v=2.22.32'
+import {deathView} from './fallen.js?v=2.22.32'
+import {fitModel,paintGlass} from './mounts.js?v=2.22.32'
+import {kits} from './world.js?v=2.22.32'
+import {createResolutionController} from './resolution-controller.js?v=2.22.32'
+import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.32'
+import {cast,castPose} from './handling.js?v=2.22.32'
+import {Daylight,skyBelt,paintProbe} from './daylight.js?v=2.22.32'
+import {Ruins} from './ruins.js?v=2.22.32'
+import {finish} from './finish.js?v=2.22.32'
+import {deckAt,roomAt} from './layout.js?v=2.22.32'
+import {Contacts} from './contact.js?v=2.22.32'
+import {createLights,contactLight,anchorSun,sizeDepth} from './relight.js?v=2.22.32'
+import {Raster} from './raster.js?v=2.22.32';
 import * as T from './vendor/three.module.js';
-import {around,clamp,rand,dist} from './world.js?v=2.22.31';
-import {handShadows,V,PI,paint,glow,flame} from './geo.js?v=2.22.31';
-import {infantry,dress,collect,finishProp} from './collection.js?v=2.22.31';
-import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.31';
-import {terrain} from './port.js?v=2.22.31';
+import {around,clamp,rand,dist} from './world.js?v=2.22.32';
+import {handShadows,V,PI,paint,glow,flame} from './geo.js?v=2.22.32';
+import {infantry,dress,collect,finishProp} from './collection.js?v=2.22.32';
+import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.32';
+import {terrain} from './port.js?v=2.22.32';
 
-import {gearContact,prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.22.31'
+import {gearContact,scorchSheet,prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.22.32'
 export const loadImages=(which='catalog',ids=[],progress)=>prepare(which,ids,progress)
 // A shared prefiltered sky provides directionally consistent reflections on coated and bare surfaces.
 function environment(renderer,art){
@@ -390,6 +390,10 @@ export class Display{
   if(this.map.details.update(cam,this.h*this.scale))this.gl.shadowMap.needsUpdate=true
   for(const car of this.map.trucks){
    const b=r.boxes[car.userData.hull.index]
+   if(!this.saveData&&!this.askedScorch&&(b.c||b.armor===0)&&cam.position.distanceToSquared(car.position)<22*22){
+    this.askedScorch=true
+    scorchSheet().then(sheet=>refineScorch(this.materials,sheet))
+   }
    if(car.update(cam,b.armor===0))this.gl.shadowMap.needsUpdate=true
   }
   const low=this.quality===0||this.dynamic<.65

@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import * as T from '../dist/vendor/three.module.js'
-import {axialCharts,unpack} from '../dist/collection.js?v=2.22.31'
-import {galleryItems} from '../dist/loadout.js?v=2.22.31'
-import {finish} from '../dist/finish.js?v=2.22.31'
-import {weighted} from '../dist/skin.js?v=2.22.31'
+import {axialCharts,unpack} from '../dist/collection.js?v=2.22.32'
+import {galleryItems} from '../dist/loadout.js?v=2.22.32'
+import {finish} from '../dist/finish.js?v=2.22.32'
+import {weighted} from '../dist/skin.js?v=2.22.32'
 import {chartAudit} from '../tools/chart-audit.mjs'
 
 // Three perpendicular faces, each corner lies in two or three charts.
@@ -40,9 +40,19 @@ for(const pack of ['kit','recon','atlas','flight','field-kit','field-units',...g
   if(name.startsWith('gear'))guns.add(name)
   for(const {g,material,part} of rows){
    const label=name+'/'+part+'/'+material
-   const dual=['uniform','rescue','airframe'].includes(material)||
+   const burnt=name.startsWith('salvage')&&(part==='hulk'||part==='twisted')&&material==='painted'
+   const dual=['uniform','rescue','airframe'].includes(material)||burnt||
     (name.startsWith('courier')&&part==='coachwork'&&material==='painted')
    assert.equal(!!g.attributes.uv1,dual,label)
+   if(burnt){
+    const {uv,uv1,position:p}=g.attributes
+    for(let i=0;i<p.count;i++){
+     const u=uv.getX(i),v=uv.getY(i)
+     assert(Math.abs(u-(.5+p.getX(i)/5.4))<1e-6||Math.abs(u-(.5+p.getZ(i)/5.4))<1e-6,label)
+     assert(Math.abs(v-(.5+p.getX(i)/2.54))<1e-6||Math.abs(v-p.getY(i)/2.54)<1e-6,label)
+     assert(Number.isFinite(uv1.getX(i)+uv1.getY(i)),label)
+    }
+   }
    if(dual){
     assert.equal(g.attributes.uv.count,g.attributes.uv1.count)
     assert.notDeepEqual(g.attributes.uv.array,g.attributes.uv1.array)
