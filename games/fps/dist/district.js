@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.js'
-import {Pack,texture,PI} from './geo.js?v=2.22.29'
-import {frontage,doorHead} from './gallery.js?v=2.22.29'
-import {halls} from './layout.js?v=2.22.29'
+import {Pack,texture,PI} from './geo.js?v=2.22.30'
+import {frontage,doorHead} from './gallery.js?v=2.22.30'
+import {halls} from './layout.js?v=2.22.30'
 const ink=0x1b282e,beam=0x475153,safety=0xd08b27,rust=0x8c3920,ivory=0xc6c6b4,glass=0x324657,white=0xffffff
 function plaques(m){
  for(const a of [...halls,{id:4,coat:0x1f3236,code:'B',sign:'EAST  QUAY'}]){
@@ -133,6 +133,62 @@ function services(g,trim,{w,d,h,id}){
   }
  }
 }
+// Four wire ropes end on a rigid spreader. The carriage stays aloft
+// when the container releases. All dimensions below are local to the
+// transfer hall. Pin centres follow the pockets on the moving load.
+const lockX=1.262,lockZ=2.74
+export function spreader(g,trim,x,z,y){
+ const enamel=0xb27329,cap=0xc58a37,alloy=0x87867d
+ for(const s of [-1,1]){
+  // Two folded side channels with a dark web, two crossheads and
+  // triangular braces under the hoist pick-up points.
+  const px=x+s*1.25,pz=z+s*lockZ
+  g.box(px,6.52,z,.171,.222,5.48,enamel,'plate',0,0,0,1,2.4)
+  for(const h of [6.418,6.632])g.box(px,h,z,.249,.039,5.56,cap)
+  g.box(x,6.521,pz,2.89,.206,.246,enamel,'plate',0,0,0,1.4,.28)
+  for(const h of [6.413,6.629])g.box(x,h,pz,2.912,.038,.297,cap)
+  trim.box(x,6.513,pz+s*.126,2.508,.116,.015,ink)
+  for(let j=-4;j<=4;j++)trim.box(x+.256*j,6.513,pz+s*.138,.127,.117,.014,cap,'flat',0,0,.34)
+  g.box(x,6.519,z+s*.6,2.39,.145,.171,beam)
+  trim.box(x,6.601,z+s*.6,2.451,.027,.242,alloy)
+  g.box(px,6.524,z,.205,.178,1.406,ink)
+  trim.box(px+s*.108,6.526,z,.028,.12,1.092,cap)
+  for(const k of [-1,1]){
+   const p=z+k*2.42,lx=x+s*lockX,lz=z+k*lockZ
+   g.beam([x+s*.417,6.55,lz],[px,6.55,z+k*1.985],.124,.126,beam)
+   g.box(lx,6.361,lz,.264,.088,.286,ink)
+   trim.cyl(lx,6.323,lz,.041,.064,.041,alloy)
+   trim.cyl(lx,6.378,lz+k*.155,.08,.039,.08,alloy,'flat',PI/2)
+   g.box(px,6.651,p,.248,.104,.294,ink)
+   for(const side of [-1,1]){
+    trim.box(px+side*.081,6.766,p,.043,.237,.182,cap)
+    trim.cyl(px+side*.12,6.806,p,.092,.047,.092,alloy,'flat',0,0,PI/2)
+   }
+   g.cyl(px,6.803,p,.132,.199,.132,beam,'flat',0,0,PI/2)
+   g.cyl(px,(y+6.808)*.5,p,.05,y-6.808,.05,ink)
+   g.cyl(px,6.923,p,.084,.179,.084,alloy)
+   for(let j=0;j<3;j++)trim.cyl(px,7.06+.048*j,p,.072,.026,.072,beam)
+   trim.cyl(px,y-.422,p,.089,.143,.089,alloy)
+  }
+ }
+}
+
+function cornerPockets(g){
+ for(const s of [-1,1])for(const k of [-1,1]){
+  const x=s*lockX,z=k*lockZ
+  g.box(x,2.545,z,.242,.062,.236,ink)
+  for(const f of [-1,1]){
+   g.box(x+f*.102,2.596,z,.038,.048,.236,beam)
+   g.box(x,2.596,z+f*.097,.166,.048,.042,beam)
+  }
+  g.box(x,2.465,k*2.932,.225,.195,.019,beam)
+  g.box(x,2.469,k*2.944,.107,.071,.012,ink)
+  // A corner casting is also visible when the container lands.
+  g.box(x,.114,k*2.929,.222,.184,.017,beam)
+  g.box(x,.106,k*2.94,.118,.078,.017,ink)
+ }
+}
+
 // Crane runway and trolley. Fixtures in the repair bay and pump house
 // are parked over the clear centre. The cargo hall keeps its four existing
 // suspension points. Nothing is added below the old hoist clearance.
@@ -151,6 +207,7 @@ function overhead(g,trim,a){
    trim.box(x,top+.591,z,.289,.471,.171,ink)
   }
  }
+ if(live)spreader(g,trim,cx,.35,top-.55)
  for(const z of live?[.35-2.42,.35+2.42]:[-2]){
   g.box(0,top,z,w-.624,.525,.431,paint,'plate',0,0,0,w/3,.29)
   for(const s of [-1,1]){
@@ -174,11 +231,6 @@ function overhead(g,trim,a){
    for(const k of [-1,1]){
     g.box(cx+s*.846,top+.003,z+k*.406,.451,.635,.206,ink)
     trim.cyl(cx+s*.846,top+.003,z+k*.538,.26,.077,.26,0x778081,'flat',PI/2)
-   }
-   if(live){
-    const x=cx+s*1.25
-    g.cyl(x,(y+6.1)/2,z,.051,y-6.1,.051,ink)
-    trim.cyl(x,6.354,z,.102,.225,.102,0x66594d)
    }
   }
   for(let i=-6;i<=6;i++)trim.cyl(cx+.126*i,y-.118,z,.711,.026,.711,ink,'flat',0,0,PI/2)
@@ -389,6 +441,7 @@ export function hoist(world,m){
   g.add('plane',.91*s,2.12,2.925*s,.67,.17,1,white,'serial',0,s>0?0:PI)
   g.add('plane',1.45*s,1.54,0,3.42,.73,1,ivory,'brand1',0,s*PI/2)
  }
+ cornerPockets(g)
  const cargo=g.build(m,true)
  const beacon=new T.Mesh(new T.SphereGeometry(.127,8,6),new T.MeshBasicMaterial({color:0xff5120}))
  beacon.position.set(5.35,8.12,-3.95)
