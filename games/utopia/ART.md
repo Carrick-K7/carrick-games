@@ -334,3 +334,20 @@ blender --background --factory-startup --python-exit-code 1 --python tools/mater
 - [站位脚本](tests/railViews.mjs) 提供 commuter 和 platforms 两组实机图。分别拍车头、灯组、窗内、轴箱、三档开门进度和连接处的弧线，逐站拍等车、到站和棚顶。旧版和新版使用同一站位及同一时钟，另由 [线路验收](tests/railFit.mjs) 校核停车位置、站牌双面、站台净空、扶梯与直梯运动。
 
 - 线路色带在两端驾驶车、三节中间客车及全部门扇使用 48 号漆面。白天与雨夜的光泽随车身朝向变化。原有门槛照明、行车方向、到站显示与开门时序分别保留。
+
+## V4.12.1　从候机厅到云端
+
+- 机身沿 [纵向截面](src/aeroLoft.ts) 在半径和轴心高度两条曲线上分别插值。舷窗、舱门、驾驶窗、接缝和色带共享蒙皮坐标。两翼以弦长、弯度、厚度和上反角确定翼面，翼梢随翼型连续上卷。机头朝局部 +X，左舷为 −Z。保留原有六套涂装配色。
+- [风扇前法兰](tools/fan_shroud.py)用 build123d 0.15.0 制作。直径 676 mm，轴向厚度 106 mm，在直径 592 mm 的分度圆上开 10 个通孔和沉孔，中央留出装配台阶。[短舱](src/turbofan.ts)包含卷边进气唇、内衬、22 片弯曲叶片、法兰、旋转导流锥、外罩和尾喷口。几何与时钟在本地生成。独立复建及回读命令如下。
+
+~~~sh
+"$CAD_PYTHON" tools/fan_shroud.py "$OUT"
+cmp "$OUT/inletHub.json" src/inletHub.json
+cmp "$OUT/inletHubFar.json" src/inletHubFar.json
+blender --background --factory-startup --python-exit-code 1 --python tools/material_stage.py -- --parts "$OUT/check" inletHub inletHubFar
+~~~
+
+- [起落架](src/undercarriage.ts)沿原航班的主轮俯仰支点补偿轮胎半径，静止、滑跑和落地都以 0.078 为基准。道面分层控制在该基准附近。起飞后前轮向后而主轮向内收，完全收起时六条轮胎均已进入机身。[跑道](src/bitumen.ts)共用 M12 碎石贴图，加入道面接缝、橡胶转印及距离过滤。
+- [廊桥](src/boardingBridge.ts)按实际前舱门的位置确定固定铰点、伸缩量和转角。边缘密封罩随机身曲率变形。机位为 A1 至 A6，原有两架动态客机和四架静态客机共用同一套几何。[航站楼](src/concourse.ts)的弧顶分开处理采光带与顶板，使用同一条拱线放置外肋、端墙和内侧吊点。控制室斜窗和地面灯具独立装配。
+- [实机镜头](tests/flightViews.mjs)使用 airframes、gates、terminal 三组，时间取自原有航班周期。航路、班次、机位和观景相机不变。
+- 起落架把开孔轮毂、制动盘、中央轮盖和八只螺帽分开建模。轮胎和轮毂共用收放支点，近远网格沿同一旋转截面生成。[地勤车](src/airside.ts)的斜风挡与车体逐层放样，配后视镜、格栅、雨刷与灯座。两档候机椅以同一曲面构造软垫，叉形椅脚与共用横梁相接。

@@ -16,6 +16,25 @@ export function aggregateTexture(){
 
 export const roadMaterial=`
 uniform sampler2D asphalt;
+// Main-gear pairs touch down at +50. The two directions share one
+// groove grid. Narrow transfer marks fade before they become subpixel.
+vec3 runwayFinish(vec3 a,vec2 p,float index){
+  float shift=index*.163;
+  float d=abs(p.x);
+  vec2 pixel=fwidth(p);
+  float wear=1.-smoothstep(.13,.94,max(pixel.x,pixel.y));
+  if(wear<=0.)return a;
+  vec2 line=abs(fract(p/vec2(4.5,5.7)+.5)-.5)*vec2(4.5,5.7);
+  float joint=1.-smoothstep(.008,.018+max(pixel.x,pixel.y),min(line.x,line.y));
+  a*=1.-.239*joint*(1.-smoothstep(.012,.131,max(pixel.x,pixel.y)));
+  float press=1.-smoothstep(4.,40.,abs(p.y-47.));
+  float wander=noise(vec2(p.y*.059,shift))-.5;
+  float tread=abs(abs(p.x+.164*wander)-1.24);
+  float envelope=1.-smoothstep(.268,1.04,tread);
+  float rubber=.47*noise(vec2(p.x*28.,p.y*.23+shift))+.53*noise(vec2(p.x*6.17+shift,p.y*.118));
+  float band=(1.-smoothstep(.034,.112+pixel.x,abs(tread-.196)))*(1.-smoothstep(.043,.26,pixel.x));
+  return a*(1.-wear*press*envelope*(.084+.45*rubber+.183*band))*(1.-.042*smoothstep(7.8,8.,d));
+}
 vec3 roadFinish(inout vec3 a,inout vec3 n,vec3 p,vec3 eye,vec3 key,
                 float style,float lateral,float day,float wetness){
   if(n.y<.79)return vec3(0.);

@@ -502,8 +502,9 @@ void main(){
      a=mix(rock,a,soil);
    }
    if(sty==7.){
-    float lateral=V.y==0.?0.:(V.y==1.?U.y:Q.z*6.08);
+    float lateral=V.y<=0.?0.:(V.y==1.?U.y:Q.z*6.08);
     if(V.y>0.)a=laneFinish(a,lateral);
+    if(V.y<-.5 && n.y>.79)a=runwayFinish(a,vec2(Q.x*18.,P.z),V.z);
     spec=roadFinish(a,n,P,eye,sun,sty,lateral,day,wet);
     // Warm pools on the expressway are centred beneath each span's light.
     vec2 q=abs(P.xz-vec2(-60.,-136.));
@@ -537,6 +538,34 @@ void main(){
    vec2 visibility=localVisibility(P,n,sun,sh);
    sh=visibility.x;
    contact=visibility.y;
+ }
+ // The departure hall has two rows on either side of the passage.
+ // Evaluate the nearest real pendant, clamping its projection to the
+ // luminous tube and to the interior of the vault.
+ if(abs(P.x-292.7)<8.46&&abs(P.z+16.)<11.78&&P.y>=4.655&&P.y<8.42){
+   vec2 hall=P.xz-vec2(292.7,-16.);
+   float row=clamp(floor((hall.x+7.46)/3.59+.5),0.,3.);
+   float lane=abs(hall.y)<5.5?3.:8.;
+   float mount=row==0.?6.198:lane==8.?7.45:7.27;
+   float x=-7.46+row*3.59;
+   vec3 light=vec3(x+clamp(hall.x-x,-1.483,1.483)-hall.x,
+     mount-.052-P.y,sign(hall.y)*lane-hall.y);
+   float below=smoothstep(-.09,.23,light.y);
+   float diffuse=max(0.,dot(n,light)*inversesqrt(.05+dot(light,light)));
+   float cone=(.39+.61*diffuse)*below/(1.+.136*dot(light,light));
+   float bounce=1.-smoothstep(7.71,8.45,abs(hall.x));
+   float strength=(.67+.33*lit)*bounce;
+   em+=a*vec3(1.,.938,.837)*(.133+.486*cone)*strength;
+   if(abs(P.y-4.6645)<.001&&n.y>.98){
+     vec2 st=hall/.638;
+     vec2 seam=abs(fract(st)-.5);
+     float bw=max(fwidth(st).x,fwidth(st).y);
+     float open=1.-smoothstep(.002,.005+bw,.5-max(seam.x,seam.y));
+     a*=1.-.315*open*(1.-smoothstep(.016,.234,bw))+.045*(hash(floor(st))-.5);
+     vec3 imageLight=reflect(-eye,n);
+     float highlight=max(0.,dot(imageLight,normalize(light)));
+     spec+=vec3(.171,.158,.135)*pow(highlight,66.)*strength;
+   }
  }
  if(P.x>290.&&P.x<521.&&abs(P.z)<150.&&P.y<7.){
     if(P.y<.184&&n.y>.6){
