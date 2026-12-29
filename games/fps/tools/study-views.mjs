@@ -91,6 +91,35 @@ export function jointViews(){
 }
 
 
+// Use the combat renderer itself. Avoid allied close-camera hiding, keep
+// the two teams at identical distances and match both sides of the LOD.
+export function operatorViews(){
+ const shots=[]
+ for(const [place,x,z] of [['pier',11,198],['hall',9,-2]]){
+  for(const team of [0,1]){
+   const add=(name,d,angle,pitch,move=0,phase=0)=>{
+    const actor={team,angle,move,phase}
+    shots.push({name:place+'-'+team+'-'+name,gun:14,action:'uniform',actor,pose:[x,z,x,z-d,pitch]})
+   }
+   for(const [name,angle] of [['front',0],['quarter',-.59],['ears',1.42],['back',2.94]]){
+    add(name,1.17,angle,.05)
+    add('full-'+name,2.66,angle,-.24)
+   }
+   for(const [j,phase] of [0,1.4,3.1,4.7].entries())add('step-'+j,3.6,-1.34,-.18,.78,phase)
+   // Real roster slots. Both teams use the same six head profiles.
+   for(let i=0;i<6;i++){
+    const person=(team?18:6)+i
+    const actor={team,angle:place==='pier'?-.38:0,move:0,phase:0,person}
+    shots.push({name:place+'-'+team+'-face-'+i,gun:14,action:'uniform',actor,pose:[x,z,x,z-1.028,.076]})
+   }
+   if(place==='pier'){
+    for(const d of [4,8,15,18,20,26,30])add('range-'+d,d,.32,-.41/d)
+   }
+  }
+ }
+ return shots
+}
+
 // Match the palm-sized details and the full overlay in the two
 // directions of the installation animation, outside and under cover.
 export function hardwareViews(){

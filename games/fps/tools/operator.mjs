@@ -297,7 +297,7 @@ function face(g){
  const depth=(x,h)=>{
   const u=abs(x),ridge=clip((h-55)/30)
   return 65-.0047*u*u-.0000037*u**4
-   +2.7*bell((h-61)/4.8)*bell((u-17)/15)-3.6*orbit(x,h)
+   +2.7*bell((h-61)/4.8)*bell((u-17)/15)-2.93*orbit(x,h)
    +2.1*bell((h-78)/6.5)*bell((u-21)/11)
    +11.4*ridge*bell(u/(4.3+ridge*1.6))-7*clip((49-h)/8)
    -28*clip((u-23)/23)**2.4-6*clip((h-75)/11)**2
@@ -316,52 +316,114 @@ function face(g){
   }
   g.poly(pos,triangles,null,shade)
  }
- paint(0xb67b58)
- strip(1,hi?44:16,hi?17:6,(u,v)=>{
-  const x=(u-.5)*93,h=43+v*44
-  return [x,h,0,.82-.43*orbit(x,h)-.25*bell((h-52)/7)+.06*bell((h-77)/3)-.62*clip((abs(x)-23)/23)]
- })
+ // Use one indexed mask, open only along the two eye apertures.
+ // The bridge, temples and corners share their vertices across the
+ // horizontal seam. There is no floating skin sheet under either eye.
+ const inner=hi?5:3,opening=hi?16:g.l?8:4,outer=hi?7:4,half=inner+opening+outer
+ const contour=(s,u,v)=>{
+  const x=8.7+15.7*u,k=u===1?0:sin(u*PI)**.75
+  const y=70.1-.061*(x-16.5)+.135*s+(v-.54)*k*(3.3+.51*(1-u))-.14*sin(2*u*PI)*k
+  const z=.27+k*(.98-.32*(2*v-1)**2)
+  return [x,y,z,.47+.32*sin(v*PI)+.15*k+.056*v]
+ }
+ const mask=(x,below,step)=>{
+  const w=abs(x),s=x>0?1:-1,u=clip((w-8.7)/15.7),k=sin(u*PI)
+  const [a,h,d]=contour(s,u,g.l?(below?1:0):.5)
+  const corner=bell((w-a)/1.9)
+  const seam=h-.135*s*clip(1-w/8.7)
+  const r=step*min(1,abs((below?87:43)-seam)/14)
+  const y=seam+(below?r:-r),bridge=bell(w/5.5),rim=bell((w-16)/12)
+  const roll=clip(r/(below?3.5:2.32))
+  const falloff=1-roll*roll*(3-2*roll)
+  const fold=(below?.105:.17)*bell((r-(below?2.25:1.74))/.48)*k
+  const base=.41*bridge-.127*bell((y-74)/1.66)*rim
+  const lift=(d+.24-base+.12*k*sin(PI*roll*2))*corner*falloff
+  const tone=.832-.305*orbit(x,y)-.218*bell((y-52)/7)+.045*bell((y-77)/4)
+   -.56*clip((w-23)/23)-.217*bell((y-65)/3.1)*rim+.035*bridge
+   +.017*sin(1.06*x+.38*y)*cos(.83*y-1.24*x)
+   +corner*(.114*k*bell((r-.54)/.39)-.15*bell(r/.26))-fold
+  return [x,932-y,-depth(x,y)-base-lift,g.l?tone:tone*(1-.62*k*bell(r/1.55))]
+ }
+ paint(0xae795a)
+ const points=[],tris=[],values=[],middle=[]
+ const quad=(a,b,c,d)=>tris.push([a,b,c],[b,d,c])
+ for(const below of [false,true]){
+  const rings=hi?[0,.28,.6,1.07,1.67,2.19,3.12,4.45,6,8.2,11,14]:g.l?[0,.57,1.69,3.23,6.2,10,14]:[0,2.16,5.84,10.5,14]
+  if(!below)rings.push(...(hi?[18,23]:[21]))
+  let prev
+  for(const step of rings){
+   const row=[]
+   for(let col=-half;col<=half;col++){
+    const t=abs(col),i=t-inner
+    const x=Math.sign(col)*(i<0?8.7*t/inner:i<=opening?8.7+15.7*i/opening:24.4+22.1*(i-opening)/outer)
+    // The distant figure has no separate eye patch. Close its
+    // opening on a shared shaded centre row instead.
+    if(below&&!step&&(!g.l||i<=0||i>=opening)){
+     row.push(middle[col+half]);continue
+    }
+    const [a,b,c,tone]=mask(x,below,step)
+    row.push(points.length)
+    if(!below&&!step)middle.push(points.length)
+    points.push([a,b,c]);values.push(tone)
+   }
+   const [top,bottom]=below?[prev,row]:[row,prev]
+   if(prev)for(let i=0;i<2*half;i++){
+    quad(top[i],top[i+1],bottom[i],bottom[i+1])
+   }
+   prev=row
+  }
+ }
+ g.poly(points,tris,null,values)
  if(!g.l)return
  for(const s of [-1,1]){
-  const center=x=>70.3-.078*(x-16.5)
-  const eye=(u,v)=>{
-   const x=8.8+15.6*u,k=sin(u*PI)**.81
-   const y=center(x)+(v-.5)*k*3.75
-   return [x,y,.59+k*(1.63-.34*(2*v-1)**2)]
-  }
-  paint(0x896f5c)
-  strip(s,hi?16:6,hi?4:2,eye)
+  const eye=(u,v)=>contour(s,u,v)
+  // The narrow waterline closes the rim exactly, including at the
+  // canthi. Extend the iris just under it and shade the upper cornea.
+  paint(0x96867a)
+  strip(s,opening,hi?6:3,(u,v)=>{
+   const [x,y,z,b]=eye(u,v)
+   return [x,y,z,b*(.74+.22*sin(PI*u)+.075*v-.186*bell(v/.21))]
+  })
+  paint(0x724331)
+  for(const lower of [0,1])strip(s,opening,1,(u,v)=>{
+   const [x,y,z]=eye(u,lower),edge=lower?v:1-v
+   return [x,y,z+.24*edge,.56+.11*edge+.24*lower]
+  })
+  // The iris follows the cornea; clip it under the lids. Its outer
+  // edge narrows at the base instead of filling a rectangular strip.
   paint(0x392a22)
-  strip(s,hi?10:4,hi?4:2,(u,v)=>{
-   const [x,y,d]=eye(.5+(u-.5)*.38,.016+.98*v)
-   return [x,y,d+.19,.63+.45*v]
+  strip(s,hi?13:4,hi?8:2,(u,v)=>{
+   const w=(u-.5)*.398*Math.sqrt(1-.45*(2*v-1)**2)
+   const [x,y,d]=eye(.485+w,.015+.968*v)
+   return [x,y,d+.16,.55+.78*sin(u*PI)*v+.164*cos(u*PI*16+v*.7)*v]
   })
-  paint(0x35231b)
-  strip(s,hi?16:5,1,(u,v)=>{
-   const [x,y,d]=eye(u,0)
-   return [x,y-(1-v)*(.4+.6*sin(u*PI)),d+.21]
-  })
-  if(hi){
-   paint(0x170f0c)
-   strip(s,8,3,(u,v)=>{
-    const [x,y,d]=eye(.5+(u-.5)*.205,.42+(v-.5)*.72*sin(u*PI)**.55)
-    return [x,y,d+.37]
+  {
+   paint(0x1c1614)
+   strip(s,hi?9:4,hi?6:3,(u,v)=>{
+    const [x,y,d]=eye(.485+(u-.5)*.149*Math.sqrt(1-.97*(2*v-1)**2),.11+.74*v)
+    return [x,y,d+.35]
    })
-   paint(0xf0d9bf)
-   const [x,y,z]=eye(.5+s*.056,.28)
-   g.pod(s*x,932-y,-depth(x,y)-z-.41,.4,.35,.2,6,3)
-   for(const k of [-1,1]){
-    paint(k<0?0x915739:0xa87354)
-    strip(s,16,3,(u,v)=>{
-     const [x,y,d]=eye(u,k<0?0:1)
-     return [x,y+k*(v*(.87+1.45*sin(u*PI))+(k<0?.54:0)),d+.06+.23*sin(v*PI)-v*v*(d+.14),.78+.22*sin(v*PI)]
-    })
+   paint(0xf6e7d1)
+   const [x,y,z]=eye(.485+s*.056,.29)
+   if(hi)g.pod(s*x,932-y,-depth(x,y)-z-.46,.27,.23,.18,7,4)
+   else{
+    const h=932-y,f=-depth(x,y)-z-.54
+    g.poly([[s*x-.23,h-.18,f],[s*x,h+.16,f],[s*x+.22,h-.06,f]],[[0,1,2]])
    }
   }
-  paint(0x40291d)
-  strip(s,hi?17:6,hi?3:1,(u,v)=>{
-   const x=5.1+24.8*u,h=65.0-2.9*sin(PI*u*.94)-.81*u,width=3.2*(1-.87*u**3)*(.5+.5*clip(u*8))
-   return [x,h+width*(v-.5),.62+.5*sin(v*PI),.63+.39*v+.45*u**3]
+  paint(0x38261e)
+  strip(s,hi?19:5,1,(u,v)=>{
+   const [x,y,d]=eye(u,0)
+   return [x,y+(v-.84)*(.16+.28*sin(u*PI)),d+.434,.63+.47*u]
+  })
+  paint(0x473125)
+  strip(s,hi?22:6,hi?4:1,(u,v)=>{
+   const x=5.3+24.4*u,h=65.61-2.04*sin(PI*u*.95)-1.1*u+.23*s
+   const taper=.11+.89*max(0,sin(PI*u**.78))**.47
+   const width=(3.15-.83*u)*taper
+   const grain=hi?.104*sin(68*u+v*3.9)+.068*cos(39*u+v*5):0
+   return [x,h+width*(v-.5)+grain,.19+.56*sin(v*PI)*taper+.14*taper,
+    .6+.49*v+.65*(1-taper)+grain*1.14]
   })
  }
 }
@@ -382,7 +444,7 @@ function headgear(g){
  face(g)
  // The folded gaiter follows the bridge of the nose, falling away at
  // the cheekbones and gathering under the chin. Keep its silhouette at range.
- cloth(.9)
+ cloth(.84)
  const K=hi?22:mid?8:4
  const wrap=(a,t)=>{
   const f=-sin(a),nose=max(0,f)**16,b=sin(t*PI),u=cos(a)
@@ -391,7 +453,7 @@ function headgear(g){
   const h=138-(54+5.4*nose+2.6*f)*t+1.95*b*sin(4*a+t*10)
   const x=(30+17*Math.sqrt(t))*sp(u,.86)*r
   const z=-15+5*t-(39+17*Math.sqrt(t))*sp(f,.86)*r-10*nose*t*t-4.0*max(0,f)**2+8.6*max(0,-f)**1.2
-  return [x,h,z,.91+.081*fold]
+  return [x,h,z,.9+.116*fold+.037*sin(9*a+t*8)]
  }
  const rows=Array.from({length:K+1},(_,i)=>[i,0,0,1,1])
  g.loft(rows,N,1,(a,k)=>[1,0,wrap(a,k/K)[3]],(_,a,k)=>{
@@ -408,22 +470,35 @@ function headgear(g){
    [36,0,-3,54,62],[47,0,-3,56,65],[56,0,-3,58,68],[60,0,-3,59,69]]
  const rim=(a,w,d,h,lift=1)=>[w*cos(a),h+lift*(8.8*sin(a)+2.4),-3+d*sin(a)]
  const crease=a=>.012*sin(10*a)+.007*sin(23*a)
- cloth(1.18)
- shell(dome,N,1,(a,k)=>[1+crease(a)*min(1,k*.4),-(8.8*sin(a)+2.4)*max(0,1-k*.23),1+.025*sin(a*9)])
+ // Cut the cover from the same ripstop as the sleeves. The bottom
+ // band still follows the original head silhouette across detail levels.
+ if(mid)g.use('cloth',0xc9c4ae,textile)
+ else cloth(1.1)
+ shell(dome,N,1,(a,k)=>[1+crease(a)*min(1,k*.4),-(8.8*sin(a)+2.4)*max(0,1-k*.23),1+.043*sin(a*9)+.037*cos(a*6-k*.86)])
  solid(0x292a22)
  pipe(arc(a=>rim(a,59,69,60)),1.76)
  if(mid){
-  solid(0x4c4939)
-  shell([[39,0,-3,55.8,64.2],[49,0,-3,57.6,66.9]],N,1,
-   (a,k)=>[1,-(8.8*sin(a)+2.4)*(.58-.21*k),1])
+  // Keep the elastic outside the fabric peaks. Bury the rolled ends in
+  // the cover instead of closing a cylinder across the wearer's head.
+  cloth(.615)
+  const band=hi?[[51,55.7,65,.63],[50.1,58.67,68.82,.63],[49.3,58.93,69.07,.60],
+   [48.6,58.81,68.91,.58],[40.4,57.11,66.59,.41],[39.7,57.15,66.61,.395],
+   [39,56.81,66.27,.383],[38.5,53.85,62,.37]]
+   :[[50,58.84,69.17,.61],[39,57.02,66.94,.38]]
+  g.loft(band.map(([h,w,d])=>[932-h,0,-3,w-1.28,d-1.28]),N,1,
+   (a,k)=>[1+crease(a)*.41,-(8.8*sin(a)+2.4)*band[k][3],hi?[.67,.77,1.17,.89,.94,1.16,.77,.65][k]:1],null,false)
  }
  if(hi)for(const s of [-1,1]){
   // Low profile web loops on the cloth cover. Keep the brow clear.
-  const strip=a=>[s*27,42+a,-61+a*.19]
-  solid(0x38382e)
-  pipe([strip(-6),strip(0),strip(9)],3.9,6)
-  solid(0x73694e)
-  pipe([strip(-5),[s*27,41,-64],strip(6)],2.8,6)
+  // Lay the small web loops across the band with a rolled edge.
+  g.setPivot(s*27,932-42,-61.45,.14,-s*.45,-s*.02)
+  solid(0x393934)
+  g.box(0,0,0,8.2,17,4.3,1.35)
+  cloth(.94)
+  g.box(0,.2,-1.7,6.85,15.85,2.7,.94)
+  solid(0x444234)
+  for(const y of [-4.35,4.5])g.box(0,y,-3.03,6.76,1.42,.78)
+  g.restore()
   solid(0x34352d)
   g.box(s*54,932-43,-11,6,15,10,1,[.13,0,-s*.14])
   solid(0x817961)
@@ -446,10 +521,17 @@ function headgear(g){
   solid(0x5c5b49)
   g.pod(8*s,0,0,9,20,15,hi?14:7,hi?7:4,.71)
   if(hi){
-   solid(0x2b2b22)
-   g.box(17*s,0,0,2,14,14,1)
-   solid(0x73715b)
-   g.pin([16*s,9,1],[19*s,9,1],3.2,9)
+   solid(0x2c2d28)
+   g.panel(0,16*s,4.25,[[-12,-4],[-8,-10],[3,-10],[8,-6],[8,7],[4,10],[-7,9],[-12,4]],1.01)
+   solid(0x696754)
+   g.panel(0,17.95*s,1.6,[[-10,-4],[-7,-8],[3,-8],[6,-5],[6,6],[3,8],[-7,7],[-10,4]],.49)
+   solid(0x37372f)
+   for(let i=-1;i<=1;i++)g.box(s*18.76,-2+i*2.82,0,.8,1.52,10,.0)
+   g.pin([13*s,10,1],[18*s,10,1],4.3,12)
+   solid(0x746f5c)
+   g.pin([16*s,10,1],[19*s,10,1],3.14,12)
+   g.pin([18*s,10,1],[19.5*s,10,1],1.57,8)
+   solid(0x4f5047)
    for(const k of [-1,1])g.tube([[s*12,-10,k*12],[s*15,7,k*12],[s*12,22,k*7],[s*3,32,k*5]],1.5,5)
   }
   g.restore()
