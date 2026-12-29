@@ -34,8 +34,12 @@ afterAll(() => {
   maps.forEach(t => t.dispose()); geo.forEach(g => g.dispose());
   for (const subset of clothSections.values()) subset.forEach(m => m.geometry.dispose()); scene.clear();
 });
+function stillLife() {
+  return ['table-oak','table-walnut','table-satin','table-pad','thrown-porcelain','cut-quince']
+    .map(part=>scene.getObjectByName('salon/'+part) as THREE.Mesh);
+}
 const caster = new THREE.Raycaster();
-function cast(p: XYZ, dir: XYZ, far: number, list: THREE.Object3D[] = staticSurfaces) {
+function cast(p: XYZ, dir: XYZ, far: number, list: THREE.Object3D[] = [...staticSurfaces,...stillLife()]) {
   caster.set(new THREE.Vector3(...p), new THREE.Vector3(...dir).normalize()); caster.far = far;
   return caster.intersectObjects(list, true)[0];
 }
@@ -285,14 +289,16 @@ describe('atelier furniture: completed, placed surfaces rather than semantic mar
       const parents = new Map<string, string>(), points = new Map<string, THREE.Vector3>();
       const key = (p: THREE.Vector3) => [p.x, p.y, p.z].map(n => Math.round(n * 1e5)).join('/');
       const root = (k: string): string => { const p = parents.get(k); if (!p || p === k) return k; const r = root(p); parents.set(k, r); return r; };
-      for (const mesh of staticSurfaces.filter(n => colors.includes((n.material as THREE.MeshStandardMaterial).color.getHex()))) {
+      for (const mesh of [...staticSurfaces,...stillLife()].filter(n => colors.includes((n.material as THREE.MeshStandardMaterial).color.getHex()))) {
         const a = mesh.geometry.getAttribute('position');
-        for (let i = 0; i < a.count; i += 3) {
-          const dy = (a.getY(i) - y) / s;
-          if (dy < .31 || dy > 1.38 || Math.hypot(a.getX(i) - x, a.getZ(i) - z) > .57 * s) continue;
+        const indices=mesh.geometry.index;
+        const vertex=(j:number)=>indices?indices.getX(j):j;
+        for (let i = 0; i < (indices?.count??a.count); i += 3) {
+          const dy = (a.getY(vertex(i)) - y) / s;
+          if (dy < .31 || dy > 1.38 || Math.hypot(a.getX(vertex(i)) - x, a.getZ(vertex(i)) - z) > .57 * s) continue;
           const keys: string[] = [];
           for (let j = i; j < i + 3; j++) {
-            const p = new THREE.Vector3((a.getX(j) - x) / s, (a.getY(j) - y) / s, (a.getZ(j) - z) / s), k = key(p);
+            const p = new THREE.Vector3((a.getX(vertex(j)) - x) / s, (a.getY(vertex(j)) - y) / s, (a.getZ(vertex(j)) - z) / s), k = key(p);
             if (!points.has(k)) { parents.set(k, k); points.set(k, p); } keys.push(k);
           }
           for (const k of keys.slice(1)) parents.set(root(k), root(keys[0]));

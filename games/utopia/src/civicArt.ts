@@ -1,3 +1,5 @@
+import { civicBed } from './civicBeds.ts'
+import { masonry } from './brick.ts'
 import { publicEntrance } from './civicEntrance.ts'
 import { elevation as e } from './facadeSurface.ts'
 import { civicFront } from './civicDetails.ts'
@@ -7,17 +9,22 @@ import { type Kit, paper, cream, ink, glass, iron } from './kit.ts'
 
 export function civicBuilding(k: Kit, l: Lot, kind: 'hospital' | 'fire' | 'police' | 'school') {
   const color = { hospital: 0x099777, fire: 0xc33e30, police: 0x235288, school: 0xad5534 }[kind]
-  const wall = { hospital: paper, fire: 0xe78c60, police: 0xb6cad4, school: 0xf2c780 }[kind]
+  const wall = { hospital: paper, fire: 0xe78c60, police: 0xb6cad4, school: 0xd37a53 }[kind]
+  const finish = (w: number, h: number, d: number) => kind === 'school' ? masonry(w, h, d) : 0
   const h = l.h - 1.5, detailed = kind === 'hospital' || kind === 'school'
   k.box(0, 0.08, 0, 8.58, 0.18, 8.58, 0xbec3ba,e.stone(8.58,.18,8.58))
   // The lower floor is a real lobby with an open portal to the street.
-  k.box(0, (h + 2.38) / 2, -0.6, 7.8, h - 2.38, 5.8, wall)
+  k.box(0, (h + 2.38) / 2, -0.6, 7.8, h - 2.38, 5.8, wall, finish(7.8, h - 2.38, 5.8))
   k.box(0, 0.2, 0, 7.8, 0.04, 4.36, 0xddd7c6)
   k.box(0, 1.22, -2.86, 7.8, 2.44, 1.36, cream)
   k.box(0, 2.36, 0, 7.8, 0.09, 4.5, cream)
   for (const s of [-1, 1]) {
-    k.box(3.84 * s, 1.22, 0, 0.12, 2.44, 4.43, wall)
-    k.box(2.31 * s, 1.22, 2.24, 3.18, 2.44, 0.13, wall)
+    k.box(3.84 * s, 1.22, 0, 0.12, 2.44, 4.43, wall, finish(.12, 2.44, 4.43))
+    k.box(2.31 * s, 1.22, 2.24, 3.18, 2.44, 0.13, wall, finish(3.18, 2.44, .13))
+    if (kind === 'school') {
+      k.box(2.47 * s, 2.39, 2.332, 2.96, .126, .124, cream, e.stone(2.96, .126, .124))
+      k.box(3.92 * s, 2.39, -.6, .12, .126, 5.89, cream, e.stone(.12, .126, 5.89))
+    }
     k.box(s * 0.88, 1.15, 2.51, 0.24, 2.3, 0.62, color)
     k.box(s * 0.735, 1.15, 2.52, 0.05, 2.3, 0.64, iron)
   }
@@ -45,8 +52,7 @@ export function civicBuilding(k: Kit, l: Lot, kind: 'hospital' | 'fire' | 'polic
       k.box(x, 2.72, 2.48, 2.55, 0.18, 0.28, color)
       k.cyl(x, 2.831, 2.525, .25, .071, ink,e.steel)
     } else {
-      k.box(x, 0.37, 3.12, 1.97, 0.42, 0.56, cream)
-      k.add('round', x, 0.69, 3.12, 1.85, 0.4, 0.52, 0x66985c)
+      civicBed(k, kind, x)
     }
   }
   k.box(0, 4.02, 2.28, 2.36, 3.36, 1.02, kind === 'school' ? cream : color)

@@ -56,7 +56,7 @@ export function furnitureContactMap() {
   // becomes width). The lower cover alone bears on the walnut.
   mark(living,-.45,.06,.27,.195,.006,.089);
   foot(living,.60,.13,.067,.103); // outer foot of the saucer, 48% of radius
-  foot(living,.05,-.25,.061,.096);
+  foot(living,.05,-.25,.048,.092); // unglazed foot, not the widest course of the vase
   mark(tea,.205,0,.552,.332,.019,.067);
   mark(tea,-.649,.370,.139,.103,.018,.043,.41);
   foot(tea,B.kettleRest[0],B.kettleRest[2],.129,.090);
@@ -113,10 +113,15 @@ const registered = new WeakMap<THREE.Scene, Receivers>();
 /** Registration does not patch materials during geometry construction. This
  * keeps the unmodified position shaders eligible for static range analysis. */
 export function registerFurnitureReceivers(scene:THREE.Scene,tea:Rig,
-    {oak,walnut,rug,tile,black}:Record<'oak'|'walnut'|'rug'|'tile'|'black',Material>) {
+    {oak,walnut,rug,tile,black}:Record<'oak'|'walnut'|'rug'|'tile'|'black',Material>,
+    tables?:Record<'oak'|'walnut',Material>) {
   const materials: Receivers['materials']=new Map([
     [oak,'oak'],[walnut,'walnut'],[rug,'roof'],[tile,'cup'],[black,'kettle'],
   ]);
+  if(tables){
+    materials.set(tables.oak,'oak');
+    materials.set(tables.walnut,'walnut');
+  }
   registered.set(scene,{materials,tea});
 }
 

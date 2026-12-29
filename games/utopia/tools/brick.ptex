@@ -1,0 +1,142 @@
+{
+  "label": "Graph",
+  "name": "QingyuPressedBrick",
+  "node_position": {
+    "x": 0,
+    "y": 0
+  },
+  "parameters": {},
+  "type": "graph",
+  "nodes": [
+    {
+      "name": "Sand",
+      "type": "perlin",
+      "node_position": {
+        "x": -640,
+        "y": -180
+      },
+      "parameters": {
+        "scale_x": 149,
+        "scale_y": 78,
+        "iterations": 4,
+        "persistence": 0.525
+      },
+      "seed_int": 7351
+    },
+    {
+      "name": "Kiln",
+      "type": "perlin",
+      "node_position": {
+        "x": -640,
+        "y": 110
+      },
+      "parameters": {
+        "scale_x": 17,
+        "scale_y": 11,
+        "iterations": 5,
+        "persistence": 0.492
+      },
+      "seed_int": 6324
+    },
+    {
+      "name": "Clay",
+      "type": "shader",
+      "parameters": {},
+      "node_position": {
+        "x": -284,
+        "y": -132
+      },
+      "seed_int": 0,
+      "shader_model": {
+        "name": "Fired brick face",
+        "shortdesc": "Pressed brick from the campus quadrangle",
+        "longdesc": "Offset stretchers, pressed sand and clay firing variations over 2.4 by 1.2 metres.",
+        "inputs": [
+          {
+            "name": "fine",
+            "label": "Pressed sand",
+            "default": "0.5",
+            "type": "f"
+          },
+          {
+            "name": "vein",
+            "label": "Firing",
+            "default": "0.5",
+            "type": "f"
+          }
+        ],
+        "parameters": [],
+        "global": "",
+        "instance": [
+          "float $(name)_brick(vec2 p,float sand,float fire){",
+          "  vec2 grid=p*vec2(10.,16.);",
+          "  grid.x+=.5*mod(floor(grid.y),2.);",
+          "  vec2 ij=mod(floor(grid),vec2(10.,16.));",
+          "  vec3 seed=fract(ij.xyx*vec3(.1031,.103,.0973));",
+          "  seed+=dot(seed,seed.yzx+32.37);",
+          "  vec2 batch=fract((seed.xx+seed.yz)*seed.zy);",
+          "  vec2 local=fract(grid);",
+          "  float striae=sin(2.*3.14159265*(19.*local.y+.4*fire+.74*batch.y+.087*local.x));",
+          "  float pore=1.-smoothstep(.09,.36,sand);",
+          "  float face=clamp(.69+.222*(batch.x-.5)+.098*(fire-.5)+.133*(sand-.5)+.013*striae-.094*pore,.424,.921);",
+          "  vec2 edge=min(local,1.-local)*vec2(240.,75.);",
+          "  float gap=min(edge.x,edge.y)+2.1*(sand-.5)+1.32*(fire-.5);",
+          "  float corner=length(max(vec2(8.5)-edge,vec2(0.)));",
+          "  gap-=max(0.,corner-max(0.,8.5-min(edge.x,edge.y)));",
+          "  return mix(.145+.058*(sand-.5),face,smoothstep(3.31,7.7,gap));",
+          "}"
+        ],
+        "code": "",
+        "outputs": [
+          {
+            "f": "$(name)_brick($uv,$fine($uv),$vein($uv))",
+            "shortdesc": "Pressed brick",
+            "longdesc": "Ten by sixteen courses with recessed pale mortar"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Material",
+      "type": "material",
+      "node_position": {
+        "x": 54,
+        "y": -210
+      },
+      "parameters": {
+        "albedo_color": {
+          "type": "Color",
+          "r": 1,
+          "g": 1,
+          "b": 1,
+          "a": 1
+        },
+        "size": 8,
+        "metallic": 0,
+        "roughness": 0.68,
+        "normal_scale": 1
+      },
+      "seed_int": 0
+    }
+  ],
+  "connections": [
+    {
+      "from": "Sand",
+      "from_port": 0,
+      "to": "Clay",
+      "to_port": 0
+    },
+    {
+      "from": "Kiln",
+      "from_port": 0,
+      "to": "Clay",
+      "to_port": 1
+    },
+    {
+      "from": "Clay",
+      "from_port": 0,
+      "to": "Material",
+      "to_port": 0
+    }
+  ]
+}
