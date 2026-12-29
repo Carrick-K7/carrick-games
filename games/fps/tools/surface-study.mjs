@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url'
 import {join,extname} from 'node:path'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
-import {hardwareViews,bladeViews,trimViews,opticViews,castViews,separationViews,contactViews,groundViews,fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
+import {looseViews,jointViews,hardwareViews,bladeViews,trimViews,opticViews,castViews,separationViews,contactViews,groundViews,fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
 
 const [label,...args]=process.argv.slice(2)
 assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]+$/.test(label||''),'Specify a new name for this capture')
@@ -25,7 +25,7 @@ const version=(await readFile(new URL('../VERSION',import.meta.url),'utf8')).tri
 const directory=fileURLToPath(new URL('../../../.ci/fps-study/',import.meta.url))
 const out=join(directory,label)
 const subset=new RegExp(option('views','.*')),keep=new RegExp(option('keep','.*'))
-const views=(args.includes('--hardware')?hardwareViews():args.includes('--blades')?bladeViews():args.includes('--trim')?trimViews():args.includes('--optics')?opticViews():args.includes('--cast')?castViews():args.includes('--separation')?separationViews():args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
+const views=(args.includes('--dropped')?looseViews():args.includes('--joints')?jointViews():args.includes('--hardware')?hardwareViews():args.includes('--blades')?bladeViews():args.includes('--trim')?trimViews():args.includes('--optics')?opticViews():args.includes('--cast')?castViews():args.includes('--separation')?separationViews():args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
 assert(views.length&&new Set(views.map(v=>v.name)).size===views.length)
 await mkdir(directory,{recursive:true})
 await mkdir(out)
@@ -47,15 +47,16 @@ try{
   return route.fulfill({path:join(root,url.pathname.slice(1)),contentType:mime[extname(url.pathname)]||'application/octet-stream'})
  })
  await page.goto(origin)
- const device=await page.evaluate(async({soft,compact,large,lens,quality,brightness,version,ids})=>{
+ const device=await page.evaluate(async({soft,compact,large,lens,quality,brightness,version,ids,drops})=>{
   const load=name=>import('/'+name+'.js?v='+version)
-  const [{Round},{Display},{prepare,propDetail,propAtlas},{groupIndex},{collect,finishProp},{roofs},{pickAttachment,customize},{cast}]=
+  const [{Round},{Display},{prepare,propDetail,propAtlas,gearContact},{groupIndex},{collect,finishProp},{roofs},{pickAttachment,customize},{cast}]=
    await Promise.all(['sim','render','preparation','loadout','collection','roofs','attachments','handling'].map(load))
   const drawSight=lens?(await load('hud')).drawSight:null
   const composite=lens?document.createElement('canvas'):null
   const seed=()=>{let x=537224;Math.random=()=>((x=Math.imul(x,1664525)+1013904223>>>0)/4294967296)}
   seed()
   const art=await prepare(compact?'field':'catalog',ids)
+  if(drops&&!await gearContact())throw Error('Missing field contact sheet')
   const canvas=document.querySelector('canvas'),gl=soft?null:canvas.getContext('webgl2',
    {antialias:quality!==0,alpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'})
   if(!gl&&!soft)throw Error('No WebGL 2 hardware renderer')
@@ -113,7 +114,7 @@ try{
   // limit for every performance run and all unflagged captures.
   if(large){view.resize();view.gl.setSize(innerWidth,innerHeight,false)}
   const vehicle={...field.vehicle}
-  window.capture=({name,gun,pose,action,t,cook=0,optic,fitting,socket,sample,variant=0,settle=5})=>{
+  window.capture=({name,gun,pose,action,t,cook=0,optic,fitting,socket,sample,loose,pair,variant=0,settle=5})=>{
    const station=action==='case'||action==='disarm',tube=action==='rocket'
    const r=station?(bomb??=new Round({...config,format:2})):field,p=r.p
    seed()
@@ -121,9 +122,11 @@ try{
    const [x,z,tx,tz,pitch,y=0]=pose
    Object.assign(p,{x,z,y,pitch,yaw:Math.atan2(tx-x,z-tz),climb:null,ride:false,hp:100,moving:0})
    Object.assign(r,{time:7,launcher:tube,units:[p],throwTime:0,cook,reload:0,ads:0,sprint:0,swap:0,channel:0,slot:groupIndex(gun)})
+   r.drops.length=0
+   if(loose)r.dropGun({x:tx,z:tz,y,yaw:loose[1]},loose[0],4)
    Object.assign(r.vehicle,vehicle)
    r.items[r.slot]=gun
-   const mask=fitting?pickAttachment(gun,0,socket,fitting):optic?pickAttachment(gun,0,1,optic):0
+   const mask=pair?pair.reduce((v,[bit,key])=>pickAttachment(gun,v,bit,key),0):fitting?pickAttachment(gun,0,socket,fitting):optic?pickAttachment(gun,0,1,optic):0
    if(fitting&&!mask)throw Error('Missing fitting '+name)
    r.mods[gun]=mask
    r.arsenal[gun]=customize(gun,mask)
@@ -197,6 +200,7 @@ try{
     throw Error('Wrong fitting '+name)
    if(gl?.isContextLost())throw Error('Context loss '+name)
    if(action==='turn'&&!r.inspection.active||action==='load'&&!r.reload)throw Error('Pose failed '+name)
+   if(loose&&!view.loot.some(o=>o.visible&&o.name==='gear'+loose[0]+'_1'))throw Error('Missing drop '+name)
    const level=view.held?.userData.level
    if(station||tube){
     const prop=view.vm.getObjectByName(station?'Demolition case':'Launcher')
@@ -245,7 +249,7 @@ try{
   }
   const ext=gl?.getExtension('WEBGL_debug_renderer_info')
   return gl?(ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'WebGL 2'):'Raster'
- },{soft,compact,large,lens,quality,brightness,version,ids:[...new Set(views.map(v=>v.gun))]})
+ },{soft,compact,large,lens,quality,brightness,version,drops:views.some(v=>v.loose),ids:[...new Set(views.map(v=>v.gun))]})
  const report={version,device,browser:browser.version(),soft,compact,large,lens,quality,brightness,frames:[]}
  console.log(label,version,device,views.length,'views')
  for(const v of views){

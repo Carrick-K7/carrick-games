@@ -1,4 +1,4 @@
-import {breakthrough} from './harbour.js?v=2.22.23'
+import {breakthrough} from './harbour.js?v=2.22.25'
 
 // Each rally area has two exits around a solid landmark. The customs house
 // between the rail yard and the lock serves both sectors, from opposite sides.

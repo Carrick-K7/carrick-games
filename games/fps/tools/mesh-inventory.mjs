@@ -17,6 +17,7 @@ const origin=JSON.parse(read('tools/props/originals.json'))
 const production=['kit','addons','arms','atlas','flight','recon',...galleryItems.map(i=>'portrait'+i)].sort()
 const field=['field-gear','field-kit','field-units']
 const textureGroups={
+ contact:['gear-contact'],
  sky:['sky'],surface:['ground','plate','graphite','cement','ripstop','oxide','hide','alloy','grain','patina','pier'],
  character:['operator'],vehicle:['airframe','recovery']
 }
