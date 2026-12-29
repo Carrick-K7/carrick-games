@@ -3,6 +3,8 @@ import {db,nearby,busTrip,busHeight,distTo,track,hubZone} from './sg-net.js'
 import {uv,world,berthIndex,gateX,defaults} from './sg-boon.js'
 import {busTick,busPose,chassisPose} from './sg-service.js'
 import {drawSGVehicle} from './sg-fleet.js'
+import {software,sphereVisible} from './render.js'
+import {groundAt} from './sg-relief.js'
 import {coachPlate} from './sg-coaches.js'
 import {S,C,clamp} from './geo.js'
 import {stepTraffic} from './sg-flow.js'
@@ -303,10 +305,20 @@ function advance(c,b,dt,player,preview,time){
 // Only the two separately drawn concourses switch scenes. Other tunnels
 // share the above-ground scene and must keep the vehicles at the portal.
 const inHub=p=>(p.elev??p.y-1.67)<-.13&&hubZone(p.x,p.z)
+// Only the service drawing pass. The vehicle, timetable, collision and
+// boarding lists are shared by the three cameras and must not be pruned.
+// Include the far corners of the two 8.602 m shadow planes. The hill frame
+// rotates every part about this same road contact. A player can cast a
+// headlamp pool far beyond the mesh. Wet streaks can follow another deck.
+export function serviceVisible(c,visible=sphereVisible){
+ if(c.spec!=='bus'||!c.runKey||c.rain>.05||!Number.isFinite(c.elev))return true
+ return visible(c.x,c.elev+groundAt(c.x,c.z),c.z,11)
+}
 export function drawServices(p,fleet){
  const underground=inHub(p)
  for(const c of fleet){
   if(inHub(c)!==underground)continue
+  if(!software&&!serviceVisible(c))continue
   drawSGVehicle(c)
  }
 }
