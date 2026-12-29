@@ -1,18 +1,21 @@
 import * as THREE from 'three';
 import { VILLA_INDOOR_CONTACT_GRID as g, VILLA_INDOOR_FINE_GRID } from './villaInteriorContactGrid.js';
-import { VILLA_BEDROOM_LAYOUT } from './villaBedroomLayout.js';
+import { VILLA_BEDROOM_LAYOUT, VILLA_BED_FEET as feet } from './villaBedroomLayout.js';
 import { VILLA_LIVING_SOFA as sofa } from './villaLivingLayout.js';
 
 // Both projections start above the rug to keep the pile out of the occluders.
 // At the very foot, restore this short missing contact directly on the wool.
 const bedCentre = ({bed}: typeof VILLA_BEDROOM_LAYOUT[keyof typeof VILLA_BEDROOM_LAYOUT]) =>
-  `vec3(${bed.x},${bed.z},${(bed.width / 2).toFixed(3)})`;
+  `vec4(${bed.x},${bed.z},${(bed.width / 2).toFixed(3)},${Math.cos(bed.yaw).toFixed(1)})`;
 const cushionPitch = (sofa.width - .50) / sofa.cushions;
 export const VILLA_RUG_CONTACT_GLSL = `
   if (vEstateSun.y > 3.6 && vEstateSun.y < 3.66 && vEstateSun.x < -15.) {
-    vec3 bed = vEstateSun.z > -5. ? ${bedCentre(VILLA_BEDROOM_LAYOUT.master)} : ${bedCentre(VILLA_BEDROOM_LAYOUT.guest)};
-    vec2 p = abs(vEstateSun.xz - bed.xy);
-    float foot = length(p - vec2(bed.z - .13, 1.67));
+    vec4 bed = vEstateSun.z > -5. ? ${bedCentre(VILLA_BEDROOM_LAYOUT.master)} : ${bedCentre(VILLA_BEDROOM_LAYOUT.guest)};
+    vec2 relativeBed = vEstateSun.xz - bed.xy;
+    vec2 p = abs(relativeBed);
+    float station = relativeBed.y * bed.w;
+    float leg = station > 0. ? ${feet.head} : ${feet.foot};
+    float foot = length(vec2(p.x - (bed.z - ${feet.inset}), station - leg));
     float rail = length(max(p - vec2(bed.z - .10, 1.69), vec2(0.)));
     diffuseColor.rgb *= mix(.31, 1., smoothstep(.045, .208, foot))
                       * mix(.74, 1., smoothstep(.02, .46, rail));

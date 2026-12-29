@@ -1,3 +1,5 @@
+import { coping } from './platformEdge.ts'
+import { rails, bearer } from './permanentWay.ts'
 import { cherryGrate, cherryPromenade, cherryCorner } from './treeGuard.ts'
 import { setback, warningPads } from './tactile.ts'
 import { terrain } from './terrainLOD.ts'
@@ -126,6 +128,7 @@ export function signals(
   k.at()
 }
 function track(k: Kit) {
+  rails(k,true)
   const h = 5.26
   for (let i = 0; i < Math.ceil(length); i++) {
     let step = length / Math.ceil(length),
@@ -133,12 +136,9 @@ function track(k: Kit) {
     k.at(a.x, h, a.z, a.a)
     k.box(0, -0.37, 0, 1.12, 0.66, 2.96, 0xd4dad6)
     for (let s of [-1, 1]) {
-      k.box(0, 0.025, 0.68 * s, 1.06, 0.13, 0.123, ink)
       k.box(0, 0.01, 1.43 * s, 1.09, 0.41, 0.16, 0x9ba9ae)
     }
-    k.near = true
-    k.box(0, -0.023, 0, 0.27, 0.077, 2.12, 0x64616a)
-    k.near = false
+    bearer(k,.09,.68)
     if (i % 8 === 0 && !(a.z > 59 && Math.abs(a.x - 30) < 4.5)) {
       // Keep the elevated deck and lighting continuous, but bridge over streets and station halls.
       const occupied =
@@ -186,8 +186,9 @@ function track(k: Kit) {
     k.at(a.x, h, a.z, a.a)
     k.box(0, -0.47, 0, 23, 0.85, 8.5, stone)
     for (let s of [-1, 1]) {
-      k.box(0, 0.21, s * 2.98, 22.8, 0.48, 2.8, paving)
-      k.box(0, 0.47, s * 1.8, 22.78, 0.06, 0.18, gold, 3)
+      coping(k,true,0,s)
+      k.box(0, 0.21, s * 2.98, 22.8, 0.48, 2.8, paving, [46,22.8,2.8])
+      k.box(0, 0.47, s * 1.8, 22.78, 0.06, 0.18, gold, [46,22.78,.18,1])
     }
     platformCanopy(k, i)
     k.box(0, -2.82, 0, 16, 4.6, 6.9, glass, [1, 15, 2, 1])

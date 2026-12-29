@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import {createCanvas,Path2D} from '@napi-rs/canvas'
 import * as T from '../dist/vendor/three.core.js'
 import {loadArt} from '../tools/framebench.cjs'
-import {paint} from '../dist/geo.js?v=2.22.35'
-import {dress} from '../dist/collection.js?v=2.22.35'
-import {finish} from '../dist/finish.js?v=2.22.35'
-import {collapsedAtlas,refineScorch,rollAtlas,wheelRadius} from '../dist/fleet.js?v=2.22.35'
-import {rover} from '../dist/models.js?v=2.22.35'
+import {paint} from '../dist/geo.js?v=2.22.36'
+import {dress} from '../dist/collection.js?v=2.22.36'
+import {finish} from '../dist/finish.js?v=2.22.36'
+import {collapsedAtlas,refineScorch,rollAtlas,wheelRadius} from '../dist/fleet.js?v=2.22.36'
+import {rover} from '../dist/models.js?v=2.22.36'
 
 Object.assign(globalThis,{Path2D,document:{createElement:()=>createCanvas(1,1)}})
 const art=await loadArt(),m=dress(paint(art),art)

@@ -72,6 +72,7 @@ function texture(seed){
  map.colorSpace=T.SRGBColorSpace
  return sheets[seed]=map
 }
+export function mistSheet(index){return texture(5+index)}
 export function discharge(age,seed,scale,aim){
  if(!(age>=0&&age<.32&&scale>0))return null
  const t=sat(age/.072),v=age/.32

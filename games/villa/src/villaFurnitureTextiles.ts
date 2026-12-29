@@ -233,33 +233,12 @@ export function mattress(w: number) {
     ring(.993, .087), ring(1, .110), ring(.994, .123), ring(.989, .147), ring(.949, .169), ring(.70, .185)], 2, 8);
 }
 export function bedstead(k: FurnitureKit, w: number, pillowWidth: number, guest: boolean, sewn: THREE.Material) {
-  const { put, m, box } = k;
-  for (const x of [-w / 2 + .13, w / 2 - .13]) for (const z of [-1.67, 1.67]) {
-    bent(k, m.walnut, [[x, 0, z, .057], [x, .013, z, .057], [x, .045, z, .061], [x * .983, .25, z * .985, .085]]);
-  }
-  // A rebated frame with open underside; the mattress sits on transverse slats.
-  for (const x of [-w / 2, w / 2]) put(board(.123, 3.72, .27, .046), m.oak, x, .334, 0);
-  for (const z of [-1.8, 1.8]) put(board(w + .04, .13, .27, .045), m.oak, 0, .334, z);
-  for (let i = 0; i < 8; i++) box(0, .413, -1.51 + .43 * i, w, .045, .17, m.walnut, 0);
+  const {put}=k;
   put(dress(mattress(w), 'ticking', '#e4decd'), sewn, 0, .622, 0);
   put(dress(bedLayer(w, 'quilt', guest), 'quilt', guest ? '#c0c9b9' : '#e4d7bd'), sewn, 0, 0, 0);
   put(dress(bedLayer(w, 'throw', guest), 'throw', guest ? '#7b8790' : '#a56f53'), sewn, 0, 0, 0);
   put(dress(bedLayer(w, 'facing', guest), 'facing', guest ? '#e2deca' : '#c7bea1'), sewn, 0, 0, 0);
   put(dress(casedPillow(pillowWidth, .73, .245, 'bed', !guest), 'flax', '#ece4d5'), sewn, 0, .926, 1.25);
-  // Cabriole-shouldered timber headboard and seven integral fluted upholstery channels.
-  const half = w / 2 + .15;
-  const outline = [[-half, .14], [half, .14], [half, 1.48], [half - .028, 1.56], [half - .13, 1.6],
-    [half - .25, 1.62], [half - .34, 1.71], [half * .57, 1.755], [0, 1.79], [-half * .57, 1.755],
-    [-half + .34, 1.71], [-half + .25, 1.62], [-half + .13, 1.6], [-half + .028, 1.56], [-half, 1.48]];
-  put(casting(outline, .105), m.oak, 0, 0, 1.9);
-  const cols = Array.from({ length: 29 }, (_, i) => i / 14 - 1), rows = [-1, -.92, -.45, 0, .65, .92, 1];
-  const panel = sheet(cols, rows, (u, v, under) => {
-    const top = 1.72 - .14 * Math.abs(u) ** 3 - .065 * Math.abs(u) ** 8;
-    const h = .48 + (top - .48) * (1 + v) / 2;
-    const relief = (.035 + .045 * (1 - Math.cos((u + 1) * 7 * Math.PI))) * (1 - v ** 6);
-    return [u * (half - .055), under ? -.005 : .012 + relief, h];
-  });
-  put(dress(measuredSheet(panel, w, 1.24), 'velvet', guest ? '#8a8376' : '#80907e'), sewn, 0, 0, 1.848, -Math.PI / 2);
 }
 
 export function curtain(width: number, height: number, pleats: number, hand = 0) {

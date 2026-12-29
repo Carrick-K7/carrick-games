@@ -1,4 +1,6 @@
+import { fastener } from '../src/permanentWay.ts'
 import { alertTile } from '../src/tactile.ts'
+import { spinner } from '../src/turbofan.ts'
 import { civicParts } from '../src/civicObjects.ts'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -12,9 +14,9 @@ import { building } from '../src/architecture.ts'
 
 // Evaluate the architectural pairs by name, independently of the
 // renderer registries. All pre-existing geometry keeps the old distance.
-const reach = new Map([[escutcheon,9],[webPlate,9],[hipTiles,25],[westTiles,25],[eastTiles,25]])
+const reach = new Map([[fastener,9],[escutcheon,9],[webPlate,9],[hipTiles,25],[westTiles,25],[eastTiles,25]])
 for(const id of marketParts)reach.set(id,15)
-assert.deepEqual(closeCastings, new Set([escutcheon,webPlate,...civicParts,alertTile]))
+assert.deepEqual(closeCastings, new Set([escutcheon,webPlate,...civicParts,fastener,alertTile,spinner]))
 assert.deepEqual(tiledRoofs, new Set([hipTiles,eastTiles,westTiles]))
 const levels = new Map([...reach.keys()].map(id=>[id,new Set()]))
 const k = new Kit(null, false, true)
@@ -37,7 +39,7 @@ function verify(eye, dist) {
     assert.equal(m.visible, (!b.near || near) && count > 0)
     if (!m.visible) continue
     assert.equal(m.count, count)
-    const distance = civicParts.has(b.kind) || b.kind===alertTile ? 9 : reach.get(b.kind) ?? Math.max(49, dist * .49)
+    const distance = civicParts.has(b.kind) || b.kind===alertTile || b.kind===spinner ? 9 : reach.get(b.kind) ?? Math.max(49, dist * .49)
     const base = b.skyline && (d > 178 || !dist) ? b.skyline
       : b.reduced && d > distance ? b.reduced : b.full
     const expected = d > 480 && b.overview ? b.overview : base

@@ -314,3 +314,40 @@ blender --background --factory-startup --python-exit-code 1 --python tools/mater
 - [配送员落脚](src/courierGround.ts)在装卸时从渲染层中裁出沿途承重面的三角形，依照地块和路网的实际摆放重建。每只鞋分别检测中心及外底一圈，支撑与抬脚分开求解。箱体交接高度相对接收托架确定。专用车在装货区按厂区横路、支路和连接桥的实际路面标高放置车轮。保留 117 号车身份、任务、目的地和货物清单。
 - [座舱软包](src/driverPadding.ts)从圆角、腰托和包边的连续曲面导出坐垫、头枕、侧托、嵌片与握把。用弧面两方向的导数重建法线，打孔和缝线在皮革坐标内随座椅移动。车漆在缩放后的局部空间取样，通过屏幕导数将低于一个像素的金属颗粒渐隐。
 - [道路车辆灯组](src/runningGear.ts)用 72 段回转面分别制作反射碗和镜圈，光源置于碗内。弯曲透镜的反射只作用于灯组，保留仪表和车窗各自的玻璃效果。
+
+## V4.12.0　下一站，海湾
+
+- [车厢](src/coach.ts)以每节车自己的行进方向为准。外壳在车门与窗户处实际留空，车窗使用 [公共交通玻璃](src/transitGlass.ts)。门板、夹条、门框、连接风挡、座椅、扶杆和照明各自保留深度。转向架的前后接触点按线路弧长分别取样，车轮踏面沿轨顶滚动，轴箱和弹簧不随轮缘转动。
+- [驾驶车](src/lightRail.ts)两侧各装两枚回转反射碗，外侧主灯与内侧辅助灯共用方向判断。两端分别显示前照灯和尾灯。反射碗按 48 个角度生成，周向和剖面都用共享索引闭合，透明罩采用带局部曲率的透镜。
+- [轨底扣件](src/permanentWay.ts)按两种轨距各自放置。弹条沿空间曲线弯制，压在钢轨的斜面上，两端伸入铸座，中央有垫圈、螺母和外露螺柱。远档保留压板外廓和六角头。
+- [轴箱盖](tools/axle_box.py)采用 build123d 0.15.0 构造一件带中央阶梯孔、6 个沉孔和两个圆角肩部的实体。直径 340 mm，厚 66 mm，局部 +Z 朝车外。保留两个精度的 CAD 网格，分别用 [casting.ts](src/casting.ts) 在同一几何体上装入紧固件。轴向尺寸以毫米计，场景使用 2 m 对应一个单位。复建时使用独立目录，核对定位面、法线、体积、孔壁和螺纹紧固件净空。
+- 每一只轴箱都在自身坐标系里取观察距离。正面 3.2 个单位以内使用完整 CAD，8 个单位以内的其余视角保留另一档带孔铸件，更远处沿原轴线重建三层肩部和七个六角头。三档装好紧固件后分别为 29,196、4,556、456 个三角形。车轮、滚动标记、减振垫和车门与此分档无关。
+
+~~~sh
+"$CAD_PYTHON" tools/axle_box.py "$OUT"
+cmp "$OUT/axleBox.json" src/axleBox.json
+cmp "$OUT/axleBoxFar.json" src/axleBoxFar.json
+blender --background --factory-startup --python-exit-code 1 --python tools/material_stage.py -- --parts "$OUT/check" axleBox axleBoxFar
+~~~
+
+- [钢轨与道床](src/permanentWay.ts)沿直线和弯道偏移同一中心线，保持轨距。检查全线的轨顶、内侧轮缘、接缝和车底包络。站内分别处理 [采光顶](src/platformCanopy.ts)、[站台边缘](src/platformEdge.ts)、[站房](src/stationModels.ts) 和 [直梯](src/liftCabin.ts)。直梯采用井道的实际朝向，轿厢停站后才开门。没有修改列车线路、车站顺序和居民换乘规则。
+- [站位脚本](tests/railViews.mjs) 提供 commuter 和 platforms 两组实机图。分别拍车头、灯组、窗内、轴箱、三档开门进度和连接处的弧线，逐站拍等车、到站和棚顶。旧版和新版使用同一站位及同一时钟，另由 [线路验收](tests/railFit.mjs) 校核停车位置、站牌双面、站台净空、扶梯与直梯运动。
+
+- 线路色带在两端驾驶车、三节中间客车及全部门扇使用 48 号漆面。白天与雨夜的光泽随车身朝向变化。原有门槛照明、行车方向、到站显示与开门时序分别保留。
+
+## V4.12.1　从候机厅到云端
+
+- 机身沿 [纵向截面](src/aeroLoft.ts) 在半径和轴心高度两条曲线上分别插值。舷窗、舱门、驾驶窗、接缝和色带共享蒙皮坐标。两翼以弦长、弯度、厚度和上反角确定翼面，翼梢随翼型连续上卷。机头朝局部 +X，左舷为 −Z。保留原有六套涂装配色。
+- [风扇前法兰](tools/fan_shroud.py)用 build123d 0.15.0 制作。直径 676 mm，轴向厚度 106 mm，在直径 592 mm 的分度圆上开 10 个通孔和沉孔，中央留出装配台阶。[短舱](src/turbofan.ts)包含卷边进气唇、内衬、22 片弯曲叶片、法兰、旋转导流锥、外罩和尾喷口。几何与时钟在本地生成。独立复建及回读命令如下。
+
+~~~sh
+"$CAD_PYTHON" tools/fan_shroud.py "$OUT"
+cmp "$OUT/inletHub.json" src/inletHub.json
+cmp "$OUT/inletHubFar.json" src/inletHubFar.json
+blender --background --factory-startup --python-exit-code 1 --python tools/material_stage.py -- --parts "$OUT/check" inletHub inletHubFar
+~~~
+
+- [起落架](src/undercarriage.ts)沿原航班的主轮俯仰支点补偿轮胎半径，静止、滑跑和落地都以 0.078 为基准。道面分层控制在该基准附近。起飞后前轮向后而主轮向内收，完全收起时六条轮胎均已进入机身。[跑道](src/bitumen.ts)共用 M12 碎石贴图，加入道面接缝、橡胶转印及距离过滤。
+- [廊桥](src/boardingBridge.ts)按实际前舱门的位置确定固定铰点、伸缩量和转角。边缘密封罩随机身曲率变形。机位为 A1 至 A6，原有两架动态客机和四架静态客机共用同一套几何。[航站楼](src/concourse.ts)的弧顶分开处理采光带与顶板，使用同一条拱线放置外肋、端墙和内侧吊点。控制室斜窗和地面灯具独立装配。
+- [实机镜头](tests/flightViews.mjs)使用 airframes、gates、terminal 三组，时间取自原有航班周期。航路、班次、机位和观景相机不变。
+- 起落架把开孔轮毂、制动盘、中央轮盖和八只螺帽分开建模。轮胎和轮毂共用收放支点，近远网格沿同一旋转截面生成。[地勤车](src/airside.ts)的斜风挡与车体逐层放样，配后视镜、格栅、雨刷与灯座。两档候机椅以同一曲面构造软垫，叉形椅脚与共用横梁相接。

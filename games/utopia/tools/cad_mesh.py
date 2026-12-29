@@ -12,6 +12,10 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 # Identifier, position transform, tessellation deflection and angular tolerance.
 PARTS = {
+    "inletHub": ((1, 2, 3), (676, 676, 106), .018, .118),
+    "inletHubFar": ((1, 2, 3), (676, 676, 106), .35, .352),
+    "axleBox": ((1, 2, 3), (340, 340, 66), .014, .123),
+    "axleBoxFar": ((1, 2, 3), (340, 340, 66), .275, .418),
     "forged": ((1, 2, 3), (428, 428, 36), .017, .143),
     "forgedFar": ((1, 2, 3), (428, 428, 36), .28, .46),
     "windmill": ((1, 2, 3), (428, 428, 36), .017, .143),
