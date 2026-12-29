@@ -1,3 +1,4 @@
+import {roadProfile} from './sg-grade-cache.js'
 // OSM layer numbers give ordering, not measured road elevations. Resolve
 // the profile once for the road mesh, lane lookup, buildings and traffic.
 const {min,max,hypot}=Math
@@ -110,6 +111,8 @@ export function roadProfiles(roads,names,joints,key){
 // centreline alone can put an entire bus on the perpendicular flyover. Match
 // a sequence of plausible decks by direction, lane distance and continuity.
 export function serviceProfile(trip,point,nearby,roads){
+ const saved=roadProfile(roads,trip)
+ if(saved)return saved
  const count=Math.ceil(trip.total/4),step=trip.total/count
  const heights=new Float32Array(count+1)
  let previous=null

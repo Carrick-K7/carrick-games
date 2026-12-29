@@ -57,6 +57,7 @@ async function main(){
  console.log(JSON.stringify(details))
  if(!details.gl||/SwiftShader|llvmpipe|software/i.test(details.gl))throw Error('Hardware WebGL renderer not confirmed')
  const root='http://127.0.0.1:'+port+'/reality/?city=sg&'
+ if(['--capture','--sweep'].includes(process.argv[3]))return require('./visual/capture.cjs')({ask,run,root,duration})
  await measure({ask,run,root})
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{if(child.exitCode===null)await send('Browser.close').catch(()=>{})})

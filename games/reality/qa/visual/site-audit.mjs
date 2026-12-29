@@ -1,0 +1,116 @@
+// Verify archived site measurements independently of the image generator.
+// Optional input folder: compare-* output, material board metadata, device
+// logs and original PNG/JPEG files. Only write to a new file.
+import assert from 'node:assert/strict'
+import {readFileSync,writeFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+import {join} from 'node:path'
+import {gunzipSync,gzipSync} from 'node:zlib'
+import {cameras} from './cameras.mjs'
+
+const [site,root,out]=process.argv.slice(2)
+const scenes={
+ window:{previous:'lobby',version:'2.12.0',groups:['tailor','arcade','hall'],maps:10,control:'hall'}
+}
+const spec=scenes[site]
+assert(spec&&!!out===!!root)
+const sha=b=>createHash('sha256').update(b).digest('hex')
+const valid=h=>/^[0-9a-f]{64}$/.test(h)
+const load=name=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.json.gz',import.meta.url))))
+const {files,device}=load('../materials/'+site)
+const previous=load('../materials/'+spec.previous)
+assert.deepEqual(files.base,previous.files.trial)
+const {groups,control}=spec
+const take=Object.assign({},...groups.filter(g=>g!==control).map(cameras))
+const poses=Object.entries(take)
+const reference=cameras(control)
+const same=id=>spec.same?.includes(id)??false
+const read=path=>JSON.parse(readFileSync(join(root,path)))
+function collect(){
+ const proofs={png:read(site+'-png.json'),jpg:read(site+'-jpg.json')}
+ const guards=read(site+'-control.json')
+ const capture=side=>{
+  const name=site+'-'+side+'-gpu',i=side==='trial'?2:1
+  const metadata=JSON.parse(readFileSync(join(root,name+'-server.log'),'utf8').split('\n')[0])
+  const {variant,digest,hash}=metadata
+  assert.equal(variant,side)
+  assert.equal(sha(JSON.stringify(hash)),digest)
+  assert.deepEqual({digest,hash},files[side])
+  const [hardware,...batches]=readFileSync(join(root,name+'.log'),'utf8').trim().split('\n').map(s=>JSON.parse(s))
+  const verify=(kind,id,ext,expected)=>{
+   const file=join(root,site+'-'+side+'-'+kind,id+'.'+ext)
+   assert.equal(sha(readFileSync(file)),expected,file)
+  }
+  for(const [ext,proof]of Object.entries(proofs)){
+   for(const row of proof.hashes)verify(ext==='png'?'gpu':'wasm',row[0],ext,row[i])
+  }
+  for(const row of guards.rows)verify('gpu',row.id,'png',i===1?row.before:row.after)
+  return {hardware,digest,batches}
+ }
+ return {version:spec.version,poses,proofs,guards,board:read(site+'-maps.json'),base:capture('base'),trial:capture('trial')}
+}
+const record=root?collect():load(site+'-images')
+const {version,proofs,guards,board}=record
+assert.equal(version,spec.version)
+assert.deepEqual(record.poses,poses)
+for(const side of ['base','trial']){
+ const {hardware,digest,batches}=record[side]
+ assert.deepEqual(hardware,device)
+ assert.equal(digest,files[side].digest)
+ const expected=groups.flatMap(group=>Array.from({length:Math.ceil(Object.keys(cameras(group)).length/4)},(_,i)=>[group,i*4]))
+ assert.deepEqual(batches.map(r=>[r.group,r.j]),expected)
+ for(const r of batches)assert.deepEqual([r.renderer,r.w,r.h,r.err],[device.gl,1920,1080,0])
+}
+assert.equal(guards.group,control)
+assert.deepEqual([guards.w,guards.h,guards.ext],[1920,1080,'png'])
+assert.deepEqual(guards.rows.map(r=>r.id),Object.keys(reference))
+for(const r of guards.rows){
+ assert.deepEqual(r.cam,reference[r.id])
+ assert(valid(r.before)&&valid(r.after))
+ assert.equal(r.before,r.after,r.id)
+ assert.deepEqual([r.count,r.diff,r.region],[0,0,null])
+}
+assert.equal(board.length,spec.maps)
+const mapNames=new Set(),mapDigests=new Set()
+for(const {name,day,night}of board){
+ mapNames.add(name)
+ assert.deepEqual([day.w,day.h,day.flags],[night.w,night.h,night.flags])
+ for(const m of [day,night]){
+  assert(m.w>0&&m.h>0&&m.mips>=1)
+  assert(valid(m.hash)&&m.clipped/(m.w*m.h)<.01)
+  assert(m.levels[0]>0&&m.levels[0]<m.levels[1]&&m.levels[1]<m.levels[2]&&m.levels[2]<255)
+  if(m.flags&4)assert(m.alpha[0]>0&&m.alpha[0]<m.alpha[1]&&m.alpha[1]<255)
+  mapDigests.add(m.hash)
+ }
+}
+assert.equal(mapNames.size,board.length)
+assert.equal(mapDigests.size,board.length*2)
+for(const ext of ['png','jpg']){
+ const {w,h,hashes,signs,tracks,travel}=proofs[ext],scale=ext==='png'?1.5:1
+ assert.deepEqual([w,h],[1280*scale,720*scale])
+ assert.deepEqual(hashes.map(r=>r[0]),Object.keys(take))
+ for(const [name,before,after]of hashes){
+  assert(valid(before)&&valid(after))
+  assert.equal(before===after,same(name),name)
+ }
+ assert.equal(signs.length,2)
+ for(const sign of signs)assert(sign.bright>w*h*.008&&sign.changed===0)
+ assert.deepEqual(Object.keys(tracks),['0','2'])
+ for(const [i,rows] of Object.values(tracks).entries()){
+  assert.deepEqual(rows.map(r=>r.frame),Array.from({length:25},(_,j)=>j))
+  const visible=rows.filter(r=>r.glass===undefined||Math.abs(r.glass)>.03&&Math.abs(r.glass)<.8)
+  assert.equal(visible.length,site==='window'?23:25)
+  assert(visible.every((r,j)=>Number.isFinite(r.px)&&(!j||r.px>visible[j-1].px)))
+  const t=travel[i]
+  const d=key=>visible.at(-1)[key]-visible[0][key]
+  assert(Math.abs(d('px')-t.actual)<.011&&Math.abs(d('cx')-t.expected)<.011)
+  assert(Math.abs(t.actual-t.expected)<4)
+  if(site==='window'){
+   assert(t.actual<t.glassPlane*.45&&t.expected>413*scale&&t.expected<416*scale)
+   assert(visible.every(r=>r.n>=9&&Math.abs(r.error)<3))
+  }
+ }
+ console.log(site,ext,w,h,hashes.length,'pairs',travel.map(t=>t.actual),'px')
+}
+console.log('Same-site controls',guards.rows.length,'day/night surface pairs',board.length)
+if(out)writeFileSync(out,gzipSync(JSON.stringify(record),{level:9}),{flag:'wx'})

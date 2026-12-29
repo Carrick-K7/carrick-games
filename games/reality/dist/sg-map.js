@@ -82,9 +82,12 @@ function design(g,v,mini,trip,position){
    g.strokeStyle=n<2?'#d8bc82':n<5?'#95acb2':n===7?'#537677':'#72969b'
    g.lineWidth=Math.max(n<3?1.8:.81,[14,12,10,8,7,5,3,2][n]*v.s)
    g.beginPath()
-   for(let o of near)for(let [i,x,z,u,t,l]of o.r){
-    const w=db.roads[i];if(w[0]!==n||w.duplicateOf!=null)continue
-    const [xx,yy]=toPixels(v,x,z)
+   // The radar visits every nearby segment once per road class. Avoid
+   // unpacking rejected segments or allocating a new pair per projection.
+   for(const o of near)for(const seg of o.r){
+    const w=db.roads[seg[0]];if(w[0]!==n||w.duplicateOf!=null)continue
+    const xx=v.w/2+(seg[1]-v.x)*v.s,yy=v.h/2+(seg[2]-v.z)*v.s
+    const u=seg[3],t=seg[4],l=seg[5]
     g.moveTo(xx,yy);g.lineTo(xx+u*l*v.s,yy+t*l*v.s)
     if(n<6&&l*v.s>24&&w[4])labels.push([xx+u*l*v.s*.5,yy+t*l*v.s*.5,db.names[w[4]]])
    }
