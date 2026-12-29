@@ -1,4 +1,7 @@
 import { Kit, cream, gold, ink, iron, labels, land, paper, sign } from './kit.ts'
+import { pylons, stayTower } from './stays.ts'
+import { seaSeat, seaWall, baluster } from './quay.ts'
+import { elevation as finish } from './facadeSurface.ts'
 import { tree, shrub } from './botany.ts'
 import { bearing, near, nearest, sampleAt } from './curves.ts'
 import { setback, warningPads } from './tactile.ts'
@@ -25,39 +28,23 @@ export function quayInset(p: Point, stage = 0) {
 
 export const inBridgeReserve = (p: Point) => near(p, tideBridge, 8) && nearest(p, tideBridge).gap < 8
 
-function quay(k: Kit, width: number, r: () => number) {
-  // Local +Z points inland. Keep the two-metre promenade between the
-  // wave barrier and the planting strip open all the way around the bay.
-  k.box(0, -0.72, 0, width + 0.34, 1.6, 0.96, 0xc7c2b3)
-  k.box(0, 0.041, 1.62, width, 0.104, 3.21, 0xe0ccaa)
-  k.box(0, 0.107, 0.65, width, 0.032, 0.091, cream)
-  k.box(0, 0.11, 3.15, width, 0.05, 0.15, paper)
-  k.box(0, 0.214, -0.068, width + 0.1, 0.33, 0.46, 0x9da6a2)
-  k.box(0, 0.41, -0.068, width + 0.14, 0.088, 0.59, cream)
-  k.box(0, -0.174, -0.48, width, 0.132, 0.084, jade)
-  k.box(0, 0.796, 0, width + 0.07, 0.078, 0.071, jade)
+function quay(k: Kit, width: number, r: () => number, end = false) {
   const spans = Math.max(2, Math.round(width / 2.18))
-  for (let i = 0; i < spans; i++) {
-    const x = width * (i / spans - 0.5)
-    k.box(x, 0.61, 0, 0.071, 0.42, 0.071, iron)
-    k.near = true
-    k.box(x, 0.099, 1.91, 0.023, 0.009, 2.23, 0xb5a481)
-    k.near = false
-    if (i % 5 === 2) k.box(x, 0.858, 0, 0.148, 0.088, 0.135, 0xffd485, 9)
-  }
+  for(let i=0;i<spans;i++)baluster(k,width*(i/spans-.5),i%5===2)
+  if(end)baluster(k,width/2,true)
   const groups = Math.floor(width / 9)
   for (let j = 0; j < groups; j++) {
     const x = width * ((j + 0.5) / groups - 0.5)
-    k.add('round', x, 0.224, 3.98, 4.98, 0.448, 1.42, cream)
+    k.add('round', x, 0.224, 3.98, 4.98, 0.448, 1.42, cream, finish.stone(4.98,.448,1.42))
     k.add('round', x, 0.443, 3.98, 4.71, 0.082, 1.21, 0x89ac69, 8)
     tree(k, x, 4, 2.88 + r() * 1.32, r, 0.46, r() < 0.17)
     for (const s of [-1, 1]) shrub(k, x + s * 1.53, 4, 1.11, r, 0.46)
-    if (j % 3 === 1) {
-      k.box(x, 0.467, 3.1, 2.14, 0.132, 0.47, 0xae7952)
-      k.box(x, 0.669, 3.33, 2.14, 0.373, 0.095, 0xd09562)
-    }
+    if (j % 3 === 1) seaSeat(k,x)
     if (j % 2 === 0) {
-      k.cyl(x + 3.12, 1.31, 3.53, 0.103, 2.62, iron)
+      k.cyl(x + 3.12, 1.31, 3.53, 0.103, 2.62, iron,finish.steel)
+      k.cyl(x+3.12,.047,3.53,.316,.097,ink,finish.dark)
+      k.cyl(x+3.12,.181,3.53,.184,.223,jade,finish.steel)
+      k.cyl(x+3.12,2.417,3.53,.298,.074,jade,finish.steel)
       k.cyl(x + 3.12, 2.62, 3.53, 0.31, 0.394, 0xffdda2, 9)
       k.cyl(x + 3.12, 2.83, 3.53, 0.43, 0.104, jade)
     }
@@ -65,33 +52,8 @@ function quay(k: Kit, width: number, r: () => number) {
 }
 
 function gateway(k: Kit) {
-  // Two pairs of inclined pylons frame the bend. Keep stays outside the
-  // handrails on both sides, including around the inside of the curve.
-  const e = tideBridge
-  for (const d of [e.span * 0.36, e.span * 0.64]) {
-    const p = sampleAt(e, d)
-    k.at(p.x, p.y, p.z, p.a)
-    for (const s of [-1, 1]) {
-      k.add('round', 0, 0.06, 4.84 * s, 1.34, 1.49, 0.81, jade)
-      k.rod(0, 0.16, 4.87 * s, 0, 9.52, 4.48 * s, 0.436, cream, 0, 'b')
-      k.rod(0, 3.31, 4.66 * s, 0, 5.78, 2.26 * s, 0.295, cream, 0, 'b')
-      k.box(0, 9.59, 4.48 * s, 0.486, 0.18, 0.49, red, 9)
-      k.box(0, 8.92, 4.51 * s, 0.47, 0.38, 0.47, jade)
-      k.box(0, 1.12, 4.82 * s, 0.49, 0.151, 0.49, amber, 3)
-    }
-    k.box(0, 5.73, 0, 0.412, 0.384, 9.14, cream)
-    k.box(0, 5.51, 0, 0.38, 0.094, 5.04, 0xffda87, 9)
-    k.at()
-    for (const s of [-1, 1]) {
-      const top = sampleAt(e, d, 4.52 * s)
-      for (const dir of [-1, 1])
-        for (let i = 0; i < 4; i++) {
-          const foot = sampleAt(e, d + dir * (5 + 2.4 * i), 4.73 * s)
-          k.rod(top.x, top.y + 7.24 + 0.411 * i, top.z, foot.x, foot.y + 0.28, foot.z, 0.069, cream)
-        }
-    }
-  }
-  const p = sampleAt(e, e.span * 0.64)
+  for(const d of pylons)stayTower(k,d)
+  const p = sampleAt(tideBridge,pylons[1])
   k.at(p.x, p.y, p.z, p.a)
   k.box(0, 4.91, 0, 0.152, 1.12, 5.33, paper)
   for (const s of [-1, 1]) {
@@ -117,6 +79,7 @@ function markings(k: Kit, yieldLine: boolean, crossing = true) {
 const landMeshes: string[] = []
 export function districtTerrain(k: Kit, stage = 0) {
   const shore = districtShore(stage)
+  seaWall(k,stage)
   const r = rand(82911)
   k.at().add((landMeshes[stage] ??= land(shore)), 0, -0.68, 0, 1, 1.36, 1, 0xb1cd88, 8)
   for (let i = 0; i < shore.length; i++) {
@@ -129,7 +92,7 @@ export function districtTerrain(k: Kit, stage = 0) {
         [-490, Z],
       ]) {
         k.at(x, 0, (from + to) / 2, pi / 2)
-        quay(k, from - to, r)
+        quay(k, from - to, r, to===-474.5)
       }
     } else {
       k.at((x + X) / 2, 0, (z + Z) / 2, Math.atan2(z - Z, X - x))

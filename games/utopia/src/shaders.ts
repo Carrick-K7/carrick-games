@@ -168,7 +168,11 @@ void main(){
  float fixture=wired?(power?1.:0.):(terrace<2.5?1.:0.);
  if(sty>=66.&&sty<=78.)spec=cafeSurface(a,P,Q,n,eye,vec4(sty,V.yzw),day,fixture);
  if(sty>=79.&&sty<=82.)spec=portraitFinish(a,Q,n,eye,sun,V,day,fixture);
- if(sty==94.&&F.y>.5)spec=swimWater(a,n,eye,Q.xz,V.yz);
+ if(sty==94.&&F.y>.5){
+   if(V.w>0.)spec=parkWater(a,n,eye,Q.xz,V.yz,V.w);
+   else if(V.w<0.)spec=parkPaving(a,Q.xz,-V.w);
+   else spec=swimWater(a,n,eye,Q.xz,V.yz);
+ }
  if(sty==96.&&V.y==5.){
    float r=length(Q.xz);
    a*=1.-.287*(1.-smoothstep(.065,.485,r));
@@ -195,7 +199,10 @@ void main(){
      spec*=1.-.93*smoothstep(.17,.89,U.x);
    }
  }
- if(sty==46.){
+ if(sty==46.&&V.w==4.){
+   a=tideFinish(limestone,a,U,P,V.y,n);
+   spec=roadFinish(a,n,P,eye,sun,58.,0.,day,wet);
+ }else if(sty==46.){
    vec2 p=Q.xz*V.yz;
    a=pavingStone(a,vec2(p.x,p.y+4.73),false,n);
    spec=roadFinish(a,n,P,eye,sun,sty,0.,day,wet);
@@ -359,6 +366,9 @@ void main(){
    float uplight=.58+.42*smoothstep(-.25,.5,Q.y);
    em=lit*metal*(sty==15.?.42*uplight:.62);
    a=mix(a,metal*.66,lit);
+ }else if(sty==3.&&(V.y==7.||V.y==8.)){
+   spec=fountainJet(a,n,eye,U,V.z,V.y);
+   em=lit*a*.197;
  }else if(sty==3.||sty==9.||sty==10.){
    bool indoorBulb=(sty==10.&&(V.y==1.||V.y==2.||V.y==3.))||(sty==9.&&V.y==1.);
    if(indoorBulb){
