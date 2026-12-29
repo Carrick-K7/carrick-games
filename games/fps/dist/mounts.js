@@ -1,6 +1,6 @@
-import {collect} from './collection.js?v=2.22.23'
-import {installed,sightCode} from './attachments.js?v=2.22.23'
-import {rigs} from './rigs.js?v=2.22.23'
+import {collect} from './collection.js?v=2.22.24'
+import {installed,sightCode} from './attachments.js?v=2.22.24'
+import {rigs} from './rigs.js?v=2.22.24'
 import * as T from './vendor/three.core.js'
 // Shared sockets for the display model, reload clones and both field LODs.
 const axes={vmx:49,micro:42,holo:47,prism:48,reflex:30,variable:52,precision:49,enclosed:32,compact:45}
@@ -8,13 +8,13 @@ const length={pbs:167,can:185,shortCan:137,brake:89,comp:51,flash:84}
 const undersides={
  0:[-11,-305],1:[2,-314],2:[-19,-507],3:[-79,11],
  5:[13,-561],6:[3,-578],7:[7,-583],8:[13,-303],9:[-74,5],13:[-6,-314],
- 14:[-1,-275],15:[-23,-207],16:[18,-229],17:[-74,-163],
+ 14:[-1,-275],15:[-23,-207],16:[18,-224],17:[-74,-163],
  18:[-6,-418],19:[-12,-243],20:[-19,-412]
 }
 const sides={
  0:[-34,24,-318],1:[-34,28,-310],2:[-52,15,-426],3:[0,3,-192],
- 5:[-34,27,-465],6:[-37,25,-443],7:[-46,31,-436],8:[-34,34,-294],9:[0,-11,-151],13:[-32,18,-367],
- 14:[-35,24,-284],15:[-30,17,-170],16:[-32,34,-216],17:[-39,16,-167],
+ 5:[-34,33,-465],6:[-37,25,-443],7:[-46,31,-436],8:[-34,37,-294],9:[0,-11,-151],13:[-32,18,-367],
+ 14:[-35,24,-284],15:[-30,17,-170],16:[-32,43,-216],17:[-39,16,-160],
  18:[-35,16,-462],19:[-35,19,-290],20:[-43,26,-429]
 }
 // Anchors follow both the outgoing prop and its incoming clone. The P90
@@ -167,8 +167,14 @@ export function fitModel(gun,m,mask){
     }
     continue
    }
-  }else if(key==='cheek')at(part,0,...cheeks[id])
-  else{
+  }else if(key==='cheek'){
+   // With the stock sleeve fitted the two feet rest on its upper seam.
+   // Reusing the bare stock transform here buried the cheek pad in the bag.
+   if((id===5||id===6)&&(d.feedKey==='loops'||d.feedKey==='pouch')){
+    const [,y,z,,width,height,depth]=feed[id]
+    at(part,0,y+41.5*height+20.1,z,0,.81*width,.66,.93*depth)
+   }else at(part,0,...cheeks[id])
+  }else{
    const [y,z,h]=stocks[id]
    at(part,0,y,z,0,id===8?.8:1,h,1)
   }
@@ -354,7 +360,7 @@ export function setLegs(d,k){
    leg.rotation.set((1-k)*1.45,0,(1-k)*-sign*.3,'ZXY')
   }else if(d.id===19){
    hinge.set(sign*.009,-.021,-.419)
-   leg.rotation.set(-k*1.46,0,k*sign*.32,'ZXY')
+   leg.rotation.set(-.067-k*1.393,0,k*sign*.32,'ZXY')
   }else if(d.id===20){
    hinge.set(sign*.023,-.015,-.582)
    leg.rotation.set((1-k)*1.47+sign*.235,0,(1-k)*-sign*.23,'ZXY')

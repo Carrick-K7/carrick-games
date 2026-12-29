@@ -1,25 +1,25 @@
-import {groundContact,groundSun} from './relight.js?v=2.22.23'
-import {skyBelt} from './daylight.js?v=2.22.23'
-import {tide} from './harbor-water.js?v=2.22.23'
-import {markPort} from './registry.js?v=2.22.23'
-import {fitStation,instrumentSheet} from './plant.js?v=2.22.23'
-import {onFullSize} from './preparation.js?v=2.22.23'
-import {galleryArt} from './gallery-art.js?v=2.22.23'
-import {roofArt} from './roof-art.js?v=2.22.23'
-import {roofAt} from './roofs.js?v=2.22.23'
-import {galleries,landingAt,upperLevel} from './gallery.js?v=2.22.23'
-import {control} from './control.js?v=2.22.23'
-import {viaducts} from './viaduct.js?v=2.22.23'
-import {spanAt} from './elevation.js?v=2.22.23'
-import {coast} from './harbour.js?v=2.22.23'
-import {quays} from './quays.js?v=2.22.23'
-import {district,screenPanel,hoist} from './district.js?v=2.22.23'
-import {halls,roomAt,deckAt} from './layout.js?v=2.22.23'
-import {marker} from './fabric.js?v=2.22.23'
-import {parked} from './fleet.js?v=2.22.23'
+import {groundContact,groundSun} from './relight.js?v=2.22.24'
+import {skyBelt} from './daylight.js?v=2.22.24'
+import {tide} from './harbor-water.js?v=2.22.24'
+import {markPort} from './registry.js?v=2.22.24'
+import {fitStation,instrumentSheet} from './plant.js?v=2.22.24'
+import {onFullSize} from './preparation.js?v=2.22.24'
+import {galleryArt} from './gallery-art.js?v=2.22.24'
+import {roofArt} from './roof-art.js?v=2.22.24'
+import {roofAt} from './roofs.js?v=2.22.24'
+import {galleries,landingAt,upperLevel} from './gallery.js?v=2.22.24'
+import {control} from './control.js?v=2.22.24'
+import {viaducts} from './viaduct.js?v=2.22.24'
+import {spanAt} from './elevation.js?v=2.22.24'
+import {coast} from './harbour.js?v=2.22.24'
+import {quays} from './quays.js?v=2.22.24'
+import {district,screenPanel,hoist} from './district.js?v=2.22.24'
+import {halls,roomAt,deckAt} from './layout.js?v=2.22.24'
+import {marker} from './fabric.js?v=2.22.24'
+import {parked} from './fleet.js?v=2.22.24'
 import * as T from './vendor/three.module.js';
-import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.22.23';
-import {zones,rand} from './world.js?v=2.22.23';
+import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.22.24';
+import {zones,rand} from './world.js?v=2.22.24';
 
 const steel=0x434b4a,dark=0x1e292b,yellow=0xe69836,rust=0xc14e2a,light=0xffdb8f;
 // Faded marine paint. Reserve the stronger cyan and vermilion for combatants.

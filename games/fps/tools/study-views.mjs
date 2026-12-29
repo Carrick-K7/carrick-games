@@ -47,6 +47,28 @@ export function studyViews(){
  return views
 }
 
+// Mounts that share a crowded section of the display model. Resolve
+// masks from the regular inventory so a renamed option cannot silently
+// turn a comparison frame back into an unmodified rifle.
+export function jointViews(){
+ const frames=[]
+ for(const [gun,a,b] of [
+  [5,'grip','beam'],[5,'loops','cheek'],[5,'pouch','cheek'],
+  [6,'loops','cheek'],[6,'pouch','cheek'],[8,'pod','beam'],
+  [16,'grip','flash'],[16,'grip','beam'],[16,'vertical','greenBeam'],
+  [16,'pod','beam'],[16,'pod','miniBeam'],[16,'pod','greenBeam'],
+  [17,'flash','beam'],[19,'pod','flash'],[19,'pod','can']
+ ]){
+  const options=sockets[gun].flatMap(s=>variantsFor(gun,s.bit))
+  const pair=[a,b].map(key=>[options.find(o=>o.key===key).bit,key])
+  for(const [action,t] of [['turn',.344],['turn',.64],['load',.37],['aim',.97]]){
+   const name='joint-'+gun+'-'+a+'-'+b+'-'+action+'-'+t
+   frames.push({name,gun,pair,action,t,pose:[-12,189,-12,173,-.21]})
+  }
+ }
+ return frames
+}
+
 
 // Match the palm-sized details and the full overlay in the two
 // directions of the installation animation, outside and under cover.
