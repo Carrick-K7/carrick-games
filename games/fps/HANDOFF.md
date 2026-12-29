@@ -2,6 +2,8 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+- 2.22.34 的[受击图集与弹痕](MODELING.md#22234弹痕贴合与受击材料)用 `node tests/impact-art.test.mjs` 和 `node tools/surface-study.mjs <label> --impacts --lens` 核对。关注储罐圆壳、箱角、金属压筋、混凝土、木纹、干湿地坪和坠落货物。
+
 - 2.22.33 的[装甲车与直升机](MODELING.md#22233atlas-装甲车与-kestrel-直升机)使用 `sh tools/rebuild.sh atlas flight --check` 与 `node tools/compact.mjs --models --check` 重建。轮胎、玻璃和旋翼分别见 `tests/atlas.test.mjs` 和 `tests/airframe.test.mjs`。
 
 - 2.22.32 的[勤务车和固定残骸](MODELING.md#22232courier-驾驶室轮胎和固定残骸)可用 `node tests/motorpool.test.mjs` 检查。`surface-study.mjs` 采集名后加 `--fleet --lens`。灰化涂层的离线复建说明见 [Material Maker 记录](tools/finish/README.md)。

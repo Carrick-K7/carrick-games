@@ -553,3 +553,41 @@ export function fleetViews(){
  }
  return frames
 }
+
+// Fixed material impacts use a separate shot event. They do not advance
+// the round or change inventory, aim, damage, or the simulation clock.
+export function impactViews(){
+ const boxes=makePort(),frames=[]
+ const place=(key,b,at,offset,kind,times=[.018,.084,.48])=>{
+  const [dx,dy,dz]=offset,[x,y,z]=at
+  const pitch=-Math.atan2(dy,Math.hypot(dx,dz))
+  const pose=[x+dx,z+dz,x,z,pitch,y+dy-1.61]
+  for(const t of times)frames.push({name:'chip-'+key+'-'+Math.round(t*1000),gun:13,pose,t,
+   action:'impact',impact:{at:{x,y,z},index:b?.index,kind},optic:''})
+ }
+ const tank=boxes.find(b=>b.type==='tank')
+ for(const [angle,key] of [[0,'tank'],[Math.PI/24,'joint']]){
+  const x=Math.cos(angle),z=Math.sin(angle),rad=tank.w*.5-.27
+  place(key,tank,[tank.x+x*rad,4.33,tank.z+z*rad],[x*.48-z*.69,.15,z*.48+x*.69],'metal')
+ }
+ const drum=boxes.find(b=>b.type==='drum')
+ place('drum',drum,[drum.maxX,.76,drum.z+.129],[.796,.22,.21],'metal')
+ place('rim',drum,[drum.maxX,.879,drum.z+.245],[.31,.06,.75],'metal')
+ const block=boxes.find(b=>b.type==='block')
+ place('stone',block,[block.maxX,.89,block.z],[.697,.17,.133],'stone')
+ place('edge',block,[block.maxX,.66,block.maxZ-.041],[.51,.04,.351],'stone')
+ const slope=boxes.find(b=>b.incline&&b.transverse)
+ place('ramp',slope,[slope.x,slope.top-.5*Math.abs(slope.incline),slope.z],[-.48,.81,.44],'metal')
+ const crate=boxes.find(b=>b.type==='crate'&&b.area===undefined)
+ place('wood',crate,[crate.x+.24,1.261,crate.maxZ],[.13,.249,.786],'timber')
+ place('corner',crate,[crate.maxX-.048,1.23,crate.maxZ],[.487,.226,.395],'timber')
+ const car=boxes.find(b=>b.type==='car')
+ place('steel',car,[car.x,car.h*.45,car.maxZ],[.093,.16,.87],'metal')
+ place('dry',null,[0,0,16],[.198,.92,.659],'dirt')
+ place('pool',null,[0,0,10],[.198,.92,.659],'dirt')
+ place('epoxy',null,[-20,0,44],[.198,.92,.659],'dirt')
+ for(const [key,x,z] of [['field',0,16],['hall',-20,44]]){
+  place(key,null,[x,1.25,z],[.27,.314,2.371],'fabric',[.016,.047,.114,.209])
+ }
+ return frames
+}

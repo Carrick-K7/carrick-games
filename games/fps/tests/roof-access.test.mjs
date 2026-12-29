@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import * as T from '../dist/vendor/three.core.js'
-import {Pack} from '../dist/geo.js?v=2.22.33'
-import {roofs,roofAt} from '../dist/roofs.js?v=2.22.33'
-import {roofArt} from '../dist/roof-art.js?v=2.22.33'
-import {roomAt} from '../dist/layout.js?v=2.22.33'
-import {scatterApron,wearFlecks,detailAreas} from '../dist/port.js?v=2.22.33'
+import {Pack} from '../dist/geo.js?v=2.22.34'
+import {roofs,roofAt} from '../dist/roofs.js?v=2.22.34'
+import {roofArt} from '../dist/roof-art.js?v=2.22.34'
+import {roomAt} from '../dist/layout.js?v=2.22.34'
+import {scatterApron,wearFlecks,detailAreas} from '../dist/port.js?v=2.22.34'
 import {accessViews} from '../tools/study-views.mjs'
 
 const g=new Pack()
