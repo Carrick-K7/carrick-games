@@ -1,3 +1,4 @@
+import {deepMattress} from '../src/villaDeepMattress.js';
 import {headChannels} from '../src/villaHeadboard.js';
 import * as THREE from 'three';
 import {describe,expect,it} from 'vitest';
@@ -145,4 +146,69 @@ describe('Seven independent relief panels',()=>{
     for(const p of parts)p.geometry.dispose();
     mat.dispose();
   });
+});
+
+describe('Bed casing and ventilation',()=>{
+  for(const room of ['master','guest'] as const)for(const fine of [false,true]){
+    it('supports the complete perimeter, preserving open slots underneath / '+room+' '+fine,()=>{
+      const width=room==='master'?2.55:2.1;
+      const bridge:THREE.Mesh[]=[],lands:THREE.Mesh[]=[],slats:THREE.Mesh[]=[];
+      const mat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
+      fitBed(room,fine,(_,g,kind)=>{
+        const stock=kind==='rebate'?bridge:kind==='bearing'?lands:kind==='slat'?slats:null;
+        if(stock)stock.push(new THREE.Mesh(g,mat));else g.dispose();
+      });
+      expect(lands.length).toBe(10);expect(bridge.length).toBe(1);
+      const cloth=deepMattress(width,room==='guest',fine);
+      const p=cloth.getAttribute('position'),bottom:number[]=[];
+      // Select only the actual planar contact triangles, not the
+      // projected envelope of the springs or the top piece.
+      for(let j=0;j<p.count;j+=3){
+        if(Math.max(p.getY(j),p.getY(j+1),p.getY(j+2))>.437001)continue;
+        for(let k=j;k<j+3;k++)bottom.push(p.getX(k),p.getY(k),p.getZ(k));
+      }
+      const foot=new THREE.BufferGeometry();
+      foot.setAttribute('position',new THREE.Float32BufferAttribute(bottom,3));
+      const ticking=new THREE.Mesh(foot,mat);
+      const eye=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0),0,.126);
+      const launch=(x:number,z:number)=>eye.ray.origin.set(x,.48,z);
+      const test=(x:number,z:number,nx:number,nz:number)=>{
+        launch(x-.002*nx,z-.002*nz);
+        const y=eye.intersectObject(ticking,false)[0]?.point.y;
+        expect(y).toBeCloseTo(.437,6);
+        expect(eye.intersectObjects(bridge,false)[0]?.point.y).toBeCloseTo(y,6);
+        for(const distance of [.002,.012,.025]){
+          launch(x+distance*nx,z+distance*nz);
+          expect(eye.intersectObjects(bridge,false)[0]?.point.y).toBeCloseTo(.437,6);
+        }
+      };
+      const u=width*.953*.5-.18,v=1.775*.953-.18;
+      for(const a of [-1,1])for(const b of [-1,1]){
+        for(let j=0;j<=16;j++){
+          const theta=Math.PI*j/32,x=a*Math.cos(theta),z=b*Math.sin(theta);
+          test(u*a+x*.18,v*b+z*.18,x,z);
+        }
+        for(let j=0;j<12;j++){
+          test(a*(u+.18),b*v*(j+.42)/12,a,0);
+          test(a*u*(j+.42)/12,b*(v+.18),0,b);
+        }
+      }
+      // Open air between the slats is still visible from underneath.
+      for(let i=-4;i<=4;i++){
+        launch(.291,i*.345-.014375);
+        expect(eye.intersectObjects([...bridge,...lands,...slats],false)).toHaveLength(0);
+      }
+      for(const land of lands){
+        const q=land.geometry.getAttribute('position');
+        let aperture=-Infinity;
+        for(let i=0;i<q.count;i++){
+          const dx=Math.abs(q.getX(i))-u,dz=Math.abs(q.getZ(i))-v;
+          aperture=Math.max(aperture,Math.hypot(Math.max(0,dx),Math.max(0,dz)));
+        }
+        expect(aperture).toBeLessThan(.175);
+      }
+      for(const item of [...lands,...bridge,...slats,ticking])item.geometry.dispose();
+      mat.dispose();cloth.dispose();
+    });
+  }
 });

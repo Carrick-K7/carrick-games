@@ -1,12 +1,12 @@
-import {fallState} from './fallen.js?v=2.22.36'
-import {deckAt} from './layout.js?v=2.22.36'
-import {bind,characterPose,hanging} from './motion.js?v=2.22.36'
-import {mannequin} from './skin.js?v=2.22.36'
+import {fallState} from './fallen.js?v=2.22.37'
+import {deckAt} from './layout.js?v=2.22.37'
+import {bind,characterPose,hanging} from './motion.js?v=2.22.37'
+import {mannequin} from './skin.js?v=2.22.37'
 export {characterPose}
 import * as T from './vendor/three.core.js';
-import {texImage,texture} from './geo.js?v=2.22.36';
-import {carryFor} from './carry.js?v=2.22.36'
-import {kits,clamp,trace} from './world.js?v=2.22.36';
+import {texImage,texture} from './geo.js?v=2.22.37';
+import {carryFor} from './carry.js?v=2.22.37'
+import {kits,clamp,trace} from './world.js?v=2.22.37';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Undo tools/packing.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.

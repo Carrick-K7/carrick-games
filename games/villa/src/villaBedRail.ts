@@ -1,7 +1,7 @@
 import { VILLA_BED_FEET as feet } from './villaBedroomLayout.js';
 import * as THREE from 'three';
 import { bedHalf,bedWall,bedRails,brow,turnedFoot,rearPanel,type Side } from './villaBowerProfile.js';
-import { board,turn } from './villaFurnitureForms.js';
+import { board,turn,loft,rectRing } from './villaFurnitureForms.js';
 import { along } from './villaCabinetmaker.js';
 
 export type BedFinish='oak'|'walnut'|'brass'|'felt'|'cover';
@@ -28,8 +28,7 @@ export function fitBed(room:Side,fine:boolean,emit:PieceSink){
     cut.rotateY(i*Math.PI/2).translate(0,0,z0);
     emit(shape==='footline'?'brass':'oak',cut,shape);
   }
-  // Continuous central beam and two rebated cleats. The top datum .437
-  // coincides exactly with the lower contact of the ticking.
+  // Continuous central beam and two full-depth bearing cleats.
   timber('walnut','beam',board(.123,length-.212,.12,.012,.006).translate(0,.34,z0),'z');
   for(const dir of [-1,1]){
     timber('oak','ledge',board(.052,length-.212,.068,.008,.003).translate(dir*(inner-.026),.366,z0),'z');
@@ -49,8 +48,30 @@ export function fitBed(room:Side,fine:boolean,emit:PieceSink){
       timber('oak','pin',plug.translate(x,lean,z),'y');
     }
   }
+  // A 9 mm walnut rebate closes the reveal between the square rail
+  // and the casing's 180 mm corner. Its continuous inside lip bears
+  // against the flat underside with a nominal 5 mm lap. The ten
+  // sprung slats keep their ventilation and their original datum.
+  const mouth=half*.953-.005, toe=1.775*.953-.005;
+  const turns=fine?28:12;
+  const rim=(height:number,inset:number)=>rectRing(across-inset*2,length-inset*2,
+    .068-inset,height,0,z0,turns);
+  const aperture=(height:number,inset:number)=>rectRing(2*(mouth+inset),2*(toe+inset),
+    .175+inset,height,0,0,turns);
+  const ring=loft([rim(.428,.034),rim(.4285,.033),rim(.433,.033),rim(.435,.0335),
+    rim(.4365,.035),rim(.437,.037),rim(.437,.04),aperture(.437,.003),
+    aperture(.437,0),aperture(.433,0),aperture(.428,0),aperture(.428,.003),
+    rim(.428,.038),rim(.428,.034)],false,false);
+  timber('walnut','rebate',ring,'x');
   for(let i=0;i<10;i++){
-    const support=board(2*inner-.002,.215,.037,.011,.004);
-    timber('oak','slat',support.translate(0,.4185,z0+(i-4.5)*.345),'x');
+    const z=z0+(i-4.5)*.345;
+    const support=board(2*inner-.002,.215,.028,.011,.003);
+    timber('oak','slat',support.translate(0,.414,z),'x');
+    // On each outermost slat, trim the raised land to the actual
+    // rounded opening. Its lower lamination still reaches both cleats.
+    const corner=Math.max(0,Math.abs(z)+.1045-toe+.175);
+    const neck=mouth-.175+Math.sqrt(.175**2-corner**2)-.004;
+    const land=board(2*neck,.209,.009,.011,.0015);
+    timber('oak','bearing',land.translate(0,.4325,z),'x');
   }
 }

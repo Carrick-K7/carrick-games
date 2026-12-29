@@ -50,6 +50,8 @@ it.each([true,false])('loads four independent channels without displacing the lo
       vertexShader:THREE.ShaderLib.standard.vertexShader,uniforms:{}};
     m.onBeforeCompile(shader as Parameters<typeof m.onBeforeCompile>[0],{} as THREE.WebGLRenderer);
     expect(shader.fragmentShader).toContain('vNormalMapUv');
+    expect(shader.fragmentShader).toContain('vec2 quiltUV=');
+    expect(shader.fragmentShader).toContain('vec2(dFdx(pin),dFdy(pin))');
     expect(shader.fragmentShader).toContain('vBumpMapUv.y');
     expect(m.customProgramCacheKey()).toContain('four-bolts');
   }finally{

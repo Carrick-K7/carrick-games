@@ -53,7 +53,7 @@ import { indoorTable, writingDesk } from './villaCabinetmaker.js';
 import { createDomesticPrintAtlas, HOUSE_PRINT, printChart, type PrintTile } from './villaDomesticArt.js';
 import { mountedPrint } from './villaLibrary.js';
 import { VILLA_GALLERY_SHELVES } from './villaLandingLibraryData.js';
-import { bedstead, sofaFrame, towelRoll } from './villaFurnitureTextiles.js';
+import { sofaFrame, towelRoll } from './villaFurnitureTextiles.js';
 import { dress, makeInteriorTextiles, measuredSheet, textileSeatKit } from './villaUpholsteryFinish.js';
 import { casedPillow } from './villaUpholsterySeats.js';
 import type { RugWeave } from './villaUpholsteryLoom.js';
@@ -345,8 +345,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   function bed(definition: typeof VILLA_BEDS[number]) {
     const { origin, yaw, width: w, id } = definition;
     at(origin.x, origin.y, origin.z, yaw, () => {
-      bedStock.push(...fitBower(root,closeStock,kit.m,sewn,frame,id==='bed-guest'?'guest':'master'));
-      bedstead(kit, w, definition.pillowWidth, id === 'bed-guest', sewn);
+      bedStock.push(...fitBower(root,closeStock,kit.m,sewn,frame,definition));
       const pillow = new THREE.Object3D(); pillow.name = `${id}/pillow`;
       pillow.position.set(definition.pillow.x, definition.pillow.y, definition.pillow.z);
       pillow.userData = { count: 1, centered: true, width: definition.pillowWidth }; root.add(pillow);
