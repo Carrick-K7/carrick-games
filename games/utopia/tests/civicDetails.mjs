@@ -1,3 +1,4 @@
+import { civicParts } from '../src/civicObjects.ts'
 import assert from 'node:assert/strict'
 import { Box3, Matrix4, Vector3 } from 'three'
 import { building } from '../src/architecture.ts'
@@ -24,7 +25,7 @@ function pieces(k, inverse = new Matrix4()) {
       const matrix = new Matrix4().fromArray(b.mat, i).premultiply(inverse)
       assert(matrix.elements.every(Number.isFinite))
       const bounds = g.boundingBox.clone().applyMatrix4(matrix)
-      all.push({ bounds, matrix, triangles, near: b.near, style: b.fx[i / 4] })
+      all.push({ detail:civicParts.has(b.kind),bounds, matrix, triangles, near: b.near, style: b.fx[i / 4] })
     }
   }
   return all
@@ -50,8 +51,12 @@ for (const kind of ['hospital', 'school']) {
     const grid = new BlockGrid(k)
     assert(!grid.intersects(street(l, 0, 4.6), street(l, 0, .08), .24, .105))
     assert(parts.some(p => p.style === 16 && p.near), 'missing canopy light')
-    assert(sum(parts) < 8000 && sum(parts.filter(p => !p.near)) < 1800)
-    assert(k.buckets.size <= 10)
+    const base = parts.filter(p=>!p.detail)
+    const detail = parts.filter(p=>p.detail)
+    assert(sum(base) < 8000 && sum(parts.filter(p => !p.near)) < 1800)
+    assert([...k.buckets.values()].filter(b=>!civicParts.has(b.kind)).length <= 10)
+    assert(detail.length > 0 && detail.every(p=>p.near))
+    assert(sum(detail)<135000 && k.buckets.size<=28)
     k.flush()
     for (const [height, visible] of [[7, true], [1120, false]]) {
       k.detail(new Vector3(l.x, height, l.z), 150)
@@ -115,7 +120,7 @@ for (const kind of civicKinds) {
     assert(!solids.some(b => b.intersectsBox(body)), kind + ' furniture at ' + [x, z])
     samples++
   }
-  if (kind === 'school' || kind === 'hospital') {
+  {
     for (let x = -56; x <= 56; x++)
       for (let z = -26; z <= 39; z++)
         if (walkable(l, x / 20, z / 20)) clear(x / 20, z / 20)

@@ -4,7 +4,7 @@ import { Vector3 } from 'three'
 import { Kit } from '../src/kit.ts'
 import { building } from '../src/architecture.ts'
 import { Simulation } from '../src/simulation.ts'
-import { built, makeLot, sample } from '../src/city.ts'
+import { built, civicKinds, makeLot, sample } from '../src/city.ts'
 import { local } from '../src/interiors.ts'
 import { dwelling, unit, unitCount } from '../src/units.ts'
 import { WindowLights } from '../src/windowLights.ts'
@@ -28,16 +28,21 @@ const powered = c => {
   return on
 }
 const lots = world.lots.filter(l => dwelling(l) || ['shop', 'library'].includes(l.kind))
-const school = makeLot('school', 20, -38, 70311)
-const lights = rebuild([...lots, school])
+const buildings = civicKinds.map((kind, i) => makeLot(kind, 20 + 12 * i, -38, 70311 + i))
+const lights = rebuild([...lots, ...buildings])
 const homes = lights.circuits.filter(c => dwelling(c.lot))
 assert.equal(homes.length, lots.filter(l => built(l) && dwelling(l)).reduce((s, l) => s + unitCount(l), 0))
 const units = new Set()
 for (const c of lights.circuits) {
   powered(c)
   const { lot: l, unit: j, panes } = c
-  if (l === school) {
+  if (buildings.includes(l)) {
     assert.equal(panes.length, 10)
+    for (const {target, index, style} of panes) {
+      assert.equal(style, 31)
+      const b = [...k.buckets.values()].find(b => b.full?.getAttribute('fx') === target)
+      assert(Math.abs(b.mat[16 * index + 13] - 1.35) < .0001, l.kind + ' upper window on lobby switch')
+    }
     continue
   }
   if (!dwelling(l)) {
@@ -63,6 +68,16 @@ for (const c of lights.circuits) {
     assert(Math.abs(center.x - u.x) < u.w / 2, key + ' light on wrong side of party wall')
     assert.equal(b.fx[4 * index], style)
     assert.equal(target.getW(index), b.fx[4 * index + 3])
+  }
+}
+const civic = lights.circuits.filter(c => buildings.includes(c.lot))
+assert.equal(civic.length, buildings.length)
+for (const c of civic) {
+  const lit = civic.map(powered)
+  for (let i = 0; i < 2; i++) {
+    rooms.switch(c.lot, 0, world.minutes)
+    lights.update(world)
+    assert.deepEqual(civic.map(powered), lit.map((on, j) => i === 0 && c === civic[j] ? !on : on))
   }
 }
 const versions = [...k.buckets.values()].map(b => b.full?.getAttribute('fx').version)

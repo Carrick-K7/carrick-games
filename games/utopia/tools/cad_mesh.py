@@ -12,6 +12,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 # Identifier, position transform, tessellation deflection and angular tolerance.
 PARTS = {
+    'clockCase': ((1, 2, 3), (2784, 2784, 152), .021, .113),
+    'clockCaseFar': ((1, 2, 3), (2784, 2784, 152), .43, .35),
     'webPlate': ((1, 2, 3), (680, 920, 104), .035, .16),
     'webPlateFar': ((1, 2, 3), (680, 920, 104), .86, .54),
     'coneStand': ((1, 3, -2), (1440, 36, 480), .036, .155),
@@ -82,7 +84,7 @@ def write_part(name, body):
                 normal=[v for p in unique for v in p[3:]], index=indices)
     stats = inspect(name, data)
     stats['volumeError'] = abs(stats['volumeMm3'] / body.volume - 1)
-    assert stats['volumeError'] < (.02 if name.endswith('Far') else .001), 'Check tessellation tolerance'
+    assert stats['volumeError'] < (.02 if name.endswith('Far') else .001), f'Check tessellation tolerance {name} {stats}'
     output = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'src'
     (output / (name + '.json')).write_text(json.dumps(data, separators=(',', ':')) + '\n', encoding='utf-8')
     print(json.dumps(stats))

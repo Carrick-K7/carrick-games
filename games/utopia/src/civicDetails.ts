@@ -1,3 +1,4 @@
+import { clockRim } from './schoolArtifacts.ts'
 import { built, type Lot } from './city.ts'
 import { lotAngle } from './curves.ts'
 import { type Kit, cream, gold, ink, iron, land, paper } from './kit.ts'
@@ -22,20 +23,15 @@ function schoolTower(k: Kit, color: number, wall: number) {
   k.add(gable, 0, 4.535, -.6, 1, 7.79, 1, wall, 0, -pi / 2, -pi / 2)
   k.box(0, 5.486, -.6, 8.29, .125, .225, 0x913e30)
   k.add('disc', 0, dialY, 2.83, 1.42, .14, 1.42, ink, 0, 0, pi / 2)
-  k.add('disc', 0, dialY, 2.912, 1.33, .041, 1.33, gold, 0, 0, pi / 2)
-  k.add('disc', 0, dialY, 2.94, 1.22, .052, 1.22, paper, 15, 0, pi / 2)
+  k.add('disc', 0, dialY, 2.882, 1.33, .034, 1.33, gold, 0, 0, pi / 2)
+  k.add('disc', 0, dialY, 2.907, 1.214, .02, 1.22, paper, 15, 0, pi / 2)
   for (const s of [-1, 1]) {
     k.add('b', 0, 4.99, -.6 + s * 1.55, 8.25, .18, 3.29, color, 0, 0, s * .25)
     k.box(0, 4.57, -.6 + s * 3.12, 8.26, .15, .135, 0x913e30)
     k.add('b', s * .38, 3.28, 2.87, .72, .52, .14, color, 0, 0, 0, s * .22)
   }
   k.near = true
-  for (let i = 0; i < 12; i++) {
-    const a = TAU * i / 12, major = i % 3 === 0
-    k.add('b', sin(a) * .524, dialY + cos(a) * .524, 2.974, major ? .051 : .031,
-      major ? .123 : .072, .018, ink, 0, 0, 0, -a)
-  }
-  k.add('c', 0, dialY, 3, .133, .08, .133, gold, 0, 0, pi / 2)
+  clockRim(k)
   for (const s of [-1, 1]) {
     // Gilt edges of the open book and a terracotta cap on the clock tower.
     k.add('b', s * .354, 3.314, 2.943, .622, .429, .042, gold, 0, 0, 0, s * .22)

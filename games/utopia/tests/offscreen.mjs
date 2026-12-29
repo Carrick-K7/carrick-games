@@ -1,3 +1,4 @@
+import { planServices } from '../src/civicPanel.ts'
 import { LocalShade } from '../src/localShade.ts'
 import { roomDaylight, roomUniforms, setRoomLights, petPatch } from '../src/roomLight.ts'
 import { wetProjection } from '../src/wetStreet.ts'
@@ -22,6 +23,7 @@ const t0 = performance.now()
 const w = new Simulation(sample()),
   stat = new Kit(new T.ShaderMaterial(), false, true),
   dyn = new Kit(stat.material, true)
+if (process.argv.slice(2).some(n=>/^inside-(6400[789]|64010)$/.test(n))) w.connect(planServices(w))
 landscape(stat)
 const blocks = new BlockGrid(stat)
 for (const l of w.lots) building(stat, l)

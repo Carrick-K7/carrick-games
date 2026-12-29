@@ -1,3 +1,4 @@
+import { elevation } from './facadeSurface.ts'
 import { isCoffee } from './designs.ts'
 import { cafeFinish } from './cafeSurface.ts'
 import type { InstancedBufferAttribute } from 'three'
@@ -31,7 +32,7 @@ export class WindowLights {
       if (style === 10 && flag === 1) return start
       if (bar && ((style === 5 && mask === -1) || (style === 9 && flag === 1) ||
           (style === 10 && flag === 2) || (style === cafeFinish.display && flag === 1))) return start
-      if (civic(l.kind) && style === 1 && y < 2.38) return start
+      if (civic(l.kind) && style === elevation.flat && y < 2.38) return start
     }
     try {
       build(k, l)

@@ -31,7 +31,7 @@ function shell(){
   }
   return custom(g)
 }
-const shaped=shell()
+export const shaped=shell()
 
 export function taskChair(k:Kit,x:number,z:number,dir:number,c:number){
   const yaw=dir>0?0:Math.PI

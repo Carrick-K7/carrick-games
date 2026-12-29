@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { cityView, cityViews, walkView } from './cityViews.mjs'
 import { cafeView } from './cafeView.mjs'
+import { serviceViews, prepareServices } from './civicViews.mjs'
 
 const [, , input, output, suite = 'cafe', pixels = '1920'] = process.argv
 assert(input && output && Number(pixels) > 0)
@@ -19,6 +20,7 @@ const url = revision ? 'https://games.carrick7.com/utopia/' : offline ? pathToFi
 const lights = { morning: [572, 0], noon: [750, 0], dusk: [1066, 0], rain: [1215, 3] }
 const samples = suite === 'city' ? [...cityViews] : []
 if (['icons','vistas','building','compass'].includes(suite)) samples.push(...skylineViews(suite,lights))
+if (['services','instruments','reading','civicLights'].includes(suite)) samples.push(...serviceViews(suite,lights))
 if (suite === 'frontage' || suite === 'entry') {
   const shots=[
     ['door',2057,[3.93,1.185,4.18],[2.668,1.179,2.44],39],
@@ -384,6 +386,7 @@ try {
   await page.goto(url + '?qa=1&quality=2')
   await page.waitForFunction(() => window.game?.first)
   const gpu = await page.evaluate(() => game.gpuName)
+  if (['services','instruments','civicLights'].includes(suite)) await prepareServices(page)
   console.log(browser.version(), gpu)
   const finish = process.argv.includes('--uniform') ? 'uniform' : process.argv.includes('--roughness') ? 'roughness' : 'original'
   if(suite==='nursery'){
