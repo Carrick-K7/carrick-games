@@ -1,5 +1,17 @@
 # 武器、装备与港区表面
 
+## 2.22.36　地面沉积和飞屑
+
+- 使用下文勤务车同一批 Material Maker 1.8 导出的 `cinder` 与 `flake` 线性通道。[合成器](deposits.mjs)与[运行时首帧](../../dist/deposits.js)共用四格覆盖函数。高清图为 1024 × 1024，各格边界留空。解码后逐点查透明度、着色面积和透明度加权色差。
+- `$out` 与 `$second` 为两次独立导出的 ORM 目录。以下命令从游戏目录运行。只检验时跳过写入和清单生成。
+
+```bash
+node tools/finish/deposits.mjs "$out" --write
+node tools/finish/deposits.mjs "$second" --check
+node tools/resources.mjs
+node tests/ruins.test.mjs
+```
+
 ## 2.22.32　勤务车与损坏车漆
 
 - [烟熏](cinder.ptex)和[漆片](flake.ptex)为 Carrick FPS 原创的 Material Maker 1.8 节点图。参照下方 1024 像素的 ORM 导出方法，将 `cinder flake` 各自导出两次，文件名保留 `cinder_orm.png` 和 `flake_orm.png`。外部照片、游戏模型和游戏贴图均未用于制作。

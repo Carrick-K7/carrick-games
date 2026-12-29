@@ -611,3 +611,20 @@ export function flashViews(){
  for(const gun of galleryItems)series('port'+gun,gun,pose,[36,93],{seed:gun+2})
  return views
 }
+
+export function ashViews(){
+ const frames=[]
+ function series(key,pose,times,slag){
+  for(const t of times)frames.push({name:'ash-'+key+'-'+t,gun:14,pose,action:'settle',t:t*.001,slag})
+ }
+ const side=[10.35,-4,5.35,-6.65,-.279]
+ const phases=[0,44,109,192,238,340,469,603,817,1067,1470,2355,2900]
+ series('bay',side,phases,'drop')
+ series('heel',[8.3,-4.7,6.94,-5.91,-.263,-1.097],phases,'drop')
+ series('rail',[4.49,-.75,5.35,-4.35,-.841,upperLevel],[109,340,1067,2900],'drop')
+ for(const [name,x,z] of [['joint',4.5,32],['inside',-20,44],['water',0,10],['yard',-12,172]]){
+  series(name,[x+.49,z+3.21,x,z,-.46],[96,389,783,1381,1810,2890],{x,z,y:.5,source:'frag'})
+  series(name+'-near',[x+.41,z+1.82,x,z,-.74],[2803],{x,z,y:.5,source:'frag'})
+ }
+ return frames
+}

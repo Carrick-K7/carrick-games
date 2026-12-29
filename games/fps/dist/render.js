@@ -1,32 +1,32 @@
-import {ignition} from './ignition.js?v=2.22.35'
-import {tracerPool,streak} from './tracer.js?v=2.22.35'
-import {rollAtlas,refineScorch,collapsedAtlas} from './fleet.js?v=2.22.35'
-import {demolitionArt} from './demolition-art.js?v=2.22.35'
-import {rocketArt} from './rocket-art.js?v=2.22.35'
-import {serviceTread} from './viaduct.js?v=2.22.35'
-import {roofAt} from './roofs.js?v=2.22.35'
-import {droppedGun,refineContact,squadArms} from './squad.js?v=2.22.35'
-import {deathView} from './fallen.js?v=2.22.35'
-import {fitModel,paintGlass} from './mounts.js?v=2.22.35'
-import {kits} from './world.js?v=2.22.35'
-import {createResolutionController} from './resolution-controller.js?v=2.22.35'
-import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.35'
-import {cast,castPose} from './handling.js?v=2.22.35'
-import {Daylight,skyBelt,paintProbe} from './daylight.js?v=2.22.35'
-import {Ruins} from './ruins.js?v=2.22.35'
-import {finish} from './finish.js?v=2.22.35'
-import {deckAt,roomAt} from './layout.js?v=2.22.35'
-import {Contacts} from './contact.js?v=2.22.35'
-import {createLights,contactLight,anchorSun,sizeDepth} from './relight.js?v=2.22.35'
-import {Raster} from './raster.js?v=2.22.35';
+import {ignition} from './ignition.js?v=2.22.36'
+import {tracerPool,streak} from './tracer.js?v=2.22.36'
+import {rollAtlas,refineScorch,collapsedAtlas} from './fleet.js?v=2.22.36'
+import {demolitionArt} from './demolition-art.js?v=2.22.36'
+import {rocketArt} from './rocket-art.js?v=2.22.36'
+import {serviceTread} from './viaduct.js?v=2.22.36'
+import {roofAt} from './roofs.js?v=2.22.36'
+import {droppedGun,refineContact,squadArms} from './squad.js?v=2.22.36'
+import {deathView} from './fallen.js?v=2.22.36'
+import {fitModel,paintGlass} from './mounts.js?v=2.22.36'
+import {kits} from './world.js?v=2.22.36'
+import {createResolutionController} from './resolution-controller.js?v=2.22.36'
+import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.36'
+import {cast,castPose} from './handling.js?v=2.22.36'
+import {Daylight,skyBelt,paintProbe} from './daylight.js?v=2.22.36'
+import {Ruins} from './ruins.js?v=2.22.36'
+import {finish} from './finish.js?v=2.22.36'
+import {deckAt,roomAt} from './layout.js?v=2.22.36'
+import {Contacts,groundKind} from './contact.js?v=2.22.36'
+import {createLights,contactLight,anchorSun,sizeDepth} from './relight.js?v=2.22.36'
+import {Raster} from './raster.js?v=2.22.36';
 import * as T from './vendor/three.module.js';
-import {around,clamp,rand,dist} from './world.js?v=2.22.35';
-import {handShadows,V,PI,paint,glow,flame} from './geo.js?v=2.22.35';
-import {infantry,dress,collect,finishProp} from './collection.js?v=2.22.35';
-import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.35';
-import {terrain} from './port.js?v=2.22.35';
+import {around,clamp,rand,dist} from './world.js?v=2.22.36';
+import {handShadows,V,PI,paint,glow,flame} from './geo.js?v=2.22.36';
+import {infantry,dress,collect,finishProp} from './collection.js?v=2.22.36';
+import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.36';
+import {terrain} from './port.js?v=2.22.36';
 
-import {gearContact,scorchSheet,prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.22.35'
+import {gearContact,scorchSheet,depositSheet,prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.22.36'
 export const loadImages=(which='catalog',ids=[],progress)=>prepare(which,ids,progress)
 // A shared prefiltered sky provides directionally consistent reflections on coated and bare surfaces.
 function environment(renderer,art){
@@ -164,7 +164,7 @@ export class Display{
   }
   this.s.add(this.footing);
   this.hawks=[helicopter(this.materials,this.soft?0:2),helicopter(this.materials,this.soft?0:2)];for(const a of this.hawks)this.s.add(a.heli);
-  this.ruins=new Ruins(this.s,this.soft);this.lastChip=-1;this.impactT=-10;this.push=0
+  this.ruins=new Ruins(this.s,this.soft,this.contacts.receivers);this.lastChip=-1;this.impactT=-10;this.push=0
   this.mods=r.mods;this.guns=new Map();this.held=null;this.triedDetail=new Set();this.finishes=new Set()
   // Every field model is available already. Build a view rig and request its
   // optional close-up only when that weapon is drawn.
@@ -322,17 +322,17 @@ export class Display{
   if(k==='landed'){
    const {x,z}=e
    this.shake=Math.max(this.shake,.91*clamp(1-dist(r.p,e)/30))
-   for(let i=0;i<10;i++){
+   for(let i=0;i<10;i+=3){
     const a=PI*.2*i
-    fx(x+1.68*Math.cos(a),.18,z+2.96*Math.sin(a),rand(2.8,5.4),0x9b9285,rand(1.1,2.6),true)
-    if(i%3===0)this.contacts.emit(r,{surface:'stone',at:{x:x+1.58*Math.cos(a),y:.1,z:z+3.2*Math.sin(a)}},fx)
+    this.contacts.emit(r,{surface:'stone',at:{x:x+1.58*Math.cos(a),y:.1,z:z+3.2*Math.sin(a)}},fx)
    }
    this.ruins.collapse({...e.box,h:.53,type:'slab'},t)
    this.gl.shadowMap.needsUpdate=true
   }
   if(k==='boom'){
    const {x,y,z}=e
-   this.lightfield.burst(x,z,.85,3.6)
+   this.lightfield.burst(x,z,.85,3.6,y)
+   this.ruins.burn(e,t,groundKind(x,z,this.contacts.yard)==='pool')
    fx(x,y+1.4,z,16,0xff681b,.58);fx(x,y+.6,z,8,0xffd472,.35)
    fx(x,y+1,z,10,0x615248,1.67,true)
    this.shake=Math.max(this.shake,Math.min(1,12/(1+dist(r.p,e))))
@@ -526,6 +526,10 @@ export class Display{
    const size=a.size*(a.smoke?.62+u*.94:1+u*.48);o.scale.set(size,size,1)
   }
   this.contacts.draw(t);this.ruins.draw(t,p)
+  if(!this.saveData&&!this.askedMarks&&this.ruins.marks.some(o=>dist(p,o.center)<23)){
+   this.askedMarks=true
+   depositSheet().then(img=>this.ruins.refine(img))
+  }
   this.trail.count=0;
   this.streaks=this.streaks.filter(o=>streak(this.trail,o,t));this.trail.instanceMatrix.needsUpdate=true;
   this.placeGrenades(r,fov)
