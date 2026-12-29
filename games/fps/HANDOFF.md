@@ -2,6 +2,8 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+- 2.22.39 的[第一人称换模](MODELING.md#22239第一人称的延迟换模)用 `node tests/rig-detail.test.mjs` 和 `node tests/rig-change.test.mjs` 核对。完整近景包到达时继续保持当前动作，松开瞄准后用 `tools/rig-pass.mjs` 核对过渡和释放。 用 `node tests/rig-plate.test.mjs` 核对合成程序复用与预热条件。
+
 - 2.22.38 的[摄影棚和转台](MODELING.md#22238武器库布光试装取景与模型检视)用 `node tools/studio-frames.mjs --check`、`node tests/studio.test.mjs` 与 `node tests/exhibit.test.mjs` 复查。用 `tools/studio-study.mjs` 在同一浏览器切换武器库、试装、性能卡和模型页，核对旧存档与原装预览。
 
 - 2.22.37 的[火焰、烟柱和漂尘](MODELING.md#22237爆炸烟柱和港区浮尘)执行 `node tools/finish/volume.mjs --check` 和 `node tests/volumes.test.mjs`。`--plumes --lens` 复查爆炸、车头、车门和港区扬尘。

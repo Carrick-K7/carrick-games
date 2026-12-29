@@ -1,11 +1,11 @@
 import * as T from './vendor/three.module.js'
-import {texture} from './geo.js?v=2.22.38'
-import {deckAt} from './layout.js?v=2.22.38'
-import {dist} from './world.js?v=2.22.38'
-import {copyMarks} from './receivers.js?v=2.22.38'
-import {mistSheet} from './ignition.js?v=2.22.38'
-import {deposits} from './deposits.js?v=2.22.38'
-import {chip,flight,scatter} from './spall.js?v=2.22.38'
+import {texture} from './geo.js?v=2.22.39'
+import {deckAt} from './layout.js?v=2.22.39'
+import {dist} from './world.js?v=2.22.39'
+import {copyMarks} from './receivers.js?v=2.22.39'
+import {mistSheet} from './ignition.js?v=2.22.39'
+import {deposits} from './deposits.js?v=2.22.39'
+import {chip,flight,scatter} from './spall.js?v=2.22.39'
 
 const obj=new T.Object3D()
 function layer(scene,geo,mat,size){
