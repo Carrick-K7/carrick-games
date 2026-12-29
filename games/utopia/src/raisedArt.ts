@@ -60,7 +60,7 @@ export function raisedRoad(k: Kit, e: Edge, network: RoadNetwork) {
   for (let i = 0; i < marks; i++) {
     const d = begin + ((i + 0.5) * (e.span - 2 * begin)) / marks
     const length = alignment(k, e, d - 0.65, d + 0.65)
-    k.box(0, 0.108, 0, length, 0.017, 0.109, 0xffedb4)
+    k.box(0, 0.108, 0, length, 0.017, 0.109, 0xffedb4, 44)
   }
   for (let i = 0; i <= 2 * marks; i++) {
     const d = begin + (i * (e.span - 2 * begin)) / (2 * marks)

@@ -1,5 +1,7 @@
+import { carriage, girder, liftHead } from './skywalk.ts'
+import { elevation as finish } from './facadeSurface.ts'
 import { bridgesFor, corner, deck, width, pad, roadArm } from './bridges.ts'
-import { type Kit, cream, gold, ink, sign, labels } from './kit.ts'
+import { type Kit, cream, gold, sign, labels } from './kit.ts'
 import { liftY } from './stationAccess.ts'
 import { pi, type Point } from './math.ts'
 import { edges, type RoadNetwork } from './map.ts'
@@ -29,10 +31,10 @@ export function overpasses(k: Kit, network?: RoadNetwork) {
     for (let i = 0; i < 4; i++) {
       k.at(n.center.x, 0, n.center.z, n.yaw + (i * pi) / 2)
       k.box(0, deck - 0.134, corner, span + 0.06, 0.253, width, steel)
-      k.box(0, deck - 0.022, corner, span + 0.06, 0.044, width, pavement)
+      k.box(0, deck - 0.022, corner, span + 0.06, 0.044, width, pavement, [46, span+.06, width])
       const bend = inner + pad / 2
       k.box(bend, deck - 0.131, bend, pad + 0.01, 0.252, pad + 0.01, steel)
-      k.box(bend, deck - 0.022, bend, pad, 0.044, pad, pavement)
+      k.box(bend, deck - 0.022, bend, pad, 0.044, pad, pavement, [46, pad, pad])
       for (const height of [0.35, 0.62]) {
         k.box(bend, deck + height, inner, pad + 0.08, 0.062, 0.065, steel)
         k.box(inner, deck + height, bend, 0.065, 0.062, pad + 0.08, steel)
@@ -43,15 +45,16 @@ export function overpasses(k: Kit, network?: RoadNetwork) {
         const length = s > 0 ? span : inner * 2
         k.box(0, deck - 0.22, z, span, 0.065, 0.1, cream, 3)
         k.box(0, deck + 0.35, z, length, 0.046, 0.05, rail)
-        k.box(0, deck + 0.62, z, length, 0.065, 0.076, steel)
-        k.box(0, deck + 0.655, z, length, 0.023, 0.071, trim)
+        k.box(0, deck + 0.62, z, length, 0.065, 0.076, steel, finish.steel)
+        k.box(0, deck + 0.655, z, length, 0.023, 0.071, trim, finish.bronze)
         const posts = Math.ceil(length / 1.15)
         for (let j = 0; j <= posts; j++)
-          k.box((j / posts - 0.5) * length, deck + 0.306, z, 0.047, 0.62, 0.043, steel)
+          k.box((j / posts - 0.5) * length, deck + 0.306, z, 0.047, 0.62, 0.043, steel, finish.steel)
       }
       // A direction board hangs outside the railing, clear of vehicle roofs.
       const z = corner + width / 2 + 0.01
       const plate = n.custom ? 4.39 : 3.42
+      girder(k,plate)
       k.add('round', 0, deck + 0.17, z, plate, 0.72, 0.086, steel)
       if (n.custom) {
         sign(k, -0.53, deck + 0.17, z + 0.047, 2.8, 0.596, steel, labels.indexOf('潮汐天桥'))
@@ -82,10 +85,11 @@ export function overpasses(k: Kit, network?: RoadNetwork) {
       // Keep the inside corner open all the way to the kerb.
       const sx = Math.sign(l.x - n.center.x),
         sz = Math.sign(l.z - n.center.z)
+      liftHead(k,sx,sz)
       for (const a of [-1, 1])
         for (const b of [-1, 1]) {
           if (a === -sx && b === -sz) continue
-          k.box(a * 0.67, h * 0.5, b * 0.67, 0.104, h, 0.104, steel)
+          k.box(a * 0.67, h * 0.5, b * 0.67, 0.104, h, 0.104, steel, finish.steel)
           k.box(a * 0.71, h * 0.5, b * 0.707, 0.055, h, 0.055, cream)
         }
       k.add('round', 0, h, 0, 1.85, 0.19, 1.85, steel)
@@ -128,13 +132,7 @@ export function bridgeCars(k: Kit, t: number, eye: Point, network?: RoadNetwork)
       const sx = Math.sign(l.x - n.center.x),
         sz = Math.sign(l.z - n.center.z)
       k.at(l.x, liftY(l, t), l.z, n.yaw)
-      k.box(0, -0.056, 0, 1.36, 0.112, 1.36, ink)
-      k.box(0, 1.52, 0, 1.32, 0.068, 1.32, cream)
-      for (const y of [0.15, 0.62]) {
-        k.box(sx * 0.6, y, 0, 0.033, 0.056, 1.22, gold)
-        k.box(0, y, sz * 0.6, 1.22, 0.056, 0.033, gold)
-      }
-      k.box(sx * 0.6, 0.75, sz * 0.6, 0.088, 1.49, 0.088, trim)
+      carriage(k,sx,sz)
     }
   }
   k.at()

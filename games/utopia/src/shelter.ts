@@ -1,3 +1,7 @@
+import { elevation } from './facadeSurface.ts'
+import { thin } from './civicObjects.ts'
+import { furnishing } from './houseSurface.ts'
+import { finish } from './finishes.ts'
 import { BoxGeometry } from 'three'
 import { type Kit, custom, distantCanopies, forestGroups, cream, gold, ink } from './kit.ts'
 import { pi } from './math.ts'
@@ -21,7 +25,7 @@ forestGroups.add(canopy)
 // with no invented destination, timetable or line number.
 function lightbox(k: Kit, s: number) {
   const x = -0.751
-  k.box(x, 1.169, s * 5.117, 0.625, 1.236, 0.087, frame)
+  k.box(x, 1.169, s * 5.117, 0.625, 1.236, 0.087, frame, elevation.dark)
   k.box(x, 1.169, s * 5.063, 0.562, 1.174, 0.026, cream, 15)
   k.box(x, 1.513, s * 5.046, 0.562, 0.486, 0.018, teal, 21)
   const near = k.near
@@ -47,26 +51,26 @@ export function shelter(k: Kit, s: number) {
   // outer walking line (4.141) plus 0.255 shoulder clearance. The shorter
   // left end also leaves space for the bin on tight bends. An open
   // umbrella reaches 4.97 laterally and 2.015 high at the outer lane.
-  k.add(canopy, 0, 2.268, s * 4.641, 3.358, 0.13, 1.253, teal)
-  k.add(canopy, 0, 2.218, s * 4.641, 3.309, 0.13, 1.193, cream)
+  k.add(canopy, 0, 2.268, s * 4.641, 3.358, 0.13, 1.253, teal, finish.enamel)
+  k.add(canopy, 0, 2.218, s * 4.641, 3.309, 0.13, 1.193, cream, finish.enamel)
   k.add(canopy, 0, 2.196, s * 4.09, 3.02, 0.114, 0.057, 0xffda99, 16)
   k.box(0.105, 1.262, s * 5.19, 2.44, 1.88, 0.072, 0x5c929d, [1, 3, 1, 17])
   for (const x of [-1.115, 1.325]) {
-    k.box(x, 1.227, s * 5.165, 0.105, 2.018, 0.12, frame)
-    k.box(x, 2.235, s * 4.717, 0.108, 0.083, 0.99, frame)
+    k.box(x, 1.227, s * 5.165, 0.105, 2.018, 0.12, frame, elevation.dark)
+    k.box(x, 2.235, s * 4.717, 0.108, 0.083, 0.99, frame, elevation.dark)
   }
   lightbox(k, s)
   // Solid plinth so that BlockGrid reserves the seat even at low detail.
-  k.box(0.417, 0.372, s * 4.928, 1.574, 0.32, 0.273, frame)
-  k.box(0.417, 0.536, s * 4.927, 1.63, 0.026, 0.316, 0x985432)
+  k.box(0.417, 0.372, s * 4.928, 1.574, 0.32, 0.273, frame, elevation.dark)
+  k.box(0.417, 0.536, s * 4.927, 1.63, 0.026, 0.316, 0x985432, furnishing.oak)
   const near = k.near
   k.near = true
   for (const x of [-1.115, 1.325]) {
-    k.rod(x, 2.061, s * 5.152, x, 2.235, s * 4.33, 0.058, cream)
-    k.box(x, 0.288, s * 5.165, 0.141, 0.138, 0.146, teal)
+    k.rod(x, 2.061, s * 5.152, x, 2.235, s * 4.33, 0.058, cream, elevation.steel)
+    k.box(x, 0.288, s * 5.165, 0.141, 0.138, 0.146, teal, finish.enamel)
   }
   for (const i of [-1, 0, 1])
-    k.box(0.417, 0.565, s * (4.927 + i * 0.11), 1.641, 0.045, 0.097, i ? 0xd58c4e : 0xe9ac6c, 21)
-  for (const y of [0.719, 0.836]) k.box(0.417, y, s * 5.118, 1.641, 0.094, 0.084, 0xc47e47, 21)
+    k.add(thin, 0.417, 0.565, s * (4.927 + i * 0.11), 1.641, 0.045, 0.097, i ? 0xd58c4e : 0xe9ac6c, furnishing.oak)
+  for (const y of [0.719, 0.836]) k.add(thin, 0.417, y, s * 5.118, 1.641, 0.094, 0.084, 0xc47e47, furnishing.drawer)
   k.near = near
 }

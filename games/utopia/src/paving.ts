@@ -30,7 +30,7 @@ export function accessCovers(k: Kit, e: Edge, from: number, to: number) {
 // offset. Drawn district streets use the same units on a scaled box.
 // Keep the pattern fixed to the street as the player turns or zooms.
 export const pavingShader = `
-vec3 pavingStone(vec3 a,vec2 p,bool curb){
+vec3 pavingStone(vec3 a,vec2 p,bool curb,inout vec3 n){
  float fade=1.-smoothstep(14.,38.,distance(P,cameraPosition));
  if(fade<=0.)return a;
  float along=p.x;
@@ -43,6 +43,12 @@ vec3 pavingStone(vec3 a,vec2 p,bool curb){
  vec2 aa=min(vec2(.045),fwidth(p))+.001;
  vec2 gap=1.-smoothstep(vec2(.005)-aa,vec2(.008)+aa,edge);
  vec2 lip=1.-smoothstep(vec2(.012)-aa,vec2(.019)+aa,edge);
+ // Slope the stone shoulder into each joint. Follow the real tangent
+ // of curved ribbons as well as the local basis of drawn street boxes.
+ vec2 slope=-.149*sign(.5-fract(st))*max(lip-gap,vec2(0.));
+ slope.y*=sign(p.y);
+ slope*=fade*(1.-smoothstep(.006,.029,max(aa.x,aa.y)));
+ if(n.y>.95)n=fibreNormal(P,p,n,slope);
  float seam=max(gap.x,gap.y);
  float fleck=noise(P.xz*.263);
  float batch=hash(floor(st));

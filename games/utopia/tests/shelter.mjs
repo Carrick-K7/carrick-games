@@ -52,7 +52,7 @@ for (const side of [-1, 1]) {
   // contribute to the collision grid, but must clear heads and umbrellas.
   const toRoad = frame.clone().invert(), m = new T.Matrix4(), p = new T.Vector3()
   const parts = [...kit.buckets.values()], bounds = new T.Box3()
-  let low = 0, close = 0
+  let low = 0, close = 0, slats = 0
   for (const b of parts) {
     const pos = shapes[b.kind].attributes.position
     for (let off = 0; off < b.mat.length; off += 16) {
@@ -64,12 +64,24 @@ for (const side of [-1, 1]) {
         assert(Math.abs(p.x) < 1.69 && side * p.z <= 5.3 && side * p.z >= 4)
         if (p.y < 1.53) assert(side * p.z > 4.4, 'part intrudes into the through path')
       }
+      if (b.near && b.fx[off/4] === 97) {
+        const top = b.fx[off/4+1] === 8
+        if (top) {
+          assert(Math.abs(bounds.min.y-.5425) < .00001)
+          assert(bounds.max.y>.587&&bounds.max.y<.588)
+        } else {
+          // The two back slats touch the plane of the smoked-glass panel.
+          assert(Math.abs(side*(side>0 ? bounds.max.z : bounds.min.z)-5.16)<.00001)
+        }
+        slats++
+      }
       for (const box of sweeps)
         assert(!box.intersectsBox(bounds), 'umbrella intersects ' + b.kind + ' at ' + bounds.getCenter(p).toArray())
       if (b.near) close++
       else low++
     }
   }
+  assert.equal(slats,5)
   assert(low <= 16 && close > 0 && close <= 32)
   // Keep a distant stop in the same scene. A shared city-wide bounding
   // sphere would prevent the far canopy from switching to its coarse mesh.

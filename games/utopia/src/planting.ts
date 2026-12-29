@@ -71,7 +71,12 @@ export const plantingShader = `
        slots*=1.-smoothstep(.039,.046,abs(r-.321));
        float rib=smoothstep(-.47,-.24,cos(24.*angle));
        a*=.86+.256*speck-.59*slots*rib+.31*smoothstep(.471,.481,r);
-       a=mix(vec3(.291,.203,.147)*(.68+.48*speck),a,smoothstep(.154,.16,r));
+       vec3 earth=vec3(.291,.203,.147)*(.68+.48*speck);
+       a=mix(earth,a,smoothstep(.154,.16,r));
+       if(V.y==1.){
+         float remote=smoothstep(30.,47.,distance(P,cameraPosition));
+         a=mix(earth*(.73+.33*noise(P.xz*.071))*(1.-.22*wet),a,remote);
+       }
      }
    }
 `

@@ -1,9 +1,10 @@
 import { Kit, cream, gold, ink, iron, labels, land, paper, sign } from './kit.ts'
 import { tree, shrub } from './botany.ts'
 import { bearing, near, nearest, sampleAt } from './curves.ts'
-import { tideBridge, signalized, yieldsToMain, type Edge, type Node, type RoadNetwork } from './map.ts'
+import { setback, warningPads } from './tactile.ts'
+import { between, tideBridge, signalized, yieldsToMain, type Edge, type Node, type RoadNetwork } from './map.ts'
 import { lamp } from './lamppost.ts'
-import { guardPost } from './guardrail.ts'
+import { guardPost, fasteners, endCap, rolledRail } from './guardrail.ts'
 import { accessCovers } from './paving.ts'
 import { causeway, paving, road, signalMast } from './avenues.ts'
 import { overpasses } from './bridgeModels.ts'
@@ -101,9 +102,9 @@ function gateway(k: Kit) {
 
 function markings(k: Kit, yieldLine: boolean, crossing = true) {
   if (crossing)
-    for (let j = -4; j <= 4; j++) k.box(3.89, 0.113, j * 0.574, 1.08, 0.025, 0.31, 0xfaf4dc)
+    for (let j = -4; j <= 4; j++) k.box(3.89, 0.113, j * 0.574, 1.08, 0.025, 0.31, 0xfaf4dc, 44)
   if (!yieldLine) return
-  for (let j = -2; j <= 2; j++) k.box(4.92, 0.117, -1.43 + j * 0.49, 0.135, 0.02, 0.296, cream)
+  for (let j = -2; j <= 2; j++) k.box(4.92, 0.117, -1.43 + j * 0.49, 0.135, 0.02, 0.296, cream, 44)
   k.cyl(4.92, 0.931, -3.33, 0.063, 1.54, ink)
   k.near = true
   for (const s of [-1, 1]) k.rod(4.92, 1.51, -3.33, 4.92, 1.88, -3.33 + 0.217 * s, 0.066, red)
@@ -149,20 +150,22 @@ function street(k: Kit, e: Edge) {
     const posts = Math.ceil(length / 1.72)
     for (const s of [-1, 1]) {
       k.box(0, 0.096, s * 0.089, length, 0.012, 0.082, amber)
-      k.box(0, 0.582, s * 3.04, length, 0.269, 0.085, jade)
+      k.add(rolledRail,0,0,s*3.04,length,1,1,0x3c7577,[36,.392])
+      for (const a of [-1,1]) endCap(k,a*(length*.5-.039),s*3.04)
       k.box(0, 0.736, s * 3.04, length, 0.062, 0.126, cream, 3)
       for (let j = 0; j <= posts; j++) {
         const x = length * (j / posts - 0.5)
         guardPost(k, 3.04 * s, j, false, x)
+        fasteners(k,x,3.04*s)
       }
     }
   } else {
     const stripes = Math.max(1, Math.round(length / 2.84))
     for (let i = 0; i < stripes; i++)
-      k.box(length * ((i + 0.5) / stripes - 0.5), 0.096, 0, 1.36, 0.012, 0.102, 0xffedb4)
+      k.box(length * ((i + 0.5) / stripes - 0.5), 0.096, 0, 1.36, 0.012, 0.102, 0xffedb4, 44)
   }
   for (const s of [-1, 1]) {
-    k.box(0, 0.096, 2.76 * s, length, 0.012, 0.08, cream)
+    k.box(0, 0.096, 2.76 * s, length, 0.012, 0.08, cream, 44)
     k.box(0, 0.108, 4.14 * s, length, 0.234, 2.2, paving, [58, length, s])
     k.box(0, 0.125, 3.12 * s, length, 0.238, 0.16, paper, [59, length, s])
   }
@@ -208,6 +211,8 @@ function junction(k: Kit, n: Node, branches: Node[], network?: RoadNetwork) {
     if (branches.length === 1) terminal(k)
     else {
       markings(k, yieldsToMain(n, b, network), !n.footbridge)
+      const pad=setback(n,between(n,b))
+      if(pad!==undefined)warningPads(k,pad)
       if (signalized(n, network)) signalMast(k)
     }
   }
