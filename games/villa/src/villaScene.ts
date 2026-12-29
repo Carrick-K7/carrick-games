@@ -17,6 +17,8 @@ import { createSport } from './villaSportsModel.js';
 import { woodlandMaterial } from './villaWoodlandAtlas.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { loadSeatContacts } from './villaSeatContact.js';
+import { loadUpholstery } from './villaSalonFinish.js';
 import { loadVillaLoom } from './villaLoomFinish.js';
 import { loadVillaRoomRadiance, type VillaRoomRadiance } from './villaRoomRadiance.js';
 import { alignVillaSunGrid, supportsVillaContactLight, VillaContactLight } from './villaContactLight.js';
@@ -353,6 +355,8 @@ export class VillaScene {
   private readonly bronze?: ReturnType<typeof loadBronze>;
   private readonly quarry?: ReturnType<typeof loadVillaQuarry>;
   private readonly warpShadow?: ReturnType<typeof loadWarpShadow>;
+  private readonly seatShadows?: ReturnType<typeof loadSeatContacts>;
+  private readonly salonTextiles?: ReturnType<typeof loadUpholstery>;
   private readonly loom?: ReturnType<typeof loadVillaLoom>;
   private readonly radiance?: VillaRoomRadiance;
   private readonly surveyedSun: ReturnType<typeof addSurveyedSun>;
@@ -633,6 +637,8 @@ export class VillaScene {
       this.warpShadow = loadWarpShadow(this.furnishings.warpShade, resolveAsset, indoorReady);
     const roomHDR = this.contactLight && this.renderer.capabilities.maxTextureSize >= 4096;
     if (roomHDR && resolveAsset && typeof createImageBitmap === 'function') {
+      this.salonTextiles=loadUpholstery(this.furnishings.sewn,resolveAsset,indoorReady);
+      this.seatShadows=loadSeatContacts(this.furnishings.sewn,resolveAsset,indoorReady);
       this.loom = loadVillaLoom(this.furnishings.sewn,resolveAsset,indoorReady);
       this.radiance = loadVillaRoomRadiance(resolveAsset,indoorReady);
     }
@@ -641,7 +647,7 @@ export class VillaScene {
     this.roomMirrors=installVillaRoomMirrors(this.scene,indoorReady, resolveAsset);
     this.weather=createVillaWeather(this.scene,this.lowSpec);
     bindVillaHearthReflection(this.scene);
-    if (!this.lowSpec) this.horizon.gallery(this.furnishings.vanity, rooms.floor.wool);
+    if (!this.lowSpec) this.horizon.gallery(this.furnishings.vanity, rooms.floor.wool, this.pets.coatPrograms);
     this.staticView.sealEstateFinishes();
     this.collection=createVillaDecorScene(this.scene,this.surveyedSun.wireReceiver);
     this.handTea=buildCarriedTea(this.scene);
@@ -1132,6 +1138,8 @@ export class VillaScene {
     this.bronze?.dispose();
     this.quarry?.dispose();
     this.warpShadow?.dispose();
+    this.seatShadows?.dispose();
+    this.salonTextiles?.dispose();
     this.loom?.dispose();
     this.radiance?.dispose();
     this.executiveJet?.dispose();this.jetFootprint?.dispose();this.executiveJet=null;this.jetFootprint=null;this.lastJetState=null;

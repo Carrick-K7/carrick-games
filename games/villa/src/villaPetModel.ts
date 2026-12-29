@@ -20,6 +20,8 @@ interface PetRig {
   foodPlate: THREE.Group; foodFeedCount: number; headRestY: number; eyelids: number[]; restingBody: number[] | null;
 }
 export interface VillaPetModel {
+  /** Already posed meshes, one for each position/normal morph target layout. */
+  coatPrograms: readonly THREE.Mesh[];
   update(time: number, state: VillaPetsState): void;
   /** Mutable plain boxes for vehicle stopping ONLY, never walking-player collision. */
   drivingColliders: VillaCollider[];
@@ -114,6 +116,17 @@ export function createVillaPetModel(parent: THREE.Object3D, options: { withRestP
     drivingColliders.push({ minX: 0, maxX: 0, minZ: 0, maxZ: 0, minY: 0, maxY: 0 });
   }
   dressCoats(material);
+  // The same coat uses different vertex programs for folded paws, the
+  // napping body and the tail. Pick from the completed rigs, after posing
+  // has established the morph layout. No detached copies or hidden pilots.
+  const programs = new Map<string,THREE.Mesh>();
+  for (const {root} of rigs.values()) root.traverse(o => {
+    if (!(o instanceof THREE.Mesh) || o.material !== material) return;
+    const morph = o.geometry.morphAttributes;
+    const key = [morph.position?.length ?? 0, morph.normal?.length ?? 0, morph.color?.length ?? 0].join('/');
+    if (!programs.has(key)) programs.set(key,o);
+  });
+  const coatPrograms = [...programs.values()];
   const update = (time: number, state: VillaPetsState): void => {
     const t = Number.isFinite(time) ? time : state.time;
     for (const pet of state.pets) {
@@ -237,5 +250,5 @@ export function createVillaPetModel(parent: THREE.Object3D, options: { withRestP
     }
   };
   update(0, createVillaPets());
-  return { update, drivingColliders, restColliders };
+  return { update, drivingColliders, restColliders, coatPrograms };
 }

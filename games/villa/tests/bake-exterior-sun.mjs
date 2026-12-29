@@ -78,7 +78,7 @@ export const requiredCasters = [
   ...pineGroups.flatMap(g=>['rooted-stems','fixed-needle-fans'].map(n=>['villa-alpine-retreat','villa-alpine-static',g,n])),
   batch('villa-fabric-and-joinery'), batch('villa-stair-and-balustrades'), batch('villa-mortised-pergola'),
   batch('villa-terraces-and-pool'), batch('villa-estate-fence'), batch('villa-smart-home', 'villa-room-light-fixtures'),
-  [furniture, 'Batched villa details'], batch(furniture,'tea-room/display-wall'), batch(garden), batch('villa-driving-course', 'garden-road'),
+  [furniture, 'Batched villa details'], [furniture, 'upholstery/loose-cushions'], batch(furniture,'tea-room/display-wall'), batch(garden), batch('villa-driving-course', 'garden-road'),
   batch('villa-estate-additions', 'estate-landscape'), batch('villa-north-stream', 'villa-stream-bank-details'),
   // The enlarged garage's fixed columns and west return wall left the registered envelope batch, and the
   // creek pavilion, the perimeter tree belt and the walkway's steel frame are new fixed estate geometry.

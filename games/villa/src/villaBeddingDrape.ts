@@ -115,7 +115,9 @@ function fringed(g: THREE.BufferGeometry, w: number, guest: boolean) {
       return Array.from({ length: radius ? sides : 1 }, (_, j) => {
         const angle = j * Math.PI * 2 / sides + .37 * fall;
         const dx = Math.cos(angle) * radius, dz = Math.sin(angle) * spread;
-        uv.push((side + 1) / 2 - side * Math.max(0, drop) / (w + .38), t + (dz + drift) / .58);
+        // The knot starts five millimetres inside the turn. Include
+        // the buried end of the string when unwrapping the two caps.
+        uv.push((side + 1) / 2 - side * (drop + .005) / (w + .38), t + (dz + drift) / .58);
         rgb.push(value, value * (guest ? 1 : 1.20), value * (guest ? .95 : 1.36));
         return skin.point(side * reach + dx, stitch.y - drop + dz * .18 * Math.cos(phase), stitch.z + drift + dz);
       });

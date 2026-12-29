@@ -1,0 +1,76 @@
+{
+  "type": "graph",
+  "name": "VillaSalonBASKET",
+  "label": "Carrick Villa / natural flax / double basket",
+  "node_position": {
+    "x": 0,
+    "y": 0
+  },
+  "parameters": {},
+  "connections": [
+    {
+      "from": "basket",
+      "from_port": 0,
+      "to": "Material",
+      "to_port": 0
+    }
+  ],
+  "nodes": [
+    {
+      "type": "shader",
+      "name": "basket",
+      "node_position": {
+        "x": -240,
+        "y": 0
+      },
+      "parameters": {
+        "slub": 0.78
+      },
+      "shader_model": {
+        "name": "Paired flax with alternating warp insets",
+        "global": "",
+        "code": "",
+        "inputs": [],
+        "parameters": [
+          {
+            "name": "slub",
+            "type": "float",
+            "label": "Fibre variation",
+            "min": 0,
+            "max": 1,
+            "default": 0.78,
+            "step": 0.01
+          }
+        ],
+        "instance": "float hash_$name(vec2 p, vec2 n) {\n    p=mod(p,n);\n    vec3 q=fract(vec3(p.x,p.y,p.x)*vec3(.1031,.1030,.0973));\n    q+=dot(q,q.yzx+33.33);\n    return fract((q.x+q.y)*q.z);\n}\nfloat grain_$name(vec2 uv, vec2 n) {\n    vec2 p=floor(uv*n), f=fract(uv*n);\n    f=f*f*f*(f*(f*6.-15.)+10.);\n    return mix(mix(hash_$name(p,n),hash_$name(p+vec2(1.,0.),n),f.x),\n               mix(hash_$name(p+vec2(0.,1.),n),hash_$name(p+vec2(1.),n),f.x),f.y)-.5;\n}\nfloat villa_$name(vec2 uv) {\n  vec2 n=vec2(176.,192.);\n  vec2 wash=vec2(grain_$name(uv,vec2(51.,13.)),grain_$name(uv,vec2(17.,43.)));\n  vec2 g=uv*n+wash*.32;\n  vec2 k=floor(g);\n  vec2 p=fract(g)-.5;\n  float crossThread=mod(floor(k.x*.5)+floor(k.y*.5),2.);\n  vec2 swell=vec2(grain_$name(uv,vec2(148.,9.)),grain_$name(uv,vec2(11.,169.)));\n  vec2 r=.455+.082*swell;\n  vec2 hull=sqrt(max(vec2(0.),1.-p*p/(r*r)));\n  vec2 under=cos(3.141593*(mod(k,2.)+p-.5)*.5);\n  vec2 ply=cos(6.2831853*(2.96*p+vec2(.875,.75)*g.yx+.21*wash));\n  vec2 q=hull*(.54+.173*under.yx+.07*ply+$slub*.34*swell);\n  vec2 paired=q*mix(vec2(1.,.49),vec2(.49,1.),crossThread);\n  return clamp(.147+max(paired.x,paired.y)+.136*grain_$name(uv,vec2(1197.,1271.)),.018,.974);\n}",
+        "outputs": [
+          {
+            "type": "f",
+            "f": "villa_$name($uv)",
+            "shortdesc": "Paired flax with alternating warp insets"
+          }
+        ]
+      }
+    },
+    {
+      "type": "material",
+      "name": "Material",
+      "node_position": {
+        "x": 100,
+        "y": 0
+      },
+      "parameters": {
+        "albedo_color": {
+          "type": "Color",
+          "a": 1,
+          "r": 1,
+          "g": 1,
+          "b": 1
+        },
+        "metallic": 0,
+        "roughness": 0.82,
+        "size": 11
+      }
+    }
+  ]
+}
