@@ -1,5 +1,11 @@
 # Carrick Reality 进度交接 · 2026 年 12 月 29 日（新加坡）
 
+## 2.16.0 · 新加坡露天沥青
+
+从 179 路首站出发约 900 米，在裕廊西 63 街近看轮迹、路肩、黄线和集料。切换干燥和大雨，再看 27111 站及滨海湾坡道。隧道和地下道路保持既有材质。
+
+[空间和复建](qa/visual/tarmac.md)、[静帧](qa/visual/tarmac-images.json.gz)、[雨中行驶](qa/visual/tarmac-motion.json.gz)、[驾驶帧率](qa/materials/README.md)及[验收索引](qa/visual/PROGRESS.md)。本批单独对照 2.15.0。2.15.0 通过 [V4 第 1 次验证](https://github.com/Carrick-K7/carrick-games/actions/runs/52511251841)。2026 年 12 月 29 日上线第 8 代，对应 [提交 d9cc1d90](https://github.com/Carrick-K7/carrick-games/commit/d9cc1d900b0458e03d9509261dda89d67edbdc3f)。命令行跟踪器在回读 `sg/blocks.bin` 时超时。随后 `npm run release:status -- reality` 返回 `LIVE`，没有补发。正式站入口与收据一致，独立调用 `checkLive` 对大文件分段读取后拼合原始内容，逐份校验 3,598 个文件，共 148,015,955 字节。两条历史入口、2.14.0 的两城测试存档、JM16 停车后重载均通过。同机 Windows Chrome 使用 HTTP/1.1 冷启动 408.3 秒、回到 JM16-02 热重载 6.9 秒。下载等待与游戏内性能分开统计。停好后 24 秒中位 144.9、最慢 1% 为 55.5 FPS。27 对默认四倍采样的 A22 图像中，25 对逐像素一致，另外两对共 7 个像素各差 1 个色阶。
+
 ## 2.15.0 · MAN A22 双轴轮组
 
 首个候选 `29988364` 在 V4 本机复验中通过 56 / 57 项，未推送。[榜鹅地下车库跨标签页用例](tests/sg-garages.spec.ts)在新加坡恢复步行存档后按 F，车位提示仍是“我的车”。暂停下一帧可稳定复现。按键时存档中的步行角色已清空，驻车位仍是 PGB-02，但提示要等下一次画面刷新。原始失败时是哪一环延迟，单凭当时的日志无法确定。

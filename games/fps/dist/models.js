@@ -1,12 +1,12 @@
-import {rigs} from './rigs.js?v=2.22.36'
-import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.22.36'
-import {fitModel,setLegs} from './mounts.js?v=2.22.36'
-import {support} from './attachments.js?v=2.22.36'
-import {inspectDuration} from './inspection.js?v=2.22.36'
-import {skin,poseSkin} from './blade-art.js?v=2.22.36'
-import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.22.36'
+import {rigs} from './rigs.js?v=2.22.37'
+import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.22.37'
+import {fitModel,setLegs} from './mounts.js?v=2.22.37'
+import {support} from './attachments.js?v=2.22.37'
+import {inspectDuration} from './inspection.js?v=2.22.37'
+import {skin,poseSkin} from './blade-art.js?v=2.22.37'
+import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.22.37'
 import * as T from './vendor/three.core.js';
-import {collect} from './collection.js?v=2.22.36';
+import {collect} from './collection.js?v=2.22.37';
 // Material Maker, packed by tools/finish/bake.mjs. A 32×32 roughness
 // channel lives beside this code so a cold load needs no extra requests.
 const oxideTile='ETJEZVZml7ureGZFM0REEjMzQ0RUVXWIiHdmVUVlVkRFVYaIiHiHd3eYiFdVVVVVeEVEVXaYuqqamXlWdYiZmXdmZVZ2mKqaqruaiJiZiHiJd1ZEVIeYmamqmpmpqqqqq3g2MkN1mJmZqaqqqruqyplnRkNUdoh4d3d3d4eId5eqilc0M1R3iKmqmniHiIipmJmJZ1VEVVV1mJqJiHh2iImIZ2ZWRFRVdpi6q7q7q5qIiIiZeDUyNENlh4iIiIiIeFZld2dFZIeIiKm7u8yribuaeGdGEzJkZneIiIiZmamZiWdmVjQyQ0Rld5iqqpqZiJmId2c1Q2V2mMrdzKuaiHeIiIiYaHaHiImZqpqZmXhmh5i6qpmZiZiZmaqrqnlmM1Rmh4mIiGd2Z3eHeHdXNEVldpeJiJmJmHh3d3d3d1Y0U3apqqqqmpmJiIiommhFiXd3d3eHmaqqmnhnh5iamIlnZnd3h5iaqYlnRVWXmpmaeGdVdajL3e68eUZUh6mqd3dmVnWoqru7mnhWZYeIeHZWRUREhqm6qolXRFRmdmZ3VkU0M2SYqqqJZ0VUZnZ3eHeHeHeXqru7mnhWVWaGiJipmolndoiZmXhWVERUdYhEZWZ2Z2aHmIlnRUM0M1RFVXaIqZp4h5iJd0ZDVGV2V0N1d5iJZ5a7q4lnRTNUVTQ='

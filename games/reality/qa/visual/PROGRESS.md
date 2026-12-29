@@ -15,7 +15,7 @@
 | V01.3 · 2.13.0 裕廊西 659（V01.05） | [空间立面和首层](deck.md)、[几何](../../check-sg-upper.mjs)、[两条渲染路径](deck-images.json.gz)、[横移](deck-motion.json.gz)、[坡地](terrain-proof.mjs)、[全城](deck-district.json.gz)、[车流](deck-edge.json.gz) | 329 个陈列位，240 辆车。五处驾驶通过，地下慢帧接近下限。上层只供观察 |
 | V01.4 · 2.14.0 南大医学院 40429 | [幕墙与两翼](medicine.md)、[画面](medicine-images.json.gz)、[横移](medicine-motion.json.gz)、[几何](../../check-ntu-envelope.mjs)、[公交视野](medicine-edge.json.gz)、[镜面回读](medicine-mirrors.json.gz)、[提交给显卡的指令](medicine-clips.json.gz) | V01.06 采用两翼的 174 间模拟内装，保留 18 个地块角点和 27111 站位置。远景继续用完整立面。 |
 | V01.5 · 2.15.0 MAN A22 双轴轮组 | [双轴](axle.md)、[图像](axle-images.json.gz)、[旋转](axle-motion.json.gz)、[27 款车](axle-studio.json.gz)、[几何](../../check-a22-gear.mjs)、[四倍抗锯齿复核](axle-samples.json.gz)、[车门修复对照](berth.json.gz)、[边缘和后视镜](axle-edge.json.gz)、[裁剪复核](axle-clips.json.gz)、[两次轮组装配对照](axle-assembly.json.gz) | V01.07 前后轴沿用原接地点。只对 A22 启用新轮盘和胎面。 |
-| V01.6 · 路面 | 待验 | 干湿、接缝、坡道与标线 |
+| V01.08 · 2.16.0 新加坡露天沥青 | [材质与移动](tarmac.md)、[画面](tarmac-images.json.gz)、[运动](tarmac-motion.json.gz)、[四版](../materials/aggregate.json.gz)、[两城车辆](tarmac-studio.json.gz)、[全城原图](tarmac-boundary.json.gz)、[远处路面](tarmac-lossless.json.gz) | V01.08 裕廊西、南大、滨海湾。现有隧道路面和车辆转台单独作为对照。 |
 | V01.7 · 坂田云谷 3B | 待验 | 商业街、店前细部与昼夜连续性 |
 
 ## 后续验收顺序

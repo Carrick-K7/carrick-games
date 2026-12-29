@@ -45,7 +45,7 @@ async function render(city,cameras,seconds,group){
  const w=canvas.width=view.width,h=canvas.height=view.height,g=canvas.getContext('2d')
  const gl=software?null:view.getContext('webgl')||view.getContext('webgl2')
  const images={},calls={},stream=window.realitySubmission?.(gl),inputs={}
- let draw,lane
+ let draw,lane,rain
  if(city==='sg'){
   const {drawWorld,trafficAt}=await import('./sg-world.js')
   const {drawLots}=await import('./lot-model.js')
@@ -59,6 +59,17 @@ async function render(city,cameras,seconds,group){
     drawLots('sg',lens,actor,onGround)
     drawSGVehicle(actor,!!cam[9])
    }
+  }
+  if(['paving','flow','bore'].includes(group)){
+   const {spaceAt,precipitation,drawRain}=await import('./sg-atmosphere.js')
+   const {rainOptions}=await import('./sg-weather.js')
+   const normal=draw
+   rain=active=>precipitation(active?rainOptions.heavy:rainOptions.clear)
+   draw=cam=>{
+    normal(cam)
+    drawRain(cam,71/60,spaceAt({x:cam[0],y:cam[1],z:cam[2]}))
+   }
+   if(seconds)rain(true)
   }
   if(group==='lane'||group==='cabedge'||group==='fleetedge'||group==='serviceedge'){
    const {drawSGVehicle}=await import('./sg-fleet.js')
@@ -155,6 +166,7 @@ async function render(city,cameras,seconds,group){
  }
  for(const [key,cam] of cameras){
   stream?.begin()
+  if(rain)rain(key.startsWith('rain')||group==='bore')
   if(group==='serviceedge'){
    const original=gl.drawArrays
    let draws=0,vertices=0
@@ -169,6 +181,7 @@ async function render(city,cameras,seconds,group){
   if(stream)inputs[key]=await stream.end(group==='serviceedge')
   images[key]=canvas.toDataURL('image/png').split(',')[1]
  }
+ rain?.(false)
  return {images,w,h,...(group==='serviceedge'?{calls}:{}),...(stream?{inputs}:{}),
   samples:gl?.getParameter(gl.SAMPLES),msaa:gl?.getContextAttributes()?.antialias,err:gl?.getError(),
   renderer:gl?.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL)}

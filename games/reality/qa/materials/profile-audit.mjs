@@ -7,6 +7,7 @@ import {createHash} from 'node:crypto'
 
 const sample=process.argv[2]??'desktop'
 const sites={
+ tarmac:['index.html','render.js','render.wasm','sg-aggregate.js','sg-busway.js','sg-chip.js','sg-road.js'],
  axle:['index.html','render.js','sg-a22-press.js','sg-a22-running.js','sg-fleet.js','sg-rubber.js'],
  'medicine-first':['index.html','sg-ntu-envelope.js','sg-ntu-light.js','sg-world.js'],
  medicine:['index.html','sg-ntu-envelope.js','sg-ntu-light.js','sg-traffic.js','sg-world.js'],
@@ -15,10 +16,12 @@ const sites={
   'sg-lift-art.js','sg-pull.js','sg-tailor-art.js','sg-tailor.js','sg-world.js']
 }
 if(['axle-first','axle-berth','axle-screen'].includes(sample))sites[sample]=sites.axle
+if(['tarmac-first','tarmac-berth'].includes(sample))sites[sample]=sites.tarmac
 if(sample==='window-early')sites[sample]=sites.window
 if(sample==='window-radius')sites[sample]=sites.window
 if(sample==='deck-signs')sites[sample]=sites.deck.filter(f=>f!=='sg-hills.js')
 if(['deck-radial','deck-first','deck-reserve'].includes(sample))sites[sample]=sites.deck.filter(f=>f!=='sg-fleet.js'&&f!=='sg-hills.js')
+if(sample==='tarmac-clock')sites[sample]=sites.tarmac
 const site=Object.hasOwn(sites,sample)
 assert(site||['desktop','initial','detail','streets','lobby','lobby-first','lobby-lazy','lobby-pool','lobby-cull'].includes(sample))
 const raw=readFileSync(new URL('./'+sample+'.json.gz',import.meta.url))

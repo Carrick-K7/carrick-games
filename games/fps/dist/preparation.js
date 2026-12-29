@@ -1,5 +1,5 @@
-import {media} from './resources.js?v=2.22.36'
-import {galleryItems} from './world.js?v=2.22.36'
+import {media} from './resources.js?v=2.22.37'
+import {galleryItems} from './world.js?v=2.22.37'
 const cache=new Map(),decoded=new Set(),art={meshes:{}}
 // Hints share the document's native module map with import(). An
 // unavailable hint cannot reject a match. Actual imports decide readiness.
@@ -163,7 +163,7 @@ function mesh(k,required=false){
  const job=once('mesh:'+k,async(signal,progress)=>{
   const [buffer,{decodeModels}]=await Promise.all([
    download(file,signal,progress,required?'high':'auto'),
-   loadModule('decoder',()=>import('./collection.js?v=2.22.36')).catch(cause=>{
+   loadModule('decoder',()=>import('./collection.js?v=2.22.37')).catch(cause=>{
     throw Object.assign(Error('模型解码器不可用',{cause}),{permanent:true,decoder:true})
    })
   ])
@@ -279,6 +279,12 @@ export async function gearContact(){
  if(!art[key]&&!await map(key,true))return
  const image=art[key]
  if(image?.width===512&&image.height===512)return image
+}
+// Optional volume atlas. Selection, field entry and the starter weapon
+// have no dependency on this request.
+export async function plumeSheet(){
+ if(!art.plumes&&!await map('plumes',true))return
+ if(art.plumes?.width===2048&&art.plumes.height===2048)return art.plumes
 }
 // Requested only after an event leaves a visible deposit on the apron.
 export async function depositSheet(){

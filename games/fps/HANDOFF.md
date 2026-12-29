@@ -2,6 +2,8 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+- 2.22.37 的[火焰、烟柱和漂尘](MODELING.md#22237爆炸烟柱和港区浮尘)执行 `node tools/finish/volume.mjs --check` 和 `node tests/volumes.test.mjs`。`--plumes --lens` 复查爆炸、车头、车门和港区扬尘。
+
 - 2.22.36 的[落地碎片和焦痕](MODELING.md#22236坠落碎片和地面沉积)用 `node tests/ruins.test.mjs`，`--settling --lens` 和[离线配方](tools/finish/README.md)复查。
 
 - 2.22.35 的[火光与曳光](MODELING.md#22235枪口火抛壳和曳光)用 `node tests/ignition.test.mjs` 与 `node tools/surface-study.mjs <label> --flashes --lens` 复测。保留暗廊、开阔地、镜内、抛壳口和侧向火焰的同机位序列。 回放应跑过 `tape0` 第 466 步。该处有真实手雷，静态投掷手势不能检出飞行物的渲染错误。用 `node tests/handling.test.mjs` 检查离手后的双相机投影。

@@ -24,6 +24,40 @@ export function cameras(group){
   }
  }
  if(group==='street')for(const [name,pose] of Object.entries(street))take(name,aim(...pose))
+ if(group==='bore'){
+  // Interior controls from dist/validation/tunnel-signs/cameras.json.
+  // No exterior road should receive reflections through a closed deck.
+  take('t3670-', [2680.4285006699797,-4.9,4418.32507403985,-2.474091789287671,-.06,0,.92,.48])
+  take('t2412-', [8248.416716164393,-4.9,1559.0721962949397,.8046393187381419,-.06,0,.92,.48])
+  take('t4340-', [7005.052285443016,-4.9,2996.6631544554834,-1.934096182732261,-.06,0,.92,.48])
+ }
+ if(group==='paving'||group==='flow'){
+  const west=[-13139.3,2.042,1381.5,-1.6138,.052,0,1.07,.5]
+  const shuttle=[-15724.9,2.042,601.2,2.7241,.03706,0,1.07,.5]
+  const boulevard=[3935.9672718221755,2.042,7992.260766724239,-1.0259767375844846,.052,0,1.07,.5]
+  if(group==='flow'){
+   for(let i=0;i<=24;i++){
+    const d=i-12
+    take('rainWalk'+String(i).padStart(2,'0')+'-',
+     west.with(0,west[0]+d*Math.sin(west[3])).with(2,west[2]-d*Math.cos(west[3])))
+   }
+  }else{
+   const shots={
+    West:west,Stop:shuttle,Bay:boulevard,
+    Rake:west.with(1,.44).with(4,.326),
+    Kerb:west.with(1,1.185).with(3,-1.977).with(4,.366),
+    Mineral:shuttle.with(1,.387).with(4,.769).with(6,.893),
+    Climb:[-7663.60154,7.82771,55.59884,-2.49425,.19057,0,1.06,.5],
+    Apron:[-7688.69935,6.18253,88.80048,-2.49971,.27069,0,1.06,.5],
+    Taper:[17297.96,1.673,-2750.67,.72198,.148,0,1.06,.5],
+    Orchard:[1119.7,1.673,4863.3,2.04863,.18,0,1.06,.5]
+   }
+   for(const [key,pose]of Object.entries(shots)){
+    take('dry'+key,pose)
+    take('rain'+key,pose)
+   }
+  }
+ }
  if(group==='axle'||group==='rotation'){
   const bus={x:-13595.199997702426,z:1385.4020953896984,h:-1.5719375709554044,i:79,pitch:0,elev:.072,limit:50,
    spec:'bus',model:'A22',operator:'SBST',route:'179',dest:'Boon Lay Int',clock:'12:35',gear:1,door:0,v:0,steer:0,travel:0}
@@ -160,5 +194,11 @@ export function cameras(group){
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  const group=process.argv[2]||'hall'
  const city=group==='sz'?'sz':'sg'
- console.log(JSON.stringify({basis:'4de2f0be9f49e7663548274d5773c10fa4a96720',city,group,cameras:cameras(group)}))
+ let bank=cameras(group)
+ if(group==='paving'&&process.argv[3]){
+  const prefix=process.argv[3]
+  if(prefix!=='dry'&&prefix!=='rain')throw Error('invalid road variant')
+  bank=Object.fromEntries(Object.entries(bank).filter(([key])=>key.startsWith(prefix)))
+ }
+ console.log(JSON.stringify({basis:'4de2f0be9f49e7663548274d5773c10fa4a96720',city,group,cameras:bank}))
 }

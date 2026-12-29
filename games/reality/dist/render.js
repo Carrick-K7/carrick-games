@@ -52,6 +52,7 @@ void main(){
 const fs=`precision highp float;
 uniform sampler2D tex,shadows;
 uniform vec4 flags;
+uniform vec3 cam;
 uniform vec3 light;
 uniform vec4 fog;
 varying vec2 uv;
@@ -77,9 +78,14 @@ void main(){
  vec3 rgb=col*p.rgb*mix(light,vec3(1.),flags.y);
  if(flags.w<0.){
   vec3 ray=normalize(direction);
-  float puddle=clamp((p.b-p.r)*5.+.28,.15,1.);
-  float rim=pow(1.-abs(ray.y),4.)*puddle;
-  rgb+=vec3(.19,.235,.27)*light*rim;
+  // Opaque asphalt stores water coverage above the cutout threshold.
+  // Anchor the broad variations to the street rather than the camera.
+  vec2 world=cam.xz+direction.xz;
+  vec2 across=vec2(dot(world,vec2(.052,.038)),dot(world,vec2(-.024,.032)));
+  float pooling=texture2D(tex,across).a;
+  float film=smoothstep(.596,.996,p.a+.47*(pooling-.738));
+  float rim=pow(max(0.,1.-abs(ray.y)),4.);
+  rgb+=vec3(.285,.332,.38)*light*(.17+.83*film)*rim;
  }
  if(flags.w>0.){
   vec3 ray=normalize(direction);
@@ -184,7 +190,10 @@ export function uploadMaterials(first){
  }else {
   for(let m of added){
    let {c,mips,flags}=m,w=c?.width||1,h=c?.height||1,ptr=reserve(16+4*mips);m.ptr=ptr;
-   new Uint32Array(wasm.memory.buffer,ptr,4).set([w,h,mips,flags]);
+   // The CPU rasterizer can sample mineral surfaces across adjacent mip
+   // levels. Keep these opt-in bits out of the WebGL material state.
+   const sample=m.mineral?16+(m.wetRoad?32:0):0
+   new Uint32Array(wasm.memory.buffer,ptr,4).set([w,h,mips,flags|sample]);
    if(!c){new Uint32Array(wasm.memory.buffer,ptr+16,1)[0]=0;continue}
    for(let i=0;i<mips;i++){
     let p=reserve(w*h*4);new Uint32Array(wasm.memory.buffer,ptr+16+4*i,1)[0]=p;

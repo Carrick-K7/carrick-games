@@ -181,7 +181,11 @@ function prepareShoulders(segments){
     // Jurong West St 63 opens from two lanes into three, then
     // the left-hand slip takes one lane away. The measured half
     // widths are 3.25 and 4.9 m. Taper both verges into the fork.
-    const taper=id===11955?1.65*max(0,1-(way[7]-s[8]-a)/34):
+    // The 179 approach at 900 m also gains a lane. Carry the verge to
+    // the next 9.8 m ribbon, retaining any wider swept coach profile.
+    const flare=id===93256?max(0,1-(way[7]-s[8]-a)/24):0
+    const taper=flare?1.65*flare*flare*(3-2*flare):
+     id===11955?1.65*max(0,1-(way[7]-s[8]-a)/34):
      id===105688?1.65*max(0,1-(s[8]+a)/(d>0?28:7)):0
     offsets[i]=max(taper,d<0?bayWidth(id,cx+shift*u,cz+shift*v,nx,nz,w):0,nanyangFlare(cx,cz,-u*d,-v*d,id),
      shoulder(cx+w*nx+shift*u,cz+w*nz+shift*v,nx,nz))
