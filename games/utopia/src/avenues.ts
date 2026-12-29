@@ -1,3 +1,5 @@
+import { currentGarden } from './gardenStone.ts'
+import { capBeam, pylons } from './stays.ts'
 import { stoneLip } from './treeGuard.ts'
 import { signalTrim } from './signalHead.ts'
 import { lamp, litterBin } from './lamppost.ts'
@@ -8,7 +10,7 @@ import { garageAt, parkingReserve } from './parking.ts'
 import { gates, gateLayout } from './stationAccess.ts'
 import { shelter } from './shelter.ts'
 import * as T from 'three'
-import { Kit, custom, type FX, iron, paper, cream, gold, ink } from './kit.ts'
+import { Kit, custom, type FX, iron, paper, cream, ink } from './kit.ts'
 import { treeBed } from './meadow.ts'
 import { tree, grass, shrub } from './botany.ts'
 import { edges, nodes, east, inside, tideBridge, type Edge, type Node } from './map.ts'
@@ -171,7 +173,9 @@ function deck(k: Kit, m: Ribbons, e: Edge) {
     }
   }
   for (let i = 11; i < e.span - 7; i += 11.5) {
-    const p = follow(k, e, i)
+    const tower = e===tideBridge ? pylons.find(d=>Math.abs(d-i)<5.75) : undefined
+    const p = follow(k, e, tower ?? i)
+    if (tower!==undefined)capBeam(k,p.y+2)
     if (Math.abs(p.x - 30) < 5.6 || (scenic && p.z < 61)) continue
     const h = p.y + 2
     k.add('round', 0, -1.48 - h / 2, 0, 1.32, h, 2.5, concrete)
@@ -322,12 +326,7 @@ export function island(k: Kit, n: Node, r: () => number) {
   }
   k.add('disc', 0, 0.56, 0, 3.4, 0.4, 3.4, concrete)
   k.add('disc', 0, 0.78, 0, 3.04, 0.095, 3.04, 0x55b9bf)
-  for (let i = 0; i < 3; i++) {
-    const t = (TAU * i) / 3
-    k.at(n.center.x, 0, n.center.z, t)
-    k.add('b', 0.47, 2.02, 0, 0.38, 2.94 - i * 0.42, 0.42, i === 1 ? gold : 0x30888e, 0, pi / 6, 0, -0.34)
-    k.box(0.47, 1.04, -0.42, 0.24, 0.26, 0.24, cream, 9)
-  }
+  currentGarden(k)
 }
 
 // The wedges between the diagonal district and the rail line are outside

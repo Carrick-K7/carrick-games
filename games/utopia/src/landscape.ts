@@ -19,9 +19,10 @@ import { bearing, eastWest, project, nearest, near } from './curves.ts'
 import { phase, signalized, greenEnd, yieldsToMain } from './map.ts'
 import { overpasses } from './bridgeModels.ts'
 import * as T from 'three'
+import { gardenSeat, cascade } from './gardenStone.ts'
 import { Kit, cream, iron, ink, paper, glass, gold, land } from './kit.ts'
 import { edges, nodes, east, west, rail, between, length, stations, green, segmentDist, type RoadNetwork } from './map.ts'
-import { sin, cos, rand, pick, TAU, pi } from './math.ts'
+import { sin, cos, rand, pick, pi } from './math.ts'
 import { tree, shrub, palm, woodland } from './botany.ts'
 export { tree, shrub } from './botany.ts'
 const stone = 0xdbd7c7,
@@ -30,22 +31,13 @@ const stone = 0xdbd7c7,
   clay = 0xd09370,
   coral = 0xec6441
 export function bench(k: Kit, x: number, z: number, a = 0) {
-  k.box(x, 0.35, z, 1.42, 0.15, 0.46, 0xb17850, 0, a)
-  k.box(x - 0.21 * sin(a), 0.59, z - 0.21 * cos(a), 1.42, 0.34, 0.09, 0xd69055, 0, a)
-  for (let i of [-1, 1]) k.box(x + i * 0.51 * cos(a), 0.2, z - i * 0.51 * sin(a), 0.115, 0.4, 0.44, ink, 0, a)
+  gardenSeat(k,x,z,a)
 }
 export function park(k: Kit, x: number, z: number, s: number, r: () => number) {
   k.add('round', x, 0.082, z, s, 0.16, s, 0x9ece7d, 8)
   for (let j = 0; j < 2; j++) k.box(x, 0.17, z, s * 0.98, 0.025, 0.96, 0xf3dbb4, 0, (pi * j) / 2)
-  k.add('disc', x, 0.18, z, s * 0.56, 0.06, s * 0.56, paving)
-  k.cyl(x, 0.28, z, s * 0.36, 0.25, paper)
-  k.cyl(x, 0.415, z, s * 0.31, 0.046, 0x42c1c5)
-  k.cyl(x, 0.73, z, 0.34, 0.72, cream)
-  k.cyl(x, 1.12, z, 1.3, 0.14, 0xe6eee6)
-  for (let i = 0; i < 9; i++) {
-    let a = (i * TAU) / 9
-    k.rod(x, 1.25, z, x + cos(a) * 0.71, 0.53, z + sin(a) * 0.71, 0.055, 0xbefffb, 3)
-  }
+  k.add('disc', x, 0.18, z, s * 0.56, 0.06, s * 0.56, paving, [94, 0, 0, -s * .56])
+  cascade(k,x,z,s)
   for (let dx of [-1, 1])
     for (let dz of [-1, 1]) {
       tree(k, x + s * 0.32 * dx, z + s * 0.33 * dz, 2.7 + r() * 1.27, r, 0.15, r() < 0.3)

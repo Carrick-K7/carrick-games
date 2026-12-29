@@ -46,6 +46,88 @@ vec3 swimWater(inout vec3 base,inout vec3 n,vec3 eye,vec2 q,vec2 orientation){
   return sky*mirror+vec3(1.,.95,.861)*sparkle*.36;
 }
 
+// Circular fountain. Unfold each ninth of the lower dish about its own
+// landing point. The wave vanishes before the symmetry seam, while the
+// broad ripple field and the reflection cross that seam continuously.
+vec3 parkWater(inout vec3 base,inout vec3 n,vec3 eye,vec2 q,vec2 orientation,float span){
+  vec2 p=q*span;
+  vec2 width=fwidth(p);
+  float aa=max(width.x,width.y);
+  float nearView=1.-smoothstep(.011,.051,aa);
+  mat2 rot=mat2(orientation.x,-orientation.y,orientation.y,orientation.x);
+  float r=length(p);
+  float spoke=floor(atan(p.y,p.x+.000001)*1.43239449+.5)*.698131701;
+  vec2 source=span>1.7?1.037*vec2(cos(spoke),sin(spoke)):vec2(0.);
+  vec2 delta=p-source;
+  float reach=length(delta);
+  float t=time*5.83;
+  float envelope=1.-smoothstep(.042,span>1.7?.34:.51,reach);
+  float wave=reach*67.-t-.42*sin(time*1.61+reach*32.);
+  vec3 k=vec3(dot(p,vec2(-19.,11.)),dot(p,vec2(9.,24.)),dot(p,vec2(-31.,-17.)));
+  vec3 moving=k+time*vec3(1.83,-1.31,2.54)+.94*sin(k.zxy*.83-time);
+  vec3 swell=cos(moving);
+  vec2 slope=vec2(swell.x+.69*swell.z,swell.y-.52*swell.z)*(.031+.024*rain)
+    +.158*envelope*cos(wave)*delta/max(.014,reach);
+  vec2 world=rot*slope*nearView;
+  n=normalize(vec3(world.x,1.,world.y));
+  vec3 ray=refract(-eye,n,.752);
+  vec2 dr=(ray.xz*rot)/max(.1,-ray.y);
+  float radius=span>1.7?span*.477:span*.489;
+  float b=dot(p,dr),c=max(.0001,dot(dr,dr));
+  float depth=min(span>1.7?.195:.058,max(0.,sqrt(max(0.,b*b+c*(radius*radius-r*r)))-b)/c);
+  vec2 hit=p+depth*dr;
+  float d=length(hit);
+  vec2 tile=hit*vec2(11.,11.)+.5;
+  vec2 seam=abs(fract(tile)-.5);
+  float joint=smoothstep(.443,.494,max(seam.x,seam.y));
+  float chip=hash(floor(tile))-.5;
+  float lace=abs(dot(sin(moving+1.73*cos(moving.yzx*.65)),vec3(1.,.68,.53)));
+  float glitter=exp(-18.*lace*lace)*day*(1.-.79*rain);
+  float wall=exp(-16.*max(0.,radius-d));
+  float occlusion=exp(-11.*max(0.,r-(span>1.7?.282:.068)));
+  base=mix(base*vec3(.58,.76,.84),vec3(.304,.777,.769),.58-.31*depth);
+  base*=1.-.41*occlusion-.28*wall+nearView*(.196*chip+.161*joint+.264*glitter);
+  float white=1.-smoothstep(.009,.055,reach+.013*sin(t+moving.z));
+  float comb=pow(max(0.,sin(wave)),6.)*envelope;
+  base=mix(base,vec3(.82,.97,.97),nearView*clamp(white+.33*comb,0.,1.));
+  vec3 reflected=reflect(-eye,n);
+  float grazing=pow(1.-clamp(dot(n,eye),0.,1.),3.4);
+  float strength=.083+.69*grazing;
+  base*=1.-strength;
+  return skyColor(reflected)*strength+day*(1.-rain)*vec3(1.,.99,.89)*
+    (.52*pow(max(0.,dot(reflected,sun)),187.)+.106*comb*nearView);
+}
+
+vec3 parkPaving(inout vec3 base,vec2 q,float span){
+  vec2 p=q*span;
+  float r=length(p);
+  float aa=max(.002,length(fwidth(p)));
+  float wedge=atan(p.y,p.x+.00001)*3.81971863;
+  float layer=r>2.21?2.:(r>1.871?1.:0.);
+  float joint=min(min(abs(r-1.871),abs(r-2.21)),abs(r-2.406));
+  float side=abs(fract(wedge+layer*.5)-.5)*r*.261799;
+  float mortar=(1.-smoothstep(.003,.008+aa,min(side,joint)))*(1.-smoothstep(.016,.081,aa));
+  float fleck=noise(p*8.711);
+  vec2 block=vec2(floor(wedge+layer*.5+.5),layer);
+  float shade=hash(vec2(mod(block.x,24.),layer));
+  float under=1.-smoothstep(1.551,1.71,r);
+  base*=vec3(1.,.961,.876)*(.8+.117*shade+.092*fleck-.39*mortar-.29*under);
+  return vec3(.012+.031*rain);
+}
+
+vec3 fountainJet(inout vec3 base,vec3 n,vec3 eye,vec2 uv,float phase,float model){
+  float edge=1.-clamp(dot(eye,n),0.,1.);
+  float stream=uv.x*74.-time*22.+phase;
+  float sharp=1.-smoothstep(.65,2.91,fwidth(stream));
+  float thread=cos(stream+1.47*sin(stream*.61)+sin(uv.y*25.13274)*1.4);
+  float beads=.5+.5*thread*sharp;
+  vec3 reflected=reflect(-eye,n);
+  float gleam=pow(max(0.,dot(reflected,sun)),46.)*day*(1.-rain);
+  float churn=model==7.?smoothstep(.51,1.,uv.x):1.;
+  base=mix(vec3(.238,.638,.705),vec3(.918,.989,.999),.09+.45*edge+.19*beads+.234*churn);
+  return skyColor(reflected)*(.146+.31*edge)+vec3(.194,.242,.239)*(beads*beads+.366*churn)+vec3(.691)*gleam;
+}
+
 vec3 yardFinish(inout vec3 base,vec3 p,vec3 q,vec2 uv,vec3 n,vec3 eye,float model){
   float edge=1.-clamp(dot(n,eye),0.,1.);
   float fill=.23+.77*day;

@@ -64,6 +64,34 @@ vec3 pavingStone(vec3 a,vec2 p,bool curb,inout vec3 n){
  stone=mix(stone,stone*vec3(.54,.575,.61),seam);
  return mix(a,stone,fade);
 }
+// The waterfront uses a continuous distance coordinate through all eight
+// mitres. Its limestone face takes the same pores as the adjoining city,
+// with a salt fringe and damp stone following world height, even at bends.
+vec3 tideFinish(sampler2D stoneMap,vec3 base,vec2 uv,vec3 world,float layer,inout vec3 n) {
+ if(layer==0.)return pavingStone(base,vec2(uv.x,uv.y+3.2),false,n);
+ bool side=abs(n.y)<.6;
+ vec2 xy=vec2(uv.x,side?world.y:uv.y);
+ vec2 metric=side?vec2(1.18,.284):vec2(1.07,.814);
+ vec2 unit=xy/metric;
+ unit.x+=side?.5*mod(floor(unit.y),2.):0.;
+ vec2 edge=(.5-abs(fract(unit)-.5))*metric;
+ vec2 footprint=min(fwidth(xy),vec2(.048))+.0001;
+ vec2 seams=1.-smoothstep(.003-footprint,.007+footprint,edge);
+ float detail=1.-smoothstep(.009,.068,max(footprint.x,footprint.y));
+ float joint=side?max(seams.x,seams.y):seams.x;
+ vec3 grain=texture2D(stoneMap,xy/vec2(1.6,.8)).rgb;
+ if(grain.x<.001)grain=vec3(.50196);
+ base*=1.+(.49*(grain.x-.502)+.085*(hash(floor(unit))-.5)-.236*joint)*detail;
+ n=fibreNormal(world,xy,n,(grain.yz-.502)*(.375*detail));
+ if(layer==1.){
+   float line=world.y+.048*noise(vec2(uv.x*.89,9.39))+.038*(grain.x-.502);
+   float wetLine=1.-smoothstep(-.385,-.108,line);
+   float salt=1.-smoothstep(.006,.048,abs(line+.135));
+   base*=mix(vec3(1.),vec3(.43,.582,.549),wetLine);
+   base+=vec3(.117,.104,.081)*salt*detail;
+ }
+ return base;
+}
 vec3 laneFinish(vec3 a,float lateral){
  float fade=1.-smoothstep(16.,46.,distance(P,cameraPosition));
  if(fade<=0.)return a;
