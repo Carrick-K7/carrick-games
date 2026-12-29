@@ -1,57 +1,72 @@
-import {caseHeight} from './motion.js?v=2.22.22'
-import {propHands} from './models.js?v=2.22.22'
-import {handShadows,Pack,PI,V} from './geo.js?v=2.22.22'
-import {smooth} from './handling.js?v=2.22.22'
-import {clamp} from './world.js?v=2.22.22'
+import {caseHeight} from './motion.js?v=2.22.23'
+import {propHands} from './models.js?v=2.22.23'
+import {handShadows,PropPack,PI,V} from './geo.js?v=2.22.23'
+import {smooth} from './handling.js?v=2.22.23'
+import {clamp} from './world.js?v=2.22.23'
 
 // Local +Z faces the operator. The case and its lights share geometry
 // between the close-up in the player's hands and the one world prop.
 function caseBody(m){
- const b=new Pack(),edge=0x1a242a,alloy=0x535d60,amber=0xefab3d
- b.box(0,0,0,.302,.174,.068,edge,'gear')
- b.box(0,0,-.036,.26,.145,.006,0x273237,'plate')
- for(const x of [-.085,.085])b.box(x,0,-.041,.018,.148,.006,edge,'gear')
- for(let i=0;i<3;i++)b.box(-.018+i*.018,0,-.04,.009,.037,.003,amber,'gear',0,0,-.42)
- b.box(0,0,.031,.298,.162,.012,alloy,'gear')
- b.box(0,0,.038,.27,.149,.005,0x354043,'plate')
+ const b=new PropPack(),edge=0x292e30,alloy=0x646963,amber=0xdda95a
+ // Three shaped layers retain a dark gasket between the outer shell
+ // and the front plate. The world prop shares this geometry.
+ b.pad(0,0,0,.302,.174,.068,0x424848,'shellac',.018,.006)
+ b.pad(0,0,-.036,.26,.145,.006,0x3e4441,'blued',.013)
+ for(const x of [-.085,.085])b.pad(x,0,-.041,.018,.148,.006,edge,'rubber',.007)
+ for(let i=0;i<3;i++)b.box(-.018+i*.018,0,-.04,.009,.037,.003,amber,'shellac',0,0,-.42)
+ b.pad(0,0,.029,.298,.163,.017,alloy,'blued',.014,.0031)
+ b.pad(0,0,.036,.275,.152,.005,0x181d1c,'rubber',.012)
+ b.pad(0,0,.038,.27,.148,.005,0x555e5b,'shellac',.011)
  for(const s of [-1,1]){
-  b.box(0,s*.084,0,.281,.008,.074,0x75807c,'shiny')
-  b.box(s*.145,0,0,.017,.147,.081,edge,'gear')
+  b.pad(0,s*.084,0,.28,.008,.074,0x535b58,'blued',.003,.001)
+  b.pad(s*.145,0,0,.017,.147,.081,edge,'rubber',.008,.003)
   for(const k of [-1,1]){
-   b.box(s*.139,k*.071,0,.034,.034,.091,edge,'gear')
-   b.cyl(s*.136,k*.069,.046,.008,.002,.008,0x88969b,'shiny',PI/2)
-   b.box(s*.136,k*.069,.0473,.005,.001,.0007,edge,'gear',0,0,k*.5)
-   b.box(s*.103,k*.079,.044,.026,.006,.004,amber,'gear')
+   b.pad(s*.136,k*.07,0,.035,.036,.09,0x282c2d,'rubber',.011,.005)
+   b.add('round',s*.136,k*.069,.0451,.019,.0012,.019,0x181d1e,'blued',PI/2)
+   b.add('round',s*.136,k*.069,.046,.013,.002,.013,0x888b82,'blued',PI/2)
+   b.add('cyl',s*.136,k*.069,.047,.006,.001,.006,0x252a29,'blued',PI/2)
+   for(let j=-1;j<=1;j++)
+    b.box(s*(.103+j*.006),k*.078,.038,.0032,.006,.004,amber,'shellac',0,0,-.41)
   }
+  for(let j=-2;j<=2;j++)b.pad(s*.144,j*.014,.0402,.011,.006,.004,0x434842,'rubber',.0022,.00084)
  }
- b.box(-.041,.009,.043,.172,.105,.011,edge,'gear')
- b.box(-.041,.009,.049,.159,.093,.003,0x0a1c20,'mark')
- for(let i=0;i<31;i++)b.box(-.112+i*.0047,.01,.051,.0007,i%5?.004:.008,.0006,0x789396,'mark')
- for(let i=0;i<8;i++)b.box(-.104+i*.018,-.013,.051,.014,.021,.001,0x23383c,'mark')
- for(let i=0;i<3;i++)b.box(-.103+.012*i,.034,.051,.006,.018,.001,amber,'mark',0,0,-.42)
- for(let i=0;i<4;i++)b.box(-.056,.039-i*.004,.051,.018+i*.006,.001,.001,0x6e999d,'mark')
- for(let i=0;i<9;i++)b.box(-.112+i*.009,-.059,.042,.004,.013,.004,edge,'gear',0,0,.39)
- for(let i=0;i<3;i++)b.box(.087,.052-i*.006,.042,.04,.003,.003,edge,'gear')
- for(const [w,d,c] of [[.074,.005,edge],[.065,.008,0x767e7e],[.058,.01,edge]])b.add('round',.087,-.012,.04+d/2,w,d,w,c,'gear',PI/2)
- // A recessed handle and a hinged shroud travel with the case.
+ // Recess the aqua panel. A stepped border separates the markings from
+ // the glass at small scales without any transparent draw-order change.
+ b.pad(-.041,.009,.043,.173,.107,.011,0x24282a,'rubber',.012,.0023)
+ b.pad(-.041,.009,.0481,.166,.098,.003,0x63716d,'blued',.01,.001)
+ b.pad(-.041,.009,.0492,.162,.095,.002,0x0b191d,'mark',.008,.0006)
+ b.pad(-.041,.009,.0497,.157,.09,.0017,0x12262a,'mark',.006,.0005)
+ for(let i=0;i<31;i++)b.box(-.112+i*.0047,.01,.051,.0009,i%5?.0035:.007,.00062,0x739296,'mark')
+ for(let i=0;i<8;i++)b.pad(-.104+i*.018,-.013,.051,.014,.021,.00085,0x284246,'mark',.002)
+ for(let i=0;i<3;i++)b.box(-.103+.012*i,.034,.051,.006,.018,.00071,amber,'mark',0,0,-.42)
+ for(let i=0;i<4;i++)b.box(-.056,.039-i*.004,.051,.018+i*.006,.001,.00066,0x6e999d,'mark')
+ for(let i=0;i<5;i++)b.box(-.003+.006*i,.031+i*.0018,.051,.003,.004+i*.0036,.00072,0x74a29f,'mark')
+ for(let i=0;i<9;i++)b.pad(-.112+i*.009,-.059,.041,.004,.013,.004,edge,'rubber',.0017,.0007,0,0,.39)
+ for(let i=0;i<3;i++)b.pad(.087,.052-i*.006,.041,.04,.003,.003,edge,'rubber',.0014)
+ for(const [w,d,c] of [[.074,.005,edge],[.065,.008,0x767e7e],[.058,.01,edge]])
+  b.add('round',.087,-.012,.04+d/2,w,d,w,c,'blued',PI/2)
+ for(const s of [-1,1])for(let i=0;i<4;i++)
+  b.box(.087+s*(.036-i*.006),-.059,.041,.003,.007,.002,i===0?amber:0x292f30,'shellac')
+ // The existing hinged cover and handle retain their original pivots.
  for(const side of [-1,1]){
-  b.box(side*.061,.097,-.009,.014,.038,.019,edge,'gear')
-  b.cyl(side*.061,.085,.003,.006,.006,.006,0xb4b6ad,'shiny',PI/2)
-  b.box(.087+side*.031,.025,.052,.009,.014,.014,alloy,'shiny')
+  b.pad(side*.061,.097,-.009,.014,.038,.019,edge,'rubber',.005)
+  b.add('round',side*.061,.085,.003,.012,.006,.012,0x858983,'blued',PI/2)
+  b.pad(.087+side*.031,.025,.052,.009,.014,.014,alloy,'blued',.003)
  }
- b.box(0,.114,-.009,.132,.016,.021,edge,'gear')
- for(let j=-4;j<=4;j++)b.box(j*.009,.114,-.009,.004,.017,.022,0x354043,'gear')
- b.cyl(.087,.025,.052,.009,.078,.009,0x9daba3,'shiny',0,0,PI/2)
- const body=b.build(m),lid=new Pack()
- lid.box(0,-.037,.014,.061,.067,.005,0x744031,'gear')
- for(const side of [-1,1])lid.box(.029*side,-.036,.005,.004,.069,.018,0x52372d,'gear')
- lid.box(0,-.067,.017,.052,.006,.004,0xe3b268,'gear')
- for(let i=-1;i<=1;i++)lid.box(i*.009,-.034,.017,.004,.02,.002,0xf0b552,'gear',0,0,-.39)
+ b.pad(0,.114,-.009,.132,.016,.021,edge,'rubber',.007,.004)
+ for(let j=-4;j<=4;j++)b.pad(j*.009,.114,-.009,.004,.017,.022,0x424843,'rubber',.0017,.0016)
+ b.add('round',.087,.025,.052,.014,.078,.014,0x8b8c7e,'blued',0,0,PI/2)
+ const body=b.build(m),lid=new PropPack()
+ lid.pad(0,-.037,.014,.061,.067,.005,0x964f35,'shellac',.008)
+ for(const side of [-1,1])lid.pad(.029*side,-.036,.005,.004,.067,.018,0x623e2e,'shellac',.0019)
+ lid.pad(0,-.067,.017,.05,.006,.004,0xe3b268,'shellac',.0025)
+ lid.pad(0,-.033,.016,.05,.041,.0034,0x6b3928,'shellac',.006,.0009)
+ for(let i=-1;i<=1;i++)lid.box(i*.009,-.034,.018,.004,.02,.002,0xf0b552,'shellac',0,0,-.39)
  for(const x of [-.017,.017]){
-  lid.cyl(x,-.017,.009,.005,.014,.005,0x949790,'shiny',PI/2)
-  lid.box(x,-.017,.001,.004,.001,.001,edge,'gear',0,0,.5)
+  lid.add('round',x,-.017,.008,.008,.012,.008,0x949790,'blued',PI/2)
+  lid.box(x,-.017,.002,.004,.001,.001,edge,'blued',0,0,.5)
  }
- for(let i=0;i<4;i++)lid.box(0,-.032-i*.007,.011,.044,.003,.003,0x58372c,'gear')
+ for(let i=0;i<4;i++)lid.pad(0,-.032-i*.007,.011,.044,.003,.003,0x78442d,'shellac',.0014)
  const shroud=lid.build(m)
  shroud.position.set(.087,.025,.052);shroud.name='Key guard'
  body.add(shroud)
@@ -84,8 +99,10 @@ function caseHands(m,quality){
  return {gloves,operate}
 }
 function meter(m,color){
- const b=new Pack()
- b.box(0,0,0,.014,.021,.001,color,'mark')
+ const b=new PropPack()
+ // Split the status light into a lit cell and a short pale cap.
+ b.pad(0,-.001,0,.0128,.017,.00086,color,'mark',.0014)
+ b.box(0,.0089,0,.0108,.0011,.00086,0xedf4d5,'mark')
  const unit=b.build(m)
  return Array.from({length:8},(_,i)=>{
   const part=unit.clone()
@@ -97,13 +114,19 @@ export function demolitionArt({s,vm,materials:m,lens,soft,cfg}){
  const held=caseBody(m),world=held.clone(),{gloves,operate}=caseHands(m,!soft&&cfg?.quality!==0)
  held.name='Demolition case'
  const guard=held.getObjectByName('Key guard'),worldGuard=world.getObjectByName('Key guard')
- const lights=[meter(m,0xffba45),meter(m,0x64e6ff)]
- const b=new Pack()
- b.add('round',0,0,0,.052,.008,.052,0xd4882f,'gear',PI/2)
- b.add('round',0,0,.004,.036,.001,.036,0x522f20,'gear',PI/2)
- b.box(0,0,.005,.012,.012,.001,0xffdc82,'mark',0,0,PI/4)
+ const lights=[meter(m,0xeca746),meter(m,0x66d4e2)]
+ const b=new PropPack()
+ b.add('round',0,0,0,.052,.008,.052,0xc68039,'shellac',PI/2)
+ b.add('round',0,0,.003,.046,.004,.046,0x3a231b,'rubber',PI/2)
+ b.add('round',0,0,.005,.038,.0018,.038,0x693520,'shellac',PI/2)
+ for(let i=0;i<16;i++){
+  const a=PI*i/8
+  b.box(.021*Math.cos(a),.021*Math.sin(a),.005,.0021,.0011,.001,0x805337,'shellac',0,0,a)
+ }
+ b.pad(0,0,.006,.014,.014,.001,0xfce1a3,'mark',.002,.00024,0,0,PI/4)
+ b.pad(0,0,.0066,.009,.009,.0007,0x8a452a,'mark',.0015,.00022,0,0,PI/4)
  const key=b.build(m);key.name='Actuator';key.position.set(.087,-.012,.056)
- const led=new Pack()
+ const led=new PropPack()
  led.box(.013,.034,.052,.026,.009,.001,0xff5434,'mark')
  led.box(-.041,-.013,.052,.139,.014,.001,0xed4c27,'mark')
  const blink=led.build(m)
