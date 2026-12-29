@@ -1,5 +1,5 @@
-import {media} from './resources.js?v=2.22.35'
-import {galleryItems} from './world.js?v=2.22.35'
+import {media} from './resources.js?v=2.22.36'
+import {galleryItems} from './world.js?v=2.22.36'
 const cache=new Map(),decoded=new Set(),art={meshes:{}}
 // Hints share the document's native module map with import(). An
 // unavailable hint cannot reject a match. Actual imports decide readiness.
@@ -163,7 +163,7 @@ function mesh(k,required=false){
  const job=once('mesh:'+k,async(signal,progress)=>{
   const [buffer,{decodeModels}]=await Promise.all([
    download(file,signal,progress,required?'high':'auto'),
-   loadModule('decoder',()=>import('./collection.js?v=2.22.35')).catch(cause=>{
+   loadModule('decoder',()=>import('./collection.js?v=2.22.36')).catch(cause=>{
     throw Object.assign(Error('模型解码器不可用',{cause}),{permanent:true,decoder:true})
    })
   ])
@@ -279,6 +279,11 @@ export async function gearContact(){
  if(!art[key]&&!await map(key,true))return
  const image=art[key]
  if(image?.width===512&&image.height===512)return image
+}
+// Requested only after an event leaves a visible deposit on the apron.
+export async function depositSheet(){
+ if(!art.deposits&&!await map('deposits',true))return
+ if(art.deposits?.width===1024&&art.deposits.height===1024)return art.deposits
 }
 // Paint damage never gates the first frame. A nearby wreck opts in.
 export async function scorchSheet(){
