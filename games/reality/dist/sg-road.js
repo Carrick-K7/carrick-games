@@ -1,4 +1,4 @@
-import {asphaltGrain} from './sg-asphalt.js'
+import {exposedLane,laneOffsets} from './sg-aggregate.js'
 import {terminalFloor,terminalCrossing} from './sg-terminals.js'
 import {arcWalk} from './sg-arc.js'
 import {zoneStripes} from './sg-pioneer-bays.js'
@@ -9,13 +9,13 @@ import {prepareBusway,coachPath,shoulderProfile,widening} from './sg-busway.js'
 import {oneDirection,slipApproach,arrows as turnMasks} from './sg-rights.js'
 import {prepareMarkings,nearbySymbol,alignedStation,paintSymbol,laneSymbols,busGuide,markedAt,streetPaint} from './sg-markings.js'
 import {db,nearRoad,inBlock,nearby,junctionKey} from './sg-net.js'
-import {face,box,pole,wall,plane,local,patch,WHITE,PI,C,S,clamp} from './geo.js'
+import {face,box,pole,wall,plane,local,patch,bakedTriangle,WHITE,PI,C,S,clamp} from './geo.js'
 import {surface,LIT,materials} from './render.js'
 import {rect,txt,mats} from './paint.js'
 const {min,max,abs,round,hypot,atan2}=Math
 const line=0xf4f2df,yellow=0xf9c535,silver=0xacbabd,steel=0x66757a
 const arrows={},circles={}
-let stop,giveway,bus,asphalt,covered,curb,grate,passes
+let stop,giveway,bus,asphalt,covered,curb,grate,passes,period
 export const laneTexture=tex=>tex===asphalt||tex===covered||tex===mats.road
 function polygon(g,c,...p){
  g.fillStyle=c;g.beginPath();for(let i=0;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath();g.fill()
@@ -29,6 +29,7 @@ export function prepareRoad(){
  prepareBusway()
  prepareMarkings()
  prepareMerges()
+ joinWestStreet()
  const seen=new Map()
  for(const w of db.roads){
   const t=w.sg||[]
@@ -95,20 +96,8 @@ export function prepareRoad(){
   rect(g,'#898f8c',28,1,5,254)
  })
  curb=surface(128,16,g=>{rect(g,'#363d40',0,0,128,16);rect(g,'#dddccf',0,0,64,16)})
- // One lane by eight metres. The existing wet pass samples the same aggregate.
- asphalt=surface(256,512,g=>{
-  const tile=atob(asphaltGrain)
-  const im=g.createImageData(256,512),pixels=im.data
-  for(let i=0;i<tile.length;i++){
-   const pair=tile.charCodeAt(i)
-   for(let j=0;j<2;j++){
-    const c=52+5*((pair>>(4*j))&15),k=8*i+4*j
-    pixels[k]=c;pixels[k+1]=c+4;pixels[k+2]=c+8;pixels[k+3]=255
-   }
-  }
-  g.putImageData(im,0,0)
- },1)
- const texture=materials[asphalt]
+ asphalt=exposedLane()
+ period=laneOffsets(db.roads,db.joints,junctionKey)
  // Original, unexposed paving remains inside tunnels.
  covered=surface(256,512,g=>{
   let seed=4756
@@ -122,19 +111,6 @@ export function prepareRoad(){
   g.putImageData(im,0,0)
   for(let i=0;i<175;i++)rect(g,rand()<.5?'#1519200b':'#dce1e009',rand()*256,rand()*512,rand()*2.3,rand()*130)
  },1)
- // Dark wet aggregate and irregular longitudinal sheen on exposed roads.
- texture.wet=surface(256,512,g=>{
-  g.drawImage(texture.c,0,0)
-  g.fillStyle='#0814216c';g.fillRect(0,0,256,512)
-  for(let i=0;i<21;i++){
-   const x=128+102*S(i*29),y=256+235*C(i*17),r=10+13*(1+S(i*11))
-   const v=g.createRadialGradient(x,y,0,x,y,r)
-   v.addColorStop(0,'#a0c6eb32');v.addColorStop(1,'#88b4df00')
-   g.save();g.translate(0,-y*1.4);g.scale(1,2.4)
-   g.fillStyle=v;g.fillRect(x-r,y-r,2*r,2*r);g.restore()
-  }
- },1)
- materials[texture.wet].wetRoad=true
 }
 const joint=(x,z)=>db.joints.get(round(x*10)+1e6*round(z*10))
 const compact=s=>s.replace(/\bRoad\b/g,'Rd').replace(/\bAvenue\b/g,'Ave').replace(/\bStreet\b/g,'St').replace(/\bBoulevard\b/g,'Blvd').replace(/\bExpressway\b/g,'Expwy')
@@ -149,6 +125,35 @@ function crossingWidth(con,id){
 // divider to the new two-lane centre and continue the verge as a shoulder.
 // This cannot confer an extra lane or widen the route acceptance tests.
 const mergeTapers=new WeakMap()
+// The 179 approach widens by one lane without an intervening junction.
+// The coach verge grows on the incoming side. Cut both kerbs at the
+// bisector, leaving the original painted lane dividers and rights alone.
+const westStreet=new WeakMap()
+function joinWestStreet(){
+ const a=db.roads[93256],b=db.roads[93257]
+ if(!a||!b||a[1]!==65||a[2]!==2||b[1]!==98||b[2]!==3||a[4]!==b[4])return
+ const k=junctionKey(b,0)
+ if(k!==junctionKey(a,a[5].length-2)||db.joints.get(k)?.length!==2)return
+ const [x,z]=b[5]
+ let source,target
+ nearby(x,z,o=>{
+  for(const s of o.r){
+   if(s[0]===93256&&abs(a[7]-s[8]-s[5])<.001)source=s
+   if(s[0]===93257&&!s[8])target=s
+  }
+ })
+ if(!source||!target)return
+ const [,,,u,v]=source,[,,,r,t]=target,dot=u*r+v*t
+ if(dot<.98)return
+ for(const d of [-1,1]){
+  const incoming=widening(shoulderProfile(source,d),source[5])
+  const outgoing=widening(shoulderProfile(target,d),0)
+  if(abs(incoming-outgoing-d*1.65)>.001)return
+ }
+ const bend=(u*t-v*r)/(1+dot)
+ westStreet.set(source,{to:b[8],bend:-bend})
+ westStreet.set(target,{from:a[8],bend})
+}
 const ease=t=>t*t*(3-2*t)
 export const mergeTaper=s=>mergeTapers.get(s)
 function prepareMerges(){
@@ -309,11 +314,12 @@ export function roadStrip(s,detail,signs,tree,overlaps){
  if(!detail&&kind>4&&!bore)return
  const w=width*.05,h=.038+(7-kind)*.002,ped=kind===7,bridge=sy+ey>.07,lane=2*w/n
  const end=start+len,total=way[7],H=atan2(u,-v),merge=mergeTaper(s)
- const first=merge?.from!=null?merge.bend:m0,last=merge?.to!=null?merge.bend:m1
+ const join=westStreet.get(s),seam=merge||join
+ const first=seam?.from!=null?seam.bend:m0,last=seam?.to!=null?seam.bend:m1
  let profile
- function p(a,r,y,edge=true){
+ function p(a,r,y,edge=true,begin=first,finish=last){
   if(profile&&edge)r+=widening(profile,a)
-  const bend=a<=0?first:a>=len?last:(first*(len-a)+last*a)/len
+  const bend=a<=0?begin:a>=len?finish:(begin*(len-a)+finish*a)/len
   const f=a+clamp(r*bend,-len*.48,len*.48)
   return [x+u*f-v*r,y+sy+(ey-sy)*clamp(a/len,0,1),z+v*f+u*r]
  }
@@ -326,17 +332,34 @@ export function roadStrip(s,detail,signs,tree,overlaps){
   if(b>lo)draw(lo,b)
  }
  function strip(r,b,a,d,y,c,tex=0,xr=1,yr=1){
+  if(join&&(tex===grate||tex===mats.pave)&&d>a){
+   const pt=(t,q,uv)=>[...p(t,q,y),uv,(t-(join.to?len:0))*yr/(d-a)]
+   const span=(l,h)=>patch(pt(l,r,0),pt(l,b,xr),pt(h,b,xr),pt(h,r,0),tex,c)
+   return profile?intervals(a,d,span):span(a,d)
+  }
   if(profile){
    const pt=(t,q,uv)=>[...p(t,q,y),uv,(t-a)*yr/(d-a)]
    return intervals(a,d,(l,h)=>patch(pt(l,r,0),pt(l,b,xr),pt(h,b,xr),pt(h,r,0),tex,c))
   }
   if(d>a)face(p(a,r,y),p(a,b,y),p(d,b,y),p(d,r,y),c,tex,1,xr,yr)
  }
- function repeat(r,b,y,c,tex,U,V){
-  const pt=(a,d)=>[...p(a,d,y),(d-r)/U,(a+start)/V]
-  patch(pt(0,r),pt(0,b),pt(len,b),pt(len,r),tex,c)
+ const lead=detail&&period.widths.get(id)
+ function along(a,d){
+  const u=(d+w)/lane
+  if(!lead||start+a>=lead.metres)return u
+  return u+((d+lead.edge)/lead.lane-u)*(1-ease(max(0,start+a)/lead.metres))
+ }
+ function repeat(r,b,y,c,tex,U,V,apron=0){
+  const offset=start+(tex===asphalt?period.phase[id]:0)
+  const pt=(a,d)=>[...p(a,d,y),tex===asphalt?along(a,d):(d-r)/U,(a+offset)/V]
+  patch(pt(-apron,r),pt(-apron,b),pt(len+apron,b),pt(len+apron,r),tex,c)
  }
  function side(r,b,a,d,y,top,c,tex=0){
+  if(join&&tex===curb&&d>a){
+   const pt=(t,q,h,v)=>[...p(t,q,h),(t-(join.to?len:0))/1.62,v]
+   const span=(l,h)=>patch(pt(l,r,y,0),pt(h,r,y,0),pt(h,b,top,1),pt(l,b,top,1),tex,c)
+   return profile?intervals(a,d,span):span(a,d)
+  }
   if(profile){
    const pt=(t,q,h,v)=>[...p(t,q,h),(t-a)/1.62,v]
    return intervals(a,d,(l,h)=>patch(pt(l,r,y,0),pt(h,r,y,0),pt(h,b,top,1),pt(l,b,top,1),tex,c))
@@ -352,7 +375,7 @@ export function roadStrip(s,detail,signs,tree,overlaps){
   })
  }
  const from=joint(x,z),to=joint(x+u*len,z+v*len)
- const continuation=merge?[merge.to??merge.from]:bridge&&(from||to)?[...(from||[]),...(to||[])].filter(j=>{
+ const continuation=seam?[seam.to??seam.from]:bridge&&(from||to)?[...(from||[]),...(to||[])].filter(j=>{
   const next=db.roads[j]
   // Both single-lane flyovers end at the same two-lane merge.
   // Treat the neighbouring ramp as occupied pavement there.
@@ -364,7 +387,8 @@ export function roadStrip(s,detail,signs,tree,overlaps){
  const b=crossingWidth(continuation?to?.filter(i=>!continuation.includes(i)):to,id)
  const pad=bore?0:ped?.08:flags&8?.15:.32
  // Keep the short joint overlap paved on both sides of each OSM node.
- strip(-w,w,-pad,len+pad,h-.004,ped?0xb6aaa0:WHITE,ped?0:bore?covered:asphalt,n,(len+2*pad)/8)
+ if(ped||bore)strip(-w,w,-pad,len+pad,h-.004,ped?0xb6aaa0:WHITE,ped?0:covered,n,(len+2*pad)/8)
+ else repeat(-w,w,h-.004,WHITE,asphalt,lane,8,pad)
  const paved=ped||['paving_stones','sett','cobblestone'].includes(t[9])
  repeat(-w,w,h,paved?0xf8e7d2:t[9]==='concrete'?0xfff7e9:WHITE,paved?mats.pave:t[9]==='concrete'?mats.road:bore?covered:asphalt,paved?3.2:lane,8)
  if(ped)return
@@ -408,12 +432,15 @@ export function roadStrip(s,detail,signs,tree,overlaps){
   if(profile){
    const pt=(t,outer)=>{
     const q=outer?r+widening(profile,t):r-d*.025
-    return [...p(t,q,h-.001,false),(q+w)/lane,(t+start)/8]
+    return [...p(t,q,h-.001,false),along(t,q),(t+start+period.phase[id])/8]
    }
    intervals(0,len,(a,b)=>patch(pt(a,false),pt(a,true),pt(b,true),pt(b,false),asphalt))
-   if(profile.corner){
+   if(profile.corner&&seam?.to==null){
     const [X,Z]=profile.corner
-    face(p(len,0,h-.003,false),p(len,r,h-.003),[X,h-.003,Z],null,WHITE,asphalt)
+    const dy=(end+period.phase[id])/8,a=p(len,0,h-.003,false),b=p(len,r,h-.003)
+    const dx=X-a[0],dz=Z-a[2]
+    const corner=[X,h-.003,Z,along(len,-v*dx+u*dz),dy+(u*dx+v*dz)/8]
+    bakedTriangle([...a,along(len,0),dy],[...b,along(len,r+widening(profile,len)),dy],corner,asphalt,WHITE,1,1,1)
    }
   }
   // T1 Departure Crescent carries the airport kerb at deck level.
@@ -480,7 +507,8 @@ export function roadStrip(s,detail,signs,tree,overlaps){
    }
    if(kind<6&&t[24]!=='no'){
     const parking=t[d<0?25:26]
-    const sideLine=(offset,width,col)=>strip(r-d*offset-width,r-d*offset+width,max(lo,startMark),min(hi,stopMark),h+.011,col)
+    const sideLine=(offset,width,col)=>strip(r-d*offset-width,r-d*offset+width,
+     join?.from?lo:max(lo,startMark),join?.to?hi:min(hi,stopMark),h+.011,col)
     if(kind<3||bridge||flags&8)sideLine(.21,.072,line)
     else if(!parking&&kind<5)sideLine(.2,.053,yellow)
    }
@@ -640,7 +668,9 @@ export function roadStrip(s,detail,signs,tree,overlaps){
  const step=kind<3?23:31
  for(let along=step-((start+id)%step);along<len;along+=step){
   for(let d of [-1,1]){
-   const [xx,,zz]=p(along,d*(w+2.76),0)
+   // Miter the concrete ends only. The tiny longitudinal shift would
+   // otherwise reseed a lamp as a tree beside the viaduct.
+   const [xx,,zz]=p(along,d*(w+2.76),0,false,join?m0:first,join?m1:last)
    const rd=nearRoad(xx,zz)
    if(!rd||rd.d<rd.w[1]*.05+1.12||inBlock(xx,zz)||overlaps(id,xx,0,zz,1.12,10)||coachPath(xx,zz,.5))continue
    let full=false

@@ -28,7 +28,9 @@ const {drawGarages}=await import('./dist/sg-garage-art.js')
 const {drawLots}=await import('./dist/lot-model.js')
 const {onGround}=await import('./dist/sg-hills.js')
 const dir=process.argv[2];fs.mkdirSync(dir,{recursive:true})
-await init()
+const laneAudit=process.env.REALITY_TRACE_LANE
+const lanes=laneAudit?await (await import('./qa/visual/lane-probe.mjs')).probe(init,dir,laneAudit):null
+if(!lanes)await init()
 console.time('index')
 const {bindFronts}=await import('./dist/sg-property.js')
 const {activateBiology}=await import('./dist/sg-biology.js')
@@ -89,6 +91,7 @@ for(const [name,cam] of Object.entries(poses)){
   c.night=cam[5]===2;c.dusk=cam[5]===1
   if(c.rain)for(let i=0;i<71;i++)stepWipers(c,1/60)
  }
+ lanes?.arm(name)
  startFrame(cam.slice(0,8));staticWorld(cam.slice(0,8),()=>drawWorld(cam,W/H,false,c))
  drawLots('sg',cam,c,onGround)
  drawGarages(cam,c,drawSGVehicle)
@@ -96,6 +99,7 @@ for(const [name,cam] of Object.entries(poses)){
  if(c){trafficAt(c,6,runningLights(c));drawSGVehicle(c,!!cab)}
  finish()
  g.drawImage(sky,0,0);g.drawImage(view,0,0)
+ lanes?.read(name,buffer)
  if(process.env.WEBP)fs.writeFileSync(dir+'/'+name+'.webp',buffer.toBuffer('image/webp',74))
  else fs.writeFileSync(dir+'/'+name+'.jpg',buffer.toBuffer('image/jpeg',94))
  console.timeEnd(name);console.log(info(),Math.round(process.memoryUsage().rss/1024/1024))

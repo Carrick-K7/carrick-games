@@ -1,0 +1,211 @@
+{
+ "label": "SG asphalt / basalt chips, roughness and water retention",
+ "name": "SG_crushed",
+ "type": "graph",
+ "node_position": {
+  "x": 0,
+  "y": 0
+ },
+ "parameters": {},
+ "nodes": [
+  {
+   "name": "stones",
+   "type": "noise_white",
+   "node_position": {
+    "x": -520,
+    "y": -400
+   },
+   "parameters": {
+    "size": 9
+   },
+   "seed_int": 5841,
+   "seed_locked": true
+  },
+  {
+   "name": "grit",
+   "type": "noise_white",
+   "node_position": {
+    "x": -520,
+    "y": -150
+   },
+   "parameters": {
+    "size": 8
+   },
+   "seed_int": 1404,
+   "seed_locked": true
+  },
+  {
+   "name": "wear",
+   "type": "perlin",
+   "node_position": {
+    "x": -520,
+    "y": 100
+   },
+   "parameters": {
+    "scale_x": 5,
+    "scale_y": 10,
+    "iterations": 5,
+    "persistence": 0.67
+   },
+   "seed_int": 1672,
+   "seed_locked": true
+  },
+  {
+   "name": "streaks",
+   "type": "noise_anisotropic",
+   "node_position": {
+    "x": -520,
+    "y": 350
+   },
+   "parameters": {
+    "scale_x": 19,
+    "scale_y": 5,
+    "smoothness": 0.66,
+    "interpolation": 1
+   },
+   "seed_int": 6613,
+   "seed_locked": true
+  },
+  {
+   "name": "chip",
+   "type": "shader",
+   "node_position": {
+    "x": -30,
+    "y": 30
+   },
+   "parameters": {},
+   "seed_int": 170,
+   "seed_locked": true,
+   "shader_model": {
+    "name": "Three linear scalar fields",
+    "global": "",
+    "instance": "",
+    "inputs": [
+     {
+      "name": "stones",
+      "type": "f",
+      "label": "stones",
+      "default": "0.5"
+     },
+     {
+      "name": "grit",
+      "type": "f",
+      "label": "grit",
+      "default": "0.5"
+     },
+     {
+      "name": "wear",
+      "type": "f",
+      "label": "wear",
+      "default": "0.5"
+     },
+     {
+      "name": "streaks",
+      "type": "f",
+      "label": "streaks",
+      "default": "0.5"
+     }
+    ],
+    "parameters": [],
+    "outputs": [
+     {
+      "type": "rgb",
+      "rgb": "$(name_uv)_rgb"
+     }
+    ],
+    "code": [
+     "vec2 $(name_uv)_p=$uv*125.0;",
+     "vec2 $(name_uv)_cell=floor($(name_uv)_p);",
+     "float $(name_uv)_first=16.0;",
+     "float $(name_uv)_next=16.0;",
+     "float $(name_uv)_face=0.0;",
+     "float $(name_uv)_rake=0.0;",
+     "for(int $(name_uv)_y=-1;$(name_uv)_y<=1;$(name_uv)_y++){",
+     "for(int $(name_uv)_x=-1;$(name_uv)_x<=1;$(name_uv)_x++){",
+     "vec2 $(name_uv)_o=vec2(float($(name_uv)_x),float($(name_uv)_y));",
+     "vec2 $(name_uv)_u=mod($(name_uv)_cell+$(name_uv)_o,vec2(125.0))+vec2(3.0,7.0);",
+     "vec3 $(name_uv)_a=fract(vec3($(name_uv)_u.xyx)*vec3(0.1221,0.1030,0.0973));",
+     "$(name_uv)_a+=dot($(name_uv)_a,$(name_uv)_a.yzx+19.19);",
+     "vec3 $(name_uv)_n=fract(($(name_uv)_a.xxy+$(name_uv)_a.yzz)*$(name_uv)_a.zyx);",
+     "vec2 $(name_uv)_d=fract($(name_uv)_p)-$(name_uv)_o-0.09-$(name_uv)_n.xy*0.82;",
+     "float $(name_uv)_dist=dot($(name_uv)_d,$(name_uv)_d)+0.18*abs($(name_uv)_d.x*$(name_uv)_d.y);",
+     "if($(name_uv)_dist<$(name_uv)_first){",
+     "$(name_uv)_next=$(name_uv)_first;",
+     "$(name_uv)_first=$(name_uv)_dist;",
+     "$(name_uv)_face=$(name_uv)_n.z;",
+     "$(name_uv)_rake=dot($(name_uv)_d,normalize($(name_uv)_n.xy+vec2(0.15,0.35)))*0.12;",
+     "}else{",
+     "$(name_uv)_next=min($(name_uv)_dist,$(name_uv)_next);",
+     "}",
+     "}",
+     "}",
+     "float $(name_uv)_s=$stones($uv)-0.5;",
+     "float $(name_uv)_gravel=$grit($uv)-0.5;",
+     "float $(name_uv)_norm=smoothstep(0.003,0.16,$(name_uv)_next-$(name_uv)_first);",
+     "float $(name_uv)_facet=(0.17+0.68*$(name_uv)_face+$(name_uv)_rake)*$(name_uv)_norm;",
+     "float $(name_uv)_porous=0.12+$(name_uv)_facet*0.84+0.30*$(name_uv)_s+0.13*$(name_uv)_gravel;",
+     "float $(name_uv)_h=$wear($uv)-0.5;",
+     "float $(name_uv)_scuff=$streaks($uv)-0.5;",
+     "float $(name_uv)_polish=1.0-smoothstep(0.023,0.158,abs(abs($uv.x-0.5+0.038*$(name_uv)_scuff)-0.251));",
+     "float $(name_uv)_roughness=0.68+$(name_uv)_h*0.94+$(name_uv)_scuff*0.35-$(name_uv)_polish*0.19+$(name_uv)_gravel*0.09;",
+     "float $(name_uv)_water=0.33+$(name_uv)_polish*0.15-$(name_uv)_h*1.5+$(name_uv)_scuff*0.47-$(name_uv)_s*0.035;",
+     "vec3 $(name_uv)_rgb=clamp(vec3($(name_uv)_porous,$(name_uv)_roughness,$(name_uv)_water),vec3(0.0),vec3(1.0));"
+    ]
+   }
+  },
+  {
+   "name": "Material",
+   "type": "material",
+   "node_position": {
+    "x": 365,
+    "y": 30
+   },
+   "parameters": {
+    "albedo_color": {
+     "a": 1,
+     "r": 1,
+     "g": 1,
+     "b": 1,
+     "type": "Color"
+    },
+    "size": 9,
+    "roughness": 1,
+    "metallic": 0
+   },
+   "seed_int": 20,
+   "seed_locked": true
+  }
+ ],
+ "connections": [
+  {
+   "from": "stones",
+   "from_port": 0,
+   "to": "chip",
+   "to_port": 0
+  },
+  {
+   "from": "grit",
+   "from_port": 0,
+   "to": "chip",
+   "to_port": 1
+  },
+  {
+   "from": "wear",
+   "from_port": 0,
+   "to": "chip",
+   "to_port": 2
+  },
+  {
+   "from": "streaks",
+   "from_port": 0,
+   "to": "chip",
+   "to_port": 3
+  },
+  {
+   "from": "chip",
+   "from_port": 0,
+   "to": "Material",
+   "to_port": 0
+  }
+ ]
+}
