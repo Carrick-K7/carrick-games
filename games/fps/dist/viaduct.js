@@ -1,4 +1,4 @@
-import {spanAt,spans,onEdges,facilities,dispatch,cabinWalls} from './elevation.js?v=2.22.28'
+import {spanAt,spans,onEdges,facilities,dispatch,cabinWalls} from './elevation.js?v=2.22.29'
 const dark=0x24343d,grey=0x677474,gold=0xeeb552,white=0xe8e4cd,light=0xffedb6
 const paints={rail:0x357b84,lock:0x285665,tanks:0x883d29}
 // The navigation height interpolates across a flight. A dropped prop needs

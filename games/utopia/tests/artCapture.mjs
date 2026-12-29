@@ -1,3 +1,4 @@
+import { floorViews } from './floorViews.mjs'
 import { skylineViews } from './skylineViews.mjs'
 import { landmarkViews } from './landmarkViews.mjs'
 // Usage (inside the repository browser lock):
@@ -20,6 +21,8 @@ const offline = !revision && (await stat(base)).isFile()
 const url = revision ? 'https://games.carrick7.com/utopia/' : offline ? pathToFileURL(base).href : 'https://localhost/utopia/'
 const lights = { morning: [572, 0], noon: [750, 0], dusk: [1066, 0], rain: [1215, 3] }
 const samples = suite === 'city' ? [...cityViews] : []
+const storeys = ['floorSun','floorRain','floorDetail'].includes(suite)
+if (storeys) samples.push(...floorViews(suite,lights))
 if (['icons','vistas','building','compass'].includes(suite)) samples.push(...skylineViews(suite,lights))
 if (['landmarks','brickwork','wharves','joinery'].includes(suite)) samples.push(...landmarkViews(suite,lights))
 if (['services','instruments','reading','civicLights','civicBeds'].includes(suite)) samples.push(...serviceViews(suite,lights))
@@ -388,7 +391,7 @@ try {
   await page.goto(url + '?qa=1&quality=2')
   await page.waitForFunction(() => window.game?.first)
   const gpu = await page.evaluate(() => game.gpuName)
-  if (['services','instruments','civicLights','civicBeds'].includes(suite)) await prepareServices(page)
+  if (storeys || ['services','instruments','civicLights','civicBeds'].includes(suite)) await prepareServices(page)
   console.log(browser.version(), gpu)
   const finish = process.argv.includes('--uniform') ? 'uniform' : process.argv.includes('--roughness') ? 'roughness' : 'original'
   if(suite==='nursery'){

@@ -1,3 +1,4 @@
+import { chairViews } from './chair-views.mjs';
 import { trayViews } from './tray-views.mjs';
 import { stillLifeViews } from './still-life-views.mjs';
 import { fireworkViews } from './firework-views.mjs';
@@ -201,4 +202,10 @@ export const trays=Object.keys(trayViews);
 for(const name of trays){
   if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
   cameras[name]=trayViews[name];
+}
+
+export const chairs=Object.keys(chairViews);
+for(const name of chairs){
+  if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
+  cameras[name]=chairViews[name];
 }

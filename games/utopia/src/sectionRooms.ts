@@ -1,3 +1,9 @@
+import { lecture } from './academyRooms.ts'
+import { lakesideRoom, sailingClub, tearoom } from './clubRooms.ts'
+import { dispatch, freight, laboratory, researchModel } from './technicalRooms.ts'
+import { accent, drapes, gate, planter, sconces, valet } from './reception.ts'
+import { rosette } from './civicBeds.ts'
+import { glazing } from './sectionGlazing.ts'
 import { exhibition, viewer } from './exhibits.ts'
 import { guestBeds, monitor, sampleCup, serviceBell, suiteLamp, taskChair, visitorChair as chair, waitingSofa as sofa } from './workplaces.ts'
 import { elevation } from './facadeSurface.ts'
@@ -20,9 +26,7 @@ import type { Simulation } from './simulation.ts'
 const jade = 0x276b68,
   oak = 0xc38352,
   wood = 0x855138,
-  leaf = 0x488a5a,
-  clay = 0xbf583b,
-  oat = 0xffefcf
+  clay = 0xbf583b
 const stock: Partial<Record<Kind, string[]>> = {
   villa: ['起居层', '卧室与书房'],
   flats: ['起居层', '卧室与书房'],
@@ -72,26 +76,8 @@ export function layout(l: Lot, j: number): Layout {
             : [9.4, 7.5]
   return { width, depth, cx: 0, cz: 0, height: 2.78 }
 }
-function plant(k: Kit, x: number, z: number, h = 1, y = 0.23) {
-  k.cyl(x, y + 0.157 * h, z, 0.41 * h, 0.31 * h, clay)
-  k.cyl(x, y + 0.297 * h, z, 0.455 * h, 0.077 * h, 0xfbcb94)
-  k.cyl(x, y + 0.342 * h, z, 0.39 * h, 0.018 * h, wood)
-  for (let j = 0; j < 10; j++) {
-    const a = j * 2.4
-    k.add(
-      'orb',
-      x + sin(a) * 0.133 * h,
-      y + (0.485 + 0.033 * j) * h,
-      z + cos(a) * 0.133 * h,
-      0.165 * h,
-      0.15 * h,
-      (0.49 + j * 0.027) * h,
-      [leaf, 0x97ba69, 0x397355][j % 3],
-      0,
-      a,
-      -0.82,
-    )
-  }
+function plant(k: Kit, x: number, z: number, h=1, y=.218) {
+  planter(k,x,z,h,y,rosette)
 }
 function art(k: Kit, x: number, y: number, z: number, w: number, h: number, theme: number) {
   k.box(x, y, z, w, 0.01 + h, 0.067, wood, finish.rail)
@@ -119,6 +105,10 @@ function desk(k: Kit, x: number, z: number, w: number, d: number, h: number) {
 function meeting(k: Kit) {
   desk(k, 0, 0, 4.8, 1.44, .58)
   k.add('round', 0, .849, 0, 4.44, .018, .26, wood, finish.top)
+  for(const i of [-1.5,-.5,.5,1.5]){
+    k.box(i*.926,.841,0,.009,.004,1.371,wood)
+    k.box(i*.926,.859,0,.013,.004,.258,gold,elevation.bronze)
+  }
   for (const s of [-1, 1]) {
     k.cyl(s*.884, .897, 0, .247, .082, ink)
     k.cyl(s*.884, .94, 0, .145, .014, 0x65b3bc, 3)
@@ -148,29 +138,30 @@ function briefing(k: Kit, z: number) {
   for (let i = 0; i < 5; i++)
     k.box(1.135, 2.27-i*.212, z+.081, 1.051-i*.108, i === 0 ? .132 : .054, .026, i === 0 ? gold : paper)
 }
-function office(k: Kit, research: boolean) {
+function office(k: Kit) {
   for (const i of [-1, 1])
     for (const j of [-1, 1]) {
       const x = i * 1.986,
         z = j * 1.47
       desk(k, x, z, 2.67, 0.872, 0.539)
-      k.add('round', x, .963, z - j*.383, 2.597, .347, .071, research ? iron : 0x529791,cloth.side(2.597,.347))
+      k.add('round', x, .963, z - j*.383, 2.597, .347, .071, 0x529791,cloth.side(2.597,.347))
       for (const a of [-1, 1]) {
         k.add('round', x + a*.914, .639, z, .478, .232, .666, wood,cloth.oak)
         k.box(x + a*.914, .639, z + j*.331, .421, .192, .046, oak, finish.rail)
         k.box(x + a*.914, .651, z + j*.363, .161, .027, .032, ink, finish.enamel)
         monitor(k, x + a * 0.658, z - j * 0.177, j)
-        taskChair(k, x + a * 0.658, z + j * 0.672, j, research ? 0x397587 : jade)
+        taskChair(k, x + a * 0.658, z + j * 0.672, j, jade)
       }
-      plant(k, x, z, 0.47, 0.799)
+      plant(k, x, z, .47, .8)
+      // Underside cable tray and clips sit clear of the chair arms.
+      k.box(x,.672,z-j*.329,2.47,.061,.121,ink,elevation.dark)
+      for(const side of [-1,1]) {
+        k.box(x+side*.406,.699,z-j*.329,.035,.072,.128,iron,elevation.steel)
+        k.box(x+side*.577,.806,z-j*.324,.153,.012,.034,ink)
+      }
       k.box(x + 1.165, 0.838, z, 0.176, 0.07, 0.221, clay)
     }
-  if (research) {
-    for (let i = -1; i <= 1; i++) {
-      k.add('round', i * 1.19, 0.731, -3.144, 1.097, 0.988, 0.63, 0x35576b)
-      for (let j = 0; j < 4; j++) k.box(i * 1.19, 0.469 + j * 0.2, -2.821, 0.917, 0.065, 0.036, 0x74eedc, 3)
-    }
-  } else sofa(k, 0, -3, 2.33, 0xd2815b)
+  sofa(k, 0, -3, 2.33, 0xd2815b)
 }
 function lounge(k: Kit, f: number) {
   k.add('round', 0, 0.226, 0.24, 4.59, 0.016, 3.27, 0xd69d71,cloth.seat(4.59,3.27))
@@ -187,45 +178,14 @@ function lounge(k: Kit, f: number) {
 function example(k: Kit, l: Lot, f: number, m: Layout, back: boolean) {
   const t = l.kind
   if (t === 'depot' && f === 0) {
-    for (const s of [-1, 1])
-      for (let i = -1; i <= 1; i++) {
-        const x = s * 3.64,
-          z = i * 2.49
-        for (let j = 0; j <= 2; j++) {
-          k.box(x, 0.28 + j * 0.81, z, 2.64, 0.107, 1.78, 0x395768, finish.enamel)
-          for (let h = -1; h <= 1; h++) {
-            k.box(x + h * 0.82, 0.66 + j * 0.81, z, 0.78, 0.639, 1.43, (h + i + j) % 3 ? 0xe0a766 : 0x67a197)
-            k.box(x + h * 0.82, 0.656 + j * 0.81, z + 0.723, 0.39, 0.163, 0.029, cream)
-            k.box(x + h * 0.82, 0.99 + j * 0.81, z, 0.108, 0.016, 1.43, wood)
-          }
-        }
-        for (const u of [-1, 1])
-          for (const v of [-1, 1]) k.box(x + u * 1.3, 1.418, z + v * 0.859, 0.08, 2.4, 0.08, gold, finish.enamel)
-      }
-    for (let i = -4; i < 5; i++) k.box(0, 0.23, i * 0.91, 0.098, 0.011, 0.514, gold)
+    freight(k)
   } else if (t === 'mall' && f === 0) {
     salesFloor(k)
   } else if (t === 'campus' && f === 0) {
-    for (let i = -1; i <= 1; i++)
-      for (let s of [-1, 1]) {
-        const z = 1.108 + i * 1.46,
-          x = s * 1.981
-        desk(k, x, z, 3.11, 0.671, 0.541)
-        for (let j = -1; j <= 1; j++) {
-          chair(k, x + j * 0.924, z + 0.579, 1)
-          k.box(x + j * 0.924, 0.815, z, 0.416, 0.028, 0.319, oat, 0, j * 0.19)
-        }
-      }
-    desk(k, -1.65, -2.175, 2.41, 0.741, 0.62)
-    if (back) {
-      k.box(0, 1.725, -3.631, 6.437, 1.46, 0.116, wood, finish.rail)
-      k.box(0, 1.725, -3.561, 6.26, 1.28, 0.065, jade)
-      for (let j = 0; j < 6; j++)
-        k.box(-1.445, 2.21 - j * 0.17, -3.519, 1.936 + (j % 3) * 0.41, 0.028, 0.009, cream)
-      k.add('ring', 1.42, 1.73, -3.504, 1.65, 0.861, 1, cream)
-    }
+    lecture(k,back)
   } else if (t === 'hotel' && f === 1) {
     guestBeds(k,design(l))
+    valet(k,accent(l))
     desk(k, 0, -2.55, 0.604, 0.651, 0.494)
     suiteLamp(k,.755,-2.55)
     sofa(k, -1.342, 1.37, 2.12)
@@ -238,26 +198,19 @@ function example(k: Kit, l: Lot, f: number, m: Layout, back: boolean) {
     if (back) for (let j = -1; j <= 1; j++) art(k, j * 2.71, 1.738, -3.596, 2.061, 1.389, j + 1)
     exhibition(k)
   } else if (t === 'market') {
-    for (const s of [-1, 1])
-      for (let j of [-1, 1]) {
-        const x = 1.692 * s,
-          z = j * 1.029
-        k.cyl(x, 0.483, z, 0.144, 0.56, wood)
-        k.cyl(x, 0.781, z, 1.18, 0.088, oak)
-        for (const a of [-1, 1]) {
-          chair(k, x + a * 0.837, z, 1, clay)
-          k.cyl(x + a * 0.32, 0.911, z, 0.15, 0.17, cream)
-        }
-        k.ball(x, 0.966, z, 0.323, 0.32, 0.32, jade)
-      }
-  } else if (t === 'lab' || t === 'depot' || (f === 1 && ['tower', 'twin', 'spire'].includes(t))) {
-    if (f === 1 && t === 'lab') meeting(k)
-    else office(k, t === 'lab')
-  } else if ((f === 2 && t !== 'twin') || t === 'campus') meeting(k)
-  else {
+    tearoom(k)
+  } else if (t === 'lab' && !f) {
+    laboratory(k)
+  } else if (t === 'depot' || (f === 1 && ['tower', 'twin', 'spire'].includes(t))) {
+    office(k)
+  } else if ((f === 2 && t !== 'twin') || t === 'campus' || t === 'lab') {
+    meeting(k)
+    if(t==='lab') researchModel(k)
+  } else {
     lounge(k, f + l.id)
     if (['spire', 'tower', 'twin', 'hotel'].includes(t) && !f) {
-      k.add('round', 0, .65, -2.706, 4.93, .864, .821, wood,cloth.oak)
+      if(t!=='hotel') gate(k,l)
+      k.add('round', 0, .65, -2.706, 4.93, .864, .821, accent(l),cloth.oak)
       k.box(0,.265,-2.284,4.511,.049,.027,gold,elevation.bronze)
       k.add('round', 0, 1.126, -2.706, 5.09, 0.091, 0.951, cream,elevation.stone(5.09,.091,.951))
       for (let i = -15; i <= 15; i++) k.box(i * 0.152, 0.701, -2.287, 0.071, 0.73, 0.055, oak, finish.stile)
@@ -270,19 +223,21 @@ function example(k: Kit, l: Lot, f: number, m: Layout, back: boolean) {
       k.box(.192, 1.222, -2.56, .518, .014, .33, paper)
     }
     if (t === 'needle') for(const s of [-1,1])viewer(k,s)
-    if (t === 'marina')
-      for (let s of [-1, 1]) {
-        k.cyl(s * 3.04, 0.912, -0.912, 0.078, 1.367, iron)
-        k.add('c', s * 3.04, 1.6, -0.898, 0.284, 0.776, 0.284, ink, 0, 0.62, 1.387)
-      }
+    if (t === 'marina') sailingClub(k)
+    if (t === 'lake') lakesideRoom(k)
   }
-  if (back && (t === 'tower' || t==='hotel') && f === 0) {
+  if (back && (t === 'tower' || t==='hotel' || t==='spire' || t==='twin') && f === 0) {
+    sconces(k,l,-m.depth/2)
     k.box(0,1.539,-m.depth/2+.087,5.66,2.614,.124,cream,elevation.stone(5.66,2.614,.124))
     for(const a of [-1,1])k.box(0,2.071+.356*a,-m.depth/2+.247,3.843,.031,.039,gold,elevation.bronze)
     k.box(0, 2.071, -m.depth/2 + .161, 3.793, .72, .166, jade)
-    sign(k, 0, 2.071, -m.depth/2 + .252, 3.487, .612, jade, labels.indexOf(titleOf(l)))
-  } else if (back && (t === 'tower' || t === 'spire') && f === 2) briefing(k, -m.depth/2 + .159)
-  else if (!['campus', 'shell'].includes(t) && back) art(k, 0, 1.93, -m.depth / 2 + 0.159, 2.032, 1.153, l.id % 3)
+    const id=labels.indexOf(titleOf(l))
+    if(id>=0) sign(k, 0, 2.071, -m.depth/2 + .252, 3.487, .612, accent(l), id)
+    else for(let i=-2;i<=2;i++)k.box(i*.46,2.071,-m.depth/2+.259,.209,.209,.031,gold,elevation.bronze,Math.PI*.25)
+  } else if (back && (((t === 'tower' || t === 'spire') && f === 2) || ((t==='campus' || t==='lab') && f === 1))) {
+    briefing(k, -m.depth/2 + .136)
+  } else if(t==='depot' && f===1 && back) dispatch(k)
+  else if (!['campus','shell','market','depot','marina','hotel','lab'].includes(t) && back) art(k, 0, 1.93, -m.depth / 2 + 0.159, 2.032, 1.153, l.id % 3)
   for (const s of [-1, 1]) plant(k, s * (m.width / 2 - 0.569), m.depth / 2 - 0.623, 1.231)
 }
 
@@ -312,7 +267,18 @@ export function furnish(
   k.add('round', 0, -0.062, 0, W + 0.404, 0.122, D + 0.404, oak)
   k.add('round', 0, 0.108, 0, W + 0.376, 0.218, D + 0.376, cream)
   const retail = l.kind === 'shop'
-  k.box(0, home ? (boards + .206) / 2 : 0.212, 0, W, home ? boards - .206 : 0.012, D, home ? 0xe4b483 : lib ? 0xd29963 : retail ? 0xdcaa6d : 0xe5bc91,
+  const lobby = floor===0 && ['tower','twin','spire','hotel','mall','shell','needle'].includes(l.kind)
+  const workshop = l.kind==='lab' || l.kind==='depot'
+  if(lobby || workshop) {
+    // Continue the actual facade stone across the lobby, including the
+    // reveal. Thin brass inlay stops before the timber skirting.
+    const tone=lobby ? 0xecd3ac : l.kind==='lab' ? 0xb7d2cd : 0xb6ada1
+    k.box(0,.212,0,W,.012,D,tone,elevation.stone(W,.012,D))
+    if (lobby) for (const a of [-1,1]) {
+      k.box(a*(W/2-.36),.219,0,.042,.002,D-.68,0xad7941,elevation.bronze)
+      k.box(0,.219,a*(D/2-.36),W-.762,.002,.042,0xad7941,elevation.bronze)
+    }
+  } else k.box(0, home ? (boards + .206) / 2 : 0.212, 0, W, home ? boards - .206 : 0.012, D, home ? 0xe4b483 : lib ? 0xd29963 : retail ? 0xdcaa6d : 0xe5bc91,
     retail ? [50, cafeFinish.floor, W, D] : home ? [50,97] : 50)
   for (let i = 0; i < 4; i++) {
     const full = face(i),
@@ -328,18 +294,8 @@ export function furnish(
     if (!full) continue
     const opaque = i === 2 || (i === 0 && home && !floor)
     if (!opaque && (!lib || i === 0)) {
-      const n = Math.max(1, Math.floor(span / 2.12)),
-        step = (span - 0.45) / n
-      const wh = h * 0.62
-      for (let a = 0; a < n; a++) {
-        const x = step * (a - (n - 1) * 0.5),
-          y = 0.25 + h * 0.54
-        k.box(x, y, 0.098, step - 0.13, wh, 0.082, wood, finish.rail)
-        k.box(x, y, 0.145, step - 0.226, wh - 0.096, 0.036, 0xd8efee, [51, (l.seed % 181) + a, i])
-        k.box(x, y, 0.18, 0.046, wh, 0.052, cream, finish.stile)
-        k.box(x, y + wh * 0.19, 0.181, step - 0.16, 0.043, 0.047, cream, finish.rail)
-        k.box(x, y - wh * 0.499, 0.174, step - 0.041, 0.081, 0.272, oak, finish.rail)
-      }
+      glazing(k,l,i,span,h)
+      if(l.kind==='hotel' && floor && i%2) drapes(k,span,h,accent(l))
     } else if (i === 0 && home) {
       const x = -(u.entry - u.x)
       k.box(x, 1.025, 0.101, 0.843, 1.64, 0.077, wood, finish.stile)

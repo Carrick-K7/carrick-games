@@ -88,6 +88,11 @@ export function cityView(s) {
     g.openSection(lot, ...s.cut)
     if (g.section?.unit !== s.cut[0] || g.section.floor !== s.cut[1]) throw Error('Incorrect room ' + s.id)
     g.section.zoom = g.section.scale = s.zone?.[0]??1.09
+    if (s.quarter !== undefined) {
+      g.section.roll(s.quarter)
+      g.section.prepare(w,0,innerWidth,innerHeight,true)
+      if (g.section.turn !== s.quarter) throw Error('Incorrect angle ' + s.id)
+    }
   } else if (s.follow) {
     const ma = w.people.find(a => a.name === s.follow)
     w.rooms.reset()

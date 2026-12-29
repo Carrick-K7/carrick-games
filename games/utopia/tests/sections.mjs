@@ -52,6 +52,7 @@ for (const name of process.argv.slice(2)) {
     lightPV: v.u.lightPV.value.toArray(),
     span: v.u.span.value.toArray(),
     day: v.u.day.value,
+    skyCycle: v.u.skyCycle.value.toArray(),
     lamps: v.u.lamps.value,
     roomWindow: v.u.roomWindow.value.toArray(), roomSun: v.u.roomSun.value.toArray(),
     petPatch: v.u.petPatch.value.toArray(),

@@ -1,3 +1,4 @@
+import { glazingShader } from './sectionGlazing.ts'
 import { civicShader } from './civicSurface.ts'
 import { atlasShader } from './signAtlas.ts'
 import { facadeShader } from './facadeSurface.ts'
@@ -52,6 +53,7 @@ varying vec3 P,N,C,Q;
 varying vec2 U;
 flat varying vec4 F;
 float rand21(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
+${glazingShader}
 float shadeAt(vec3 n){
  vec3 uv=(lightPV*vec4(P+n*.006,1.)).xyz*.5+.5;
  float s=0.;
@@ -134,18 +136,7 @@ void main(){
    c*=1.-.138*exp(-6.*max(0.,min(wall.x,wall.y)));
  }
  if(style==51.){
-   vec2 p=Q.xy+.5;
-   float strip=floor(p.x*10.);
-   float top=rand21(vec2(strip,F.y))*.324+.086;
-   vec3 sky=mix(vec3(.19,.352,.51),vec3(.557,.793,.894),day);
-   c=mix(sky,mix(vec3(.56,.456,.41),vec3(.992,.94,.786),day),1.-p.y);
-   if(p.y<top){
-     c=mix(vec3(.138,.294,.365),vec3(.464,.684,.707),day)+rand21(vec2(strip,6.))*.094;
-     vec2 win=fract(p*vec2(21.,16.));
-     if(min(win.x,win.y)>.28&&rand21(floor(p*vec2(21.,16.)))>.38)c+=vec3(.481,.299,.123)*(1.-day);
-   }
-   c+=vec3(.08)*smoothstep(.69,.8,fract((p.x-.37*p.y)*2.));
-   gl_FragColor=vec4(c,1.);return;
+   gl_FragColor=vec4(outsideGlass(Q.xy,F.yzw,eye,n,day),1.);return;
  }
  if(style>=63.&&style<=65.)c=finishSurface(c,Q,U,n,key,key,F.xy);
  if(style>=66.&&style<=78.)coat=cafeSurface(c,P,Q,n,eye,F,day,lamps);

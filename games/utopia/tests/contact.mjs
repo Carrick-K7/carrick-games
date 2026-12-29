@@ -107,10 +107,17 @@ for (let i = 1; i <= 8; i++) {
   const worker = city.people.find(p => p.id === (i % 2 ? 300 : 267))
   follow(city.lots.find(l => l.kind === 'shop' && design(l) === i), worker, [17])
 }
-follow(city.lots.find(l => l.kind === 'clinic'), ma, [2.48, 17])
+const clinics = city.lots.filter(l => l.kind === 'clinic')
+assert.equal(clinics.length, 7)
+for (const l of clinics) {
+  const before = interrupted
+  // 2.48s interrupts a stride. At 17s the clinician is at rest.
+  follow(l, ma, [2.48, 17])
+  assert.equal(interrupted - before, 1, 'one in-motion departure per clinic ' + l.id)
+}
 // Also test the first stride away from the dedicated breakfast pose.
 const { worker, shop } = city.breakfast
 follow(shop, worker, [1.8, 2.48, 4.26, 5.67, 17])
 follow(shop, worker, [17], true)
-assert.equal(interrupted, 22)
+assert.equal(interrupted, 22 + clinics.length - 1)
 console.log('PASS civic, shop, cafe and clinic staff shoe contact and clear aisles', { poses, interrupted })
