@@ -1,11 +1,11 @@
 // Camera-local light transport for the apron. Red records soft projected
 // silhouettes, green is diffuse firelight, blue is its rippled reflection.
 import * as T from './vendor/three.module.js'
-import {plinth,radiusOf} from './tanks.js?v=2.22.36'
-import {halls,roomAt} from './layout.js?v=2.22.36'
-import {overhang} from './elevation.js?v=2.22.36'
-import {trace} from './world.js?v=2.22.36'
-import {bind} from './motion.js?v=2.22.36'
+import {plinth,radiusOf} from './tanks.js?v=2.22.37'
+import {halls,roomAt} from './layout.js?v=2.22.37'
+import {overhang} from './elevation.js?v=2.22.37'
+import {trace} from './world.js?v=2.22.37'
+import {bind} from './motion.js?v=2.22.37'
 const {hypot,abs,min,max,sin,cos}=Math
 const N=512,S=16,HALF=N/2
 const p=new T.Vector3(),q=new T.Vector3()
@@ -38,9 +38,10 @@ export class LightField{
   this.offset.set(this.x,this.z);this.data.fill(0);this.sources.length=0
   if(r.load)this.loadContact(r.load)
   for(const fire of fires){
+   if(fire.active===false)continue
    const {x,z}=fire,t=r.time
    const f=.91+.14*sin(t*12+x)+.09*sin(t*26+z)+.077*sin(t*6.2)
-   if((x-a.x)**2+(z-a.z)**2<900)this.emitter(x,z,4.5,f,a)
+   if((x-a.x)**2+(z-a.z)**2<900)this.emitter(x,z,4.5,f,a,(fire.y??0)+(fire.wreck?1.67:1.25))
   }
   for(let i=this.flash.length-1;i>=0;i--){
    const s=this.flash[i];s.left-=dt

@@ -1,5 +1,5 @@
 import * as T from './vendor/three.core.js';
-import {onFullSize} from './preparation.js?v=2.22.36'
+import {onFullSize} from './preparation.js?v=2.22.37'
 const primitives={
  cube:new T.BoxGeometry(),plane:new T.PlaneGeometry(),ball:new T.SphereGeometry(.5,10,7),smooth:new T.SphereGeometry(.5,16,10),
  wheel:new T.TorusGeometry(.45,.05,6,20),cyl:new T.CylinderGeometry(.5,.5,1,12),round:new T.CylinderGeometry(.5,.5,1,24),silo:new T.CylinderGeometry(.5,.5,1,72),cone:new T.CylinderGeometry(.38,.5,1,10),rock:new T.DodecahedronGeometry(.5,0)
@@ -242,33 +242,10 @@ export function paint(images){
  }
  return m
 }
-export function glow(kind='glow'){
- return texture(128,128,(ctx,w,h)=>{
-  const g=ctx.createRadialGradient(64,64,0,64,64,64);
-  if(kind==='smoke'){
-   for(let i=0;i<180;i++){
-    let an=Math.random()*6.283,r=Math.random()*41,x=64+r*Math.cos(an),y=64+r*Math.sin(an),gray=100+Math.random()*65+(65-y)*1.2;
-    let fill=ctx.createRadialGradient(x,y,0,x,y,12+Math.random()*14);
-    fill.addColorStop(0,'rgba('+gray+','+gray+','+gray+',.36)');fill.addColorStop(1,'rgba(100,100,100,0)');ctx.fillStyle=fill;ctx.fillRect(0,0,w,h)
-   }
-  }else{
-   g.addColorStop(0,'white');g.addColorStop(.13,'#fffb');g.addColorStop(.4,'#fff4');g.addColorStop(1,'#fff0');
-   ctx.fillStyle=g;ctx.fillRect(0,0,128,128)
-  }
- })
-}
-// A small set of animated emissive billboards, layered over point glows at burning vehicles.
-export function flame(seed){
- return texture(128,128,(c,w,h)=>{
-  const lum=c.createLinearGradient(0,0,0,128);
-  lum.addColorStop(.05,'#ff300520');lum.addColorStop(.43,'#ff5407bb');lum.addColorStop(.85,'#ffd240');lum.addColorStop(1,'#fff3ab36');
-  c.fillStyle=lum;c.shadowBlur=6;c.shadowColor='#ff4f14';
-  for(let i=0;i<25;i++){
-   let l=13+86*Math.random(),r=l+randWidth(),tip=Math.random()*72+Math.abs(l-54)*.78,drift=Math.sin(l+seed)*14;
-   c.beginPath();c.moveTo(l,119);c.bezierCurveTo(l-17,75,l+drift+7,55,l+drift,tip);c.bezierCurveTo(r+drift,tip+34,r-9,96,r,120);c.closePath();c.fill()
-  }
-  function randWidth(){return 8+Math.random()*16}
-  c.globalCompositeOperation='destination-in';const mask=c.createLinearGradient(0,0,0,128);
-  mask.addColorStop(0,'#fff0');mask.addColorStop(.43,'white');mask.addColorStop(.77,'white');mask.addColorStop(1,'#fff0');c.shadowBlur=0;c.fillStyle=mask;c.fillRect(0,0,128,128)
+export function glow(){
+ return texture(128,128,ctx=>{
+  const g=ctx.createRadialGradient(64,64,0,64,64,64)
+  g.addColorStop(0,'white');g.addColorStop(.13,'#fffb');g.addColorStop(.4,'#fff4');g.addColorStop(1,'#fff0')
+  ctx.fillStyle=g;ctx.fillRect(0,0,128,128)
  })
 }

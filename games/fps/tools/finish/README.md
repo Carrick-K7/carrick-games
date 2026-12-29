@@ -1,5 +1,17 @@
 # 武器、装备与港区表面
 
+## 2.22.37　火焰、烟柱与尘雾
+
+- [体积烘焙](volume.mjs)沿视线按 25 层积分密度与入射光，生成本款的 2048 × 2048 烟火图。64 格分别占 256 × 256，首帧采用每格 32 × 32 的四位调色板。高清与首帧同源，按格校验，不从外站读取图片。
+- 从游戏目录重建。复核时使用 `--check` 和 `tests/volumes.test.mjs`，无需写入。程序只保留 [WebP](../../dist/art/plumes.webp) 与[首帧色表](../../dist/plume-mip.js)，无需存储体素或中间序列。
+
+```bash
+node tools/finish/volume.mjs --write
+node tools/finish/volume.mjs --check
+node tools/resources.mjs
+node tests/volumes.test.mjs
+```
+
 ## 2.22.36　地面沉积和飞屑
 
 - 使用下文勤务车同一批 Material Maker 1.8 导出的 `cinder` 与 `flake` 线性通道。[合成器](deposits.mjs)与[运行时首帧](../../dist/deposits.js)共用四格覆盖函数。高清图为 1024 × 1024，各格边界留空。解码后逐点查透明度、着色面积和透明度加权色差。
