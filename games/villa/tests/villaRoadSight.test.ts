@@ -171,11 +171,16 @@ describe.each(['car','pickup','suv'] as const)('%s physical driver visibility',i
     }
   });
 
-  it('matches the unpartitioned raycast before and after lifting the bonnet',()=>{
+  // Each fan runs the complete shut / raised / shut sequence. Compare
+  // the unpartitioned reference on all 9 x 4 directions per pose and
+  // require a visible change and an exact return in each interleaved fan.
+  it.each([
+    {first:-4},{first:-3},{first:-2}
+  ])('matches the unpartitioned raycast on the moving bonnet, fan starting at $first',({first})=>{
     home();
     const compare=()=>{
       const eye=cam().position, nearest:number[]=[];
-      for(let i=-4;i<=4;i++)for(const down of [.03,.13,.24,.40]){
+      for(let i=first;i<=4;i+=3)for(const down of [.03,.13,.24,.40]){
         const d=v(i*.134,-down,1).normalize().transformDirection(f.root.matrixWorld);
         const actual=f.cast(eye,d),expected=new THREE.Raycaster(eye,d,.001,6).intersectObjects(f.roadMeshes,false);
         expect(actual.length).toBe(expected.length);
