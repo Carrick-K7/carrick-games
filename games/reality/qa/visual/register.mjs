@@ -39,6 +39,8 @@ put('sg.a22.centre','fitting','A22 前轮中心件','qa/wheel-pilot/build.py','�
 const ntu=fact('mapped','40429 建筑轮廓和 59 Nanyang Drive 的原位置','qa/facade/README.md','40429 号建筑')
 put('sg.ntu.envelope','building','南大医学院两翼','dist/sg-ntu-envelope.js','临街两段窗框和室内纵深',ntu)
 put('sg.ntu.rooms','light','南大幕墙灯光与卷帘','dist/sg-ntu-light.js','玻璃起伏、铝材表面与亮灯分布',ntu)
+put('sg.a22.axles','fitting','MAN A22 前后轮组','qa/wheel-pilot/press.py','双轴轮盘、孔壁、螺母和胎圈',data('inferred','车型外观和轮廓参照','车体按新加坡实车参考绘制'))
+put('sg.a22.sidewall','material','轮胎表面','qa/facade/rubber.ptex','橡胶颗粒与侧壁压纹')
 put('sg.road.lane','material','道路沥青','qa/materials/asphalt.ptex','颗粒、磨损、色调和尺度')
 put('sg.ntu.glass','material','幕墙玻璃','qa/facade/glass.ptex','玻璃反射共用底图')
 put('sg.building.slab','material','板材','qa/facade/slab.ptex','板材细粒')
@@ -97,5 +99,6 @@ export const issues=[
  ['R04','sg.78.jacket','纸片感','2.11.0','tailor','menswear0','P1','2.12.0','check-sg-tailor.mjs','翻领、袖口、手帕与折布有独立深度'],
  ['R05','sg.78.shop','帧停顿','2.12.0-draft1','desktop','city','P0','2.12.0','qa/visual/window.md','矩形预制范围误触发，改用距离和接近方向，保留两次失败的帧间隔'],
  ['R06','sg.jm16.deck','纸片感','2.12.0','deck','front0','P0','2.13.0','qa/visual/deck.md','上层楼板、车辆、灯具的逐跨遮挡和昼夜横移。五处驾驶帧时间单列'],
- ['R07','sg.ntu.envelope','纸片感','2.13.0','medicine','school0','P0','2.14.0','qa/visual/medicine.md','沿街顶灯视差、玻璃后退和室内遮挡，保留校名和站台']
+ ['R07','sg.ntu.envelope','纸片感','2.13.0','medicine','school0','P0','2.14.0','qa/visual/medicine.md','沿街顶灯视差、玻璃后退和室内遮挡，保留校名和站台'],
+ ['R08','sg.a22.axles','纸片感','2.14.0','axle','leftTurn0','P1','2.15.0','qa/visual/axle.md','斜视通风孔与紧固件，按实车轮位检查转角、接地和转动']
 ]

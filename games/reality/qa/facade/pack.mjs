@@ -4,7 +4,7 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {createCanvas,loadImage} from '@napi-rs/canvas'
 import assert from 'node:assert/strict'
 const [, ,input,output,kind='glass']=process.argv
-const names={glass:'reflection',slab:'concreteGrain',brushed:'hairline'}
+const names={glass:'reflection',slab:'concreteGrain',brushed:'hairline',rubber:'vulcanised'}
 assert(Object.hasOwn(names,kind))
 const bytes=readFileSync(input)
 const pixels=await loadImage(bytes)
@@ -13,7 +13,7 @@ const g=createCanvas(512,512).getContext('2d')
 g.drawImage(pixels,0,0)
 const data=g.getImageData(0,0,512,512).data
 // Keep twice as many columns across the thin vertical brushing.
-const width=kind==='brushed'?256:128,step=512/width
+const width=(kind==='brushed'||kind==='rubber')?256:128,step=512/width
 const luma=Buffer.alloc(width*128/2)
 for(let i=0;i<width*128;i++){
  let sum=0

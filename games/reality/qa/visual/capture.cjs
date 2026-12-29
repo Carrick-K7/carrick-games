@@ -19,8 +19,7 @@ function freeze(){
   return next(()=>{n++;cb(now())})
  }
 }
-// Extra 1:1 control for individual pixel centres on the same GPU.
-// This is an additional camera pass, never used for live frame timing.
+// An extra offline WebGL control, run alongside the production MSAA pass.
 function centre(){
  const original=HTMLCanvasElement.prototype.getContext
  HTMLCanvasElement.prototype.getContext=function(type,options){
@@ -52,6 +51,15 @@ async function render(city,cameras,seconds,group){
   const {drawLots}=await import('./lot-model.js')
   const {onGround}=await import('./sg-hills.js')
   draw=cam=>{staticWorld(cam,()=>drawWorld(cam,w/h,false));drawLots('sg',cam,null,onGround)}
+  if(group==='axle'||group==='rotation'){
+   const {drawSGVehicle}=await import('./sg-fleet.js')
+   draw=cam=>{
+    const lens=cam.slice(0,8),actor={...cam[8],night:cam[5]===2,dusk:cam[5]===1}
+    staticWorld(lens,()=>drawWorld(lens,w/h,false,actor))
+    drawLots('sg',lens,actor,onGround)
+    drawSGVehicle(actor,!!cam[9])
+   }
+  }
   if(group==='lane'||group==='cabedge'||group==='fleetedge'||group==='serviceedge'){
    const {drawSGVehicle}=await import('./sg-fleet.js')
    const {drawServices}=await import('./sg-traffic.js')
@@ -127,8 +135,13 @@ async function render(city,cameras,seconds,group){
   for(;;){
    const phase=.5-.5*Math.cos((last-initial)*Math.PI/3000)
    const u=(path.length-1)*phase,i=Math.min(path.length-2,Math.floor(u))
-   const cam=path[i].map((n,j)=>n+(path[i+1][j]-n)*(u-i))
-   startFrame(cam);draw(cam);finish()
+   const cam=path[i].slice(0,8).map((n,j)=>n+(path[i+1][j]-n)*(u-i))
+   const lens=cam.slice()
+   if(group==='rotation'){
+    const a=path[i][8],b=path[i+1][8]
+    cam.push({...a,travel:a.travel+(b.travel-a.travel)*(u-i)},false)
+   }
+   startFrame(lens);draw(cam);finish()
    const t=await next()
    if(start!=null&&t>last)delta.push(t-last)
    if(start==null&&t-initial>=5000)start=t
@@ -150,7 +163,7 @@ async function render(city,cameras,seconds,group){
    calls[key]=[draws,vertices]
   }else if(lane)lane(key,cam)
   else{
-   startFrame(cam);draw(cam);finish()
+   startFrame(cam.slice(0,8));draw(cam);finish()
    g.drawImage(sky,0,0);g.drawImage(view,0,0)
   }
   if(stream)inputs[key]=await stream.end(group==='serviceedge')
@@ -244,7 +257,7 @@ module.exports=async function capture({ask,run,root,duration}){
    if(!/^[a-zA-Z0-9_-]+$/.test(group))throw Error('Invalid path name')
    for(const mode of [0,2]){
     const subset=shots.filter(([,cam])=>cam[5]===mode)
-    const result=await run(render,city,subset,duration)
+    const result=await run(render,city,subset,duration,group)
     if(result.w!==1920||result.h!==1080||result.err!==0||result.visible!=='visible'||!result.renderer||/SwiftShader|software|llvmpipe/i.test(result.renderer))throw Error('Invalid hardware test')
     writeFileSync(join(output,group+'-'+mode+'.json'),JSON.stringify({group,mode,subset,...result}))
     console.log(JSON.stringify({group,mode,median:result.median,low:result.low,frames:result.frames}))
