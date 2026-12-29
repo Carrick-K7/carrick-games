@@ -1,3 +1,5 @@
+import { busInterior } from './busInterior.ts'
+import { enamelPaint, smokedGlass } from './vehicleSurface.ts'
 import { fleet } from './fleet.ts'
 import { type Kit, cream, gold, iron, labels, paper, sign } from './kit.ts'
 import { pi } from './math.ts'
@@ -23,7 +25,7 @@ function doors(k: Kit, x: number, w: number, top: number, z: number) {
 
 // Local coordinates follow the tilted chassis. The shared floor and lamps
 // belong to the whole fleet, including vehicles rendered at medium range.
-export function busBody(k: Kit, c: Car, close: boolean) {
+export function busBody(k: Kit, c: Car, close: boolean, detail=false) {
   const [, length, width] = fleet[c.kind]
   const marker = c.parking?.phase === 'park' ? 0 : 9
   const front = length * .5, z = width * .5
@@ -33,16 +35,17 @@ export function busBody(k: Kit, c: Car, close: boolean) {
   const shell = close ? 'round' : 'b'
   // Use one reflective pane for each deck. Physical mullions split the
   // panes without drawing a row of tiny building windows on the windscreen.
-  k.add(shell, 0, (lip + .752) / 2, 0, length - .028, lip - .692, width - .024, pane, [1, 1, 1, 14])
+  if(detail)busInterior(k,c,length,width,lip,deck)
+  else k.add(shell, 0, (lip + .752) / 2, 0, length - .028, lip - .692, width - .024, pane, smokedGlass)
   k.add(shell, 0, .717, 0, length + .008, .052, width + .006, frame)
   k.add(shell, 0, .644, 0, length + .012, .094, width + .011, deck ? gold : paper)
   if (deck) {
-    k.add(shell, 0, 1.286, 0, length, .132, width, c.color)
-    k.add(shell, 0, 1.627, 0, length - .028, .57, width - .024, pane, [1, 1, 1, 29])
+    k.add(shell, 0, 1.286, 0, length, .132, width, c.color, enamelPaint)
+    if(!detail)k.add(shell, 0, 1.627, 0, length - .028, .57, width - .024, pane, smokedGlass)
   }
   k.add(shell, 0, roof - .065, 0, length - .008, .087, width - .006, c.shuttle ? gold : frame)
-  k.add(shell, 0, roof, 0, length, .125, width, cream)
-  k.add(shell, -length * .18, roof + .092, 0, length * .32, .103, width * .64, silver)
+  k.add(shell, 0, roof, 0, length, .125, width, cream, enamelPaint)
+  k.add(shell, -length * .18, roof + .092, 0, length * .32, .103, width * .64, silver, 49)
 
   if (c.shuttle) {
     // Leave the front and rear boarding doors free of the side lettering.
@@ -65,10 +68,10 @@ export function busBody(k: Kit, c: Car, close: boolean) {
   if (!close) return
 
   // Keep the driver's side window and the occupied passenger window clear.
-  for (const f of mini ? [-.253, .008, .243] : [-.239, -.016, .168, .322])
+  if(!detail)for (const f of mini ? [-.253, .008, .243] : [-.239, -.016, .168, .322])
     k.box(f * length, (lip + .741) / 2, 0, .037, lip - .685, width - .003, frame)
   if (deck) {
-    for (let i = -2; i <= 2; i++) k.box(i * .69, 1.615, 0, .034, .563, width - .003, 0x411f2a)
+    if(!detail)for (let i = -2; i <= 2; i++) k.box(i * .69, 1.615, 0, .034, .563, width - .003, 0x411f2a)
     k.add('round', 0, 1.313, 0, length + .005, .024, width + .005, gold)
   }
   if (mini) doors(k, .393, .57, lip, z)

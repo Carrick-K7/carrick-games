@@ -146,7 +146,7 @@ function haircut(k: Kit, y: number, style: number, look: Look, accent: number, i
   }
 }
 
-export function head(k: Kit, p: Person, look: Look, y: number, time: number, night = asleep(p.visit)) {
+export function head(k: Kit, p: Pick<Person, 'id' | 'age' | 'action' | 'farm' | 'visit'>, look: Look, y: number, time: number, night = asleep(p.visit), capped=false) {
   const { skin, hair, senior } = look
   const infant = p.age < 6, school = !infant && p.age < 12 && !p.visit
   // Field workers tuck up their hair under the wide straw hat.
@@ -156,7 +156,8 @@ export function head(k: Kit, p: Person, look: Look, y: number, time: number, nig
   const glasses = !infant && look.glasses && !night
   k.add(face, .024, y, 0, .338, .362, .37, skin, finish.face)
   const tied = !p.visit && (p.age < 18 || look.bag === 0 || look.bag === 1)
-  haircut(k, y, style, look, school ? 0xffcd4d : look.accent, night, tied)
+  if(capped) k.add(scalp, -.007, y+.004, 0, .378, .373, .393, hair, [finish.hair,1])
+  else haircut(k, y, style, look, school ? 0xffcd4d : look.accent, night, tied)
 
   // Tiny shifts of gaze follow the activity. The blink closes over the eye
   // highlight and holds shut while asleep, independent of the clock speed.

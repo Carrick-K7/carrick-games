@@ -34,7 +34,7 @@ ctx=fn(EGL,"eglCreateContext",P,P,P,P,P)(dpy,cfg,None,ints(0x3098,3,0x3038))
 assert ctx and fn(EGL,"eglMakeCurrent",I,P,P,P,P)(dpy,None,None,ctx)
 print(fn(GL,"glGetString",S,U)(0x1F02).decode())
 sources=json.loads(subprocess.check_output(
-    ["node","--experimental-transform-types","--input-type=module","-e","import * as sh from './src/shaders.ts';import * as rooms from './src/sectionShaders.ts';import { steamVert, steamFrag } from './src/cafeSteam.ts';console.log(JSON.stringify({...sh,...rooms,steamVert,steamFrag}))"],
+    ["node","--experimental-transform-types","--input-type=module","-e","import * as sh from './src/shaders.ts';import * as rooms from './src/sectionShaders.ts';import { paneVert, paneFrag } from './src/transitGlass.ts';import { steamVert, steamFrag } from './src/cafeSteam.ts';console.log(JSON.stringify({...sh,...rooms,paneVert,paneFrag,steamVert,steamFrag}))"],
     cwd=Path(__file__).resolve().parents[1]))
 precision="""#version 300 es
 precision highp float;
@@ -64,7 +64,7 @@ def verify(name,kind,obj,query):
         fn(GL,"glGet"+kind+"InfoLog",None,U,I,P,P)(obj,len(log),None,log)
         raise RuntimeError(name+" "+log.value.decode())
 
-for v,f in (("steamVert","steamFrag"),("vert","frag"),("skyVert","skyFrag"),("waterVert","waterFrag"),
+for v,f in (("paneVert","paneFrag"),("steamVert","steamFrag"),("vert","frag"),("skyVert","skyFrag"),("waterVert","waterFrag"),
             ("passVert","blurFrag"),("passVert","postFrag"),("roomVert","roomFrag"),("roomScreen","roomPost")):
     prog=fn(GL,"glCreateProgram",U)()
     for stage,k,prefix in ((0x8B31,v,vert),(0x8B30,f,frag)):
