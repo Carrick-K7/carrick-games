@@ -125,13 +125,26 @@ describe('inhabited fitted suite: functional sections on scene-owned finished tr
     const m=crystal[0].material as THREE.MeshStandardMaterial;expect(m.transparent).toBe(true);expect(m.depthWrite).toBe(false);expect(m.flatShading).toBe(true);
     const x=V.x-V.width/2+.48-.18,z=V.z+.035,base=V.y+.834,attr=crystal[0].geometry.getAttribute('color');
     const alpha=(h:THREE.Intersection)=>attr.getW(h.face!.a);
-    const outside=ray(crystal,[x,base+.13,z+.14],[x,base+.13,z-.14]);
+    // The new 80 × 52 mm carafe has a 61 mm fill line. Check the
+    // exterior above the meniscus at its full width, below the shoulder.
+    const outside=ray(crystal,[x,base+.072,z+.14],[x,base+.072,z-.14]);
     expect(outside).not.toHaveLength(0);expect(Math.max(...outside.map(alpha))).toBeLessThan(.4);
-    const low=ray(crystal,[x,base+.07,z+.14],[x,base+.07,z-.14]);expect(low.some(h=>alpha(h)>.8)).toBe(true);
-    for(const dx of [-.025,.017,.037]){const level=ray(crystal,[x+dx,base+.135,z+.008],[x+dx,base+.074,z+.008])[0];
-      expect(alpha(level)).toBeGreaterThan(.8);expect(level.point.y-base).toBeCloseTo(.102,3);}
-    const stopper=ray(crystal,[x,base+.31,z+.004],[x,base+.208,z+.004])[0];
-    expect(stopper.point.y-base).toBeGreaterThan(.25);expect(alpha(stopper)).toBeCloseTo(.69,2);
+    const low=ray(crystal,[x,base+.045,z+.14],[x,base+.045,z-.14]);
+    const amber=low.find(h=>alpha(h)>.7);
+    expect(amber).toBeDefined();
+    expect(alpha(amber!)).toBeCloseTo(.727,4);
+    expect(low[0].distance).toBeLessThan(amber!.distance-.003);
+    for(const dx of [-.019,0,.019]){
+      const level=ray(crystal,[x+dx,base+.066,z+.003],[x+dx,base+.040,z+.003])[0];
+      expect(alpha(level)).toBeCloseTo(.727,4);
+      expect(level.point.y-base).toBeCloseTo(.0607,4);
+    }
+    const stopper=ray(crystal,[x,base+.17,z+.004],[x,base+.115,z+.004])[0];
+    expect(stopper.point.y-base).toBeCloseTo(.146,3);
+    expect(alpha(stopper)).toBeCloseTo(.59,3);
+    const neck=ray(crystal,[x,base+.104,z+.022],[x,base+.104,z-.022]);
+    expect(neck.some(h=>Math.abs(alpha(h)-.59)<.001)).toBe(true);
+    expect(alpha(neck[0])).toBeCloseTo(.324,3);
   });
 
   it('leaves bored wastes under both baths and the shared sink; the curved contact line rises above the middle of the water',()=>{

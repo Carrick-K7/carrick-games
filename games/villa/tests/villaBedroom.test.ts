@@ -119,18 +119,29 @@ describe('north-wall master bedroom joinery', () => {
     expect(meshes.length).toBeLessThanOrEqual(24);
     expect(meshes.filter(mesh => mesh instanceof THREE.InstancedMesh)).toHaveLength(3);
     expect(new Set(meshes.map(mesh => mesh.material)).size).toBeLessThan(meshes.length);
-    let vertices = 0;
+    let vertices = 0, pileBatches = 0;
     for (const mesh of meshes) {
       const p = mesh.geometry.getAttribute('position'); vertices += p.count;
       expect(p.count).toBeGreaterThan(0); expect(p.array.every(Number.isFinite)).toBe(true);
       expect(mesh.geometry.getAttribute('normal').count).toBe(p.count);
       const mat = mesh.material as THREE.MeshStandardMaterial;
       if (mat.userData.fittedCloth) { expect(mat.map instanceof THREE.DataTexture).toBe(true); expect(mat.map!.generateMipmaps).toBe(true); }
+      else if (mat.map?.name === 'Vanity / cut pile') {
+        // One scene-owned, mip-filtered cross-section shared by all five brushes.
+        expect(mat.map instanceof THREE.DataTexture && mat.map.image.data instanceof Uint8Array).toBe(true);
+        expect(mat.map.generateMipmaps && mat.vertexColors).toBe(true);
+        const uv = mesh.geometry.getAttribute('uv');
+        expect(uv.count).toBe(p.count);
+        expect(p.count).toBe(5 * (10 * 5 + 2));
+        expect(uv.array.every(Number.isFinite)).toBe(true);
+        pileBatches++;
+      }
       else expect(mat.map).toBeNull(); // Scene binds only explicitly commissioned stone and timber after assembly.
       expect(mesh.receiveShadow).toBe(true);
       // Alpha-sorted faceted perfume and its fill must not stamp an opaque silhouette onto the tray.
       expect(mat.transparent).toBe(mat.name === 'Vanity/cut crystal'); expect(mesh.castShadow).toBe(!mat.transparent);
     }
+    expect(pileBatches).toBe(1);
     expect(vertices).toBeLessThan(100_000);
   });
 
@@ -142,6 +153,18 @@ describe('north-wall master bedroom joinery', () => {
       expect(secondMeshes).toHaveLength(meshes.length);
       secondMeshes.forEach((mesh, i) => {
         expect(mesh.material).not.toBe(meshes[i].material);
+        const aMap = (mesh.material as THREE.MeshStandardMaterial).map;
+        if (aMap?.name === 'Vanity / cut pile') {
+          const bMap = (meshes[i].material as THREE.MeshStandardMaterial).map!;
+          expect(aMap).not.toBe(bMap);
+          if (!(aMap instanceof THREE.DataTexture && bMap instanceof THREE.DataTexture))
+            throw Error('Missing brush map on bedroom clone');
+          const first = aMap.image.data, copy = bMap.image.data;
+          if (!(first instanceof Uint8Array && copy instanceof Uint8Array)) throw Error('Missing pile samples');
+          expect(first).not.toBe(copy);
+          expect(first.length).toBe(copy.length);
+          expect(first.every((v,j) => v === copy[j])).toBe(true);
+        }
         const a = mesh.geometry.getAttribute('position').array, b = meshes[i].geometry.getAttribute('position').array;
         expect(a.length).toBe(b.length); expect(a.every((value, j) => value === b[j])).toBe(true);
       });

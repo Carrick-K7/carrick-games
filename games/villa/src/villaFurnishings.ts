@@ -604,7 +604,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   // One coherent lounge rug, not two overlapping coplanar rugs.
   rug(23, 3.617, 5.6, 9.2, 5.6, 0.028, 'reed');
   at(27.2, 3.6, -4.6, 0, () => lamp(true)); plant(18.6, 3.6, -16.6, 1.45);
-  const bedroom = createVillaBedroom(root); colliders.push(...bedroom.colliders);
+  const bedroom = createVillaBedroom(root,closeStock); colliders.push(...bedroom.colliders);
   const bathDoorModel = createVillaBathDoorModel(root); colliders.push(...bathDoorModel.colliders);
   // Master suite: sleeping/vanity zone west, fitted storage north-east and a
   // real sitting group east. The entry and balcony routes stay outside the group.
