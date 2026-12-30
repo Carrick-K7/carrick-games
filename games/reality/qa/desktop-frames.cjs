@@ -57,6 +57,8 @@ async function main(){
  console.log(JSON.stringify(details))
  if(!details.gl||/SwiftShader|llvmpipe|software/i.test(details.gl))throw Error('Hardware WebGL renderer not confirmed')
  const root='http://127.0.0.1:'+port+'/reality/?city=sg&'
+ if(process.argv[3]==='--garage-pace')return require('./visual/garage-pace.cjs')({ask,run,root,details,duration})
+ if(process.argv[3]==='--interchange')return require('./visual/interchange-cab.cjs')({ask,run,root,details})
  if(process.argv[3]==='--swatches')return require('./visual/swatch-run.cjs')({ask,run,root,details})
  if(['--capture','--sweep'].includes(process.argv[3]))return require('./visual/capture.cjs')({ask,run,root,duration})
  await measure({ask,run,root})

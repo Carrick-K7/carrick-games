@@ -74,7 +74,13 @@ function design(g,v,mini,trip,position){
   nearby(v.x,v.z,o=>near.push(o),max)
   if(v.s>.32){
    g.beginPath()
-   for(const o of near)for(const b of o.b){line(g,b[3],v);g.closePath()}
+   // Footprints share a fill, never a stroke. fill() already closes every
+   // subpath. On the radar avoid walking the growing path at every close.
+   // Preserve every point, including polygons that enclose the entire view.
+   for(const o of near)for(const b of o.b){
+    line(g,b[3],v)
+    if(!mini)g.closePath()
+   }
    g.fillStyle='#416361';g.fill()
   }
   g.lineCap='round'
@@ -250,12 +256,22 @@ export function guidanceLanding(car){
  if(!plan||!callbacks)return null
  return arrival(plan,car,callbacks.gameNow())
 }
+// Preserve the already drawn mini-map only for the exact same unplanned
+// view. Guidance may change while the vehicle is stationary. Always step it
+// and redraw every route, walking leg, selected stop or change of heading.
+let stillRadar
+function forgetRadar(){stillRadar=null}
 export function radar(position,trip){
  if(!atlas)return
  if(trip&&plan)cancelGuide()
  if(!trip)stepGuide(position)
- const r=$('radar')
- design(r.getContext('2d'),{w:r.width,h:r.height,s:trip?.no ? .67 : plan?.mode==='foot'?1.6:.88,x:position.x,z:position.z},true,trip||plan,position)
+ const r=$('radar'),g=r.getContext('2d'),w=r.width,h=r.height
+ const {x,z,h:heading}=position,active=trip||plan,key=stillRadar
+ if(!active&&key&&key.g===g&&key.x===x&&key.z===z&&key.heading===heading&&
+    key.w===w&&key.h===h)return
+ stillRadar=null
+ design(g,{w,h,s:trip?.no ? .67 : plan?.mode==='foot'?1.6:.88,x,z},true,active,position)
+ if(!active&&!g.isContextLost?.())stillRadar={g,w,h,x,z,heading}
 }
 function fitGuide(){
  const a=plan.walk?[...plan.path,...plan.walk.path]:plan.path
@@ -728,6 +744,8 @@ import {streetLabel} from './sg-property.js'
 import {streetArrival} from './sg-arrival.js'
 export function setupMap(api){
  callbacks=api;atlas=overview()
+ forgetRadar()
+ $('radar').addEventListener('contextrestored',forgetRadar)
  guideHint=button('',()=>openAtlas(),'chip')
  guideHint.id='routeHint';guideHint.hidden=true
  guideHint.append(text('strong',''),text('small',''))

@@ -27,19 +27,19 @@ function centre(){
   return original.apply(this,arguments)
  }
 }
-function mapAtlas(){
+function mapAtlas(hold=false){
  // Chrome can rasterize the 3960-wide overview in different tiles even
  // when revisiting the same URL. Only the separate map pass pins this 2D
  // buffer to CPU readback. The WebGL framebuffer is never intercepted.
  const get=HTMLCanvasElement.prototype.getContext
  HTMLCanvasElement.prototype.getContext=function(type,opts){
-  if(type==='2d'&&this.width===3960&&this.height===2820){
+  if(type==='2d'&&(this.width===3960&&this.height===2820||hold&&this.id==='radar')){
    return get.call(this,type,{...opts,willReadFrequently:true})
   }
   return get.apply(this,arguments)
  }
 }
-async function render(city,cameras,seconds,group){
+async function render(city,cameras,seconds,group,distinct){
  const {software,startFrame,staticWorld,finish,sky,view,rearPass}=await import('./render.js')
  const canvas=document.createElement('canvas')
  const w=canvas.width=view.width,h=canvas.height=view.height,g=canvas.getContext('2d')
@@ -179,17 +179,80 @@ async function render(city,cameras,seconds,group){
    g.drawImage(sky,0,0);g.drawImage(view,0,0)
   }
   if(stream)inputs[key]=await stream.end(group==='serviceedge')
-  images[key]=canvas.toDataURL('image/png').split(',')[1]
+  const png=canvas.toDataURL('image/png').split(',')[1]
+  if(distinct){
+   // In a long, instrumented series keep the complete sequence of raw
+   // readbacks and encoded hashes but transfer each distinct PNG once.
+   // The normal image pass and timing pass never enter this branch.
+   const encoded=Uint8Array.fromBase64(png)
+   const digest=await crypto.subtle.digest('SHA-256',encoded)
+   inputs[key].png=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')
+   const stored=window.realitySubmission.saved??=new Set()
+   if(stored.has(inputs[key].png))continue
+   stored.add(inputs[key].png)
+  }
+  images[key]=png
  }
  rain?.(false)
  return {images,w,h,...(group==='serviceedge'?{calls}:{}),...(stream?{inputs}:{}),
   samples:gl?.getParameter(gl.SAMPLES),msaa:gl?.getContextAttributes()?.antialias,err:gl?.getError(),
   renderer:gl?.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL)}
 }
-async function maps(samples,readback){
+// Exercise the original map element, including resets at equal dimensions.
+// The full-screen map and WebGL output are not replaced or sampled here.
+async function pausedRadar(){
+ const {radar}=await import('./sg-map.js')
+ const canvas=document.getElementById('radar'),g=canvas.getContext('2d')
+ const raw=g.drawImage,rows=[]
+ let paints=0
+ g.drawImage=function(...args){paints++;return raw.apply(this,args)}
+ const place={x:-13118.427177217975,z:1418.0784541038245,h:0}
+ async function draw(name,trip=null){
+  const start=paints
+  radar(place,trip)
+  const {width:w,height:h}=canvas
+  const pixels=g.getImageData(0,0,w,h).data
+  const digest=await crypto.subtle.digest('SHA-256',pixels)
+  const hash=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('')
+  rows.push({name,w,h,hash,draws:paints-start})
+ }
+ await draw('JM16')
+ for(let i=1;i<=8;i++)await draw('idle-'+i)
+ place.h=Math.PI*.7;await draw('turn')
+ place.x+=6;await draw('east')
+ place.z-=11;await draw('north')
+ const {x,z}=place
+ const trip={no:'179',path:[x-100,z,x+80,z,x+90,z-90],list:[{x:x-100,z},{x:x+80,z}],index:0}
+ await draw('route',trip)
+ trip.index=1;await draw('next',trip)
+ trip.path[1]+=20;await draw('change',trip)
+ await draw('clear')
+ await draw('still')
+ canvas.width+=20;await draw('wider')
+ canvas.width-=20;await draw('normal')
+ // Dispatch the restoration notification after erasing the pixels, with
+ // the original context, dimensions and pose.
+ g.clearRect(0,0,canvas.width,canvas.height)
+ canvas.dispatchEvent(new Event('contextrestored'))
+ await draw('restored')
+ await draw('still-restored')
+ g.drawImage=raw
+ const replacement=canvas.cloneNode(false)
+ const next=replacement.getContext('2d',{willReadFrequently:true})
+ canvas.replaceWith(replacement)
+ radar(place,null)
+ const bytes=next.getImageData(0,0,replacement.width,replacement.height).data
+ const digest=await crypto.subtle.digest('SHA-256',bytes)
+ const replaced=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('')
+ return {rows,replaced}
+}
+async function maps(samples,readback,footprints){
  const {radar}=await import('./sg-map.js')
  let canvas=document.getElementById('radar')
- const operations={}
+ const operations={},outlines={},cost={}
+ // The game clock stays frozen. Time the CPU side of minimap submission
+ // on the uninstrumented canvas only, excluding hashing and readback.
+ const clock=Performance.prototype.now.bind(performance)
  const trace=[]
  const digest=async bytes=>{
   const hash=await crypto.subtle.digest('SHA-256',bytes)
@@ -210,13 +273,26 @@ async function maps(samples,readback){
  const images={},png={}
  for(const [name,[x,,z,h]]of samples){
   trace.length=0
+  const start=footprints&&!readback?clock():0
   radar({x,z,h},name.startsWith('sg-bus-179-')?{no:'179',path}:null)
+  if(footprints&&!readback)cost[name]=Math.round((clock()-start)*1000)
+  if(footprints&&readback){
+   if(trace[0]!=='beginPath')throw Error('Missing building path')
+   const end=trace.indexOf('beginPath',1)
+   if(end===-1)throw Error('Missing street layer')
+   const polys=trace.slice(1,end),points=polys.filter(x=>x!=='closePath')
+   const hash=async t=>digest(new TextEncoder().encode(JSON.stringify(t)))
+   outlines[name]={
+    rings:points.filter(v=>v==='moveTo').length,closed:polys.length-points.length,
+    coords:await hash(points),rest:await hash(trace.slice(end))
+   }
+  }
   const raw=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height)
   png[name]=canvas.toDataURL('image/png').split(',')[1]
   images[name]=await digest(raw.data)
   if(readback)operations[name]=[trace.length,await digest(new TextEncoder().encode(JSON.stringify(trace)))]
  }
- return {w:canvas.width,h:canvas.height,images,png,operations}
+ return {w:canvas.width,h:canvas.height,images,png,operations,...(footprints?{outlines,cost}:{})}
 }
 module.exports=async function capture({ask,run,root,duration}){
  const [output,...paths]=process.argv.slice(4)
@@ -235,7 +311,7 @@ module.exports=async function capture({ask,run,root,duration}){
   }
  }
  if(records.length===1&&records[0].group==='radar'){
-  await ask('Page.addScriptToEvaluateOnNewDocument',{source:'('+mapAtlas.toString()+')()'})
+  await ask('Page.addScriptToEvaluateOnNewDocument',{source:'('+mapAtlas.toString()+')('+Boolean(records[0].stationary)+')'})
  }
  // A rear-view display holds the live street at the spawn stop before
  // the four-frame pause. For the 0/11 crossing, start the bus at stop 0
@@ -252,11 +328,17 @@ module.exports=async function capture({ask,run,root,duration}){
   try{ready=await run(()=>window.held&&!window.realityRecovery?.failed);if(ready)break}catch{}
  }
  if(!ready)throw Error('Game did not produce four frames')
- for(const {group,cameras} of records){
+ for(const {group,cameras,distinct=false} of records){
+  if(distinct&&(distinct!==true||records.length!==1||group!=='tailor'||
+   process.argv[3]!=='--capture'||process.env.CGR_TRACE_GPU!=='1'))throw Error('Distinct PNGs require a single instrumented shopfront study')
   const shots=Object.entries(cameras)
   if(group==='radar'){
+   if(records[0].stationary){
+    writeFileSync(join(output,'stationary.json'),JSON.stringify(await run(pausedRadar)))
+    continue
+   }
    for(const readback of [false,true]){
-    const {png,...result}=await run(maps,shots,readback)
+    const {png,...result}=await run(maps,shots,readback,Boolean(records[0].footprints))
     const id=readback?'readback':'radar'
     writeFileSync(join(output,id+'.json'),JSON.stringify(result))
     for(const [name,bytes] of Object.entries(png)){
@@ -278,7 +360,7 @@ module.exports=async function capture({ask,run,root,duration}){
    continue
   }
   for(let j=0;j<shots.length;j+=4){
-   const {images,...info}=await run(render,city,shots.slice(j,j+4),null,group)
+   const {images,...info}=await run(render,city,shots.slice(j,j+4),null,group,distinct)
    if(info.w!==1920||info.h!==1080||info.err!==0||!info.renderer||/SwiftShader|software|llvmpipe/i.test(info.renderer))throw Error(JSON.stringify(info))
    for(const [name,bytes] of Object.entries(images)){
     if(!/^[a-zA-Z0-9_-]+$/.test(name))throw Error('Invalid frame name')
