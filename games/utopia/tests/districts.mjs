@@ -116,7 +116,8 @@ const t0 = performance.now()
 const tex = coastTexture(),
   ms = performance.now() - t0
 const sampleAt = (x, z) =>
-  tex.image.data[Math.floor(((z + 677) * 1280) / 1120) * 1280 + Math.floor(((x + 490) * 1280) / 1120)] / 10
+  tex.image.data[4*(Math.floor((z+677)*tex.image.height/1120)*tex.image.width+
+    Math.floor((x+490)*tex.image.width/1120))] / 10
 assert.ok(sampleAt(33, -17) > sampleAt(15, -17) + 10)
 assert.ok(sampleAt(80, 219) < sampleAt(80, 249))
 assert.ok(waterGrid().getAttribute('position').count > 20000)

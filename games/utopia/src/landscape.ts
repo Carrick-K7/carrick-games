@@ -57,7 +57,7 @@ function relief(k: Kit) {
     const height = (a: number, b: number) => headland(id, a, b)
     const hill=reliefGrid(x,z,2*w,2*d,Math.ceil(w*1.36),Math.ceil(d*1.36),
       (a,b)=>height((a-x)/w,(b-z)/d))
-    k.add(hill.id, x, 0, z, 1, 1, 1, 0x89a057, 17)
+    k.add(hill.id, x, 0, z, 1, 1, 1, 0x89a057, hill.rock)
     woodland(k, x, z, w, d, height, hill.ground)
   }
 }
