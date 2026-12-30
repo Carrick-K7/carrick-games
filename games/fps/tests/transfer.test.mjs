@@ -207,6 +207,70 @@ try{
  assert(weak['ak47-n']&&weak['ak47-orm'])
  assert.equal(requests.length,20)
 
+ // A slow first WebGL presentation can exceed the entire first-byte
+ // allowance. Preserve the request across it, without extending a stall
+ // once a byte has been seen. The rack and other requests get no grace.
+ const prevFrame=globalThis.requestAnimationFrame,prevCancel=globalThis.cancelAnimationFrame
+ const frames=new Map()
+ let slot=0
+ globalThis.requestAnimationFrame=cb=>{frames.set(++slot,cb);return slot}
+ globalThis.cancelAnimationFrame=id=>frames.delete(id)
+ try{
+  globalThis.fetch=serve
+  const field=await import('../dist/preparation.js?v=2.22.40#first-draw')
+  const first={firstDraw:true},file='art/portrait14.bin'
+  requests.length=0
+  const held=field.detailFor(14,first),duplicate=field.detailFor(14)
+  await drain()
+  assert.deepEqual(requests.map(r=>r.file),[file])
+  assert.equal(frames.size,1)
+  // A suspended tab gets at most one extra window even if rAF never runs.
+  const delayed=frames.get(slot)
+  mock.timers.tick(13000);await drain()
+  assert(!signals.get(file).aborted)
+  assert.equal(frames.size,0)
+  mock.timers.tick(12999);delayed()
+  assert(!signals.get(file).aborted)
+  mock.timers.tick(1);await drain()
+  assert(signals.get(file).aborted)
+  assert.equal(await held,null)
+  assert.equal(await duplicate,null)
+
+  const receiving=field.detailFor(14,first)
+  await drain()
+  const bytes=streams.get(file),late=frames.get(slot)
+  bytes.controller.enqueue(bytes.data.subarray(0,12))
+  await drain()
+  assert.equal(frames.size,0)
+  mock.timers.tick(12999);late()
+  assert(!signals.get(file).aborted)
+  mock.timers.tick(1);await drain()
+  assert.equal(await receiving,null)
+  assert(signals.get(file).aborted)
+
+  const selected=field.detailFor(14,first)
+  await drain()
+  mock.timers.tick(11600)
+  frames.get(slot)()
+  assert.equal(frames.size,0)
+  mock.timers.tick(3500)
+  const ok=streams.get(file)
+  ok.controller.enqueue(ok.data);ok.controller.close()
+  assert(await selected)
+  assert(!signals.get(file).aborted)
+  assert.equal(requests.filter(r=>r.file===file).length,3)
+  const missing=field.detailFor(18,first)
+  await drain()
+  streams.get('art/portrait18.bin').controller.error(new TypeError('connection lost'))
+  assert.equal(await missing,null)
+  assert.equal(frames.size,0)
+ }finally{
+  if(prevFrame===undefined)delete globalThis.requestAnimationFrame
+  else globalThis.requestAnimationFrame=prevFrame
+  if(prevCancel===undefined)delete globalThis.cancelAnimationFrame
+  else globalThis.cancelAnimationFrame=prevCancel
+ }
+
  // The total deadline also covers the delay between attempts.
  let tries=0
  const deadline=assert.rejects(once('backoff',()=>{tries++;throw Error('offline')},100,250,()=>{}),/资源超时/)

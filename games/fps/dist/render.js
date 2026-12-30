@@ -211,7 +211,7 @@ export class Display{
   const level=sharp&&this.materials.assets['gear'+id+'_2']?2:1
   if(!this.saveData&&sharp&&!kits[id].melee&&level===1&&!this.triedDetail.has(id)){
    this.triedDetail.add(id)
-   detailFor(id).then(a=>{if(!a)setTimeout(()=>this.triedDetail.delete(id),9000)})
+   detailFor(id,{firstDraw:this.frame===1}).then(a=>{if(!a)setTimeout(()=>this.triedDetail.delete(id),9000)})
   }
   if(sharp&&!this.saveData&&!this.soft&&propAtlas(id)&&!this.finishes.has(id)){
    this.finishes.add(id)

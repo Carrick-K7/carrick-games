@@ -2,6 +2,8 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+- 2.22.40 首帧保护用 `node tests/transfer.test.mjs` 检查。对照 `tests/play.spec.ts` 的延迟枪模用例，关注首帧后浏览器繁忙时是否重复下载 `portrait14.bin`。在原浏览器时限内检查一次请求、持枪位置、首字节后的实际断流及高清接替。
+
 - 2.22.40 的[初始颜色](MODELING.md#22240初始分辨率与高清表面的颜色衔接)用 `node tests/colour-mip.test.mjs --detail` 复核。出包后执行 `node tools/compact.mjs --surfaces --check`。 只对照贴图时固定 `--field --light --lens`，分别追加 `--surfaces=original`、`--surfaces=opening` 或 `--surfaces=field`。用 `node tools/mip-study.mjs <原图组> <对照组>` 核验色差。
 
 - 2.22.39 的[第一人称换模](MODELING.md#22239第一人称的延迟换模)用 `node tests/rig-detail.test.mjs` 和 `node tests/rig-change.test.mjs` 核对。完整近景包到达时继续保持当前动作，松开瞄准后用 `tools/rig-pass.mjs` 核对过渡和释放。用 `node tests/rig-plate.test.mjs` 核对合成程序复用与预热条件。用 `node tests/reconnect-notice.test.mjs` 复查入场失败后的重连操作，浏览器中停留 13 秒再切换声音，确认按钮能恢复并重连。

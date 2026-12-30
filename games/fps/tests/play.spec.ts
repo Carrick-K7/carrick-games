@@ -671,13 +671,23 @@ test('v2 export imports on confirmation and preserves prior modes after reload',
     name: 'profile.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)),
   });
   const saved = () => page.evaluate(() => localStorage.getItem('breakwater-career-v1'));
+  // Navigation can finish before the lobby's dynamic import writes the
+  // initial career. Snapshot exactly what the profile panel opened with.
+  const picker = page.getByRole('button', { name: '导入存档' });
+  await expect(picker).toBeVisible();
   const before = await saved();
+  expect(before).not.toBeNull();
+  expect(JSON.parse(before!)).toEqual({
+    played: 0, wins: 0, downs: 0, assists: 0, deaths: 0, seconds: 0,
+    byMode: Array.from({ length: 4 }, () => ({ played: 0, wins: 0, downs: 0 })),
+  });
   await upload();
   await page.locator('.profileTools').getByRole('button', { name: '取消' }).click();
   expect(await saved()).toEqual(before);
   await upload();
   await page.getByRole('button', { name: '确认替换' }).click();
   await page.reload();
+  await expect(picker).toBeVisible();
   expect(JSON.parse((await saved())!)).toEqual({
     ...career, byMode: [...career.byMode, { played: 0, wins: 0, downs: 0 }],
   });
