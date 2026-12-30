@@ -57,8 +57,8 @@ export const rev={
  "portrait7.bin": "b1c2c0d98f0609ed",
  "portrait8.bin": "02f3fa2ff418feda",
  "portrait9.bin": "fbd46c6d81d8d792",
- "preview-recon.webp": "7bb5752ac2a90df1",
- "preview0.webp": "4e057da6a3ebfc12",
+ "preview-recon.webp": "56ea77b3994610ad",
+ "preview0.webp": "14bc7eb46beb7d85",
  "preview1.webp": "615bb886b96cb5d4",
  "preview10.webp": "1840deda4b3616ea",
  "preview11.webp": "43c301fcb27e8d71",
@@ -72,7 +72,7 @@ export const rev={
  "preview2.webp": "deeff96fb195b6d8",
  "preview20.webp": "5895109c31dd43df",
  "preview3.webp": "a72fac7f0c5acf3d",
- "preview5.webp": "3db636872cf2448c",
+ "preview5.webp": "e6dca95d776ba545",
  "preview6.webp": "124ca1716a40c22b",
  "preview7.webp": "db0c245268e5abc3",
  "preview8.webp": "b2efb9fa5e3c86f4",
@@ -88,5 +88,5 @@ export const rev={
  "tide.mp3": "f8844612976dcd5a"
 }
 export const media=file=>"art/"+file+"?v="+rev[file]
-export const rackHints=["exhibit.js?v=2.22.45","framing.js?v=2.22.45","studio-bounds.js?v=2.22.45","studio.js?v=2.22.45","raster.js?v=2.22.45","daylight.js?v=2.22.45","finish.js?v=2.22.45","fleet.js?v=2.22.45","models.js?v=2.22.45","rigs.js?v=2.22.45","feed.js?v=2.22.45","cases.js?v=2.22.45","fallen.js?v=2.22.45","motion.js?v=2.22.45","carry.js?v=2.22.45","gaits.js?v=2.22.45","skin.js?v=2.22.45","geo.js?v=2.22.45","mounts.js?v=2.22.45","blade-art.js?v=2.22.45","squad.js?v=2.22.45"]
-export const playHints=["rig-detail.js?v=2.22.45","plumes.js?v=2.22.45","volume.js?v=2.22.45","plume-mip.js?v=2.22.45","geo.js?v=2.22.45","ignition.js?v=2.22.45","tracer.js?v=2.22.45","fleet.js?v=2.22.45","models.js?v=2.22.45","rigs.js?v=2.22.45","feed.js?v=2.22.45","cases.js?v=2.22.45","fallen.js?v=2.22.45","motion.js?v=2.22.45","carry.js?v=2.22.45","gaits.js?v=2.22.45","skin.js?v=2.22.45","mounts.js?v=2.22.45","blade-art.js?v=2.22.45","demolition-art.js?v=2.22.45","rocket-art.js?v=2.22.45","viaduct.js?v=2.22.45","squad.js?v=2.22.45","resolution-controller.js?v=2.22.45","render-diagnostics.js?v=2.22.45","daylight.js?v=2.22.45","ruins.js?v=2.22.45","receivers.js?v=2.22.45","deposits.js?v=2.22.45","spall.js?v=2.22.45","finish.js?v=2.22.45","contact.js?v=2.22.45","raster.js?v=2.22.45","impact-art.js?v=2.22.45","relight.js?v=2.22.45","port.js?v=2.22.45","harbor-water.js?v=2.22.45","registry.js?v=2.22.45","plant.js?v=2.22.45","gallery-art.js?v=2.22.45","roof-art.js?v=2.22.45","quays.js?v=2.22.45","district.js?v=2.22.45","fabric.js?v=2.22.45","climb.js?v=2.22.45","posture.js?v=2.22.45","spawn.js?v=2.22.45","body.js?v=2.22.45","bot-personality.js?v=2.22.45"]
+export const rackHints=["exhibit.js?v=2.22.48","framing.js?v=2.22.48","studio-bounds.js?v=2.22.48","studio.js?v=2.22.48","raster.js?v=2.22.48","daylight.js?v=2.22.48","finish.js?v=2.22.48","fleet.js?v=2.22.48","models.js?v=2.22.48","rigs.js?v=2.22.48","feed.js?v=2.22.48","cases.js?v=2.22.48","fallen.js?v=2.22.48","motion.js?v=2.22.48","carry.js?v=2.22.48","gaits.js?v=2.22.48","skin.js?v=2.22.48","geo.js?v=2.22.48","mounts.js?v=2.22.48","blade-art.js?v=2.22.48","squad.js?v=2.22.48"]
+export const playHints=["rig-detail.js?v=2.22.48","plumes.js?v=2.22.48","volume.js?v=2.22.48","plume-mip.js?v=2.22.48","geo.js?v=2.22.48","ignition.js?v=2.22.48","tracer.js?v=2.22.48","fleet.js?v=2.22.48","models.js?v=2.22.48","rigs.js?v=2.22.48","feed.js?v=2.22.48","cases.js?v=2.22.48","fallen.js?v=2.22.48","motion.js?v=2.22.48","carry.js?v=2.22.48","gaits.js?v=2.22.48","skin.js?v=2.22.48","mounts.js?v=2.22.48","blade-art.js?v=2.22.48","demolition-art.js?v=2.22.48","rocket-art.js?v=2.22.48","viaduct.js?v=2.22.48","squad.js?v=2.22.48","resolution-controller.js?v=2.22.48","render-diagnostics.js?v=2.22.48","daylight.js?v=2.22.48","ruins.js?v=2.22.48","receivers.js?v=2.22.48","deposits.js?v=2.22.48","spall.js?v=2.22.48","finish.js?v=2.22.48","contact.js?v=2.22.48","raster.js?v=2.22.48","impact-art.js?v=2.22.48","relight.js?v=2.22.48","port.js?v=2.22.48","harbor-water.js?v=2.22.48","registry.js?v=2.22.48","plant.js?v=2.22.48","gallery-art.js?v=2.22.48","roof-art.js?v=2.22.48","quays.js?v=2.22.48","district.js?v=2.22.48","fabric.js?v=2.22.48","climb.js?v=2.22.48","posture.js?v=2.22.48","spawn.js?v=2.22.48","body.js?v=2.22.48","bot-personality.js?v=2.22.48"]

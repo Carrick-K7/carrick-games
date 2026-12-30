@@ -2,15 +2,29 @@
 // The surface is opaque so the whole pool participates in normal depth,
 // shadow and focus passes, with no dependency on the ocean reflection.
 export const poolShader = `
-vec3 swimWater(inout vec3 base,inout vec3 n,vec3 eye,vec2 q,vec2 orientation){
+vec3 poolWaves(vec2 pos){
+  vec3 k=vec3(dot(pos,vec2(11.,7.)),dot(pos,vec2(-8.,18.)),dot(pos,vec2(17.,23.)));
+  return k+vec3(.94,-1.52,1.74)*time+.88*sin(k.yzx*.43+time*.52);
+}
+// Trace back from the actual tile hit, not the point where the camera
+// enters the water. A pool wall blocks rays from outside the coping.
+float poolFocus(vec2 hit,float depth,mat2 rot,vec2 halfSpan,float detail){
+  vec3 beam=refract(-sun,vec3(0.,1.,0.),.752);
+  vec2 entry=hit-depth*(beam.xz*rot)/max(.134,-beam.y);
+  vec2 rim=halfSpan-abs(entry);
+  float clear=smoothstep(.0,.039,min(rim.x,rim.y));
+  vec3 phase=poolWaves(entry);
+  vec3 folded=sin(phase+1.16*sin(phase.yzx*.74));
+  float light=dot(folded,vec3(1.,.64,.53));
+  return exp(-light*light*31.)*(1.-rain*.89)*day*detail*clear;
+}
+vec3 swimWater(inout vec3 base,inout vec3 n,vec3 eye,vec2 q,vec2 orientation,out vec3 caustic){
   vec2 halfSpan=vec2(1.716,.766);
   vec2 p=q*halfSpan*2.;
   mat2 rot=mat2(orientation.x,-orientation.y,orientation.y,orientation.x);
   vec2 sampleWidth=fwidth(p);
   float detail=1.-smoothstep(.014,.07,max(sampleWidth.x,sampleWidth.y));
-  vec3 k=vec3(dot(p,vec2(11.,7.)),dot(p,vec2(-8.,18.)),dot(p,vec2(17.,23.)));
-  vec3 wave=k+vec3(.94,-1.52,1.74)*time+.88*sin(k.yzx*.43+time*.52);
-  vec3 grad=cos(wave)*detail;
+  vec3 grad=cos(poolWaves(p))*detail;
   vec2 tilt=(vec2(.033,.014)*grad.x+vec2(-.012,.031)*grad.y+vec2(.012,.023)*grad.z)*(1.+rain*.56);
   vec2 world=rot*tilt;
   n=normalize(vec3(world.x,1.,world.y));
@@ -29,19 +43,18 @@ vec3 swimWater(inout vec3 base,inout vec3 n,vec3 eye,vec2 q,vec2 orientation){
   float blur=.04+min(.31,length(fwidth(st))*.5);
   float grout=smoothstep(.463-blur,.485+blur,joint);
   float chip=limeFleck(floor(st));
-  vec3 ripple=sin(wave+1.16*sin(wave.yzx*.74));
-  float light=abs(ripple.x+.64*ripple.y+.53*ripple.z);
-  float rays=exp(-light*light*31.)*(1.-rain*.89)*day*detail;
+  float rays=poolFocus(hit,depth,rot,halfSpan,detail);
   vec2 border=halfSpan-abs(hit);
   float occlusion=exp(-max(0.,min(border.x,border.y))*12.);
   vec3 pool=mix(vec3(.242,.796,.817),vec3(.032,.548,.667),depth*1.63);
-  base=pool*(1.-.22*occlusion+.142*detail*chip+.194*grout*detail+.157*rays);
-  base+=vec3(.04,.093,.081)*rays;
+  base=pool*(1.-.22*occlusion+.142*detail*chip+.194*grout*detail);
+  caustic=(.157*pool+vec3(.04,.093,.081))*rays;
   float grazing=pow(1.-clamp(dot(eye,n),0.,1.),4.);
   vec3 reflected=reflect(-eye,n);
   vec3 sky=skyColor(reflected);
   float mirror=.095+.635*grazing;
   base*=1.-mirror;
+  caustic*=1.-mirror;
   float sparkle=pow(max(dot(reflected,sun),0.),245.)*day*(1.-rain);
   return sky*mirror+vec3(1.,.95,.861)*sparkle*.36;
 }

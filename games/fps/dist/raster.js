@@ -1,9 +1,9 @@
 const dither=[.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5]
-import {onFullSize} from './preparation.js?v=2.22.45'
-import {coast} from './harbour.js?v=2.22.45'
+import {onFullSize} from './preparation.js?v=2.22.48'
+import {coast} from './harbour.js?v=2.22.48'
 const gx=coast.groundX,gz=coast.groundZ,ux=512/gx,uz=1024/gz
 // Portable perspective rasterizer. Consumes the same indexed meshes as the accelerated path.
-import {lightFrame,skyBelt,highAir} from './daylight.js?v=2.22.45'
+import {lightFrame,skyBelt,highAir} from './daylight.js?v=2.22.48'
 import * as T from './vendor/three.core.js';
 const textures=new WeakMap();
 function skyPixels(img){return pixels(img,4096,768,true)}
@@ -333,12 +333,15 @@ export class Raster{
   const radius=scaled||1
   const lx=nw[0]*sx+nw[1]*sy+nw[2]*sz,ly=nw[4]*sx+nw[5]*sy+nw[6]*sz,lz=nw[8]*sx+nw[9]*sy+nw[10]*sz;
   const sideX=Math.sqrt(1+mx*mx),sideY=Math.sqrt(1+my*my)
+  const horizon=Math.max(135,cam.far)
   for(let ci=0;ci<count;ci+=8){
    const x=ch?ch[ci]:0,y=ch?ch[ci+1]:0,z=ch?ch[ci+2]:0,rad=ch?ch[ci+3]*radius:4;
    const depth=-(m[2]*x+m[6]*y+m[10]*z+m[14]);
-   if(depth+rad<=near||depth-rad>135)continue;
+   if(depth+rad<=near||depth-rad>horizon)continue;
    if(forged&&depth>7&&rad*f<depth*.94)continue;
-   if(!dynamic&&!forged&&(depth>37&&rad<.5||depth>63&&rad<1.4||depth>12&&rad*f<depth*1.65))continue;
+   // Resolve support details by their angular size. A wheel across the
+   // basin may fill a scope even when the camera itself has not moved.
+   if(!dynamic&&!forged&&depth>12&&rad*f<depth*1.65)continue;
    if(dynamic&&depth>25&&rad<.085&&rad*f<depth*.77)continue;
    const tx=m[0]*x+m[4]*y+m[8]*z+m[12],ty=m[1]*x+m[5]*y+m[9]*z+m[13];
    if(Math.abs(tx)>depth*mx+rad*sideX||Math.abs(ty)>depth*my+rad*sideY)continue;
