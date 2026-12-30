@@ -43,6 +43,9 @@ put('sg.a22.axles','fitting','MAN A22 前后轮组','qa/wheel-pilot/press.py','�
 put('sg.a22.sidewall','material','轮胎表面','qa/facade/rubber.ptex','橡胶颗粒与侧壁压纹')
 put('sg.road.chip','material','沥青集料','qa/materials/chip.ptex','石粒高度、粗糙度和洼地分布')
 put('sg.road.aggregate','ground','露天路面干湿表面','dist/sg-aggregate.js','连续磨痕与干湿合成')
+put('sg.boon.hall','building','文礼换乘站','dist/sg-boon-hall.js','两厅地面、吊顶和站位的相对关系')
+put('sg.boon.signs','fixture','文礼候车设施','dist/sg-boon-fixtures.js','半透明隔屏、吊箱背板、柱套和等候区')
+put('sg.boon.contact','light','文礼脚座遮蔽','dist/sg-occlusion.js','按面积光源被矩形挡住的比例估算局部阴影')
 put('sg.road.lane','material','道路沥青','qa/materials/asphalt.ptex','颗粒、磨损、色调和尺度')
 put('sg.ntu.glass','material','幕墙玻璃','qa/facade/glass.ptex','玻璃反射共用底图')
 put('sg.building.slab','material','板材','qa/facade/slab.ptex','板材细粒')
@@ -103,5 +106,7 @@ export const issues=[
  ['R06','sg.jm16.deck','纸片感','2.12.0','deck','front0','P0','2.13.0','qa/visual/deck.md','上层楼板、车辆、灯具的逐跨遮挡和昼夜横移。五处驾驶帧时间单列'],
  ['R07','sg.ntu.envelope','纸片感','2.13.0','medicine','school0','P0','2.14.0','qa/visual/medicine.md','沿街顶灯视差、玻璃后退和室内遮挡，保留校名和站台'],
  ['R08','sg.a22.axles','纸片感','2.14.0','axle','leftTurn0','P1','2.15.0','qa/visual/axle.md','斜视通风孔与紧固件，按实车轮位检查转角、接地和转动'],
- ['R09','sg.road.chip','重复纹理','2.15.0','paving','dryWest0','P0','2.16.0','qa/visual/tarmac.md','查看同一路段的磨耗、骨料、路肩与雨中连续性']
+ ['R09','sg.road.chip','重复纹理','2.15.0','paving','dryWest0','P0','2.16.0','qa/visual/tarmac.md','查看同一路段的磨耗、骨料、路肩与雨中连续性'],
+ ['R1601','sg.boon.signs','纸片感','2.16.0','boon','b03-sign-0','P0','2.16.1','qa/visual/interchange.md','从队列和车道分别看灯箱厚度、背板、安装拉杆与连接件'],
+ ['R1602','sg.boon.hall','重复纹理','2.16.0','boon','b07-line-2','P0','2.16.1','qa/visual/interchange.md','东厅灯带和地面铺贴对齐月台轴线，夜间仍能分辨护栏']
 ]

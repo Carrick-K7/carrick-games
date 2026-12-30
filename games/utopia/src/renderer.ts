@@ -11,6 +11,7 @@ import { roomDaylight, roomUniforms } from './roomLight.ts'
 import { wetProjection } from './wetStreet.ts'
 import { mapleSurfaceTexture, mapleTexture } from './maple.ts'
 import { flightAt } from './flights.ts'
+import { drawFields } from './fieldView.ts'
 import * as T from 'three'
 import * as shader from './shaders.ts'
 import { Kit, signs } from './kit.ts'
@@ -323,7 +324,7 @@ export class Display {
         kit.clip(m, 2)
       }
       r.setRenderTarget(this.reflection)
-      r.render(this.scene, m)
+      drawFields(r,this.scene,m,this.mobile)
       u.capture.value = 0
       for (const kit of this.staticKits) kit.detail(c.position, [43, 87, 150][this.level])
       this.water.visible = true
@@ -337,7 +338,7 @@ export class Display {
     const wall = nearestShop(c, this.staticKits, u.subject.value.w)
     for (const kit of this.staticKits) if (kit.root.visible) kit.clip(c, 1, wall)
     r.setRenderTarget(this.target)
-    r.render(this.scene, c)
+    drawFields(r,this.scene,c,this.mobile)
     if (enclosed || diving)
       for (const kit of this.staticKits) kit.root.visible = kit !== this.reef || !!diving
     this.weather.visible = this.water.visible = true

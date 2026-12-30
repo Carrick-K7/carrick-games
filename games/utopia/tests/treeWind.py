@@ -19,7 +19,7 @@ import {Kit, shapes, distantCanopies, horizonCanopies} from './src/kit.ts'
 import {branchFrames} from './src/arbor.ts'
 import {tree, palm, wood} from './src/botany.ts'
 import {vert} from './src/shaders.ts'
-import {boughVert} from './src/treeShade.ts'
+import {boughVert,fieldVert} from './src/treeShade.ts'
 
 const rows=[], fixed=[], links=[], neighbours=[], fronds=[]
 function sample(batch, geom, at, index=0) {
@@ -129,7 +129,51 @@ assert.equal(shore.swaying.length,1)
 assert.equal(shore.swaying[0].kind,reeds)
 baseAndTip(shore.swaying[0],2)
 assert.equal(tops.length,36)
-console.log(JSON.stringify({vert,boughVert,rows,fixed,links,neighbours,fronds,feet,tops}))
+// Use real dynamic submissions. Each growth stage appears in three
+// meshes and two neighbouring plants retain distinct jitter and phase.
+import {cropShapes,fields} from './src/crops.ts'
+import {homesteads} from './src/islanders.ts'
+const fieldFrom=rows.length, rooted=[], moving=[], canes=[]
+const plants=new Kit(null,true), meshes=new Set()
+for(let species=0;species<4;species++){
+  const {x,s}=homesteads[species]
+  for(const [stage,age] of [.075,.357,.6,.94].entries()){
+    for(const [cut,y] of [207,32,.85].entries()){
+      const eye={x,y,z:26.5*s}
+      plants.reset(eye)
+      fields(plants,192*(4+age-species*.29),eye)
+      plants.flush()
+      const key=cropShapes[species][stage][cut]
+      const b=plants.swaying.find(b=>b.kind===key)
+      assert(b && b.mesh.count>=2,key)
+      meshes.add(key)
+      const {position:p,uv,fx}=b.mesh.geometry.attributes
+      let foot=0,tip=-1,cane=-1
+      for(let j=0;j<p.count;j++){
+        if(p.getY(j)<p.getY(foot))foot=j
+        const d=Math.hypot(p.getX(j),p.getZ(j))
+        if(species===1 && d<=.051 && (cane<0||p.getY(j)>p.getY(cane)))cane=j
+        if(species===1 && d<.128)continue
+        if(tip<0||p.getY(j)>p.getY(tip))tip=j
+      }
+      assert(tip>=0 && p.getY(foot)<0 && p.getY(tip)>.1,[key,tip])
+      assert.notEqual(fx.getZ(0),fx.getZ(1))
+      for(const i of [0,1]){
+        const take=j=>rows.push([p.getX(j),p.getY(j),p.getZ(j),uv.getX(j),uv.getY(j),
+          ...fx.array.slice(4*i,4*i+4),...b.mesh.instanceMatrix.array.slice(16*i,16*i+16)])-1
+        rooted.push(take(foot))
+        moving.push(take(tip))
+        if(species===1){
+          assert(cane>=0 && p.getY(cane)>1.2)
+          canes.push(take(cane))
+        }
+      }
+    }
+  }
+}
+assert.equal(meshes.size,48)
+console.log(JSON.stringify({vert,boughVert,rows,fixed,links,neighbours,fronds,feet,tops,
+  fieldVert,fieldFrom,rooted,moving,canes}))
 """
 data = json.loads(subprocess.check_output(
     ['node', '--experimental-transform-types', '--input-type=module', '-e', scene],
@@ -175,7 +219,7 @@ for name in ['projectionMatrix', 'viewMatrix']:
 light['observer'].value = (7., 2.5, 7.)
 checked = 0
 max_offset = 0.
-for species in np.unique(rows[:, 5:9], axis=0):
+for species in np.unique(rows[:data['fieldFrom'], 5:9], axis=0):
     if species[0] != 4 or species[1] == 1:
         continue
     selected = np.flatnonzero((rows[:, 5:9] == species).all(axis=1))
@@ -207,6 +251,39 @@ still = np.einsum('ni,nij->nj', rows[:, :3], m[:, :3, :3]) + m[:, 3, :3]
 motion = positions - still
 def length(v):
     return np.linalg.norm(v, axis=-1)
+
+# Unlike a static grove, crops of the same species in one draw use
+# different per-instance parameters. Run the dedicated depth shader on
+# the exact dynamic buffer for every frame of this twelve-second sample.
+field = ctx.program(vertex_shader=prefix + data['fieldVert'].replace('attribute', 'in'),
+                    varyings=['gl_Position'])
+for name in ['projectionMatrix', 'viewMatrix']:
+    field[name].write(np.eye(4, dtype='f4').tobytes())
+field['observer'].value = (7., 2.5, 7.)
+planted = rows[data['fieldFrom']:]
+assert len(planted) == 216
+inputs = [(ctx.buffer(planted[:, a:b].tobytes()), fmt, name)
+          for name, a, b, fmt in [('position', 0, 3, '3f'), ('uv', 3, 5, '2f'),
+                                   ('fx', 5, 9, '4f'), ('instanceMatrix', 9, 25, '16f')]]
+inputs.append((ctx.buffer(directions[data['fieldFrom']:].tobytes()), '3f', 'normal'))
+field_vao = ctx.vertex_array(field, inputs)
+shadow = ctx.buffer(reserve=len(planted)*16)
+offset = 0.
+for frame in range(len(positions)):
+    field['time'].value = frame/60
+    field_vao.transform(shadow, mode=gl.POINTS, vertices=len(planted))
+    clip = np.frombuffer(shadow.read(), 'f4').reshape((-1, 4))
+    assert np.isfinite(clip).all() and (clip[:, 3] == 1).all()
+    error = length(clip[:, :3] - positions[frame, data['fieldFrom']:])
+    offset = max(offset, float(error.max()))
+assert len(data['rooted']) == len(data['moving']) == 96 and len(data['canes']) == 24
+anchored = positions[:, data['rooted'] + data['canes']]
+fixed_error = length(anchored - anchored[0]).max()
+travel = length(motion[:, data['moving']]).max(axis=0)
+assert ctx.error == 'GL_NO_ERROR' and offset < 2e-5
+assert fixed_error < 2e-5 and travel.min() > .0005, (fixed_error, travel.min())
+print('PASS crop depth', len(positions)*len(planted), 'largest offset', offset,
+      'root and stake drift', float(fixed_error), 'tip extrema', float(travel.min()), float(travel.max()))
 
 # Sweep the camera through the whole transition, keeping time fixed.
 # Wind affects only XZ. The vertical travel of each lobe must exactly

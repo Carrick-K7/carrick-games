@@ -1,4 +1,5 @@
 import { floorViews } from './floorViews.mjs'
+import { farmViews } from './farmViews.mjs'
 import { slopeViews, hikeViews, hikerView } from './slopeViews.mjs'
 import { hedgeViews } from './hedgeViews.mjs'
 import { canopyViews } from './canopyViews.mjs'
@@ -35,6 +36,7 @@ const storeys = ['floorSun','floorRain','floorDetail'].includes(suite)
 if (storeys) samples.push(...floorViews(suite,lights))
 if (['icons','vistas','building','compass'].includes(suite)) samples.push(...skylineViews(suite,lights))
 if (['airframes','terminal','gates'].includes(suite)) samples.push(...flightViews(suite,lights))
+if (['cottages','crops','harvest'].includes(suite)) samples.push(...farmViews(suite,lights))
 if (suite === 'hike') samples.push(...hikeViews())
 if (['granite','snowfall','rushes'].includes(suite)) samples.push(...slopeViews(suite,lights))
 if (['shrubbery','forestFloor','ecotone'].includes(suite)) samples.push(...hedgeViews(suite,lights))
