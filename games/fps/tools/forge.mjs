@@ -2,6 +2,7 @@
 // broken chart or failed AO pass must never leave half a set on disk.
 import {readFileSync,writeFileSync} from 'node:fs'
 import {archive} from './mesh.mjs'
+import {propAtlas} from '../dist/preparation.js'
 import {galleryItems} from '../dist/loadout.js'
 import {buildTrooper,horizon} from './operator.mjs'
 import {buildTruck,stranded} from './vehicle.mjs'
@@ -24,10 +25,20 @@ function bake(key,models){
  outputs.set(path,bytes)
 }
 if(want('recon'))bake('recon',[horizon(),...[0,1,2].map(buildTrooper)])
-if(want('atlas'))bake('atlas',[...[0,1,2].map(buildTruck),...[0,1].map(courier),...[0,1].map(salvage),stranded()])
+// Group the two van variants by distance and keep the armour levels
+// beside the disabled hull. The field pack reuses wheel and fixture
+// records across adjacent models and skips the closest hull.
+if(want('atlas'))bake('atlas',[
+ salvage(1),courier(1),courier(0),salvage(0),
+ stranded(),buildTruck(0),buildTruck(1),buildTruck(2)
+])
 if(want('kit')||want('addons'))bake('addons',accessories())
 if(want('kit')){
- const ids=[...galleryItems].sort((a,b)=>a-b)
+ // Put the two source atlases together before the vertex-painted
+ // pieces. The neighbouring UV records compress better in both kits.
+ // Model names, selection order and all per-gun buffers stay intact.
+ const band=id=>propAtlas(id)?0:1
+ const ids=[...galleryItems].sort((a,b)=>band(a)-band(b)||a-b)
  bake('kit',ids.map(id=>buildProp(id,1)))
  for(const id of ids)bake('portrait'+id,[buildProp(id,2)])
 }

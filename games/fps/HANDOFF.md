@@ -2,6 +2,8 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+- 2.22.42 的车辆轮廓和迟到资源复测见[车辆换模](MODELING.md#22242车辆换模机体与旋翼)。中远档共享静态轮廓部件。先按 README 准备 VMX、棱镜、原稿输入，再用 `sh tools/rebuild.sh atlas addons flight kit --check`、`node tools/compact.mjs --models --check` 和 `node tools/motor-study.mjs --check` 复核。改动几何或图集分组后，核对首载包的解码结果和实际字节。 用 `node tests/atlas.test.mjs` 从护网缝隙量测三档前后灯和门铰链。首载受 980,000 字节上限约束，配件的存储顺序在 `tools/accessories.mjs`。 `motor-study.mjs --check` 同时抽查六轮的亮度连续性，单对上限 8 只用于软件采样。
+
 - 2.22.41 的人物距离分档和队员持枪轮廓见[角色对照](MODELING.md#22241队员的距离分档与远景轮廓)。更新原厂模型后复建 `tools/formation.mjs`，实机对照使用 `--ranges --lens`。用 `--ranges --lens --clear-lanes` 从灯柱两侧核对背包、枪身和两臂，固定测试机位见 `tools/study-views.mjs`。用 `node tools/squad-study.mjs --peaks` 复测二值轮廓的离群点，注意 540 行投影的左移腰包，单独保留原采样与 8 倍采样结果。`node tests/strap-seat.test.mjs` 检查背带固定端和摆动端。
 
 - 2.22.40 首帧保护用 `node tests/transfer.test.mjs` 检查。对照 `tests/play.spec.ts` 的延迟枪模用例，关注首帧后浏览器繁忙时是否重复下载 `portrait14.bin`。在原浏览器时限内检查一次请求、持枪位置、首字节后的实际断流及高清接替。

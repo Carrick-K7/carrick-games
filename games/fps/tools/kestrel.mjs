@@ -190,11 +190,15 @@ export function aircraft(l=2){
    }
   }}
   fuselage(stations,hi?40:14)
-  if(!hi)return
   // Recessed belly doors with folded edges. The keel and the two short
   // tie-down runs use a clean area of the aircraft's own sheet metal.
   const pan=(v)=>g.use('airframe',[v,v,.94*v],([x,,z])=>[(579+z*59)/2172,1-(491+53*x)/724])
   pan(.87)
+  if(!hi){
+   // Keep the lowest line of the access doors and tie-down runners.
+   box(0,-1.18,0,1.55,.297,3.58)
+   return
+  }
   box(0,-1.171,0,1.65,.264,3.806,.116)
   for(const side of [-1,1]){
    for(const [i,z] of [-1.198,-.005,1.195].entries()){
@@ -398,7 +402,8 @@ export function aircraft(l=2){
   g.pod(0,3.912,9.613,.055,.049,.084,10,5)
  }
  fin()
- rim();box(0,1.17,7.31,4.18,.11,.81,.04,[-.053,0,0]);
+ // The end caps and the stabilizer share the same rounded contour in both packs.
+ rim();g.box(0,1.17,7.31,4.18,.11,.81,.04,[-.053,0,0]);
  g.use('airframe',[.906,.893,.864],([x,y,z],n)=>n[2]<-.45?[(1950-x*115)/2172,1-(452-y*86)/724]:[(102+(z+4.34)*132)/2172,1-(450-81*y)/724])
  fuselage([[-4.34,-.49,.19,.16],[-4.28,-.46,.53,.26],[-4.03,-.37,.78,.34],[-3.59,-.39,1.06,.4],[-3.31,-.42,1.07,.37]])
  for(const s of [-1,1]){
@@ -422,8 +427,14 @@ export function aircraft(l=2){
    skin(.96);box(s*1.15,-.51,1.7,.67,.67,1.54,.26)
    g.use('lume',0x78978a);box(s*1.46,-.51,1.75,.05,.11,.14)
   }
+  else{
+   skin(.96);box(s*1.15,-.51,1.7,.58,.58,1.43)
+   // Keep the outboard step and the three struts connecting it to the shell.
+   g.use('painted',0x514f43);rod([s*1.32,-1.14,-1.92],[s*1.32,-1.14,1.69],.054,4)
+   for(const z of [-1.89,-.62,1.67])rod([s*1,-.77,z],[s*1.32,-1.14,z],.028,4)
+  }
   oleo(s)
-  g.use('painted',0xcb8b3e);box(s*2.034,1.2,7.31,.12,.11,.82)
+  g.use('painted',0xcb8b3e);g.box(s*2.034,1.2,7.31,.12,.11,.82,.025)
  }
  rim();rod([0,1.63,0],[0,2.22,0],.147)
  silver();rod([0,1.9,0],[0,2.04,0],.29)

@@ -44,7 +44,7 @@ const openingOnly=process.argv.includes('--opening')
 if(!openingOnly&&!surfaceOnly){
  const meshes=[
   geometry('field-kit',['kit'],()=>true),
-  geometry('field-units',['recon','atlas','flight'],name=>!name.endsWith('2')),
+  geometry('field-units',['atlas','recon','flight'],name=>!name.endsWith('2')),
   geometry('field-gear',['arms','addons'],name=>name.endsWith('1'))
  ]
  for(const [name,bytes] of meshes)save(name,bytes)
