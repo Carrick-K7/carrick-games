@@ -6,11 +6,17 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {join} from 'node:path'
 import {gunzipSync,gzipSync} from 'node:zlib'
+import {readBrass,validateBrass} from './interchange-series.mjs'
+import {checkInterchange} from './interchange-audit.mjs'
 import {cameras} from './cameras.mjs'
 import {readSeries,validateSeries} from './repeat.mjs'
 
-const [site,root,out]=process.argv.slice(2)
+const native=process.argv[2]==='--display'
+const [site,root,out]=process.argv.slice(native?3:2)
+const dual=site==='interchange'
+assert(!native||dual)
 const scenes={
+ interchange:{previous:'tarmac',version:'2.16.1',groups:['boon','rail','tailor'],control:'tailor',maps:9},
  tarmac:{previous:'axle',version:'2.16.0',groups:['paving','flow','bore'],maps:2,control:'bore'},
  axle:{previous:'medicine',version:'2.15.0',groups:['axle','rotation','medicine'],maps:1,control:'medicine',same:['partner0','partner2','cockpit0','cockpit2']},
  medicine:{previous:'deck',version:'2.14.0',groups:['medicine','driveby','deck'],maps:6,control:'deck'},
@@ -37,7 +43,9 @@ function collect(){
  const proofs={png:read(site+'-png.json'),jpg:read(site+'-jpg.json')}
  const guards=read(site+'-control.json')
  if(site==='tarmac')guards.wasm=read('tarmac-control-wasm.json')
+ if(dual)guards.wasm=read(control+'-jpg.json')
  if(site==='deck')guards.repeat=readSeries(root)
+ if(site==='interchange'&&native)guards.repeat=readBrass(root)
  const capture=side=>{
   const name=site+'-'+side+'-gpu',i=side==='trial'?2:1
   const metadata=JSON.parse(readFileSync(join(root,name+'-server.log'),'utf8').split('\n')[0])
@@ -54,13 +62,31 @@ function collect(){
    for(const row of proof.hashes)verify(ext==='png'?'gpu':'wasm',row[0],ext,row[i])
   }
   for(const row of guards.rows)verify('gpu',row.id,'png',i===1?row.before:row.after)
-  if(site==='tarmac')for(const row of guards.wasm.rows)verify('wasm',row.id,'jpg',i===1?row.before:row.after)
+  if(site==='tarmac'||dual)for(const row of guards.wasm.rows)verify('wasm',row.id,'jpg',i===1?row.before:row.after)
   return {hardware,digest,batches}
  }
  return {version:spec.version,poses,proofs,guards,board:read(site+'-maps.json'),base:capture('base'),trial:capture('trial')}
 }
-const record=root?collect():load(site+'-images')
+const record=root?collect():load(site+(native?'-display':'-images'))
 const {version,proofs,guards,board}=record
+if(native){
+ // Only a supplement. Require the very same inputs and the strict,
+ // single-sample proof for every reference camera in the main run.
+ const strict=load(site+'-images')
+ for(const side of ['base','trial']){
+  assert.deepEqual(record[side].hardware,strict[side].hardware)
+  assert.equal(record[side].digest,strict[side].digest)
+  assert.deepEqual(record[side].batches.map(b=>[b.group,b.j]),
+    strict[side].batches.map(b=>[b.group,b.j]))
+  assert(strict[side].batches.every(b=>b.samples===0&&b.msaa===false&&b.err===0))
+ }
+ assert.deepEqual(strict.poses,record.poses)
+ assert.deepEqual(strict.proofs.jpg,proofs.jpg)
+ assert.deepEqual(strict.board,board)
+ assert.deepEqual(strict.guards.wasm,guards.wasm)
+ assert.deepEqual(strict.guards.rows.map(o=>[o.id,o.cam]),Object.entries(reference))
+ assert(strict.guards.rows.every(r=>valid(r.before)&&r.before===r.after&&r.count===0&&r.diff===0))
+}
 assert.equal(version,spec.version)
 assert.deepEqual(record.poses,poses)
 for(const side of ['base','trial']){
@@ -72,26 +98,39 @@ for(const side of ['base','trial']){
  for(const r of batches)assert.deepEqual([r.renderer,r.w,r.h,r.err],[device.gl,1920,1080,0])
  if(site==='axle')for(const r of batches)assert.deepEqual([r.msaa,r.samples],[false,0])
  if(site==='tarmac')for(const r of batches)assert.deepEqual([r.msaa,r.samples],[true,4])
+ if(dual)for(const r of batches)assert.deepEqual([r.msaa,r.samples],native?[true,4]:[false,0])
 }
 assert.equal(guards.group,control)
 assert.deepEqual([guards.w,guards.h,guards.ext],[1920,1080,'png'])
 assert.deepEqual(guards.rows.map(r=>r.id),Object.keys(reference))
-if(site==='tarmac'){
+if(site==='tarmac'||dual){
  const {group,w,h,ext,changed,rows}=guards.wasm
- assert.deepEqual([group,w,h,ext,changed],['bore',1280,720,'jpg',[]])
+ assert.deepEqual([group,w,h,ext,changed],[control,1280,720,'jpg',[]])
  assert.deepEqual(rows.map(o=>[o.id,o.cam]),Object.entries(reference))
- assert.equal(rows.length,6)
+ if(site==='tarmac')assert.equal(rows.length,6)
  for(const r of rows){
   assert(valid(r.before))
   assert.equal(r.before,r.after,r.id)
   assert.deepEqual([r.count,r.diff,r.region],[0,0,null])
  }
 }
+if(site==='interchange'&&native)validateBrass(guards.repeat,device,files,guards.rows)
 if(site==='deck')validateSeries(guards.repeat,device,files,guards.rows)
 for(const r of guards.rows){
  assert.deepEqual(r.cam,reference[r.id])
  assert(valid(r.before)&&valid(r.after))
- if(site==='deck'&&(r.id==='brass0'||r.id==='brass2'))continue
+ if((site==='deck'||site==='interchange'&&native)&&(r.id==='brass0'||r.id==='brass2'))continue
+ if(native&&site!=='interchange'&&r.before!==r.after){
+  // compare-world accumulates the per-pixel maximum channel error.
+  // No more than one code value, below 1 pixel in 10000 per reference.
+  assert(Number.isSafeInteger(r.count)&&r.count>0&&r.count*10000<guards.w*guards.h,r.id)
+  assert.equal(r.count,r.diff,r.id)
+  const [x,y,X,Y]=r.region
+  assert(r.region.every(Number.isInteger)&&x>=0&&y>=0&&X<guards.w&&Y<guards.h&&X>=x&&Y>=y)
+  assert(r.count<=(X-x+1)*(Y-y+1))
+  console.log('4x MSAA',r.id,r.count,'one-code-value pixels')
+  continue
+ }
  assert.equal(r.before,r.after,r.id)
  assert.deepEqual([r.count,r.diff,r.region],[0,0,null])
 }
@@ -99,6 +138,19 @@ assert.equal(board.length,spec.maps)
 const mapNames=new Set(),mapDigests=new Set()
 for(const {name,day,night}of board){
  mapNames.add(name)
+ if(site==='interchange'){
+  const dims={'地面':[1024,1024,11,18],'顶板':[512,1024,10,18],'隔屏':[256,512,9,2],
+   '孔板':[512,256,9,18],'扶手':[512,128,8,18],'导盲砖':[128,256,8,18],'车道顶板':[1024,512,10,18],
+   '回风百叶':[512,256,9,18],'站台玻璃':[512,1024,10,6]}
+  for(const m of [day,night]){
+   assert.deepEqual([m.w,m.h,m.mips,m.flags],dims[name])
+   assert(valid(m.source)&&valid(m.hash)&&m.clipped===0)
+   assert(m.levels[2]>m.levels[0]+20)
+   if(name==='站台玻璃')assert(m.clear>.75*m.w*m.h&&m.clear<m.w*m.h&&m.alpha[0]>=25&&m.alpha[1]>=241)
+  }
+  assert(day.source!==night.source&&day.levels[1]>night.levels[1]+11)
+  if(name==='站台玻璃')assert(day.alpha[0]>night.alpha[0]&&day.clear<=night.clear)
+ }
  assert.deepEqual([day.w,day.h,day.flags],[night.w,night.h,night.flags])
  for(const m of [day,night]){
   assert(m.w>0&&m.h>0&&m.mips>=1)
@@ -127,6 +179,11 @@ for(const ext of ['png','jpg']){
  for(const [name,before,after]of hashes){
   assert(valid(before)&&valid(after))
   assert.equal(before===after,same(name),name)
+ }
+ if(site==='interchange'){
+  checkInterchange(proofs[ext],take)
+  console.log(site,ext,w,h,hashes.length,'pairs',proofs[ext].travel.map(t=>t.measured),'px')
+  continue
  }
  if(site==='tarmac'){
   const {windows,paint,flow}=proofs[ext]

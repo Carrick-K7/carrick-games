@@ -25,6 +25,7 @@ function projectionTable(){
 }
 export const VILLA_ROOM_RADIANCE = /* glsl */`
 #if defined(USE_ENVMAP) && defined(STANDARD)
+  #define VILLA_ROOM_FIELD
   uniform highp sampler2DArray villaRoomAtlas;
   uniform vec4 villaLocalClimate;
   uniform vec4 villaLocalSources[${sites.length}];

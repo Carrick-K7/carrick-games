@@ -1,0 +1,838 @@
+{
+ "title": "新加坡 · 文礼换乘站",
+ "caption": "西厅 B1–B6 和东厅 B7–B15。从排队入口转向站号、座椅、灯具与通道，横移观察 B3 的圆管立柱。WebGL 实机画面 · RTX 5070。",
+ "sets": [
+  {
+   "label": "2.16.0",
+   "path": "before"
+  },
+  {
+   "label": "2.16.1",
+   "path": "after"
+  }
+ ],
+ "scenes": [
+  {
+   "id": "b01-line",
+   "label": "西厅 B1 · 排队入口",
+   "modes": [
+    "0",
+    "1",
+    "2"
+   ],
+   "names": [
+    "b01-line-0",
+    "b01-line-1",
+    "b01-line-2"
+   ]
+  },
+  {
+   "id": "b01-seat",
+   "label": "西厅 B1 · 座椅",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b01-seat-0",
+    "b01-seat-2"
+   ]
+  },
+  {
+   "id": "b01-sign",
+   "label": "西厅 B1 · 站台编号",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b01-sign-0",
+    "b01-sign-2"
+   ]
+  },
+  {
+   "id": "b02-line",
+   "label": "西厅 B2 · 排队入口",
+   "modes": [
+    "0",
+    "1",
+    "2"
+   ],
+   "names": [
+    "b02-line-0",
+    "b02-line-1",
+    "b02-line-2"
+   ]
+  },
+  {
+   "id": "b02-seat",
+   "label": "西厅 B2 · 座椅",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b02-seat-0",
+    "b02-seat-2"
+   ]
+  },
+  {
+   "id": "b02-sign",
+   "label": "西厅 B2 · 站台编号",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b02-sign-0",
+    "b02-sign-2"
+   ]
+  },
+  {
+   "id": "b03-line",
+   "label": "西厅 B3 · 排队入口",
+   "modes": [
+    "0",
+    "1",
+    "2"
+   ],
+   "names": [
+    "b03-line-0",
+    "b03-line-1",
+    "b03-line-2"
+   ]
+  },
+  {
+   "id": "b03-seat",
+   "label": "西厅 B3 · 座椅",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b03-seat-0",
+    "b03-seat-2"
+   ]
+  },
+  {
+   "id": "b03-sign",
+   "label": "西厅 B3 · 站台编号",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b03-sign-0",
+    "b03-sign-2"
+   ]
+  },
+  {
+   "id": "b04-line",
+   "label": "西厅 B4 · 排队入口",
+   "modes": [
+    "0",
+    "1",
+    "2"
+   ],
+   "names": [
+    "b04-line-0",
+    "b04-line-1",
+    "b04-line-2"
+   ]
+  },
+  {
+   "id": "b04-seat",
+   "label": "西厅 B4 · 座椅",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b04-seat-0",
+    "b04-seat-2"
+   ]
+  },
+  {
+   "id": "b04-sign",
+   "label": "西厅 B4 · 站台编号",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b04-sign-0",
+    "b04-sign-2"
+   ]
+  },
+  {
+   "id": "b05-line",
+   "label": "西厅 B5 · 排队入口",
+   "modes": [
+    "0",
+    "1",
+    "2"
+   ],
+   "names": [
+    "b05-line-0",
+    "b05-line-1",
+    "b05-line-2"
+   ]
+  },
+  {
+   "id": "b05-seat",
+   "label": "西厅 B5 · 座椅",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b05-seat-0",
+    "b05-seat-2"
+   ]
+  },
+  {
+   "id": "b05-sign",
+   "label": "西厅 B5 · 站台编号",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b05-sign-0",
+    "b05-sign-2"
+   ]
+  },
+  {
+   "id": "b06-line",
+   "label": "西厅 B6 · 排队入口",
+   "modes": [
+    "0",
+    "1",
+    "2"
+   ],
+   "names": [
+    "b06-line-0",
+    "b06-line-1",
+    "b06-line-2"
+   ]
+  },
+  {
+   "id": "b06-seat",
+   "label": "西厅 B6 · 座椅",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b06-seat-0",
+    "b06-seat-2"
+   ]
+  },
+  {
+   "id": "b06-sign",
+   "label": "西厅 B6 · 站台编号",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b06-sign-0",
+    "b06-sign-2"
+   ]
+  },
+  {
+   "id": "b07-line",
+   "label": "东厅 B7 · 排队入口",
+   "modes": [
+    "0",
+    "1",
+    "2"
+   ],
+   "names": [
+    "b07-line-0",
+    "b07-line-1",
+    "b07-line-2"
+   ]
+  },
+  {
+   "id": "b07-seat",
+   "label": "东厅 B7 · 座椅",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b07-seat-0",
+    "b07-seat-2"
+   ]
+  },
+  {
+   "id": "b07-sign",
+   "label": "东厅 B7 · 站台编号",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b07-sign-0",
+    "b07-sign-2"
+   ]
+  },
+  {
+   "id": "b08-line",
+   "label": "东厅 B8 · 排队入口",
+   "modes": [
+    "0",
+    "1",
+    "2"
+   ],
+   "names": [
+    "b08-line-0",
+    "b08-line-1",
+    "b08-line-2"
+   ]
+  },
+  {
+   "id": "b08-seat",
+   "label": "东厅 B8 · 座椅",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b08-seat-0",
+    "b08-seat-2"
+   ]
+  },
+  {
+   "id": "b08-sign",
+   "label": "东厅 B8 · 站台编号",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b08-sign-0",
+    "b08-sign-2"
+   ]
+  },
+  {
+   "id": "b09-line",
+   "label": "东厅 B9 · 排队入口",
+   "modes": [
+    "0",
+    "1",
+    "2"
+   ],
+   "names": [
+    "b09-line-0",
+    "b09-line-1",
+    "b09-line-2"
+   ]
+  },
+  {
+   "id": "b09-seat",
+   "label": "东厅 B9 · 座椅",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b09-seat-0",
+    "b09-seat-2"
+   ]
+  },
+  {
+   "id": "b09-sign",
+   "label": "东厅 B9 · 站台编号",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b09-sign-0",
+    "b09-sign-2"
+   ]
+  },
+  {
+   "id": "b10-line",
+   "label": "东厅 B10 · 排队入口",
+   "modes": [
+    "0",
+    "1",
+    "2"
+   ],
+   "names": [
+    "b10-line-0",
+    "b10-line-1",
+    "b10-line-2"
+   ]
+  },
+  {
+   "id": "b10-seat",
+   "label": "东厅 B10 · 座椅",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b10-seat-0",
+    "b10-seat-2"
+   ]
+  },
+  {
+   "id": "b10-sign",
+   "label": "东厅 B10 · 站台编号",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b10-sign-0",
+    "b10-sign-2"
+   ]
+  },
+  {
+   "id": "b11-line",
+   "label": "东厅 B11 · 排队入口",
+   "modes": [
+    "0",
+    "1",
+    "2"
+   ],
+   "names": [
+    "b11-line-0",
+    "b11-line-1",
+    "b11-line-2"
+   ]
+  },
+  {
+   "id": "b11-seat",
+   "label": "东厅 B11 · 座椅",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b11-seat-0",
+    "b11-seat-2"
+   ]
+  },
+  {
+   "id": "b11-sign",
+   "label": "东厅 B11 · 站台编号",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b11-sign-0",
+    "b11-sign-2"
+   ]
+  },
+  {
+   "id": "b12-line",
+   "label": "东厅 B12 · 排队入口",
+   "modes": [
+    "0",
+    "1",
+    "2"
+   ],
+   "names": [
+    "b12-line-0",
+    "b12-line-1",
+    "b12-line-2"
+   ]
+  },
+  {
+   "id": "b12-seat",
+   "label": "东厅 B12 · 座椅",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b12-seat-0",
+    "b12-seat-2"
+   ]
+  },
+  {
+   "id": "b12-sign",
+   "label": "东厅 B12 · 站台编号",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b12-sign-0",
+    "b12-sign-2"
+   ]
+  },
+  {
+   "id": "b13-line",
+   "label": "东厅 B13 · 排队入口",
+   "modes": [
+    "0",
+    "1",
+    "2"
+   ],
+   "names": [
+    "b13-line-0",
+    "b13-line-1",
+    "b13-line-2"
+   ]
+  },
+  {
+   "id": "b13-seat",
+   "label": "东厅 B13 · 座椅",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b13-seat-0",
+    "b13-seat-2"
+   ]
+  },
+  {
+   "id": "b13-sign",
+   "label": "东厅 B13 · 站台编号",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b13-sign-0",
+    "b13-sign-2"
+   ]
+  },
+  {
+   "id": "b14-line",
+   "label": "东厅 B14 · 排队入口",
+   "modes": [
+    "0",
+    "1",
+    "2"
+   ],
+   "names": [
+    "b14-line-0",
+    "b14-line-1",
+    "b14-line-2"
+   ]
+  },
+  {
+   "id": "b14-seat",
+   "label": "东厅 B14 · 座椅",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b14-seat-0",
+    "b14-seat-2"
+   ]
+  },
+  {
+   "id": "b14-sign",
+   "label": "东厅 B14 · 站台编号",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b14-sign-0",
+    "b14-sign-2"
+   ]
+  },
+  {
+   "id": "b15-line",
+   "label": "东厅 B15 · 排队入口",
+   "modes": [
+    "0",
+    "1",
+    "2"
+   ],
+   "names": [
+    "b15-line-0",
+    "b15-line-1",
+    "b15-line-2"
+   ]
+  },
+  {
+   "id": "b15-seat",
+   "label": "东厅 B15 · 座椅",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b15-seat-0",
+    "b15-seat-2"
+   ]
+  },
+  {
+   "id": "b15-sign",
+   "label": "东厅 B15 · 站台编号",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "b15-sign-0",
+    "b15-sign-2"
+   ]
+  },
+  {
+   "id": "from-west",
+   "label": "西厅走廊",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "from-west-0",
+    "from-west-2"
+   ]
+  },
+  {
+   "id": "from-east",
+   "label": "东厅走廊",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "from-east-0",
+    "from-east-2"
+   ]
+  },
+  {
+   "id": "from-mrt",
+   "label": "地铁接驳口",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "from-mrt-0",
+    "from-mrt-2"
+   ]
+  },
+  {
+   "id": "from-alighting",
+   "label": "下客通道",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "from-alighting-0",
+    "from-alighting-2"
+   ]
+  },
+  {
+   "id": "from-works",
+   "label": "临时围挡",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "from-works-0",
+    "from-works-2"
+   ]
+  },
+  {
+   "id": "from-service",
+   "label": "服务柜台",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "from-service-0",
+    "from-service-2"
+   ]
+  },
+  {
+   "id": "from-shop",
+   "label": "东厅便利店",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "from-shop-0",
+    "from-shop-2"
+   ]
+  },
+  {
+   "id": "from-paving",
+   "label": "B3 防滑地面",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "from-paving-0",
+    "from-paving-2"
+   ]
+  },
+  {
+   "id": "from-joist",
+   "label": "西厅顶灯",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "from-joist-0",
+    "from-joist-2"
+   ]
+  },
+  {
+   "id": "from-rail",
+   "label": "B3 扶手",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "from-rail-0",
+    "from-rail-2"
+   ]
+  },
+  {
+   "id": "from-dais",
+   "label": "B3 底座",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "from-dais-0",
+    "from-dais-2"
+   ]
+  },
+  {
+   "id": "from-bus",
+   "label": "车内看 B3",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "from-bus-0",
+    "from-bus-2"
+   ]
+  },
+  {
+   "id": "from-high",
+   "label": "西厅出口",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "from-high-0",
+    "from-high-2"
+   ]
+  },
+  {
+   "id": "from-bend",
+   "label": "西厅出口弯道",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "from-bend-0",
+    "from-bend-2"
+   ]
+  },
+  {
+   "id": "from-throat",
+   "label": "东厅出口",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "from-throat-0",
+    "from-throat-2"
+   ]
+  },
+  {
+   "id": "from-side",
+   "label": "下客站牌",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "from-side-0",
+    "from-side-2"
+   ]
+  },
+  {
+   "id": "sweep",
+   "label": "B3 · 179 路 · 横移",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "sweep00-0",
+    "sweep00-2",
+    "sweep01-0",
+    "sweep01-2",
+    "sweep02-0",
+    "sweep02-2",
+    "sweep03-0",
+    "sweep03-2",
+    "sweep04-0",
+    "sweep04-2",
+    "sweep05-0",
+    "sweep05-2",
+    "sweep06-0",
+    "sweep06-2",
+    "sweep07-0",
+    "sweep07-2",
+    "sweep08-0",
+    "sweep08-2",
+    "sweep09-0",
+    "sweep09-2",
+    "sweep10-0",
+    "sweep10-2",
+    "sweep11-0",
+    "sweep11-2",
+    "sweep12-0",
+    "sweep12-2",
+    "sweep13-0",
+    "sweep13-2",
+    "sweep14-0",
+    "sweep14-2",
+    "sweep15-0",
+    "sweep15-2",
+    "sweep16-0",
+    "sweep16-2",
+    "sweep17-0",
+    "sweep17-2",
+    "sweep18-0",
+    "sweep18-2",
+    "sweep19-0",
+    "sweep19-2",
+    "sweep20-0",
+    "sweep20-2",
+    "sweep21-0",
+    "sweep21-2",
+    "sweep22-0",
+    "sweep22-2",
+    "sweep23-0",
+    "sweep23-2",
+    "sweep24-0",
+    "sweep24-2"
+   ]
+  }
+ ]
+}

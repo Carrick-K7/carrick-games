@@ -1,7 +1,8 @@
 import * as T from './vendor/three.core.js'
-import {onFullSize} from './preparation.js?v=2.22.40'
-import {texture} from './geo.js?v=2.22.40'
-import {collect,windscreen} from './collection.js?v=2.22.40'
+import {onFullSize} from './preparation.js?v=2.22.43'
+import {helicopter} from './models.js?v=2.22.43'
+import {texture} from './geo.js?v=2.22.43'
+import {collect,windscreen} from './collection.js?v=2.22.43'
 
 const cast=o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true}
 
@@ -26,6 +27,79 @@ export function rollAtlas(car,travel){
  car.userData.travel=travel
  const angle=-travel/wheelRadius
  for(const level of car.levels)rotateAxles(level.object,angle)
+}
+
+// Three.LOD accepts a scalar zoom. Include the actual projection and
+// drawing buffer in it, without changing the player's camera or ray tests.
+export function fleetLens(m,software){
+ const frustum=new T.Frustum(),clip=new T.Matrix4(),bounds=new T.Sphere()
+ const initial=software?0:2
+ let armour=m.assets.atlas2
+ const airframes=[0,1].map(()=>({source:m.assets['kestrel'+initial]}))
+ const lens={matrixWorld:null,zoom:1}
+ function seen(position,radius){
+  bounds.center.copy(position)
+  bounds.radius=radius
+  return frustum.intersectsSphere(bounds)
+ }
+ function project(cam,height){
+  lens.matrixWorld=cam.matrixWorld
+  lens.zoom=height*cam.projectionMatrix.elements[5]*.65/(software?540:1080)
+  frustum.setFromProjectionMatrix(clip.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
+  lens.wantsArmour=lens.wantsAir=false
+  return lens
+ }
+ function drive(car,travel){
+  const before=car.getCurrentLevel()
+  car.updateMatrixWorld()
+  car.update(lens)
+  const close=car.levels[0],was=close.object
+  const visible=car.visible&&seen(car.position,4.5)
+  let changed=before!==car.getCurrentLevel()
+  if(armour!==m.assets.atlas2&&(!was.visible||!visible)){
+   // The field archive initially gives both upper slots the same source.
+   // Only replace an unseen slot. Shared materials stay on the other LODs.
+   const fresh=collect(m,'atlas2',true)
+   fresh.traverse(cast)
+   fresh.visible=was.visible
+   car.remove(was)
+   car.add(fresh)
+   close.object=fresh
+   armour=m.assets.atlas2
+   // Resynchronise a stationary vehicle too.
+   car.userData.travel=undefined
+   changed=true
+  }
+  rollAtlas(car,travel)
+  lens.wantsArmour=visible&&armour===m.assets.atlas1&&car.getCurrentLevel()<2
+  return changed
+ }
+ function fly(hawks,t,sharp){
+  for(let i=0;i<hawks.length;i++){
+   const a=t*.107+i*2.42-.42,rad=i?82:64
+   let {heli,blades,tail}=hawks[i]
+   heli.position.set(Math.sin(a)*rad,21+8*i+Math.sin(t*.77)*1.7,-Math.cos(a)*rad*1.74+18)
+   const visible=seen(heli.position,13)
+   const level=!software||sharp?2:0,source=m.assets['kestrel'+level]
+   const state=airframes[i]
+   if(!visible&&state.source!==source){
+    const next=state.spare?.source===source?state.spare.mesh:helicopter(m,level)
+    state.spare={source:state.source,mesh:hawks[i]}
+    next.heli.position.copy(heli.position)
+    heli.parent.add(next.heli)
+    heli.removeFromParent()
+    hawks[i]=next
+    heli=next.heli;blades=next.blades;tail=next.tail
+    state.source=source
+   }
+   // Both rotors always use the current simulation clock.
+   heli.rotation.set(-.09,-a-Math.PI/2,.18,'YXZ')
+   blades.rotation.y=t*34
+   tail.rotation.x=t*38
+   if(visible&&level===2&&source===m.assets.kestrel0)lens.wantsAir=true
+  }
+ }
+ return {project,drive,fly}
 }
 
 // Both number stamps occupy the unused bottom 68 rows of the existing

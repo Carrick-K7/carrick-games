@@ -1,12 +1,12 @@
-import {rigs} from './rigs.js?v=2.22.40'
-import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.22.40'
-import {fitModel,setLegs} from './mounts.js?v=2.22.40'
-import {support} from './attachments.js?v=2.22.40'
-import {inspectDuration} from './inspection.js?v=2.22.40'
-import {skin,poseSkin} from './blade-art.js?v=2.22.40'
-import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.22.40'
+import {rigs} from './rigs.js?v=2.22.43'
+import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.22.43'
+import {fitModel,setLegs} from './mounts.js?v=2.22.43'
+import {support} from './attachments.js?v=2.22.43'
+import {inspectDuration} from './inspection.js?v=2.22.43'
+import {skin,poseSkin} from './blade-art.js?v=2.22.43'
+import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.22.43'
 import * as T from './vendor/three.core.js';
-import {collect} from './collection.js?v=2.22.40';
+import {collect} from './collection.js?v=2.22.43';
 // Material Maker, packed by tools/finish/bake.mjs. A 32×32 roughness
 // channel lives beside this code so a cold load needs no extra requests.
 const oxideTile='ETJEZVZml7ureGZFM0REEjMzQ0RUVXWIiHdmVUVlVkRFVYaIiHiHd3eYiFdVVVVVeEVEVXaYuqqamXlWdYiZmXdmZVZ2mKqaqruaiJiZiHiJd1ZEVIeYmamqmpmpqqqqq3g2MkN1mJmZqaqqqruqyplnRkNUdoh4d3d3d4eId5eqilc0M1R3iKmqmniHiIipmJmJZ1VEVVV1mJqJiHh2iImIZ2ZWRFRVdpi6q7q7q5qIiIiZeDUyNENlh4iIiIiIeFZld2dFZIeIiKm7u8yribuaeGdGEzJkZneIiIiZmamZiWdmVjQyQ0Rld5iqqpqZiJmId2c1Q2V2mMrdzKuaiHeIiIiYaHaHiImZqpqZmXhmh5i6qpmZiZiZmaqrqnlmM1Rmh4mIiGd2Z3eHeHdXNEVldpeJiJmJmHh3d3d3d1Y0U3apqqqqmpmJiIiommhFiXd3d3eHmaqqmnhnh5iamIlnZnd3h5iaqYlnRVWXmpmaeGdVdajL3e68eUZUh6mqd3dmVnWoqru7mnhWZYeIeHZWRUREhqm6qolXRFRmdmZ3VkU0M2SYqqqJZ0VUZnZ3eHeHeHeXqru7mnhWVWaGiJipmolndoiZmXhWVERUdYhEZWZ2Z2aHmIlnRUM0M1RFVXaIqZp4h5iJd0ZDVGV2V0N1d5iJZ5a7q4lnRTNUVTQ='
@@ -736,6 +736,16 @@ export function rover(m,software){
  const car=new T.LOD();car.autoUpdate=false;
  for(let l=2;l>=0;l--){
   const shell=collect(m,'atlas'+l,true)
+  // Both field and full archives contain the same silhouette group.
+  // Share geometry, not parent transforms or per-vehicle visibility.
+  if(l===0){
+   const source=car.levels[1].object.userData.parts.profile
+   if(source){
+    const profile=source.clone()
+    shell.userData.parts.profile=profile
+    shell.add(profile)
+   }
+  }
   shell.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true})
   car.addLevel(shell,l===2?0:l===1?(software?6:16):(software?14:44),.075)
  }

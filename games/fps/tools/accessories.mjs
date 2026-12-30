@@ -5,7 +5,15 @@ import {shellTrim,wrappedGrip,shoulderPad,magazineCover} from './trim.mjs'
 import {Sculpt,TAU,cos,sin,reliefChart} from './mesh.mjs'
 const metal=0x3a4249,dark=0x1c252e,black=0x12191f,lip=0x778188,pale=0xabb8be,
  brass=0xcd9b5e,clay=0x9b805d,honey=0xf2ba48,green=0x626744,mid=0x51595c
-const keys=['micro','holo','reflex','enclosed','compact','prism','precision','variable','can','pbs','shortCan','brake','comp','flash','grip','pod','wrap','beam','miniBeam','extended','curve','drum','belt','loops','pouch','pull','pad','chargerCase','strip','enbloc','cartridge','link','case','vmx','vertical','tape','greenBeam','ranger','cheek']
+// Storage order only. Neighbouring mounts and optics share vertex,
+// index and finish patterns in the lossless starter archive.
+const keys=[
+ 'extended','curve','drum','belt','loops','pouch','pull','pad','cheek','ranger',
+ 'chargerCase','strip','enbloc','cartridge','link','case',
+ 'grip','pod','vertical','wrap','tape','beam','miniBeam','greenBeam',
+ 'micro','holo','vmx','reflex','enclosed','compact','prism','precision','variable',
+ 'can','pbs','shortCan','brake','comp','flash'
+]
 export function accessories(){
  // Only the offline bake uses build123d. Ship the existing two mesh levels.
  const profiles=JSON.parse(readFileSync(process.env.FPS_VMX||'../../.ci/vmx.json','utf8'))

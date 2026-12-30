@@ -386,7 +386,14 @@ export function courier(l){
   skin()
   g.box(s*.543,1.464,2.559,.984,1.595,.02)
   serviceTag(g,s)
+  // The two rear mud flaps break the silhouette beneath the doors.
+  g.use('rubber',shadow)
+  g.box(s*1.051,.269,2.181,.225,.454,.039,0,[.12,0,0])
   if(!close){
+   // Represent the folded glass, casing and stem by their combined
+   // envelope, from the top of the door seal to the outer mirror edge.
+   g.use('rubber',seal)
+   g.box(s*1.121,1.463,-2.195,.106,.323,.195)
    g.joint('body').use('painted',0x712b1e)
    g.box(s*1.07,.99,2.552,.114,.487,.049)
    g.joint('coachwork')
@@ -397,7 +404,6 @@ export function courier(l){
   g.box(.561*s,.723,2.556,.27,.058,.049)
   g.box(s*1.154,.689,.147,.013,.084,2.029)
   g.box(s*1.154,.689,2.329,.013,.084,.252)
-  g.box(s*1.051,.269,2.181,.225,.454,.039,0,[.12,0,0])
   g.box(s*1.079,.905,-.964,.019,.976,.026)
   g.box(s*1.101,1.068,-1.189,.042,.057,.196)
   g.box(s*1.116,1.704,-1.891,.018,.78,.048)

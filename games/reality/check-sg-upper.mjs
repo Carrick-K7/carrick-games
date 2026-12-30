@@ -301,9 +301,10 @@ console.log('JM16 upper floor bays',through,'street bays',streetSlots,'occupied'
  assert(parts.length>6)
  let tested=0
  for(const [i,p]of parts.entries()){
-  const {x,y,z,r}=bounds[i]
+  const {x,y,z,r,hx,hy,hz}=bounds[i]
   for(let j=0;j<p.length;j+=8){
    const dx=Math.fround(p[j])-x,dy=Math.fround(p[j+1])-y,dz=Math.fround(p[j+2])-z
+   if(abs(dx)>hx+.001||abs(dy)>hy+.001||abs(dz)>hz+.001)assert.fail('outside street box '+i)
    if(dx*dx+dy*dy+dz*dz>r*r)assert.fail('material '+i+' vertex '+j/8+' outside district')
    tested++
   }

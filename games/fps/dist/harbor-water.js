@@ -1,6 +1,6 @@
 import * as T from './vendor/three.core.js'
-import {coast} from './harbour.js?v=2.22.40'
-import {skyShader} from './daylight.js?v=2.22.40'
+import {coast} from './harbour.js?v=2.22.43'
+import {skyShader} from './daylight.js?v=2.22.43'
 
 // The R/G components hold periodic slopes, B holds chips and A holds
 // low-frequency runoff. Both paths use world XZ, irrespective of camera.

@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import {createCanvas,Path2D} from '@napi-rs/canvas'
 import * as T from '../dist/vendor/three.core.js'
 import {loadArt} from '../tools/framebench.cjs'
-import {paint} from '../dist/geo.js?v=2.22.40'
-import {dress} from '../dist/collection.js?v=2.22.40'
-import {finish} from '../dist/finish.js?v=2.22.40'
-import {collapsedAtlas,refineScorch,rollAtlas,wheelRadius} from '../dist/fleet.js?v=2.22.40'
-import {rover} from '../dist/models.js?v=2.22.40'
+import {paint} from '../dist/geo.js?v=2.22.43'
+import {dress} from '../dist/collection.js?v=2.22.43'
+import {finish} from '../dist/finish.js?v=2.22.43'
+import {collapsedAtlas,refineScorch,rollAtlas,wheelRadius} from '../dist/fleet.js?v=2.22.43'
+import {rover} from '../dist/models.js?v=2.22.43'
 
 Object.assign(globalThis,{Path2D,document:{createElement:()=>createCanvas(1,1)}})
 const art=await loadArt(),m=dress(paint(art),art)
@@ -39,6 +39,41 @@ assert(sheet.image.width===1024&&sheet.image.height===512)
 let rays=0,ghosts=0,nuts=0
 const gaps=[]
 roverModel.updateMatrixWorld(true)
+// Inspect the first surface seen through the cages. Both lamp clusters
+// used to disappear behind solid trim in the resident model. Cast through
+// the openings and through the rods, on both sides at all three distances.
+for(const [level,{object}] of roverModel.levels.entries()){
+ function sample(x,y,side){
+  cast.set(new T.Vector3(x*.0111,(342.5-y)*.00915,side*4),new T.Vector3(0,0,-side))
+  const hit=cast.intersectObjects(object.children,true)[0]
+  const label='level '+level+' at '+x+','+y
+  assert(hit,label)
+  const colors=hit.object.geometry.attributes.color
+  const ids=[hit.face.a,hit.face.b,hit.face.c]
+  const [r,g,b]=[0,1,2].map(c=>ids.reduce((v,i)=>v+colors.getComponent(i,c),0)/3)
+  return {r,g,b,mat:hit.object.material.name,distance:hit.distance,label}
+ }
+ for(const s of [-1,1]){
+  const rearBar=sample(s*86,198,1),frontBar=sample(s*65,201,-1)
+  for(const dx of [-4,4])for(const y of [198,204,214,220]){
+   const {r,g,b,mat,distance,label}=sample(s*(86+dx),y,1)
+   assert.equal(mat,'painted',label)
+   assert(rearBar.distance<distance,label)
+   assert(y<209?r>.16&&r>4*g:g>.23&&b>.15&&g>.7*r,label)
+  }
+  for(const x of [57.4,62.2,63.9,74.4,79.2,81.6])for(const y of [201,207]){
+   const {r,g,b,mat,distance,label}=sample(s*x,y,-1)
+   assert.equal(mat,level===0?'glass':'painted',label)
+   assert(frontBar.distance<distance,label)
+   assert(x<70?g>.22&&b>.16:r>.1&&r>1.4*g&&g>1.5*b,label)
+  }
+  for(const y of [132,200]){
+   const {mat,label}=sample(s*65,y,1)
+   assert.equal(mat,level===0?'silver':'metal',label)
+  }
+ }
+}
+
 for(const s of [-1,1])for(const [i,z] of [373,593,739].entries()){
  const key='wheel_'+(s<0?'L':'R')+'_'+i
  const parts=roverModel.levels[0].object.userData.parts[key].children

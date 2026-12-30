@@ -338,6 +338,43 @@ export function sphereVisible(x,y,z,r){
  const depth=forward*ct-dy*st
  return depth>=-r&&Math.abs(dx*c+dz*s)<=tx*depth+r*padX&&Math.abs(dy*ct+forward*st)<=ty*depth+r*padY
 }
+// Static street meshes use world-space vertices. A long kerb or soffit
+// can lie entirely off screen even when its bounding sphere meets the
+// frustum. Use the support point of its box for each of the five planes.
+// The quarter metre margin covers the two Float32 coordinate conversions.
+const streetView={
+ revision:0,planes:Array.from({length:5},()=>({})),
+ intersects(b){
+  const x=b.x-this.x,y=b.y-this.y,z=b.z-this.z
+  for(let i=0;i<5;i++){
+   const p=this.planes[i]
+   if(x*p.x+y*p.y+z*p.z+b.hx*p.ax+b.hy*p.ay+b.hz*p.az < -p.margin)return false
+  }
+  return true
+ }
+}
+function streetPlane(index,x,y,z){
+ const p=streetView.planes[index]
+ p.x=x;p.y=y;p.z=z
+ p.ax=Math.abs(x);p.ay=Math.abs(y);p.az=Math.abs(z)
+ p.margin=.25*Math.hypot(x,y,z)
+}
+// Use the actual eye after terrain adjustment and the active pass's
+// viewport, including a mirror whose destination is smaller than its source.
+export function streetFrustum(){
+ const v=streetView
+ if(v.revision&&px===v.x&&py===v.y&&pz===v.z&&c===v.c&&s===v.s&&
+    ct===v.ct&&st===v.st&&tx===v.tx&&ty===v.ty)return v
+ v.x=px;v.y=py;v.z=pz;v.c=c;v.s=s;v.ct=ct;v.st=st;v.tx=tx;v.ty=ty
+ const x=s*ct,y=-st,z=-c*ct
+ streetPlane(0,x,y,z)
+ streetPlane(1,x*tx+c,y*tx,z*tx+s)
+ streetPlane(2,x*tx-c,y*tx,z*tx-s)
+ streetPlane(3,x*ty+s*st,y*ty+ct,z*ty-c*st)
+ streetPlane(4,x*ty-s*st,y*ty-ct,z*ty+c*st)
+ v.revision++
+ return v
+}
 // Approximate apparent radius in physical pixels. The camera and focal
 // length are different in each mirror, the vehicle studio and the street.
 export function apparentRadius(x,y,z,r){

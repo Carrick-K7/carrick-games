@@ -7,6 +7,26 @@ import {halls} from '../dist/layout.js'
 import {sockets,variantsFor} from '../dist/attachments.js'
 import {galleryItems} from '../dist/loadout.js'
 
+// The first occurrence and immediate repeat are separate probes.
+// All actions use the stock full-scene study, not stand-in geometry.
+export function programViews(){
+ const frames=[studyViews,hardwareViews,flashViews,fittingViews,impactViews,
+  smokeViews,looseViews,accessViews,handViews,operatorViews].flatMap(f=>f())
+ return [
+  'burn-bay-17','burn-across-17','aim-vmx','aim-prism','fit-grip','blade-10',
+  'pier-throw-0.245','pier-rocket-0.516','pier-case-0.209','west-climb-1.68',
+  'drop-yard-5','load-5','load-0','load-7','load-20','line-0','pier-1-full-front',
+  'chip-wood-84','chip-pool-84','mist-blast-132','mist-blast-573'
+ ].flatMap(name=>{
+  const view=frames.find(f=>f.name===name)
+  if(!view)throw Error('Missing shader probe '+name)
+  // The full scope hides the held rig. Sample on the way up while its
+  // lens and mount still draw. Confirm the selected part on both frames.
+  if(name==='aim-prism')view.t=.74
+  return [{...view,settle:1},{...view,settle:1,name:name+'-repeat'}]
+ })
+}
+
 export function studyViews(){
  const views=[]
  const add=(name,pose,gun=14,action='',t=0,optic='')=>
@@ -65,6 +85,29 @@ export function uniformGripViews(){
   }
  }
  return frames
+}
+
+// Open strip inside the western yard. Keep the actor in the centre,
+// without a wall or a parked vehicle between the two sides of a band.
+export function rangeViews(clearLanes=false){
+ const shots=[]
+ for(const [name,voice,angle] of [
+  ['optic',2,1.54],['belt',7,-1.31],['stock',14,1.52],['drum',20,-1.42],['rear',5,-2.55]
+ ]){
+  for(const d of [4.3,5.4,7,16,20,23,26,30,38,56,85,110,126]){
+   const actor={voice,team:1,angle,move:0,phase:.92,person:18+voice%6}
+   shots.push({name:'band-'+name+'-'+Math.round(d*10),gun:14,action:'uniform',actor,
+    pose:[-19,194,-19,194-d,-Math.atan(.64/d)]})
+  }
+ }
+ // The original line passes a lamp at x = -18.6. Bracket the post
+ // without removing any cover, fog, lights or effects from the round.
+ if(clearLanes)return shots.flatMap(shot=>[-17.7,-19.45].map((x,i)=>{
+  const pose=shot.pose.slice()
+  pose[0]=pose[2]=x
+  return {...shot,name:'pier'+i+'-'+shot.name,pose}
+ }))
+ return shots
 }
 
 export function operatorViews(){
