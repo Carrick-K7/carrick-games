@@ -1,12 +1,12 @@
-import {fallState} from './fallen.js?v=2.22.42'
-import {deckAt} from './layout.js?v=2.22.42'
-import {bind,characterPose,hanging} from './motion.js?v=2.22.42'
-import {mannequin} from './skin.js?v=2.22.42'
+import {fallState} from './fallen.js?v=2.22.43'
+import {deckAt} from './layout.js?v=2.22.43'
+import {bind,characterPose,hanging} from './motion.js?v=2.22.43'
+import {mannequin} from './skin.js?v=2.22.43'
 export {characterPose}
 import * as T from './vendor/three.core.js';
-import {texImage,texture} from './geo.js?v=2.22.42';
-import {carryFor} from './carry.js?v=2.22.42'
-import {kits,clamp,trace} from './world.js?v=2.22.42';
+import {texImage,texture} from './geo.js?v=2.22.43';
+import {carryFor} from './carry.js?v=2.22.43'
+import {kits,clamp,trace} from './world.js?v=2.22.43';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Undo tools/packing.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.
@@ -697,10 +697,15 @@ export function infantry(world,m,software,arms){
   });batches.push(parts)
  }
  const pools=Array.from({length:4},()=>[]),used=new Uint8Array(4)
+ function borrowSkin(team,lod,n){
+  const pool=pools[team*2+lod-2]
+  if(pool[n])return pool[n]
+  const actor=mannequin(teams[team],'recon'+(lod-1),software)
+  actor.visible=false;pool.push(actor);world.add(actor)
+  return actor
+ }
  function applySkin(team,lod,joints,who){
-  const k=team*2+lod-2,n=used[k]++
-  let actor=pools[k][n]
-  if(!actor){actor=mannequin(teams[team],'recon'+(lod-1),software);pools[k].push(actor);world.add(actor)}
+  const actor=borrowSkin(team,lod,used[team*2+lod-2]++)
   actor.visible=true;actor.updatePose(joints,who)
  }
  // Keep settled models separate from the live 16-player instance buffers.
@@ -860,6 +865,18 @@ export function infantry(world,m,software,arms){
   for(const batch of batches)for(const {mesh} of batch){mesh.visible=mesh.count>0;mesh.instanceMatrix.needsUpdate=true}
   for(let k=0;k<4;k++)for(let n=used[k];n<pools[k].length;n++)pools[k][n].visible=false
 
+ }
+ // On an empty deployment no skinned mesh participates in the opening
+ // pass. The two teams and both near LODs use the same program variants.
+ // Borrow an actual pool slot, then let the next visible ally reuse it.
+ draw.reserveSkin=function*(){
+  if(software||pools.some(pool=>pool.length))return
+  const actor=borrowSkin(0,2,0),seen=new Set()
+  for(const mesh of actor.children){
+   if(!mesh.isSkinnedMesh||seen.has(mesh.material))continue
+   seen.add(mesh.material)
+   yield mesh
+  }
  }
  // A fading uniform needs different shaders from a living soldier. One real
  // pooled rig of each kind covers the rigid and skinned variants on both teams.

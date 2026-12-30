@@ -7,6 +7,26 @@ import {halls} from '../dist/layout.js'
 import {sockets,variantsFor} from '../dist/attachments.js'
 import {galleryItems} from '../dist/loadout.js'
 
+// The first occurrence and immediate repeat are separate probes.
+// All actions use the stock full-scene study, not stand-in geometry.
+export function programViews(){
+ const frames=[studyViews,hardwareViews,flashViews,fittingViews,impactViews,
+  smokeViews,looseViews,accessViews,handViews,operatorViews].flatMap(f=>f())
+ return [
+  'burn-bay-17','burn-across-17','aim-vmx','aim-prism','fit-grip','blade-10',
+  'pier-throw-0.245','pier-rocket-0.516','pier-case-0.209','west-climb-1.68',
+  'drop-yard-5','load-5','load-0','load-7','load-20','line-0','pier-1-full-front',
+  'chip-wood-84','chip-pool-84','mist-blast-132','mist-blast-573'
+ ].flatMap(name=>{
+  const view=frames.find(f=>f.name===name)
+  if(!view)throw Error('Missing shader probe '+name)
+  // The full scope hides the held rig. Sample on the way up while its
+  // lens and mount still draw. Confirm the selected part on both frames.
+  if(name==='aim-prism')view.t=.74
+  return [{...view,settle:1},{...view,settle:1,name:name+'-repeat'}]
+ })
+}
+
 export function studyViews(){
  const views=[]
  const add=(name,pose,gun=14,action='',t=0,optic='')=>
