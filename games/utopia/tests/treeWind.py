@@ -12,10 +12,13 @@ import numpy as np
 scene = r"""
 import assert from 'node:assert/strict'
 import {Vector3} from 'three'
-import {Kit, shapes} from './src/kit.ts'
+import {hedge, shrubs} from './src/hedges.ts'
+import {bankGrass, treeBed, flowering} from './src/meadow.ts'
+import {Kit, shapes, distantCanopies, horizonCanopies} from './src/kit.ts'
 import {branchFrames} from './src/arbor.ts'
 import {tree, palm, wood} from './src/botany.ts'
 import {vert} from './src/shaders.ts'
+import {boughVert} from './src/treeShade.ts'
 
 const rows=[], fixed=[], links=[], neighbours=[], fronds=[]
 function sample(batch, geom, at, index=0) {
@@ -78,7 +81,45 @@ for(let j=0;j<9;j++){
   fixed.push(sample(fan,g,new Vector3(),j))
   fronds.push(sample(fan,g,new Vector3().fromBufferAttribute(p,tip),j))
 }
-console.log(JSON.stringify({vert,rows,fixed,links,neighbours,fronds}))
+// Follow the ground-contact vertices on all shrub forms, a raised bed,
+// a grass tuft and the six flowers on an inclined bank. Source each matrix
+// from the planting routine, including its tilt and the planter's wind flag.
+const feet=[], tops=[], seen=new Set()
+function baseAndTip(batch, levels){
+  if(seen.has(batch.kind))return
+  seen.add(batch.kind)
+  for(const key of [batch.kind, distantCanopies.get(batch.kind), horizonCanopies.get(batch.kind)].slice(0,levels)){
+    const {position:p,uv}=shapes[key].attributes
+    const take=i=>rows.push([p.getX(i),p.getY(i),p.getZ(i),uv.getX(i),uv.getY(i),
+        ...batch.fx.slice(0,4), ...batch.mat.slice(0,16)])-1
+    const before=feet.length
+    let high=0
+    for(let i=0;i<p.count;i++){
+      if(p.getY(i)<=0)feet.push(take(i))
+      if(p.getY(i)>p.getY(high))high=i
+    }
+    assert(feet.length>before && p.getY(high)>.1)
+    tops.push(take(high))
+  }
+}
+const slope=(x,z)=>.13*x-.09*z
+for(let i=0;i<96 && seen.size<14;i++){
+  const planted=new Kit(null,false,true), x=1.1+i*.2, z=1+.23*i
+  hedge(planted,x,0,z,.85,0x547139,.76)
+  bankGrass(planted,slope,x,z,.47,.31,.65,0x658763,true)
+  if(!i){
+    bankGrass(planted,slope,4,2,.62,.35,.42)
+    treeBed(planted,-3.15,.25)
+  }
+  for(const batch of planted.buckets.values()){
+    assert(batch.fx[0]===4)
+    baseAndTip(batch,shrubs.includes(batch.kind)?3:2)
+  }
+}
+assert(shrubs.every(name=>seen.has(name))&&flowering.every(name=>seen.has(name)))
+assert.equal(seen.size,14)
+assert.equal(tops.length,34)
+console.log(JSON.stringify({vert,boughVert,rows,fixed,links,neighbours,fronds,feet,tops}))
 """
 data = json.loads(subprocess.check_output(
     ['node', '--experimental-transform-types', '--input-type=module', '-e', scene],
@@ -113,6 +154,42 @@ for frame, points in enumerate(positions):
     vao.transform(out, mode=gl.POINTS, vertices=len(rows))
     points[:] = np.frombuffer(out.read(), 'f4').reshape((-1, 3))
 assert ctx.error == 'GL_NO_ERROR' and np.isfinite(positions).all()
+
+
+# The local projector has its own light-space camera. Check the actual
+# depth vertex output, with identity projection, against the visible
+# vertices while the sun and the viewing position are independent.
+light = ctx.program(vertex_shader=prefix + data['boughVert'], varyings=['gl_Position'])
+for name in ['projectionMatrix', 'viewMatrix']:
+    light[name].write(np.eye(4, dtype='f4').tobytes())
+light['observer'].value = (7., 2.5, 7.)
+checked = 0
+max_offset = 0.
+for species in np.unique(rows[:, 5:9], axis=0):
+    if species[0] != 4 or species[1] == 1:
+        continue
+    selected = np.flatnonzero((rows[:, 5:9] == species).all(axis=1))
+    light['species'].value = tuple(species)
+    arrays = [(ctx.buffer(rows[selected, a:b].tobytes()), fmt, name)
+              for name, a, b, fmt in [('position', 0, 3, '3f'), ('uv', 3, 5, '2f'),
+                                      ('instanceMatrix', 9, 25, '16f')]]
+    arrays.append((ctx.buffer(directions[selected].tobytes()), '3f', 'normal'))
+    caster = ctx.vertex_array(light, arrays)
+    projected = ctx.buffer(reserve=len(selected)*16)
+    for frame in range(0, 721, 15):
+        light['time'].value = frame / 60
+        caster.transform(projected, mode=gl.POINTS, vertices=len(selected))
+        clip = np.frombuffer(projected.read(), 'f4').reshape((-1, 4))
+        assert np.isfinite(clip).all() and (clip[:, 3] == 1).all()
+        err = np.linalg.norm(clip[:, :3] - positions[frame, selected], axis=1)
+        max_offset = max(max_offset, float(err.max()))
+        checked += len(selected)
+    caster.release()
+    projected.release()
+    for buf, _, _ in arrays:
+        buf.release()
+assert ctx.error == 'GL_NO_ERROR' and checked > 10000 and max_offset < 2e-5, (checked, max_offset)
+print('Moving depth samples', checked, 'largest world offset', max_offset)
 
 # Compare against the unbent world positions, including the first frame.
 m = rows[:, 9:].reshape((-1, 4, 4))
@@ -155,5 +232,9 @@ for left, right in data['neighbours']:
         assert length(positions[:, near] - positions[:, far]).max() < 2e-5
     assert length(motion[:, left] - motion[:, right]).max() > .004
 assert length(motion[:, data['fronds']]).max(axis=0).min() > .005
+ground = length(motion[:, data['feet']]).max()
+tips = length(motion[:, data['tops']]).max(axis=0).min()
+assert ground < 2e-5 and tips > .0005, (ground, tips)
+print('Ground anchors', len(data['feet']), 'drift', float(ground), 'smallest tip travel', float(tips))
 print('PASS wind over', len(positions), 'frames, joints', len(a), 'anchors', len(data['fixed']),
       'gap', float(gap), 'drift', float(drift), 'largest step', float(step))

@@ -1,3 +1,4 @@
+import { HedgeBatch } from './hedgeBatch.ts'
 import type { ShopWalls } from './shopWalls.ts'
 import { rigidBounds } from './tileBounds.ts'
 import { ShopOpening } from './shopOpening.ts'
@@ -194,6 +195,9 @@ const temp = new T.Matrix4(),
   up = new T.Vector3(0, 1, 0)
 export class Kit {
   buckets = new Map<string, Bucket>()
+  // Only static woodlands contribute to the moving sun projection.
+  readonly swaying: Bucket[] = []
+  private hedges?: HedgeBatch
   // Optional control indices travel with their instances through the LOD sort.
   // Only occupied buildings need a mapping, never the moving actors.
   control?: (fx: number[], x: number, y: number) => number | undefined
@@ -241,6 +245,8 @@ export class Kit {
     return !e || (e.x-m[12])**2+(e.y-m[13])**2+(e.z-m[14])**2<range*range
   }
   reset(eye?: T.Vector3) {
+    this.hedges?.dispose()
+    this.hedges=undefined
     this.batch?.dispose()
     this.batch = undefined
     this.observer = this.dynamic ? eye : undefined
@@ -373,11 +379,14 @@ export class Kit {
     this.part(k, (x + X) / 2, (y + Y) / 2, (z + Z) / 2, d, l, d, c, f)
   }
   flush() {
+    this.hedges?.dispose()
+    this.hedges=undefined
     this.batch?.dispose()
     this.batch = undefined
     this.lastDetail = -1
     this.mapAltitude = this.dynamic ? Infinity : mapDistance
     this.views.clear()
+    this.swaying.length=0
     for (const b of this.buckets.values()) {
       const count = b.mat.length / 16
       if (!count) {
@@ -457,6 +466,8 @@ export class Kit {
         a.needsUpdate = true
       }
       if (!this.dynamic) {
+        if(b.fx[0]===4 && (forestGroups.has(b.kind)||fineFoliage.has(b.kind)))
+          this.swaying.push(b)
         m.computeBoundingSphere()
         b.bounds = this.chunk && !effects.has(b.kind)
           ? rigidBounds(m, b.fx, [b.full, b.reduced, b.skyline, b.overview], b.bounds)
@@ -477,7 +488,10 @@ export class Kit {
     if (this.dynamic) return
     const pv = this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     const last = this.views.get(layer)
-    if (last?.equals(pv) && (layer !== 1 || this.previousWall === wall)) return
+    if (last?.equals(pv) && (layer !== 1 || this.previousWall === wall)) {
+      this.hedges?.project(layer,false)
+      return
+    }
     if (layer === 1) this.previousWall = wall
     if (last) last.copy(pv)
     else this.views.set(layer, pv.clone())
@@ -502,11 +516,21 @@ export class Kit {
       if (seen) mesh.layers.enable(layer)
       else mesh.layers.disable(layer)
     }
+    this.hedges?.project(layer,true)
   }
   // Only the renderer opts in, once the main view, mirror and shadow
   // agree on the last detail level. Inspection tools still see each tile.
   batchOverview() {
-    if (!this.chunk || this.lastDetail !== -2) return
+    if(!this.chunk)return
+    if(!this.hedges && this.swaying.length){
+      // Only complete static tiles can share a draw. Keep variable counts,
+      // independent materials and controlled attributes on their original mesh.
+      const fixed=this.swaying.filter(b=>!b.levels && !b.controls && !effects.has(b.kind) &&
+        (!b.near || b.fx[1]===4))
+      this.hedges=new HedgeBatch(this.root,fixed)
+      this.views.clear()
+    }
+    if (this.lastDetail !== -2) return
     this.batch ??= new MapBatch(this.root, this.buckets.values())
     this.batch.show(true)
   }
@@ -520,6 +544,7 @@ export class Kit {
     // to a fixed sphere changes by at most the camera displacement.
     if (this.lastDetail === key && (overview || eye.equals(this.lastEye) ||
       eye.distanceToSquared(this.lastEye) < this.safeStep2)) return
+    this.hedges?.invalidate()
     let margin = .7
     this.batch?.show(false)
     this.lastDetail = key

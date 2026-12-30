@@ -48,9 +48,9 @@ for (let design = 0; design < 6; design++) {
     assert.equal(planting.length, 1)
     const [patch] = planting
     const boughs = [...k.buckets.values()].filter(b => woodyDetail.has(b.kind))
-    assert.equal(boughs.length, 2)
+    assert.equal(boughs.length, 1)
     const woody = boughs.reduce((sum, b) => sum + b.full.index.count / 3 * b.mesh.count, 0)
-    assert(woody <= 10218 && triangles - woody < 4200 && triangles < 14400)
+    assert(woody <= 5256 && triangles - woody < 3200 && triangles < 8400)
     for (const z of [6.2, 24]) {
       k.detail(new Vector3(0, 1.26, z).applyMatrix4(base), 80)
       assert(patch.mesh.visible)
@@ -62,7 +62,7 @@ for (let design = 0; design < 6; design++) {
         drawn += (g.index?.count ?? g.attributes.position.count) * mesh.count / 3
       }
       if (z === 6.2) assert.equal(drawn, triangles)
-      else assert(drawn < 5000)
+      else assert(drawn < 1500)
     }
     for (const z of [6.2, 121]) {
       const eye = new Vector3(0, 1.26, z).applyMatrix4(base)

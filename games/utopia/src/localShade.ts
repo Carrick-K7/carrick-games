@@ -4,6 +4,7 @@
 import * as T from 'three'
 import type { Display } from './renderer.ts'
 import { smooth } from './math.ts'
+import { TreeShade } from './treeShade.ts'
 
 export class LocalShade {
   atlas = new T.WebGLRenderTarget(2,1,{
@@ -25,6 +26,7 @@ export class LocalShade {
   private half = 0
   private resolution = 0
   staticPasses = 0
+  private readonly trees = new TreeShade()
 
   resize(level:number, limit:number) {
     const size=Math.min([768,1280,2048][level],Math.floor(limit/2))
@@ -96,6 +98,7 @@ export class LocalShade {
     const { r, cam, scene, u }=d, l=this.camera
     const review=this.aim(cam,u.sun.value,u.roomFrame.value,u.roomExtent.value,u.roomWindow.value,u.day.value,refresh,enclosed)
     if(!this.params.w)return
+    const outdoors=this.params.w>0 && !enclosed
     const tile=(index:number)=>{
       const s=this.resolution
       this.atlas.viewport.set(index*s,0,s,s)
@@ -114,17 +117,25 @@ export class LocalShade {
         else{
           l.layers.set(4)
           for(const k of d.staticKits)k.clip(l,4)
+          if(outdoors)this.trees.gather(d.staticKits,this.projection)
           r.render(scene,l)
+          this.trees.restore()
         }
         this.staticPasses++
       }
       tile(1)
       l.layers.set(0)
+      if(outdoors){
+        this.trees.update(cam.position,u.time.value)
+        scene.add(this.trees.root)
+      }
       r.render(scene,l)
     }catch(error){
       this.valid=false
       throw error
     }finally{
+      this.trees.restore()
+      this.trees.root.removeFromParent()
       scene.overrideMaterial=override
       d.sky.visible=sky
       d.water.visible=water

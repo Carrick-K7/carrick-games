@@ -1,6 +1,7 @@
 import { cableCars, drive, haul, saddles } from './ropeway.ts'
 import * as T from 'three'
 import { reliefGrid } from './landform.ts'
+import { scatter, shelter } from './litter.ts'
 import { bankGrass } from './meadow.ts'
 import { Kit, custom, cream, ink, iron, gold } from './kit.ts'
 import {
@@ -146,8 +147,11 @@ export function highlands(k: Kit) {
     )
       continue
     const m = sin(x * 0.37) + cos(z * 0.43) + sin(x * 0.18 + z * 0.11)
-    if (m > -0.65 && r() < 0.65 && y < 34) tree(k, x, z, 2.66 + r() * 4.32, r, y - 0.49)
-    else if (m < -0.65)
+    if (m > -0.65 && r() < 0.65 && y < 34) {
+      const c=shelter(x,z,y,-m*.382)*Math.min(1,(37-y)/9)
+      scatter(k,slope.ground,x,z,c,(u,w)=>trailGround({x:u,z:w})<=0)
+      tree(k,x,z,(2.66+r()*4.32)*(.783+.363*c),r,slope.ground(x,z)-.315)
+    } else if (m < -0.65)
       k.add('boulder', x, y - 0.31, z, 1.9 + r(), 1 + r() * 1.5, 1.5 + r() * 2, 0x9c9786, 60, r() * pi, 0.2, 0.26)
     else bankGrass(k,slope.ground,x,z,1.74,.87,pi*r())
   }

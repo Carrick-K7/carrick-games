@@ -117,6 +117,7 @@ export function meadow(
   a: number,
   c = 0x708f46,
   flowers: boolean | 'planter' = false,
+  setback = 0,
 ) {
   const near = k.near
   k.near = true
@@ -125,7 +126,8 @@ export function meadow(
   const id=flowers==='planter' ? flowering[pattern(Math.round(17*x),Math.round(17*z))] :
     flowers ? flowering[variety(k,x,z)] : plain
   // Growing crops keep their existing single draw on dynamic kits.
-  k.add(k.dynamic ? distantCanopies.get(id)! : id, x, y, z, d, h, d, c, wind, a)
+  // Choose the species at the original site before moving the flower strip.
+  k.add(k.dynamic ? distantCanopies.get(id)! : id, x+setback*sin(a), y, z+setback*cos(a), d, h, d, c, wind, a)
   k.near = near
 }
 
