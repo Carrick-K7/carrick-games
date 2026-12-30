@@ -341,17 +341,19 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     if(frame.elements[13]>=7.19)teaSetting(kit,x,y,z,'terrace');
     else upperTea(frame,x,y,z);
   }
+  const crystal=new THREE.MeshStandardMaterial({roughness:.133,metalness:.037,
+    vertexColors:true,transparent:true,depthWrite:false});
+  crystal.name='Bedroom/fluted glass';
   const bedStock:THREE.BufferGeometry[]=[];
   function bed(definition: typeof VILLA_BEDS[number]) {
     const { origin, yaw, width: w, id } = definition;
     at(origin.x, origin.y, origin.z, yaw, () => {
-      bedStock.push(...fitBower(root,closeStock,kit.m,sewn,frame,definition));
+      bedStock.push(...fitBower(root,closeStock,kit.m,sewn,frame,definition,crystal));
       const pillow = new THREE.Object3D(); pillow.name = `${id}/pillow`;
       pillow.position.set(definition.pillow.x, definition.pillow.y, definition.pillow.z);
       pillow.userData = { count: 1, centered: true, width: definition.pillowWidth }; root.add(pillow);
       hit(0, 0, 0, w + 0.15, 0.98, 3.8, id); seatMarker(id, w + 0.15, 3.8);
       for (const side of [-1, 1]) at(side * (w / 2 + 0.55), 0, 1.27, 0, () => {
-        at(0, 0, 0, Math.PI, () => cabinet(kit, .72, .65, .60, 1, cream, oak));
         at(0, .60, 0, 0, () => lamp()); hit(0, 0, 0, .72, .6, .65);
       });
     });
@@ -602,7 +604,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   // One coherent lounge rug, not two overlapping coplanar rugs.
   rug(23, 3.617, 5.6, 9.2, 5.6, 0.028, 'reed');
   at(27.2, 3.6, -4.6, 0, () => lamp(true)); plant(18.6, 3.6, -16.6, 1.45);
-  const bedroom = createVillaBedroom(root); colliders.push(...bedroom.colliders);
+  const bedroom = createVillaBedroom(root,closeStock); colliders.push(...bedroom.colliders);
   const bathDoorModel = createVillaBathDoorModel(root); colliders.push(...bathDoorModel.colliders);
   // Master suite: sleeping/vanity zone west, fitted storage north-east and a
   // real sitting group east. The entry and balcony routes stay outside the group.

@@ -1,3 +1,5 @@
+import { floating as boat } from './shipyard.ts'
+export { floating as boat } from './shipyard.ts'
 import type { CourierGround } from './courierGround.ts'
 import { tyrePlane } from './tyrePlane.ts'
 import { enamelPaint, smokedGlass } from './vehicleSurface.ts'
@@ -25,18 +27,18 @@ import type { Lot } from './city.ts'
 import { household } from './living.ts'
 import { dwelling } from './units.ts'
 import { amuse } from './park.ts'
-import { ferry } from './places.ts'
+import { boardHeight, ferry } from './places.ts'
 import { harvest } from './village.ts'
 import { cabins } from './heights.ts'
 import { traffic } from './airport.ts'
 import { vessels } from './water.ts'
 import { pedestrian } from './residents.ts'
 import { fleet } from './fleet.ts'
-import { Kit, sign, labels, ink, cream, paper, glass, gold, iron } from './kit.ts'
+import { Kit, sign, labels, ink, cream, paper, iron } from './kit.ts'
 import { signals } from './landscape.ts'
 import { schoolClock } from './civicDetails.ts'
 import { spin } from './architecture.ts'
-import { pi, sin } from './math.ts'
+import { pi } from './math.ts'
 import { type Car, type Simulation } from './simulation.ts'
 import { Frustum, Matrix4, Sphere, type PerspectiveCamera } from 'three'
 import { cabin, type Street } from './street.ts'
@@ -165,76 +167,6 @@ export function car(k: Kit, c: Car, close: boolean, far = false, detail = close,
   wheels(k, c, rad, close, detail, fine)
   runningLights(k, c, belt, close, detail)
 }
-export function boat(k: Kit, x: number, z: number, a: number, t: number, style: number) {
-  k.at(x, -0.85 + sin(t * 1.43 + x) * 0.046, z, a)
-  if (style === 3) {
-    // Local catamaran. Its narrow twin hulls skim over the shallows at both piers.
-    for (const s of [-1, 1]) {
-      k.add('round', 0, 0.09, s * 0.94, 6.54, 0.79, 0.58, 0x154b63)
-      k.add('round', 0.08, 0.39, s * 0.94, 6.46, 0.21, 0.61, 0xe69442)
-      k.add('round', 0, 0.86, s * 1.11, 4.98, 0.52, 0.14, paper)
-      k.box(0, 1.53, 1.06 * s, 4.38, 0.77, 0.1, glass, [1, 7, 1, 4])
-      for (let i = -2; i <= 2; i++) k.box(i * 0.84, 1.54, 1.135 * s, 0.076, 0.81, 0.1, paper)
-      k.add('ring', -0.96, 1.01, 1.24 * s, 0.6, 0.6, 1.2, red)
-      for (const x of [-2.88, 2.63]) {
-        k.cyl(x, 0.92, s * 1.08, 0.055, 0.66, iron)
-        k.box(x, 1.21, 0, 0.06, 0.058, 2.17, iron)
-      }
-      k.ball(1.9, 2.09, s * 1.05, 0.136, 0.14, 0.14, s < 0 ? red : 0x58d8b4, 9)
-    }
-    k.add('round', 0, 0.57, 0, 6.53, 0.24, 2.52, cream)
-    k.add('round', 0, 1.04, 0, 4.48, 0.77, 2.12, 0x286678)
-    k.add('round', 0, 1.6, 0, 4.39, 0.67, 2.06, 0x25445c, [1, 3, 1, 11])
-    k.add('round', 0, 2, 0, 4.97, 0.2, 2.41, paper)
-    k.add('round', -0.85, 2.16, 0, 1.61, 0.32, 1.42, red)
-    k.cyl(0.47, 2.64, 0, 0.096, 1.23, iron)
-    k.cyl(0.47, 3.23, 0, 0.24, 0.13, gold, 9)
-    k.box(0.2, 2.89, 0, 0.57, 0.29, 0.04, red)
-    return
-  }
-  if (style === 5) {
-    k.add('round', 0, 0.08, 0, 5.48, 0.63, 2.14, 0x156d70)
-    k.box(0, 0.43, 0, 5.24, 0.12, 2.02, cream)
-    k.add('round', -1.8, 1.04, 0, 1.36, 1.09, 1.62, paper)
-    k.box(-1.8, 1.2, 0, 1.38, 0.43, 1.64, glass, [1, 3, 1, 3])
-    k.box(-1.8, 1.64, 0, 1.52, 0.13, 1.78, gold)
-    for (let j = 0; j < 3; j++) {
-      const x = -0.44 + j * 1.14
-      k.box(x, 0.855, 0, 0.99, 0.74, 1.8, [0x4475a0, 0xd98943, 0x579868][j])
-      k.box(x, 1.24, 0, 1.05, 0.08, 1.84, iron)
-    }
-    return
-  }
-  if (style === 4) {
-    k.add('round', 0, 0.13, 0, 10.28, 1.23, 3.57, 0x194959)
-    k.add('round', 0, 0.013, 0, 10.34, 0.27, 3.6, red)
-    k.box(-3.57, 1.58, 0, 2.32, 1.75, 2.91, paper)
-    k.box(-3.57, 2.55, 0, 2.39, 0.61, 3.18, glass, [1, 5, 1, 2])
-    k.box(-3.57, 2.91, 0, 2.53, 0.14, 3.34, cream)
-    k.cyl(-3.51, 3.56, 0, 0.096, 1.31, iron)
-    k.ball(-3.51, 4.26, 0, 0.19, 0.17, 0.19, gold, 9)
-    for (let j = 0; j < 3; j++)
-      for (let m = 0; m < 3; m++) {
-        const c = [0xcf613d, 0xcf9634, 0x4f968e, 0xa84433][(j + 2 * m) % 4]
-        for (let h = 0; h < (j === 2 ? 1 : 2); h++)
-          k.box(-1.24 + 2.21 * j, 1.24 + h * 0.97, m * 1.062 - 1.062, 2.15, 0.935, 1.02, c)
-      }
-    return
-  }
-  k.add('round', 0, 0.08, 0, 5.13, 0.63, 1.94, style ? paper : 0x195577)
-  k.add('round', 0, 0.45, 0, 5.26, 0.18, 2, cream)
-  k.add('round', -0.57, 0.9, 0, 2.82, 0.86, 1.6, glass, [1, 4, 1, 5])
-  k.add('round', -0.65, 1.39, 0, 3, 0.2, 1.71, style === 1 ? red : paper)
-  k.cyl(-0.83, 1.71, 0, 0.083, 0.61, ink)
-  k.ball(-0.83, 2.04, 0, 0.164, 0.16, 0.164, gold, 9)
-  if (style === 2) {
-    k.cyl(0.23, 3.27, 0, 0.094, 5.53, cream)
-    for (let j = 0; j < 14; j++) {
-      const w = (14 - j) * 0.127
-      k.box(0.3 + w * 0.5, 1.76 + j * 0.3, 0, w, 0.31, 0.047, j === 5 || j === 6 ? 0xf79b36 : paper)
-    }
-  }
-}
 function surroundings(k: Kit, t: number) {
   vessels(t).forEach((v, i) =>
     boat(k, v.x, v.y, i === 3 ? ferry(t).a : Math.atan2(-v.w, v.z), t, [2, 0, 4, 3, 5][i]),
@@ -345,7 +277,7 @@ export function move(k: Kit, w: Simulation, cam: PerspectiveCamera, street: Stre
       speed: Math.abs(w.rides.climbDirection),
       clothes: 0xea5234,
     }
-    pedestrian(k, hiker, 13, false, w.t)
+    pedestrian(k, hiker, 13, false, w.t, undefined, boardHeight)
     k.at(x, y, z, a)
     k.add('round', -0.147, 0.565, 0, 0.211, 0.41, 0.335, 0xe9a333)
     k.box(-0.259, 0.56, 0, 0.044, 0.079, 0.257, 0xfff0ed)

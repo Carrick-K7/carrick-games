@@ -1,8 +1,9 @@
+import { bankRim, shoreBed } from './riparian.ts'
 import { coping } from './platformEdge.ts'
 import { rails, bearer } from './permanentWay.ts'
 import { cherryGrate, cherryPromenade, cherryCorner } from './treeGuard.ts'
 import { setback, warningPads } from './tactile.ts'
-import { terrain } from './terrainLOD.ts'
+import { reliefGrid } from './landform.ts'
 import { riverRail } from './riverRail.ts'
 import { platformCanopy } from './platformCanopy.ts'
 import { parkingLots, parkingReserve } from './parking.ts'
@@ -20,11 +21,11 @@ import { districtTerrain, inBridgeReserve } from './districtArt.ts'
 import { bearing, eastWest, project, nearest, near } from './curves.ts'
 import { phase, signalized, greenEnd, yieldsToMain } from './map.ts'
 import { overpasses } from './bridgeModels.ts'
-import * as T from 'three'
 import { gardenSeat, cascade } from './gardenStone.ts'
 import { Kit, cream, iron, ink, paper, glass, gold, land } from './kit.ts'
 import { edges, nodes, east, west, rail, between, length, stations, green, segmentDist, type RoadNetwork } from './map.ts'
 import { sin, cos, rand, pick, pi } from './math.ts'
+import { scatter, shelter, valleyFloor } from './litter.ts'
 import { tree, shrub, palm, woodland } from './botany.ts'
 export { tree, shrub } from './botany.ts'
 const stone = 0xdbd7c7,
@@ -53,17 +54,11 @@ function relief(k: Kit) {
   highlands(k)
   k.at()
   for (const [id, [x, z, w, , d]] of hills.entries()) {
-    const g = new T.PlaneGeometry(2, 2, Math.ceil(w * 1.36), Math.ceil(d * 1.36)).rotateX(-pi / 2),
-      p = g.getAttribute('position')
     const height = (a: number, b: number) => headland(id, a, b)
-    for (let i = 0; i < p.count; i++) {
-      let a = p.getX(i),
-        b = p.getZ(i)
-      p.setXYZ(i, a * w, height(a, b), b * d)
-    }
-    g.computeVertexNormals()
-    k.add(terrain(g), x, 0, z, 1, 1, 1, 0x89a057, 17)
-    woodland(k, x, z, w, d, height)
+    const hill=reliefGrid(x,z,2*w,2*d,Math.ceil(w*1.36),Math.ceil(d*1.36),
+      (a,b)=>height((a-x)/w,(b-z)/d))
+    k.add(hill.id, x, 0, z, 1, 1, 1, 0x89a057, 17)
+    woodland(k, x, z, w, d, height, hill.ground)
   }
 }
 const clearOfStreet = (x: number, z: number, d: number) =>
@@ -402,22 +397,34 @@ function coastLife(k: Kit, r: () => number) {
       k.box(-170 + 1.7 * s, 1.28, z, 2.97, 2.1, 4.58, pick([0xcb533d, 0x377c95, 0xcb9146], r))
 }
 
+// A headland has its own forest, rocks and shelf. Do not plant a river
+// clump when this independent surface runs back over the strip of mud.
+function openBank(x:number,z:number){
+  for(const [id,[a,c,w,,d]] of hills.entries()){
+    if(Math.abs(x-a)>w+3||Math.abs(z-c)>d+3)continue
+    for(let u=-3;u<=3;u++)for(let v=-3;v<=3;v++)
+      if(headland(id,(x+u-a)/w,(z+v-c)/d)>-1.3)return false
+  }
+  return true
+}
 function northBank(k: Kit) {
-  const r = rand(88271)
+  const r = rand(88271), bed = shoreBed(k)
+  const cuts:{patch:number;plant:()=>void}[]=[]
+  let pockets=0
   // Keep consuming the existing seed sequence for the few plants removed
   // beneath the bridge. The rest of the old city's forest stays in place.
   const cleared = new Kit(k.material)
   for (const poly of banks) {
     k.at().add(land(poly), 0, -0.68, 0, 1, 1.36, 1, 0xadca84, 8)
+    bankRim(k,poly)
     for (let j = 0; j < poly.length; j++) {
       const [x, z] = poly[j],
         [X, Z] = poly[(j + 1) % poly.length]
       const d = Math.hypot(X - x, Z - z)
       k.at((x + X) / 2, 0, (z + Z) / 2, Math.atan2(z - Z, X - x))
-      k.box(0, -0.61, 0, d + 0.29, 1.23, 1.34, 0xbdaf93)
       if (!forestClearance(x, z) && clearOfStreet(x, z, 6.7) && !inBridgeReserve({ x, z }) &&
           (x < 276 || Math.abs(z - linkZ(x)) > 5.4))
-        k.add('boulder', -d / 2, -.59, -.47, 2.72, 1.62, 2.16, 0xada28f, 60, j * 2.46)
+        bed.stone(-d / 2, -.59, -.47, 2.72, 1.62, 2.16, 0xada28f, j * 2.46)
       for (let i = 1; i < d; i += 1.84) {
         const p = { x: x + ((X - x) * i) / d, z: z + ((Z - z) * i) / d }
         if (
@@ -428,8 +435,20 @@ function northBank(k: Kit) {
           continue
         const s = 1.2 + r() * 1.5
         const coast = inBridgeReserve(p) ? cleared : k
-        coast.add('boulder', i - d / 2, -0.55, -0.68, s, 1.28 + r() * 0.65, 1.79, 0xb3aa97, 60, r() * pi)
+        const h=1.28+r()*.65,a=r()*pi
+        if(coast===k)bed.stone(i-d/2,-.55,-.68,s,h,1.79,0xb3aa97,a)
         if (r() < 0.36) shrub(coast, i - d / 2, 0.42, 1.1, r)
+        const patch=sin(p.x*.47+p.z*.51)+.49*cos(p.x*.73-p.z*.628)
+        if(coast!==k)continue
+        if(patch>.42)pockets++
+        // Centre of the two plantings, measured from the wet side of the bank.
+        const px=p.x+(.21*(X-x)+1.17*(Z-z))/d,pz=p.z+(.21*(Z-z)-1.17*(X-x))/d
+        if(patch<=0||!openBank(px,pz))continue
+        cuts.push({patch,plant:()=>{
+          k.at((x+X)/2,0,(z+Z)/2,Math.atan2(z-Z,X-x))
+          bed.plant(i-d/2,-.91,-1.294,1.17+.36*patch,j+i)
+          bed.plant(i-d/2+.421,-.825,-1.043,.811+.261*patch,j-i)
+        }})
       }
     }
     k.at()
@@ -449,19 +468,26 @@ function northBank(k: Kit) {
       const town = valleyName({ x, z })
       const groveKit = inBridgeReserve({ x, z }) ? cleared : k
       if (town === '风铃海岸' && z > -292 && r() < 0.54) palm(groveKit, x, z, 3.1 + r() * 2.21, r)
-      else if (r() < 0.79)
+      else if (r() < 0.79) {
+        const density=shelter(x,z,3.1,-grove*.37)
+        scatter(groveKit,valleyFloor,x,z,density,(x,z)=>inside({x,z},poly) && !forestClearance(x,z))
         tree(
           groveKit,
           x,
           z,
-          (town === '杉谷西麓' ? 4.9 : 3.1) + 1.2 * grove + r() * 3.46,
+          ((town === '杉谷西麓' ? 4.9 : 3.1) + 1.2 * grove + r() * 3.46)*(.736+.346*density),
           r,
           -0.1,
           town === '白石溪' ? r() < 0.16 : r() < 0.039,
           town === '枫林台地' ? (r() < 0.61 ? themes[town].accent : 0xe2a445) : undefined,
         )
-      else shrub(groveKit, x, z, 1.1 + r() * 1.9, r)
+      } else shrub(groveKit, x, z, 1.1 + r() * 1.9, r)
     }
   }
+  // Preserve the original density by moving displaced clumps to the next
+  // most sheltered stretches. This must not advance the city's RNG.
+  cuts.sort((a,b)=>b.patch-a.patch)
+  for(const cut of cuts.slice(0,pockets))cut.plant()
+  bed.finish()
   k.at()
 }

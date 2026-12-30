@@ -321,6 +321,24 @@ try {
     assert(await ev('game.display.u.brick.value.image.naturalWidth === 2048'))
     await p.waitForFunction(() => game.display.u.asphalt.value?.image?.naturalHeight === 1024)
     assert(await ev('game.display.u.asphalt.value.image.naturalWidth === 2048'))
+    await p.waitForFunction(() => game.display.u.gneiss.value.image?.naturalWidth === 2048)
+    // Rock faces only occur in the outdoor shader. Reopening a cutaway
+    // must keep that binding alive without adding a spare room sampler.
+    assert(await ev(`(() => {
+      const m=game.display.u.gneiss.value
+      return m===game.display.mat.uniforms.gneiss.value && m.image.naturalHeight===1024 &&
+        m.name==='qixia.gneiss.relief-Nx-Ny' && m.colorSpace==='' && !m.flipY &&
+        m.generateMipmaps && m.anisotropy===8 && m.wrapS===m.wrapT &&
+        game.display.mat.fragmentShader.includes('uniform sampler2D gneiss;') &&
+        !('gneiss' in game.section.mat.uniforms) && !game.section.mat.fragmentShader.includes('sampler2D gneiss')
+    })()`))
+    await p.waitForFunction(() => game.display.u.sward.value.image?.naturalHeight === 1024)
+    assert(await ev(`(() => {
+      const m=game.display.u.sward.value
+      return m===game.display.mat.uniforms.sward.value && m.image.naturalWidth===2048 &&
+        !('sward' in game.section.mat.uniforms) && m.name==='land.sward.cover-Nx-Nz' &&
+        m.generateMipmaps && m.anisotropy===8 && !m.flipY && m.colorSpace===''
+    })()`))
     assert(await ev('game.section.u.limestone.value === game.display.u.limestone.value'))
     assert(await ev('game.section.u.loomSurface.value === game.display.u.loomSurface.value'))
     await btn('cutBack')

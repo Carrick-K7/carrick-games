@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {loadArt} from '../tools/framebench.cjs'
 import * as T from '../dist/vendor/three.core.js'
 import {operatorViews} from '../tools/study-views.mjs'
-import {weighted} from '../dist/skin.js?v=2.22.37'
+import {weighted} from '../dist/skin.js?v=2.22.42'
 
 const {meshes}=await loadArt()
 const material=new T.MeshBasicMaterial({side:T.DoubleSide})

@@ -39,7 +39,7 @@ for (const [kind, seed] of [['cloud', .25], ['column', .1], ['cherry', .5], ['ma
 palm(kit, 5, 6, 3, () => .2)
 kit.flush()
 const all = [...kit.buckets.values()]
-const crowns = all.filter(b => horizonCanopies.has(b.kind))
+const crowns = all.filter(b => horizonCanopies.has(b.kind) && b.fx[0]===4 && b.fx[3]===1)
 assert.equal(crowns.length, 4)
 for (const b of crowns) {
   const skyline = shapes[horizonCanopies.get(b.kind)], overview = shapes[mapCanopies.get(b.kind)]

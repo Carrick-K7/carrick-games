@@ -27,7 +27,8 @@ const fallback: Record<GroundSwatch, readonly [string, number, number]> = {
 
 /** Decode bundled photo studies, not mutable network assets. Keep a valid first paint and
  * fixed GPU dimensions; all three asynchronous completions are bound to this scene. */
-export function courtyardSwatches(onReady: () => void, resolveAsset: (path: string) => string = p => p) {
+export function courtyardSwatches(onReady: () => void, resolveAsset: (path: string) => string = p => p,
+                                  arrival?: import('./villaCourtyardArrival.js').VillaCourtyardArrival) {
   const specs = {} as Record<GroundSwatch, VillaCanvasSwatchSpec>;
   for (const kind of Object.keys(fallback) as GroundSwatch[]) {
     const [tone, width, height] = fallback[kind];
@@ -55,5 +56,5 @@ export function courtyardSwatches(onReady: () => void, resolveAsset: (path: stri
       configureTexture: kind === 'turf' ? tex => { tex.repeat.setScalar(2.5 / 1.25); } : undefined,
     };
   }
-  return loadVillaCanvasSwatches(specs, onReady, resolveAsset);
+  return loadVillaCanvasSwatches(specs, onReady, resolveAsset, arrival);
 }

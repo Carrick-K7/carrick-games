@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url'
 import {join,extname} from 'node:path'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
-import {looseViews,jointViews,uniformGripViews,smokeViews,ashViews,flashViews,impactViews,fleetViews,dockViews,quayViews,hallViews,accessViews,operatorViews,hardwareViews,bladeViews,trimViews,opticViews,castViews,separationViews,contactViews,groundViews,fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
+import {rangeViews,looseViews,jointViews,uniformGripViews,smokeViews,ashViews,flashViews,impactViews,fleetViews,dockViews,quayViews,hallViews,accessViews,operatorViews,hardwareViews,bladeViews,trimViews,opticViews,castViews,separationViews,contactViews,groundViews,fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
 
 const [label,...args]=process.argv.slice(2)
 assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]+$/.test(label||''),'Specify a new name for this capture')
@@ -17,6 +17,10 @@ const lens=args.includes('--lens')
 const brightness=Number(option('brightness',75))
 assert(Number.isInteger(brightness)&&brightness>=0&&brightness<=100)
 const soft=args.includes('--cpu'),compact=args.includes('--field'),large=args.includes('--4k')
+// Keep geometry, hands and equipment constant when isolating streamed maps.
+const surface=option('surfaces',null)
+if(surface!==null)assert(compact&&['opening','field','original'].includes(surface),
+ '--surfaces=opening|field|original requires --field')
 const quality=Number(option('quality',2))
 assert([0,1,2].includes(quality))
 assert(!large||!soft&&quality===2,'4K capture is only for inspecting GPU detail')
@@ -25,7 +29,7 @@ const version=(await readFile(new URL('../VERSION',import.meta.url),'utf8')).tri
 const directory=fileURLToPath(new URL('../../../.ci/fps-study/',import.meta.url))
 const out=join(directory,label)
 const subset=new RegExp(option('views','.*')),keep=new RegExp(option('keep','.*'))
-const views=(args.includes('--grips')?uniformGripViews():args.includes('--dropped')?looseViews():args.includes('--joints')?jointViews():args.includes('--plumes')?smokeViews():args.includes('--settling')?ashViews():args.includes('--flashes')?flashViews():args.includes('--impacts')?impactViews():args.includes('--fleet')?fleetViews():args.includes('--docks')?dockViews():args.includes('--quay')?quayViews():args.includes('--halls')?hallViews():args.includes('--access')?accessViews():args.includes('--operators')?operatorViews():args.includes('--hardware')?hardwareViews():args.includes('--blades')?bladeViews():args.includes('--trim')?trimViews():args.includes('--optics')?opticViews():args.includes('--cast')?castViews():args.includes('--separation')?separationViews():args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
+const views=(args.includes('--ranges')?rangeViews(args.includes('--clear-lanes')):args.includes('--grips')?uniformGripViews():args.includes('--dropped')?looseViews():args.includes('--joints')?jointViews():args.includes('--plumes')?smokeViews():args.includes('--settling')?ashViews():args.includes('--flashes')?flashViews():args.includes('--impacts')?impactViews():args.includes('--fleet')?fleetViews():args.includes('--docks')?dockViews():args.includes('--quay')?quayViews():args.includes('--halls')?hallViews():args.includes('--access')?accessViews():args.includes('--operators')?operatorViews():args.includes('--hardware')?hardwareViews():args.includes('--blades')?bladeViews():args.includes('--trim')?trimViews():args.includes('--optics')?opticViews():args.includes('--cast')?castViews():args.includes('--separation')?separationViews():args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
 assert(views.length&&new Set(views.map(v=>v.name)).size===views.length)
 await mkdir(directory,{recursive:true})
 await mkdir(out)
@@ -47,7 +51,7 @@ try{
   return route.fulfill({path:join(root,url.pathname.slice(1)),contentType:mime[extname(url.pathname)]||'application/octet-stream'})
  })
  await page.goto(origin)
- const device=await page.evaluate(async({soft,compact,large,lens,quality,brightness,version,ids,drops,fleet,settling,volumes})=>{
+ const device=await page.evaluate(async({soft,compact,surface,large,lens,quality,brightness,version,ids,drops,fleet,settling,volumes})=>{
   const load=name=>import('/'+name+'.js?v='+version)
   const [{Round},{Display},{prepare,propDetail,propAtlas,gearContact,scorchSheet,depositSheet,plumeSheet},{groupIndex},{collect,finishProp},{roofs},{pickAttachment,customize},{cast},{kits}]=
    await Promise.all(['sim','render','preparation','loadout','collection','roofs','attachments','handling','world'].map(load))
@@ -55,7 +59,10 @@ try{
   const composite=lens?document.createElement('canvas'):null
   const seed=()=>{let x=537224;Math.random=()=>((x=Math.imul(x,1664525)+1013904223>>>0)/4294967296)}
   seed()
-  const art=await prepare(compact?'field':'catalog',ids)
+  const art=await prepare(compact?'field':'catalog',ids,undefined,{opening:surface==='opening'})
+  if(surface==='original')await (await load('preparation')).refineField(14)
+  if(surface)window.mipSize=Object.fromEntries(Object.entries(art)
+   .filter(([,im])=>im instanceof Image).map(([name,im])=>[name,[im.width,im.height]]))
   if(drops&&!await gearContact())throw Error('Missing field contact sheet')
   const canvas=document.querySelector('canvas'),gl=soft?null:canvas.getContext('webgl2',
    {antialias:quality!==0,alpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'})
@@ -322,8 +329,14 @@ try{
   }
   const ext=gl?.getExtension('WEBGL_debug_renderer_info')
   return gl?(ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'WebGL 2'):'Raster'
- },{soft,compact,large,lens,quality,brightness,version,volumes:args.includes('--plumes'),settling:args.includes('--settling')||args.includes('--plumes'),fleet:args.includes('--fleet')||args.includes('--plumes'),drops:views.some(v=>v.loose),ids:[...new Set(views.map(v=>v.gun))]})
+ },{soft,compact,surface,large,lens,quality,brightness,version,volumes:args.includes('--plumes'),settling:args.includes('--settling')||args.includes('--plumes'),fleet:args.includes('--fleet')||args.includes('--plumes'),drops:views.some(v=>v.loose),ids:[...new Set(views.map(v=>v.gun))]})
  const report={version,device,browser:browser.version(),soft,compact,large,lens,quality,brightness,frames:[]}
+ if(surface){
+  report.surface=surface
+  report.maps=await page.evaluate(()=>window.mipSize)
+  const expected={opening:320,field:384,original:2048}
+  assert.equal(report.maps.ground[0],expected[surface],'Requested map tier unavailable')
+ }
  console.log(label,version,device,views.length,'views')
  for(const v of views){
   const {image,...meta}=await page.evaluate(v=>window.capture(v),v)

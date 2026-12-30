@@ -1,3 +1,7 @@
+import { dressingViews } from './dressing-views.mjs';
+import { nightstandViews } from './nightstand-views.mjs';
+import { casingViews } from './casing-views.mjs';
+import { hemViews } from './hem-views.mjs';
 import { quiltViews } from './quilt-views.mjs';
 import { bowerViews } from './bower-views.mjs';
 import { woolViews } from './wool-views.mjs';
@@ -238,4 +242,28 @@ export const bedcovers=Object.keys(quiltViews);
 for(const name of bedcovers){
   if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
   cameras[name]=quiltViews[name];
+}
+
+export const hemlines=Object.keys(hemViews);
+for(const name of hemlines){
+  if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
+  cameras[name]=hemViews[name];
+}
+
+export const bedlinen=Object.keys(casingViews);
+for(const name of bedlinen){
+  if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
+  cameras[name]=casingViews[name];
+}
+
+export const beside=Object.keys(nightstandViews);
+for(const name of beside){
+  if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
+  cameras[name]=nightstandViews[name];
+}
+
+export const toilette=Object.keys(dressingViews);
+for(const name of toilette){
+  if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
+  cameras[name]=dressingViews[name];
 }

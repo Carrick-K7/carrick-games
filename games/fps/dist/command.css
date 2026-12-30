@@ -9,7 +9,7 @@
 #startup button,#notice button{pointer-events:auto;cursor:pointer;background:#ffc256;color:#111c23;border:0;padding:.64em 1em;font-size:inherit;font-weight:700}
 #startup span::before{content:"";height:2px;width:22%;background:linear-gradient(90deg,#ffc1393d,#ffd167,#ffc1393d) 0 0/200% 100%;animation:load 1.3s linear infinite}
 @media(prefers-reduced-motion:reduce){#startup span::before{animation:none}}
-#keyart{background:url(art/lobby.webp?v=2.22.37) 68% 34%/cover no-repeat;transition:filter .32s}
+#keyart{background:url(art/lobby.webp?v=2.22.42) 68% 34%/cover no-repeat;transition:filter .32s}
 #shade{pointer-events:none;background:linear-gradient(180deg,#030f19cb,transparent 21%,transparent 70%,#020c14dc),linear-gradient(90deg,#07172262 0%,#07182338 35%,transparent 65%)}
 #embers{opacity:.8}
 header{height:var(--navHeight);top:0;gap:clamp(27px,3.15vw,68px);border-bottom:1px solid var(--hair)}
@@ -88,8 +88,8 @@ footer .build{color:#c2cfd3;font:700 clamp(14px,1.05vw,20px) Barlow,sans-serif;l
 .dialog .close{top:clamp(16px,2.12vw,44px);right:clamp(16px,2vw,44px)}
 .dialog .primary,.armory .primary{clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
 #notice{background:#081922ef;color:var(--paper);border-left:3px solid var(--signal)}
-#loading.compact{background-image:linear-gradient(90deg,#06131df2,#0d1d2887 47%,transparent 80%),url(art/lobby.webp?v=2.22.37)}
-#loading{background:linear-gradient(90deg,#06131df2,#0d1d2887 47%,transparent 80%),url(art/breakline.webp?v=2.22.37) 65% 40%/cover;align-items:start;gap:0;padding:var(--side)}
+#loading.compact{background-image:linear-gradient(90deg,#06131df2,#0d1d2887 47%,transparent 80%),url(art/lobby.webp?v=2.22.42)}
+#loading{background:linear-gradient(90deg,#06131df2,#0d1d2887 47%,transparent 80%),url(art/breakline.webp?v=2.22.42) 65% 40%/cover;align-items:start;gap:0;padding:var(--side)}
 #loading img{position:absolute;top:7vh;left:var(--side);width:clamp(170px,16vw,340px)}
 #loadingMeta{font-weight:650;color:var(--signal);font-size:clamp(16px,1.25vw,25px);letter-spacing:.05em}
 #loading b{font-size:clamp(42px,6vw,110px);letter-spacing:.07em}
@@ -626,7 +626,7 @@ footer .build{color:#c2cfd3;font:700 clamp(14px,1.05vw,20px) Barlow,sans-serif;l
 #page[data-studio=overview] .slotBar button:after{content:none}
 #page[data-studio=overview] .slotBar button:is(:hover,:focus-visible){border-color:var(--focus);outline:0;background:#344148}
 #page[data-studio=overview] .slotBar button svg{display:block;width:100%;height:2em;color:#d5e0e4;stroke-width:1.15}
-#page[data-studio=overview] .slotBar button canvas{grid-row:1/3;width:100%;height:100%;max-height:4em;object-fit:contain;filter:brightness(1.9)}
+#page[data-studio=overview] .slotBar button canvas{grid-row:1/3;width:100%;height:100%;max-height:4em;object-fit:contain;filter:brightness(1.22)}
 #page[data-studio=overview] .slotBar button canvas+svg{display:none}
 #page[data-studio=overview] .slotBar button span{align-self:end;font-size:.83em;color:#9aadb8}
 #page[data-studio=overview] .slotBar button strong{display:block;align-self:start;color:#f6f7f5;font-weight:500}
@@ -663,7 +663,7 @@ footer .build{color:#c2cfd3;font:700 clamp(14px,1.05vw,20px) Barlow,sans-serif;l
 #page[data-studio=parts] .partRail button :is(svg,canvas){
  display:block;width:100%;height:100%;grid-area:1/1/3/2;align-self:center;object-fit:contain;max-height:5em
 }
-#page[data-studio=parts] .partRail button canvas{filter:drop-shadow(0 3px 3px #090c0faa) brightness(1.65)}
+#page[data-studio=parts] .partRail button canvas{filter:drop-shadow(0 3px 3px #090c0faa) brightness(1.15)}
 #page[data-studio=parts] .partRail button canvas+svg{display:none}
 #page[data-studio=parts] .partRail button svg{height:2em}
 .compareFit{position:absolute;bottom:calc(var(--foot) + 2.3vh);left:calc(2 * var(--edge) + var(--rail));right:var(--edge)}
@@ -802,8 +802,8 @@ footer .build{color:#c2cfd3;font:700 clamp(14px,1.05vw,20px) Barlow,sans-serif;l
  background:radial-gradient(ellipse 58% 135% at 62% 50%,#60737c,#101922 90%);overflow:hidden
 }
 .scoreHero canvas{
- position:absolute;z-index:-1;inset:0 0 0 auto;width:77%;height:100%;object-fit:cover;
- mask-image:linear-gradient(90deg,transparent,#000 29%);filter:brightness(1.16) drop-shadow(0 7px 9px #02091188)
+ position:absolute;z-index:-1;inset:0 0 0 auto;width:77%;height:100%;object-fit:contain;
+ mask-image:linear-gradient(90deg,transparent,#000 21%);filter:drop-shadow(0 7px 9px #02091188)
 }
 #scoreTitle{padding-left:var(--pad);text-shadow:0 2px 10px #0b131c}
 #scoreTitle span{display:flex;align-items:center;gap:8px;color:var(--gold);letter-spacing:.16em;font-size:12px}

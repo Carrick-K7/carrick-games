@@ -118,10 +118,16 @@ describe('close-range residential fittings, interrogated as visitor-visible tria
     expect(mat(bead).metalness).toBeGreaterThan(.6); expect(mat(wood).metalness).toBe(0); expect(mat(glass).roughness).toBeLessThan(.1);
     expect(bead.point.z - glass.point.z).toBeGreaterThan(.005);
     const cx = d.x + d.width / 2 - .25;
-    const floor = hit(v(cx + .021, d.y + 1.03, d.z - .101), v(cx + .021, d.y + .817, d.z - .101), all);
-    expect(floor.point.y - d.y).toBeCloseTo(.834, 3);
-    const rim = hit(v(cx + .065, d.y + 1.03, d.z - .13), v(cx + .065, d.y + .817, d.z - .13), all);
-    expect(rim.point.y - floor.point.y).toBeGreaterThan(.145);
+    // Five angled handles surround the axis. Probe the actual central
+    // void, then the porcelain crown on both sides of the 88 mm cup.
+    const read=(dx:number)=>hit(v(cx+dx,d.y+.934,d.z-.13),v(cx+dx,d.y+.817,d.z-.13),all);
+    const floor=read(0);
+    expect(floor.point.y-d.y).toBeCloseTo(.834,4);
+    for(const side of [-1,1]){
+      const rim=read(side*.0405);
+      expect(mat(rim).color.getHex()).toBe(0xe6e2d7);
+      expect(rim.point.y-floor.point.y).toBeCloseTo(.098,4);
+    }
   });
 
   it('shows the shared bathroom’s milled double finger cups below their bezels, from BOTH rooms at every slide position', () => {

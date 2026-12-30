@@ -89,8 +89,18 @@ export function buildTruck(l){
   g.use('rubber',0x25251e)
   g.pin([-.163,.252,.194],[-.166,.294,.201],.009,7)
  }
- // Four sealed reflectors inside the steel headlight cages. Give the
- // rear clusters an individual rubber surround and stepped tinted cover.
+ // The shared profile keeps the cage over the reflectors. Flat strips
+ // follow the projected widths of the rods. The lighter edge on a lens
+ // reads through the openings even while the painted sheet is streaming.
+ function strip(x,y,z,w,h,colour=0x423e34){
+  g.use('painted',colour)
+  const a=x-w/2,b=x+w/2,t=y-h/2,d=y+h/2
+  const rear=z>543.5
+  g.poly([P(a,t,z),P(a,d,z),P(b,d,z),P(b,t,z)],
+   rear?[[0,1,2],[0,2,3]]:[[2,1,0],[3,2,0]],null,
+   w>3&&h>3?[1.22,.61,.81,1.12]:[1.16,.82,.82,1.16])
+ }
+ // Four sealed reflectors behind the steel headlight cages.
  function lamps(s){
   g.use('rubber',0x272922)
   slab(s*70,204,252,40,23,2,.76)
@@ -107,13 +117,39 @@ export function buildTruck(l){
     }
    }
   }
-  for(const y of [195,214]){
-   g.use('rubber',0x201e19)
-   slab(s*82,y,825,19,15,3,.8)
-   g.use('painted',y===195?0x7d3229:0xba6634)
-   slab(s*82,y-2,827,14,7.5,2.8,.62)
-   g.use('painted',0x9e9683)
-   slab(s*82,y+4,827,14,3.3,2.8,.5)
+ }
+ // Follow the two columns of hinges on the painted door seam. The
+ // outboard lamp boxes sit against the rear face, clear of both pins.
+ function tail(s){
+  for(const y of [132,200]){
+   skin();slab(s*60,y,825,18,13,4,1.2)
+   if(hi){
+    g.use('rubber',0x282a26)
+    slab(s*65,y,827,6.5,10,1.5,.36)
+    armor(1.2)
+    for(const j of [-1,1])bar([s*65,y+4*j-3.7,828],[s*65,y+4*j+3.7,828],2)
+    g.use('silver',0x92836f)
+    bar([s*65,y-8.5,828],[s*65,y+8.5,828],1.16,6)
+   }else{
+    armor(.87);bar([s*65,y-7.5,828],[s*65,y+7.5,828],1.91,5)
+   }
+  }
+  const x=s*86
+  g.use('rubber',0x201e19)
+  slab(x,209,823.5,23,36,9,1.5)
+  for(const [y,h,colour] of [[201.5,12.5,0x92352b],[216.5,12,0xb3a896]]){
+   if(hi){
+    g.use('painted',colour)
+    slab(x,y,828.4,17,h,2,.68)
+   }else strip(x,y,829.4,17,h,colour)
+  }
+  if(!hi){
+   strip(x,209,830,1.32,34)
+   for(const y of [201,217])strip(x,y,830.35,19,1.3)
+  }else{
+   armor(.78)
+   for(const k of [-1,0,1])bar([x+9*k,192,830],[x+9*k,226,830],.58,6)
+   for(const y of [193,201,209,217,225])bar([x-10,y,830],[x+10,y,830],.56,6)
   }
  }
  // Work in the side-elevation coordinates of the original rescue sheet.
@@ -153,7 +189,12 @@ export function buildTruck(l){
   }
   pane(slope,[[6,98],[74,98],[80,101],[85,133],[82,137],[6,137]],5.44)
   pane(flank,[[452,102],[492,102],[494,104],[494,131],[484,137],[427,148],[427,135]],1.76)
-  if(!hi)return
+  if(!hi){
+   // Carry the two exposed clamp feet on the outer pillar.
+   g.use('rubber',0x20221e)
+   for(const y of [123,137])g.pin(slope(86,y,2.9),slope(86,y,6.85),.018,5)
+   return
+  }
   // Rubber wiper blades follow the rake of the windscreen rather than
   // floating on a flat plane at the forward edge of the bonnet.
   g.use('rubber',0x131918)
@@ -192,14 +233,6 @@ export function buildTruck(l){
    const handle=[[25,70,-9],[25,64,-9],[25,63,-7],[25,63,7],[25,64,9],[25,70,9]]
    g.tube(handle.map(([x,y,d])=>P(s*x,y,z+d)),.009,7)
   }
-  for(const y of [132,198]){
-   g.use('rubber',0x282a26)
-   slab(s*82,y,827,7,10,1.5,.36)
-   armor(1.2)
-   for(const j of [-1,1])bar([s*83,y+4*j-3.7,828],[s*83,y+4*j+3.7,828],2)
-   g.use('silver',0x92836f)
-   bar([s*83,y-8.5,828],[s*83,y+8.5,828],1.16,6)
-  }
  }
  armor(.68);slab(0,247,546,130,46,509)
  skin();cut(0,181,[[259,196],[290,162],[393,139],[446,87],[472,79],[797,79],[820,104],[820,238],[800,255],[767,199],[713,199],[693,235],[633,235],[620,202],[555,202],[527,235],[432,235],[412,201],[338,201],[302,245],[257,235]],4);
@@ -208,6 +241,9 @@ export function buildTruck(l){
  skin();cut(0,178,[[252,237],[258,185],[304,185],[314,196],[294,259],[264,259]])
  skin();cut(0,180,[[805,229],[834,231],[826,264],[807,257]])
  if(mid){
+  // The two more distant bands share the same roof, aerials, glass
+  // and side steps. Encode them only once in the middle archive.
+  if(!hi)g.joint('profile')
   // A sealed intake sits on each side of the bonnet. Local +Z goes
   // uphill here. Build both frames on that plane and
   // pitch the seven blades independently to leave a shadow gap.
@@ -246,24 +282,41 @@ export function buildTruck(l){
    armor(1.15);bar([s*65,78,611],[s*65,70,621],2.1);bar([s*65,70,621],[s*65,70,759],2.1);bar([s*65,70,759],[s*65,78,768],2.1)
    for(let z=638;z<766;z+=40)bar([s*65,70,z],[s*65,79,z],1.5)
    for(let z of [603,781]){
-    armor(.74);slab(s*67,74,z,9,12,9,1.4);bar([s*67,73,z],[s*67,3,z],.86);
+    armor(.74);slab(s*67,74,z,9,12,9,1.4);bar([s*67,73,z],[s*67,3,z],.86,8);
    }
-   skin();slab(s*45,161,820,88,135,8,3);
+   skin();slab(s*(hi?45:44.6),161,820,hi?88:87,hi?135:133,8,3);
    armor(.6);slab(s*5,174,825,3,19,3,.5)
-   if(hi)for(let y of [132,198]){skin();slab(s*82,y,825,17,13,4,2)}
+   tail(s)
    observation(s)
    if(hi)hatches(s)
+   else{
+    // Match the exposed roof handles on the shared profile.
+    armor(.87)
+    for(const z of [488,559,744]){
+     for(const i of [-1,1])slab(s*39,69,z+i*17,8,6,6)
+     g.tube([[25,70,-9],[25,63,-8],[25,63,8],[25,70,9]].map(([x,y,d])=>P(s*x,y,z+d)),.009,4)
+    }
+   }
    // Front light cages, glazing rims and bumper.
    armor(.9);bar([s*4,102,427],[s*4,142,389],2);
    bar([s*87,98,435],[s*89,145,391],3.1)
    skin();slab(s*72,204,257,49,38,9,3)
    if(hi)lamps(s)
+   else{
+    // Keep the return and both reflector colours behind the grille.
+    g.use('rubber',0x272922)
+    slab(s*71.5,204,249.8,41.2,23.8,7)
+    strip(s*61,204,245.6,13.9,14.6,0xa4a392)
+    strip(s*78,204,245.6,13.9,14.6,0xaf845c)
+    for(const x of [59,65,71,77,83])strip(s*x,204,245,1.22,21)
+    for(const y of [198,204,210])strip(s*71,y,244.6,37,1.22)
+   }
    if(hi){
     armor(.8);for(let x=53;x<90;x+=6)bar([s*x,192,247],[s*x,215,247],.7)
     for(let y=192;y<=215;y+=6)bar([s*51,y,247],[s*92,y,247],.6)
-    g.use('silver',0xad9784,null,.68);
-    g.tube([[43*s,234,255],[43*s,257,250],[40*s,264,249],[32*s,265,249],[30*s,258,250],[30*s,234,255]].map(a=>P(...a)),.022,10)
    }
+   g.use('silver',0xad9784,null,.68);
+   g.tube([[43*s,234,255],[43*s,257,250],[40*s,264,249],[32*s,265,249],[30*s,258,250],[30*s,234,255]].map(a=>P(...a)),.022,hi?10:6)
    armor();bar([s*65,249,256],[s*95,229,255],3)
    bar([s*44,238,245],[s*30,193,256],3.2);bar([s*42,240,245],[s*4,240,245],3.2)
   }
@@ -273,13 +326,16 @@ export function buildTruck(l){
   g.joint("body")
   const high=[[258,230],[294,222],[328,186],[407,182],[437,226],[447,235],[428,235],[402,197],[336,202],[306,238],[256,243]];
   const back=[[520,233],[552,179],[634,180],[662,215],[684,215],[707,180],[778,180],[810,230],[821,232],[821,240],[801,240],[772,196],[712,196],[691,225],[652,225],[627,196],[561,196],[534,238]];
-  skin(side);cut(s*86,30,high,3);cut(s*86,30,back,2)
+  // Include the rolled outer edge in both simplified wheel arches.
+  const width=hi?30:31.4
+  skin(side);cut(s*86,width,high,3);cut(s*86,width,back,2)
   if(mid){
+   if(!hi)g.joint('profile')
    skin(side);cut(s*91,5,[[404,154],[446,99],[497,96],[502,190],[484,218],[437,218]],1);
    skin(side);cut(s*95,4,[[423,134],[446,101],[497,101],[497,136],[481,144],[427,152]],1)
    skin(side);cut(s*91,5,[[522,85],[598,85],[581,124],[519,124]],1)
    for(let [z,y,w,h] of [[653,156,68,46],[743,158,75,39],[696,111,139,34]]){
-    skin(side);slab(s*96,y,z,13,h,w,4)
+    skin(side);slab(s*96,y,z,hi?13:12.1,h,hi?w:w-1.8,4)
     if(hi)for(let j of sides){
      skin(side);slab(s*103,y,z+j*(w*.32),3,h+1,5,1)
     }
@@ -310,14 +366,18 @@ export function buildTruck(l){
    g.setPivot(...P(76*s,yc,z),0,0,-s*PI/2);
    const tracks=(p,n)=>abs(n[0])>.68?side(p):[(34+((p[0]*s/.0111)-76)*.94)/1086,1-(280+(p[1]-.579)*59)/362]
    g.use('rescue',[.832,.898,1.057],tracks)
-   let rows=mid?[[-24,53],[-21,59],[-17,62],[15,62],[20,60],[23,54],[24,42],[22,33],[19,29]]:[[-22,57],[-17,62],[17,62],[23,56],[23,28]];
+   // The painted dish was far brighter than the recessed steel hub.
+   // Match the lock ring and bearing cap without shading the tread.
+   const rows=mid?[[-24,53],[-21,59],[-17,62],[15,62],[20,60],[23,54],[24,42],[22,33],[19,29]]:[[-22,57],[-17,62],[17,62],[23,56],[23,28]];
    g.loft(rows.map(([x,r])=>{
     const radius=(r===62?(hi?60.84:342.5-yc):r)*.00915
     return [X(x),0,0,radius,radius]
-   }),n)
+   }),n,1,hi?null:(_,i)=>[1,0,rows[i][1]<=33 ? .59 : 1])
    if(hi)hub(36)
    else if(mid){
-    skin(side,1.25);g.loft([[18,30],[21,29],[22,24],[24,18],[26,14]].map(([x,r])=>[X(x),0,0,r*.00915,r*.00915]),n)
+    skin(side,.58)
+    const dish=[[18,30,.73],[21,29,1.08],[22,24,.85],[24,18,.8],[26,14,1]]
+    g.loft(dish.map(([x,r])=>[X(x),0,0,r*.00915,r*.00915]),n,1,(_,i)=>[1,0,dish[i][2]])
    }
    g.restore()
    if(hi)tread(s,yc,z,tracks)

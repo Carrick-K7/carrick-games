@@ -1,3 +1,6 @@
+import {bearing,framing,photograph} from '../dist/framing.js'
+import {lightTent} from '../dist/studio.js'
+import {finish} from '../dist/finish.js'
 // node games/fps/tools/previews.mjs [output directory]
 // Bake only the stock models while keeping all attachment choices in the live viewer.
 import {mkdirSync,writeFileSync} from 'node:fs'
@@ -20,12 +23,13 @@ const out=process.argv[2]??fileURLToPath(new URL('../../../.ci/quick/',import.me
 mkdirSync(out,{recursive:true})
 globalThis.document={createElement:()=>createCanvas(1,1)}
 const art=await loadArt(),materials=dress(paint(art),art)
+finish(materials)
 const vector=(...args)=>new T.Vector3(...args)
 
 function bake(id,model,camera,width,height){
  const scene=new T.Scene()
  scene.add(model)
- const raster=new Raster(createCanvas(1,1),null)
+ const raster=lightTent(new Raster(createCanvas(1,1),null))
  raster.setSize(width*2,height*2)
  raster.clearDepth()
  raster.render(scene,camera)
@@ -47,40 +51,13 @@ function bake(id,model,camera,width,height){
 for(const id of equipment){
  const model=viewmodel(id,materials,true,2,0)
  if(!blades.includes(id))assert.equal(model.userData.level,2,'Missing high detail mesh '+id)
- const bounds=new T.Box3(),scratch=new T.Box3()
- model.updateMatrixWorld(true)
- model.traverseVisible(part=>{
-  if(!part.isMesh)return
-  if(!part.geometry.boundingBox)part.geometry.computeBoundingBox()
-  bounds.union(scratch.copy(part.geometry.boundingBox).applyMatrix4(part.matrixWorld))
- })
- model.position.copy(bounds.getCenter(vector())).negate()
- // Match showcase's initial view. With object-fit:contain the card follows
- // the same horizontal and vertical limits on tall and wide stages.
- const size=bounds.getSize(vector())
- const tall=size.y*(blades.includes(id)?1.43:1.23)
- const aspect=size.z*1.17/tall
+ // Iterate once to size the transparent border to the natural photograph.
+ // The final pose and safe area are identical to the live rack.
+ const [yaw,pitch]=bearing(id),probe=framing(id,0,false,8)
+ const aspect=Math.min(8,Math.max(.95,probe.length*1.14/probe.span))
  const width=Math.round(Math.min(920,420*aspect)),height=Math.round(width/aspect)
- const camera=new T.PerspectiveCamera(19,width/height,.015,12)
- const yaw=.18,pitch=.17,d=tall/(2*Math.tan(19*Math.PI/360))
- camera.position.set(-Math.cos(yaw)*Math.cos(pitch),Math.sin(pitch),Math.sin(yaw)*Math.cos(pitch)).multiplyScalar(d)
- camera.lookAt(0,0,0)
- // The near end of a long stock or blade can exceed the axis-aligned fit.
- // Increase the distance only if a visible vertex enters the 3% safe area.
- camera.updateMatrixWorld()
- model.updateMatrixWorld(true)
- const p=vector(),matrix=new T.Matrix4(),limit=.94*Math.tan(camera.fov*Math.PI/360)
- let extra=0
- model.traverseVisible(part=>{
-  if(!part.isMesh)return
-  matrix.multiplyMatrices(camera.matrixWorldInverse,part.matrixWorld)
-  const positions=part.geometry.attributes.position
-  for(let i=0;i<positions.count;i++){
-   p.fromBufferAttribute(positions,i).applyMatrix4(matrix)
-   extra=Math.max(extra,p.z+Math.max(Math.abs(p.x)/camera.aspect,Math.abs(p.y))/limit)
-  }
- })
- camera.position.setLength(d+extra)
+ const camera=new T.PerspectiveCamera(19,width/height,.015,20)
+ photograph(camera,framing(id,0,false,width/height),yaw,pitch)
  bake(id,model,camera,width,height)
 }
 

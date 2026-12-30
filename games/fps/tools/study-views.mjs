@@ -67,6 +67,29 @@ export function uniformGripViews(){
  return frames
 }
 
+// Open strip inside the western yard. Keep the actor in the centre,
+// without a wall or a parked vehicle between the two sides of a band.
+export function rangeViews(clearLanes=false){
+ const shots=[]
+ for(const [name,voice,angle] of [
+  ['optic',2,1.54],['belt',7,-1.31],['stock',14,1.52],['drum',20,-1.42],['rear',5,-2.55]
+ ]){
+  for(const d of [4.3,5.4,7,16,20,23,26,30,38,56,85,110,126]){
+   const actor={voice,team:1,angle,move:0,phase:.92,person:18+voice%6}
+   shots.push({name:'band-'+name+'-'+Math.round(d*10),gun:14,action:'uniform',actor,
+    pose:[-19,194,-19,194-d,-Math.atan(.64/d)]})
+  }
+ }
+ // The original line passes a lamp at x = -18.6. Bracket the post
+ // without removing any cover, fog, lights or effects from the round.
+ if(clearLanes)return shots.flatMap(shot=>[-17.7,-19.45].map((x,i)=>{
+  const pose=shot.pose.slice()
+  pose[0]=pose[2]=x
+  return {...shot,name:'pier'+i+'-'+shot.name,pose}
+ }))
+ return shots
+}
+
 export function operatorViews(){
  const shots=[]
  for(const [place,x,z] of [['pier',11,198],['hall',9,-2]]){

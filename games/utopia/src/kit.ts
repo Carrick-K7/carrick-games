@@ -1,9 +1,10 @@
+import { HedgeBatch } from './hedgeBatch.ts'
 import type { ShopWalls } from './shopWalls.ts'
 import { rigidBounds } from './tileBounds.ts'
 import { ShopOpening } from './shopOpening.ts'
 import { atlas } from './signAtlas.ts'
 import { MapBatch } from './mapBatch.ts'
-import { boulder } from './outcrop.ts'
+import { boulder, specimens } from './outcrop.ts'
 import * as T from 'three'
 import { shops, hotelNames, towerNames } from './shops.ts'
 import { pi } from './math.ts'
@@ -109,9 +110,20 @@ export const closeCastings = new Set<string>()
 // full tile profile on an entire district in the other side of the view.
 export const tiledRoofs = new Set<string>()
 export const marketParts = new Set<string>()
+export const woodyDetail = new Set<string>()
+export const groundCover = new Set<string>()
 export const fineFoliage = new Set<string>()
 export const streetGroups = new Set<string>()
 export const forestGroups = new Set<string>()
+for(let i=1;i<specimens.length;i++){
+  const name=specimens[i]
+  shapes[name]=boulder(40,i)
+  shapes[name+'Mid']=boulder(8,i)
+  shapes[name+'Low']=boulder(6,i)
+  distantCanopies.set(name,name+'Mid')
+  mapCanopies.set(name,name+'Low')
+  forestGroups.add(name)
+}
 type InstanceEffect = (parent: T.ShaderMaterial) => T.ShaderMaterial
 const effects = new Map<string, InstanceEffect>()
 export function custom(g: T.BufferGeometry, effect?: InstanceEffect) {
@@ -192,6 +204,9 @@ const temp = new T.Matrix4(),
   up = new T.Vector3(0, 1, 0)
 export class Kit {
   buckets = new Map<string, Bucket>()
+  // Only static woodlands contribute to the moving sun projection.
+  readonly swaying: Bucket[] = []
+  private hedges?: HedgeBatch
   // Optional control indices travel with their instances through the LOD sort.
   // Only occupied buildings need a mapping, never the moving actors.
   control?: (fx: number[], x: number, y: number) => number | undefined
@@ -232,7 +247,15 @@ export class Kit {
     if (angle) this.base.multiply(temp.makeRotationZ(angle))
     return this
   }
+  // Detail local to one moving vehicle. Read the translated origin
+  // so a gangway or a passing gondola cannot refine the entire line.
+  nearOrigin(range: number) {
+    const e=this.observer, m=this.base.elements
+    return !e || (e.x-m[12])**2+(e.y-m[13])**2+(e.z-m[14])**2<range*range
+  }
   reset(eye?: T.Vector3) {
+    this.hedges?.dispose()
+    this.hedges=undefined
     this.batch?.dispose()
     this.batch = undefined
     this.observer = this.dynamic ? eye : undefined
@@ -261,6 +284,10 @@ export class Kit {
     rx = 0,
     rz = 0,
   ) {
+    if(k==='boulder' && f===60){
+      const code=Math.imul(Math.floor(x*781),37139)^Math.imul(Math.floor(z*943),58513)
+      k=specimens[(code>>>7)&3]
+    }
     if (a === 0 && rx === 0 && rz === 0) {
       // The local transform has a diagonal basis. Apply the actor's existing
       // rotation once without constructing a quaternion for every small part.
@@ -300,7 +327,7 @@ export class Kit {
       this.chunk &&
       (this.near || streetGroups.has(k) || forestGroups.has(k) || ['b', 'leaf', 'c', 'tuft', 'boulder', 'round', 'orb', 'disc'].includes(k))
     ) {
-      const tile = streetGroups.has(k) ? 96 : closeCastings.has(k) ? 18 : marketParts.has(k) ? 24 : tiledRoofs.has(k) ? 32 : fineFoliage.has(k) ? 44 : 96
+      const tile = streetGroups.has(k) ? 96 : closeCastings.has(k) ? 18 : marketParts.has(k) ? 24 : tiledRoofs.has(k) ? 32 : woodyDetail.has(k) ? (forestGroups.has(k) ? 72 : 20) : groundCover.has(k) ? 16 : fineFoliage.has(k) ? 44 : 96
       key += ':' + Math.floor(m[12] / tile) + ',' + Math.floor(m[14] / tile)
     }
     let b = this.buckets.get(key)
@@ -365,11 +392,14 @@ export class Kit {
     this.part(k, (x + X) / 2, (y + Y) / 2, (z + Z) / 2, d, l, d, c, f)
   }
   flush() {
+    this.hedges?.dispose()
+    this.hedges=undefined
     this.batch?.dispose()
     this.batch = undefined
     this.lastDetail = -1
     this.mapAltitude = this.dynamic ? Infinity : mapDistance
     this.views.clear()
+    this.swaying.length=0
     for (const b of this.buckets.values()) {
       const count = b.mat.length / 16
       if (!count) {
@@ -384,7 +414,7 @@ export class Kit {
         !this.dynamic &&
         this.chunk &&
         count > 24 &&
-        ['b', 'round', 'c', 'orb', 'tuft', 'boulder', 'leaf', 'disc'].includes(b.kind)
+        (specimens.includes(b.kind)||['b', 'round', 'c', 'orb', 'tuft', 'leaf', 'disc'].includes(b.kind))
       )
         bands(b, count)
       if (b.cap < count) {
@@ -405,6 +435,7 @@ export class Kit {
           const geo = new T.BufferGeometry()
           for (const [key, a] of Object.entries(src.attributes)) geo.setAttribute(key, a)
           if (src.index) geo.setIndex(src.index)
+          if (fineFoliage.has(b.kind) && src.boundingSphere) geo.boundingSphere=src.boundingSphere.clone()
           return geo
         }
         const g = copy(base)
@@ -448,6 +479,8 @@ export class Kit {
         a.needsUpdate = true
       }
       if (!this.dynamic) {
+        if(b.fx[0]===4 && (forestGroups.has(b.kind)||fineFoliage.has(b.kind)))
+          this.swaying.push(b)
         m.computeBoundingSphere()
         b.bounds = this.chunk && !effects.has(b.kind)
           ? rigidBounds(m, b.fx, [b.full, b.reduced, b.skyline, b.overview], b.bounds)
@@ -468,7 +501,10 @@ export class Kit {
     if (this.dynamic) return
     const pv = this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     const last = this.views.get(layer)
-    if (last?.equals(pv) && (layer !== 1 || this.previousWall === wall)) return
+    if (last?.equals(pv) && (layer !== 1 || this.previousWall === wall)) {
+      this.hedges?.project(layer,false)
+      return
+    }
     if (layer === 1) this.previousWall = wall
     if (last) last.copy(pv)
     else this.views.set(layer, pv.clone())
@@ -493,11 +529,21 @@ export class Kit {
       if (seen) mesh.layers.enable(layer)
       else mesh.layers.disable(layer)
     }
+    this.hedges?.project(layer,true)
   }
   // Only the renderer opts in, once the main view, mirror and shadow
   // agree on the last detail level. Inspection tools still see each tile.
   batchOverview() {
-    if (!this.chunk || this.lastDetail !== -2) return
+    if(!this.chunk)return
+    if(!this.hedges && this.swaying.length){
+      // Only complete static tiles can share a draw. Keep variable counts,
+      // independent materials and controlled attributes on their original mesh.
+      const fixed=this.swaying.filter(b=>!b.levels && !b.controls && !effects.has(b.kind) &&
+        (!b.near || b.fx[1]===4))
+      this.hedges=new HedgeBatch(this.root,fixed)
+      this.views.clear()
+    }
+    if (this.lastDetail !== -2) return
     this.batch ??= new MapBatch(this.root, this.buckets.values())
     this.batch.show(true)
   }
@@ -511,6 +557,7 @@ export class Kit {
     // to a fixed sphere changes by at most the camera displacement.
     if (this.lastDetail === key && (overview || eye.equals(this.lastEye) ||
       eye.distanceToSquared(this.lastEye) < this.safeStep2)) return
+    this.hedges?.invalidate()
     let margin = .7
     this.batch?.show(false)
     this.lastDetail = key
@@ -536,7 +583,7 @@ export class Kit {
         m.visible = true
       }
       const boundary = closeCastings.has(b.kind) ? 9 : marketParts.has(b.kind) ? 15
-        : tiledRoofs.has(b.kind) ? 25 : Math.max(49, dist * .49)
+        : tiledRoofs.has(b.kind) ? 25 : woodyDetail.has(b.kind) ? 14 : groundCover.has(b.kind) ? 9 : Math.max(49, dist * .49)
       if (b.overview) margin = Math.min(margin, Math.abs(d - mapDistance))
       if (b.skyline && dist) margin = Math.min(margin, Math.abs(d - 178))
       if (b.reduced) margin = Math.min(margin, Math.abs(d - boundary))

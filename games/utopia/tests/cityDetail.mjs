@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
-import { Kit, shapes, mapCanopies } from '../src/kit.ts'
+import { Kit, shapes, mapCanopies, horizonCanopies } from '../src/kit.ts'
 import { landscape } from '../src/landscape.ts'
 import { harvest } from '../src/village.ts'
 
@@ -12,16 +12,40 @@ k.flush()
 // Count every edge of each actual island and the mountain. After pairing
 // interior edges, only unit segments of the original perimeter may remain.
 let original = 0, reduced = 0, grids = 0
+let solid=0,simplified=0,mountains=0
 for (const { kind } of k.buckets.values()) {
-  const full = shapes[kind], far = shapes[mapCanopies.get(kind)]
-  if (!far || full.type !== 'PlaneGeometry') continue
+  const close = shapes[kind], far = shapes[mapCanopies.get(kind)]
+  if (!far || close.type !== 'PlaneGeometry') continue
+  const full=shapes[horizonCanopies.get(kind)]
+  assert(full?.type==='PlaneGeometry' && triangles(close)>triangles(full))
+  assert(mapCanopies.get(horizonCanopies.get(kind))===mapCanopies.get(kind))
+  const w0=close.parameters.widthSegments, h0=close.parameters.heightSegments
+  const sx=w0/full.parameters.widthSegments,sz=h0/full.parameters.heightSegments
+  assert(Number.isInteger(sx)&&Number.isInteger(sz))
+  for(const key of ['position','normal']){
+    const fine=close.attributes[key],sampled=full.attributes[key]
+    for(let i=0;i<sampled.count;i++){
+      const cols=full.parameters.widthSegments+1
+      const hi=(i%cols)*sx+Math.floor(i/cols)*sz*(w0+1)
+      for(let axis=0;axis<3;axis++)assert.equal(fine.getComponent(hi,axis),sampled.getComponent(i,axis))
+    }
+  }
+  solid+=triangles(close)
+  simplified+=triangles(far)
   grids++
-  original += triangles(full)
-  reduced += triangles(far)
+  if(w0===636&&h0===176){
+    mountains++
+    // Steep snow shelves retain more triangles than the low islands.
+    assert(triangles(far)<=triangles(full))
+  }else{
+    original += triangles(full)
+    reduced += triangles(far)
+  }
   const { widthSegments: w, heightSegments: h } = full.parameters
   const p = full.attributes.position, index = far.index.array
-  assert.equal(far.attributes.position, p)
-  assert.equal(far.attributes.normal, full.attributes.normal)
+  // Compare identities without printing several million floats on a failure.
+  assert(far.attributes.position === p, 'map must share the middle position buffer')
+  assert(far.attributes.normal === full.attributes.normal, 'map must share the middle normal buffer')
   const paired = new Set(), used = new Set(index)
   for (let i = 0; i < index.length; i += 3) {
     const a = index[i], b = index[i+1], c = index[i+2]
@@ -42,8 +66,10 @@ for (const { kind } of k.buckets.values()) {
     assert(Math.abs(p.getY(i) - .5 * (p.getY(i - step) + p.getY(i + step))) <= .18)
   }
 }
-assert.equal(grids, 6)
+assert.equal(grids-mountains,6)
+assert.equal(mountains,2)
 assert(reduced < original * .45)
+assert(simplified<solid*.45)
 
 // Round street furniture still has cut corners at neighbourhood scale.
 // Complete a climb, mirror, descent and rebuild with the real renderer order.
@@ -98,4 +124,4 @@ const full = fields(), map = fields(center)
 assert.deepEqual(map.rows, full.rows)
 assert(map.tris < full.tris * .2)
 assert.equal(fields().tris, full.tris)
-console.log('PASS unbroken terrain, map batches, descent, rebuild and wind', { original, reduced, tiles, batches, field: [full.tris, map.tris] })
+console.log('PASS unbroken terrain, map batches, descent, rebuild and wind', { original, reduced, grids, solid, simplified, tiles, batches, field: [full.tris, map.tris] })

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { Matrix4, Raycaster, ShaderMaterial, Vector3 } from 'three'
 import { makeLot, size } from '../src/city.ts'
 import { titleOf } from '../src/designs.ts'
-import { Kit, labels, shapes } from '../src/kit.ts'
+import { Kit, groundCover, woodyDetail, labels, shapes } from '../src/kit.ts'
 import { officeFront } from '../src/office.ts'
 import { furnish } from '../src/sectionRooms.ts'
 
@@ -41,7 +41,29 @@ for (let design = 0; design < 6; design++) {
       if (Math.abs(x) < .92 && y > .21 && y < 1.82) assert(z < 2.68, 'clear threshold')
     })
     assert.deepEqual(names, [titleOf(l)])
-    assert(triangles < 5000)
+    // The pot has one closed wildflower rosette within walking distance.
+    // Check its budget separately, then keep the original street budget
+    // with the same plant, canopy and facade still visible across the road.
+    const planting = [...k.buckets.values()].filter(b => groundCover.has(b.kind))
+    assert.equal(planting.length, 1)
+    const [patch] = planting
+    const boughs = [...k.buckets.values()].filter(b => woodyDetail.has(b.kind))
+    assert.equal(boughs.length, 1)
+    const woody = boughs.reduce((sum, b) => sum + b.full.index.count / 3 * b.mesh.count, 0)
+    assert(woody <= 5256 && triangles - woody < 3200 && triangles < 8400)
+    for (const z of [6.2, 24]) {
+      k.detail(new Vector3(0, 1.26, z).applyMatrix4(base), 80)
+      assert(patch.mesh.visible)
+      assert.equal(patch.mesh.geometry, z === 6.2 ? patch.full : patch.reduced)
+      let drawn = 0
+      for (const { mesh } of k.buckets.values()) {
+        if (!mesh.visible) continue
+        const g = mesh.geometry
+        drawn += (g.index?.count ?? g.attributes.position.count) * mesh.count / 3
+      }
+      if (z === 6.2) assert.equal(drawn, triangles)
+      else assert(drawn < 1500)
+    }
     for (const z of [6.2, 121]) {
       const eye = new Vector3(0, 1.26, z).applyMatrix4(base)
       k.detail(eye, 80)

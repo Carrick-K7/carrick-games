@@ -10,7 +10,8 @@ import { garageAt, parkingReserve } from './parking.ts'
 import { gates, gateLayout } from './stationAccess.ts'
 import { shelter } from './shelter.ts'
 import * as T from 'three'
-import { Kit, custom, type FX, iron, paper, cream, ink } from './kit.ts'
+import { finish } from './finishes.ts'
+import { Kit, custom, type FX, iron, paper, cream, ink, gold } from './kit.ts'
 import { treeBed } from './meadow.ts'
 import { tree, grass, shrub } from './botany.ts'
 import { edges, nodes, east, inside, tideBridge, type Edge, type Node } from './map.ts'
@@ -104,25 +105,46 @@ function follow(k: Kit, e: Edge, d: number) {
   k.at(p.x, p.y, p.z, p.a)
   return p
 }
+// The lamps follow the street ends. The guard posts belong to the beds:
+// the residual length at the other end varies even on straight streets.
+function endPosts(k: Kit, face: number) {
+  const saved = k.near
+  const x = face + Math.sign(face) * (.12 + .08)
+  for (const col of [-1, 0, 1]) {
+    const z = col * 1.53
+    // The full-height iron shaft supplies the matching BlockGrid footprint.
+    k.cyl(x, .52, z, .19, .62, iron, finish.enamel)
+    k.near = true
+    k.cyl(x, .253, z, .24, .078, ink, finish.enamel)
+    k.cyl(x, .301, z, .212, .031, iron, finish.enamel)
+    k.cyl(x, .738, z, .196, .041, gold, 3)
+    k.cyl(x, .811, z, .209, .043, ink, finish.enamel)
+    k.ball(x, .825, z, .203, .05, .203, iron, finish.enamel)
+    k.near = saved
+  }
+}
 function promenade(k: Kit, m: Ribbons, e: Edge, r: () => number) {
   m.strip(e, -5.24, 5.24, 0.224, 0.224, 0xeadfca)
   for (const s of [-1, 1]) {
     m.strip(e, s * 2.63 - 0.06, s * 2.63 + 0.06, 0.24, 0.24, 0xc3aa89)
     follow(k, e, s === 1 ? 7 : e.span - 7)
     lamp(k, s)
-    for (const col of [-1, 0, 1]) k.cyl(0, 0.52, col * 1.53, 0.19, 0.62, iron)
   }
   for (let i = 6; i < e.span - 4; i += 1.8) {
     follow(k, e, i)
     k.box(0, 0.23, 0, 0.044, 0.016, 10.1, 0xcbbfa9)
   }
-  for (let i = 8; i < e.span - 6; i += 4.7) {
+  const first = 8, pitch = 4.7, end = e.span - 6, length = 3.88
+  for (let i = first; i < end; i += pitch) {
     follow(k, e, i)
-    k.add('round', 0, 0.38, 0, 3.88, 0.35, 3, 0xf2f0df)
+    if (i === first) endPosts(k, -length / 2)
+    if (i + pitch >= end) endPosts(k, length / 2)
+    k.add('round', 0, 0.38, 0, length, 0.35, 3, 0xf2f0df)
     k.add('round', 0, 0.56, 0, 3.54, 0.09, 2.68, 0x90b666, 8)
     tree(k, 0, 0, 3.3 + 1.5 * r(), r, 0.58, true)
     for (const s of [-1, 1]) {
-      shrub(k, 1.14 * s, 0.28, 0.96, r, 0.6)
+      // Repeating local offsets belong to different beds on this fixed avenue.
+      shrub(k, 1.14 * s, 0.28, 0.96, r, 0.6, 'promenade')
       grass(k, 0.51 * s, 0.6, -0.43, 0.79, 0.4, i)
       k.box(0, 0.55, s * 1.53, 1.96, 0.18, 0.45, 0xb78158)
     }

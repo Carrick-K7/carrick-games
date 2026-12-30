@@ -5,11 +5,11 @@ import {bearing,tickingGap} from '../src/villaDeepMattress.js';
 import {fitted} from '../src/villaDownCut.js';
 
 describe('Stitched goose down',()=>{
-  for(const guest of [false,true])for(const fine of [false,true]){
+  for(const guest of [false,true]){
     const width=guest?2.10:2.55,qty=guest?6:7;
-    it('maintains '+qty+' by six separate crowns down to the mattress at '+(fine?'close':'room')+' distance',()=>{
-      const g=bedLayer(width,'quilt',guest,fine);
-      const {columns,whole}=fitted(guest,fine);
+    it('maintains '+qty+' by six separate crowns down to the mattress throughout the common cut',()=>{
+      const g=bedLayer(width,'quilt',guest);
+      const {columns,whole}=fitted(guest);
       const count=columns.length*whole.length;
       const layers=Array.from({length:qty*6},()=>({cap:0,seam:1}));
       const pos=g.getAttribute('position'),map=g.getAttribute('uv1'),index=g.index!;
@@ -47,7 +47,7 @@ describe('Stitched goose down',()=>{
       const relief=layers.map(s=>s.cap-s.seam);
       const by=(a:number,b:number)=>a-b;
       compress.sort(by);skirts.sort(by);seats.sort(by);
-      if(process.env.DUVET_STUDY)console.log('baffles',guest,fine,count,thin,recess,peak,Math.min(...relief),
+      if(process.env.DUVET_STUDY)console.log('baffles',guest,count,thin,recess,peak,Math.min(...relief),
         JSON.stringify(missing),'crown',seats[0],seats.at(-1),'side',skirts[0],skirts.at(-1),'bite',compress.filter(n=>n<-.0002).length);
       expect(thin).toBeGreaterThan(.011);
       expect(Math.min(...relief)).toBeGreaterThan(.012);

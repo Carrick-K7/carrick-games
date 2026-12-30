@@ -9,7 +9,7 @@ import { stair, stairBack } from './homeMotion.ts'
 import type { Visit } from './venues.ts'
 import { asleep, cushionTop, stature, upperFloor } from './childhood.ts'
 import { pony, arena, type Activity, type Rides } from './rides.ts'
-import { trailLength, ferry, gondola, ridgeY } from './places.ts'
+import { trailLength, climbPitch, climbRange, ferry, gondola, ridgeY } from './places.ts'
 import { lotAngle, zoneYaw } from './curves.ts'
 import { watch } from './flights.ts'
 import { Street, BlockGrid } from './street.ts'
@@ -172,8 +172,8 @@ export class CameraRig {
         x: p.x,
         y: p.y + lerp(0.73, 1.12, summit),
         z: p.z,
-        d: lerp(7, 4.04, summit),
-        pitch: lerp(0.565, 0.127, summit),
+        d: lerp(climbRange(r.distance), 4.04, summit),
+        pitch: lerp(climbPitch, 0.127, summit),
         yaw,
       })
     } else if (r.mode === 'lift') {

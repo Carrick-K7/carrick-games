@@ -1,12 +1,12 @@
-import {fallState} from './fallen.js?v=2.22.37'
-import {deckAt} from './layout.js?v=2.22.37'
-import {bind,characterPose,hanging} from './motion.js?v=2.22.37'
-import {mannequin} from './skin.js?v=2.22.37'
+import {fallState} from './fallen.js?v=2.22.42'
+import {deckAt} from './layout.js?v=2.22.42'
+import {bind,characterPose,hanging} from './motion.js?v=2.22.42'
+import {mannequin} from './skin.js?v=2.22.42'
 export {characterPose}
 import * as T from './vendor/three.core.js';
-import {texImage,texture} from './geo.js?v=2.22.37';
-import {carryFor} from './carry.js?v=2.22.37'
-import {kits,clamp,trace} from './world.js?v=2.22.37';
+import {texImage,texture} from './geo.js?v=2.22.42';
+import {carryFor} from './carry.js?v=2.22.42'
+import {kits,clamp,trace} from './world.js?v=2.22.42';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Undo tools/packing.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.
@@ -626,18 +626,49 @@ function tape(part,at,radius,width,axis,near,stretch=1){
  g.userData.forge=true
  return {part,material:'unit',g}
 }
+// Field archives share the medium body until the detailed pack arrives.
+// Keep the two faction patches on both versions, including a late join.
+function uniformParts(key,source){
+ const distant=key==='patrol',near=!distant&&key!=='recon0'
+ const sleeves=[-1,1].map(s=>{
+  const a=bind['upper'+s],b=bind['elbow'+s]
+  const center=a.clone().lerp(b,.46)
+  if(distant){center.x=.228*s;center.y=1.36}
+  return tape('upper'+s,center,.088,near?.048:.067,a.clone().sub(b),near)
+ })
+ return [...source,...sleeves]
+}
+// The rigid pack has no outer pocket. Bend only the end fastened to
+// its back panel. The other half keeps its shape and its swing.
+function fieldStrap(source){
+ const g=source.g.clone(),{position:p,normal:n}=g.attributes
+ g.computeBoundingBox()
+ const {min,max}=g.boundingBox,span=(max.y-min.y)*.5
+ const dx=-Math.sign(bind[source.part].x)*.034,dz=-.036
+ const v=new T.Vector3()
+ for(let i=0;i<p.count;i++){
+  const t=Math.max(0,1-(max.y-p.getY(i))/span)
+  const k=t*t*(3-2*t)
+  p.setX(i,p.getX(i)+dx*k);p.setZ(i,p.getZ(i)+dz*k)
+  // Apply the inverse transpose of the bend at this height.
+  v.fromBufferAttribute(n,i)
+  v.y-=(v.x*dx+v.z*dz)*6*t*(1-t)/span
+  v.normalize()
+  n.setXYZ(i,v.x,v.y,v.z)
+ }
+ g.computeBoundingBox()
+ g.computeBoundingSphere()
+ const {center:c,radius}=g.boundingSphere
+ g.userData={...source.g.userData,chunks:new Float32Array([c.x,c.y,c.z,radius,0,p.count,0,g.index.count])}
+ return {...source,g}
+}
 function uniforms(m){
  const assets={...m.assets}
- for(const key of ['patrol','recon0','recon1','recon2']){
-  const distant=key==='patrol',near=!distant&&key!=='recon0'
-  const sleeves=[-1,1].map(s=>{
-   const a=bind['upper'+s],b=bind['elbow'+s]
-   const center=a.clone().lerp(b,.46)
-   if(distant){center.x=.228*s;center.y=1.36}
-   return tape('upper'+s,center,.088,near?.048:.067,a.clone().sub(b),near)
-  })
-  assets[key]=[...assets[key],...sleeves]
- }
+ // Reuse the existing straps until the horizon mesh. On the rigid
+ // body each follows its own joint instead of silently disappearing.
+ const straps=assets.recon1.filter(p=>p.part.startsWith('strap')).map(fieldStrap)
+ assets.recon0=[...assets.recon0,...straps]
+ for(const key of ['patrol','recon0','recon1','recon2'])assets[key]=uniformParts(key,assets[key])
  return {...m,assets}
 }
 const palette=(m,side)=>{
@@ -654,6 +685,8 @@ const palette=(m,side)=>{
 }
 const {sin,cos}=Math;
 export function infantry(world,m,software,arms){
+ const source=m.assets
+ let fine=source.recon2!==source.recon1
  m=uniforms(m)
  const teams=[palette(m,0),palette(m,1)],batches=[];
  for(let i=0;i<2;i++)for(let l=0;l<2;l++){
@@ -699,8 +732,7 @@ export function infantry(world,m,software,arms){
   entry.model.visible=false;entry.still=null
   freeBodies[entry.key].push(entry);resting.delete(body)
  }
- function drawFallen(r,cam,field,low){
-  const distScale=Math.tan(cam.fov*Math.PI/360)/.65
+ function drawFallen(r,cam,field,low,distScale){
   for(const entry of resting.values())entry.seen=false
   for(const body of r.fallen||[]){
    const a=fallState(body,r.time),x=a.x-cam.position.x,z=a.z-cam.position.z,d=Math.hypot(x,z)
@@ -710,9 +742,12 @@ export function infantry(world,m,software,arms){
    const rel=d*distScale
    let entry=resting.get(body)
    const limit=(d,tier)=>d*((entry?.lod||0)>=tier?1.11:.95)
-   const lod=rel<limit(software?(low?0:3.7):12,3)?3:rel<limit(software?(low?5:8):31,2)?2:rel<limit(software?24:72,1)?1:0
+   const target=rel<limit(software?(low?0:3.7):12,3)?3:rel<limit(software?(low?5:8):31,2)?2:rel<limit(software?24:72,1)?1:0
+   // Keep an already settling body in the same mesh while it fades.
+   const lod=target===3&&(!fine||entry?.deferred)?2:target
    if(entry&&entry.lod!==lod){release(body,entry);entry=null}
    if(!entry){entry=borrow(+(body.team!==r.team),lod);resting.set(body,entry)}
+   entry.deferred=target===3&&lod===2
    entry.seen=true;entry.model.visible=true
    if(!entry.still){
     const joints=characterPose(a,a.time,a.angle,a.pitch,a.fall,a.step)
@@ -729,7 +764,16 @@ export function infantry(world,m,software,arms){
   for(const [body,entry] of resting)if(!entry.seen)release(body,entry)
  }
  const seen=new WeakMap(),pos=new T.Vector3(),screen=M();
- function draw(r,cam,dt=1/60,field,lightweight=false){
+ // The thresholds below are calibrated at the reference resolution.
+ // Use the actual projection (including zoom), not the CSS viewport.
+ const reference=software?540:1080
+ function draw(r,cam,dt=1/60,field,lightweight=false,height=reference){
+  const distScale=reference/(Math.max(1,height)*cam.projectionMatrix.elements[5]*.65)
+  if(!fine&&source.recon2!==source.recon1){
+   m.assets.recon2=uniformParts('recon2',source.recon2)
+   fine=true
+  }
+  draw.wantsDetail=false
   for(const batch of batches)for(const {mesh} of batch)mesh.count=0;
   screen.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
   used.fill(0);arms?.begin()
@@ -782,7 +826,7 @@ export function infantry(world,m,software,arms){
     state.progress=r.channel/(r.sent?7:4)
    }
    state.fall=0;
-   const rel=d*Math.tan(cam.fov*Math.PI/360)/.65;
+   const rel=d*distScale;
    const keep=state.lod??0
    const limit=(d,tier)=>d*(keep>=tier?1.08:.94)
    // At low CPU resolutions reserve skinning for the people nearest
@@ -790,25 +834,29 @@ export function infantry(world,m,software,arms){
    const lod=software&&lightweight
     ?rel<limit(5.8,2)?2:rel<limit(21,1)?1:0
     :rel<limit(software?4.45:20,3)?3:rel<limit(software?10.1:45,2)?2:rel<limit(software?27:88,1)?1:0
+   // Keep a person who was already close on the original silhouette.
+   // A new encounter or the next approach can select the full shape.
+   if(lod===3&&!fine)draw.wantsDetail=true
+   state.deferred=lod===3&&(!fine||!!state.deferred)
    state.lod=lod
    state.near=d<18
    state.close=rel<4.45
    state.hold=carryFor(a.tracking?12:a.voice)
    state.feed=!a.tracking&&!state.operating&&a.ammo===0&&a.spare>0&&a.fire>0
     ?clamp(1-a.fire/kits[a.voice].reload):0
-   if(lod>1)hanging(state,dt,a.phase||0,state.move,state.turn,r.time)
+   if(lod>0)hanging(state,dt,a.phase||0,state.move,state.turn,r.time)
    const joints=characterPose(state,r.time,state.yaw,state.pitch,state.fall,state.move);
    const head=joints.head.elements
    a.markerY=head[5]*1.837-head[9]*.026+head[13]
    // Match the flags and scoreboard after changing factions or replaying.
    const opponent=+(a.team!==r.team)
    arms?.attach(a,state,joints)
-   if(lod>1)applySkin(opponent,lod,joints,a.i)
+   if(lod>1)applySkin(opponent,state.deferred?2:lod,joints,a.i)
    else for(const {part,mesh} of batches[opponent*2+lod])mesh.setMatrixAt(mesh.count++,joints[part])
    if(field&&d<28)field.person(a,joints)
   }
   arms?.end()
-  if(resting.size||r.fallen?.length)drawFallen(r,cam,field,lightweight)
+  if(resting.size||r.fallen?.length)drawFallen(r,cam,field,lightweight,distScale)
   for(const batch of batches)for(const {mesh} of batch){mesh.visible=mesh.count>0;mesh.instanceMatrix.needsUpdate=true}
   for(let k=0;k<4;k++)for(let n=used[k];n<pools[k].length;n++)pools[k][n].visible=false
 

@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { FittingSkin } from './villaFittingGeometry.js';
+import { knottedFringe } from './villaKnottedFringe.js';
 import { sheet, type Point } from './villaFurnitureForms.js';
 import { measuredSheet } from './villaUpholsteryFinish.js';
 import { bearing, shellAt } from './villaDeepMattress.js';
@@ -79,56 +78,8 @@ function clothPoint(w: number, u: number, v: number, under: boolean, guest: bool
 
 export type BedLayer = 'quilt' | 'throw' | 'facing';
 
-/** Knots are threaded through the folded end in *placed* cloth coordinates.
- * A tuft falls under gravity beyond the timber side rail. The two ends pay
- * out different amounts of yarn as the blanket slips to one side. */
-function fringed(g: THREE.BufferGeometry, w: number, guest: boolean, columns:number[], scarf:number[]) {
-  const skin = new FittingSkin(), uv: number[] = [], rgb: number[] = [];
-  const pos = g.getAttribute('position'), nx = columns.length, count = guest ? 9 : 10;
-  for (const side of [-1, 1]) for (let i = 0; i < count; i++) {
-    const phase = i * 2.36 + side * .91, t = (i + .5 + .074 * Math.sin(phase)) / count;
-    const v = THREE.MathUtils.lerp(scarf[0], scarf[scarf.length - 1], t);
-    const row = scarf.findIndex(stop => stop >= v) - 1;
-    const a = row * nx + (side === 1 ? nx - 1 : 0);
-    const stitch = new THREE.Vector3().fromBufferAttribute(pos, a).lerp(new THREE.Vector3().fromBufferAttribute(pos, a + nx),
-      (v - scarf[row]) / (scarf[row + 1] - scarf[row]));
-    const x = Math.abs(stitch.x) - .006, length = (guest ? .066 : .088) + .008 * Math.sin(phase);
-    const yarn = (drop: number, radius: number, spread: number, value: number, fork = 0) => {
-      const fall = drop / length, drift = Math.sin(phase) * .007 * fall * fall + fork * (.0008 + .0056 * fall);
-      const edge = Math.max(x, w / 2 + .070) + .0015 * Math.cos(phase);
-      const reach = THREE.MathUtils.lerp(x, edge, THREE.MathUtils.smoothstep(drop, 0, .027));
-      const sides = fork ? 4 : 5;
-      return Array.from({ length: radius ? sides : 1 }, (_, j) => {
-        const angle = j * Math.PI * 2 / sides + .37 * fall;
-        const dx = Math.cos(angle) * radius, dz = Math.sin(angle) * spread;
-        // The knot starts five millimetres inside the turn. Include
-        // the buried end of the string when unwrapping the two caps.
-        uv.push((side + 1) / 2 - side * (drop + .005) / (w + .38), t + (dz + drift) / .58);
-        rgb.push(value, value * (guest ? 1 : 1.20), value * (guest ? .95 : 1.36));
-        return skin.point(side * reach + dx, stitch.y - drop + dz * .18 * Math.cos(phase), stitch.z + drift + dz);
-      });
-    };
-    const knot = yarn(.022, 0, 0, .92);
-    for (const fork of [-1, 1]) {
-      const tip = length + fork * .005 * Math.cos(phase);
-      const ends = yarn(tip - .005, .0036, .0057, fork === 1 ? 1.98 : 1.49, fork);
-      const twist = yarn(.027, .003, .003, 1.33, fork);
-      skin.join(yarn(tip,0,0,1.15,fork), ends); skin.join(ends, twist); skin.join(twist, knot);
-    }
-    const binding = [knot, yarn(.026, .005, .007, .80), yarn(.018, .008, .010, 2.05),
-      yarn(.010, .005, .006, .76), yarn(-.004, .004, .009, 1.3), yarn(-.005, 0, 0, 1)];
-    for (let j = 1; j < binding.length; j++) skin.join(binding[j - 1], binding[j]);
-  }
-  const fringe = skin.geometry();
-  fringe.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  fringe.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
-  const joined = mergeGeometries([g, fringe])!;
-  g.dispose(); fringe.dispose();
-  return joined;
-}
-
-export function bedLayer(w: number, layer: BedLayer, guest: boolean, fine=true) {
-  const {columns,whole,scarf,facing}=fitted(guest,fine);
+export function bedLayer(w: number, layer: BedLayer, guest: boolean) {
+  const {columns,whole,scarf,facing}=fitted(guest);
   const rows = layer === 'quilt' ? whole : layer === 'throw' ? scarf : facing, start = rows[0], end = rows[rows.length - 1];
   const welt = (v: number) => {
     if (layer === 'quilt') return 0;
@@ -147,7 +98,12 @@ export function bedLayer(w: number, layer: BedLayer, guest: boolean, fine=true) 
     const n = normal(u, v), t = (b - start) / (end - start);
     // Identical triangles underneath both attached pieces, even on the eased
     // corners. Thickness is along the local normal (horizontal on the sides).
-    const loft = layer === 'throw' ? .014 + .009 * bell((t - .12) / .10) + .007 * bell((u + .32 - .24 * t) / .19) :
+    // A fine fold at the binding dies off towards the centre. All the
+    // extra thickness grows outwards. The underside stays registered.
+    const furrow=.0029*bell((t-.17+.034*Math.sin(u*9))/.051)
+      +.0026*bell((t-.78-.055*u)/.067)
+      +.00164*Math.sin(49*t+3.2*u+.7*Math.sin(12*u))*bell((Math.abs(a)-.857)/.18);
+    const loft = layer === 'throw' ? furrow + .014 + .009 * bell((t - .12) / .10) + .007 * bell((u + .32 - .24 * t) / .19) :
       .010 + .063 * bell((t - .84) / .19) + .018 * (1 + u) * bell((t - .36) / .33);
     const offset = under ? .00085 : loft + .00525 * welt(b);
     for (let i = 0; i < 3; i++) p[i] += n[i] * offset; return p;
@@ -171,7 +127,7 @@ export function bedLayer(w: number, layer: BedLayer, guest: boolean, fine=true) 
     col.push(tone + yarn[0] * cord, tone + yarn[1] * cord, tone + yarn[2] * cord); uv.setXY(i, (u + 1) / 2, t);
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  const cloth = measuredSheet(layer === 'throw' ? fringed(g, w, guest, columns, scarf) : g, w + .38, (end - start) * 1.42);
+  const cloth = measuredSheet(layer === 'throw' ? knottedFringe(g,w,guest,columns,scarf) : g, w + .38, (end - start) * 1.42);
   develop(cloth,columns.length,rows.length);
   if (layer === 'quilt') {
     // Keep the weave in metres. Only the finite dye panel uses head-first UVs.

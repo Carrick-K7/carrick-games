@@ -420,6 +420,20 @@ it.each(VILLA_BEDS)('seats all four $id feet on the fitted pile, and the mattres
         expect(press).toBeLessThan(.0021);
       }
     }
+    for(const side of [-1,1]){
+      const cx=side*(bed.width*.5+.55);
+      for(const dir of [-1,1])for(const end of [-1,1])for(const [da,db]of [[0,0],[-.017,0],[.017,0],[0,-.017],[0,.017]]){
+        const base=new THREE.Vector3(cx+dir*.288+da,0,1.27+end*.257+db).applyMatrix4(m);
+        const foot=cast([base.x,base.y-.011,base.z],[0,1,0],.063,pads);
+        const pile=down(base.x,base.y+.064,base.z,.078,rugs);
+        expect(foot).toBeDefined();expect(pile).toBeDefined();
+        const bite=pile!-foot!.point.y;
+        if(process.env.BED_AUDIT)console.info('stand contact',type,side,dir,end,(bite*1000).toFixed(3));
+        expect(bite).toBeGreaterThan(0);expect(bite).toBeLessThan(.0021);
+      }
+      const q=new THREE.Vector3(cx+.014,0,1.276).applyMatrix4(m);
+      expect(down(q.x,q.y+.716,q.z,.139,meshes)).toBeCloseTo(q.y+.6,5);
+    }
     const oak=meshes.filter(g=>g.name.endsWith('-oak'));
     const ticking=matchingCut('ticking');
     for(let i=0;i<10;i++){
@@ -463,4 +477,49 @@ it.each(VILLA_BEDS)('seats all four $id feet on the fitted pile, and the mattres
     for(const [j,g] of group.entries())expect(g.geometry!==stock[j]).toBe(meshes.includes(g));
   },1080);
   expect(group.every((g,i)=>g.geometry===stock[i])).toBe(true);
+});
+
+it.each(VILLA_BEDS)('keeps all three woven cuts pinned while crossing $id at 1080p and 4K',bed=>{
+  const mesh=scene.getObjectByName('joinery/'+bed.id+'-linen') as THREE.Mesh;
+  const stock=furniture.closeStock;
+  const distant=mesh.geometry;
+  const eye=new THREE.PerspectiveCamera(62,16/9,.03,96);
+  let close:THREE.BufferGeometry|undefined;
+  let limit=0;
+  let seat:THREE.Box3|undefined;
+  stock.withFine(active=>{
+    const change=active.find(item=>item.mesh===mesh)!;
+    close=change.near;seat=change.sites![0];limit=change.deviation!;
+    expect(limit).toBe(.0042);
+    expect(mesh.geometry).toBe(close);
+    for(const [key,plane] of Object.entries(distant.attributes))expect(close.getAttribute(key)).toBe(plane);
+    const a=distant.index!,b=close.index!,uv=distant.getAttribute('uv');
+    const fixed=new Set(['quilt','throw','facing']);
+    const woven=(i:number)=>clothCutAt(uv.getX(i),uv.getY(i));
+    let pin=0;
+    const seen=new Set<string>();
+    while(pin<a.count&&fixed.has(woven(a.getX(pin)))){
+      seen.add(woven(a.getX(pin)));
+      pin++;
+    }
+    expect(seen).toEqual(fixed);
+    expect(pin%3).toBe(0);
+    expect(pin).toBeGreaterThan(250000);
+    let drift=0;
+    for(let i=0;i<pin;i++)if(a.getX(i)!==b.getX(i))drift++;
+    for(const idx of [a,b])for(let j=pin;j<idx.count;j+=3)if(fixed.has(woven(idx.getX(j))))drift++;
+    expect(drift).toBe(0);
+    expect(b.count).toBeGreaterThan(a.count);
+    if(process.env.DUVET_STUDY)console.log('pinned',bed.id,pin/3,a.count/3,b.count/3,uv.count);
+  });
+  const site=seat!,centre=site.getCenter(new THREE.Vector3());
+  for(const height of [1080,2160]){
+    const metres=height*.5*eye.projectionMatrix.elements[5]*limit;
+    for(const delta of [.001,-.001,.001]){
+      eye.position.copy(centre);eye.position.z=site.max.z+metres+delta;
+      eye.lookAt(centre);eye.updateMatrixWorld();
+      stock.draw(eye,()=>expect(mesh.geometry).toBe(delta>0?distant:close!),height);
+      expect(mesh.geometry).toBe(distant);
+    }
+  }
 });

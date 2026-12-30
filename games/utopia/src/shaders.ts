@@ -1,4 +1,10 @@
+import { plantMotion } from './plantMotion.ts'
 import { trafficShader } from './vehicleSurface.ts'
+import { larchShader } from './mountainPath.ts'
+import { rimShader } from './riparian.ts'
+import { snowShader } from './watershed.ts'
+import { mineralShader } from './gneiss.ts'
+import { swardShader } from './sward.ts'
 import { roadMaterial } from './bitumen.ts'
 import { civicShader } from './civicSurface.ts'
 import { atlasShader } from './signAtlas.ts'
@@ -61,6 +67,7 @@ export const vert = `
 attribute vec3 tint;
 attribute vec4 fx;
 uniform float time;
+${plantMotion}
 varying vec3 P,N,C,Q,F;
 varying vec2 U;
 flat varying vec4 V;
@@ -68,13 +75,17 @@ void main(){
  mat3 m=mat3(instanceMatrix);
  vec3 size=vec3(length(m[0]),length(m[1]),length(m[2]));
  vec4 p=instanceMatrix*vec4(position,1.);
- if(fx.x==4.) p.xz+=vec2(sin(time*1.55+p.z*.41+p.x*.17),cos(time+p.x*.24))*.062*(fx.y==1.?max(0.,position.y)*(fx.w==2.?.36:1.):position.y+.55);
+ if(fx.x==4.)movePlant(p,fx,cameraPosition);
  if(fx.x==27.){
    float line=position.z*10.-.2*sin(.74*p.x+time*1.2)-.14*sin(1.67*p.x-time);
    p.y+=size.y*exp(-line*line*(line<0.?.41:.25))*(1.-smoothstep(.38,.5,abs(position.x)))*(.99+.073*sin(p.x*1.52+time));
  }
  if(fx.x==22.)p.yz+=fx.zw*(fract(time*fx.y+.5)-.5);
- P=p.xyz;N=normalize(m*(normal/(size*size)));C=tint;Q=fx.x==48.?position*size:position;V=fx;U=uv;F=normal;
+ P=p.xyz;N=normalize(m*(normal/(size*size)));
+ // Ground cover is a sheared tangent frame on a hillside. Keep the
+ // inverse transpose valid on all slopes and on flat roadside beds.
+ if((fx.x==60.&&fx.y==1.)||(fx.x==4.&&(fx.y==1.||fx.y==4.)))N=normalize(mat3(cross(m[1],m[2]),cross(m[2],m[0]),cross(m[0],m[1]))*normal);
+ C=tint;Q=fx.x==48.?position*size:position;V=fx;U=uv;F=normal;
  gl_Position=projectionMatrix*viewMatrix*p;
 }`
 const shade = `
@@ -135,6 +146,8 @@ ${civicShader}
 ${facadeShader}
 ${brickShader}
 ${roadMaterial}
+${swardShader}
+${mineralShader}
 ${trafficShader}
 ${curtainShader}
 ${companionShader}
@@ -165,6 +178,7 @@ void main(){
  bool wired=V.x>=100., power=V.x>=100.&&V.x<200.;
  float sty=V.x-(wired?(power?100.:200.):0.), lit=1.-day;
  vec3 a=C, em=vec3(0.),spec=vec3(0.);
+ if(sty==4.&&V.y<0.)sty=23.;
  float amb=1.,soft=0.;
  if(sty>=63.&&sty<=65.)a=finishSurface(a,Q,U,n,eye,sun,V.xy);
  float fixture=wired?(power?1.:0.):(terrace<2.5?1.:0.);
@@ -410,32 +424,84 @@ void main(){
    // of transmitted light keeps backlit petals from turning grey.
    if(V.y==1.&&V.w>0.){
      if(U.y>.5){
-       vec3 petal=mix(vec3(1.,.97,.83),vec3(1.,.59,.47),step(1.5,U.y));
-       a=mix(vec3(.98,.57,.09),petal,smoothstep(.22,.36,U.x));
+       vec3 petal=U.y<1.5?vec3(1.,.97,.83):U.y<2.5?vec3(1.,.59,.47)
+        :U.y<3.5?vec3(1.,.783,.214):U.y<4.5?vec3(.482,.64,.971)
+        :U.y<5.5?vec3(.858,.661,.987):vec3(1.,.891,.403);
+       a=U.y>7.5?vec3(1.,.909,.469):U.y>6.5?vec3(.929,.497,.04)
+        :mix(vec3(.98,.57,.09),petal,smoothstep(.22,.36,U.x));
        amb*=.94+.13*U.x;
-     }else a*=.71+.46*U.x;
+       em+=a*.083*day*max(0.,dot(-n,sun));
+     }else{
+       a*=.673+.554*U.x;
+       em+=a*day*max(0.,dot(-n,sun))*.128*U.x;
+     }
+   }else if(V.y==5.){
+     a*=.759+.503*U.x;
+     a=mix(a,vec3(.707,.617,.247),.54*smoothstep(.177,.576,U.y));
+     a=mix(a,vec3(.338,.188,.115),smoothstep(1.19,1.96,U.y));
+     a=mix(a,vec3(.829,.703,.449),smoothstep(2.16,2.92,U.y));
+     em+=a*.096*day*max(0.,dot(-n,sun));
+   }else if(V.y==4.){
+     // Blend all three local projections to keep leaf shapes intact
+     // where an oblique projection would graze the silhouette.
+     vec3 basis=abs(F);
+     basis*=basis;
+     basis/=max(.0001,dot(basis,vec3(1.)));
+     vec3 tile=Q*vec3(12.3,14.3,11.8)+vec3(V.z,4.31,2.17);
+     vec3 footprint=fwidth(tile);
+     float scale=max(max(footprint.x,footprint.y),footprint.z);
+     float margin=.018+min(.15,scale*.52);
+     float growth=0.;
+     for(int axis=0;axis<3;axis++){
+       vec2 grid=axis==0?tile.zy:axis==1?tile.xz:tile.xy;
+       grid=mat2(.964,.263,-.263,.964)*grid;
+       vec2 id=floor(grid);
+       float trait=hash(id+V.z*4.43);
+       vec2 v=fract(grid)-.5;
+       float turn=trait*4.5-1.51;
+       vec2 leaf=mat2(cos(turn),-sin(turn),sin(turn),cos(turn))*v;
+       leaf.x+=.45*leaf.y*leaf.y;
+       float rim=abs(leaf.x)+1.23*leaf.y*leaf.y+.27*abs(leaf.y);
+       float vein=(1.-smoothstep(.012,.024+margin,abs(leaf.x)))*(1.-smoothstep(.04,.26,scale));
+       float blade=1.-smoothstep(.252-margin,.279+margin,rim);
+       float bud=blade*(.164+.149*trait+.178*leaf.x+.093*vein);
+       float under=noise(grid*.022)*.194+noise(grid*.059)*.106;
+       growth+=basis[axis]*(bud+under);
+     }
+     a*=.598+.391*U.x+mix(growth,.23,smoothstep(.11,.55,scale));
+     a=mix(a,a*vec3(1.158,1.054,.884)+vec3(.059,.037,0.),.643*U.y);
+     em+=a*day*max(0.,dot(-n,sun))*.167*U.y;
+   }else if(V.y==3.){
+     a*=.757+.37*U.x+.054*speck;
+     a=mix(a,vec3(.56,.542,.138),.44*smoothstep(.57,.994,U.y));
+     em+=a*max(0.,dot(-n,sun))*.126*day;
    }else if(V.y==2.){
      float tip=U.x;
      if(V.z==1.){
        a=mix(a,vec3(.986,.731,.77),.21+.53*tip);
        a=mix(a,vec3(.91,.299,.357),.278*U.y);
        a=mix(a,vec3(1.,.637,.26),smoothstep(.53,.97,U.y));
+       if(U.y>.98)a=mix(vec3(1.,.647,.163),vec3(1.,.923,.521),smoothstep(.36,.957,tip));
+       if(U.y<.07&&tip>.23)a=mix(vec3(.319,.472,.109),vec3(.742,.808,.271),tip);
        em+=vec3(.051,.021,.017)*day;
      }else if(V.z==2.){
        a=mix(vec3(.72,.199,.083),vec3(1.,.734,.19),clamp(.83*tip+.2*U.y+.18*(speck-.5),0.,1.));
+     }else if(V.z==3.){
+       a=mix(a*vec3(.51,.7,.655),a*vec3(.93,1.26,1.052)+vec3(.074,.108,.013),tip);
      }else a*=.786+.457*tip;
+     if(V.z!=1.){
+       a=mix(a,a*vec3(1.28,1.094,.89)+vec3(.095,.077,.011),smoothstep(.72,.909,U.y)*.832);
+       em+=a*day*max(0.,dot(-n,sun))*(.083+.072*tip);
+     }
      amb*=1.087;
    }else if(V.y==0.){
      float fleck=noise((Q.xz+Q.y*vec2(.411,.713))*.224);
      a*=.8+.383*fleck;
      if(V.w>0.){
-       float closeView=1.-smoothstep(8.,31.,distance(P,cameraPosition));
-       if(closeView>0.){
-         vec2 uvLeaf=(Q.xz+Q.y*vec2(-.79,.42));
-         float gaps=.61*noise(uvLeaf*.084)+.39*noise(uvLeaf*.184);
-         if(gaps<(V.z>1.5?.57:.447)*closeView)discard;
-         a*=mix(1.,.762+.39*gaps+.14*speck,closeView);
-       }
+       float closeView=1.-smoothstep(5.,24.,distance(P,cameraPosition));
+       vec2 aligned=V.z==3.?Q.xz+Q.y*vec2(.12,-.21):Q.xz+Q.y*vec2(-.79,.42);
+       float ridges=.49*noise(aligned*.134)+.51*noise(aligned*.311);
+       a*=mix(1.,.58+.34*ridges+.236*U.y+.18*speck,closeView);
      }
      if(V.z==1.)a=mix(a,vec3(.94,.421,.488),.17);
      if(V.z==2.)a=mix(a,vec3(.72,.245,.051),.19);
@@ -458,6 +524,88 @@ void main(){
  }else if(sty==53.){
    a*=counterMaple(Q,n.y,V.y);
    if(dot(V.zw,V.zw)>.5)spec=mapleCoat(P,Q,n,eye,V.zw,day,terrace<2.5?1.:0.);
+ }else if(sty==60.&&V.y==4.){
+    ${rimShader}
+ }else if(sty==60.&&V.y==3.){
+    vec2 pos=V.z>0.?P.xz:P.zx;
+    float id=pos.x*5.584;
+    float f=fract(id);
+    float seam=1.-smoothstep(0.,.026+.59*fwidth(id),min(f,1.-f));
+    a*=.747+.213*hash(vec2(floor(id),.71))+.212*noise(vec2(pos.y*.014,pos.x*.247));
+    a*=1.-.55*seam*(1.-smoothstep(.249,.869,fwidth(id)));
+    if(V.z>0.&&n.y>.72){
+      vec2 r=P.xz-vec2(-190.,-119.);
+      float angle=atan(r.x,-r.y),radius=length(r);
+      float arc=abs(fract(angle*1.2732395447+.5)-.5);
+      float needle=abs(fract(angle*.636619772+.5)-.5);
+      float tip=.341+.203*(1.-smoothstep(.0,.245,needle));
+      float rose=1.-smoothstep(.066,.072,radius*(.115+arc));
+      float edge=min(abs(radius-.616),abs(radius-.659));
+      float ring=1.-smoothstep(.006,.009,edge);
+      float mark=max(ring,rose*(1.-smoothstep(tip-.012,tip,radius)));
+      a=mix(a,mix(vec3(.244,.422,.364),vec3(.874,.709,.381),step(0.,sin(8.*angle))),mark);
+      spec+=day*mark*.286*pow(max(0.,dot(eye,reflect(-sun,n))),18.);
+    }
+ }else if(sty==60.&&V.y==2.){
+    ${larchShader}
+ }else if(sty==60.&&V.y<0.){
+   // The shop window box retains the colour of its awning. Soil and
+   // stoneware keep their local orientation when the shop is rotated.
+   if(U.x>1.5){
+     float clay=noise(Q.xz*.147);
+     float grit=noise(Q.xz*.466);
+     vec3 earth=mix(vec3(.054,.027,.018),vec3(.218,.136,.074),clay*.69+grit*.31);
+     float edge=min(.874-abs(Q.x),.304-abs(Q.z));
+     float bed=length(vec2(Q.x-.49*clamp(floor(Q.x/.49+.5),-1.,1.),Q.z+.055));
+     float occlusion=(.49+.51*smoothstep(0.,.086,edge))*(.57+.43*smoothstep(.14,.288,bed));
+     a=earth*occlusion*(.937-.293*wet);
+   }else{
+     float fleck=noise(vec2(Q.x+Q.z,Q.y)*.437);
+     float lip=smoothstep(.37,.86,U.x);
+     float glaze=mix(.748,1.142,smoothstep(.03,.3,U.x))+.124*(fleck-.5);
+     a*=glaze;
+     a=mix(a,vec3(.64,.572,.479),lip*.58);
+     a*=1.-.274*smoothstep(.51,.85,fleck);
+     spec=vec3(.156)*day*pow(max(0.,dot(n,normalize(sun+eye))),37.)*(.23+lip);
+   }
+ }else if(sty==60.&&V.y==1.){
+   // Ground cover uses the terrain family. 63-65 finish indoor furniture.
+   float fleck=noise(P.xz*.314+P.y*.228);
+   if(V.z<.5){
+     // Secondary veins emerge from the midrib and turn toward the tip.
+     float t=U.x*8.16+U.y*(.787+.462*U.y);
+     float line=abs(fract(t)-.5);
+     float aa=clamp(fwidth(t),.012,.52);
+     float rib=(1.-smoothstep(.014,.074+aa,line))*(1.-smoothstep(.12,.55,aa));
+     float vein=smoothstep(.895,.992,U.y);
+     float edge=1.-smoothstep(.01,.23,U.y);
+     float spot=noise(.194*Q.xz+.482*P.xz);
+     a*=vec3(1.065,.924,.73)*(.727+.253*fleck+.146*U.x-.253*edge+.189*spot);
+     a*=1.-.384*smoothstep(.643,.969,spot)*(.89-.58*U.y);
+     a+=vec3(.094,.068,.021)*(.807*vein+.533*rib)*(.52+.48*U.y);
+   }else if(V.z<1.5){
+     float lengthwise=U.x+.024*sin(U.y*10.+2.*U.x);
+     float bark=noise(vec2(lengthwise*.169,.023*U.y+P.x*.094));
+     float eyelet=noise(Q.xz*.129+P.yy*.241);
+     float scar=smoothstep(.676,.893,eyelet)*smoothstep(.432,.738,bark);
+     a*=.611+.231*fleck+.576*bark+.102*U.x;
+     a=mix(a,vec3(.618,.518,.368),.691*scar);
+     if(U.y>1.5){
+       float r=U.y-2.;
+       float growth=.5+.5*cos(29.*r+U.x);
+       a=vec3(.681,.451,.244)*(.743+.231*growth+.17*fleck)*(1.-.566*smoothstep(.781,.998,r));
+     }
+   }else{
+     vec2 skin=Q.xz+Q.y*vec2(.421,-.845);
+     float pocket=noise(skin*.067+.34*P.xz);
+     float nap=noise(skin*.283+.174*P.zx);
+     float moss=smoothstep(.37,.766,U.x+.389*(fleck-.5)+.417*(pocket-.49));
+     float bloom=smoothstep(.603,.769,pocket+.312*(nap-.5))*(1.-smoothstep(.59,.891,moss));
+     vec3 tuft=mix(vec3(.151,.217,.072),vec3(.491,.579,.192),.23*fleck+.77*nap);
+     a=mix(a*(.719+.322*fleck+.168*nap),tuft,moss);
+     a=mix(a,vec3(.609,.622,.459),.677*bloom);
+   }
+   amb*=.704+.296*smoothstep(0.,.156,Q.y);
  }else if(sty==60.){
    ${outcropShader}
  }else if(sty==23.||sty==61.||sty==62.){
@@ -480,14 +628,7 @@ void main(){
     a*=mix(vec3(.95,.95,.93),vec3(1.04,1.04,1.05),m)*(.937+.132*speck)*(1.-.26*wetSand);
     ${tideShader}
  }else if(sty==18.){
-    vec2 xy=P.xz+vec2(.28,.41)*P.y;
-    float chips=.6*noise(xy*.00163)+.4*noise(xy*.0079);
-    float hill=noise(P.xz*.00015);
-    float ice=smoothstep(43.,58.,P.y+21.*(hill-.5)+16.*(chips-.48)+17.*(n.y-.55));
-    float dust=smoothstep(.26,.68,n.y+.43*(chips-.52)+.004*max(P.y-82.,0.));
-    vec3 rock=mix(vec3(.23,.35,.34),vec3(.40,.447,.514),smoothstep(18.,52.,P.y));
-    a=mix(rock*(.74+.55*chips),vec3(.885,.941,.997)*(.91+.17*chips),ice*(.16+.84*dust));
-    soft=.4;
+    ${snowShader}
  }else if(sty==7.||sty==8.||sty==17.){
    float grainy=noise(P.xz*.061);
    a*=.955+.09*grainy;
@@ -499,7 +640,14 @@ void main(){
      float moss=noise(P.xz*.0031);
      vec3 rock=mix(vec3(.34,.34,.30),vec3(.73,.66,.52),smoothstep(-.91,.13,P.y+.23*moss))*(.74+.22*grainy+.22*moss);
      float soil=smoothstep(-.39,.34,P.y+moss*.86-.42)*smoothstep(.32,.69,n.y+.14*moss);
-     a=mix(rock,a,soil);
+     float gap=noise(P.xz*.016)*.431+noise(P.xz*.0037)*.569;
+     float soilFace=smoothstep(.53,.785,gap+.162*(grainy-.5));
+     vec3 duff=mix(vec3(.423,.331,.225),vec3(.462,.524,.25),moss);
+     a=mix(rock,mix(a,duff*(.741+.381*grainy),soilFace),soil);
+     spec=lawnFinish(a,n,P,eye,sun,day,wet,soil);
+     spec+=gneissFinish(a,n,P,eye,sun,day,wet,1.-soil);
+   }else if(sty==8.){
+     spec=lawnFinish(a,n,P,eye,sun,day,wet,1.);
    }
    if(sty==7.){
     float lateral=V.y<=0.?0.:(V.y==1.?U.y:Q.z*6.08);
