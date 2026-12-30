@@ -23,6 +23,7 @@ export function loadVillaCanvasSwatches<K extends string>(
   specs: Readonly<Record<K, VillaCanvasSwatchSpec>>,
   onReady: () => void,
   resolveAsset: (path: string) => string = p => p,
+  takeImage?: (url: string) => HTMLImageElement | undefined,
 ): {
   maps: Record<K, THREE.CanvasTexture>;
   ready: Promise<Record<K, SwatchDecodeOutcome>>;
@@ -57,8 +58,12 @@ export function loadVillaCanvasSwatches<K extends string>(
 
     if (typeof Image === 'undefined') continue;
     jobs.push(new Promise<void>(done => {
-      let image: HTMLImageElement;
-      try { image = new Image(); } catch { done(); return; }
+      let url: string, image: HTMLImageElement, early: HTMLImageElement | undefined;
+      try {
+        url = resolveAsset(spec.path);
+        early = takeImage?.(url);
+        image = early ?? new Image();
+      } catch { done(); return; }
       const cancel = () => finish('cancelled');
       const finish = (outcome: SwatchDecodeOutcome) => {
         if (!pending.delete(cancel)) return;
@@ -67,7 +72,7 @@ export function loadVillaCanvasSwatches<K extends string>(
         done();
       };
       pending.add(cancel);
-      image.onload = () => {
+      const paint = (notify: boolean) => {
         if (!pending.has(cancel)) return;
         if (image.naturalWidth !== w || image.naturalHeight !== h) { finish('failed'); return; }
         try {
@@ -79,12 +84,18 @@ export function loadVillaCanvasSwatches<K extends string>(
         }
         tex.needsUpdate = true;
         finish('decoded');
-        onReady();
+        if (notify) onReady();
       };
+      // Already complete includes a failed image. Keep the dimension and
+      // raster-copy checks on both paths. A first paint cannot invalidate
+      // an existing frame, and a queued load must not deliver it twice.
+      if (early?.complete) { paint(false); return; }
+      image.onload = () => paint(true);
       image.onerror = () => finish('failed');
+      if (early) return;
       try {
         image.decoding = 'async';
-        image.src = resolveAsset(spec.path);
+        image.src = url;
       } catch {
         finish('failed');
       }

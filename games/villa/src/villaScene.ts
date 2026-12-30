@@ -428,7 +428,8 @@ export class VillaScene {
     this.contextChanged?.();
   };
 
-  constructor(resolveAsset?: (path: string) => string, private readonly contextChanged?: () => void) {
+  constructor(resolveAsset?: (path: string) => string, private readonly contextChanged?: () => void,
+              courtyard?: import('./villaCourtyardArrival.js').VillaCourtyardArrival) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', alpha: false });
     const gl = this.renderer.getContext();
     const debug = gl.getExtension('WEBGL_debug_renderer_info');
@@ -500,11 +501,14 @@ export class VillaScene {
     skyDome.frustumCulled=false; this.scene.add(skyDome);
 
     const finishReady=()=>{this.invalidateCameraFrame();this.securityKey='';};
-    this.groundSwatches=courtyardSwatches(finishReady, resolveAsset);
     // The pale fallback and each commissioned surface depict the SAME room and
     // camera. Let the next ordinary refresh pick them up; five sequential mirror
     // decodes must not each cancel Home or force a synchronous GL readback.
     const indoorReady=()=>{this.securityKey='';this.backdropKey='';};
+    // A late turf, gravel or timber image refines this same view too. On
+    // software GL let the next regular world paint upload it, preserving
+    // input frames and an in-flight readback. A camera cut still cancels it.
+    this.groundSwatches=courtyardSwatches(this.lowSpec ? indoorReady : finishReady, resolveAsset, courtyard);
     this.roomSwatches = !this.lowSpec && this.renderer.capabilities.maxTextureSize >= 4096
       ? villaFinishAtlas(indoorReady, resolveAsset)
       : interiorSwatches(indoorReady, resolveAsset, { normals: !this.lowSpec });

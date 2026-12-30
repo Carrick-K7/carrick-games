@@ -1,3 +1,4 @@
+import { openCourtyard } from './villaCourtyardArrival.js';
 import { installVillaMenu } from './villaMenu.js';
 import { mountGame } from '@carrick/game-page';
 import meta from '../game.json';
@@ -8,10 +9,11 @@ import './villaTypography.css';
 // A slow or unavailable font file must never hold the opening screen indefinitely.
 const base = import.meta.env.BASE_URL;
 const fonts = loadVillaType(base);
+const courtyard = openCourtyard(base, location.origin);
 const game = await import('./index.js');
 let timer: number | undefined;
 const limit = new Promise<void>(resolve => { timer = window.setTimeout(resolve, 1500); });
 await Promise.race([fonts, limit]);
 window.clearTimeout(timer);
-mountGame(meta, game, base);
+mountGame(meta, { ...game, create: host => new game.VillaGame(host, courtyard) }, base);
 installVillaMenu();
