@@ -1,3 +1,5 @@
+import { scatter, shelter } from './litter.ts'
+import { hedge } from './hedges.ts'
 import { bankGrass, meadow } from './meadow.ts'
 import type { Ground } from './landform.ts'
 import { palmStem, trunk } from './planting.ts'
@@ -338,8 +340,13 @@ export function shrub(
 ) {
   const c = pick(leaf, r),
     a = r() * TAU
-  crown(k, cloud, x, y + s * 0.23, z, s, s * (0.41 + 0.23 * sin(a) ** 2), s * 0.77, c, a)
-  grass(k, x, y === .09 ? 0 : y, z, s * 1.15, s * .49, a, 0x718e46, site === 'promenade' ? true : 'planter')
+  const soil=y===.09?0:y
+  const front=soil===0?a:.124*sin(a)
+  // Keep the six surveyed promenade addresses fixed. Those wider beds
+  // have room behind the flowers for the whole crown.
+  const lane=site==='promenade'
+  hedge(k,x,soil,z,s,c,a,undefined,front,lane?.41:.14)
+  grass(k,x,soil,z,s*.612,s*.49,front,0x718e46,lane?true:'planter',lane?0:s*.27)
 }
 export function palm(k: Kit, x: number, z: number, h: number, r: () => number) {
   const t = sin(x * 4 + z * 2.33),
@@ -420,11 +427,13 @@ export function woodland(
     }
     if (m > 0.93 || r() < 0.18 || y < 0.86) {
       const l = 0.5 + r() * 1.86
-      k.add(cloud, X, ground + 0.13, Z, 1.24 * l, 0.64 * l, l, pick(leaf, r), 4, r() * 6)
+      hedge(k,X,ground,Z,1.19*l,pick(leaf,r),r()*6,surface)
       bankGrass(k,surface,X,Z,1.42*l,.61*l,r()*6,0x708f46,m>.93)
       continue
     }
-    const s = (2.1 + 2.7 * r()) * (1 - 0.15 * m),
+    const coverage=shelter(X,Z,y,m)
+    scatter(k,surface,X,Z,coverage)
+    const s = (2.1 + 2.7 * r()) * (1 - 0.15 * m)*(.626+.571*coverage),
       cyp = r() < 0.26 + 0.14 * sin(X * 0.42 + Z * 0.18)
     const width = s * (cyp ? 0.45 : 0.65 + r() * 0.31)
     k.add(wood, X, ground + s * 0.18, Z, 0.071 * s, s * 0.81, 0.071 * s, 0x624b39, 23)

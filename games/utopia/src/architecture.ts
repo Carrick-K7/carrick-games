@@ -23,6 +23,7 @@ import { civicBuilding } from './civicArt.ts'
 import { Kit, cream, iron, ink, paper, glass, gold, sign } from './kit.ts'
 import { rand, pick, pi, cos, sin, TAU } from './math.ts'
 import { size, type Lot } from './city.ts'
+import { shopTrough } from './hedges.ts'
 import { bench, park, tree, shrub } from './landscape.ts'
 const clay = 0xda6b48,
   sage = 0x159386,
@@ -191,7 +192,7 @@ function low(k: Kit, l: Lot, r: R) {
   if (isCoffee(l)) terrace(k)
   else if (l.kind === 'shop') {
     for (const s of [-1, 1]) {
-      k.add('round', s * 2.54, 0.395, 3.37, 1.79, 0.46, 0.65, shops[design(l)].color)
+      k.add(shopTrough, s * 2.54, .165, 3.37, 1, 1, 1, shops[design(l)].color, [60,-1])
       for (const j of [-1, 0, 1]) shrub(k, s * 2.54 + 0.49 * j, 3.37, 0.67, r, 0.58)
     }
   }

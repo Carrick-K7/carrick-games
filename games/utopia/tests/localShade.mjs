@@ -92,3 +92,109 @@ state.render(d,false,false)
 assert.equal(state.staticPasses,3)
 state.atlas.dispose()
 console.log('PASS contact atlas sizes, stable projection, lamp floors, isolated dynamic pass and render recovery')
+import { Scene } from 'three'
+import { Kit,shapes } from '../src/kit.ts'
+import { tree,palm } from '../src/botany.ts'
+import { hedge } from '../src/hedges.ts'
+
+// A sunlit grove shares a tile with distant trees. Only the instances that
+// actually project into this light camera can enter the moving atlas.
+const grove=new Kit(null,false,true)
+for(const x of [4,6,46]){
+  tree(grove,x,5,3.73,()=>.25)
+  hedge(grove,x,0,7,.85,0x547139,.76)
+}
+tree(grove,5,2,3.7,()=>.52,true)
+tree(grove,6,1,3.7,()=>.115)
+tree(grove,1,3,3.7,()=>.61,0,false,0xcd7024)
+palm(grove,4,8,4.3,()=>.45)
+grove.flush()
+const shade=new LocalShade()
+shade.resize(2,4096)
+const world=new Scene()
+world.add(grove.root)
+const sunEye=new PerspectiveCamera()
+sunEye.position.set(4,1.32,11)
+sunEye.lookAt(4,1.2,4)
+grove.detail(sunEye.position,150)
+let shots=0, stopAt=0, expected, last=[], near=0
+const probe={
+  ...d, cam:sunEye, staticKits:[grove], scene:world,
+  u:{...d.u,roomExtent:{value:new Vector4()},time:{value:2.25}},
+  r:{
+    setRenderTarget(){},
+    render(scene,camera){
+      assert.equal(scene.overrideMaterial,shadowMat)
+      assert.equal(scene,world)
+      if(camera.layers.isEnabled(4)){
+        for(const b of grove.swaying)assert(!b.mesh.layers.isEnabled(4))
+        assert.deepEqual(scene.children,[grove.root])
+        expected=new Set()
+        for(const b of grove.swaying)for(let i=0;i<b.mesh.count;i++){
+          const pose=b.mesh.instanceMatrix.array.slice(i*16,i*16+16)
+          if(pose[12]<30 && b.mesh.visible)
+            expected.add([b.kind,...pose].join())
+        }
+      }else{
+        const [,moving]=world.children
+        assert(moving)
+        const have=new Set(), labels=new Set()
+        last=[]
+        for(const m of moving.children.filter(o=>o.visible)){
+          assert.equal(m.material.allowOverride,false)
+          assert.equal(m.material.colorWrite,false)
+          const uniforms=m.material.uniforms
+          assert.equal(uniforms.time.value,probe.u.time.value)
+          assert(uniforms.observer.value.equals(sunEye.position))
+          const kind=Object.keys(shapes).find(k=>shapes[k]===m.geometry)
+          assert(kind)
+          const inputs=grove.swaying.find(b=>b.kind===kind)
+          if(!inputs)assert.equal(shots,3)
+          else assert.deepEqual(uniforms.species.value.toArray(),inputs.fx.slice(0,4))
+          labels.add(uniforms.species.value.y)
+          for(let j=0;j<m.count;j++){
+            const pose=m.instanceMatrix.array.slice(j*16,j*16+16)
+            have.add([kind,...pose].join())
+            last.push(pose[12])
+          }
+        }
+        if(shots<3){
+          assert.deepEqual(have,expected)
+          assert.deepEqual(labels,new Set([-1,0,2,3,4]))
+          near=last.length
+        }
+        shots++
+      }
+      if(stopAt===camera.layers.mask)throw Error('interrupted tree projection')
+    },
+  },
+}
+const render=()=>shade.render(probe,false,false)
+render()
+assert(near>20 && last.every(x=>x<30))
+const reusable=shade.trees.root.children.slice()
+probe.u.time.value=3.75
+sunEye.position.x+=.01
+render()
+assert.equal(shade.staticPasses,1)
+assert.deepEqual(shade.trees.root.children,reusable)
+for(const pass of [16,1]){
+  stopAt=pass
+  assert.throws(()=>shade.render(probe,true,false),/interrupted tree projection/)
+  assert.equal(world.overrideMaterial,null)
+  assert(!shade.trees.root.parent)
+  assert(grove.swaying.some(b=>b.mesh.layers.isEnabled(4)))
+}
+stopAt=0
+sunEye.position.x+=42
+grove.detail(sunEye.position,150)
+render()
+assert.equal(last.length,4)
+assert(last.every(x=>x>40))
+sunEye.position.x+=110
+grove.detail(sunEye.position,150)
+render()
+assert.equal(last.length,0)
+assert(!shade.trees.root.parent)
+shade.atlas.dispose()
+console.log('PASS moving grove depth, clipped transforms, snapped cache, re-entry, no lingering tree shadows',near)

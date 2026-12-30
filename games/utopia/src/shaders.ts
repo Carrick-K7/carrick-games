@@ -1,3 +1,4 @@
+import { plantMotion } from './plantMotion.ts'
 import { trafficShader } from './vehicleSurface.ts'
 import { swardShader } from './sward.ts'
 import { roadMaterial } from './bitumen.ts'
@@ -62,6 +63,7 @@ export const vert = `
 attribute vec3 tint;
 attribute vec4 fx;
 uniform float time;
+${plantMotion}
 varying vec3 P,N,C,Q,F;
 varying vec2 U;
 flat varying vec4 V;
@@ -69,26 +71,7 @@ void main(){
  mat3 m=mat3(instanceMatrix);
  vec3 size=vec3(length(m[0]),length(m[1]),length(m[2]));
  vec4 p=instanceMatrix*vec4(position,1.);
- if(fx.x==4.){
-   vec3 local=position;
-   if(fx.y==0.&&fx.w==1.&&uv.x>0.){
-     // Continuous radial contraction leaves real air between the sprays.
-     float amount=1.-smoothstep(4.,23.,distance(cameraPosition,instanceMatrix[3].xyz));
-     vec3 inset=amount*uv.x*normal;
-     local-=inset;
-     p.xyz-=m*inset;
-   }
-   float bend=local.y+.55;
-   if(fx.y==1.)bend=max(0.,position.y)*(fx.w==2.?.36:1.);
-   else if(fx.y==3.)bend=.473*position.x*(1.+.416*sin(time*1.34+instanceMatrix[0].z));
-   else if(fx.w==1.||abs(fx.y)>.5){
-     // The attachment to the standing trunk is rigid. Branch and
-     // foliage meshes share the same deflection at coincident points.
-     float reach=max(length(local.xz),max(0.,local.y)*.71);
-     bend*=smoothstep(.069,.361,reach);
-   }
-   p.xz+=vec2(sin(time*1.55+p.z*.41+p.x*.17),cos(time+p.x*.24))*.062*bend;
- }
+ if(fx.x==4.)movePlant(p,fx,cameraPosition);
  if(fx.x==27.){
    float line=position.z*10.-.2*sin(.74*p.x+time*1.2)-.14*sin(1.67*p.x-time);
    p.y+=size.y*exp(-line*line*(line<0.?.41:.25))*(1.-smoothstep(.38,.5,abs(position.x)))*(.99+.073*sin(p.x*1.52+time));
@@ -97,7 +80,7 @@ void main(){
  P=p.xyz;N=normalize(m*(normal/(size*size)));
  // Ground cover is a sheared tangent frame on a hillside. Keep the
  // inverse transpose valid on all slopes and on flat roadside beds.
- if(fx.x==4.&&fx.y==1.)N=normalize(mat3(cross(m[1],m[2]),cross(m[2],m[0]),cross(m[0],m[1]))*normal);
+ if((fx.x==60.&&fx.y==1.)||(fx.x==4.&&(fx.y==1.||fx.y==4.)))N=normalize(mat3(cross(m[1],m[2]),cross(m[2],m[0]),cross(m[0],m[1]))*normal);
  C=tint;Q=fx.x==48.?position*size:position;V=fx;U=uv;F=normal;
  gl_Position=projectionMatrix*viewMatrix*p;
 }`
@@ -447,6 +430,36 @@ void main(){
        a*=.673+.554*U.x;
        em+=a*day*max(0.,dot(-n,sun))*.128*U.x;
      }
+   }else if(V.y==4.){
+     // Blend all three local projections to keep leaf shapes intact
+     // where an oblique projection would graze the silhouette.
+     vec3 basis=abs(F);
+     basis*=basis;
+     basis/=max(.0001,dot(basis,vec3(1.)));
+     vec3 tile=Q*vec3(12.3,14.3,11.8)+vec3(V.z,4.31,2.17);
+     vec3 footprint=fwidth(tile);
+     float scale=max(max(footprint.x,footprint.y),footprint.z);
+     float margin=.018+min(.15,scale*.52);
+     float growth=0.;
+     for(int axis=0;axis<3;axis++){
+       vec2 grid=axis==0?tile.zy:axis==1?tile.xz:tile.xy;
+       grid=mat2(.964,.263,-.263,.964)*grid;
+       vec2 id=floor(grid);
+       float trait=hash(id+V.z*4.43);
+       vec2 v=fract(grid)-.5;
+       float turn=trait*4.5-1.51;
+       vec2 leaf=mat2(cos(turn),-sin(turn),sin(turn),cos(turn))*v;
+       leaf.x+=.45*leaf.y*leaf.y;
+       float rim=abs(leaf.x)+1.23*leaf.y*leaf.y+.27*abs(leaf.y);
+       float vein=(1.-smoothstep(.012,.024+margin,abs(leaf.x)))*(1.-smoothstep(.04,.26,scale));
+       float blade=1.-smoothstep(.252-margin,.279+margin,rim);
+       float bud=blade*(.164+.149*trait+.178*leaf.x+.093*vein);
+       float under=noise(grid*.022)*.194+noise(grid*.059)*.106;
+       growth+=basis[axis]*(bud+under);
+     }
+     a*=.598+.391*U.x+mix(growth,.23,smoothstep(.11,.55,scale));
+     a=mix(a,a*vec3(1.158,1.054,.884)+vec3(.059,.037,0.),.643*U.y);
+     em+=a*day*max(0.,dot(-n,sun))*.167*U.y;
    }else if(V.y==3.){
      a*=.757+.37*U.x+.054*speck;
      a=mix(a,vec3(.56,.542,.138),.44*smoothstep(.57,.994,U.y));
@@ -500,6 +513,64 @@ void main(){
  }else if(sty==53.){
    a*=counterMaple(Q,n.y,V.y);
    if(dot(V.zw,V.zw)>.5)spec=mapleCoat(P,Q,n,eye,V.zw,day,terrace<2.5?1.:0.);
+ }else if(sty==60.&&V.y<0.){
+   // The shop window box retains the colour of its awning. Soil and
+   // stoneware keep their local orientation when the shop is rotated.
+   if(U.x>1.5){
+     float clay=noise(Q.xz*.147);
+     float grit=noise(Q.xz*.466);
+     vec3 earth=mix(vec3(.054,.027,.018),vec3(.218,.136,.074),clay*.69+grit*.31);
+     float edge=min(.874-abs(Q.x),.304-abs(Q.z));
+     float bed=length(vec2(Q.x-.49*clamp(floor(Q.x/.49+.5),-1.,1.),Q.z+.055));
+     float occlusion=(.49+.51*smoothstep(0.,.086,edge))*(.57+.43*smoothstep(.14,.288,bed));
+     a=earth*occlusion*(.937-.293*wet);
+   }else{
+     float fleck=noise(vec2(Q.x+Q.z,Q.y)*.437);
+     float lip=smoothstep(.37,.86,U.x);
+     float glaze=mix(.748,1.142,smoothstep(.03,.3,U.x))+.124*(fleck-.5);
+     a*=glaze;
+     a=mix(a,vec3(.64,.572,.479),lip*.58);
+     a*=1.-.274*smoothstep(.51,.85,fleck);
+     spec=vec3(.156)*day*pow(max(0.,dot(n,normalize(sun+eye))),37.)*(.23+lip);
+   }
+ }else if(sty==60.&&V.y==1.){
+   // Ground cover uses the terrain family. 63-65 finish indoor furniture.
+   float fleck=noise(P.xz*.314+P.y*.228);
+   if(V.z<.5){
+     // Secondary veins emerge from the midrib and turn toward the tip.
+     float t=U.x*8.16+U.y*(.787+.462*U.y);
+     float line=abs(fract(t)-.5);
+     float aa=clamp(fwidth(t),.012,.52);
+     float rib=(1.-smoothstep(.014,.074+aa,line))*(1.-smoothstep(.12,.55,aa));
+     float vein=smoothstep(.895,.992,U.y);
+     float edge=1.-smoothstep(.01,.23,U.y);
+     float spot=noise(.194*Q.xz+.482*P.xz);
+     a*=vec3(1.065,.924,.73)*(.727+.253*fleck+.146*U.x-.253*edge+.189*spot);
+     a*=1.-.384*smoothstep(.643,.969,spot)*(.89-.58*U.y);
+     a+=vec3(.094,.068,.021)*(.807*vein+.533*rib)*(.52+.48*U.y);
+   }else if(V.z<1.5){
+     float lengthwise=U.x+.024*sin(U.y*10.+2.*U.x);
+     float bark=noise(vec2(lengthwise*.169,.023*U.y+P.x*.094));
+     float eyelet=noise(Q.xz*.129+P.yy*.241);
+     float scar=smoothstep(.676,.893,eyelet)*smoothstep(.432,.738,bark);
+     a*=.611+.231*fleck+.576*bark+.102*U.x;
+     a=mix(a,vec3(.618,.518,.368),.691*scar);
+     if(U.y>1.5){
+       float r=U.y-2.;
+       float growth=.5+.5*cos(29.*r+U.x);
+       a=vec3(.681,.451,.244)*(.743+.231*growth+.17*fleck)*(1.-.566*smoothstep(.781,.998,r));
+     }
+   }else{
+     vec2 skin=Q.xz+Q.y*vec2(.421,-.845);
+     float pocket=noise(skin*.067+.34*P.xz);
+     float nap=noise(skin*.283+.174*P.zx);
+     float moss=smoothstep(.37,.766,U.x+.389*(fleck-.5)+.417*(pocket-.49));
+     float bloom=smoothstep(.603,.769,pocket+.312*(nap-.5))*(1.-smoothstep(.59,.891,moss));
+     vec3 tuft=mix(vec3(.151,.217,.072),vec3(.491,.579,.192),.23*fleck+.77*nap);
+     a=mix(a*(.719+.322*fleck+.168*nap),tuft,moss);
+     a=mix(a,vec3(.609,.622,.459),.677*bloom);
+   }
+   amb*=.704+.296*smoothstep(0.,.156,Q.y);
  }else if(sty==60.){
    ${outcropShader}
  }else if(sty==23.||sty==61.||sty==62.){
@@ -541,7 +612,10 @@ void main(){
      float moss=noise(P.xz*.0031);
      vec3 rock=mix(vec3(.34,.34,.30),vec3(.73,.66,.52),smoothstep(-.91,.13,P.y+.23*moss))*(.74+.22*grainy+.22*moss);
      float soil=smoothstep(-.39,.34,P.y+moss*.86-.42)*smoothstep(.32,.69,n.y+.14*moss);
-     a=mix(rock,a,soil);
+     float gap=noise(P.xz*.016)*.431+noise(P.xz*.0037)*.569;
+     float soilFace=smoothstep(.53,.785,gap+.162*(grainy-.5));
+     vec3 duff=mix(vec3(.423,.331,.225),vec3(.462,.524,.25),moss);
+     a=mix(rock,mix(a,duff*(.741+.381*grainy),soilFace),soil);
      spec=lawnFinish(a,n,P,eye,sun,day,wet,soil);
    }else if(sty==8.){
      spec=lawnFinish(a,n,P,eye,sun,day,wet,1.);

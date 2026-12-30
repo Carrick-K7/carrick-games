@@ -24,6 +24,7 @@ import { gardenSeat, cascade } from './gardenStone.ts'
 import { Kit, cream, iron, ink, paper, glass, gold, land } from './kit.ts'
 import { edges, nodes, east, west, rail, between, length, stations, green, segmentDist, type RoadNetwork } from './map.ts'
 import { sin, cos, rand, pick, pi } from './math.ts'
+import { scatter, shelter, valleyFloor } from './litter.ts'
 import { tree, shrub, palm, woodland } from './botany.ts'
 export { tree, shrub } from './botany.ts'
 const stone = 0xdbd7c7,
@@ -442,18 +443,20 @@ function northBank(k: Kit) {
       const town = valleyName({ x, z })
       const groveKit = inBridgeReserve({ x, z }) ? cleared : k
       if (town === '风铃海岸' && z > -292 && r() < 0.54) palm(groveKit, x, z, 3.1 + r() * 2.21, r)
-      else if (r() < 0.79)
+      else if (r() < 0.79) {
+        const density=shelter(x,z,3.1,-grove*.37)
+        scatter(groveKit,valleyFloor,x,z,density,(x,z)=>inside({x,z},poly) && !forestClearance(x,z))
         tree(
           groveKit,
           x,
           z,
-          (town === '杉谷西麓' ? 4.9 : 3.1) + 1.2 * grove + r() * 3.46,
+          ((town === '杉谷西麓' ? 4.9 : 3.1) + 1.2 * grove + r() * 3.46)*(.736+.346*density),
           r,
           -0.1,
           town === '白石溪' ? r() < 0.16 : r() < 0.039,
           town === '枫林台地' ? (r() < 0.61 ? themes[town].accent : 0xe2a445) : undefined,
         )
-      else shrub(groveKit, x, z, 1.1 + r() * 1.9, r)
+      } else shrub(groveKit, x, z, 1.1 + r() * 1.9, r)
     }
   }
   k.at()
