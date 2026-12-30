@@ -9,7 +9,7 @@ import {tricks} from './tricks.js?v=2.22.39'
 import {Redeploy} from './redeploy.js?v=2.22.39'
 import {Confirmation,confirmationDuration} from './confirmation.js?v=2.22.39'
 import {coast,breakthrough} from './harbour.js?v=2.22.39'
-import {icon,embers,silhouette} from './ui.js?v=2.22.39';
+import {icon,embers,silhouette,statusLine} from './ui.js?v=2.22.39';
 import {Pace,FrameLoop} from './pace.js?v=2.22.39'
 import {Tape,action as drive} from './tape.js?v=2.22.39'
 import {prepare,queueModules,loadModule,watchModules,compactStart,slowStart,refineField} from './preparation.js?v=2.22.39'
@@ -51,7 +51,7 @@ const hud=new Interface($('hud'),touch,$('matchBar'),$('replayState')),sfx=new A
 $('loading').classList.toggle('compact',compact)
 $('formats').innerHTML=modeTiles(formats)
 const difficulties=['简单','标准','老兵'],teams=['进攻方','防守方'];
-let mode='home',dialog='',panel='home',round,view,keys={},last=0,clock=0,edgeTurn=0,noticeTimer,starting=false,locked=false,retryLock=0,chosen=null;
+let mode='home',dialog='',panel='home',round,view,keys={},last=0,clock=0,edgeTurn=0,starting=false,locked=false,retryLock=0,chosen=null;
 let canvas=$('view');
 const loop=new FrameLoop(frame)
 let toldSoft=false,pace=new Pace(),watching=null,recording=null,previous=null,position=0
@@ -177,7 +177,7 @@ function pendingModel(host,id){
  coldPreview=false
  return frame
 }
-function note(msg,duration=2100){$('notice').textContent=msg;$('notice').hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').hidden=true,duration)}
+const notice=statusLine($('notice')),{note}=notice
 function sync(){
  $('difficulty').textContent=difficulties[cfg.level]+'难度';
  const load=equipped(cfg)
@@ -201,6 +201,7 @@ const armoryLinks=Object.fromEntries(Object.entries({
  qbz191:13,m4a1:14,aug:15,auga1:15,mp5k:16,p90:17,qbu191:18,qbu88:19,qjy201:20
 }).map(([slug,id])=>['#armory/'+slug,id]))
 function visit(where,begin=null){
+ notice.dismiss()
  // Clean up a direct menu link on return, so a reload opens the screen in view.
  const linked=Object.hasOwn(armoryLinks,location.hash)?'armory':{
   '#export':'record','#career':'record','#armory':'armory','#models':'inspect','#rime':'inspect','#butterfly':'inspect','#claw':'inspect'
@@ -322,6 +323,7 @@ function performanceRows(){
 }
 let backdropDown=false
 function show(id){
+ notice.dismiss()
  backdropDown=false
  dialog=id;const wide=['help','brief'].includes(id);overlay.hidden=false;overlay.querySelector('.dialog').classList.toggle('wide',wide);
  delete overlay.dataset.outcome
@@ -464,6 +466,7 @@ function renewCanvas(){
 }
 async function play(source=null){
  if(starting||mode==='fight')return;
+ notice.dismiss()
  closeGallery?.();closeGallery=null;
  watching=null;recording=null;position=0;pace=new Pace();$('observe').hidden=true
  redeploy.leave();sfx.clear();starting=true;mode='start';hide();clearInput();hud.reset();sfx.music('loading');sfx.init();scoreStatus();lobby.hidden=true;field.hidden=false;$('mobile').hidden=!touch;
@@ -517,11 +520,10 @@ async function play(source=null){
   if(e.transport||e.cause?.transport){
    // A blocked dependency may stay in the browser module map. A user
    // gesture opens a fresh document without launching or locking the view.
-   note('战场连接中断',12000)
    const retry=document.createElement('button')
    retry.textContent='重新连接'
    retry.addEventListener('click',()=>location.reload())
-   $('notice').append(retry)
+   notice.offer('战场连接中断',retry)
   }
   else note(file?'模型 '+file+' 加载失败，请重试':'战场准备中断，请刷新后重试',5000)
  }finally{starting=false;$('loading').hidden=true}
@@ -600,7 +602,9 @@ $('dialogBody').addEventListener('input',e=>{
  cfg[k]=Number(e.target.value);e.target.nextElementSibling.textContent=cfg[k];if(k==='volume')cfg.mute=false;sync()
 });
 document.addEventListener('pointerlockchange',()=>{
- const has=document.pointerLockElement===canvas,old=locked;locked=has;edgeTurn=0;if(has)$('notice').hidden=true;
+ const has=document.pointerLockElement===canvas,old=locked;locked=has;edgeTurn=0;
+ if(has&&mode!=='fight'&&mode!=='start')return unlock()
+ if(has)$('notice').hidden=true;
  if(!has&&old&&mode==='fight')pause()
 });
 document.addEventListener('pointerlockerror',()=>{retryLock=performance.now()+1200});
