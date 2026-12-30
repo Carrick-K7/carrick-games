@@ -1,5 +1,5 @@
-import {media} from './resources.js?v=2.22.41'
-import {galleryItems} from './world.js?v=2.22.41'
+import {media} from './resources.js?v=2.22.42'
+import {galleryItems} from './world.js?v=2.22.42'
 const cache=new Map(),decoded=new Set(),art={meshes:{}}
 // Hints share the document's native module map with import(). An
 // unavailable hint cannot reject a match. Actual imports decide readiness.
@@ -191,7 +191,7 @@ function mesh(k,required=false,firstDraw=false){
  const job=once('mesh:'+k,async(signal,progress)=>{
   const [buffer,{decodeModels}]=await Promise.all([
    download(file,signal,progress,required?'high':'auto',firstDraw),
-   loadModule('decoder',()=>import('./collection.js?v=2.22.41')).catch(cause=>{
+   loadModule('decoder',()=>import('./collection.js?v=2.22.42')).catch(cause=>{
     throw Object.assign(Error('模型解码器不可用',{cause}),{permanent:true,decoder:true})
    })
   ])
@@ -243,6 +243,27 @@ export async function refineUnit(key,id){
  await waitForPortrait(id)
  try{await mesh(key);return true}
  catch(error){console.warn('Retaining field '+key,error);return false}
+}
+// First-person equipment has priority. Stream at most one original
+// archive at a time. A failed model has one retry while in demand.
+export function unitQueue(request=refineUnit){
+ const after={recon:6,atlas:7,flight:9},retried=new Set()
+ let busy=false
+ return (time,id,person,armour,air)=>{
+  if(busy)return
+  const key=person&&time>after.recon?'recon':
+   armour&&time>after.atlas?'atlas':air&&time>after.flight?'flight':null
+  if(!key)return
+  busy=true
+  after[key]=Infinity
+  return request(key,id).then(ok=>{
+   busy=false
+   if(!ok&&!retried.has(key)){
+    retried.add(key)
+    after[key]=time+24
+   }
+  })
+ }
 }
 export async function propDetail(id){
  const tag=propAtlas(id)

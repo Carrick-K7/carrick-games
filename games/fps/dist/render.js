@@ -1,34 +1,34 @@
-import {holdPose,rigState,releaseRig,primeRig,resolveRig,startRig,advanceRig,drawRig} from './rig-detail.js?v=2.22.41'
-import {Plumes} from './plumes.js?v=2.22.41'
-import {ignition,mistSheet} from './ignition.js?v=2.22.41'
-import {tracerPool,streak} from './tracer.js?v=2.22.41'
-import {rollAtlas,refineScorch,collapsedAtlas} from './fleet.js?v=2.22.41'
-import {demolitionArt} from './demolition-art.js?v=2.22.41'
-import {rocketArt} from './rocket-art.js?v=2.22.41'
-import {serviceTread} from './viaduct.js?v=2.22.41'
-import {roofAt} from './roofs.js?v=2.22.41'
-import {droppedGun,refineContact,squadArms} from './squad.js?v=2.22.41'
-import {deathView} from './fallen.js?v=2.22.41'
-import {fitModel,paintGlass} from './mounts.js?v=2.22.41'
-import {kits} from './world.js?v=2.22.41'
-import {createResolutionController} from './resolution-controller.js?v=2.22.41'
-import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.41'
-import {cast,castPose} from './handling.js?v=2.22.41'
-import {Daylight,skyBelt,paintProbe} from './daylight.js?v=2.22.41'
-import {Ruins} from './ruins.js?v=2.22.41'
-import {finish} from './finish.js?v=2.22.41'
-import {deckAt} from './layout.js?v=2.22.41'
-import {Contacts,groundKind} from './contact.js?v=2.22.41'
-import {createLights,contactLight,anchorSun,sizeDepth} from './relight.js?v=2.22.41'
-import {Raster} from './raster.js?v=2.22.41';
+import {holdPose,rigState,releaseRig,primeRig,resolveRig,startRig,advanceRig,drawRig} from './rig-detail.js?v=2.22.42'
+import {Plumes} from './plumes.js?v=2.22.42'
+import {ignition,mistSheet} from './ignition.js?v=2.22.42'
+import {tracerPool,streak} from './tracer.js?v=2.22.42'
+import {fleetLens,refineScorch,collapsedAtlas} from './fleet.js?v=2.22.42'
+import {demolitionArt} from './demolition-art.js?v=2.22.42'
+import {rocketArt} from './rocket-art.js?v=2.22.42'
+import {serviceTread} from './viaduct.js?v=2.22.42'
+import {roofAt} from './roofs.js?v=2.22.42'
+import {droppedGun,refineContact,squadArms} from './squad.js?v=2.22.42'
+import {deathView} from './fallen.js?v=2.22.42'
+import {fitModel,paintGlass} from './mounts.js?v=2.22.42'
+import {kits} from './world.js?v=2.22.42'
+import {createResolutionController} from './resolution-controller.js?v=2.22.42'
+import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.42'
+import {cast,castPose} from './handling.js?v=2.22.42'
+import {Daylight,skyBelt,paintProbe} from './daylight.js?v=2.22.42'
+import {Ruins} from './ruins.js?v=2.22.42'
+import {finish} from './finish.js?v=2.22.42'
+import {deckAt} from './layout.js?v=2.22.42'
+import {Contacts,groundKind} from './contact.js?v=2.22.42'
+import {createLights,contactLight,anchorSun,sizeDepth} from './relight.js?v=2.22.42'
+import {Raster} from './raster.js?v=2.22.42';
 import * as T from './vendor/three.module.js';
-import {around,clamp,rand,dist} from './world.js?v=2.22.41';
-import {handShadows,V,PI,paint,glow} from './geo.js?v=2.22.41';
-import {infantry,dress,collect,finishProp} from './collection.js?v=2.22.41';
-import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.41';
-import {terrain} from './port.js?v=2.22.41';
+import {around,clamp,rand,dist} from './world.js?v=2.22.42';
+import {handShadows,V,PI,paint,glow} from './geo.js?v=2.22.42';
+import {infantry,dress,collect,finishProp} from './collection.js?v=2.22.42';
+import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.42';
+import {terrain} from './port.js?v=2.22.42';
 
-import {refineUnit,refineRig,gearContact,scorchSheet,depositSheet,plumeSheet,prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.22.41'
+import {unitQueue,refineRig,gearContact,scorchSheet,depositSheet,plumeSheet,prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.22.42'
 export const loadImages=(which='catalog',ids=[],progress)=>prepare(which,ids,progress)
 // A shared prefiltered sky provides directionally consistent reflections on coated and bare surfaces.
 function environment(renderer,art){
@@ -155,6 +155,8 @@ export class Display{
   this.issued=squadArms(this.s,this.materials,this.soft,this.rocketry.mount)
   this.pendingFire=[]
   this.army=infantry(this.s,this.materials,this.soft,this.issued)
+  this.vehicles=fleetLens(this.materials,this.soft)
+  this.units=unitQueue()
   this.apc=rover(this.materials,this.soft)
   this.stranded=collapsedAtlas(this.materials)
   this.s.add(this.apc,this.stranded)
@@ -384,6 +386,8 @@ export class Display{
    cam.rotation.set(ally.pitch,-ally.yaw,0,'YXZ')
   }
   cam.updateMatrixWorld();this.map.sky.position.copy(cam.position);this.map.water.material.uniforms.phase.value=t
+  const height=this.soft?this.gl.h:this.gl.domElement.height
+  const lens=this.vehicles.project(cam,height)
   const ride=r.vehicle
   this.apc.visible=!r.format&&!p.ride&&ride.hp>0
   this.footing.visible=!r.format
@@ -394,19 +398,15 @@ export class Display{
    const hull=lost?this.stranded:this.apc
    hull.position.set(ride.x,ride.y,ride.z);hull.rotation.y=-ride.yaw
    this.footing.position.copy(hull.position);this.footing.rotation.y=-ride.yaw
-   if(!lost){
-    rollAtlas(this.apc,ride.travel)
-    this.apc.updateMatrixWorld();this.apc.update(cam)
-   }
+   if(!lost&&this.vehicles.drive(this.apc,ride.travel))this.gl.shadowMap.needsUpdate=true
   }
-  const height=this.soft?this.gl.h:this.gl.domElement.height
   if(this.map.details.update(cam,height))this.gl.shadowMap.needsUpdate=true
   const needAsh=!this.saveData&&!this.askedScorch
   let ash=needAsh&&lost&&cam.position.distanceToSquared(this.stranded.position)<22*22
   for(const car of this.map.trucks){
    const b=r.boxes[car.userData.hull.index]
    if(needAsh&&!ash&&(b.c||b.armor===0)&&cam.position.distanceToSquared(car.position)<22*22)ash=true
-   if(car.update(cam,b.armor===0))this.gl.shadowMap.needsUpdate=true
+   if(car.update(lens,b.armor===0))this.gl.shadowMap.needsUpdate=true
   }
   if(ash){
    this.askedScorch=true
@@ -462,14 +462,10 @@ export class Display{
    plumeSheet().then(img=>this.air.sheet.refine(img))
   }
   this.relight(r,dt,pulse);this.army(r,cam,dt,this.lightfield,low,height)
-  if(this.army.wantsDetail&&!this.rigPending&&!this.saveData&&this.quality!==0&&
-     (!this.soft||this.quality===2)&&this.frame>=150&&t>(this.personAfter??6)){
-   this.personAfter=Infinity
-   refineUnit('recon',r.visualKit).then(ok=>{
-    if(ok||this.personRetry)return
-    this.personRetry=true
-    this.personAfter=t+24
-   })
+  const high=!this.soft||this.quality===2
+  this.vehicles.fly(this.hawks,t,high)
+  if(!this.rigPending&&!this.saveData&&this.quality!==0&&high&&this.frame>=150){
+   this.units(t,r.visualKit,this.army.wantsDetail,lens.wantsArmour,lens.wantsAir)
   }
   // Resolve muzzle effects after the visible actors have their current pose.
   for(const shot of this.pendingFire){
@@ -500,11 +496,6 @@ export class Display{
    flag.userData.line.color.set(q.contested?0xffcb55:tint)
    flag.advance(dt)
   })
-  this.hawks.forEach(({heli,blades,tail},i)=>{
-   const a=t*.107+i*2.42-.42,rad=i?82:64;
-   heli.position.set(Math.sin(a)*rad,21+8*i+Math.sin(t*.77)*1.7,-Math.cos(a)*rad*1.74+18);
-   heli.rotation.set(-.09,-a-PI/2,.18,'YXZ');blades.rotation.y=t*34;tail.rotation.x=t*38
-  });
   for(const array of [this.sparkList,this.dust])for(const o of array)if(o.visible){
    let a=o.userData,u=(t-a.time)/a.duration;
    if(u>=1)o.visible=false;
