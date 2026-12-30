@@ -420,6 +420,20 @@ it.each(VILLA_BEDS)('seats all four $id feet on the fitted pile, and the mattres
         expect(press).toBeLessThan(.0021);
       }
     }
+    for(const side of [-1,1]){
+      const cx=side*(bed.width*.5+.55);
+      for(const dir of [-1,1])for(const end of [-1,1])for(const [da,db]of [[0,0],[-.017,0],[.017,0],[0,-.017],[0,.017]]){
+        const base=new THREE.Vector3(cx+dir*.288+da,0,1.27+end*.257+db).applyMatrix4(m);
+        const foot=cast([base.x,base.y-.011,base.z],[0,1,0],.063,pads);
+        const pile=down(base.x,base.y+.064,base.z,.078,rugs);
+        expect(foot).toBeDefined();expect(pile).toBeDefined();
+        const bite=pile!-foot!.point.y;
+        if(process.env.BED_AUDIT)console.info('stand contact',type,side,dir,end,(bite*1000).toFixed(3));
+        expect(bite).toBeGreaterThan(0);expect(bite).toBeLessThan(.0021);
+      }
+      const q=new THREE.Vector3(cx+.014,0,1.276).applyMatrix4(m);
+      expect(down(q.x,q.y+.716,q.z,.139,meshes)).toBeCloseTo(q.y+.6,5);
+    }
     const oak=meshes.filter(g=>g.name.endsWith('-oak'));
     const ticking=matchingCut('ticking');
     for(let i=0;i<10;i++){

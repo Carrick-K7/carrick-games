@@ -264,6 +264,11 @@ function aroundFoot(meshes:THREE.Mesh[],x:number,y:number,z:number) {
 it('seats sixteen weighted fixtures, preserving all room bulbs and the guest floor covering on each cut',()=>{
   const bodies=surfaces(scene).filter(m=>m.name.startsWith('lighting/'));
   const cases=surfaces(scene).filter(m=>m.name==='Batched villa details');
+  const stands={
+    master:surfaces(scene).filter(m=>m.name==='joinery/bed-master-oak'),
+    guest:surfaces(scene).filter(m=>m.name==='joinery/bed-guest-walnut')
+  };
+  for(const region of Object.values(stands))expect(region).toHaveLength(1);
   const incoming=points.filter(p=>['standing','bedside','reading'].includes(p.kind));
   expect(bodies).toHaveLength(43);
   const screened=bodies.filter(m=>/-(brass|black|oak|walnut|enamel)$/.test(m.name));
@@ -296,7 +301,10 @@ it('seats sixteen weighted fixtures, preserving all room bulbs and the guest flo
       expect(incoming.filter(v=>v.room===room&&c.distanceTo(v.position)<.000002)).toHaveLength(1);
       const parts=bodies.filter(o=>o.name.startsWith('lighting/'+room+'-'));
       const ground=y+lift;
-      const feet=aroundFoot(parts,x,ground,z),under=aroundFoot(cases,x,ground,z);
+      // Only the four upstairs bedside cabinets carry their own wood
+      // batches. Exclude neighbouring cloth, pulls and lamp hardware.
+      const carrier=y===4.2&&(room==='master'||room==='guest')?stands[room]:cases;
+      const feet=aroundFoot(parts,x,ground,z),under=aroundFoot(carrier,x,ground,z);
       for(const a of [.325,1.806,3.987,5.491]){
         const px=x+.049*Math.cos(a),pz=z+.049*Math.sin(a);
         cast.set(vec(px,ground-.008,pz),vec(0,1,0));cast.far=.017;

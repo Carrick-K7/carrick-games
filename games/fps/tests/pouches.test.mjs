@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {weighted} from '../dist/skin.js?v=2.22.38'
+import {weighted} from '../dist/skin.js?v=2.22.39'
 import * as T from '../dist/vendor/three.core.js'
 import {loadArt} from '../tools/framebench.cjs'
 const {meshes}=await loadArt(),twoSided=new T.MeshBasicMaterial({side:T.DoubleSide})

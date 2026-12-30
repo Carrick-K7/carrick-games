@@ -1,33 +1,34 @@
-import {Plumes} from './plumes.js?v=2.22.38'
-import {ignition,mistSheet} from './ignition.js?v=2.22.38'
-import {tracerPool,streak} from './tracer.js?v=2.22.38'
-import {rollAtlas,refineScorch,collapsedAtlas} from './fleet.js?v=2.22.38'
-import {demolitionArt} from './demolition-art.js?v=2.22.38'
-import {rocketArt} from './rocket-art.js?v=2.22.38'
-import {serviceTread} from './viaduct.js?v=2.22.38'
-import {roofAt} from './roofs.js?v=2.22.38'
-import {droppedGun,refineContact,squadArms} from './squad.js?v=2.22.38'
-import {deathView} from './fallen.js?v=2.22.38'
-import {fitModel,paintGlass} from './mounts.js?v=2.22.38'
-import {kits} from './world.js?v=2.22.38'
-import {createResolutionController} from './resolution-controller.js?v=2.22.38'
-import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.38'
-import {cast,castPose} from './handling.js?v=2.22.38'
-import {Daylight,skyBelt,paintProbe} from './daylight.js?v=2.22.38'
-import {Ruins} from './ruins.js?v=2.22.38'
-import {finish} from './finish.js?v=2.22.38'
-import {deckAt} from './layout.js?v=2.22.38'
-import {Contacts,groundKind} from './contact.js?v=2.22.38'
-import {createLights,contactLight,anchorSun,sizeDepth} from './relight.js?v=2.22.38'
-import {Raster} from './raster.js?v=2.22.38';
+import {holdPose,rigState,releaseRig,primeRig,resolveRig,startRig,advanceRig,drawRig} from './rig-detail.js?v=2.22.39'
+import {Plumes} from './plumes.js?v=2.22.39'
+import {ignition,mistSheet} from './ignition.js?v=2.22.39'
+import {tracerPool,streak} from './tracer.js?v=2.22.39'
+import {rollAtlas,refineScorch,collapsedAtlas} from './fleet.js?v=2.22.39'
+import {demolitionArt} from './demolition-art.js?v=2.22.39'
+import {rocketArt} from './rocket-art.js?v=2.22.39'
+import {serviceTread} from './viaduct.js?v=2.22.39'
+import {roofAt} from './roofs.js?v=2.22.39'
+import {droppedGun,refineContact,squadArms} from './squad.js?v=2.22.39'
+import {deathView} from './fallen.js?v=2.22.39'
+import {fitModel,paintGlass} from './mounts.js?v=2.22.39'
+import {kits} from './world.js?v=2.22.39'
+import {createResolutionController} from './resolution-controller.js?v=2.22.39'
+import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.39'
+import {cast,castPose} from './handling.js?v=2.22.39'
+import {Daylight,skyBelt,paintProbe} from './daylight.js?v=2.22.39'
+import {Ruins} from './ruins.js?v=2.22.39'
+import {finish} from './finish.js?v=2.22.39'
+import {deckAt} from './layout.js?v=2.22.39'
+import {Contacts,groundKind} from './contact.js?v=2.22.39'
+import {createLights,contactLight,anchorSun,sizeDepth} from './relight.js?v=2.22.39'
+import {Raster} from './raster.js?v=2.22.39';
 import * as T from './vendor/three.module.js';
-import {around,clamp,rand,dist} from './world.js?v=2.22.38';
-import {handShadows,V,PI,paint,glow} from './geo.js?v=2.22.38';
-import {infantry,dress,collect,finishProp} from './collection.js?v=2.22.38';
-import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.38';
-import {terrain} from './port.js?v=2.22.38';
+import {around,clamp,rand,dist} from './world.js?v=2.22.39';
+import {handShadows,V,PI,paint,glow} from './geo.js?v=2.22.39';
+import {infantry,dress,collect,finishProp} from './collection.js?v=2.22.39';
+import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.39';
+import {terrain} from './port.js?v=2.22.39';
 
-import {gearContact,scorchSheet,depositSheet,plumeSheet,prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.22.38'
+import {refineRig,gearContact,scorchSheet,depositSheet,plumeSheet,prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.22.39'
 export const loadImages=(which='catalog',ids=[],progress)=>prepare(which,ids,progress)
 // A shared prefiltered sky provides directionally consistent reflections on coated and bare surfaces.
 function environment(renderer,art){
@@ -143,6 +144,7 @@ export class Display{
   const sh=this.sun.shadow;Object.assign(sh.camera,{left:-82,right:82,top:107,bottom:-107,near:1,far:239});sh.camera.updateProjectionMatrix();
   sh.mapSize.set(2048,2048);sh.normalBias=.055;sh.bias=-.00026;
   this.gl.shadowMap.type=T.PCFSoftShadowMap;this.gl.shadowMap.autoUpdate=false;
+  primeRig(this)
   this.materials=dress(paint(art),art)
   this.loot=[];this.contactAtlas=art['gear-contact']
   if(!this.soft)finish(this.materials)
@@ -204,7 +206,7 @@ export class Display{
    if(this.combatShaders.next().done)this.combatShaders=null
   },{timeout:100})
  }
- equip(id){
+ equip(id,r){
   const sharp=this.cfg.quality!==0&&(!this.soft||this.cfg.quality===2)
   const level=sharp&&this.materials.assets['gear'+id+'_2']?2:1
   if(!this.saveData&&sharp&&!kits[id].melee&&level===1&&!this.triedDetail.has(id)){
@@ -215,13 +217,17 @@ export class Display{
    this.finishes.add(id)
    propDetail(id).then(art=>finishProp(this.materials,art,propAtlas(id)))
   }
-  const key=id*10+level
-  if(!this.guns.has(key)){
+  const key=id*10+level,mask=this.mods[id]||0
+  const current=this.held?.userData,prev=this.guns.get(key)
+  const stage=level===2||kits[id].melee?rigState(this.materials.assets):0
+  if(current?.id===id&&(current.mask??0)===mask&&sharp&&(holdPose(r)||this.change))return this.held
+  if(!prev||prev.userData.rigStage!==stage){
    const gun=viewmodel(id,this.materials,false,level,this.mods[id]||0)
+   gun.userData.rigStage=stage
+   if(prev&&(!r||prev!==this.held||!sharp||(current.mask??0)!==mask))releaseRig(prev)
    gun.visible=false;this.vm.add(gun);this.guns.set(key,gun)
   }
   const gun=this.guns.get(key)
-  const mask=this.mods[id]||0
   fitModel(gun,this.materials,mask)
   if(!this.soft&&gun.userData.shadowMask!==mask){
    // A new fitting can introduce materials below an existing rig.
@@ -425,9 +431,25 @@ export class Display{
    if(this.held)this.held.visible=false
    this.held=null
   }
-  const gun=inHand&&!prop?this.equip(r.visualKit):null
+  const gun=inHand&&!prop?this.equip(r.visualKit,r):null
+  if(gun&&!this.saveData&&this.cfg.quality!==0&&(!this.soft||this.cfg.quality===2)&&
+     this.frame>=120&&t>(this.rigAfter??4)){
+   this.rigAfter=Infinity
+   refineRig(r.visualKit).then(ok=>{
+    if(ok||this.rigRetried)return
+    this.rigRetried=true
+    this.rigAfter=t+18
+   })
+  }
+  if(this.change?.gun!==gun)advanceRig(this,null,0)
   if(gun){
-   if(this.held!==gun){if(this.held)this.held.visible=false;gun.visible=true;this.held=gun}
+   if(this.held!==gun){
+    if(this.held)this.held.visible=false
+    startRig(this,this.held,gun,r)
+    gun.visible=true;this.held=gun
+   }
+   const fading=advanceRig(this,gun,dt)
+   if(fading)poseHands(fading,r,carrier,this.cam.aspect,dead,impulse)
    poseHands(gun,r,carrier,this.cam.aspect,dead,impulse)
   }
   const pulse=this.ignition.local(gun,r)
@@ -493,13 +515,16 @@ export class Display{
    this.issued.reserveLens()
    if(gun)this.gl.compile(gun,this.lens,this.vm)
    this.gl.compile(this.s,cam)
+   resolveRig(this)
   }
   this.gl.clear();this.gl.render(this.s,cam);
   const stats=this.gl.info?.render
   this.drawCount=stats?.calls||0;this.triangles=stats?.triangles||0
   // Refresh only after the world pass has consumed its own update flag.
   if(inHand&&!this.soft&&this.quality>0)this.gl.shadowMap.needsUpdate=true
-  if(prop){
+  if(this.change){
+   drawRig(this)
+  }else if(prop){
    this.gl.clearDepth();this.gl.render(this.vm,this.lens)
    this.drawCount+=stats?.calls||0;this.triangles+=stats?.triangles||0
   }else if(inHand){
@@ -531,5 +556,5 @@ export class Display{
  project(x,y,z){
   const v=V(x,y,z).project(this.cam);return [(1+v.x)*innerWidth*.5,(1-v.y)*innerHeight*.5,v.z<1&&v.z>-1]
  }
- reset(){this.diagnostics?.clear();this.resolution.reset();this.contacts.reset();this.ruins.reset();this.air.reset();this.roof=0;this.sunBlock=undefined;this.gl.shadowMap.needsUpdate=true;this.lastChip=-1;this.push=0;this.impactT=-10;this.carriage.reset();this.lightfield.flash.length=0;this.streaks=[];this.pendingFire.length=0;this.issued.cases.clear();this.ignition.reset();this.shake=0;for(const o of [...this.sparkList,...this.dust])o.visible=false}
+ reset(){advanceRig(this,null,0);this.diagnostics?.clear();this.resolution.reset();this.contacts.reset();this.ruins.reset();this.air.reset();this.roof=0;this.sunBlock=undefined;this.gl.shadowMap.needsUpdate=true;this.lastChip=-1;this.push=0;this.impactT=-10;this.carriage.reset();this.lightfield.flash.length=0;this.streaks=[];this.pendingFire.length=0;this.issued.cases.clear();this.ignition.reset();this.shake=0;for(const o of [...this.sparkList,...this.dust])o.visible=false}
 }

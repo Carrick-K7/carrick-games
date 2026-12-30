@@ -1,3 +1,5 @@
+import { bedsidePair } from './villaBedside.js';
+import { bedsideCrystal } from './villaBedsideCrystal.js';
 import { makeDuvet } from './villaDuvetStock.js';
 import type { VILLA_BEDS } from './villaSeating.js';
 import * as THREE from 'three';
@@ -19,10 +21,10 @@ export const BOWER_DEVIATION=.0042;
 /** Keep the bedrooms independent. A look from the main bed must not
  * promote the headboard on the opposite side of the house. */
 export function fitBower(root:THREE.Object3D,stock:VillaCloseStock,kit:FurnitureKit['m'],
-                         cover:THREE.Material,frame:THREE.Matrix4,bed:typeof VILLA_BEDS[number]){
+                         cover:THREE.Material,frame:THREE.Matrix4,bed:typeof VILLA_BEDS[number],crystal:THREE.Material){
   const room=bed.id==='bed-guest'?'guest':'master';
   const finishes={oak:kit.oak,walnut:kit.walnut,brass:kit.brass,felt:kit.dark,cover};
-  const w=bedHalf(room);
+  const w=bedHalf(room)+.76;
   const box=new THREE.Box3(new THREE.Vector3(-w,0,-1.87),new THREE.Vector3(w,1.8,1.95)).applyMatrix4(frame);
   const toggle=new VillaCloseStock([box],BOWER_DEVIATION);
   const parts=new Map<BedFinish,Pair>();
@@ -39,6 +41,7 @@ export function fitBower(root:THREE.Object3D,stock:VillaCloseStock,kit:Furniture
     };
     fitBed(room,!!tier,place);
     headChannels(room,!!tier,place);
+    bedsidePair(room,!!tier,place);
   }
   const installed:Cut[]=[];
   for(const [tone,pair] of parts){
@@ -65,6 +68,7 @@ export function fitBower(root:THREE.Object3D,stock:VillaCloseStock,kit:Furniture
     installed.push(far);
   }
   installed.push(makeDuvet(root,toggle,cover,frame,bed));
+  bedsideCrystal(root,frame,room,toggle,crystal);
   stock.include(toggle);
   return installed;
 }

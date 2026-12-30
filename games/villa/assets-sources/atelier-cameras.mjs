@@ -1,3 +1,4 @@
+import { nightstandViews } from './nightstand-views.mjs';
 import { casingViews } from './casing-views.mjs';
 import { hemViews } from './hem-views.mjs';
 import { quiltViews } from './quilt-views.mjs';
@@ -252,4 +253,10 @@ export const bedlinen=Object.keys(casingViews);
 for(const name of bedlinen){
   if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
   cameras[name]=casingViews[name];
+}
+
+export const beside=Object.keys(nightstandViews);
+for(const name of beside){
+  if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
+  cameras[name]=nightstandViews[name];
 }

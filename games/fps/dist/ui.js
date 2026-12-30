@@ -49,6 +49,33 @@ export const badges={
 export function silhouette(id){
  return '<svg viewBox="0 0 235 88" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="'+badges[id]+'"/></svg>'
 }
+// A recovery action belongs to the current screen. Temporary feedback can
+// borrow the same space, but a timeout must not discard a way back in.
+export function statusLine(host,clock=globalThis){
+ let timer,action
+ const restore=()=>{
+  if(action)host.replaceChildren(...action)
+  host.hidden=!action
+ }
+ return {
+  note(text,duration=2100){
+   clock.clearTimeout(timer)
+   host.textContent=text;host.hidden=false
+   timer=clock.setTimeout(restore,duration)
+  },
+  offer(text,button){
+   clock.clearTimeout(timer)
+   action=[text,button]
+   restore()
+  },
+  dismiss(){
+   if(!action)return
+   clock.clearTimeout(timer)
+   action=null;host.replaceChildren();host.hidden=true
+  }
+ }
+}
+
 export function embers(c){
  const ctx=c.getContext('2d');let last=0;
  let parts=Array.from({length:50},()=>[Math.random(),Math.random(),Math.random()*1.6+.35,Math.random()*6.28]);

@@ -1,5 +1,5 @@
-import {media} from './resources.js?v=2.22.38'
-import {galleryItems} from './world.js?v=2.22.38'
+import {media} from './resources.js?v=2.22.39'
+import {galleryItems} from './world.js?v=2.22.39'
 const cache=new Map(),decoded=new Set(),art={meshes:{}}
 // Hints share the document's native module map with import(). An
 // unavailable hint cannot reject a match. Actual imports decide readiness.
@@ -163,7 +163,7 @@ function mesh(k,required=false){
  const job=once('mesh:'+k,async(signal,progress)=>{
   const [buffer,{decodeModels}]=await Promise.all([
    download(file,signal,progress,required?'high':'auto'),
-   loadModule('decoder',()=>import('./collection.js?v=2.22.38')).catch(cause=>{
+   loadModule('decoder',()=>import('./collection.js?v=2.22.39')).catch(cause=>{
     throw Object.assign(Error('模型解码器不可用',{cause}),{permanent:true,decoder:true})
    })
   ])
@@ -192,6 +192,20 @@ export const propAtlas=id=>id===0?'ak47':id===5?'mosin':null
 // A missing or stalled optional portrait must never cancel the other upgrades.
 async function waitForPortrait(id){
  await cache.get('mesh:portrait'+id)?.catch(()=>{})
+}
+// A compact archive intentionally aliases its fine hands and fittings to
+// the medium meshes. Only an active, eligible match requests their source
+// archives, one at a time after the foreground portrait has settled.
+export async function refineRig(id){
+ if(!decoded.has('field-gear'))return true
+ await waitForPortrait(id)
+ let complete=true
+ for(const key of ['arms','addons']){
+  if(decoded.has(key))continue
+  try{await mesh(key)}
+  catch(error){complete=false;console.warn('Retaining compact '+key,error)}
+ }
+ return complete
 }
 export async function propDetail(id){
  const tag=propAtlas(id)

@@ -1,0 +1,173 @@
+// Record the actual first-person upgrade, with all transfers completed in
+// controlled order. No external requests, saves or gameplay changes.
+import {chromium} from '@playwright/test'
+import {readFile,mkdir,writeFile} from 'node:fs/promises'
+import {fileURLToPath} from 'node:url'
+import {join,extname} from 'node:path'
+import {createHash} from 'node:crypto'
+import assert from 'node:assert/strict'
+const [label,...args]=process.argv.slice(2)
+assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]+$/.test(label||''),'Specify a new name for this capture')
+const option=(name,def)=>args.find(a=>a.startsWith('--'+name+'='))?.split('=').slice(1).join('=')??def
+const soft=args.includes('--cpu'),memory=args.includes('--cycles')
+const selected=option('only','14,5,3,20').split(',').map(Number)
+const [width,height]=option('screen','1920x1080').split('x').map(Number)
+assert(width>=400&&width<=3840&&height>=330&&height<=2400)
+const root=fileURLToPath(new URL('../dist/',import.meta.url))
+const version=(await readFile(new URL('../VERSION',import.meta.url),'utf8')).trim()
+const directory=fileURLToPath(new URL('../../../.ci/fps-study/',import.meta.url))
+const out=join(directory,label)
+await mkdir(directory,{recursive:true})
+await mkdir(out)
+const origin='http://127.0.0.1:'+Number(process.env.CG_PREVIEW_PORT||47329)
+const mime={'.js':'text/javascript','.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png'}
+const browser=await chromium.launch({executablePath:process.env.FPS_CHROME||undefined,headless:true,
+ args:['--disable-background-networking','--mute-audio',...soft?['--disable-webgl']:
+  ['--enable-gpu','--disable-software-rasterizer','--enable-webgl',...process.platform==='win32'?['--use-angle=d3d11']:[]]]})
+try{
+ const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,serviceWorkers:'block'})
+ const errors=[]
+ page.on('pageerror',e=>errors.push(e.message))
+ page.on('console',m=>{if(m.type()==='error'||/INVALID_|GL_ERROR|X4000:|uninitialized variable/i.test(m.text()))errors.push(m.text().slice(0,500))})
+ await page.route('**/*',async route=>{
+  const url=new URL(route.request().url())
+  if(url.origin!==origin)return route.abort()
+  if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><canvas></canvas>'})
+  if(!/^\/(?:art\/|vendor\/)?[\w.-]+\.(?:js|webp|jpg|bin|png)$/.test(url.pathname))return route.abort()
+  return route.fulfill({path:join(root,url.pathname.slice(1)),contentType:mime[extname(url.pathname)]||'application/octet-stream'})
+ })
+ await page.goto(origin)
+ const info=await page.evaluate(async({version,soft,antialias})=>{
+  const load=name=>import('/'+name+'.js?v='+version)
+  const [{Round},{Display},{prepare,detailFor,refineRig},{groupIndex,galleryItems},
+   {customize,fullMask,pickAttachment},{rigState}]=await Promise.all(
+    ['sim','render','preparation','loadout','attachments','rig-detail'].map(load))
+  let seed=23233
+  Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const art=await prepare('field')
+  const canvas=document.querySelector('canvas'),gl=soft?null:canvas.getContext('webgl2',
+   {antialias,alpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'})
+  if(!gl&&!soft)throw Error('No WebGL 2 hardware renderer')
+  const config={quality:2,brightness:75,shake:0,fov:66,seed:771,kit:14,format:0,team:0}
+  const r=new Round(config),view=new Display(canvas,gl,art,r,config)
+  view.saveData=true
+  // Other maps may finish downloading during a transition. Follow the
+  // actual framebuffer copies, including their deletion from this GL
+  // context. A change in the renderer's aggregate count cannot prove it.
+  const copies=new Set()
+  let allocations=0
+  if(gl){
+   const capture=view.gl.copyFramebufferToTexture.bind(view.gl)
+   view.gl.copyFramebufferToTexture=(map,...args)=>{
+    capture(map,...args)
+    const handle=view.gl.properties.get(map).__webglTexture
+    if(!map.isFramebufferTexture||!handle||!gl.isTexture(handle))
+     throw Error('Missing framebuffer copy')
+    if(!copies.has(handle)){allocations++;copies.add(handle)}
+   }
+  }
+  Object.assign(r.p,{x:5,z:24,y:0,climb:null,ride:false,hp:100,yaw:-.41,pitch:.055,moving:0})
+  Object.assign(r,{time:7,launcher:false,units:[r.p],throwTime:0,cook:0,reload:0,ads:0,sprint:0,
+   swap:0,channel:0,cycleLeft:0,cool:0,pauseLeft:0})
+  function draw(dt){
+   view.draw(r,dt)
+   if(gl){const code=gl.getError();if(code)throw Error('GL error '+code)}
+   const a=view.held
+   if(!a.visible||Array.from(view.guns.values()).filter(g=>g.visible).length!==1)
+    throw Error('Ambiguous foreground')
+   const info=view.gl.info
+   for(const handle of copies)if(!gl.isTexture(handle))copies.delete(handle)
+   return {copies:copies.size,allocations,id:a.userData.id,level:a.userData.level,stage:a.userData.rigStage,
+    age:view.change?.age,visible:a.visible,count:view.guns.size,parents:view.vm.children.length,
+    width:canvas.width,height:canvas.height,programs:info?.programs.length,...info?.memory}
+  }
+  function select(id){
+   r.items[r.slot=groupIndex(id)]=id
+   const mask=r.mods[id]=pickAttachment(id,fullMask(id),1,'vmx')
+   r.arsenal[id]=customize(id,mask)
+   r.supply[r.slot]=r.gun.mag
+  }
+  window.draw=draw
+  window.select=select
+  window.upgrade=async(id,arms=false)=>{
+   if(!await (arms?refineRig(id):detailFor(id)))throw Error('Could not fetch detail')
+   const before=view.held
+   r.ads=.51
+   draw(1/60)
+   if(view.held!==before)throw Error('Substituted during aim')
+   r.ads=0
+   return rigState(art.meshes)
+  }
+  window.grab=()=>canvas.toDataURL().split(',')[1]
+  window.cycles=async()=>{
+   for(const id of galleryItems)if(!await detailFor(id))throw Error('Missing portrait '+id)
+   const records=[]
+   for(let i=0;i<10;i++){
+    let row
+    for(const id of galleryItems){
+     select(id)
+     row=draw(.016)
+     if(row.age!==undefined||row.level!==2||row.stage!==3)throw Error('Unstable rig '+id)
+    }
+    records.push(row)
+   }
+   return records
+  }
+  const ext=gl?.getExtension('WEBGL_debug_renderer_info')
+  return {gpu:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):null,aa:gl?.getContextAttributes().antialias,galleryItems}
+ },{version,soft,antialias:!args.includes('--single')})
+ const report={version,soft,info,label,width,height,browser:browser.version(),pairs:[],frames:[]}
+ const frame=async(dt,name)=>{
+  const {snapshot,...row}=await page.evaluate(({dt,take})=>({...window.draw(dt),snapshot:take&&window.grab()}),
+   {dt,take:!!name})
+  assert.deepEqual(errors,[])
+  if(snapshot){
+   const bytes=Buffer.from(snapshot,'base64')
+   await writeFile(join(out,name+'.png'),bytes)
+   report.frames.push({...row,name,hash:createHash('sha256').update(bytes).digest('hex')})
+  }
+  return row
+ }
+ async function transition(id,arms){
+  const label=(arms?'arms-':'gun-')+id,keep=selected[0]===id
+  const pose=await frame(0)
+  const before=await frame(0,keep&&label+'-before')
+  assert.equal(pose.id,id)
+  assert.equal(before.level,arms?2:1)
+  const stage=await page.evaluate(([id,arms])=>window.upgrade(id,arms),[id,arms])
+  assert.equal(arms?3:before.stage||stage,stage)
+  const frames=[]
+  for(let i=0;i<=13;i++){
+   const sample=keep&&[0,3,6,9,13].includes(i)?label+'-'+i:null
+   const row=await frame(i?.02:0,sample)
+   assert.equal(row.id,id)
+   assert.equal(row.level,2)
+   if(i<12)assert(Math.abs(row.age-i*.02)<1e-5,'Transition missed on '+label+' '+i)
+   if(i===13)assert.equal(row.age,undefined)
+   frames.push(row)
+  }
+  assert.equal(frames.at(-1).stage,stage)
+  assert.equal(before.copies,0)
+  for(const f of frames){
+   assert.equal(f.allocations-before.allocations,soft?0:2,label+' copies allocated')
+   assert.equal(f.copies,soft||f.age===undefined?0:2,label+' live copies')
+  }
+  assert.equal(frames.at(-1).copies,0)
+  report.pairs.push({label,before,frames})
+  console.log('complete',label,before.width,before.height,stage)
+ }
+ for(const id of args.includes('--all')?info.galleryItems:selected){
+  assert(info.galleryItems.includes(id))
+  await page.evaluate(id=>window.select(id),id)
+  await frame(1/60)
+  await transition(id,false)
+  if(report.pairs.length===1)await transition(id,true)
+ }
+ if(memory){
+  const records=report.rounds=await page.evaluate(()=>window.cycles())
+  for(const row of records.slice(2))assert.deepEqual(row,records[1])
+ }
+ assert.deepEqual(errors,[])
+ await writeFile(join(out,'capture.json'),JSON.stringify(report,null,2)+'\n')
+ console.log(label,report.pairs.length,info,report.rounds?.at(-1))
+}finally{await browser.close()}
