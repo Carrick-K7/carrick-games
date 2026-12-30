@@ -1,3 +1,4 @@
+import { fitTrail, treadAt, walkingSurface } from './trailFrame.ts'
 import { cos, sin, pi, TAU, mod, clamp, lerp, smooth, dist, type Point } from './math.ts'
 export const airportShift = 92
 export const runways = [281, 319, 365, 403]
@@ -145,7 +146,8 @@ function trailPoints() {
   }
   return path
 }
-export const trail = trailPoints()
+export const trail = fitTrail(trailPoints(),ridgeY)
+export const boardHeight=walkingSurface(trail)
 export const trailLength = trail.at(-1)!.d
 export function trailAt(u: number) {
   const d = clamp(u) * trailLength
@@ -163,17 +165,17 @@ export function trailAt(u: number) {
 }
 export function trailGround(p: Point) {
   let d = 1.25,
-    y = -10
-  if (p.x < -197 || p.x > -135 || p.z > -83 || p.z < -133) return y
-  for (const q of trail) {
+    nearest = -1
+  if (p.x < -197 || p.x > -135 || p.z > -83 || p.z < -133) return -10
+  for (const [i,q] of trail.entries()) {
     if (Math.abs(p.x - q.x) > d || Math.abs(p.z - q.z) > d) continue
     const a = dist(p, q)
     if (a < d) {
-      y = q.y
+      nearest = i
       d = a
     }
   }
-  return y
+  return nearest<0?-10:boardHeight(p.x,p.z)??treadAt(p,trail,nearest)
 }
 // A continuous haul rope. All distances are measured in the local horizontal
 // plane, with +x pointing downhill. Cabins stay upright on the grade.
@@ -192,6 +194,31 @@ export function cableLine(u: number, side: number) {
   const t = u + ((u < 0.5 ? -1 : 1) * Math.min(d, flat) * (1 - smooth((d - flat) / (14.67 - flat)))) / span
   const y = 8.25 + 40.85 * t + 10.65 * sin(pi * t) - 0.45 * sin(pi * mod(t * 4, 1)) ** 2
   return { x, y, z }
+}
+// Look out from the mountain on the climb. The lift crosses this line
+// twice. Start moving the camera forward before a pylon reaches the
+// hiker, then ease back into the wide view on the far side of the bend.
+export const climbPitch=.565
+const towers=[.25,.5,.75].map(u=>cableLine(u,0))
+const approaches=trail.flatMap(p=>{
+  const angle=Math.atan2(p.x+192,p.z+118)
+  const x=sin(angle),z=cos(angle)
+  return towers.flatMap(tower=>{
+    const dx=tower.x-p.x,dz=tower.z-p.z
+    const along=dx*x+dz*z
+    if(along<0||along>=7||Math.abs(dx*z-dz*x)>1.12)return []
+    return [{d:p.d,limit:Math.max(2.57,(Math.hypot(dx,dz)-.91)/cos(climbPitch))}]
+  })
+})
+export function climbRange(distance:number){
+  let range=7
+  for(const p of approaches){
+    const gap=distance-p.d
+    const limit=p.limit+.417*(Math.sqrt(gap*gap+2.25)-1.5)
+    range=Math.min(range,limit)
+  }
+  // Round the point where the two shots rejoin at full width.
+  return range<6?range:range+(range-6)**2*(7-range)
 }
 export function returnRope(u: number, q: number) {
   const c = cableLine(u, 0),

@@ -1,3 +1,4 @@
+import { mineralTexture } from './gneiss.ts'
 import { groundTexture } from './sward.ts'
 import { aggregateTexture } from './bitumen.ts'
 import { brickTexture } from './brick.ts'
@@ -77,6 +78,7 @@ export class Display {
     brick: uniform(brickTexture()),
     asphalt: uniform(aggregateTexture()),
     sward: uniform(groundTexture()),
+    gneiss: uniform(mineralTexture()),
     limestone: uniform(limestoneTexture()),
     coast: uniform(coastTexture()),
     traffic: uniform(vessels(0)),

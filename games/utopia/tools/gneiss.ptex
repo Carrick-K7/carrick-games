@@ -1,0 +1,167 @@
+{
+  "label": "Graph",
+  "name": "QixiaGneiss",
+  "node_position": {
+    "x": 0,
+    "y": 0
+  },
+  "parameters": {},
+  "type": "graph",
+  "nodes": [
+    {
+      "name": "Feldspar",
+      "type": "perlin",
+      "node_position": {
+        "x": -640,
+        "y": -180
+      },
+      "parameters": {
+        "scale_x": 541,
+        "scale_y": 279,
+        "iterations": 5,
+        "persistence": 0.526
+      },
+      "seed_int": 345812
+    },
+    {
+      "name": "Schistosity",
+      "type": "perlin",
+      "node_position": {
+        "x": -640,
+        "y": 110
+      },
+      "parameters": {
+        "scale_x": 13,
+        "scale_y": 23,
+        "iterations": 5,
+        "persistence": 0.526
+      },
+      "seed_int": 662301
+    },
+    {
+      "name": "FoldedGneiss",
+      "type": "shader",
+      "parameters": {},
+      "node_position": {
+        "x": -284,
+        "y": -132
+      },
+      "seed_int": 0,
+      "shader_model": {
+        "name": "Qixia gneiss",
+        "shortdesc": "Folded felsic lenses and dark mica seams",
+        "longdesc": "Two interlocking grains follow the same folded bedding plane. Cross joints break at a second scale. Tile is 2.8 by 1.4 metres.",
+        "inputs": [
+          {
+            "name": "fine",
+            "label": "Feldspar grain",
+            "default": "0.5",
+            "type": "f"
+          },
+          {
+            "name": "vein",
+            "label": "Bending stress",
+            "default": "0.5",
+            "type": "f"
+          }
+        ],
+        "parameters": [],
+        "global": "",
+        "instance": [
+          "vec3 $(name)_seed(vec2 p){",
+          "  vec3 h=fract(vec3(p.x,p.y,p.y)*vec3(.1271,.0953,.1537));",
+          "  h+=dot(h,h.zxy+33.33);",
+          "  return fract((h.xxy+h.yzx)*h.zyx);",
+          "}",
+          "vec2 $(name)_joint(vec2 uv, vec2 dims,vec2 key){",
+          "  vec2 p=uv*dims;",
+          "  vec2 cell=floor(p);",
+          "  vec2 a=fract(p);",
+          "  float nearFace=8.0;",
+          "  float farFace=8.0;",
+          "  float facet=.5;",
+          "  for(int y=-1;y<=1;y++){",
+          "    for(int x=-1;x<=1;x++){",
+          "      vec2 stepper=vec2(float(x),float(y));",
+          "      vec3 h=$(name)_seed(mod(cell+stepper,dims)+key);",
+          "      vec2 q=a-(stepper+.16+.68*h.xy);",
+          "      float delta=dot(q,q);",
+          "      if(delta<nearFace){",
+          "        farFace=nearFace;",
+          "        nearFace=delta;",
+          "        facet=h.z;",
+          "      }else farFace=min(farFace,delta);",
+          "    }",
+          "  }",
+          "  return vec2(sqrt(farFace)-sqrt(nearFace),facet);",
+          "}",
+          "float $(name)_gneiss(vec2 uv,float grain,float stress){",
+          "  float x=uv.x*6.2831853;",
+          "  float y=uv.y*6.2831853;",
+          "  float fracture=.74*stress+.26*grain-.5;",
+          "  float fold=.048*sin(x+.71*sin(y))+.024*sin(3.*x-2.*y)+.116*(stress-.5)+.013*(grain-.5);",
+          "  vec2 layer=uv+vec2(.031*sin(y+fold*5.2)+.084*fracture,fold);",
+          "  vec2 crystals=$(name)_joint(layer,vec2(21.,28.),vec2(11.,7.));",
+          "  vec2 joints=$(name)_joint(uv+.037*fracture,vec2(7.,3.),vec2(31.,66.));",
+          "  float ribbon=abs(sin(3.14159265*(layer.y*18.+uv.x*5.+.79*(crystals.y-.5))));",
+          "  float shear=1.-smoothstep(.019,.117,crystals.x);",
+          "  float quartz=(1.-smoothstep(.044,.249,ribbon))*smoothstep(.24,.65,grain+.19*stress);",
+          "  float fissure=(1.-smoothstep(.003,.024,joints.x))*smoothstep(.19,.42,joints.y);",
+          "  float density=.106+.419*grain+.219*crystals.y+.078*stress;",
+          "  return clamp(density+.247*quartz-.173*shear-.314*fissure+.036*sin(7.*ribbon),.025,.974);",
+          "}"
+        ],
+        "code": "",
+        "outputs": [
+          {
+            "f": "$(name)_gneiss($uv,$fine($uv),$vein($uv))",
+            "shortdesc": "Gneiss",
+            "longdesc": "Linear relief of quartz, mica and fractures"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Material",
+      "type": "material",
+      "node_position": {
+        "x": 54,
+        "y": -210
+      },
+      "parameters": {
+        "albedo_color": {
+          "type": "Color",
+          "r": 1,
+          "g": 1,
+          "b": 1,
+          "a": 1
+        },
+        "size": 8,
+        "metallic": 0,
+        "roughness": 0.769,
+        "normal_scale": 1
+      },
+      "seed_int": 0
+    }
+  ],
+  "connections": [
+    {
+      "from": "Feldspar",
+      "from_port": 0,
+      "to": "FoldedGneiss",
+      "to_port": 0
+    },
+    {
+      "from": "Schistosity",
+      "from_port": 0,
+      "to": "FoldedGneiss",
+      "to_port": 1
+    },
+    {
+      "from": "FoldedGneiss",
+      "from_port": 0,
+      "to": "Material",
+      "to_port": 0
+    }
+  ]
+}
