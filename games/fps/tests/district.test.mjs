@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.22.42'
-import {zones,free,clear,move} from '../dist/world.js?v=2.22.42'
-import {roomAt,deckAt,halls} from '../dist/layout.js?v=2.22.42'
-import {finish} from '../dist/finish.js?v=2.22.42'
+import {Round} from '../dist/sim.js?v=2.22.43'
+import {zones,free,clear,move} from '../dist/world.js?v=2.22.43'
+import {roomAt,deckAt,halls} from '../dist/layout.js?v=2.22.43'
+import {finish} from '../dist/finish.js?v=2.22.43'
 import * as T from '../dist/vendor/three.module.js'
 let seed=6279
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)

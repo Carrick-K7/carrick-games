@@ -1,34 +1,34 @@
-import {holdPose,rigState,releaseRig,primeRig,resolveRig,startRig,advanceRig,drawRig} from './rig-detail.js?v=2.22.42'
-import {Plumes} from './plumes.js?v=2.22.42'
-import {ignition,mistSheet} from './ignition.js?v=2.22.42'
-import {tracerPool,streak} from './tracer.js?v=2.22.42'
-import {fleetLens,refineScorch,collapsedAtlas} from './fleet.js?v=2.22.42'
-import {demolitionArt} from './demolition-art.js?v=2.22.42'
-import {rocketArt} from './rocket-art.js?v=2.22.42'
-import {serviceTread} from './viaduct.js?v=2.22.42'
-import {roofAt} from './roofs.js?v=2.22.42'
-import {droppedGun,refineContact,squadArms} from './squad.js?v=2.22.42'
-import {deathView} from './fallen.js?v=2.22.42'
-import {fitModel,paintGlass} from './mounts.js?v=2.22.42'
-import {kits} from './world.js?v=2.22.42'
-import {createResolutionController} from './resolution-controller.js?v=2.22.42'
-import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.42'
-import {cast,castPose} from './handling.js?v=2.22.42'
-import {Daylight,skyBelt,paintProbe} from './daylight.js?v=2.22.42'
-import {Ruins} from './ruins.js?v=2.22.42'
-import {finish} from './finish.js?v=2.22.42'
-import {deckAt} from './layout.js?v=2.22.42'
-import {Contacts,groundKind} from './contact.js?v=2.22.42'
-import {createLights,contactLight,anchorSun,sizeDepth} from './relight.js?v=2.22.42'
-import {Raster} from './raster.js?v=2.22.42';
+import {holdPose,rigState,releaseRig,primeRig,resolveRig,startRig,advanceRig,drawRig} from './rig-detail.js?v=2.22.43'
+import {Plumes} from './plumes.js?v=2.22.43'
+import {ignition,mistSheet} from './ignition.js?v=2.22.43'
+import {tracerPool,streak} from './tracer.js?v=2.22.43'
+import {fleetLens,refineScorch,collapsedAtlas} from './fleet.js?v=2.22.43'
+import {demolitionArt} from './demolition-art.js?v=2.22.43'
+import {rocketArt} from './rocket-art.js?v=2.22.43'
+import {serviceTread} from './viaduct.js?v=2.22.43'
+import {roofAt} from './roofs.js?v=2.22.43'
+import {droppedGun,refineContact,squadArms} from './squad.js?v=2.22.43'
+import {deathView} from './fallen.js?v=2.22.43'
+import {fitModel,paintGlass} from './mounts.js?v=2.22.43'
+import {kits} from './world.js?v=2.22.43'
+import {createResolutionController} from './resolution-controller.js?v=2.22.43'
+import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.43'
+import {cast,castPose} from './handling.js?v=2.22.43'
+import {Daylight,skyBelt,paintProbe} from './daylight.js?v=2.22.43'
+import {Ruins} from './ruins.js?v=2.22.43'
+import {finish} from './finish.js?v=2.22.43'
+import {deckAt} from './layout.js?v=2.22.43'
+import {Contacts,groundKind} from './contact.js?v=2.22.43'
+import {createLights,contactLight,anchorSun,sizeDepth} from './relight.js?v=2.22.43'
+import {Raster} from './raster.js?v=2.22.43';
 import * as T from './vendor/three.module.js';
-import {around,clamp,rand,dist} from './world.js?v=2.22.42';
-import {handShadows,V,PI,paint,glow} from './geo.js?v=2.22.42';
-import {infantry,dress,collect,finishProp} from './collection.js?v=2.22.42';
-import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.42';
-import {terrain} from './port.js?v=2.22.42';
+import {around,clamp,rand,dist} from './world.js?v=2.22.43';
+import {handShadows,V,PI,paint,glow} from './geo.js?v=2.22.43';
+import {infantry,dress,collect,finishProp} from './collection.js?v=2.22.43';
+import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.43';
+import {terrain} from './port.js?v=2.22.43';
 
-import {unitQueue,refineRig,gearContact,scorchSheet,depositSheet,plumeSheet,prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.22.42'
+import {unitQueue,refineRig,gearContact,scorchSheet,depositSheet,plumeSheet,prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.22.43'
 export const loadImages=(which='catalog',ids=[],progress)=>prepare(which,ids,progress)
 // A shared prefiltered sky provides directionally consistent reflections on coated and bare surfaces.
 function environment(renderer,art){
@@ -52,10 +52,83 @@ function* warmLauncher(view){
  yield view.gl.compile(view.rocketry.mount,view.lens,view.vm)
  yield view.gl.compile(view.rocketry.mount,view.cam,view.s)
 }
+// On an empty opening frame shadow maps contain only rigid scenery. Link
+// the soldier and close-up depth variants before the first ally enters. A
+// shadow pass uses linear output and no fog. Never yield while the target
+// or scene is borrowed, even if linking fails or the context is lost.
+function primeDepth(view,source,skinned){
+ const {gl}=view,s=skinned?view.s:view.vm
+ const shadow=(skinned?view.sun:view.viewKey).shadow
+ if(!shadow.map)return
+ const previous=gl.getRenderTarget(),fog=s.fog
+ const depth=view.skinDepth??=new T.MeshDepthMaterial({
+  depthPacking:T.RGBADepthPacking,side:T.BackSide
+ })
+ const sample=skinned?source.clone(false):new T.Mesh(source.geometry,depth)
+ sample.material=depth
+ try{
+  depth.map=source.material.map
+  s.fog=null
+  gl.setRenderTarget(shadow.map)
+  gl.compile(sample,shadow.camera,s)
+  return gl.properties?.get(depth)?.currentProgram
+ }finally{
+  depth.map=null
+  s.fog=fog
+  gl.setRenderTarget(previous)
+ }
+}
 function* warmCombat(view,blade,breakthrough){
  const {gl,cam,s,vm,lens,contacts}=view
- for(const mesh of view.issued.reserve())yield gl.compile(mesh,cam,s)
- yield gl.compile(view.flare,lens,vm)
+ const linked=gl.info?.programs,initial=new Set(linked)
+ // A hidden uniform was compiled with the scene. In that case the
+ // matching weapons already have both camera variants in their cache.
+ // currentProgram alone would only retain the last one.
+ const opening=view.openingSkin,fresh=new Set()
+ try{
+  for(const mesh of view.issued.reserve()){
+   if(opening?.length){
+    mesh.traverse(part=>{
+     if(!part.isMesh)return
+     const cache=gl.properties?.get(part.material)
+     for(const p of cache?.programs?.values()||[])fresh.add(p)
+    })
+   }else{
+    yield gl.compile(mesh,cam,s)
+    if(!mesh.isInstancedMesh)yield gl.compile(mesh,lens,vm)
+   }
+  }
+  yield gl.compile(view.flare,lens,vm)
+  for(const p of linked||[])if(!initial.has(p))fresh.add(p)
+  let cloth
+  for(const mesh of opening??view.army.reserveSkin()){
+   if(!opening)gl.compile(mesh,cam,s)
+   fresh.add(gl.properties?.get(mesh.material)?.currentProgram)
+   if(!opening)yield
+   if(!cloth&&mesh.material.map)cloth=mesh
+  }
+  if(cloth&&gl.shadowMap?.enabled&&view.sun.shadow.map){
+   fresh.add(primeDepth(view,cloth,true))
+   yield
+   fresh.add(primeDepth(view,cloth,false))
+   yield
+  }
+  // With no team on screen a first contact may occur within a second.
+  // Check one program per idle callback. Retry incomplete links for a
+  // bounded number of frames and never read from a discarded program.
+  const pending=new Set([...fresh].filter(Boolean))
+  const until=view.frame+(opening?.length?42:0)
+  do{
+   for(const p of pending){
+    if(linked&&!linked.includes(p)){pending.delete(p);continue}
+    if(p.isReady?.()){
+     p.getUniforms?.()
+     pending.delete(p)
+    }
+    yield
+   }
+  }while(pending.size&&view.frame<until)
+ }finally{view.openingSkin=null}
  yield gl.compile(contacts.stamps,cam,s)
  yield gl.compile(contacts.batch.metal[0],cam,s)
  yield gl.compile(view.frags[0],cam,s)
@@ -63,6 +136,25 @@ function* warmCombat(view,blade,breakthrough){
  // the hidden grenade and gloves, and needs no additional download.
  yield gl.compile(view.equip(blade),lens,vm)
  if(breakthrough)yield* warmLauncher(view)
+ for(const program of linked?.slice()||[]){
+  if(initial.has(program)||fresh.has(program)||!linked.includes(program))continue
+  if(program.isReady?.())program.getUniforms?.()
+  yield
+ }
+ // The opening scene also contains hidden effects (case, glass, dust).
+ // A link for an invisible pool does not populate Three's uniforms.
+ // Most opening programs already have those tables. Revisit at most four
+ // per idle slice and yield early if a driver call takes measurable time.
+ let count=0,begin=performance.now()
+ for(const program of initial){
+  if(fresh.has(program)||!linked.includes(program))continue
+  if(program.isReady?.())program.getUniforms?.()
+  if(++count>=4||performance.now()-begin>.5){
+   yield
+   count=0;begin=performance.now()
+  }
+ }
+ if(count)yield
  const falling=new Map()
  for(const mesh of view.army.reserveFallen()){
   yield gl.compile(mesh,cam,s)
@@ -196,7 +288,7 @@ export class Display{
    if(this.canPrepare)this.combatShaders=warmCombat(this,blade,breakthrough)
   }
   if(this.canPrepare&&breakthrough&&!this.launcherPrepared&&!this.combatShaders)this.combatShaders=warmLauncher(this)
-  if(!this.combatShaders||this.linkQueued||this.frame%6!==3)return
+  if(!this.combatShaders||this.linkQueued||(!this.openingSkin?.length&&this.frame%6!==3))return
   this.linkQueued=true
   requestIdleCallback(deadline=>{
    this.linkQueued=false
@@ -515,6 +607,14 @@ export class Display{
   else if(this.frame===1&&this.gl.extensions.has('KHR_parallel_shader_compile')){
    // Queue the actual opening scene before the first material waits on a
    // link. This also covers invisible pooled meshes already in the scene.
+   // If no close soldier was drawn, include a pooled one in this pass
+   // but leave it invisible. It can be reused by the first soldier.
+   if(globalThis.requestIdleCallback)this.openingSkin=Array.from(this.army.reserveSkin())
+   if(this.openingSkin?.length){
+    // Populate the world slots before traversing the scene. Start the
+    // scoped material in the hand camera too, without fetching a portrait.
+    for(const mesh of this.issued.reserve())if(!mesh.isInstancedMesh)this.gl.compile(mesh,this.lens,this.vm)
+   }
    this.issued.reserveLens()
    if(gun)this.gl.compile(gun,this.lens,this.vm)
    this.gl.compile(this.s,cam)
