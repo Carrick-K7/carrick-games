@@ -223,7 +223,7 @@ export class VillaGame extends BaseGame {
   private readonly resolveAsset: (relativePath: string) => string;
   private readonly telemetry = new VillaTelemetryPublisher();
 
-  constructor(host?: GameHost) {
+  constructor(host?: GameHost, private readonly courtyard?: import('./villaCourtyardArrival.js').VillaCourtyardArrival) {
     super(host ?? createDefaultGameHost('gameCanvas', 1120, 700));
     const hostAssetUrl = host?.assetUrl;
     this.resolveAsset = hostAssetUrl
@@ -1026,7 +1026,7 @@ export class VillaGame extends BaseGame {
     this.telemetry.resetCache();
     this.touchMode = window.matchMedia?.('(pointer: coarse)').matches ?? false;
     if (!this.scene) {
-      try { this.scene = new VillaScene(this.resolveAsset, () => this.onGraphicsChange()); }
+      try { this.scene = new VillaScene(this.resolveAsset, () => this.onGraphicsChange(), this.courtyard); }
       catch { this.scene = null; }
     } else this.scene.resetVacuum?.();
     this.scene?.invalidateCameraFrame?.();
