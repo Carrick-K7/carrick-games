@@ -4,6 +4,7 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {gunzipSync} from 'node:zlib'
 import {meshPayload,header} from './packing.mjs'
+import {colourMip} from './colour-mip.mjs'
 import {restoreGeometry} from '../dist/collection.js'
 import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
@@ -53,19 +54,19 @@ if(!openingOnly&&!surfaceOnly){
 const ffmpeg=(args,input)=>execFileSync('ffmpeg',['-loglevel','error','-nostdin','-threads','1',...args],{maxBuffer:32<<20,input})
 if(!openingOnly&&!surfaceOnly)save('lobby.webp',ffmpeg(['-i',art+'carrick-fps.webp','-vf','scale=896:-2:flags=lanczos','-frames:v','1','-c:v','libwebp','-quality','67','-f','image2pipe','pipe:1']))
 // Keep the entire sheet. The renderer still extracts the individual facade tiles.
-function surfaces(small){
- const early={pier:512,ground:320,operator:320,recovery:192,'ak47-base':320,'mosin-base':256}
+async function surfaces(small){
+ const early={pier:512,cement:144,ground:320,operator:320,recovery:192,'ak47-base':320,'mosin-base':256}
  const images=[],table=[]
  for(const key of ['sky','ground','plate','graphite','cement','ripstop','oxide','hide','alloy','grain','patina',
                     'airframe','pier','operator','recovery','ak47-base','mosin-base']){
   const gun=key.endsWith('-base')
-  const standard=key==='pier'?768:key==='sky'||gun?512:['ground','operator','recovery'].includes(key)?384:192
+  const standard=key==='pier'?768:key==='cement'?240:key==='sky'||gun?512:['ground','operator','recovery'].includes(key)?384:192
   // WebGL prefilters the sky for both scenes once, during construction.
   // Keep the exact same sky to avoid rebaking reflections during a match.
   const reduced=small&&key!=='sky'
   const width=reduced?early[key]??128:standard
   const src=art+key+(gun?'.jpg':'.webp')
-  const bytes=ffmpeg(['-i',src,'-vf','scale='+width+':-2:flags=lanczos','-frames:v','1','-c:v','libwebp','-quality',reduced?'58':'68','-f','image2pipe','pipe:1'])
+  const bytes=await colourMip(key,src,width,small)??ffmpeg(['-i',src,'-vf','scale='+width+':-2:flags=lanczos','-frames:v','1','-c:v','libwebp','-quality',reduced?'58':'68','-f','image2pipe','pipe:1'])
   // image2pipe writes one complete frame, even when stdout is not seekable.
   assert.equal(bytes.toString('ascii',0,4),'RIFF')
   assert.equal(bytes.toString('ascii',8,12),'WEBP')
@@ -76,8 +77,8 @@ function surfaces(small){
  }
  save(small?'field-mips.bin':'field-surfaces.bin',Buffer.concat([header(table),...images]))
 }
-surfaces(true)
-if(!openingOnly)surfaces(false)
+await surfaces(true)
+if(!openingOnly)await surfaces(false)
 if(surfaceOnly)process.exit(0)
 
 // A single complete take per event, including each footstep, reload and

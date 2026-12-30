@@ -1,5 +1,5 @@
-import {media} from './resources.js?v=2.22.39'
-import {galleryItems} from './world.js?v=2.22.39'
+import {media} from './resources.js?v=2.22.40'
+import {galleryItems} from './world.js?v=2.22.40'
 const cache=new Map(),decoded=new Set(),art={meshes:{}}
 // Hints share the document's native module map with import(). An
 // unavailable hint cannot reject a match. Actual imports decide readiness.
@@ -65,9 +65,10 @@ export function slowStart(ms,link){
  return !link?.saveData&&(ms>=3200||['3g','2g','slow-2g'].includes(link?.effectiveType)||
   ms>=1100&&link?.downlink>0&&link.downlink<=2)
 }
+const idleBudget=13000
 // A large model can take longer than the idle timeout on a healthy connection.
 // Keep a ceiling even when a connection only delivers a trickle.
-export function once(key,fn,timeout=13000,limit=10*60_000,onRetry){
+export function once(key,fn,timeout=idleBudget,limit=10*60_000,onRetry){
  if(cache.has(key))return cache.get(key)
  // Backoff and retries share the same deadline and the same cached promise.
  let active,expired=false
@@ -99,8 +100,34 @@ export function once(key,fn,timeout=13000,limit=10*60_000,onRetry){
 // Browsers can queue a request behind other downloads for the same origin.
 // After its first byte, only the file's own progress can extend its idle timer.
 const awaitingFirstByte=new Set(),received=new Map()
-async function download(file,signal,progress,priority='auto'){
- awaitingFirstByte.add(progress)
+// The first WebGL draw may keep the browser busy compiling shaders before
+// it presents the field. Start the portrait fetch now, but do not charge
+// that gap as network idle. Only the opening request gets this allowance.
+// The first byte ends it immediately, even if the frame has not arrived.
+function beforePresentation(progress){
+ progress(false)
+ let waiting=true
+ const finish=()=>{
+  if(!waiting)return
+  waiting=false
+  cancelAnimationFrame(frame)
+  clearTimeout(guard)
+ }
+ const resume=()=>{
+  if(!waiting)return
+  finish()
+  awaitingFirstByte.add(progress)
+  progress()
+ }
+ const frame=requestAnimationFrame(resume)
+ // Backgrounding a tab can suspend animation callbacks indefinitely.
+ const guard=setTimeout(resume,idleBudget)
+ return finish
+}
+async function download(file,signal,progress,priority='auto',firstDraw=false){
+ const stopWaiting=firstDraw&&typeof requestAnimationFrame==='function'&&!globalThis.document?.hidden
+  ?beforePresentation(progress):null
+ if(!stopWaiting)awaitingFirstByte.add(progress)
  try{
   const response=await fetch(media(file),{signal,priority})
   if(!response.ok||!response.body){
@@ -120,6 +147,7 @@ async function download(file,signal,progress,priority='auto'){
        for(const report of observers)report()
       }
      }
+     stopWaiting?.()
      awaitingFirstByte.delete(progress)
      progress()
      for(const queued of awaitingFirstByte)queued()
@@ -136,7 +164,7 @@ async function download(file,signal,progress,priority='auto'){
   // The decoder module may still be arriving. Never re-fetch finished bytes for it.
   progress(false)
   return buffer
- }finally{awaitingFirstByte.delete(progress)}
+ }finally{stopWaiting?.();awaitingFirstByte.delete(progress)}
 }
 // Web Audio takes ownership of the buffer. Reuse the download, but give
 // each decoder its own buffer, even after a previous one has been detached.
@@ -158,12 +186,12 @@ async function decodeArchive(file,buffer,decode){
   throw Object.assign(Error('无法解码 '+file,{cause}),{permanent:true})
  }
 }
-function mesh(k,required=false){
+function mesh(k,required=false,firstDraw=false){
  const file=k+'.bin'
  const job=once('mesh:'+k,async(signal,progress)=>{
   const [buffer,{decodeModels}]=await Promise.all([
-   download(file,signal,progress,required?'high':'auto'),
-   loadModule('decoder',()=>import('./collection.js?v=2.22.39')).catch(cause=>{
+   download(file,signal,progress,required?'high':'auto',firstDraw),
+   loadModule('decoder',()=>import('./collection.js?v=2.22.40')).catch(cause=>{
     throw Object.assign(Error('模型解码器不可用',{cause}),{permanent:true,decoder:true})
    })
   ])
@@ -181,7 +209,7 @@ function mesh(k,required=false){
    decoded.add(k)
   }
   return set
- },required?45000:13000,undefined,required?()=>retryState(file,true):null)
+ },required?45000:idleBudget,undefined,required?()=>retryState(file,true):null)
  return required?job.finally(()=>retryState(file,false)):job
 }
 export const propAtlas=id=>id===0?'ak47':id===5?'mosin':null
@@ -322,7 +350,7 @@ export function refineField(id){
   for(const k of new Set(names))if(previews.has(art[k]))await map(k,true)
  })().finally(()=>{refining=null})
 }
-export const detailFor=i=>galleryItems.includes(i)?mesh('portrait'+i).catch(()=>null):Promise.resolve(null)
+export const detailFor=(i,{firstDraw=false}={})=>galleryItems.includes(i)?mesh('portrait'+i,false,firstDraw).catch(()=>null):Promise.resolve(null)
 // The rack and the catalog share the match's compact assets. Upgrade only the
 // exhibit in view. Let any transfer shared with the match finish if we leave.
 const exhibitMaps={
@@ -390,7 +418,7 @@ export async function prepare(which,ids=[],progress=()=>{},{deferPortrait=false,
   if(which!=='rack')jobs['东岬港']=images(landscape)
   // The rack, catalog and battlefield start from the same silhouettes.
   // Only a selected weapon can ask for its own optional portrait.
-  if(which!=='play'&&!deferPortrait&&ids.length)jobs['近景模型']=Promise.all([...new Set(ids)].map(detailFor))
+  if(which!=='play'&&!deferPortrait&&ids.length)jobs['近景模型']=Promise.all([...new Set(ids)].map(id=>detailFor(id)))
  }
  const pending=new Set(Object.keys(jobs))
  const report=()=>progress(Array.from(pending),Object.keys(jobs).length,

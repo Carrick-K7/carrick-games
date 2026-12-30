@@ -1,34 +1,34 @@
-import {holdPose,rigState,releaseRig,primeRig,resolveRig,startRig,advanceRig,drawRig} from './rig-detail.js?v=2.22.39'
-import {Plumes} from './plumes.js?v=2.22.39'
-import {ignition,mistSheet} from './ignition.js?v=2.22.39'
-import {tracerPool,streak} from './tracer.js?v=2.22.39'
-import {rollAtlas,refineScorch,collapsedAtlas} from './fleet.js?v=2.22.39'
-import {demolitionArt} from './demolition-art.js?v=2.22.39'
-import {rocketArt} from './rocket-art.js?v=2.22.39'
-import {serviceTread} from './viaduct.js?v=2.22.39'
-import {roofAt} from './roofs.js?v=2.22.39'
-import {droppedGun,refineContact,squadArms} from './squad.js?v=2.22.39'
-import {deathView} from './fallen.js?v=2.22.39'
-import {fitModel,paintGlass} from './mounts.js?v=2.22.39'
-import {kits} from './world.js?v=2.22.39'
-import {createResolutionController} from './resolution-controller.js?v=2.22.39'
-import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.39'
-import {cast,castPose} from './handling.js?v=2.22.39'
-import {Daylight,skyBelt,paintProbe} from './daylight.js?v=2.22.39'
-import {Ruins} from './ruins.js?v=2.22.39'
-import {finish} from './finish.js?v=2.22.39'
-import {deckAt} from './layout.js?v=2.22.39'
-import {Contacts,groundKind} from './contact.js?v=2.22.39'
-import {createLights,contactLight,anchorSun,sizeDepth} from './relight.js?v=2.22.39'
-import {Raster} from './raster.js?v=2.22.39';
+import {holdPose,rigState,releaseRig,primeRig,resolveRig,startRig,advanceRig,drawRig} from './rig-detail.js?v=2.22.40'
+import {Plumes} from './plumes.js?v=2.22.40'
+import {ignition,mistSheet} from './ignition.js?v=2.22.40'
+import {tracerPool,streak} from './tracer.js?v=2.22.40'
+import {rollAtlas,refineScorch,collapsedAtlas} from './fleet.js?v=2.22.40'
+import {demolitionArt} from './demolition-art.js?v=2.22.40'
+import {rocketArt} from './rocket-art.js?v=2.22.40'
+import {serviceTread} from './viaduct.js?v=2.22.40'
+import {roofAt} from './roofs.js?v=2.22.40'
+import {droppedGun,refineContact,squadArms} from './squad.js?v=2.22.40'
+import {deathView} from './fallen.js?v=2.22.40'
+import {fitModel,paintGlass} from './mounts.js?v=2.22.40'
+import {kits} from './world.js?v=2.22.40'
+import {createResolutionController} from './resolution-controller.js?v=2.22.40'
+import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.40'
+import {cast,castPose} from './handling.js?v=2.22.40'
+import {Daylight,skyBelt,paintProbe} from './daylight.js?v=2.22.40'
+import {Ruins} from './ruins.js?v=2.22.40'
+import {finish} from './finish.js?v=2.22.40'
+import {deckAt} from './layout.js?v=2.22.40'
+import {Contacts,groundKind} from './contact.js?v=2.22.40'
+import {createLights,contactLight,anchorSun,sizeDepth} from './relight.js?v=2.22.40'
+import {Raster} from './raster.js?v=2.22.40';
 import * as T from './vendor/three.module.js';
-import {around,clamp,rand,dist} from './world.js?v=2.22.39';
-import {handShadows,V,PI,paint,glow} from './geo.js?v=2.22.39';
-import {infantry,dress,collect,finishProp} from './collection.js?v=2.22.39';
-import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.39';
-import {terrain} from './port.js?v=2.22.39';
+import {around,clamp,rand,dist} from './world.js?v=2.22.40';
+import {handShadows,V,PI,paint,glow} from './geo.js?v=2.22.40';
+import {infantry,dress,collect,finishProp} from './collection.js?v=2.22.40';
+import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.40';
+import {terrain} from './port.js?v=2.22.40';
 
-import {refineRig,gearContact,scorchSheet,depositSheet,plumeSheet,prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.22.39'
+import {refineRig,gearContact,scorchSheet,depositSheet,plumeSheet,prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.22.40'
 export const loadImages=(which='catalog',ids=[],progress)=>prepare(which,ids,progress)
 // A shared prefiltered sky provides directionally consistent reflections on coated and bare surfaces.
 function environment(renderer,art){
@@ -211,7 +211,7 @@ export class Display{
   const level=sharp&&this.materials.assets['gear'+id+'_2']?2:1
   if(!this.saveData&&sharp&&!kits[id].melee&&level===1&&!this.triedDetail.has(id)){
    this.triedDetail.add(id)
-   detailFor(id).then(a=>{if(!a)setTimeout(()=>this.triedDetail.delete(id),9000)})
+   detailFor(id,{firstDraw:this.frame===1}).then(a=>{if(!a)setTimeout(()=>this.triedDetail.delete(id),9000)})
   }
   if(sharp&&!this.saveData&&!this.soft&&propAtlas(id)&&!this.finishes.has(id)){
    this.finishes.add(id)
