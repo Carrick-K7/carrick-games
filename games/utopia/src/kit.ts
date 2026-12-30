@@ -109,6 +109,7 @@ export const closeCastings = new Set<string>()
 // full tile profile on an entire district in the other side of the view.
 export const tiledRoofs = new Set<string>()
 export const marketParts = new Set<string>()
+export const woodyDetail = new Set<string>()
 export const groundCover = new Set<string>()
 export const fineFoliage = new Set<string>()
 export const streetGroups = new Set<string>()
@@ -307,7 +308,7 @@ export class Kit {
       this.chunk &&
       (this.near || streetGroups.has(k) || forestGroups.has(k) || ['b', 'leaf', 'c', 'tuft', 'boulder', 'round', 'orb', 'disc'].includes(k))
     ) {
-      const tile = streetGroups.has(k) ? 96 : closeCastings.has(k) ? 18 : marketParts.has(k) ? 24 : tiledRoofs.has(k) ? 32 : groundCover.has(k) ? 16 : fineFoliage.has(k) ? 44 : 96
+      const tile = streetGroups.has(k) ? 96 : closeCastings.has(k) ? 18 : marketParts.has(k) ? 24 : tiledRoofs.has(k) ? 32 : woodyDetail.has(k) ? (forestGroups.has(k) ? 72 : 20) : groundCover.has(k) ? 16 : fineFoliage.has(k) ? 44 : 96
       key += ':' + Math.floor(m[12] / tile) + ',' + Math.floor(m[14] / tile)
     }
     let b = this.buckets.get(key)
@@ -412,6 +413,7 @@ export class Kit {
           const geo = new T.BufferGeometry()
           for (const [key, a] of Object.entries(src.attributes)) geo.setAttribute(key, a)
           if (src.index) geo.setIndex(src.index)
+          if (fineFoliage.has(b.kind) && src.boundingSphere) geo.boundingSphere=src.boundingSphere.clone()
           return geo
         }
         const g = copy(base)
@@ -543,7 +545,7 @@ export class Kit {
         m.visible = true
       }
       const boundary = closeCastings.has(b.kind) ? 9 : marketParts.has(b.kind) ? 15
-        : tiledRoofs.has(b.kind) ? 25 : groundCover.has(b.kind) ? 9 : Math.max(49, dist * .49)
+        : tiledRoofs.has(b.kind) ? 25 : woodyDetail.has(b.kind) ? 14 : groundCover.has(b.kind) ? 9 : Math.max(49, dist * .49)
       if (b.overview) margin = Math.min(margin, Math.abs(d - mapDistance))
       if (b.skyline && dist) margin = Math.min(margin, Math.abs(d - 178))
       if (b.reduced) margin = Math.min(margin, Math.abs(d - boundary))

@@ -69,7 +69,26 @@ void main(){
  mat3 m=mat3(instanceMatrix);
  vec3 size=vec3(length(m[0]),length(m[1]),length(m[2]));
  vec4 p=instanceMatrix*vec4(position,1.);
- if(fx.x==4.) p.xz+=vec2(sin(time*1.55+p.z*.41+p.x*.17),cos(time+p.x*.24))*.062*(fx.y==1.?max(0.,position.y)*(fx.w==2.?.36:1.):position.y+.55);
+ if(fx.x==4.){
+   vec3 local=position;
+   if(fx.y==0.&&fx.w==1.&&uv.x>0.){
+     // Continuous radial contraction leaves real air between the sprays.
+     float amount=1.-smoothstep(4.,23.,distance(cameraPosition,instanceMatrix[3].xyz));
+     vec3 inset=amount*uv.x*normal;
+     local-=inset;
+     p.xyz-=m*inset;
+   }
+   float bend=local.y+.55;
+   if(fx.y==1.)bend=max(0.,position.y)*(fx.w==2.?.36:1.);
+   else if(fx.y==3.)bend=.473*position.x*(1.+.416*sin(time*1.34+instanceMatrix[0].z));
+   else if(fx.w==1.||abs(fx.y)>.5){
+     // The attachment to the standing trunk is rigid. Branch and
+     // foliage meshes share the same deflection at coincident points.
+     float reach=max(length(local.xz),max(0.,local.y)*.71);
+     bend*=smoothstep(.069,.361,reach);
+   }
+   p.xz+=vec2(sin(time*1.55+p.z*.41+p.x*.17),cos(time+p.x*.24))*.062*bend;
+ }
  if(fx.x==27.){
    float line=position.z*10.-.2*sin(.74*p.x+time*1.2)-.14*sin(1.67*p.x-time);
    p.y+=size.y*exp(-line*line*(line<0.?.41:.25))*(1.-smoothstep(.38,.5,abs(position.x)))*(.99+.073*sin(p.x*1.52+time));
@@ -171,6 +190,7 @@ void main(){
  bool wired=V.x>=100., power=V.x>=100.&&V.x<200.;
  float sty=V.x-(wired?(power?100.:200.):0.), lit=1.-day;
  vec3 a=C, em=vec3(0.),spec=vec3(0.);
+ if(sty==4.&&V.y<0.)sty=23.;
  float amb=1.,soft=0.;
  if(sty>=63.&&sty<=65.)a=finishSurface(a,Q,U,n,eye,sun,V.xy);
  float fixture=wired?(power?1.:0.):(terrace<2.5?1.:0.);
@@ -427,28 +447,37 @@ void main(){
        a*=.673+.554*U.x;
        em+=a*day*max(0.,dot(-n,sun))*.128*U.x;
      }
+   }else if(V.y==3.){
+     a*=.757+.37*U.x+.054*speck;
+     a=mix(a,vec3(.56,.542,.138),.44*smoothstep(.57,.994,U.y));
+     em+=a*max(0.,dot(-n,sun))*.126*day;
    }else if(V.y==2.){
      float tip=U.x;
      if(V.z==1.){
        a=mix(a,vec3(.986,.731,.77),.21+.53*tip);
        a=mix(a,vec3(.91,.299,.357),.278*U.y);
        a=mix(a,vec3(1.,.637,.26),smoothstep(.53,.97,U.y));
+       if(U.y>.98)a=mix(vec3(1.,.647,.163),vec3(1.,.923,.521),smoothstep(.36,.957,tip));
+       if(U.y<.07&&tip>.23)a=mix(vec3(.319,.472,.109),vec3(.742,.808,.271),tip);
        em+=vec3(.051,.021,.017)*day;
      }else if(V.z==2.){
        a=mix(vec3(.72,.199,.083),vec3(1.,.734,.19),clamp(.83*tip+.2*U.y+.18*(speck-.5),0.,1.));
+     }else if(V.z==3.){
+       a=mix(a*vec3(.51,.7,.655),a*vec3(.93,1.26,1.052)+vec3(.074,.108,.013),tip);
      }else a*=.786+.457*tip;
+     if(V.z!=1.){
+       a=mix(a,a*vec3(1.28,1.094,.89)+vec3(.095,.077,.011),smoothstep(.72,.909,U.y)*.832);
+       em+=a*day*max(0.,dot(-n,sun))*(.083+.072*tip);
+     }
      amb*=1.087;
    }else if(V.y==0.){
      float fleck=noise((Q.xz+Q.y*vec2(.411,.713))*.224);
      a*=.8+.383*fleck;
      if(V.w>0.){
-       float closeView=1.-smoothstep(8.,31.,distance(P,cameraPosition));
-       if(closeView>0.){
-         vec2 uvLeaf=(Q.xz+Q.y*vec2(-.79,.42));
-         float gaps=.61*noise(uvLeaf*.084)+.39*noise(uvLeaf*.184);
-         if(gaps<(V.z>1.5?.57:.447)*closeView)discard;
-         a*=mix(1.,.762+.39*gaps+.14*speck,closeView);
-       }
+       float closeView=1.-smoothstep(5.,24.,distance(P,cameraPosition));
+       vec2 aligned=V.z==3.?Q.xz+Q.y*vec2(.12,-.21):Q.xz+Q.y*vec2(-.79,.42);
+       float ridges=.49*noise(aligned*.134)+.51*noise(aligned*.311);
+       a*=mix(1.,.58+.34*ridges+.236*U.y+.18*speck,closeView);
      }
      if(V.z==1.)a=mix(a,vec3(.94,.421,.488),.17);
      if(V.z==2.)a=mix(a,vec3(.72,.245,.051),.19);
