@@ -19,6 +19,7 @@ const vanityShade = `
 export function bindSurfacePolish(m: THREE.MeshStandardMaterial) {
   const floor = m.name === 'inside/quartered-oak' || m.name === 'inside/honed-mineral-floor';
   const stone = m.userData.villaInteriorFinish === 'limestone';
+  const wax = !!m.userData.villaCabinetWax;
   const shelf = m.userData.villaVanityTop as THREE.Vector3 | undefined;
   if (!stone && !floor && m.name !== 'Fitted timber') return;
 
@@ -29,10 +30,24 @@ export function bindSurfacePolish(m: THREE.MeshStandardMaterial) {
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.665,.606,.51), .31);
     float surfaceRoughness = mix(${floor ? '.62,.47' : '.47,.31'},chip);` : `
     float pore = 1.-smoothstep(.22,.48,sampledDiffuseColor.g);
-    diffuseColor.rgb *= mix(vec3(1.015,.991,.951),vec3(.84,.79,.75),pore);
+    ${wax ? `
+      // A thin, translucent, limed wax fills the darkest pores. Mix
+      // before the vertex tint so the inset liner retains its stain.
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuse*vec3(.55,.429,.317), .54);
+    ` : 'diffuseColor.rgb *= mix(vec3(1.015,.991,.951),vec3(.84,.79,.75),pore);'}
     float surfaceRoughness = mix(${floor ? '.43,.66' : '.34,.58'},pore);`;
   m.onBeforeCompile = (s,renderer) => {
     prev(s,renderer);
+    // Choose a slip on the flitch by permanent leaf number, never world
+    // coordinates. The pores still meet the relief when the door turns.
+    if (wax) s.vertexShader = s.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+      #if defined(USE_INSTANCING) && defined(USE_MAP)
+        vec2 slip = fract(float(gl_InstanceID) * vec2(.381966, .2786));
+        vMapUv += slip;
+        #ifdef USE_NORMALMAP
+          vNormalMapUv += slip;
+        #endif
+      #endif`);
     if (shelf) {
       s.uniforms.villaShelf = {value:shelf};
       s.vertexShader = s.vertexShader
@@ -51,5 +66,5 @@ export function bindSurfacePolish(m: THREE.MeshStandardMaterial) {
         roughnessFactor=surfaceRoughness;
         #endif`);
   };
-  m.customProgramCacheKey=()=>key+'|villa-satin-'+(stone?'stone':'timber')+(floor?'-floor':shelf?'-shelf':'');
+  m.customProgramCacheKey=()=>key+'|villa-satin-'+(stone?'stone':'timber')+(floor?'-floor':shelf?'-shelf':wax?'-cabinet':'');
 }

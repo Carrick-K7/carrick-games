@@ -1,5 +1,6 @@
 import { VillaModelBuilder } from './villaModel.js';
 import * as THREE from 'three';
+import { easeCut, unwrapPanel } from './villaDressingCloth.js';
 import { FittingSkin, IndexedFittingBuilder, formedTube, vessel, type Section, type XYZ } from './villaFittingGeometry.js';
 
 type Outfit = 'dress' | 'coat' | 'blouse' | 'cardigan' | 'shirt' | 'trousers';
@@ -38,6 +39,12 @@ export function fittedVeneer(color: string, tint: number) {
  * Short end cuts pick up the cross-section rather than the broad face's chart. */
 function fittedChart(g: THREE.BufferGeometry, mat: THREE.Material, offset = 0) {
   if (!mat.userData.villaInteriorFinish && !mat.userData.fittedCloth) return g;
+  if (mat.userData.fittedCloth && g.userData.villaFoldCourses) return g;
+  const cut = g.userData.villaGarment;
+  if (mat.userData.villaRoundedWeave && cut) {
+    unwrapPanel(g, cut.sides, cut.phase);
+    return cut.close ? easeCut(g) : g;
+  }
   g.computeBoundingBox(); const box = g.boundingBox!, size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
   const p = g.getAttribute('position'), normal = g.getAttribute('normal'), uv = new Float32Array(2 * p.count);
   const wood = mat.userData.villaInteriorFinish === 'oak', cloth = mat.userData.fittedCloth;
@@ -81,7 +88,10 @@ function clothRings(rows: readonly Row[], phase: number, sides = 18) {
       return skin.point(cx + w*c + c*fall*.005*ripple, y + fall*(.012*Math.sin(a+phase) + .006*Math.cos(3*a)),
         cz + d*s + fall*(.013*Math.sin(a*6+phase+y)+.006*Math.cos(a*2-y)));
     }); if(last) skin.join(last,ring); last = ring;
-  } return skin.geometry();
+  }
+  const g = skin.geometry();
+  g.userData.villaGarment = { sides, phase };
+  return g;
 }
 /** Collar, facing or patch with a turned-under outer edge. Coordinates are the
  * cut pattern on the front of the garment, not a colour printed on its chest. */
@@ -92,8 +102,11 @@ function facing(points: XYZ[], thickness = .002) {
 }
 
 export function hangingGarment(b: VillaModelBuilder, x: number, shoulder: number, z: number, style: Outfit,
-  fabric: THREE.Material, lining: THREE.Material, button: THREE.Material, phase: number, size = 1, breadth = 1.82) {
-  const sx = size * breadth / 1.82, add = (g: THREE.BufferGeometry, m: THREE.Material) => b.geometry(g.scale(sx,size,size),m,[x,shoulder,z]);
+  fabric: THREE.Material, lining: THREE.Material, button: THREE.Material, phase: number, size = 1, breadth = 1.82, close = false) {
+  const sx = size * breadth / 1.82, add = (g: THREE.BufferGeometry, m: THREE.Material) => {
+    if (close && g.userData.villaGarment) g.userData.villaGarment.close = true;
+    b.geometry(g.scale(sx,size,size),m,[x,shoulder,z]);
+  };
   const dress = style === 'dress', coat = style === 'coat', knit = style === 'cardigan', blouse = style === 'blouse';
   // A skirt or pair of trousers sharing a hanger is clipped lengthwise and
   // compressed inside the upper garment. Let it open below the free hem; a
