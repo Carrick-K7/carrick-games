@@ -9,7 +9,7 @@ import {join,extname} from 'node:path'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {installShaderTrace,settlePrograms} from './shader-study.mjs'
-import {programViews,rangeViews,looseViews,jointViews,uniformGripViews,smokeViews,ashViews,flashViews,impactViews,fleetViews,dockViews,quayViews,hallViews,accessViews,operatorViews,hardwareViews,bladeViews,trimViews,opticViews,castViews,separationViews,contactViews,groundViews,fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
+import {horizonViews,programViews,rangeViews,looseViews,jointViews,uniformGripViews,smokeViews,ashViews,flashViews,impactViews,fleetViews,dockViews,quayViews,hallViews,accessViews,operatorViews,hardwareViews,bladeViews,trimViews,opticViews,castViews,separationViews,contactViews,groundViews,fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
 
 const [label,...args]=process.argv.slice(2)
 assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]+$/.test(label||''),'Specify a new name for this capture')
@@ -33,7 +33,7 @@ const subset=new RegExp(option('views','.*')),keep=new RegExp(option('keep','.*'
 const diagnostic=args.includes('--programs')
 const settleFrames=Number(option('settle',360))
 if(diagnostic)assert(!soft&&Number.isInteger(settleFrames)&&settleFrames>=2&&settleFrames<=900)
-const views=(diagnostic?programViews():args.includes('--ranges')?rangeViews(args.includes('--clear-lanes')):args.includes('--grips')?uniformGripViews():args.includes('--dropped')?looseViews():args.includes('--joints')?jointViews():args.includes('--plumes')?smokeViews():args.includes('--settling')?ashViews():args.includes('--flashes')?flashViews():args.includes('--impacts')?impactViews():args.includes('--fleet')?fleetViews():args.includes('--docks')?dockViews():args.includes('--quay')?quayViews():args.includes('--halls')?hallViews():args.includes('--access')?accessViews():args.includes('--operators')?operatorViews():args.includes('--hardware')?hardwareViews():args.includes('--blades')?bladeViews():args.includes('--trim')?trimViews():args.includes('--optics')?opticViews():args.includes('--cast')?castViews():args.includes('--separation')?separationViews():args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
+const views=(diagnostic?programViews():args.includes('--horizon')?horizonViews():args.includes('--ranges')?rangeViews(args.includes('--clear-lanes')):args.includes('--grips')?uniformGripViews():args.includes('--dropped')?looseViews():args.includes('--joints')?jointViews():args.includes('--plumes')?smokeViews():args.includes('--settling')?ashViews():args.includes('--flashes')?flashViews():args.includes('--impacts')?impactViews():args.includes('--fleet')?fleetViews():args.includes('--docks')?dockViews():args.includes('--quay')?quayViews():args.includes('--halls')?hallViews():args.includes('--access')?accessViews():args.includes('--operators')?operatorViews():args.includes('--hardware')?hardwareViews():args.includes('--blades')?bladeViews():args.includes('--trim')?trimViews():args.includes('--optics')?opticViews():args.includes('--cast')?castViews():args.includes('--separation')?separationViews():args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
 assert(views.length&&new Set(views.map(v=>v.name)).size===views.length)
 await mkdir(directory,{recursive:true})
 await mkdir(out)
@@ -151,7 +151,7 @@ try{
   // limit for every performance run and all unflagged captures.
   // Exercise the game's own production buffer choice at every size.
   const vehicle={...field.vehicle},freight={...field.load}
-  window.capture=({name,gun,pose,action,t,cook=0,optic,fitting,socket,sample,loose,pair,actor,impact,shot,slag,variant=0,settle=5})=>{
+  window.capture=({name,gun,pose,action,t,zoom,cook=0,optic,fitting,socket,sample,loose,pair,actor,impact,shot,slag,variant=0,settle=5})=>{
    if(diagnostic)window.beginStage(name)
    const station=action==='case'||action==='disarm',tube=action==='rocket'
    const r=station?(bomb??=new Round({...config,format:2})):field,p=r.p
@@ -237,6 +237,7 @@ try{
    r.changedAt=action==='draw'?r.time-t:0
    if(action==='load'){r.supply[r.slot]=0;r.refill();r.reload*=1-t}
    if(action==='aim'||action==='raising')r.ads=t
+   if(zoom&&Math.abs(r.magnification-zoom)>1e-5)throw Error('Wrong sight magnification '+name)
    if(action==='throw')r.throwTime=cast.duration-t
    if(tube)Object.assign(r,{rounds:1,rpgReady:0,ads:t})
    if(station){
@@ -303,6 +304,11 @@ try{
    if(station||tube){
     const prop=view.vm.getObjectByName(station?'Demolition case':'Launcher')
     if(!prop?.visible||view.held)throw Error('Wrong hand prop '+name)
+   }else if(zoom>1){
+    // The full-screen optic renders the world without the held rig.
+    // Verify the actual world projection in place of a hidden mesh.
+    const ratio=Math.tan(config.fov*Math.PI/360)/Math.tan(view.cam.fov*Math.PI/360)
+    if(r.scopeMix<.992||Math.abs(ratio-zoom)>.0001)throw Error('Scope projection '+name+' '+ratio)
    }else if(gun===10||gun===11){
     if(view.held?.userData.id!==gun)throw Error('Wrong knife '+name)
    }else if(!p.climb&&level!==(compact||quality===0||soft&&quality<2?1:2))throw Error('Wrong weapon detail '+name+' '+level)

@@ -110,6 +110,30 @@ export function rangeViews(clearLanes=false){
  return shots
 }
 
+// The quay is wider than Raster's former 135 m cutoff. Sight lines
+// start on workshop roofs or along approaches used in the level.
+export function horizonViews(){
+ const frames=[]
+ const lines=[
+  ['west',-37,22,6,123,-9,21.5],
+  ['east',42,6,6,-122,42,21.5],
+  ['rail',-35,15,6,-101.56,139.279,18.29],
+  ['line',35,3,6,119,-165,24],
+  ['pier',-34,197,0,-119,135,18],
+  ['head',24,197,0,121,150,19],
+  ['tower',28,41,0,-122,-66,24],
+  ['latch',-48,118,0,-119,135,1.5]
+ ]
+ for(const [name,x,z,y,u,v,h] of lines){
+  const pitch=Math.atan2(h-y-1.615,Math.hypot(u-x,v-z))
+  for(const [gun,optic,zoom] of [[2,'variable',8],[6,'prism',4],[14,null,1]]){
+   frames.push({name:'scope-'+name+'-'+zoom,gun,optic,action:'aim',t:optic?1:0,
+    pose:[x,z,u,v,pitch,y],zoom})
+  }
+ }
+ return frames
+}
+
 export function operatorViews(){
  const shots=[]
  for(const [place,x,z] of [['pier',11,198],['hall',9,-2]]){

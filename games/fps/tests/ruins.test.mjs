@@ -2,14 +2,14 @@ import assert from 'node:assert/strict'
 import {createCanvas,Path2D} from '@napi-rs/canvas'
 import {loadArt} from '../tools/framebench.cjs'
 import * as T from '../dist/vendor/three.core.js'
-import {Round} from '../dist/sim.js?v=2.22.47'
-import {terrain} from '../dist/port.js?v=2.22.47'
-import {paint} from '../dist/geo.js?v=2.22.47'
-import {dress} from '../dist/collection.js?v=2.22.47'
-import {Contacts} from '../dist/contact.js?v=2.22.47'
+import {Round} from '../dist/sim.js?v=2.22.48'
+import {terrain} from '../dist/port.js?v=2.22.48'
+import {paint} from '../dist/geo.js?v=2.22.48'
+import {dress} from '../dist/collection.js?v=2.22.48'
+import {Contacts} from '../dist/contact.js?v=2.22.48'
 
-import {Ruins} from '../dist/ruins.js?v=2.22.47'
-import {scatter} from '../dist/spall.js?v=2.22.47'
+import {Ruins} from '../dist/ruins.js?v=2.22.48'
+import {scatter} from '../dist/spall.js?v=2.22.48'
 Object.assign(globalThis,{Path2D,document:{createElement:()=>createCanvas(1,1)}})
 const art=await loadArt(),m=dress(paint(art),art),world=new T.Scene()
 const r=new Round({format:0,seed:771}),boxes=r.boxes

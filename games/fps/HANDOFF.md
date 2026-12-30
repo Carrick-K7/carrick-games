@@ -2,6 +2,8 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+- 2.22.48 的[跨港视野](MODELING.md#22248软件绘制的跨港视野)用 `node tests/horizon.test.mjs` 检查。实机 `tools/surface-study.mjs` 追加 `--horizon --cpu`。软件世界绘制耗时单独用 `node tools/horizon-bench.mjs` 记录。
+
 - 2.22.47 的[两把原稿首帧反光](MODELING.md#22247ak-与莫辛纳甘的首帧反光)用 `node tools/alloy-study.mjs --check` 重算 20 组常数，用 `node tests/alloy-response.test.mjs` 独立验算。 用独立采集名执行 `node tools/rig-pass.mjs <label> --finish --single`。按每张图的实际缓冲尺寸，核对贴图延迟时的哈希、机匣和枪机的中位色差、局部高光及完整终帧。
 
 - 2.22.46 的[岸桥与建筑](MODELING.md#22246港机行走机构门轨与屋面细节的距离切换)执行 `node tools/structure-study.mjs --all --offset`，加 `--software` 复核原生软件距离剔除。单测 `node tests/structure-lod.test.mjs` 验证进入、退出及往返。 WebGL 2 需另以透明背景、无多重采样的目标复核同组镜头。单像素差异以原像素中心放大，按双向轮廓距离比较，不要把原始像素差抹零。

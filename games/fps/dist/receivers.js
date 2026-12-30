@@ -1,5 +1,5 @@
 import * as T from './vendor/three.core.js'
-import {plinth} from './tanks.js?v=2.22.47'
+import {plinth} from './tanks.js?v=2.22.48'
 
 const V=(x,y,z)=>new T.Vector3(x,y,z)
 const up=V(0,1,0),Z=V(0,0,1)
