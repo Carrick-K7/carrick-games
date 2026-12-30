@@ -1,5 +1,5 @@
-import {media} from './resources.js?v=2.22.40'
-import {galleryItems} from './world.js?v=2.22.40'
+import {media} from './resources.js?v=2.22.41'
+import {galleryItems} from './world.js?v=2.22.41'
 const cache=new Map(),decoded=new Set(),art={meshes:{}}
 // Hints share the document's native module map with import(). An
 // unavailable hint cannot reject a match. Actual imports decide readiness.
@@ -191,7 +191,7 @@ function mesh(k,required=false,firstDraw=false){
  const job=once('mesh:'+k,async(signal,progress)=>{
   const [buffer,{decodeModels}]=await Promise.all([
    download(file,signal,progress,required?'high':'auto',firstDraw),
-   loadModule('decoder',()=>import('./collection.js?v=2.22.40')).catch(cause=>{
+   loadModule('decoder',()=>import('./collection.js?v=2.22.41')).catch(cause=>{
     throw Object.assign(Error('模型解码器不可用',{cause}),{permanent:true,decoder:true})
    })
   ])
@@ -234,6 +234,15 @@ export async function refineRig(id){
   catch(error){complete=false;console.warn('Retaining compact '+key,error)}
  }
  return complete
+}
+// Schedule one optional original only after a nearby subject needs it.
+// A successful archive replace is atomic. Missing packs leave aliases intact.
+export async function refineUnit(key,id){
+ if(!['recon','atlas','flight'].includes(key))throw Error('Unknown field unit')
+ if(!decoded.has('field-units')||decoded.has(key))return true
+ await waitForPortrait(id)
+ try{await mesh(key);return true}
+ catch(error){console.warn('Retaining field '+key,error);return false}
 }
 export async function propDetail(id){
  const tag=propAtlas(id)

@@ -2,6 +2,8 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+- 2.22.41 的人物距离分档和队员持枪轮廓见[角色对照](MODELING.md#22241队员的距离分档与远景轮廓)。更新原厂模型后复建 `tools/formation.mjs`，实机对照使用 `--ranges --lens`。用 `--ranges --lens --clear-lanes` 从灯柱两侧核对背包、枪身和两臂，固定测试机位见 `tools/study-views.mjs`。用 `node tools/squad-study.mjs --peaks` 复测二值轮廓的离群点，注意 540 行投影的左移腰包，单独保留原采样与 8 倍采样结果。`node tests/strap-seat.test.mjs` 检查背带固定端和摆动端。
+
 - 2.22.40 首帧保护用 `node tests/transfer.test.mjs` 检查。对照 `tests/play.spec.ts` 的延迟枪模用例，关注首帧后浏览器繁忙时是否重复下载 `portrait14.bin`。在原浏览器时限内检查一次请求、持枪位置、首字节后的实际断流及高清接替。
 
 - 2.22.40 的[初始颜色](MODELING.md#22240初始分辨率与高清表面的颜色衔接)用 `node tests/colour-mip.test.mjs --detail` 复核。出包后执行 `node tools/compact.mjs --surfaces --check`。 只对照贴图时固定 `--field --light --lens`，分别追加 `--surfaces=original`、`--surfaces=opening` 或 `--surfaces=field`。用 `node tools/mip-study.mjs <原图组> <对照组>` 核验色差。
