@@ -3,8 +3,8 @@ import {mock} from 'node:test'
 import {readFileSync} from 'node:fs'
 import {resolveObjectURL} from 'node:buffer'
 import {setImmediate as drain} from 'node:timers/promises'
-import {detailFor,once,prepare} from '../dist/preparation.js?v=2.22.39'
-import {AudioEngine} from '../dist/sound.js?v=2.22.39'
+import {detailFor,once,prepare} from '../dist/preparation.js?v=2.22.40'
+import {AudioEngine} from '../dist/sound.js?v=2.22.40'
 
 // Exercise the packaged bytes through the real stream reader and model decoder.
 // Advance a deterministic clock instead of waiting out real network stalls.
@@ -128,7 +128,7 @@ try{
 
  // A fresh page starts a preload, then a match joins while field-kit.bin retries.
  // A 503, a broken stream and a stalled transfer all recover in the same launch.
- const {prepare:load}=await import('../dist/preparation.js?v=2.22.39#retry')
+ const {prepare:load}=await import('../dist/preparation.js?v=2.22.40#retry')
  const attempts=new Map(),events=[]
  globalThis.fetch=async(path,options)=>{
   const file=path.split('?')[0],n=(attempts.get(file)||0)+1
@@ -163,7 +163,7 @@ try{
 
  // Missing models fail immediately. Temporary failures get two retries, and a
  // later manual launch reuses all the other assets, including the rack close-up.
- const {prepare:rack}=await import('../dist/preparation.js?v=2.22.39#rack')
+ const {prepare:rack}=await import('../dist/preparation.js?v=2.22.40#rack')
  attempts.clear()
  let status=404
  globalThis.fetch=async(path,options)=>{
@@ -187,7 +187,7 @@ try{
 
  // A slow first round defers large textures until the portrait has finished
  // or timed out. Simulate the exact idle boundary instead of racing the GPU.
- const opening=await import('../dist/preparation.js?v=2.22.39#opening-timeout')
+ const opening=await import('../dist/preparation.js?v=2.22.40#opening-timeout')
  globalThis.fetch=(path,opts)=>serve(path,opts,path.startsWith('art/portrait0.bin?'))
  const weak=await opening.prepare('field',[],undefined,{opening:true})
  const small=weak['ak47-base']
@@ -206,6 +206,70 @@ try{
  assert.notEqual(weak['ak47-base'],small)
  assert(weak['ak47-n']&&weak['ak47-orm'])
  assert.equal(requests.length,20)
+
+ // A slow first WebGL presentation can exceed the entire first-byte
+ // allowance. Preserve the request across it, without extending a stall
+ // once a byte has been seen. The rack and other requests get no grace.
+ const prevFrame=globalThis.requestAnimationFrame,prevCancel=globalThis.cancelAnimationFrame
+ const frames=new Map()
+ let slot=0
+ globalThis.requestAnimationFrame=cb=>{frames.set(++slot,cb);return slot}
+ globalThis.cancelAnimationFrame=id=>frames.delete(id)
+ try{
+  globalThis.fetch=serve
+  const field=await import('../dist/preparation.js?v=2.22.40#first-draw')
+  const first={firstDraw:true},file='art/portrait14.bin'
+  requests.length=0
+  const held=field.detailFor(14,first),duplicate=field.detailFor(14)
+  await drain()
+  assert.deepEqual(requests.map(r=>r.file),[file])
+  assert.equal(frames.size,1)
+  // A suspended tab gets at most one extra window even if rAF never runs.
+  const delayed=frames.get(slot)
+  mock.timers.tick(13000);await drain()
+  assert(!signals.get(file).aborted)
+  assert.equal(frames.size,0)
+  mock.timers.tick(12999);delayed()
+  assert(!signals.get(file).aborted)
+  mock.timers.tick(1);await drain()
+  assert(signals.get(file).aborted)
+  assert.equal(await held,null)
+  assert.equal(await duplicate,null)
+
+  const receiving=field.detailFor(14,first)
+  await drain()
+  const bytes=streams.get(file),late=frames.get(slot)
+  bytes.controller.enqueue(bytes.data.subarray(0,12))
+  await drain()
+  assert.equal(frames.size,0)
+  mock.timers.tick(12999);late()
+  assert(!signals.get(file).aborted)
+  mock.timers.tick(1);await drain()
+  assert.equal(await receiving,null)
+  assert(signals.get(file).aborted)
+
+  const selected=field.detailFor(14,first)
+  await drain()
+  mock.timers.tick(11600)
+  frames.get(slot)()
+  assert.equal(frames.size,0)
+  mock.timers.tick(3500)
+  const ok=streams.get(file)
+  ok.controller.enqueue(ok.data);ok.controller.close()
+  assert(await selected)
+  assert(!signals.get(file).aborted)
+  assert.equal(requests.filter(r=>r.file===file).length,3)
+  const missing=field.detailFor(18,first)
+  await drain()
+  streams.get('art/portrait18.bin').controller.error(new TypeError('connection lost'))
+  assert.equal(await missing,null)
+  assert.equal(frames.size,0)
+ }finally{
+  if(prevFrame===undefined)delete globalThis.requestAnimationFrame
+  else globalThis.requestAnimationFrame=prevFrame
+  if(prevCancel===undefined)delete globalThis.cancelAnimationFrame
+  else globalThis.cancelAnimationFrame=prevCancel
+ }
 
  // The total deadline also covers the delay between attempts.
  let tries=0

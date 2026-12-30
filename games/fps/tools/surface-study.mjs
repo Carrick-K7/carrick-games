@@ -17,6 +17,10 @@ const lens=args.includes('--lens')
 const brightness=Number(option('brightness',75))
 assert(Number.isInteger(brightness)&&brightness>=0&&brightness<=100)
 const soft=args.includes('--cpu'),compact=args.includes('--field'),large=args.includes('--4k')
+// Keep geometry, hands and equipment constant when isolating streamed maps.
+const surface=option('surfaces',null)
+if(surface!==null)assert(compact&&['opening','field','original'].includes(surface),
+ '--surfaces=opening|field|original requires --field')
 const quality=Number(option('quality',2))
 assert([0,1,2].includes(quality))
 assert(!large||!soft&&quality===2,'4K capture is only for inspecting GPU detail')
@@ -47,7 +51,7 @@ try{
   return route.fulfill({path:join(root,url.pathname.slice(1)),contentType:mime[extname(url.pathname)]||'application/octet-stream'})
  })
  await page.goto(origin)
- const device=await page.evaluate(async({soft,compact,large,lens,quality,brightness,version,ids,drops,fleet,settling,volumes})=>{
+ const device=await page.evaluate(async({soft,compact,surface,large,lens,quality,brightness,version,ids,drops,fleet,settling,volumes})=>{
   const load=name=>import('/'+name+'.js?v='+version)
   const [{Round},{Display},{prepare,propDetail,propAtlas,gearContact,scorchSheet,depositSheet,plumeSheet},{groupIndex},{collect,finishProp},{roofs},{pickAttachment,customize},{cast},{kits}]=
    await Promise.all(['sim','render','preparation','loadout','collection','roofs','attachments','handling','world'].map(load))
@@ -55,7 +59,10 @@ try{
   const composite=lens?document.createElement('canvas'):null
   const seed=()=>{let x=537224;Math.random=()=>((x=Math.imul(x,1664525)+1013904223>>>0)/4294967296)}
   seed()
-  const art=await prepare(compact?'field':'catalog',ids)
+  const art=await prepare(compact?'field':'catalog',ids,undefined,{opening:surface==='opening'})
+  if(surface==='original')await (await load('preparation')).refineField(14)
+  if(surface)window.mipSize=Object.fromEntries(Object.entries(art)
+   .filter(([,im])=>im instanceof Image).map(([name,im])=>[name,[im.width,im.height]]))
   if(drops&&!await gearContact())throw Error('Missing field contact sheet')
   const canvas=document.querySelector('canvas'),gl=soft?null:canvas.getContext('webgl2',
    {antialias:quality!==0,alpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'})
@@ -322,8 +329,14 @@ try{
   }
   const ext=gl?.getExtension('WEBGL_debug_renderer_info')
   return gl?(ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'WebGL 2'):'Raster'
- },{soft,compact,large,lens,quality,brightness,version,volumes:args.includes('--plumes'),settling:args.includes('--settling')||args.includes('--plumes'),fleet:args.includes('--fleet')||args.includes('--plumes'),drops:views.some(v=>v.loose),ids:[...new Set(views.map(v=>v.gun))]})
+ },{soft,compact,surface,large,lens,quality,brightness,version,volumes:args.includes('--plumes'),settling:args.includes('--settling')||args.includes('--plumes'),fleet:args.includes('--fleet')||args.includes('--plumes'),drops:views.some(v=>v.loose),ids:[...new Set(views.map(v=>v.gun))]})
  const report={version,device,browser:browser.version(),soft,compact,large,lens,quality,brightness,frames:[]}
+ if(surface){
+  report.surface=surface
+  report.maps=await page.evaluate(()=>window.mipSize)
+  const expected={opening:320,field:384,original:2048}
+  assert.equal(report.maps.ground[0],expected[surface],'Requested map tier unavailable')
+ }
  console.log(label,version,device,views.length,'views')
  for(const v of views){
   const {image,...meta}=await page.evaluate(v=>window.capture(v),v)
