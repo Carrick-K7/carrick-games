@@ -66,8 +66,16 @@ try{
   seed()
   const art=await prepare(compact?'field':'catalog',ids,undefined,{opening:surface==='opening'})
   if(surface==='original')await (await load('preparation')).refineField(14)
-  if(surface)window.mipSize=Object.fromEntries(Object.entries(art)
-   .filter(([,im])=>im instanceof Image).map(([name,im])=>[name,[im.width,im.height]]))
+  // A fallback swatch keeps a live match playable, but it is not a
+  // reference texture. Reject the run before writing even the first PNG.
+  const required=['ripstop','oxide','hide','alloy','sky','grain','patina','ak47-base','mosin-base',
+   'airframe','pier','operator','recovery','ground','plate','graphite','cement']
+  const unreadyMaps=required.filter(k=>{
+   const img=art[k]
+   return !(img instanceof Image&&img.complete&&img.naturalWidth>0&&img.naturalHeight>0)
+  })
+  if(unreadyMaps.length)throw Error('Missing reference textures: '+unreadyMaps.join(', '))
+  window.mipSize=Object.fromEntries(required.map(k=>[k,[art[k].naturalWidth,art[k].naturalHeight]]))
   if(drops&&!await gearContact())throw Error('Missing field contact sheet')
   const canvas=document.querySelector('canvas'),gl=soft?null:canvas.getContext('webgl2',
    {antialias:quality!==0,alpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'})
@@ -141,7 +149,7 @@ try{
   }
   // Explicit oversize inspection only. Keep the normal in-game 1440p
   // limit for every performance run and all unflagged captures.
-  if(large){view.resize();view.gl.setSize(innerWidth,innerHeight,false)}
+  // Exercise the game's own production buffer choice at every size.
   const vehicle={...field.vehicle},freight={...field.load}
   window.capture=({name,gun,pose,action,t,cook=0,optic,fitting,socket,sample,loose,pair,actor,impact,shot,slag,variant=0,settle=5})=>{
    if(diagnostic)window.beginStage(name)
@@ -343,9 +351,9 @@ try{
  },{soft,compact,surface,large,lens,quality,brightness,version,diagnostic,volumes:args.includes('--plumes'),settling:args.includes('--settling')||args.includes('--plumes'),fleet:args.includes('--fleet')||args.includes('--plumes'),drops:views.some(v=>v.loose),ids:[...new Set(views.map(v=>v.gun))]})
  const report={version,device,browser:browser.version(),soft,compact,large,lens,quality,brightness,frames:[]}
  if(diagnostic)report.warm=await page.evaluate(settlePrograms,{n:settleFrames,alone:args.includes('--alone')})
+ report.maps=await page.evaluate(()=>window.mipSize)
  if(surface){
   report.surface=surface
-  report.maps=await page.evaluate(()=>window.mipSize)
   const expected={opening:320,field:384,original:2048}
   assert.equal(report.maps.ground[0],expected[surface],'Requested map tier unavailable')
  }

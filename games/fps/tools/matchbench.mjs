@@ -14,6 +14,9 @@ const args=process.argv.slice(2)
 const full=args.includes('--full'),team=args.includes('--team=1')?1:0,software=args.includes('cpu')
 const weak=args.includes('--opening'),slow=weak||args.includes('--slow')
 assert(!slow||!software&&!full,'The slow-load probe uses WebGL and live input')
+const uhd=args.includes('--4k')
+assert(!uhd||!software&&!slow,'Use --4k with a WebGL match replay')
+const viewport=uhd?{width:3840,height:2160}:{width:2560,height:1440}
 const modes=(args.find(a=>a.startsWith('--modes='))?.slice(8)??(full?'0,1,2,3':'0,3,apc')).split(',')
 assert(modes.every(id=>(full?['0','1','2','3']:['0','3','apc']).includes(id))&&(full||!team))
 const directory=fileURLToPath(new URL('../../../.ci/fps-matches/',import.meta.url))
@@ -73,6 +76,7 @@ async function record({cfg,frames}){
  const when=performance.now(),v=probe.view,r=probe.round
  if(!v||probe.mode!=='fight'||document.querySelector('#loading').hidden===false)throw Error('Failed to enter match')
  const canvas=document.querySelector('#view'),initial=[canvas.width,canvas.height],draw=v.draw.bind(v),event=r.event
+ const buffers=[]
  const track=new Set(['switch','landed','respawn','death','boom','release','deploy','vehicleHit','hurt','end'])
  r.event=(kind,e)=>{
   if(track.has(kind))events.push([probe.step,kind,!!e?.destroyed])
@@ -83,6 +87,11 @@ async function record({cfg,frames}){
   const t=performance.now()
   draw(state,dt)
   const cost=performance.now()-t
+  // Check the internal render target on every frame. A 4K viewport
+  // alone would not detect a smaller canvas scaled up by the browser.
+  const previous=buffers.at(-1)
+  if(!previous||previous.width!==canvas.width||previous.height!==canvas.height)
+   buffers.push({step:probe.step,width:canvas.width,height:canvas.height})
   if(t-last>50)slowFrames.push({step:probe.step,from:last,until:t,priorDraw:rows.at(-1)?.[2],draw:cost})
   let nearby=0
   for(const a of r.units)if(a.i&&a.hp>0&&Math.hypot(a.x-r.p.x,a.z-r.p.z)<20)nearby++
@@ -92,7 +101,7 @@ async function record({cfg,frames}){
  }
  window.readReport=()=>({
   ms:when-start,when,events,rows,banners,focus,long,slowFrames,screen:[innerWidth,innerHeight],quality:v.cfg.quality,
-  initial,pixels:[canvas.width,canvas.height],soft:v.soft,gpu:v.soft?'CPU':v.diagnostics.device,
+  initial,buffers,pixels:[canvas.width,canvas.height],soft:v.soft,gpu:v.soft?'CPU':v.diagnostics.device,
   outcome:{shots:r.shots,kills:r.p.kills,deaths:r.p.deaths,units:r.units.length,steps:probe.step},
   result:[+!!r.over,+!!r.win,+!!r.draw,r.scores,r.phase,r.tickets,r.p.captures,
    r.p.deaths,r.p.kills,r.p.assists,r.shots,r.p.x,r.p.z,r.time,r.boxes.filter(b=>b.dead).length],
@@ -113,9 +122,9 @@ function reportFrames(rows){
 
 async function measure(browser,url,id){
  const name=(full?'long'+team:'tape')+id
- const prefix=directory+name+(software?'-cpu':'-gpu')
+ const prefix=directory+name+(software?'-cpu':uhd?'-gpu-4k':'-gpu')
  const tape=JSON.parse(await readFile(directory+name+'.json','utf8'))
- const p=await browser.newPage({viewport:{width:2560,height:1440},deviceScaleFactor:1})
+ const p=await browser.newPage({viewport,deviceScaleFactor:1})
  const errors=[]
  p.on('pageerror',e=>errors.push(e.message))
  p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,220))})
@@ -184,6 +193,13 @@ async function measure(browser,url,id){
   console.log(name,report.gpu,report.pixels,JSON.stringify(report.metrics),outcome)
   assert.deepEqual(errors,[])
   assert.equal(report.soft,software)
+  if(uhd){
+   const size=[viewport.width,viewport.height]
+   assert.deepEqual(report.screen,size)
+   assert.deepEqual(report.pixels,size)
+   assert.equal(report.buffers.length,1,JSON.stringify(report.buffers))
+   assert.deepEqual([report.buffers[0].width,report.buffers[0].height],size)
+  }
   if(id==='apc')assert.deepEqual(events.filter(e=>e[1]==='vehicleHit').map(e=>e[2]),[false,true])
   assert.equal(report.played,0)
   assert.equal(outcome.steps,tape.frames.length)
@@ -205,7 +221,7 @@ let browser
 try{
  await new Promise((ok,fail)=>server.once('error',fail).listen(Number(process.env.CG_PREVIEW_PORT||0),'127.0.0.1',ok))
  browser=await chromium.launch({executablePath:process.env.FPS_CHROME||undefined,headless:true,
-  args:['--disable-background-networking','--window-size=2560,1440','--mute-audio',
+  args:['--disable-background-networking','--window-size='+viewport.width+','+viewport.height,'--mute-audio',
    ...software?['--disable-webgl']:['--enable-gpu','--disable-software-rasterizer','--enable-webgl',
     ...process.platform==='win32'?['--use-angle=d3d11']:[]]]})
  console.log('Browser',browser.version(),software?'CPU':'WebGL 2')

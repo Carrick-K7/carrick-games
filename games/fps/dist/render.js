@@ -1,34 +1,34 @@
-import {holdPose,rigState,releaseRig,primeRig,resolveRig,startRig,advanceRig,drawRig} from './rig-detail.js?v=2.22.44'
-import {Plumes} from './plumes.js?v=2.22.44'
-import {ignition,mistSheet} from './ignition.js?v=2.22.44'
-import {tracerPool,streak} from './tracer.js?v=2.22.44'
-import {fleetLens,refineScorch,collapsedAtlas} from './fleet.js?v=2.22.44'
-import {demolitionArt} from './demolition-art.js?v=2.22.44'
-import {rocketArt} from './rocket-art.js?v=2.22.44'
-import {serviceTread} from './viaduct.js?v=2.22.44'
-import {roofAt} from './roofs.js?v=2.22.44'
-import {droppedGun,refineContact,squadArms} from './squad.js?v=2.22.44'
-import {deathView} from './fallen.js?v=2.22.44'
-import {fitModel,paintGlass} from './mounts.js?v=2.22.44'
-import {kits} from './world.js?v=2.22.44'
-import {createResolutionController} from './resolution-controller.js?v=2.22.44'
-import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.44'
-import {cast,castPose} from './handling.js?v=2.22.44'
-import {Daylight,skyBelt,paintProbe} from './daylight.js?v=2.22.44'
-import {Ruins} from './ruins.js?v=2.22.44'
-import {finish} from './finish.js?v=2.22.44'
-import {deckAt} from './layout.js?v=2.22.44'
-import {Contacts,groundKind} from './contact.js?v=2.22.44'
-import {createLights,contactLight,anchorSun,sizeDepth} from './relight.js?v=2.22.44'
-import {Raster} from './raster.js?v=2.22.44';
+import {holdPose,rigState,releaseRig,primeRig,resolveRig,startRig,advanceRig,drawRig} from './rig-detail.js?v=2.22.45'
+import {Plumes} from './plumes.js?v=2.22.45'
+import {ignition,mistSheet} from './ignition.js?v=2.22.45'
+import {tracerPool,streak} from './tracer.js?v=2.22.45'
+import {fleetLens,refineScorch,collapsedAtlas} from './fleet.js?v=2.22.45'
+import {demolitionArt} from './demolition-art.js?v=2.22.45'
+import {rocketArt} from './rocket-art.js?v=2.22.45'
+import {serviceTread} from './viaduct.js?v=2.22.45'
+import {roofAt} from './roofs.js?v=2.22.45'
+import {droppedGun,refineContact,squadArms} from './squad.js?v=2.22.45'
+import {deathView} from './fallen.js?v=2.22.45'
+import {fitModel,paintGlass} from './mounts.js?v=2.22.45'
+import {kits} from './world.js?v=2.22.45'
+import {createResolutionController,backingScale,displayLimits} from './resolution-controller.js?v=2.22.45'
+import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.45'
+import {cast,castPose} from './handling.js?v=2.22.45'
+import {Daylight,skyBelt,paintProbe} from './daylight.js?v=2.22.45'
+import {Ruins} from './ruins.js?v=2.22.45'
+import {finish} from './finish.js?v=2.22.45'
+import {deckAt} from './layout.js?v=2.22.45'
+import {Contacts,groundKind} from './contact.js?v=2.22.45'
+import {createLights,contactLight,anchorSun,sizeDepth} from './relight.js?v=2.22.45'
+import {Raster} from './raster.js?v=2.22.45';
 import * as T from './vendor/three.module.js';
-import {around,clamp,rand,dist} from './world.js?v=2.22.44';
-import {handShadows,V,PI,paint,glow} from './geo.js?v=2.22.44';
-import {infantry,dress,collect,finishProp,primeFinishes} from './collection.js?v=2.22.44';
-import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.44';
-import {terrain} from './port.js?v=2.22.44';
+import {around,clamp,rand,dist} from './world.js?v=2.22.45';
+import {handShadows,V,PI,paint,glow} from './geo.js?v=2.22.45';
+import {infantry,dress,collect,finishProp,primeFinishes} from './collection.js?v=2.22.45';
+import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.45';
+import {terrain} from './port.js?v=2.22.45';
 
-import {unitQueue,refineRig,gearContact,scorchSheet,depositSheet,plumeSheet,prepare,detailFor,finishQueue} from './preparation.js?v=2.22.44'
+import {unitQueue,refineRig,gearContact,scorchSheet,depositSheet,plumeSheet,prepare,detailFor,finishQueue} from './preparation.js?v=2.22.45'
 export const loadImages=(which='catalog',ids=[],progress)=>prepare(which,ids,progress)
 // A shared prefiltered sky provides directionally consistent reflections on coated and bare surfaces.
 function environment(renderer,art){
@@ -285,6 +285,7 @@ export class Display{
   })
   this.streaks=[];this.index=0;this.si=0;this.frame=0;this.quality=-1;
   this.relight=createLights(this);this.carriage=new Carriage();this.daylight=new Daylight(this);
+  this.limit=this.soft?null:displayLimits(this.gl)
   this.resolution=createResolutionController()
   this.shake=0;this.dynamic=1;this.stamp=0;this.n=0;this.scale=0;
  }
@@ -368,11 +369,14 @@ export class Display{
    if(!this.soft&&this.viewKey)sizeDepth(this.viewKey,q,gl.capabilities.maxTextureSize)
    this.resolution.reset();this.quality=q;gl.shadowMap.enabled=q!==0;gl.shadowMap.needsUpdate=true;this.stamp=this.n=0;this.dynamic=q===0?.68:q===2?1.26:this.soft?.676:.94
   }
-  const scale=Math.min(this.soft?Math.min((q===2?1152:q===0?560:920)*Math.min(1,this.dynamic*1.44)/Math.max(1,innerWidth),1):this.dynamic,Math.sqrt((q===2?2560*1440:1810000)/(innerWidth*innerHeight)));
-  if(this.w!==innerWidth||this.h!==innerHeight||this.scale!==scale){
-   this.w=innerWidth;this.h=innerHeight;this.scale=scale;
-   gl.setSize(Math.round(innerWidth*scale),Math.round(innerHeight*scale),false);
-   this.cam.aspect=this.lens.aspect=innerWidth/innerHeight;this.lens.fov=this.cam.aspect<1?73:59;this.lens.updateProjectionMatrix()
+  const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight)
+  const scale=backingScale(w,h,globalThis.devicePixelRatio,q,this.soft,this.dynamic,this.limit)
+  if(this.w!==w||this.h!==h||this.scale!==scale){
+   this.w=w;this.h=h;this.scale=scale
+   gl.setSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),false)
+   this.cam.aspect=this.lens.aspect=w/h
+   this.lens.fov=this.cam.aspect<1?73:59
+   this.lens.updateProjectionMatrix()
   }
  }
  event(k,e,r){

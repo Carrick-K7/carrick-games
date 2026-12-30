@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import {carryFor} from '../dist/carry.js?v=2.22.44'
-import {galleryItems} from '../dist/loadout.js?v=2.22.44'
-import {bind,characterPose} from '../dist/motion.js?v=2.22.44'
-import {mannequin} from '../dist/skin.js?v=2.22.44'
+import {carryFor} from '../dist/carry.js?v=2.22.45'
+import {galleryItems} from '../dist/loadout.js?v=2.22.45'
+import {bind,characterPose} from '../dist/motion.js?v=2.22.45'
+import {mannequin} from '../dist/skin.js?v=2.22.45'
 import * as T from '../dist/vendor/three.core.js'
 import {loadArt} from '../tools/framebench.cjs'
 
