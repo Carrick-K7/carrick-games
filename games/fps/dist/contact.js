@@ -1,9 +1,9 @@
 import * as T from './vendor/three.module.js'
-import {dist} from './world.js?v=2.22.46'
-import {roomAt} from './layout.js?v=2.22.46'
-import {yardSample} from './raster.js?v=2.22.46'
-import {impressions} from './impact-art.js?v=2.22.46'
-import {Receivers,faceAt,updateMarks} from './receivers.js?v=2.22.46'
+import {dist} from './world.js?v=2.22.47'
+import {roomAt} from './layout.js?v=2.22.47'
+import {yardSample} from './raster.js?v=2.22.47'
+import {impressions} from './impact-art.js?v=2.22.47'
+import {Receivers,faceAt,updateMarks} from './receivers.js?v=2.22.47'
 const V=(...v)=>new T.Vector3(...v)
 const materials={
  metal:[0xffcc7e,0x6f706e,10,0xaaa191],

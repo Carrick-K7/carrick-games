@@ -1,12 +1,12 @@
-import {fallState} from './fallen.js?v=2.22.46'
-import {deckAt} from './layout.js?v=2.22.46'
-import {bind,characterPose,hanging} from './motion.js?v=2.22.46'
-import {mannequin} from './skin.js?v=2.22.46'
+import {fallState} from './fallen.js?v=2.22.47'
+import {deckAt} from './layout.js?v=2.22.47'
+import {bind,characterPose,hanging} from './motion.js?v=2.22.47'
+import {mannequin} from './skin.js?v=2.22.47'
 export {characterPose}
 import * as T from './vendor/three.core.js';
-import {texImage,texture} from './geo.js?v=2.22.46';
-import {carryFor} from './carry.js?v=2.22.46'
-import {kits,clamp,trace} from './world.js?v=2.22.46';
+import {texImage,texture} from './geo.js?v=2.22.47';
+import {carryFor} from './carry.js?v=2.22.47'
+import {kits,clamp,trace} from './world.js?v=2.22.47';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Undo tools/packing.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.
@@ -306,6 +306,31 @@ function lensFilm(mat){
    #include <opaque_fragment>`)
  }
 }
+// Surface-area means over the imported UVs (tools/alloy-study.mjs).
+// Thousandths of perceptual roughness and metal coverage. Use linear
+// roughness for the average before returning to the shader's input.
+export const openingAlloy={
+ AK_Steel_Parkerized:[462,993],
+ AK_Steel_Worn:[477,993],
+ AK_Steel_Bright:[343,992],
+ AK_Brass:[322,992],
+ AK_Dark:[697,22],
+ AK_HandguardGap:[851,5],
+ AK_Wood_Handguard:[379,5],
+ AK_Steel_Magazine:[441,985],
+ AK_Wood_Grip:[380,5],
+ AK_Copper:[349,988],
+ AK_Wood_Stock:[380,5],
+ MN_Steel_Blued:[401,992],
+ MN_Dark:[698,14],
+ MN_Steel_Worn:[479,994],
+ MN_Steel_Bright:[336,992],
+ MN_Brass:[321,987],
+ MN_ClipSteel:[451,991],
+ MN_Wood_Handguard:[379,5],
+ MN_Copper:[349,987],
+ MN_Wood_Stock:[380,6]
+}
 export function dress(m,art){
  // Separate finishes can share one decoded map and one GPU allocation.
  // Scope this cache to the material set, including its full-size callbacks.
@@ -392,10 +417,10 @@ export function dress(m,art){
    const name=part.material
    if(!name.startsWith(prefix)||m[name])continue
    const wood=name.includes('_Wood_'),dark=name.endsWith('_Dark')||name.endsWith('Gap')
-   const polished=name.endsWith('Bright')||name.endsWith('Brass')||name.endsWith('Copper')
+   const [r,mix]=openingAlloy[name]
    const metal=!wood&&!dark
    const mat=m[name]=new T.MeshStandardMaterial({
-    map:atlas,vertexColors:true,metalness:metal?.74:.02,roughness:dark?.76:wood?.41:polished?.328:.46,side:T.DoubleSide
+    map:atlas,vertexColors:true,metalness:mix*.001,roughness:r*.001,side:T.DoubleSide
    })
    mat.name=name;mat.userData.atlas=tag;mat.userData.finish=wood?'wood':metal?'steel':'dark'
    mat.envMapIntensity=metal?1.06:.9

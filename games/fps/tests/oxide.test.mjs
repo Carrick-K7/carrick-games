@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createCanvas} from '@napi-rs/canvas'
-import {decodeModels} from '../dist/collection.js?v=2.22.46'
-import {viewmodel} from '../dist/models.js?v=2.22.46'
-import {Raster} from '../dist/raster.js?v=2.22.46'
+import {decodeModels} from '../dist/collection.js?v=2.22.47'
+import {viewmodel} from '../dist/models.js?v=2.22.47'
+import {Raster} from '../dist/raster.js?v=2.22.47'
 import * as T from '../dist/vendor/three.core.js'
 
 const m={assets:{}}

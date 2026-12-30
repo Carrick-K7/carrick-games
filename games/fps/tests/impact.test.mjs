@@ -1,9 +1,9 @@
-import {AudioEngine,layers} from '../dist/sound.js?v=2.22.46'
+import {AudioEngine,layers} from '../dist/sound.js?v=2.22.47'
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.22.46'
-import {kits,primaries,galleryItems,cycleCues,surfaceOf} from '../dist/world.js?v=2.22.46'
-import {fieldCues} from '../dist/field-cues.js?v=2.22.46'
-import {cues} from '../dist/cues.js?v=2.22.46'
+import {Round} from '../dist/sim.js?v=2.22.47'
+import {kits,primaries,galleryItems,cycleCues,surfaceOf} from '../dist/world.js?v=2.22.47'
+import {fieldCues} from '../dist/field-cues.js?v=2.22.47'
+import {cues} from '../dist/cues.js?v=2.22.47'
 import {readFileSync} from 'node:fs'
 let state=9414
 Math.random=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)

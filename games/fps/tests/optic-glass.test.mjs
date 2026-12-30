@@ -3,8 +3,8 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {createCanvas} from '@napi-rs/canvas'
 import * as T from '../dist/vendor/three.core.js'
-import {collect,unpack} from '../dist/collection.js?v=2.22.46'
-import {paintGlass} from '../dist/mounts.js?v=2.22.46'
+import {collect,unpack} from '../dist/collection.js?v=2.22.47'
+import {paintGlass} from '../dist/mounts.js?v=2.22.47'
 
 const open={micro:[42,21.3,21.3],holo:[47,26.5,21.5],reflex:[30,15.5,12.5],enclosed:[32,16.2,13.2]}
 const curved={compact:45,prism:48,precision:49,variable:52}
