@@ -1,4 +1,5 @@
 import { plantMotion } from './plantMotion.ts'
+import { surfaceVertex, surfaceFragment } from './optics.ts'
 import { trafficShader } from './vehicleSurface.ts'
 import { larchShader } from './mountainPath.ts'
 import { rimShader } from './riparian.ts'
@@ -175,6 +176,8 @@ ${poolShader}
 ${localShadeShader}
 void main(){
  if(capture>.5 && P.y<-.873)discard;
+ // Capture the upper sand bevel through the highest wave crest.
+ if(capture<-.5 && P.y>(V.x==19.&&V.y==0.?-.807:-.87))discard;
  // Keep the traffic legend consistent across seasons, shadows and night lighting.
  if(V.x==30.){gl_FragColor=vec4(C,1.);return;}
  if(V.x==27.){
@@ -193,7 +196,7 @@ void main(){
   }
  }
  vec3 n=normalize(N), eye=normalize(cameraPosition-P);
- vec3 a=C, em=vec3(0.),spec=vec3(0.);
+ vec3 a=C, em=vec3(0.),spec=vec3(0.),poolLight=vec3(0.);
  float amb=1.,soft=0.;
 #ifdef UTOPIA_CROPS
  // Fields require both faces. Do not compile a second copy of the
@@ -217,7 +220,7 @@ void main(){
  if(sty==94.&&F.y>.5){
    if(V.w>0.)spec=parkWater(a,n,eye,Q.xz,V.yz,V.w);
    else if(V.w<0.)spec=parkPaving(a,Q.xz,-V.w);
-   else spec=swimWater(a,n,eye,Q.xz,V.yz);
+   else spec=swimWater(a,n,eye,Q.xz,V.yz,poolLight);
  }
  if(sty==96.&&V.y==5.){
    float r=length(Q.xz);
@@ -711,6 +714,8 @@ void main(){
    sh=visibility.x;
    contact=visibility.y;
  }
+ // Local and distant occluders mask the refracted direct light only.
+ a+=poolLight*sh;
  // The departure hall has two rows on either side of the passage.
  // Evaluate the nearest real pendant, clamping its projection to the
  // luminous tube and to the interior of the vault.
@@ -794,6 +799,20 @@ void main(){
  float edgeFade=sty==18.?0.:P.x>343.?max(smoothstep(412.,624.,P.z),smoothstep(610.,755.,-P.z)):max(smoothstep(290.,495.,P.z),smoothstep(448.,690.,-P.x));
  if(edgeFade>.001&&hash(floor(gl_FragCoord.xy))<edgeFade)discard;
  float coverage=streetWater(c,sty,n,eye);
+ if(capture<-.5&&sty==19.&&V.y==0.){
+   // The upper bevel meets the vertical extrusion at -1.03. Only the
+   // slope belongs to the swash. Its foot continues into the sandy bed.
+   if(P.y<=-1.03)discard;
+   coverage=smoothstep(-1.03,-.916,P.y);
+ }
+ if(capture<-.5&&sty==17.&&V.y<-.87){
+   // Leave the space behind the terrain cut available for real piles,
+   // rocks or deeper terrain. Fade the last sloping fragments into the
+   // bathymetric profile, including ridges that reach a grid boundary.
+   if(P.y<=V.y+.0001)discard;
+   vec2 margin=V.zw-abs(Q.xz);
+   coverage=smoothstep(V.y,-.87,P.y)*smoothstep(0.,.31,min(margin.x,margin.y));
+ }
  gl_FragColor=vec4(mix(mist(c,P),haze,.63*edgeFade),coverage);
 }`
 export const skyVert = `varying vec3 ray;
@@ -818,120 +837,8 @@ void main(){
  }
  gl_FragColor=vec4(mix(haze,c,smoothstep(-.03,.08,v.y)),1.);
 }`
-export const waterVert = `varying vec3 P;
-uniform float time, rain;
-void main(){
- P=(modelMatrix*vec4(position,1.)).xyz;
- float farFade=1.-smoothstep(178.,306.,length(P.xz));
- P.y+=farFade*(1.+rain*.45)*(.049*sin(dot(P.xz,vec2(.18,.37))-time*1.17)+.042*sin(dot(P.xz,vec2(-.32,.14))-time*.92));
- gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
-}`
-export const waterFrag =
-  common +
-  shade +
-  `
-varying vec3 P;
-uniform mat4 mirrorPV;
-uniform sampler2D reflection,coast;
-uniform vec4 traffic[5];
-uniform float refl;
-
-float rings(vec2 p,float t){
- vec2 id=floor(p);
- float seed=hash(id);
- float radius=length(fract(p)-.34-.32*vec2(seed,hash(id+12.)));
- float age=fract(1.36*t+seed*45.);
- return (1.-age)*(1.-smoothstep(.008,.038,abs(radius-.33*age)))*step(seed,.65*rain);
-}
-float trail(vec2 p,vec4 boat,float chop){
- vec2 d=p-boat.xy;
- float speed=max(.01,length(boat.zw));
- vec2 dir=boat.zw/speed;
- float aft=1.-dot(d,dir);
- if(aft<=0.||aft>=7.+3.9*speed||speed<=.085)return 0.;
- float side=abs(dot(d,vec2(dir.y,-dir.x)));
- float span=smoothstep(.0,3.4,aft)*(1.-smoothstep(4.,7.+3.9*speed,aft))*smoothstep(.085,1.,speed);
- float edge=abs(side-.41-.297*aft+chop*.51);
- float v=1.-smoothstep(.046,.49+.022*aft,edge);
- float churn=(1.-smoothstep(.11,.94+aft*.092,side))*(1.-smoothstep(3.,11.,aft));
- return (v+churn*.8)*span;
-}
-void main(){
- vec2 p=P.xz;
- vec3 toSea=P-cameraPosition;
- float d=length(toSea);
- vec3 e=toSea/d;
- float nearW=1.-smoothstep(76.,315.,d);
- float wind=.87+.46*rain;
- float t=time*wind;
- float ripple=noise(p*vec2(.006,.022)+vec2(-.0011,.0032)*t)-.5;
- float crossW=noise(p.yx*vec2(.009,.029)-vec2(.002,.001)*t)-.5;
- float swell=noise(p*vec2(.0013,.0031)-vec2(.0005,.00034)*t)-.5;
- float chop=noise(p*vec2(.019,.058)+vec2(.004,-.005)*t)-.5;
- float scatter=noise((p+vec2(ripple,crossW))*.012+vec2(.002,.003)*t);
- float distanceToBank=texture2D(coast,(p+vec2(490.,677.))/1120.).r*25.5;
- float beach=smoothstep(55.,69.,p.x)*(1.-smoothstep(143.,158.,p.x))*smoothstep(77.,86.,p.y);
- float shore=distanceToBank+(.38*ripple+.25*swell);
- float rough=wind*(.45+.55*nearW);
- vec2 slope=.011*cos(dot(p,vec2(.18,.37))-time*1.17)*vec2(1.,2.)+
-            .01*cos(dot(p,vec2(-.32,.14))-time*.92)*vec2(-1.3,.67);
- slope+=rough*vec2(.083*crossW-.046*ripple+.032*swell,.198*ripple+.082*chop+.063*swell);
- float drops=0.;
- if(rain>.38 && d<120.){
-   drops=(rings(p*1.36,t)+.74*rings(p.yx*1.85+12.43,t))*(1.-smoothstep(46.,118.,d));
-   slope+=drops*vec2(chop,crossW)*.24;
- }
- float wake=0.;
- for(int i=0;i<5;i++)wake+=trail(p,traffic[i],chop);
- wake*=1.-max(smoothstep(290.,495.,p.y),smoothstep(448.,690.,-p.x));
- slope+=vec2(chop,ripple)*wake*.14;
- vec3 n=normalize(vec3(slope.x,1.,slope.y));
- vec3 ray=reflect(e,n);
- float facing=clamp(dot(n,-e),0.,1.);
- float fres=.072+.89*pow(1.-facing,4.1);
- float sh=shadows(P,.56);
- float shoal=1.-smoothstep(0.,18.+6.*beach,max(0.,shore)+swell*3.1);
- vec3 deep=mix(vec3(.014,.088,.143),vec3(.034,.337,.479),day);
- vec3 shelf=mix(vec3(.031,.227,.26),mix(vec3(.162,.691,.677),vec3(.337,.817,.732),beach),day);
- vec3 water=mix(deep,shelf,.115+.85*shoal);
- water*=1.+swell*.116+nearW*(ripple*.117+chop*.044);
- water=mix(water,vec3(.19,.334,.411),dusk*.46);
- water=mix(water,haze*.49,rain*.35);
- // Bent sunlit ribbons over the sandy shelf. Warped noise avoids a tiled grid at the quay.
- if(day>0.){
-   float lens=noise(p*.00273+vec2(swell,ripple)*.0039+vec2(-.00083,.0005)*time);
-   float caustic=(1.-smoothstep(.014,.106,abs(lens-.54)))*(.23+.77*scatter);
-   water+=vec3(.126,.138,.079)*caustic*day*shoal*shoal*nearW*(.45+beach*.55)*sh;
- }
- // Reproject the flat plane. Distort the image independently in the two
- // horizontal axes so the reflected skyline stays anchored as the camera pans.
- vec4 proj=mirrorPV*vec4(P.x,-.87,P.z,1.);
- vec2 uv=proj.xy/max(.001,proj.w)*.5+.5;
- vec2 off=vec2(slope.x*.186,slope.y*.31)*(.62+.54*nearW);
- vec3 mirror=skyColor(ray);
- if(refl>.5&&proj.w>0.){
-   vec2 q=uv+off;
-   vec2 bound=min(q,1.-q);
-   float guard=smoothstep(.0,.024,min(bound.x,bound.y));
-   vec3 reflectionColor=texture2D(reflection,clamp(q,.001,.999)).rgb;
-   vec2 spread=vec2(.0011,.0027)*wind;
-   reflectionColor=reflectionColor*.58+.21*(texture2D(reflection,q+spread).rgb+texture2D(reflection,q-spread).rgb);
-   mirror=mix(mirror,reflectionColor,guard);
- }
- float reflectivity=clamp(.107+fres*.86+.115*(1.-day)+.057*rain,0.,.91);
- vec3 c=mix(water*(.60+.4*sh),mirror,reflectivity);
- float glint=max(0.,dot(ray,sun));
- float sunlit=(day+.28*dusk)*(1.-rain*.94)*sh;
- vec3 sunlight=mix(vec3(1.,.95,.81),vec3(1.,.584,.233),dusk);
- c+=sunlight*(pow(glint,896.)*2.56+pow(glint,124.)*.49+pow(glint,19.)*.215*dusk)*sunlit;
- c+=sunlight*max(0.,-slope.y-.065)*smoothstep(.67,.97,glint)*2.53*sunlit;
- float edge=1.-smoothstep(.05,.61+.28*beach,shore+.15*sin(p.x*1.56+time*1.16));
- float breakLine=abs(shore-(1.98+1.18*sin(p.x*.22+t*1.4)+swell*1.3));
- float surf=(1.-smoothstep(.11,.54,breakLine))*beach;
- float foam=clamp((.68*edge+.67*surf+.92*wake)*(.28+1.11*scatter)+.29*drops,0.,.94);
- c=mix(c,mix(vec3(.153,.32,.42),vec3(.871,.988,.967),day)*(.67+.33*sh),foam);
- gl_FragColor=vec4(mix(mist(c,P),haze,max(smoothstep(650.,1320.,length(P.xz)),smoothstep(575.,1360.,d-max(abs(cameraPosition.y),vista*.92)*.95))),1.);
-}`
+export const waterVert = surfaceVertex
+export const waterFrag = common + shade + surfaceFragment
 export const passVert = `varying vec2 U;
 void main(){U=uv;gl_Position=vec4(position.xy,0.,1.);}`
 export const blurFrag = `varying vec2 U;

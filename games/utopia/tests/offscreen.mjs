@@ -20,10 +20,11 @@ function packed(values) {
 // Headless geometry / shader regression input. This does not require a browser or DOM.
 import { reefArt } from '../src/oceanArt.ts'
 import { flightAt } from '../src/flights.ts'
-import { coastTexture, waterGrid, reflectCamera, vessels } from '../src/water.ts'
+import { coastTexture, waterGrid, reflectCamera, wakeTrack } from '../src/water.ts'
 import fs from 'node:fs'
 import * as T from 'three'
-import { Kit, shapes, labels } from '../src/kit.ts'
+import { bedCamera, bedView } from '../src/refraction.ts'
+import { Kit, shapes, labels, bedLayer } from '../src/kit.ts'
 import { sample } from '../src/city.ts'
 import { landscape } from '../src/landscape.ts'
 import { building } from '../src/architecture.ts'
@@ -64,6 +65,10 @@ function record(name, hour = 15.13) {
   )
   const mirror = cam.clone(),
     mirrorPV = reflectCamera(cam, mirror).toArray()
+  const bed=bedCamera(), field=new T.Vector4(), bedParams=new T.Vector4()
+  bedView(cam,bed,field,bedParams,2048)
+  const bedFrustum=new T.Frustum().setFromProjectionMatrix(
+    new T.Matrix4().multiplyMatrices(bed.projectionMatrix,bed.matrixWorldInverse))
   const mirrorFrustum = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().fromArray(mirrorPV))
   const m = cam.matrixWorldInverse.toArray(),
     proj = cam.projectionMatrix.toArray(),
@@ -98,6 +103,7 @@ function record(name, hour = 15.13) {
         col: packed(b.col.slice(0, b.mesh.count * 3)),
         fx: packed(b.fx.slice(0, b.mesh.count * 4)),
         show,
+        below: k===dyn?b.mesh.layers.isEnabled(bedLayer):bedFrustum.intersectsObject(b.mesh),
         reflect: !b.near && (k === dyn || mirrorFrustum.intersectsObject(b.mesh)),
         static: k === stat,
         leaf: k === dyn && k.swaying.includes(b) && b.mesh.material.side === T.DoubleSide,
@@ -126,7 +132,9 @@ function record(name, hour = 15.13) {
     file + '/' + name + '.json',
     JSON.stringify({
       width,
-      mirrorPV,
+      mirrorPV, mirrorClip:[mirror.near,mirror.far],
+      field:field.toArray(),bedParams:bedParams.toArray(),
+      bedEye:bed.position.toArray(),bedView:bed.matrixWorldInverse.toArray(),bedProj:bed.projectionMatrix.toArray(),
       reflectionEye: mirror.position.toArray(),
       wetUp: up.toArray(), wetLens: lens.toArray(),
       contactParams: shade.params.toArray(), contactPV: shade.projection.toArray(), enclosed: !!cam.userData.closedRoom,
@@ -141,7 +149,7 @@ function record(name, hour = 15.13) {
         const f = flightAt(w.t, i)
         return [f.x, f.z, f.y, f.yaw]
       }),
-      traffic: vessels(w.t).flatMap((v) => v.toArray()),
+      traffic: wakeTrack(w.t).flatMap((v) => v.toArray()),
       t: w.t,
       rain: [0, 0.36, 0.67, 1, 0.18][w.weather],
       height,

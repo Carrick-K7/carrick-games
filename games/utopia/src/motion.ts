@@ -32,6 +32,7 @@ import { harvest } from './village.ts'
 import { cabins } from './heights.ts'
 import { traffic } from './airport.ts'
 import { vessels } from './water.ts'
+import { serviceTypes } from './hulls.ts'
 import { pedestrian } from './residents.ts'
 import { fleet } from './fleet.ts'
 import { Kit, sign, labels, ink, cream, paper, iron } from './kit.ts'
@@ -169,7 +170,7 @@ export function car(k: Kit, c: Car, close: boolean, far = false, detail = close,
 }
 function surroundings(k: Kit, t: number) {
   vessels(t).forEach((v, i) =>
-    boat(k, v.x, v.y, i === 3 ? ferry(t).a : Math.atan2(-v.w, v.z), t, [2, 0, 4, 3, 5][i]),
+    boat(k, v.x, v.y, i === 3 ? ferry(t).a : Math.atan2(-v.w, v.z), t, serviceTypes[i]),
   )
   traffic(k, t)
 }

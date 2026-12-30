@@ -229,13 +229,8 @@ export function waterPlayer(
   k.at()
 }
 
-// Gentle ridges in the substrate. The coral anchors sample the same height
-// function used by the bed so shells don't float above a trough.
-const sandY = (x: number, z: number) =>
-  -6 +
-  0.13 * sin(0.37 * x + 0.26 * z) +
-  0.1 * sin(0.61 * z - 0.09 * x) +
-  0.047 * cos(2.4 * x + 0.41 * sin(z) + 0.52 * z)
+// The water above the reef uses the identical floor, including the ridges.
+import { sandY } from './bathymetry.ts'
 let floorShape = ''
 function bed() {
   if (!floorShape) {

@@ -133,7 +133,7 @@ fs.writeFileSync(
     rain: 0,
     focus: 46,
     mirrorPV: pv,
-    traffic: Array(20).fill(0),
+    traffic: Array(140).fill(0),
     inside: false,
     fp: false,
   }),

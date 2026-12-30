@@ -26,7 +26,14 @@ export function reliefGrid(x:number,z:number,w:number,d:number,n:number,m:number
   const rx=w<d*.65?5:w>d*1.8?3:2,rz=d<w*.65?5:d>w*1.8?3:2
   const detail=new PlaneGeometry(w,d,rx*n,rz*m).rotateX(-Math.PI/2)
   const p=detail.attributes.position
-  for(let i=0;i<p.count;i++)p.setY(i,y(x+p.getX(i),z+p.getZ(i)))
+  // The tessellation stops at a level cut below the water. Carry the
+  // measured datum and half-extents to all three LODs. The flat skirt
+  // closes this patch but must not replace the bay floor in refraction.
+  let cut=Infinity
+  for(let i=0;i<p.count;i++){
+    p.setY(i,y(x+p.getX(i),z+p.getZ(i)))
+    cut=Math.min(cut,p.getY(i))
+  }
   detail.computeVertexNormals()
   const mid=new PlaneGeometry(w,d,n,m).rotateX(-Math.PI/2)
   const rows=mid.attributes.position,normals=mid.attributes.normal,field=detail.attributes.normal
@@ -40,5 +47,5 @@ export function reliefGrid(x:number,z:number,w:number,d:number,n:number,m:number
   const id=custom(detail),coarse=terrain(mid)
   horizonCanopies.set(id,coarse)
   mapCanopies.set(id,mapCanopies.get(coarse)!)
-  return {id,ground:triangularHeight(detail,x,z),detail,mid}
+  return {id,rock:[17,cut,w/2,d/2],ground:triangularHeight(detail,x,z),detail,mid}
 }

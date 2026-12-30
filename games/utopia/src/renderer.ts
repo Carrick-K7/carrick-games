@@ -16,7 +16,8 @@ import * as T from 'three'
 import * as shader from './shaders.ts'
 import { Kit, signs } from './kit.ts'
 import { smooth, sin, cos, TAU, rand } from './math.ts'
-import { sea, waterGrid, coastTexture, vessels, mirrorInterval, reflectCamera } from './water.ts'
+import { Refraction } from './refraction.ts'
+import { sea, waterGrid, coastTexture, wakeTrack, mirrorInterval, reflectCamera } from './water.ts'
 const vec = (c: number) => new T.Vector3((c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255)
 const uniform = <T>(value: T) => ({ value })
 const depth = (w: number, h: number) => new T.DepthTexture(w, h, T.UnsignedIntType)
@@ -50,7 +51,8 @@ export class Display {
   shadow = new T.WebGLRenderTarget(1, 1, { depthTexture: depth(1, 1) })
   target = new T.WebGLRenderTarget(1, 1, { depthTexture: depth(1, 1) })
   glow = new T.WebGLRenderTarget(1, 1, { depthBuffer: false })
-  reflection = new T.WebGLRenderTarget(1, 1)
+  reflection = new T.WebGLRenderTarget(1, 1, { depthTexture: depth(1, 1) })
+  refraction = new Refraction()
   localShade = new LocalShade()
   u = {
     contactDepth: uniform(this.localShade.atlas.depthTexture),
@@ -82,14 +84,21 @@ export class Display {
     gneiss: uniform(mineralTexture()),
     limestone: uniform(limestoneTexture()),
     coast: uniform(coastTexture()),
-    traffic: uniform(vessels(0)),
+    traffic: uniform(wakeTrack(0)),
     jets: uniform([new T.Vector4(), new T.Vector4()]),
     capture: uniform(0),
     lightPV: uniform(new T.Matrix4()),
     depthMap: uniform(this.shadow.depthTexture),
     px: uniform(1 / 2048),
     mirrorPV: uniform(new T.Matrix4()),
+    mirrorStep: uniform(new T.Vector4(0,0,0,0)),
     reflection: uniform(this.reflection.texture),
+    mirrorDepth: uniform(this.reflection.depthTexture),
+    mirrorClip: uniform(new T.Vector2(.16,2100)),
+    bedColour: uniform(this.refraction.target.texture),
+    bedDepth: uniform(this.refraction.target.depthTexture),
+    field: uniform(this.refraction.field),
+    bedParams: uniform(this.refraction.params),
     refl: uniform(1),
   }
   fx = {
@@ -213,7 +222,8 @@ export class Display {
     this.target.dispose()
     this.target.setSize(x, y)
     this.glow.setSize(Math.ceil(x / 4), Math.ceil(y / 4))
-    const res = level === 2 ? 0.54 : 0.39
+    this.refraction.resize(level,this.r.capabilities.maxTextureSize)
+    const res = level === 2 ? .875 : .54
     this.reflection.setSize(Math.ceil(x * res), Math.ceil(y * res))
     this.fx.pixel.value.set(1 / x, 1 / y)
     this.fx.level.value = level
@@ -236,7 +246,7 @@ export class Display {
       day = smooth((elev + 0.16) / 0.38),
       dusk = Math.exp(-Math.pow((elev - 0.05) / 0.28, 2)) * (1 - rain * 0.83)
     u.time.value = t
-    u.traffic.value = vessels(t)
+    u.traffic.value = wakeTrack(t)
     for (let j = 0; j < 2; j++) {
       const f = flightAt(t, j)
       u.jets.value[j].set(f.x, f.z, f.y, f.yaw)
@@ -302,7 +312,7 @@ export class Display {
       this.level > 0 &&
       c.position.y > -1 &&
       u.terrace.value < 1.5 &&
-      (this.lastReflection < 0 ||
+      (this.lastReflection < 0 || !this.mirror.projectionMatrix.equals(c.projectionMatrix) ||
         relight ||
         (move &&
           (this.count % 4 === 0 ||
@@ -315,6 +325,7 @@ export class Display {
       this.lastReflection = t
       const m = this.mirror
       u.mirrorPV.value.copy(reflectCamera(c, m))
+      u.mirrorClip.value.set(m.near,m.far)
       u.capture.value = 1
       this.water.visible = this.weather.visible = false
       m.layers.set(0)
@@ -330,10 +341,15 @@ export class Display {
       this.water.visible = true
       this.weather.visible = true
     }
+    // The cached reflection has its own eye. Project just the change
+    // of viewpoint to avoid subtracting two large positions in GLSL.
+    const eye=c.position,old=this.lastMirrorEye
+    u.mirrorStep.value.set(eye.x-old.x,old.y-eye.y,eye.z-old.z,0).applyMatrix4(u.mirrorPV.value)
     this.localShade.render(this,relight,enclosed)
     const diving = c.position.y < -1 && this.reef?.root.visible
     if (enclosed || diving)
       for (const kit of this.staticKits) kit.root.visible = !!diving && kit === this.reef
+    this.refraction.render(this,!!(enclosed||diving))
     this.weather.visible = this.water.visible = !enclosed && !diving
     const wall = nearestShop(c, this.staticKits, u.subject.value.w)
     for (const kit of this.staticKits) if (kit.root.visible) kit.clip(c, 1, wall)

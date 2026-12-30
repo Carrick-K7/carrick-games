@@ -116,7 +116,7 @@ export function highlands(k: Kit) {
   alpine(k)
   const r = rand(421),grove:Trunk[]=[]
   const slope=reliefGrid(-192,-118,168,156,213,197,ridgeY)
-  k.at().add(slope.id, -192, 0, -118, 1, 1, 1, 0x8ca458, 17)
+  k.at().add(slope.id, -192, 0, -118, 1, 1, 1, 0x8ca458, slope.rock)
   for (let i = 0; i < 1690; i++) {
     const x = -275 + r() * 164,
       z = -193 + r() * 150,
