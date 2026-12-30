@@ -25,7 +25,7 @@ export class CourierGround {
     const box=new Box3(),m=new Matrix4(),a=new Vector3(),b=new Vector3(),c=new Vector3()
     for(const k of this.layers)for(const batch of k.buckets.values()){
       const {kind,mat,fx}=batch,geo=shapes[kind]
-      if(!mat.length||batch.near||['orb','tuft','leaf','c','pole','ring','boulder'].includes(kind))continue
+      if(!mat.length||batch.near||kind.startsWith('quarry')||['orb','tuft','leaf','c','pole','ring','boulder'].includes(kind))continue
       const pos=geo.getAttribute('position'),ii=geo.index
       for(let n=0;n<mat.length;n+=16) {
         const effect=fx[n/4]

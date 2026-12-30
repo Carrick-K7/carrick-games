@@ -15,6 +15,9 @@ void movePlant(inout vec4 p,vec4 fx,vec3 viewer){
    if(fx.y==1.){
      bend=max(0.,position.y)*(fx.w==2.?.36:.855);
      flutter=bend*.124*sin(5.17*time+p.x*2.9+p.z*1.17);
+   }else if(fx.y==5.){
+     bend=.827*max(0.,position.y);
+     flutter=.124*bend*sin(time*2.77+p.x*.815+p.z*.427);
    }else if(fx.y==3.)bend=.473*position.x*(1.+.416*sin(time*1.34+instanceMatrix[0].z));
    else if(fx.y==4.){
      bend=.447*max(0.,position.y);

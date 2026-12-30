@@ -1,4 +1,5 @@
 import { dock, lorry, shippingBox } from './freightYard.ts'
+import { pondEdge } from './riparian.ts'
 import { cottage, swan } from './lakeside.ts'
 import { lakePier, finger, boardwalk } from './jetty.ts'
 import { yacht, mooring } from './yacht.ts'
@@ -114,8 +115,7 @@ function innovation(k: Kit, r: R) {
 }
 function lakeside(k: Kit, r: R) {
   k.add('disc', 0, 0.16, -0.92, 32.6, 0.08, 23.6, path)
-  k.add('disc', 0, 0.22, -0.92, 29.6, 0.08, 20.8, 0x65afad, 14)
-  k.add('disc', -0.11, 0.27, -1.27, 27.62, 0.04, 18.56, 0x479b9e, 14)
+  pondEdge(k)
   for (let i = -2; i <= 2; i++) {
     const x = i * 6.76
     cottage(k,x,i)

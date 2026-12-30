@@ -16,7 +16,7 @@ import { asleep, cushionTop, headRatio, homeToy, schoolBag, stature } from './ch
 import { pillowTilt, bedOrigin } from './sleepSupport.ts'
 import { blanket } from './quilt.ts'
 import { shoesOn, stair, stairY } from './homeMotion.ts'
-import { drawFoot, wool } from './footwear.ts'
+import { drawFoot, uphillSole, wool } from './footwear.ts'
 import { bar, platform, staffFloor } from './civicInside.ts'
 import { dwelling, unit } from './units.ts'
 import { localPoint, lotAngle } from './curves.ts'
@@ -98,7 +98,8 @@ function stairFoot(t: number, direction: number, s: number, height: number) {
   const ankle = 0.078 + (y - stairY(t)) / height + 0.075 * lift
   return { foot, ankle, knee: foot * 0.48 + 0.048 + 0.095 * lift, kneeH: lerp(0.39, ankle, 0.48) + 0.084 * lift + (height < 0.55 ? 0.02 : 0) }
 }
-export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, time: number,hands?:CafeHands) {
+export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, time: number,hands?:CafeHands,
+  deck?:(x:number,z:number)=>number|undefined) {
   let look = looks.get(p.id)
   if (!look || look.senior !== (p.age > 58)) {
     look = outfit(p)
@@ -288,6 +289,12 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
       ankle = step.ankle
       knee = step.knee
       kneeH = step.kneeH
+    } else if (deck) {
+      const rest=uphillSole(deck,p.x,p.z,p.a,baseY,foot,z,height,pitch)
+      const offset=rest.level-.078
+      ankle+=offset
+      kneeH+=offset*.48
+      pitch=rest.pitch
     } else if (ramp) {
       // Sample heel and toe separately. Each foot crosses the start and
       // end of the slope at a different time, also when walking back out.

@@ -1,5 +1,9 @@
 import { plantMotion } from './plantMotion.ts'
 import { trafficShader } from './vehicleSurface.ts'
+import { larchShader } from './mountainPath.ts'
+import { rimShader } from './riparian.ts'
+import { snowShader } from './watershed.ts'
+import { mineralShader } from './gneiss.ts'
 import { swardShader } from './sward.ts'
 import { roadMaterial } from './bitumen.ts'
 import { civicShader } from './civicSurface.ts'
@@ -143,6 +147,7 @@ ${facadeShader}
 ${brickShader}
 ${roadMaterial}
 ${swardShader}
+${mineralShader}
 ${trafficShader}
 ${curtainShader}
 ${companionShader}
@@ -430,6 +435,12 @@ void main(){
        a*=.673+.554*U.x;
        em+=a*day*max(0.,dot(-n,sun))*.128*U.x;
      }
+   }else if(V.y==5.){
+     a*=.759+.503*U.x;
+     a=mix(a,vec3(.707,.617,.247),.54*smoothstep(.177,.576,U.y));
+     a=mix(a,vec3(.338,.188,.115),smoothstep(1.19,1.96,U.y));
+     a=mix(a,vec3(.829,.703,.449),smoothstep(2.16,2.92,U.y));
+     em+=a*.096*day*max(0.,dot(-n,sun));
    }else if(V.y==4.){
      // Blend all three local projections to keep leaf shapes intact
      // where an oblique projection would graze the silhouette.
@@ -513,6 +524,30 @@ void main(){
  }else if(sty==53.){
    a*=counterMaple(Q,n.y,V.y);
    if(dot(V.zw,V.zw)>.5)spec=mapleCoat(P,Q,n,eye,V.zw,day,terrace<2.5?1.:0.);
+ }else if(sty==60.&&V.y==4.){
+    ${rimShader}
+ }else if(sty==60.&&V.y==3.){
+    vec2 pos=V.z>0.?P.xz:P.zx;
+    float id=pos.x*5.584;
+    float f=fract(id);
+    float seam=1.-smoothstep(0.,.026+.59*fwidth(id),min(f,1.-f));
+    a*=.747+.213*hash(vec2(floor(id),.71))+.212*noise(vec2(pos.y*.014,pos.x*.247));
+    a*=1.-.55*seam*(1.-smoothstep(.249,.869,fwidth(id)));
+    if(V.z>0.&&n.y>.72){
+      vec2 r=P.xz-vec2(-190.,-119.);
+      float angle=atan(r.x,-r.y),radius=length(r);
+      float arc=abs(fract(angle*1.2732395447+.5)-.5);
+      float needle=abs(fract(angle*.636619772+.5)-.5);
+      float tip=.341+.203*(1.-smoothstep(.0,.245,needle));
+      float rose=1.-smoothstep(.066,.072,radius*(.115+arc));
+      float edge=min(abs(radius-.616),abs(radius-.659));
+      float ring=1.-smoothstep(.006,.009,edge);
+      float mark=max(ring,rose*(1.-smoothstep(tip-.012,tip,radius)));
+      a=mix(a,mix(vec3(.244,.422,.364),vec3(.874,.709,.381),step(0.,sin(8.*angle))),mark);
+      spec+=day*mark*.286*pow(max(0.,dot(eye,reflect(-sun,n))),18.);
+    }
+ }else if(sty==60.&&V.y==2.){
+    ${larchShader}
  }else if(sty==60.&&V.y<0.){
    // The shop window box retains the colour of its awning. Soil and
    // stoneware keep their local orientation when the shop is rotated.
@@ -593,14 +628,7 @@ void main(){
     a*=mix(vec3(.95,.95,.93),vec3(1.04,1.04,1.05),m)*(.937+.132*speck)*(1.-.26*wetSand);
     ${tideShader}
  }else if(sty==18.){
-    vec2 xy=P.xz+vec2(.28,.41)*P.y;
-    float chips=.6*noise(xy*.00163)+.4*noise(xy*.0079);
-    float hill=noise(P.xz*.00015);
-    float ice=smoothstep(43.,58.,P.y+21.*(hill-.5)+16.*(chips-.48)+17.*(n.y-.55));
-    float dust=smoothstep(.26,.68,n.y+.43*(chips-.52)+.004*max(P.y-82.,0.));
-    vec3 rock=mix(vec3(.23,.35,.34),vec3(.40,.447,.514),smoothstep(18.,52.,P.y));
-    a=mix(rock*(.74+.55*chips),vec3(.885,.941,.997)*(.91+.17*chips),ice*(.16+.84*dust));
-    soft=.4;
+    ${snowShader}
  }else if(sty==7.||sty==8.||sty==17.){
    float grainy=noise(P.xz*.061);
    a*=.955+.09*grainy;
@@ -617,6 +645,7 @@ void main(){
      vec3 duff=mix(vec3(.423,.331,.225),vec3(.462,.524,.25),moss);
      a=mix(rock,mix(a,duff*(.741+.381*grainy),soilFace),soil);
      spec=lawnFinish(a,n,P,eye,sun,day,wet,soil);
+     spec+=gneissFinish(a,n,P,eye,sun,day,wet,1.-soil);
    }else if(sty==8.){
      spec=lawnFinish(a,n,P,eye,sun,day,wet,1.);
    }

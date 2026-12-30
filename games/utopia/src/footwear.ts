@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { wear } from './woven.ts'
-import { type Kit, custom, cream } from './kit.ts'
+import { type Kit, custom, cream, shapes } from './kit.ts'
 import { cos, pi, sin } from './math.ts'
 
 // Sections measured up from the ground, with the origin at the ankle.
@@ -46,6 +46,25 @@ export const outsole = last([
   [.017, -.0577, .1214, .056, .0128],
   [0.019, -0.056, 0.12, 0.055, 0.013],
 ])
+// Use exactly the rendered outsole, including the rolled toe and the
+// projecting welt. The ankle rotates before the two soles are seated.
+export function uphillSole(deck:(x:number,z:number)=>number|undefined,x:number,z:number,a:number,
+  base:number,foot:number,lateral:number,scale:number,pitch:number) {
+  const c=cos(a)*scale,s=sin(a)*scale
+  x+=foot*c+lateral*s
+  z+=lateral*c-foot*s
+  const tap=(u:number,v:number)=>deck(x+u*c+v*s,z+v*c-u*s)??base-.036
+  pitch+=Math.atan2(tap(.108,0)-tap(-.044,0),.152*scale)
+  const cp=cos(pitch),sp=sin(pitch)
+  const p=shapes[outsole].attributes.position
+  let level=-Infinity
+  for(let i=0;i<p.count;i++){
+    const u=p.getX(i),h=p.getY(i)
+    const floor=tap(cp*u-sp*h,p.getZ(i))
+    level=Math.max(level,(floor-base+.00115)/scale-sp*u-cp*h)
+  }
+  return {level,pitch}
+}
 const leather:Section[]=[
   [.013, -.053, .116, .053, .012],
   [.022, -.056, .119, .055, .01],
