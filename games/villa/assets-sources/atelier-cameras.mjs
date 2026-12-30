@@ -1,3 +1,4 @@
+import { bayViews } from './bay-views.mjs';
 import { armoireViews } from './armoire-views.mjs';
 import { dressingViews } from './dressing-views.mjs';
 import { nightstandViews } from './nightstand-views.mjs';
@@ -279,3 +280,9 @@ light['fitted-raking']={...light.raking,armoire:1};
 light['fitted-night']={...light.night,armoire:1};
 light.ajar={...light.day,armoire:.5};
 light.swivel={...light.day,armoire:0,cycle:true};
+
+export const bays=Object.keys(bayViews);
+for(const name of bays){
+  if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
+  cameras[name]=bayViews[name];
+}

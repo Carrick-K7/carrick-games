@@ -9,7 +9,10 @@ export const chairTop=(pattern:ChairPattern)=>pattern==='rush-stool'?.713:.451;
  * The fabric terminates on the level rebate, ahead of the two splats. */
 export function boxedSeat(pattern:ChairPattern,near:boolean,seed:number){
   const stool=pattern==='rush-stool',arm=pattern==='reading';
-  const n=near?112:40,top=chairTop(pattern);
+  // The two piped seats keep one in every two arc samples on the
+  // distant profile. Sample the full-depth bead and its roll as well.
+  const tailored=arm||pattern==='ladder';
+  const n=near?112:tailored?56:40,top=chairTop(pattern);
   const w=stool?.237:arm?.255:.283, d=stool?.220:.224;
   const zc=stool?0:-.049,h=stool?.065:arm?.095:pattern==='desk'?.078:.084;
   const power=arm?.61:stool?.48:.43;
@@ -36,8 +39,9 @@ export function boxedSeat(pattern:ChairPattern,near:boolean,seed:number){
   const plain=[[.887,0,.61],[.953,.04,.82],[.989,.126,.97],[1,.36,1],
     [.992,.594,.93],[.981,.661,.75],[.985,.675,.57],[.994,.685,.81],
     [1,.713,1.06],[.998,.737,1.1],[.990,.757,.94],[.974,.77,.68],[.969,.782,.85]];
+  const courses=tailored?[0,1,2,3,5,6,8,10,12]:[0,2,3,5,8,12];
   for(const [j,[s,l,shade]] of plain.entries()){
-    if(!near&&![0,2,3,5,8,12].includes(j))continue;
+    if(!near&&!courses.includes(j))continue;
     rings.push(loop.map(([x,z],i):Point=>{
       const relax=Math.sin(38*Math.PI*i/n+seed)*Math.cos(12*Math.PI*i/n+1.31*seed);
       const slack=(.00066+.00038*Math.sin(i*2*Math.PI/n))*relax;
@@ -47,12 +51,13 @@ export function boxedSeat(pattern:ChairPattern,near:boolean,seed:number){
     tints.push(shade);
   }
   const boxing=rings.length-1;
+  const seam=near&&tailored?rings[8].slice().reverse():null;
   // A single shaped panel. Allow a slight dip and two restrained puckers
   // in the filled corners without pulling open the piped seam.
   const spread=pattern==='desk'?.184:arm?.216:.154;
   const press=(u:number,v:number)=>Math.exp(-u*u-v*v);
   const stations=near?[.962,.945,.915,.87,.82,.76,.70,.63,.55,.47,.39,.31,.23,.16,.09,.043]:
-    [.92,.78,.60,.39,.18,.06];
+    tailored?[.945,.87,.82,.76,.63,.47,.31,.16,.043]:[.92,.78,.60,.39,.18,.06];
   for(const s of stations){
     rings.push(loop.map(([px,pz]):Point=>{
       const u=s*px/w,v=s*(pz-zc)/d;
@@ -80,5 +85,6 @@ export function boxedSeat(pattern:ChairPattern,near:boolean,seed:number){
   }
   g.dispose();
   skin.setAttribute('color',new THREE.BufferAttribute(color,3));
+  if(seam)skin.userData.upholsteryCord=seam;
   return skin;
 }

@@ -523,3 +523,38 @@ it.each(VILLA_BEDS)('keeps all three woven cuts pinned while crossing $id at 108
     }
   }
 });
+
+it.each(['bench-master','bench-guest-window'])('compresses the actual pile or sits flush on the bare floor at every %s glide',id=>{
+  const seat=villaRelaxSeat(id)!,master=id==='bench-master';
+  const mark=scene.getObjectByName('relax-seat/'+id)!;
+  expect(mark.position.toArray()).toEqual([seat.seat.x,seat.seat.y,seat.seat.z]);
+  const support=seating().filter(m=>m.name==='joinery/seats-upper-felt');
+  const cushion=seating().filter(m=>m.name==='joinery/seats-upper-cover');
+  const rugs=staticSurfaces.filter(m=>m.material===furniture.sewn);
+  const welt=scene.getObjectByName('upholstery/cord/'+id) as THREE.Mesh;
+  const stitches=scene.getObjectByName('upholstery/stitch/'+id) as THREE.InstancedMesh;
+  const inspect=()=>{
+    expect(stitches.count).toBeGreaterThan(550);
+    expect(welt.material).toBe(furniture.sewn);
+    for(const s of [-1,1])for(const t of [-1,1]){
+      const cx=seat.origin.x+s*seat.width*.37,cz=seat.origin.z+t*.202;
+      for(const [dx,dz] of [[0,0],[.023,0],[-.023,0],[0,.011],[0,-.011]]){
+        const x=cx+dx,z=cz+dz,y=seat.origin.y;
+        const base=cast([x,y-.012,z],[0,1,0],.06,support);
+        const pile=down(x,y+.044,z,.05,rugs);
+        expect(base).toBeDefined();
+        if(master)expect(pile).toBeDefined();
+        else expect(pile).toBeUndefined();
+        const bite=(pile??y)-base!.point.y;
+        if(process.env.SETTLE_STUDY)console.log('sole',id,x,z,bite*1e3,stitches.count);
+        if(master)expect(bite).toBeGreaterThan(.0004);
+        else expect(bite).toBeCloseTo(0,6);
+        expect(bite).toBeLessThan(.002);
+      }
+    }
+    const top=down(seat.origin.x,seat.origin.y+.63,seat.origin.z,.151,cushion);
+    expect(top).toBeGreaterThan(seat.origin.y+.512);
+    expect(top).toBeLessThan(seat.origin.y+.535);
+  };
+  inspect();furniture.closeStock.withFine(inspect);
+});
