@@ -3,6 +3,7 @@ import { foldedKnit, scarfTray, warpReeds } from './villaFittedKnit.js';
 import { VillaCloseStock } from './villaCloseStock.js';
 import { frontAssembly,panelAtRoomScale,pullSections,shoeGuide } from './villaArmoireFrame.js';
 import * as THREE from 'three';
+import { registerUpperCase } from './villaSlabCover.js';
 import { PantryBuilder, brushedDoorMap, coldDoor, coldHardware, coldLiner, doorProvisions, glassLedge, stockColdShelves, wrappedParcel, type ColdColumn } from './villaPantryCold.js';
 import { villaMaterial } from './villaModel.js';
 import { FittingSkin, formedTube, surround, vessel, panel, type XYZ } from './villaFittingGeometry.js';
@@ -426,6 +427,8 @@ export function createVillaWardrobe(parent: THREE.Object3D,stock?:VillaCloseStoc
     }); lastProgress = progress; return true;
   }
   update();
+  // Include the arc of the turned edge and backplate outside the closed carcass.
+  registerUpperCase(b.root, site.clone().expandByVector(new THREE.Vector3(localBounds.max.z, 0, 0)));
   return { root: b.root, colliders: b.colliders, doorColliders: panels, update };
 }
 
