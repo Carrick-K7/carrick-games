@@ -110,3 +110,13 @@
 另用同一浏览器先旧后新、再先新后旧，各自重拍 24 条，不与首轮合计。参数为 `drive,window-seat,soffit,saddle,stitch,garage,lamp,g700,tea-hall,tailor-chaise,tailor-window,tailor-salon,knots-cinema,knots-reed,knots-hall,runner-flight,tuck-rose-door,tuck-rose-bed,tuck-rose-turn,tuck-rose-left-knot,tuck-mist-chair,tuck-mist-ear,tuck-mist-darts,tuck-mist-right-hem day 1920x1080 121`。两次 1.68 复拍里，以上三处的最大帧间隔依次为 19 / 20、22 / 31、22 / 19 毫秒，没有再出现相同量级的停顿。未查明首轮尖峰的唯一原因。
 
 新床品在次卧侧面 `tuck-mist-ear-day` 两次均出现最大 30 毫秒的间隔，分别有 18 段和 5 段超过 25 毫秒。此处绘制均为 429 次，三角面由 3,058,292 增至 3,215,288。车库远看也多了 187,984 面。后续 M23 应同时复查局部成本和屋外看不见床时的提交量，并保留本次实测作为基线。M23 的 P95 16.7 毫秒、P99 25 毫秒仍未全面达到。未测原生 4K 行走与手机真机帧率。
+
+## 1.68.0 正式收据
+
+2026-12-30 00:58（北京时间）完成公网复核。主线 `0f89ae4e94e4ac6753611087e0afd6abcedf4ed6` 的[完整验证与签发](https://github.com/Carrick-K7/carrick-games/actions/runs/52545949330/attempts/1)通过。远端 244 份单测文件，2,623 项通过，1 项条件跳过，用时 181.92 秒。独立 WebGL 实测 8 项通过。远端浏览器 7 组全部通过，用时 8.1 分钟。
+
+V4 第 44 代的[正式入口](https://games.carrick7.com/villa/)与[版本清单](https://games.carrick7.com/villa/releases/1.68.0/0f89ae4e94e4ac6753611087e0afd6abcedf4ed6/release.json)一致。清单 SHA-256 为 `154b182060b035c5ec43bf096613804a9e3bb46a9f28001d0689983b19dc9b36`。逐个读取 61 个公网文件，共 150,866,467 字节，全部摘要匹配。入口脚本与实机验收构建一致。核对前后发布状态相同。
+
+复核 1.67.0 的历史首页和入口脚本。独立浏览器依次打开历史链接、当前直达入口并刷新。三次画布均为 1280 × 800，灵敏度 1.35 保留，返回全集链接正确。
+
+V4 在首次本地浏览器 7 组通过（7.3 分钟）后尝试推送，主线已前进而拒绝接收 `0a620eae`。同步后两次送检的 Villa 目录都是 `726c6111f199f0c4cd2fc2710b2d8e7e59e3208d`，工具按相同输入复用本地浏览器结果，重跑单测（147.27 秒）和构建再推送。恢复时主线已完成签发和切换，本次只补正式收据与公网核验。

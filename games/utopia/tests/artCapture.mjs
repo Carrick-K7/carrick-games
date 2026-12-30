@@ -1,4 +1,5 @@
 import { floorViews } from './floorViews.mjs'
+import { canopyViews } from './canopyViews.mjs'
 import { fieldViews } from './fieldViews.mjs'
 import { marineViews } from './marineViews.mjs'
 import { flightViews } from './flightViews.mjs'
@@ -32,6 +33,7 @@ const storeys = ['floorSun','floorRain','floorDetail'].includes(suite)
 if (storeys) samples.push(...floorViews(suite,lights))
 if (['icons','vistas','building','compass'].includes(suite)) samples.push(...skylineViews(suite,lights))
 if (['airframes','terminal','gates'].includes(suite)) samples.push(...flightViews(suite,lights))
+if (['canopy','specimen','thicket'].includes(suite)) samples.push(...canopyViews(suite,lights))
 if (['herbarium','understory','grassland'].includes(suite)) samples.push(...fieldViews(suite,lights))
 if (['vessels','ropeway'].includes(suite)) samples.push(...marineViews(suite,lights))
 if (['commuter','platforms'].includes(suite)) samples.push(...railViews(suite,lights))

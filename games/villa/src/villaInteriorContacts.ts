@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { VILLA_INDOOR_CONTACT_GRID as g, VILLA_INDOOR_FINE_GRID } from './villaInteriorContactGrid.js';
-import { VILLA_BEDROOM_LAYOUT, VILLA_BED_FEET as feet } from './villaBedroomLayout.js';
+import { VILLA_BEDROOM_LAYOUT, VILLA_BED_FEET as feet, VILLA_STAND_FEET as pads } from './villaBedroomLayout.js';
 import { VILLA_LIVING_SOFA as sofa } from './villaLivingLayout.js';
 
 // Both projections start above the rug to keep the pile out of the occluders.
@@ -17,7 +17,10 @@ export const VILLA_RUG_CONTACT_GLSL = `
     float leg = station > 0. ? ${feet.head} : ${feet.foot};
     float foot = length(vec2(p.x - (bed.z - ${feet.inset}), station - leg));
     float rail = length(max(p - vec2(bed.z - .10, 1.69), vec2(0.)));
-    diffuseColor.rgb *= mix(.31, 1., smoothstep(.045, .208, foot))
+    vec2 drawer = abs(vec2(p.x-bed.z-.55,station-1.27));
+    float shoe = length(drawer-vec2(${pads.x},${pads.z}));
+    diffuseColor.rgb *= mix(.37, 1., smoothstep(.024, .089, shoe))
+                      * mix(.31, 1., smoothstep(.045, .208, foot))
                       * mix(.74, 1., smoothstep(.02, .46, rail));
   } else if (vEstateSun.y > .0 && vEstateSun.y < .06) {
     vec2 p = vEstateSun.xz - vec2(${sofa.x.toFixed(3)}, ${sofa.z.toFixed(3)});

@@ -1,4 +1,4 @@
-/** Offline, bidirectional geometric check for a bedroom LOD transition.
+/** Offline, bidirectional geometric check for the beds and bedside cabinets.
  * Measure to triangle interiors, not to the nearest vertex. The
  * unchanging quilt, facing and throw use the same indices and charts
  * (checked in villaFurnitureAtelier.test.ts). World units
@@ -102,4 +102,37 @@ try{
   console.table(checks);
   assert.equal(peaks.length,8);
   assert(peaks.every(x=>x<BOWER_DEVIATION),'Exceeds bed assembly switch distance');
+
+  // Keep the mating pieces separate when measuring distance. A missing
+  // bead should not pass just because the adjacent drawer is close.
+  const {bedsidePair}=await load('villaBedside');
+  const {flutedGlass}=await load('villaBedsideCrystal');
+  const summary=[];
+  for(const room of ['master','guest']){
+    function collect(fine){
+      const parts=[];
+      bedsidePair(room,fine,(tone,g,label)=>parts.push({id:tone+'/'+label,g}));
+      parts.push({id:'glass',g:flutedGlass(fine)});
+      return parts;
+    }
+    const distant=collect(false),near=collect(true);
+    assert.deepEqual(distant.map(x=>x.id),near.map(x=>x.id));
+    const worst={room,pieces:near.length,samples:0,far:0,fine:0,mm:0,piece:''};
+    for(const [i,part]of near.entries()){
+      const a=makeSurface(distant[i].g),b=makeSurface(part.g);
+      const up=measure(a,b),down=measure(b,a);
+      const peak=Math.max(up.peak,down.peak);
+      worst.samples+=up.samples+down.samples;
+      worst.far+=a.faces.length;
+      worst.fine+=b.faces.length;
+      if(worst.mm<peak*1000){worst.mm=peak*1000;worst.piece=part.id;}
+      assert(peak<BOWER_DEVIATION,room+' '+i+' '+part.id+' exceeds switch distance');
+      part.g.dispose();
+      distant[i].g.dispose();
+    }
+    worst.mm=Number(worst.mm.toFixed(6));
+    assert(worst.pieces>50 && worst.fine>worst.far && worst.piece);
+    summary.push(worst);
+  }
+  console.table(summary);
 }finally{await vite.close()}

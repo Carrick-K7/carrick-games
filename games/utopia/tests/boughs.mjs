@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { tree } from '../src/botany.ts'
-import { Kit, shapes, fineFoliage } from '../src/kit.ts'
+import { Kit, shapes, fineFoliage, distantCanopies } from '../src/kit.ts'
 
 // A whole spray is one shared geometry. Trace the faces back to the real
 // canopy so a detached flower or a one-sided blade fails even from beneath.
@@ -52,7 +52,7 @@ function connected(mesh, crown, flowering) {
   assert.equal(seen.size, points.length, 'detached blade or blossom')
 }
 
-// Stay inside the previous near-view triangle and vertex budgets. A distant
+// Keep the block view inside the original triangle and vertex budgets. A distant
 // tree must still use the same crown shell without rendering individual leaves.
 const counts = {}
 for (const [name, seed, triangles, vertices] of [
@@ -73,11 +73,17 @@ for (const [name, seed, triangles, vertices] of [
   assert(spray.near && fineFoliage.has(spray.kind) && spray.mat.length === 32)
   assert.deepEqual(spray.mat, crown.mat)
   const mesh = shapes[spray.kind]
-  counts[name] = mesh.index.count / 3
-  assert(counts[name] <= triangles && mesh.attributes.position.count <= vertices)
+  const simpler = shapes[distantCanopies.get(spray.kind)]
+  counts[name] = [mesh, simpler].map(g => g.index.count/3)
+  assert(counts[name][1] <= triangles && simpler.attributes.position.count <= vertices)
+  assert(counts[name][0] > counts[name][1] && counts[name][0] <= 3.2*triangles)
+  connected(simpler, shapes[crown.kind].attributes.position, name === 'petals')
   connected(mesh, shapes[crown.kind].attributes.position, name === 'petals')
   k.detail(new T.Vector3(0, 1, 3), 80)
   assert(spray.mesh.visible && crown.mesh.geometry === crown.full)
+  assert.equal(spray.mesh.geometry, spray.full)
+  k.detail(new T.Vector3(0, 1, 29), 80)
+  assert(spray.mesh.visible && spray.mesh.geometry === spray.reduced)
   k.detail(new T.Vector3(0, 1, 235), 80)
   assert(!spray.mesh.visible && crown.mesh.geometry === crown.skyline)
 }
