@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
-import {kits,galleryItems} from '../dist/world.js?v=2.22.45'
-import {marksmen} from '../dist/loadout.js?v=2.22.45'
-import {Round} from '../dist/sim.js?v=2.22.45'
-import {Tape} from '../dist/tape.js?v=2.22.45'
-import {customize} from '../dist/attachments.js?v=2.22.45'
-import {loadPlan,loadPose,seatAt} from '../dist/handling.js?v=2.22.45'
-import {inspectDuration} from '../dist/inspection.js?v=2.22.45'
-import {pieces,Score} from '../dist/score.js?v=2.22.45'
+import {kits,galleryItems} from '../dist/world.js?v=2.22.46'
+import {marksmen} from '../dist/loadout.js?v=2.22.46'
+import {Round} from '../dist/sim.js?v=2.22.46'
+import {Tape} from '../dist/tape.js?v=2.22.46'
+import {customize} from '../dist/attachments.js?v=2.22.46'
+import {loadPlan,loadPose,seatAt} from '../dist/handling.js?v=2.22.46'
+import {inspectDuration} from '../dist/inspection.js?v=2.22.46'
+import {pieces,Score} from '../dist/score.js?v=2.22.46'
 const tick=(r,n,k={})=>{for(let i=0;i<n;i++)r.update(1/60,{...k})}
 const make=(id=0,blade=10)=>{
  const log=[],side=marksmen.includes(id)

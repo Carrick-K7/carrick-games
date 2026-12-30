@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import {galleryItems,kits} from '../dist/world.js?v=2.22.45'
-import {aimRate,customize,pickAttachment,sockets,variantsFor} from '../dist/attachments.js?v=2.22.45'
-import {loadPlan} from '../dist/handling.js?v=2.22.45'
-import {ratingNames,weaponRatings} from '../dist/ratings.js?v=2.22.45'
+import {galleryItems,kits} from '../dist/world.js?v=2.22.46'
+import {aimRate,customize,pickAttachment,sockets,variantsFor} from '../dist/attachments.js?v=2.22.46'
+import {loadPlan} from '../dist/handling.js?v=2.22.46'
+import {ratingNames,weaponRatings} from '../dist/ratings.js?v=2.22.46'
 
 assert.deepEqual(ratingNames,['单发威力','射速','弹量','后坐控制','换弹速度','开镜速度','放大能力'])
 const m4=galleryItems.find(id=>kits[id].name==='M4A1')

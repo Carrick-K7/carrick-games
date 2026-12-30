@@ -2,6 +2,8 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+- 2.22.46 的[岸桥与建筑](MODELING.md#22246港机行走机构门轨与屋面细节的距离切换)执行 `node tools/structure-study.mjs --all --offset`，加 `--software` 复核原生软件距离剔除。单测 `node tests/structure-lod.test.mjs` 验证进入、退出及往返。 WebGL 2 需另以透明背景、无多重采样的目标复核同组镜头。单像素差异以原像素中心放大，按双向轮廓距离比较，不要把原始像素差抹零。
+
 - 2.22.45 的[多分辨率画面](MODELING.md#22245高密度屏幕上的枪身与准星)用 `node tests/buffer-size.test.mjs` 核对尺寸边界。以独立采集名运行 `tools/rig-pass.mjs` 并加 `--screens`，按实际硬件上限检查缓冲与投影。 实机复测在浏览器锁下运行 `tools/matchbench.mjs gpu --4k`，从逐帧尺寸确认真实 4K，合并记录常规回放、冷启动、超时及长帧。使用 `tools/surface-study.mjs` 前应核对 17 张原图是否解码成功。
 
 - 2.22.44 的[法线和反射](MODELING.md#22244枪身法线和表面反射的渐变)可用 `node tests/finish-transfer.test.mjs` 验证。实机用 `tools/rig-pass.mjs` 指定独立采集名与 `--finish`。先控制两张图的解码顺序，保留瞄准中到达前、到达一张和两张都到达三个时刻的读回及程序链接数。另用新采集名加 `--direct` 复查不渐变的安装路径。
