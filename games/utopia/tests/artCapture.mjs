@@ -1,4 +1,5 @@
 import { floorViews } from './floorViews.mjs'
+import { slopeViews, hikeViews, hikerView } from './slopeViews.mjs'
 import { hedgeViews } from './hedgeViews.mjs'
 import { canopyViews } from './canopyViews.mjs'
 import { fieldViews } from './fieldViews.mjs'
@@ -34,6 +35,8 @@ const storeys = ['floorSun','floorRain','floorDetail'].includes(suite)
 if (storeys) samples.push(...floorViews(suite,lights))
 if (['icons','vistas','building','compass'].includes(suite)) samples.push(...skylineViews(suite,lights))
 if (['airframes','terminal','gates'].includes(suite)) samples.push(...flightViews(suite,lights))
+if (suite === 'hike') samples.push(...hikeViews())
+if (['granite','snowfall','rushes'].includes(suite)) samples.push(...slopeViews(suite,lights))
 if (['shrubbery','forestFloor','ecotone'].includes(suite)) samples.push(...hedgeViews(suite,lights))
 if (['canopy','specimen','thicket'].includes(suite)) samples.push(...canopyViews(suite,lights))
 if (['herbarium','understory','grassland'].includes(suite)) samples.push(...fieldViews(suite,lights))
@@ -398,7 +401,7 @@ try {
     if (offline || u.origin !== 'https://localhost' || !u.pathname.startsWith('/utopia/')) return r.abort()
     const path = resolve(base, u.pathname.slice(8) || 'index.html')
     assert(path.startsWith(base + sep))
-    const map=/\/(mapleSurface|kilnSurface|loomSurface|limestone|brick|asphalt|sward)-[^/]+\.png$/.exec(u.pathname)
+    const map=/\/(mapleSurface|kilnSurface|loomSurface|limestone|brick|asphalt|sward|gneiss)-[^/]+\.png$/.exec(u.pathname)
     if(probe && map)return probe.respond(r,path,map[1])
     return r.fulfill({ path })
   })
@@ -421,6 +424,8 @@ try {
     })
     assert.equal(home,2198)
   }
+  const mineral = await page.evaluate(() => !!game.display.u.gneiss)
+  if (mineral) await page.waitForFunction(() => game.display.u.gneiss.value.image?.naturalWidth === 2048)
   const lawn = await page.evaluate(() => !!game.display.u.sward)
   if (lawn) await page.waitForFunction(() => game.display.u.sward.value.image?.naturalWidth === 2048)
   const street = await page.evaluate(() => !!game.display.u.asphalt)
@@ -503,7 +508,7 @@ try {
       rows.push({ id: s.id, size: [desktop.width, desktop.height] })
       continue
     }
-    const row = await page.evaluate(s.track ? walkView : s.view ? cafeView : cityView, s)
+    const row = await page.evaluate(s.hike ? hikerView : s.track ? walkView : s.view ? cafeView : cityView, s)
     if (typeof s.lamp === 'boolean') assert.equal(row.lamp, s.lamp)
     if (s.bedRig) assert.equal(row.lamp,s.bedLamp)
     assert.equal(row.time, s.time)
@@ -517,6 +522,7 @@ try {
   }
   if (revision) {
     assert([...production].some(path => path.endsWith('.js')), 'No immutable game script')
+    if (mineral) assert([...production].some(path => path.includes('gneiss-')), 'Missing mineral map')
     if (lawn) assert([...production].some(path => path.includes('sward-')), 'Missing meadow surface')
     if (street) assert([...production].some(path => path.includes('asphalt-')), 'Missing basalt aggregate')
     if (wall) assert([...production].some(path => path.includes('brick-')), 'Missing campus clay')

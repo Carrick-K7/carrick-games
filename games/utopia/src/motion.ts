@@ -27,7 +27,7 @@ import type { Lot } from './city.ts'
 import { household } from './living.ts'
 import { dwelling } from './units.ts'
 import { amuse } from './park.ts'
-import { ferry } from './places.ts'
+import { boardHeight, ferry } from './places.ts'
 import { harvest } from './village.ts'
 import { cabins } from './heights.ts'
 import { traffic } from './airport.ts'
@@ -277,7 +277,7 @@ export function move(k: Kit, w: Simulation, cam: PerspectiveCamera, street: Stre
       speed: Math.abs(w.rides.climbDirection),
       clothes: 0xea5234,
     }
-    pedestrian(k, hiker, 13, false, w.t)
+    pedestrian(k, hiker, 13, false, w.t, undefined, boardHeight)
     k.at(x, y, z, a)
     k.add('round', -0.147, 0.565, 0, 0.211, 0.41, 0.335, 0xe9a333)
     k.box(-0.259, 0.56, 0, 0.044, 0.079, 0.257, 0xfff0ed)

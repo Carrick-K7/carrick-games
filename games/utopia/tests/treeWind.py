@@ -13,6 +13,7 @@ scene = r"""
 import assert from 'node:assert/strict'
 import {Vector3} from 'three'
 import {hedge, shrubs} from './src/hedges.ts'
+import {reeds, sedge} from './src/riparian.ts'
 import {bankGrass, treeBed, flowering} from './src/meadow.ts'
 import {Kit, shapes, distantCanopies, horizonCanopies} from './src/kit.ts'
 import {branchFrames} from './src/arbor.ts'
@@ -119,6 +120,15 @@ for(let i=0;i<96 && seen.size<14;i++){
 assert(shrubs.every(name=>seen.has(name))&&flowering.every(name=>seen.has(name)))
 assert.equal(seen.size,14)
 assert.equal(tops.length,34)
+// In both reed LODs, compare the planted tips with the local light's
+// animated depth. Mud below the surface must not slide with the wind.
+const shore=new Kit(null,false,true)
+sedge(shore,3.16,.08,1.42,.86,.472)
+shore.flush()
+assert.equal(shore.swaying.length,1)
+assert.equal(shore.swaying[0].kind,reeds)
+baseAndTip(shore.swaying[0],2)
+assert.equal(tops.length,36)
 console.log(JSON.stringify({vert,boughVert,rows,fixed,links,neighbours,fronds,feet,tops}))
 """
 data = json.loads(subprocess.check_output(

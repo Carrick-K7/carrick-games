@@ -4,7 +4,7 @@ import { rigidBounds } from './tileBounds.ts'
 import { ShopOpening } from './shopOpening.ts'
 import { atlas } from './signAtlas.ts'
 import { MapBatch } from './mapBatch.ts'
-import { boulder } from './outcrop.ts'
+import { boulder, specimens } from './outcrop.ts'
 import * as T from 'three'
 import { shops, hotelNames, towerNames } from './shops.ts'
 import { pi } from './math.ts'
@@ -115,6 +115,15 @@ export const groundCover = new Set<string>()
 export const fineFoliage = new Set<string>()
 export const streetGroups = new Set<string>()
 export const forestGroups = new Set<string>()
+for(let i=1;i<specimens.length;i++){
+  const name=specimens[i]
+  shapes[name]=boulder(40,i)
+  shapes[name+'Mid']=boulder(8,i)
+  shapes[name+'Low']=boulder(6,i)
+  distantCanopies.set(name,name+'Mid')
+  mapCanopies.set(name,name+'Low')
+  forestGroups.add(name)
+}
 type InstanceEffect = (parent: T.ShaderMaterial) => T.ShaderMaterial
 const effects = new Map<string, InstanceEffect>()
 export function custom(g: T.BufferGeometry, effect?: InstanceEffect) {
@@ -275,6 +284,10 @@ export class Kit {
     rx = 0,
     rz = 0,
   ) {
+    if(k==='boulder' && f===60){
+      const code=Math.imul(Math.floor(x*781),37139)^Math.imul(Math.floor(z*943),58513)
+      k=specimens[(code>>>7)&3]
+    }
     if (a === 0 && rx === 0 && rz === 0) {
       // The local transform has a diagonal basis. Apply the actor's existing
       // rotation once without constructing a quaternion for every small part.
@@ -401,7 +414,7 @@ export class Kit {
         !this.dynamic &&
         this.chunk &&
         count > 24 &&
-        ['b', 'round', 'c', 'orb', 'tuft', 'boulder', 'leaf', 'disc'].includes(b.kind)
+        (specimens.includes(b.kind)||['b', 'round', 'c', 'orb', 'tuft', 'leaf', 'disc'].includes(b.kind))
       )
         bands(b, count)
       if (b.cap < count) {
