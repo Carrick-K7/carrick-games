@@ -8,7 +8,8 @@ import {fileURLToPath} from 'node:url'
 import {join,extname} from 'node:path'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
-import {rangeViews,looseViews,jointViews,uniformGripViews,smokeViews,ashViews,flashViews,impactViews,fleetViews,dockViews,quayViews,hallViews,accessViews,operatorViews,hardwareViews,bladeViews,trimViews,opticViews,castViews,separationViews,contactViews,groundViews,fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
+import {installShaderTrace,settlePrograms} from './shader-study.mjs'
+import {programViews,rangeViews,looseViews,jointViews,uniformGripViews,smokeViews,ashViews,flashViews,impactViews,fleetViews,dockViews,quayViews,hallViews,accessViews,operatorViews,hardwareViews,bladeViews,trimViews,opticViews,castViews,separationViews,contactViews,groundViews,fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
 
 const [label,...args]=process.argv.slice(2)
 assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]+$/.test(label||''),'Specify a new name for this capture')
@@ -29,7 +30,10 @@ const version=(await readFile(new URL('../VERSION',import.meta.url),'utf8')).tri
 const directory=fileURLToPath(new URL('../../../.ci/fps-study/',import.meta.url))
 const out=join(directory,label)
 const subset=new RegExp(option('views','.*')),keep=new RegExp(option('keep','.*'))
-const views=(args.includes('--ranges')?rangeViews(args.includes('--clear-lanes')):args.includes('--grips')?uniformGripViews():args.includes('--dropped')?looseViews():args.includes('--joints')?jointViews():args.includes('--plumes')?smokeViews():args.includes('--settling')?ashViews():args.includes('--flashes')?flashViews():args.includes('--impacts')?impactViews():args.includes('--fleet')?fleetViews():args.includes('--docks')?dockViews():args.includes('--quay')?quayViews():args.includes('--halls')?hallViews():args.includes('--access')?accessViews():args.includes('--operators')?operatorViews():args.includes('--hardware')?hardwareViews():args.includes('--blades')?bladeViews():args.includes('--trim')?trimViews():args.includes('--optics')?opticViews():args.includes('--cast')?castViews():args.includes('--separation')?separationViews():args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
+const diagnostic=args.includes('--programs')
+const settleFrames=Number(option('settle',360))
+if(diagnostic)assert(!soft&&Number.isInteger(settleFrames)&&settleFrames>=2&&settleFrames<=900)
+const views=(diagnostic?programViews():args.includes('--ranges')?rangeViews(args.includes('--clear-lanes')):args.includes('--grips')?uniformGripViews():args.includes('--dropped')?looseViews():args.includes('--joints')?jointViews():args.includes('--plumes')?smokeViews():args.includes('--settling')?ashViews():args.includes('--flashes')?flashViews():args.includes('--impacts')?impactViews():args.includes('--fleet')?fleetViews():args.includes('--docks')?dockViews():args.includes('--quay')?quayViews():args.includes('--halls')?hallViews():args.includes('--access')?accessViews():args.includes('--operators')?operatorViews():args.includes('--hardware')?hardwareViews():args.includes('--blades')?bladeViews():args.includes('--trim')?trimViews():args.includes('--optics')?opticViews():args.includes('--cast')?castViews():args.includes('--separation')?separationViews():args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
 assert(views.length&&new Set(views.map(v=>v.name)).size===views.length)
 await mkdir(directory,{recursive:true})
 await mkdir(out)
@@ -51,7 +55,8 @@ try{
   return route.fulfill({path:join(root,url.pathname.slice(1)),contentType:mime[extname(url.pathname)]||'application/octet-stream'})
  })
  await page.goto(origin)
- const device=await page.evaluate(async({soft,compact,surface,large,lens,quality,brightness,version,ids,drops,fleet,settling,volumes})=>{
+ if(diagnostic)await page.evaluate(installShaderTrace)
+ const device=await page.evaluate(async({soft,compact,surface,large,lens,quality,brightness,version,ids,drops,fleet,settling,volumes,diagnostic})=>{
   const load=name=>import('/'+name+'.js?v='+version)
   const [{Round},{Display},{prepare,propDetail,propAtlas,gearContact,scorchSheet,depositSheet,plumeSheet},{groupIndex},{collect,finishProp},{roofs},{pickAttachment,customize},{cast},{kits}]=
    await Promise.all(['sim','render','preparation','loadout','collection','roofs','attachments','handling','world'].map(load))
@@ -61,8 +66,16 @@ try{
   seed()
   const art=await prepare(compact?'field':'catalog',ids,undefined,{opening:surface==='opening'})
   if(surface==='original')await (await load('preparation')).refineField(14)
-  if(surface)window.mipSize=Object.fromEntries(Object.entries(art)
-   .filter(([,im])=>im instanceof Image).map(([name,im])=>[name,[im.width,im.height]]))
+  // A fallback swatch keeps a live match playable, but it is not a
+  // reference texture. Reject the run before writing even the first PNG.
+  const required=['ripstop','oxide','hide','alloy','sky','grain','patina','ak47-base','mosin-base',
+   'airframe','pier','operator','recovery','ground','plate','graphite','cement']
+  const unreadyMaps=required.filter(k=>{
+   const img=art[k]
+   return !(img instanceof Image&&img.complete&&img.naturalWidth>0&&img.naturalHeight>0)
+  })
+  if(unreadyMaps.length)throw Error('Missing reference textures: '+unreadyMaps.join(', '))
+  window.mipSize=Object.fromEntries(required.map(k=>[k,[art[k].naturalWidth,art[k].naturalHeight]]))
   if(drops&&!await gearContact())throw Error('Missing field contact sheet')
   const canvas=document.querySelector('canvas'),gl=soft?null:canvas.getContext('webgl2',
    {antialias:quality!==0,alpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'})
@@ -72,6 +85,7 @@ try{
   let bomb
   const view=new Display(canvas,gl,art,field,config)
   view.saveData=true
+  if(diagnostic)window.diagnostic={view,round:field}
   if(volumes&&!compact&&plumeSheet){
    const img=await plumeSheet()
    if(!img)throw Error('Missing smoke volume')
@@ -135,9 +149,10 @@ try{
   }
   // Explicit oversize inspection only. Keep the normal in-game 1440p
   // limit for every performance run and all unflagged captures.
-  if(large){view.resize();view.gl.setSize(innerWidth,innerHeight,false)}
+  // Exercise the game's own production buffer choice at every size.
   const vehicle={...field.vehicle},freight={...field.load}
   window.capture=({name,gun,pose,action,t,cook=0,optic,fitting,socket,sample,loose,pair,actor,impact,shot,slag,variant=0,settle=5})=>{
+   if(diagnostic)window.beginStage(name)
    const station=action==='case'||action==='disarm',tube=action==='rocket'
    const r=station?(bomb??=new Round({...config,format:2})):field,p=r.p
    seed()
@@ -169,6 +184,9 @@ try{
     }
     view.draw(r,0)
     r.time-=t
+    // Initialising a material can consume random numbers for Three UUIDs.
+    // Start the same fragment pattern regardless of when idle work finished.
+    if(diagnostic)seed()
     if(drop)view.event('landed',{x:b.x,y:.1,z:b.z,box:b},r)
     else view.event('boom',slag,r)
     r.time+=t
@@ -321,6 +339,7 @@ try{
      ]
     })
    }
+   if(diagnostic)window.endStage()
    return {windows,exposure:gl?{near,port,finish,wear,curved,satin}:null,image:(composite||canvas).toDataURL('image/png').split(',')[1],size:[canvas.width,canvas.height],level,
     hands:art.meshes.hands0_2===art.meshes.hands0_1?1:2,mask,camera:view.cam.position.toArray(),
     triangles:view.triangles,draws:view.drawCount,depthCalls,depthFaces,
@@ -329,11 +348,12 @@ try{
   }
   const ext=gl?.getExtension('WEBGL_debug_renderer_info')
   return gl?(ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'WebGL 2'):'Raster'
- },{soft,compact,surface,large,lens,quality,brightness,version,volumes:args.includes('--plumes'),settling:args.includes('--settling')||args.includes('--plumes'),fleet:args.includes('--fleet')||args.includes('--plumes'),drops:views.some(v=>v.loose),ids:[...new Set(views.map(v=>v.gun))]})
+ },{soft,compact,surface,large,lens,quality,brightness,version,diagnostic,volumes:args.includes('--plumes'),settling:args.includes('--settling')||args.includes('--plumes'),fleet:args.includes('--fleet')||args.includes('--plumes'),drops:views.some(v=>v.loose),ids:[...new Set(views.map(v=>v.gun))]})
  const report={version,device,browser:browser.version(),soft,compact,large,lens,quality,brightness,frames:[]}
+ if(diagnostic)report.warm=await page.evaluate(settlePrograms,{n:settleFrames,alone:args.includes('--alone')})
+ report.maps=await page.evaluate(()=>window.mipSize)
  if(surface){
   report.surface=surface
-  report.maps=await page.evaluate(()=>window.mipSize)
   const expected={opening:320,field:384,original:2048}
   assert.equal(report.maps.ground[0],expected[surface],'Requested map tier unavailable')
  }
@@ -346,6 +366,12 @@ try{
   assert.deepEqual(errors,[])
   if(keep.test(v.name))await writeFile(join(out,v.name+'.png'),data)
   report.frames.push({...v,...meta,sha256:createHash('sha256').update(data).digest('hex')})
+ }
+ if(diagnostic){
+  const trace=await page.evaluate(()=>window.shaderTrace)
+  assert.equal(trace.rows.length,views.length+settleFrames)
+  assert(trace.links.length>0)
+  await writeFile(join(out,'programs.json'),JSON.stringify(trace,null,1)+'\n')
  }
  await writeFile(join(out,'capture.json'),JSON.stringify(report,null,2)+'\n')
  console.log('PASS',report.frames.length,'views',out)

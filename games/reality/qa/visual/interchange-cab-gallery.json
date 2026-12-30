@@ -1,0 +1,208 @@
+{
+ "title": "新加坡 · 文礼发车驾驶位",
+ "caption": "从 B3、B4、B7 和 B8 依次发车前，坐在车内向左转头。保留镜面、邻车和驾驶台。WebGL 1920 × 1080 · 昼夜同机位",
+ "sets": [
+  {
+   "label": "2.16.0",
+   "path": "before"
+  },
+  {
+   "label": "2.16.1",
+   "path": "after"
+  }
+ ],
+ "scenes": [
+  {
+   "id": "b3-straight",
+   "label": "西厅 B3 · 179 路 · 正前方",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "webgl-b3-day-straight",
+    "webgl-b3-night-straight"
+   ]
+  },
+  {
+   "id": "b3-aisle",
+   "label": "西厅 B3 · 179 路 · 朝向走道",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "webgl-b3-day-aisle",
+    "webgl-b3-night-aisle"
+   ]
+  },
+  {
+   "id": "b3-gate",
+   "label": "西厅 B3 · 179 路 · 看站牌",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "webgl-b3-day-gate",
+    "webgl-b3-night-gate"
+   ]
+  },
+  {
+   "id": "b3-side",
+   "label": "西厅 B3 · 179 路 · 左侧窗",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "webgl-b3-day-side",
+    "webgl-b3-night-side"
+   ]
+  },
+  {
+   "id": "b4-straight",
+   "label": "西厅 B4 · 199 路 · 正前方",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "webgl-b4-day-straight",
+    "webgl-b4-night-straight"
+   ]
+  },
+  {
+   "id": "b4-aisle",
+   "label": "西厅 B4 · 199 路 · 朝向走道",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "webgl-b4-day-aisle",
+    "webgl-b4-night-aisle"
+   ]
+  },
+  {
+   "id": "b4-gate",
+   "label": "西厅 B4 · 199 路 · 看站牌",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "webgl-b4-day-gate",
+    "webgl-b4-night-gate"
+   ]
+  },
+  {
+   "id": "b4-side",
+   "label": "西厅 B4 · 199 路 · 左侧窗",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "webgl-b4-day-side",
+    "webgl-b4-night-side"
+   ]
+  },
+  {
+   "id": "b7-straight",
+   "label": "东厅 B7 · 157 路 · 正前方",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "webgl-b7-day-straight",
+    "webgl-b7-night-straight"
+   ]
+  },
+  {
+   "id": "b7-aisle",
+   "label": "东厅 B7 · 157 路 · 朝向走道",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "webgl-b7-day-aisle",
+    "webgl-b7-night-aisle"
+   ]
+  },
+  {
+   "id": "b7-gate",
+   "label": "东厅 B7 · 157 路 · 看站牌",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "webgl-b7-day-gate",
+    "webgl-b7-night-gate"
+   ]
+  },
+  {
+   "id": "b7-side",
+   "label": "东厅 B7 · 157 路 · 左侧窗",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "webgl-b7-day-side",
+    "webgl-b7-night-side"
+   ]
+  },
+  {
+   "id": "b8-straight",
+   "label": "东厅 B8 · 194 路 · 正前方",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "webgl-b8-day-straight",
+    "webgl-b8-night-straight"
+   ]
+  },
+  {
+   "id": "b8-aisle",
+   "label": "东厅 B8 · 194 路 · 朝向走道",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "webgl-b8-day-aisle",
+    "webgl-b8-night-aisle"
+   ]
+  },
+  {
+   "id": "b8-gate",
+   "label": "东厅 B8 · 194 路 · 看站牌",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "webgl-b8-day-gate",
+    "webgl-b8-night-gate"
+   ]
+  },
+  {
+   "id": "b8-side",
+   "label": "东厅 B8 · 194 路 · 左侧窗",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "webgl-b8-day-side",
+    "webgl-b8-night-side"
+   ]
+  }
+ ]
+}

@@ -116,3 +116,86 @@ for(const [x,y,z,yaw,pitch,fov,height] of [
  assert(!sphereVisible(...point(0,0,-9),6))
 }
 console.log(rays,'frustum probes with front, rear and tilted cameras')
+
+// Check the optimized street selection against clipping the eight corners
+// in camera space. Include stationary passes, rear views, portrait layouts,
+// a change of ground height, and bounds which touch the edge of the view.
+{
+ const {streetFrustum}=await import('./dist/render.js')
+ const {districtBounds,districtView}=await import('./dist/sg-world.js')
+ const {sin,cos,tan,hypot}=Math
+ const start=[-13116.4835,1.723,1417.9213,6.202515,0,0,1.062]
+ const batch=new Map()
+ let seed=617
+ const sample=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ function add(x,y,z,u,v,w){
+  const a=[]
+  for(let i=0;i<8;i++)a.push(x+(i&1?u:-u),y+(i&2?v:-v),z+(i&4?w:-w),0,0,0,0,0)
+  batch.set(batch.size,a)
+ }
+ const edge=100*Math.tan(start[6]*.5)*16/9
+ add(start[0],start[1],start[2],.03,.02,.03)
+ add(start[0]+edge+.01,start[1],start[2]-100,0,.2,0)
+ add(start[0]+edge+1,start[1],start[2]-100,0,.2,0)
+ for(let i=0;i<512;i++){
+  add(start[0]+sample()*830-415,sample()*98-27,start[2]+sample()*830-415,
+   sample()**3*230,sample()*42,sample()**3*180)
+ }
+ const ids=[...batch.keys()],slice=districtBounds(batch)
+ const layer={mesh:{parts:ids,handle:{}},slice}
+ function reference(a,cam,grade,w,h){
+  const [x,y,z,yaw,pitch,,fov]=cam,tx=tan(fov/2)*w/h,ty=tan(fov/2)
+  const u=.25*hypot(1,tx),v=.25*hypot(1,ty)
+  let mask=31
+  for(let i=0;i<a.length;i+=8){
+   const dx=a[i]-x,dy=a[i+1]-(y+grade),dz=a[i+2]-z
+   const right=dx*cos(yaw)+dz*sin(yaw),front=dx*sin(yaw)-dz*cos(yaw)
+   const up=dy*cos(pitch)+front*sin(pitch),depth=front*cos(pitch)-dy*sin(pitch)
+   if(depth>=-.25)mask&=30
+   if(right<=tx*depth+u)mask&=29
+   if(-right<=tx*depth+u)mask&=27
+   if(up<=ty*depth+v)mask&=23
+   if(-up<=ty*depth+v)mask&=15
+  }
+  return mask===0
+ }
+ let total=0,cut=0,extra=0
+ const front=start.slice();front[3]=0
+ function test(cam,w,h,grade=0){
+  setAltitude(()=>grade)
+  resize(w,h)
+  startFrame(cam)
+  const expected=ids.filter(i=>reference(batch.get(i),cam,grade,w,h))
+  const spheres=ids.filter(i=>{
+   const {x,y,z,r}=slice.bounds[i]
+   return sphereVisible(x,y,z,r)
+  })
+  const kept=districtView(layer),revision=kept.revision
+  assert.deepEqual(kept.parts,expected)
+  assert.equal(kept.handle,layer.mesh.handle)
+  const set=new Set(spheres)
+  assert(expected.every(i=>set.has(i)))
+  if(cam===front)assert(kept.parts.includes(1)&&!kept.parts.includes(2))
+  // The selection alone is reusable. Lighting cannot determine visibility.
+  const again=cam.slice();again[5]=2
+  startFrame(again)
+  assert.equal(streetFrustum().revision,revision)
+  assert.deepEqual(districtView(layer).parts,expected)
+  assert.equal(districtView(layer,()=>false).parts.length,0)
+  assert.deepEqual(districtView(layer).parts,expected)
+  total+=ids.length;cut+=ids.length-expected.length;extra+=spheres.length-expected.length
+ }
+ test(front,160,90)
+ test(start,160,90)
+ test(start,90,160)
+ test(start,90,160,23)
+ for(const pitch of [-.6,0,.55])for(let i=0;i<12;i++){
+  const cam=start.slice();cam[3]=i*Math.PI/6;cam[4]=pitch
+  test(cam,160,90)
+  cam[3]+=Math.PI;cam[6]=.62
+  test(cam,144,72,13)
+ }
+ test(start,160,90)
+ assert(cut>0&&cut<total&&extra>0)
+ console.log('Street frusta',total,'boxes,',cut,'outside,',extra,'more than sphere selection')
+}

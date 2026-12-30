@@ -15,7 +15,7 @@ import {prepareFaculties,faculty,academicFrontage,facultyTile,academicPath} from
 import {prepareArc,drawArc} from './sg-arc-art.js'
 import {kerb} from './sg-kerbs.js'
 import {prepareKerbs,shelter,fuLuShou} from './sg-kerb-art.js'
-import {prepareBL,replaceBLWall,boonHall} from './sg-boon-hall.js'
+import {prepareBL,approachBL,replaceBLWall,boonHall,exitLights,boonSoffit,bendScreen,ventBand} from './sg-boon-hall.js'
 import {prepareWoodlands,drawWoodlands} from './sg-woodlands.js'
 import {prepareExits,exitTile,advanceSign,badge,crownHeight} from './sg-exits.js'
 import {prepareFlow,stepTraffic,signalPhase} from './sg-flow.js'
@@ -42,7 +42,7 @@ import {shopDoor} from './sg-entry.js'
 import {drawBinCentre} from './sg-bin-centres.js'
 import {lowerWalls,lowerRoof,openFloor,trimScenery} from './sg-clearance.js'
 import {model,meshOffsets,box,pole,wall,plane,face,patch,local,WHITE,PI,T,S,C,clamp,blob} from './geo.js'
-import {draw,surface,materials,refreshTexture,streamMeshes,dropMesh,LIT,software,setAltitude,sphereVisible} from './render.js'
+import {draw,surface,materials,refreshTexture,streamMeshes,dropMesh,LIT,software,setAltitude,sphereVisible,streetFrustum} from './render.js'
 import {initPaint,nightWindows,trees,palms,mats,rect,txt,label,facades} from './paint.js'
 import {campusMasks,nus,ntu,sentosa} from './sg-campus.js'
 import {changi,marina,marinaMasks} from './sg-marina.js'
@@ -167,6 +167,7 @@ export function createWorld(){
  })
  for(const b of db.blocks){
   const name=b.passage?.[0]
+  if(name==='Boon Lay Int')boonRoof=plantingBoundary(b)
   if(!name||interchangeText.has(name))continue
   const tex=surface(512,96,g=>{
    rect(g,'#184641',0,0,512,96)
@@ -206,14 +207,68 @@ function tri(a,t,y,color,tex=0,uv=11){
   }else face([a[a0],y,a[a0+1]],[a[a1],y,a[a1+1]],[a[a2],y,a[a2+1]],null,color)
  }
 }
+// The ground floor of the interchange is a driveable passage. A collision
+// query therefore cannot decide whether there is sky above a planting site.
+// Derive both the outer edge and the open court from the actual soffit.
+let boonRoof
+function plantingBoundary(b){
+ const a=b[3],t=b[4],edges=new Map()
+ for(let i=0;i<t.length;i+=3)for(let k=0;k<3;k++){
+  const j=t[i+k]*2,l=t[i+(k+1)%3]*2
+  const key=min(j,l)*a.length+max(j,l)
+  if(!edges.delete(key)){
+   const dx=a[l]-a[j],dz=a[l+1]-a[j+1]
+   if(dx||dz)edges.set(key,[a[j],a[j+1],dx,dz])
+  }
+ }
+ return {...b.bounds,edges:[...edges.values()]}
+}
+function plantingRoom(x,z,h){
+ if(!boonRoof)return h
+ const {left,right,top,bottom,edges}=boonRoof
+ if(x<left-h||x>right+h||z<top-h||z>bottom+h)return h
+ let covered=false,sq=h*h
+ for(const [u,v,dx,dz]of edges){
+  const px=x-u,pz=z-v
+  if((v>z)!==(v+dz>z)&&px<dx*pz/dz)covered=!covered
+  const t=clamp((px*dx+pz*dz)/(dx*dx+dz*dz),0,1)
+  sq=min(sq,(px-t*dx)**2+(pz-t*dz)**2)
+ }
+ return covered?0:sqrt(sq)-.08
+}
+// Prune only the part of a leaf card facing the wall. Preserve the trunk,
+// height, scale and original UVs on both sides of the street.
+function prune(x,z,h,r,a,tex,shade){
+ const c=C(a),s=S(a)
+ let lo=-r,hi=r
+ for(const [u,v,dx,dz]of boonRoof.edges){
+  const det=c*dz-s*dx
+  if(abs(det)<1e-9)continue
+  const t=((u-x)*s-(v-z)*c)/det
+  if(t<0||t>1)continue
+  const d=((u-x)*dz-(v-z)*dx)/det
+  if(d<0)lo=max(lo,d+.08)
+  else hi=min(hi,d-.08)
+ }
+ const p=(d,y)=>[x+c*d,y,z+s*d,.5+d/(2*r),y?0:1]
+ patch(p(lo,h),p(hi,h),p(hi,0),p(lo,0),tex,WHITE,shade)
+}
 function tree(x,z,h,index){
  if(academicPath(x,z))return
  h=crownHeight(x,z,h)
- const palm=index%7===0,tex=palm?palms[index%2]:trees[index%4]
- const trunk=palm?h*.756:h*.31
- pole(x,trunk*.5-.06,z,palm?.154:.238,trunk+.18,palm?0x836749:0x584c3d,5,.64)
- for(let j=0;j<2;j++)wall(x,h*.5,z,h*(palm?.92:1.2),h,j*1.57+index*.3,WHITE,tex,1-j*.07)
- plane(x,.012,z,h*.86,h*.83,WHITE,art.contact)
+ const room=plantingRoom(x,z,h)
+ const palm=index%7===0,radius=palm?.154:.238
+ if(room<radius)return
+ const tex=palm?palms[index%2]:trees[index%4]
+ const trunk=palm?h*.756:h*.31,w=h*(palm?.92:1.2)
+ pole(x,trunk*.5-.06,z,radius,trunk+.18,palm?0x836749:0x584c3d,5,.64)
+ for(let j=0;j<2;j++){
+  const a=j*1.57+index*.3
+  if(room<w*.5)prune(x,z,h,w*.5,a,tex,1-j*.07)
+  else wall(x,h*.5,z,w,h,a,WHITE,tex,1-j*.07)
+ }
+ const contact=min(h,room/.6)
+ plane(x,.012,z,contact*.86,contact*.83,WHITE,art.contact)
 }
 function ground(o,near){
  for(const [kind,a,t,above=0]of o.g){
@@ -263,11 +318,13 @@ function interchange(b,near,cut){
  const bl=name==='Boon Lay Int'
  const a=b[3],triangles=b[4]
  if(cut)clippedRoof(a,triangles,cut,6.16,0x93928c)
+ else if(bl&&near)boonSoffit(a,triangles)
  else tri(a,triangles,6.16,0x93928c)
  if(!near)return
  tri(a,triangles,.011,0xe7e1d4,mats.pave,4.2)
  if(bl)boonHall()
  for(const [x,z]of lights){
+  if(bl&&!cut&&exitLights(x,z))continue
   if(cut&&openFloor(cut,x,z))continue
   box(x,6,z,2.56,.21,.46,0x827e76,true)
   plane(x,5.879,z,2.44,.36,0xfff9d9,LIT)
@@ -284,7 +341,7 @@ function interchange(b,near,cut){
    if(l<.08)continue
    const h=Math.atan2(dz,dx),x=a[i-2]+dx*.5,z=a[i-1]+dz*.5
    if(cut&&openFloor(cut,x,z))continue
-   if(bl&&replaceBLWall(x,z))continue
+   if(bl&&(replaceBLWall(x,z)||bendScreen(a[i-2],a[i-1],a[i],a[i+1])))continue
    wall(x,1.89,z,l,3.8,h,WHITE,art.glass,.89,l/6.4,1)
    wall(x,4.24,z,l,.95,h,0x155149)
    wall(x,.19,z,l,.29,h,0xadada2)
@@ -311,7 +368,8 @@ function interchange(b,near,cut){
      })
     }
    }
-   wall(x,5.44,z,l,1.49,h,0x8c928f)
+   if(bl)ventBand(x,z,l,h)
+   else wall(x,5.44,z,l,1.49,h,0x8c928f)
 
   }
  }
@@ -558,10 +616,8 @@ export function recentDistricts(dispose,capacity=24*1024*1024,limit=80){
  return {take,retire}
 }
 const recent=recentDistricts(layer=>dropMesh(layer.mesh))
-// Street parts have world coordinates. Bound each non-empty material
-// after trimming and elevation, in the same insertion order as bake().
-// A sphere contains the full box (including long spans outside a tile).
-// The extra quarter metre covers conversion to float on both GPU inputs.
+// Positions are fixed after trimming and elevation. Keep the material
+// order and the bounding sphere used by geometry inspectors.
 export function districtBounds(batch){
  const bounds=[]
  for(const a of batch.values()){
@@ -572,24 +628,28 @@ export function districtBounds(batch){
    b=min(b,a[j+1]);u=max(u,a[j+1])
    t=min(t,a[j+2]);v=max(v,a[j+2])
   }
-  bounds.push({x:(l+r)*.5,y:(b+u)*.5,z:(t+v)*.5,r:hypot(r-l,u-b,v-t)*.5+.25})
+  const hx=(r-l)*.5,hy=(u-b)*.5,hz=(v-t)*.5
+  bounds.push({x:(l+r)*.5,y:(b+u)*.5,z:(t+v)*.5,hx,hy,hz,r:hypot(hx,hy,hz)+.25})
  }
- return {bounds,parts:[],handle:null}
+ return {bounds,parts:[],handle:null,revision:0}
 }
-// Select again in each rear pass. Only the scratch list is mutable.
-// draw() copies deferred glass draws, so the full ordered mesh stays
-// available to the next camera, off-line inspectors and the tile cache.
-export function districtView(layer,visible=sphereVisible){
+// Reuse only the list of parts. Drawing still resolves wet/night surfaces,
+// moving light, and the transparent queue for each frame. A mirror, turn,
+// resize or custom inspector invalidates the previous selection.
+export function districtView(layer,visible){
  const {mesh,slice}=layer
  if(!slice)return mesh
+ const view=visible?null:streetFrustum()
+ if(view&&slice.revision===view.revision)return slice
  const {parts,bounds}=slice
  let n=0
  for(let i=0;i<bounds.length;i++){
   const b=bounds[i]
-  if(visible(b.x,b.y,b.z,b.r))parts[n++]=mesh.parts[i]
+  if(visible?visible(b.x,b.y,b.z,b.r):view.intersects(b))parts[n++]=mesh.parts[i]
  }
  parts.length=n
  slice.handle=mesh.handle
+ slice.revision=view?view.revision:0
  return slice
 }
 let serial=0
@@ -742,7 +802,7 @@ export function drawWorld(cam,ratio=1.7,mirror=false,centre=null){
  if(!mirror)visibleLights.length=0
  if(drawWoodlands(cam,centre)||drawHub(cam,centre))return
  const [x,y,z,h]=cam,rx=S(h),rz=-C(h)
- if(!mirror){approachLift(x,z);approachWindow(x,z);approachDeck(x,z);approachCurtain(x,z)}
+ if(!mirror){approachLift(x,z);approachWindow(x,z);approachDeck(x,z);approachCurtain(x,z);approachBL(x,z)}
  const extent=mirror?350:software?(y>85?1380:1030):y>85?2010:1550
  drawSea(x,z)
  layers.length=texts.length=0

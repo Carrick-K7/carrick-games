@@ -1,5 +1,5 @@
 import * as T from './vendor/three.core.js'
-import {PI,texture} from './geo.js?v=2.22.42'
+import {PI,texture} from './geo.js?v=2.22.45'
 
 // Share one sign sheet across every static object. Per-object numbers live
 // on the sheet so crates, gates and container fittings can remain instanced.

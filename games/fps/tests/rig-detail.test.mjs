@@ -4,13 +4,13 @@ import {resolveObjectURL} from 'node:buffer'
 import {setImmediate as drain} from 'node:timers/promises'
 import {createCanvas} from '@napi-rs/canvas'
 import * as T from '../dist/vendor/three.core.js'
-import {equipment,galleryItems} from '../dist/loadout.js?v=2.22.42'
+import {equipment,galleryItems} from '../dist/loadout.js?v=2.22.45'
 import {loadArt} from '../tools/framebench.cjs'
-import {Display} from '../dist/render.js?v=2.22.42'
-import {dress} from '../dist/collection.js?v=2.22.42'
-import {paint} from '../dist/geo.js?v=2.22.42'
-import {fullMask} from '../dist/attachments.js?v=2.22.42'
-import {rigState} from '../dist/rig-detail.js?v=2.22.42'
+import {Display} from '../dist/render.js?v=2.22.45'
+import {dress} from '../dist/collection.js?v=2.22.45'
+import {paint} from '../dist/geo.js?v=2.22.45'
+import {fullMask} from '../dist/attachments.js?v=2.22.45'
+import {rigState} from '../dist/rig-detail.js?v=2.22.45'
 
 const saved=['fetch','Image','document'].map(k=>[k,globalThis[k]])
 const busy=[{ads:.165},{aim:true},{reload:1},{swap:.13},{actionTime:.11},{cycling:true},
@@ -33,13 +33,13 @@ try{
    return new Response(readFileSync(new URL('../dist/art/'+file,import.meta.url)))
   }
   console.warn=(...args)=>warnings.push(args)
-  const load=await import('../dist/preparation.js?v=2.22.42#'+missing)
+  const load=await import('../dist/preparation.js?v=2.22.45#'+missing)
   const {meshes}=await load.prepare('field')
   assert.equal(images.length,4)
   assert.equal(rigState(meshes),0)
   const m=dress(paint(art),{...art,meshes})
   const sample=Object.assign(Object.create(Display.prototype),{cfg:{quality:2},soft:false,
-   saveData:true,materials:m,vm:new T.Group(),guns:new Map(),finishes:new Set(),
+   saveData:true,materials:m,vm:new T.Group(),guns:new Map(),upgradeFinish(){assert.fail('Inactive finish download')},
    triedDetail:new Set(),mods:Object.fromEntries(equipment.map(id=>[id,fullMask(id)]))})
   const activate=id=>{
    const gun=sample.equip(id)

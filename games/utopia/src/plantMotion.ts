@@ -15,6 +15,12 @@ void movePlant(inout vec4 p,vec4 fx,vec3 viewer){
    if(fx.y==1.){
      bend=max(0.,position.y)*(fx.w==2.?.36:.855);
      flutter=bend*.124*sin(5.17*time+p.x*2.9+p.z*1.17);
+   }else if(fx.y>=6.){
+     // Local branches move together while a rooted crown stays fixed.
+     float strength=fx.y==6.?.772:fx.y==7.?.177:fx.y==8.?.896:.187;
+     if(fx.y==7.)strength*=smoothstep(.051,.174,length(position.xz));
+     bend=strength*max(0.,position.y)*(.702+.359*fx.z);
+     flutter=.179*bend*sin(time*2.18+fx.w*1.371+instanceMatrix[3].x*.591);
    }else if(fx.y==5.){
      bend=.827*max(0.,position.y);
      flutter=.124*bend*sin(time*2.77+p.x*.815+p.z*.427);

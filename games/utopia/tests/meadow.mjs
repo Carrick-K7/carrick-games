@@ -61,13 +61,16 @@ for (const [eye, expected] of [[-75, true], [100, false], [-75, true]]) {
   for (const b of k.buckets.values()) assert.equal(b.mesh.visible, expected)
 }
 
-// Farms use the same grass function for developing crops.
+// Four crop families occupy the same 12 rows, with 18 distinct plants per row.
 const field = new Kit(null, true)
 for (const t of [60, 126, 196, 226]) for (const z of [-26.5, 26.5]) {
   field.reset()
   harvest(field, t, { x: -310, y: 2, z })
-  const crops = [...field.buckets.values()].filter(b => b.kind === distantCanopies.get(grass.kind))
-  assert.equal(crops.reduce((count, patch) => count + patch.mat.length / 16, 0), 4 * 12 * 9 * 2)
+  const crops = [...field.buckets.values()].filter(b => b.fx[0]===4 && b.fx[1]>=6)
+  for(let type=6;type<=9;type++){
+    const rows=crops.filter(b=>b.fx[1]===type)
+    assert.equal(rows.reduce((count, patch) => count + patch.mat.length / 16, 0), 2 * 12 * 9 * 2)
+  }
   assert(![...field.buckets.values()].some(b => b.kind === distantCanopies.get(flowers.kind)))
 }
 console.log('PASS grass, five-petal wildflowers, rooted stems, street clearance, near culling and crops')

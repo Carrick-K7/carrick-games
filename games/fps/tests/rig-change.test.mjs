@@ -2,7 +2,7 @@
 // same background and must leave one selectable, correctly lit view.
 import assert from 'node:assert/strict'
 import * as T from '../dist/vendor/three.core.js'
-import {blendRig,advanceRig,drawRig,startRig} from '../dist/rig-detail.js?v=2.22.42'
+import {blendRig,advanceRig,drawRig,startRig} from '../dist/rig-detail.js?v=2.22.45'
 
 const first=new Uint32Array(65536),last=first.slice()
 for(let x=0;x<256;x++)for(let y=0;y<256;y++){

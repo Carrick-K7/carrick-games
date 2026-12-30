@@ -1,6 +1,7 @@
 // One depth atlas per display. The left tile is cached scenery, the right
 // tile is a fresh pass over mobile instances. They share a snapped light
 // projection, so moving a pedestrian never leaves an imprint on the road.
+import { drawFields } from './fieldView.ts'
 import * as T from 'three'
 import type { Display } from './renderer.ts'
 import { smooth } from './math.ts'
@@ -127,9 +128,10 @@ export class LocalShade {
       l.layers.set(0)
       if(outdoors){
         this.trees.update(cam.position,u.time.value)
+        this.trees.castFields(d.mobile)
         scene.add(this.trees.root)
       }
-      r.render(scene,l)
+      drawFields(r,scene,l,d.mobile)
     }catch(error){
       this.valid=false
       throw error

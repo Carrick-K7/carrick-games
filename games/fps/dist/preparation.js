@@ -1,5 +1,5 @@
-import {media} from './resources.js?v=2.22.42'
-import {galleryItems} from './world.js?v=2.22.42'
+import {media} from './resources.js?v=2.22.45'
+import {galleryItems} from './world.js?v=2.22.45'
 const cache=new Map(),decoded=new Set(),art={meshes:{}}
 // Hints share the document's native module map with import(). An
 // unavailable hint cannot reject a match. Actual imports decide readiness.
@@ -191,7 +191,7 @@ function mesh(k,required=false,firstDraw=false){
  const job=once('mesh:'+k,async(signal,progress)=>{
   const [buffer,{decodeModels}]=await Promise.all([
    download(file,signal,progress,required?'high':'auto',firstDraw),
-   loadModule('decoder',()=>import('./collection.js?v=2.22.42')).catch(cause=>{
+   loadModule('decoder',()=>import('./collection.js?v=2.22.45')).catch(cause=>{
     throw Object.assign(Error('模型解码器不可用',{cause}),{permanent:true,decoder:true})
    })
   ])
@@ -263,6 +263,44 @@ export function unitQueue(request=refineUnit){
     after[key]=time+24
    }
   })
+ }
+}
+// The two map requests can settle in either order. Retain the base
+// finish through a failure. Retry once on demand, never in the background
+// while another weapon is equipped. map() reuses the completed channel.
+export function finishQueue(install,request=propDetail,clock=()=>performance.now()){
+ const slots=new Map()
+ return (id,dt,held)=>{
+  const tag=propAtlas(id)
+  if(!tag)return
+  let state=slots.get(id)
+  if(!state){
+   state={attempts:0,after:0,time:0}
+   slots.set(id,state)
+  }
+  if(state.done)return
+  if(!state.art&&!state.mix){
+   if(state.attempts>=2||state.pending||state.after>clock())return
+   state.attempts++
+   state.pending=true
+   const settle=art=>{
+    state.pending=false
+    if(art?.[tag+'-n']&&art[tag+'-orm'])state.art=art
+    else state.after=clock()+12000
+   }
+   request(id).then(settle,()=>settle(null))
+   return
+  }
+  if(held)return
+  if(!state.mix){
+   state.mix=install(state.art,tag)
+   state.art=null
+   return
+  }
+  state.time+=Math.max(0,Math.min(.05,dt))
+  const t=Math.min(1,state.time/.32)
+  state.mix(t*t*(3-2*t))
+  if(t===1){state.mix=null;state.done=true}
  }
 }
 export async function propDetail(id){

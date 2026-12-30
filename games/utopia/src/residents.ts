@@ -4,7 +4,7 @@ import { head } from './portrait.ts'
 import { outerwear } from './wardrobe.ts'
 import { handShape, inPajamas, pack, padded, pajamaColor, pajamas, wristCheck, wristwatch } from './personal.ts'
 import { hobbyHands } from './socialArt.ts'
-import { hoe } from './islanders.ts'
+import { drawHoe, farmArm, hoePose } from './fieldTools.ts'
 // Residents are small articulated figures. All shapes here are shared across the city.
 // +X is forward, Y up. Walk phase comes from distance travelled, not wall-clock time.
 import * as T from 'three'
@@ -168,16 +168,12 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     }
     return
   }
-  if (!young && p.farm !== undefined && !p.visit) {
-    if (!wet) {
-      k.cyl(0, 1.04, 0, 0.67, 0.034, 0xecc074)
-      k.add('cone', 0, 1.127, 0, 0.51, 0.174, 0.51, 0xd09a4f)
-    }
-    if (p.action === '松土除草') {
-      const b = hoe(time, p.id)
-      k.rod(0.04, 0.71, 0.24, b.x, b.y, 0.24, 0.043, 0x86562c)
-      k.box(b.x, b.y, 0.24, 0.084, 0.152, 0.21, 0x525558)
-    }
+  const farmer = !young && p.farm !== undefined && !p.visit && !wet
+  const tool = farmer && p.action === '松土除草' ? hoePose(time,p.id,p.speed) : undefined
+  if (farmer) {
+    k.cyl(0, 1.04, 0, 0.67, 0.034, 0xecc074)
+    k.add('cone', 0, 1.127, 0, 0.51, 0.174, 0.51, 0xd09a4f)
+    if (tool) drawHoe(k, tool, near)
   }
   const bob = moving ? 0.016 * (1 - sw * sw) : 0.003 * cos(time * 2.9 + p.id),
     y = 0.825 + bob,
@@ -331,7 +327,7 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     k.rod(hemX, hemY, z, foot, ankle, z, 0.102, wool, near ? wear.cotton : 0)
     drawFoot(k, foot, ankle, z, pitch, shoe >= 0.5, shoes, near)
     if(hands) {cafeArm(k,hands,s,skin,cloth); continue}
-    if (!young && !moving && !wet && !p.visit && hobbyHands(k, p, s, bob, time, cloth, skin, near)) continue
+    if (!young && !moving && !wet && !p.visit && !tool && hobbyHands(k, p, s, bob, time, cloth, skin, near)) continue
     const hold = wet && s === handSide
     let armZ = s * (reading ? 0.19 : lap ? 0.105 : tucked ? .13 : 0.181 - 0.049 * lie), elbowZ = armZ
     let elbowY = lerp(0.494, young ? 0.333 + 0.245 / height : 0.603, reach) + bob
@@ -376,6 +372,15 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
       hand = 0.228 + 0.036 * sin(time * 3 + s)
       handY = 0.58 + 0.066 * sin(time * 4 + s) + bob
     }
+    if (tool) {
+      const {palm,joint}=farmArm(tool,s,bob)
+      hand=palm.x
+      handY=palm.y
+      armZ=palm.z
+      elbow=joint.x
+      elbowY=joint.y
+      elbowZ=joint.z
+    }
     const shoulder = s * (tucked ? .125 : 0.151 - 0.023 * lie)
     if(near && !hold && !reading && !motion?.brace && !check && reach<.001) {
       k.rod(0, .601+bob, shoulder-s*.002, elbow, elbowY, elbowZ, .109, cloth, wear.cotton, sleeve)
@@ -386,7 +391,7 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     }
     k.rod(elbow, elbowY, elbowZ, hand, handY, armZ, 0.093, jacket === 2 ? skin : cloth, jacket === 2 ? 12 : near ? wear.cotton : 0)
     if (near) {
-      handShape(k, hand, handY, armZ, s, skin, hold || !!reading, hold ? 1 : Math.max(s < 0 ? check : 0, reach))
+      handShape(k, hand, handY, armZ, s, skin, hold || !!reading || !!tool, hold || tool ? 1 : Math.max(s < 0 ? check : 0, reach))
       if (watch && s < 0) wristwatch(k, hand, handY, armZ, elbow, elbowY, elbowZ, check)
     } else k.ball(hand, handY, armZ, 0.092, 0.101, 0.091, skin, 12)
     if (reading) {

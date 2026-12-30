@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import * as T from '../dist/vendor/three.module.js'
-import {Daylight,daylight,defaultBrightness,lightFrame} from '../dist/daylight.js?v=2.22.42'
+import {Daylight,daylight,defaultBrightness,lightFrame} from '../dist/daylight.js?v=2.22.45'
 
 import {separationViews} from '../tools/study-views.mjs'
-import {free,makePort,trace} from '../dist/world.js?v=2.22.42'
-import {deckAt} from '../dist/layout.js?v=2.22.42'
+import {free,makePort,trace} from '../dist/world.js?v=2.22.45'
+import {deckAt} from '../dist/layout.js?v=2.22.45'
 
 const boxes=makePort(),views=separationViews()
 assert.equal(views.length,24)

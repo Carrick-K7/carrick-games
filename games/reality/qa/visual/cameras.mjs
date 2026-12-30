@@ -10,6 +10,47 @@ export function cameras(group){
  const take=(id,cam,modes=[0,2])=>{
   for(const mode of modes)result[id+mode]=cam.with(5,mode)
  }
+ if(group==='boon'||group==='rail'){
+  // Original western sawtooth and eastern end-on berths in 22009.
+  // These numbers are independent of the generated fittings and trims.
+  const c=Math.cos(-.34557),s=Math.sin(-.34557)
+  const map=(x,z)=>[-12746.6+c*x-s*z,1182.5+s*x+c*z]
+  const from=(x,y,z,u,v,d,f)=>aim(...map(x,z),...map(u,d),y,v,f)
+  if(group==='rail'){
+   const u=-32.8+1.34
+   for(let j=0;j<=24;j++){
+    const x=u+(j-12)*.064
+    take('sweep'+String(j).padStart(2,'0')+'-',from(x,.929,10.99,x,.929,9.2,.868))
+   }
+  }else{
+   for(let i=0;i<15;i++){
+    const name='b'+String(i+1).padStart(2,'0')+'-'
+    const x=-72+i*19.6,v=5.65-6.2*(i-6)
+    const gate=i<6?from(x,1.67,15,x,2.4,2.1,1.04):from(62.03,1.67,v+2.72,69.8,2.19,v+2.72,1.123)
+    const seat=i<6?from(x+4.67,1.52,6.48,x+5.7,.745,4.2,.96):from(63.55,1.5,v+1.26,65.59,.813,v-.526,.918)
+    const board=i<6?from(x+.728,1.74,6.19,x,3.35,2.31,.757):from(66.31,1.74,v+1.61,69.566,3.06,v,.896)
+    take(name+'line-',gate,[0,1,2])
+    take(name+'seat-',seat)
+    take(name+'sign-',board)
+   }
+   take('from-west-',from(-54.65,1.67,12.7,-30,2.17,7.32,1.141))
+   take('from-east-',from(60,1.67,8.4,63,1.71,-29.92,1.152))
+   take('from-mrt-',from(2.5,1.67,57.1,2.5,2.29,32.5,1.135))
+   take('from-alighting-',from(51.25,1.67,-28.59,48.46,2.51,-27,1.211))
+   take('from-works-',from(59,1.67,-51.5,62.7,2.28,-52.81,1.147))
+   take('from-service-',from(64.8,1.67,16.19,65.48,1.75,20.73,1.16))
+   take('from-shop-',from(56.39,1.67,16.28,61.17,1.96,17.36,1.07))
+   take('from-paving-',from(-31.32,1.67,10.76,-31.55,.124,8.98,1.064))
+   take('from-joist-',from(-35.16,1.67,6.17,-32.63,4.14,4.17,1.258))
+   take('from-rail-',from(-32.48,1.327,9.7,-31.49,.942,8.53,.879))
+   take('from-dais-',from(-33.97,1.167,9.72,-34.141,.19,9.12,.847))
+   take('from-bus-',from(-36.65,2.3,-1.94,-32.56,2.29,2.1,.968))
+   take('from-high-',from(-80,2.943,-.519,-88,5.71,-1,.857))
+   take('from-bend-',from(-83.6,2.595,-4.987,-91.6,5.742,-4,.894))
+   take('from-throat-',from(91.548,2.774,-72.42,92,5.519,-82,.71))
+   take('from-side-',from(43.27,2.07,-41.862,49.3,3.08,-41,.973))
+  }
+ }
  if(group==='sg'||group==='sz'){
   const bank=JSON.parse(readFileSync(new URL('./'+group+'-poses.json',import.meta.url)))
   for(const [name,cam] of Object.entries(bank))take(name+'-',cam)

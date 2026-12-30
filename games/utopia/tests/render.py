@@ -16,6 +16,10 @@ def run(name):
   return ctx.program(vertex_shader=vert+v,fragment_shader=frag+f)
  sh=d['shaders']
  mat=prog(sh['vert'],sh['frag'])
+ # As in the WebGL display, a folded leaf uses its own fragment path.
+ surfaces=[mat]
+ if any(m.get('leaf') for m in d['meshes']):
+  surfaces.append(prog(sh['vert'],'#define UTOPIA_CROPS 1\n'+sh['frag']))
  shadow=prog('uniform mat4 lightPV; void main(){gl_Position=lightPV*instanceMatrix*vec4(position,1.);}', 'void main(){color=vec4(1.);}')
  back=prog('out vec3 ray;uniform mat4 inv;void main(){gl_Position=vec4(position,1.);ray=(inv*vec4(position.xy,1.,1.)).xyz;}',sh['skyFrag'])
  water=prog(sh['waterVert'],sh['waterFrag'])
@@ -104,7 +108,7 @@ def run(name):
  uniforms['asphalt']=15
  uniforms['sward']=5
  uniforms['gneiss']=3
- for pr in [shadow,mat,back,water,post,blur]:
+ for pr in [shadow,*surfaces,back,water,post,blur]:
   for key,val in uniforms.items():
    if key not in pr:continue
    if isinstance(val,(np.ndarray,list)):pr[key].write(f32(val))
@@ -121,13 +125,24 @@ def run(name):
   for key in ('mat','col','fx'):m[key]=attribute(m[key])
   count=len(m['mat'])//16
   if (len(m['mat']),len(m['col']),len(m['fx']))!=(16*count,3*count,4*count):raise ValueError('Bad instance count')
+ # Both colour and depth see a folded crop leaf from either side.
+ class Leaf:
+  def __init__(self,array):
+   self.array=array
+  def render(self,instances):
+   ctx.disable(gl.CULL_FACE)
+   try:self.array.render(instances=instances)
+   finally:ctx.enable(gl.CULL_FACE)
  packets=[]
  for m in d['meshes']:
   p,n,uv=data[m['kind']]
   attrs=[(p,'3f','position'),(ctx.buffer(f32(m['mat'])),'16f/i','instanceMatrix')]
   solid=ctx.vertex_array(shadow,attrs)
   attrs.extend([(n,'3f','normal'),(uv,'2f','uv'),(ctx.buffer(f32(m['col'])),'3f/i','tint'),(ctx.buffer(f32(m['fx'])),'4f/i','fx')])
-  packets.append((solid,ctx.vertex_array(mat,attrs),len(m['mat'])//16,m['show'],m['static']))
+  visible=ctx.vertex_array(surfaces[1] if m.get('leaf') else mat,attrs)
+  if m.get('leaf'):
+   solid,visible=Leaf(solid),Leaf(visible)
+  packets.append((solid,visible,len(m['mat'])//16,m['show'],m['static']))
  lf.use();lf.clear();ctx.enable(gl.DEPTH_TEST|gl.CULL_FACE)
  for va,_,cnt,_,stat in packets:
   if stat:va.render(instances=cnt)
@@ -172,14 +187,16 @@ def run(name):
   ctx.enable(gl.DEPTH_TEST)
  mb.use();mb.clear()
  horizon(d['reflectionView'])
- mat['viewMatrix'].write(f32(d['reflectionView']))
- mat['cameraPosition'].write(f32(d['reflectionEye']))
- mat['capture'].value=1.
+ for surface in surfaces:
+  surface['viewMatrix'].write(f32(d['reflectionView']))
+  surface['cameraPosition'].write(f32(d['reflectionEye']))
+  surface['capture'].value=1.
  for m,(_,va,cnt,show,_) in zip(d['meshes'],packets):
   if m['reflect']:va.render(instances=cnt)
- mat['capture'].value=0.
- mat['viewMatrix'].write(f32(d['m']))
- mat['cameraPosition'].write(f32(d['eye']))
+ for surface in surfaces:
+  surface['capture'].value=0.
+  surface['viewMatrix'].write(f32(d['m']))
+  surface['cameraPosition'].write(f32(d['eye']))
  mirror.use(7)
  target.use();target.clear()
  horizon(d['m'])
