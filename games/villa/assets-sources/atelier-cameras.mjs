@@ -1,3 +1,4 @@
+import { dressingViews } from './dressing-views.mjs';
 import { nightstandViews } from './nightstand-views.mjs';
 import { casingViews } from './casing-views.mjs';
 import { hemViews } from './hem-views.mjs';
@@ -259,4 +260,10 @@ export const beside=Object.keys(nightstandViews);
 for(const name of beside){
   if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
   cameras[name]=nightstandViews[name];
+}
+
+export const toilette=Object.keys(dressingViews);
+for(const name of toilette){
+  if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
+  cameras[name]=dressingViews[name];
 }

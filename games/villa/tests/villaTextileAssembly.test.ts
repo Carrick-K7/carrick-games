@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { beforeAll, afterAll, expect, it, vi } from 'vitest';
+import { beforeFurnishedScene } from './villaFurnishedScene.js';
+import { afterAll, expect, it, vi } from 'vitest';
 import { STAIR_HOLE, VILLA_BLOCKS } from '../src/villaWorld.js';
 import { furnishVilla } from '../src/villaFurnishings.js';
 import { clothCutAt } from '../src/villaUpholsteryFinish.js';
@@ -10,7 +11,7 @@ import { checkSection } from './villaTextileSection.js';
 // switches restore the regular meshes even when a callback throws.
 const root = new THREE.Scene();
 let kit: ReturnType<typeof furnishVilla>;
-beforeAll(() => {
+beforeFurnishedScene('TextileAssembly', () => {
   const context = new Proxy({}, { get: () => () => undefined, set: () => true });
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => context }) });
   try { kit = furnishVilla(root); } finally { vi.unstubAllGlobals(); }

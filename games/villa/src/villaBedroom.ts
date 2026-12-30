@@ -1,6 +1,11 @@
+import { VillaCloseStock } from './villaCloseStock.js';
+import { brushNap } from './villaVanityBrush.js';
+import { finishBureau } from './villaVanityFinish.js';
+import { cutCrystal,layerFlacon } from './villaVanityCrystal.js';
+import { dressingSet,stoneApron } from './villaVanityObjects.js';
 import * as THREE from 'three';
 import { villaMaterial } from './villaModel.js';
-import { cabinetPull, panel, surround, vessel, type Section }  from './villaFittingGeometry.js';
+import { cabinetPull, panel, surround, vessel }  from './villaFittingGeometry.js';
 import { FittedCaseBuilder, fittedVeneer, wovenCloth } from './villaCabinetDressings.js';
 import { createVillaRoomMirror } from './villaInteriorMirror.js';
 import type { VillaCollider } from './villaWorld.js';
@@ -13,8 +18,14 @@ export { VILLA_MASTER_VANITY, VILLA_MASTER_MIRROR, VILLA_MASTER_STOOL } from './
 export const VILLA_VANITY_ACCESSORIES = ['brush-cup', 'lipstick', 'compact', 'perfume-bottle', 'jewelry-tray'] as const;
 
 /** Scene-owned joinery; controller owns pure wardrobe state, no DOM or render targets. */
-export function createVillaBedroom(parent: THREE.Object3D): { vanity: THREE.Mesh; colliders: VillaCollider[]; update(state?: VillaWardrobeState, lightOn?: boolean): boolean } {
-  const b = new FittedCaseBuilder(parent, 'Villa master bedroom');
+export function createVillaBedroom(parent: THREE.Object3D, cabinetDetail?:VillaCloseStock): { vanity: THREE.Mesh; colliders: VillaCollider[]; update(state?: VillaWardrobeState, lightOn?: boolean): boolean } {
+  const v = VILLA_MASTER_VANITY;
+  const surface=v.y+v.height;
+  const station=new THREE.Box3(
+    new THREE.Vector3(v.x-v.width/2,surface-.062,v.z-v.depth/2),
+    new THREE.Vector3(v.x+v.width/2,surface+.318,v.z+v.depth/2));
+  const detail=cabinetDetail?new VillaCloseStock([station],.0036):undefined;
+  const b = new FittedCaseBuilder(parent, 'Villa master bedroom',detail);
   const oak = fittedVeneer('#b69771', 0xfff1dd), shadowOak = fittedVeneer('#786047', 0x9b806a);
   const linen = wovenCloth('#e4ddca', 'oxford'), sage = villaMaterial('#98a18a', .80);
   const brass = villaMaterial('#b99b65', 0.34, 0.72), stone = villaMaterial('#eee5d6', 0.43);
@@ -22,16 +33,12 @@ export function createVillaBedroom(parent: THREE.Object3D): { vanity: THREE.Mesh
   // whose scene deliberately omits the expensive environment prefilter.
   const mirror = createVillaRoomMirror('master', '#d1dfe0'); mirror.name = 'Bedroom polished mirror';
   const glow = villaMaterial('#fff0d7', 0.55); glow.emissive.set('#ffddb0'); glow.emissiveIntensity = 0.65;
-  const charcoal = villaMaterial('#484039', 0.75), rose = villaMaterial('#b66c75', 0.63);
+  const charcoal = villaMaterial('#ffffff', .831), rose = villaMaterial('#b66c75', 0.63);
+  charcoal.vertexColors=true;charcoal.map=brushNap();
   const porcelain = villaMaterial('#e6e2d7', .22);
-  const crystal = new THREE.MeshStandardMaterial({color:0xffffff,roughness:.135,metalness:.08,flatShading:true,
-    vertexColors:true,transparent:true,depthWrite:false}); crystal.name = 'Vanity/cut crystal';
+  const crystal = cutCrystal();
+  finishBureau(stone,porcelain,rose);
   stone.userData.villaInteriorFinish='limestone'; stone.userData.villaInteriorSwatchTint=0xfff8ee;
-  const facets = (sections:Section[],tint:string,alpha:number,sides=10) => {
-    const g=vessel(sections,sides,.68), color=new THREE.Color(tint), count=g.getAttribute('position').count, rgba=new Float32Array(count*4);
-    for(let i=0;i<count;i++){rgba[i*4]=color.r;rgba[i*4+1]=color.g;rgba[i*4+2]=color.b;rgba[i*4+3]=alpha;}
-    g.setAttribute('color',new THREE.BufferAttribute(rgba,4)); return g;
-  };
   const marker = (kind: string, x: number, y: number, z: number, data: Record<string, unknown> = {}) => {
     const node = new THREE.Object3D(); node.name = `Bedroom/${kind}`; node.position.set(x, y, z);
     node.userData = { kind, ...data }; b.root.add(node); return node;
@@ -39,7 +46,6 @@ export function createVillaBedroom(parent: THREE.Object3D): { vanity: THREE.Mesh
   const w = VILLA_MASTER_WARDROBE;
   const wardrobe = createVillaWardrobe(b.root); b.colliders.push(...wardrobe.colliders);
 
-  const v = VILLA_MASTER_VANITY;
   marker('dressing-table', v.x, v.y, v.z, { openKneeSpace: true, kneeWidth: v.kneeWidth, kneeHeight: v.kneeHeight, drawers: 2 });
   b.at(v.x, v.y, v.z, 0, () => {
     // Table is open underneath: independent legs/drawers, not a solid cabinet box.
@@ -71,37 +77,20 @@ export function createVillaBedroom(parent: THREE.Object3D): { vanity: THREE.Mesh
       b.collide(x, 0.525, 0.015, drawerWidth, 0.24, v.depth - .01);
     }
     b.box(0, 0.743, 0, v.width - 0.07, 0.055, v.depth - 0.04, oak, 0.017);
-    b.box(0, 0.789, 0, v.width, 0.062, v.depth, stone, 0.027);
+    const stillLife=(fine:boolean)=>{
+      b.geometry(stoneApron(v.width,v.depth,fine),stone);
+      dressingSet(b,v.width,{brass,porcelain,crystal,rose,charcoal,shadowOak},fine);
+    };
+    if(detail)detail.model(()=>stillLife(false),()=>stillLife(true));
+    else stillLife(false);
     b.collide(0, 0.715, 0, v.width, 0.105, v.depth);
 
     // Two orderly accessory groups leave a generous clear worktop in the middle.
     const trayX = -v.width / 2 + .48, perfumeX = trayX - .18, lipstickX = trayX + .08;
     const compactX = v.width / 2 - .62, cupX = v.width / 2 - .25;
     marker('jewelry-tray', v.x + trayX, v.y + v.height, v.z + .08);
-    b.geometry(vessel([[0, 0], [.222, 0, .105], [.247, .005, .125], [.262, .014, .141], [.270, .039, .145],
-      [.268, .044, .143], [.262, .045, .137], [.251, .019, .127], [.229, .014, .108], [0, .014]], 32, .48), porcelain, [trayX, .82, .07]);
-    for (const [dx, dz, size] of [[.165, .024, .026], [.18, -.035, .017]]) {
-      b.geometry(new THREE.TorusGeometry(size, .003, 7, 20), brass, [trayX + dx, .838, .07 + dz], [Math.PI / 2, 0, .12]);
-    }
     marker('perfume-bottle', v.x + perfumeX, v.y + v.height, v.z + .035);
-    // A double-wall decanter: thick heel, shoulder, neck and returned clear lip.
-    // The amber fill has its own level inside, not an opaque tan bottle painted gold.
-    b.geometry(facets([[0,0],[.060,0,.043],[.071,.011,.054],[.073,.03,.055],[.073,.136,.055],
-      [.061,.153,.046],[.026,.169,.022],[.025,.190,.022],[.019,.190,.016],[.019,.172,.016],[.059,.146,.044],
-      [.066,.132,.050],[.066,.025,.050],[.054,.018,.038],[0,.018]],'#e9f3f0',.34),crystal,[perfumeX,.834,.035]);
-    b.geometry(facets([[0,.019],[.053,.019,.037],[.065,.026,.049],[.065,.104,.049],[.063,.102,.047],[0,.102]],'#bd8149',.85),crystal,[perfumeX,.834,.035]);
-    b.geometry(facets([[.016,-.014,.014],[.017,.008,.015],[.022,.014,.019],[.039,.025,.027],[.045,.049,.030],
-      [.031,.066,.024],[.020,.076,.016],[0,.078]],'#e9e0ce',.69,8),crystal,[perfumeX,1.022,.035]);
-    b.geometry(vessel([[.023,0],[.028,.002],[.028,.011],[.024,.013],[.021,.011]],14),brass,[perfumeX,1.009,.035]);
     marker('lipstick', v.x + lipstickX, v.y + v.height, v.z + .11);
-    b.geometry(vessel([[0, 0], [.022, 0], [.026, .003], [.026, .048], [.027, .050], [.027, .056], [.023, .058],
-      [.022, .091], [.019, .092], [.018, .074]], 20), brass, [lipstickX, .834, .11]);
-    const bullet = vessel([[.017, 0], [.018, .012], [.018, .041], [.017, .046], [.014, .048], [.010, .0495], [0, .050]], 20);
-    const points = bullet.getAttribute('position');
-    for (let i = 0; i < points.count; i++) {
-      const y = points.getY(i); points.setY(i, y + THREE.MathUtils.smoothstep(y, .012, .041) * points.getX(i) * .85);
-    }
-    bullet.computeVertexNormals(); b.geometry(bullet, rose, [lipstickX, .919, .11]);
     marker('compact', v.x + compactX, v.y + v.height, v.z + .1, { open: true });
     b.geometry(vessel([[0, 0], [.071, 0], [.081, .004], [.085, .010], [.085, .027], [.082, .031],
       [.071, .031], [.067, .025], [.066, .010], [0, .010]]), brass, [compactX, .82, .1]);
@@ -112,27 +101,6 @@ export function createVillaBedroom(parent: THREE.Object3D): { vanity: THREE.Mesh
     b.cylinder(compactX, .923, .008, .069, .069, .0035, mirror, [lidAngle, 0, 0], 28);
     b.beam([compactX - .036, .842, .016], [compactX + .036, .842, .016], .0065, brass, 10);
     marker('brush-cup', v.x + cupX, v.y + v.height, v.z - .13, { brushes: 5 });
-    b.geometry(vessel([[0,.004],[.047,.004],[.050,0],[.057,0],[.062,.006],[.061,.016],
-      [.069,.147],[.071,.156],[.069,.161],[.064,.162],[.061,.157],[.059,.141],[.050,.021],[.045,.014],[0,.014]],20),porcelain,[cupX,.82,-.13]);
-    // A fan, powder mop, shader, lip and angled brow brush. Each complete tool
-    // leans from the floor; ferrule, handle and tip have the same local axis.
-    for(const [dx,dz,length,tilt,twist,breadth,depth] of [
-      [-.017,-.013,.264,.205,-.16,.040,.012],[.014,-.021,.299,-.16,.07,.029,.025],
-      [-.009,.011,.211,.094,.15,.015,.009],[.021,-.002,.234,-.16,-.10,.011,.008],[-.018,.020,.188,.26,.19,.026,.008],
-    ]) {
-      const position:[number,number,number]=[cupX+dx,.834,-.13+dz],rotation:[number,number,number]=[twist,0,tilt];
-      b.geometry(vessel([[0,0],[.003,.001],[.005,.02],[.0075,length-.047],[.008,length-.021]],9),shadowOak,position,rotation);
-      b.geometry(vessel([[.008,length-.025],[.010,length-.024],[.009,length-.019],[breadth*.58,length+.005,depth*.76],
-        [breadth*.63,length+.010,depth*.81]],10),brass,position,rotation);
-      b.geometry(vessel([[breadth*.58,length+.009,depth*.75],[breadth*.77,length+.024,depth*.91],
-        [breadth,length+.043,depth],[breadth*.85,length+.055,depth*.77],[breadth*.42,length+.065,depth*.45,.004],
-        [0,length+.068,0,.006]],12),charcoal,position,rotation);
-    }
-    // A horn comb lying on its spine, with open spaces between tapered teeth.
-    const combX = cupX-.30;
-    b.geometry(panel(.216,.029,.011,.008,.0015),shadowOak,[combX,.826,-.124],[-Math.PI/2,0,.12]);
-    for(let i=0;i<12;i++) b.geometry(new THREE.ConeGeometry(.0055,.045+(i%3)*.002,4).rotateX(Math.PI/2), shadowOak,
-      [combX-.073+.012*i,.825,-.093]);
   });
 
   const m = VILLA_MASTER_MIRROR;
@@ -168,9 +136,12 @@ export function createVillaBedroom(parent: THREE.Object3D): { vanity: THREE.Mesh
   const seatMarker = new THREE.Object3D(); seatMarker.name = 'relax-seat/stool-dressing';
   seatMarker.position.set(seat.seat.x, seat.seat.y, seat.seat.z); seatMarker.userData = { ...seat, modelOrigin: seat.origin }; b.root.add(seatMarker);
   b.finish();
+  if(detail)cabinetDetail!.include(detail);
   b.root.userData.bedroom = { wardrobeBays: w.bays, wardrobeDoors: 10, dressingTable: true, mirror: true, accessories: [...VILLA_VANITY_ACCESSORIES] };
   const vanity = b.root.getObjectByProperty('material', crystal);
   if (!(vanity instanceof THREE.Mesh)) throw Error('Missing cut crystal');
+  layerFlacon(vanity.geometry);
+  detail?.withFine(()=>layerFlacon(vanity.geometry));
   return { vanity, colliders: b.colliders, update(state, lightOn = true) {
     glow.emissiveIntensity = lightOn ? 0.65 : 0;
     return wardrobe.update(state, lightOn);
