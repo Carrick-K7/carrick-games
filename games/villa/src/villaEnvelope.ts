@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { registerSoffits } from './villaSlabCover.js';
 import { villaQuarryStone, villaBeddedStone } from './villaQuarryFinish.js';
 import { faceVillaStone } from './villaAshlar.js';
 import { fitVillaLanterns, type VillaEntryGlass } from './villaEntryLantern.js';
@@ -174,5 +175,7 @@ export function createVillaEnvelope(parent: THREE.Object3D, m: VillaSurfaces,
   },quarry);
   fitRoomLining(shell,interior);
   fitCeiling(shell,interior);
-  shell.finish(); return shell.root;
+  shell.finish();
+  registerSoffits(shell.root, interior.ceiling, VILLA_BLOCKS);
+  return shell.root;
 }

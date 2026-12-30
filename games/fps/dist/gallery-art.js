@@ -1,4 +1,4 @@
-import {galleries,upperLevel as H,slab} from './gallery.js?v=2.22.44'
+import {galleries,upperLevel as H,slab} from './gallery.js?v=2.22.47'
 
 const steel=0x37464b, ink=0x1e2c32, trim=0xeab551,white=0xe5e1cb
 // Clip edge flashing to the union of adjacent slabs. Shared edges,
@@ -31,7 +31,7 @@ function rim(g,trim,a){
   g.box(0,H-.308,-.025,len,.047,.152,steel)
   g.box(0,H-.009,-.041,len,.035,.153,0xc79637)
   // Galvanised stops, paired bolt heads and a rolled lip.
-  trim.box(0,H-.064,.028,len,.021,.015,0x7b8a8c)
+  g.box(0,H-.064,.028,len,.021,.015,0x7b8a8c)
   for(let u=-len*.5+.24;u<len*.5-.12;u+=2.6){
    trim.box(u,y,.026,.098,.262,.021,steel)
    for(const dy of [-.067,.067])

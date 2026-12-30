@@ -1,6 +1,7 @@
 import { VillaRangePage } from './villaRangePage.js';
 import { finishKeepsBounds, finishUsesTuples } from './villaSurfaceBounds.js';
 import * as THREE from 'three';
+import { fittedSlabCover } from './villaSlabCover.js';
 import type { VillaCloseStock } from './villaCloseStock.js';
 import { VillaVisibleRanges } from './villaVisibleRanges.js';
 import { VillaWallVisibility } from './villaWallVisibility.js';
@@ -15,6 +16,7 @@ type Slot = {page?:VillaRangePage; mesh:THREE.Mesh; source:THREE.BufferGeometry;
  * submitted so hardware driving retains range/box culling instead of drawing the whole world. */
 export class VillaStaticView {
   private cold = true;
+  private readonly behindSlab: ReturnType<typeof fittedSlabCover>;
   private readonly candidates: Slot[] = [];
   private readonly viewport = new THREE.Vector4();
   private readonly hidden: THREE.Mesh[] = [];
@@ -32,6 +34,7 @@ export class VillaStaticView {
   private targetMatrix: THREE.Matrix4 | null = null;
   private readonly wallHides = (local: THREE.Box3) => this.walls!.hidden(this.targetMatrix ? this.worldBounds.copy(local).applyMatrix4(this.targetMatrix) : local);
   constructor(root: THREE.Object3D, softwareWallCulling = false, private readonly sunLight: THREE.DirectionalLight | null = null, detail?: VillaCloseStock) {
+    this.behindSlab = fittedSlabCover(root);
     this.walls = softwareWallCulling ? new VillaWallVisibility(root) : null;
     const register = (object:THREE.Object3D) => {
       if (!(object instanceof THREE.Mesh) || !object.frustumCulled || object instanceof THREE.InstancedMesh || object instanceof THREE.SkinnedMesh || object.morphTargetInfluences) return;
@@ -102,7 +105,13 @@ export class VillaStaticView {
     const useWalls = this.walls && !shadows.enabled && !shadowUpdating && !root.overrideMaterial && renderer.getRenderTarget?.()?.depthBuffer !== false && !renderer.localClippingEnabled &&
       !renderer.clippingPlanes?.length && !renderer.xr?.isPresenting && renderer.getCurrentViewport &&
       this.walls.prepare(camera,renderer.getCurrentViewport(this.viewport).z,this.viewport.w);
+    // A primary colour pass can skip the entire cabinet, including moving
+    // doors. Keep shadow refreshes, security views and clipped passes intact.
+    const covered = this.behindSlab && slot === 0 && !shadowUpdating && !root.overrideMaterial &&
+      !renderer.localClippingEnabled && !renderer.clippingPlanes?.length && !renderer.xr?.isPresenting &&
+      renderer.getRenderTarget?.()?.depthBuffer !== false ? this.behindSlab(camera) : undefined;
     try {
+      if (covered) covered.visible = false;
       for (const item of this.candidates) {
         const {mesh,source,ranges}=item;
         if (!mesh.visible || mesh.geometry !== source) continue;
@@ -139,6 +148,7 @@ export class VillaStaticView {
       if (slot === 0 && !shadows.enabled) this.warmEye(renderer, root, camera);
       renderer.render(root,camera);
     } finally {
+      if (covered) covered.visible = true;
       for (const item of this.replaced) item.mesh.geometry=item.source;
       for (const mesh of this.hidden) mesh.visible=true;
       this.replaced.length=this.hidden.length=0;

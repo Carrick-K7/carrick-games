@@ -44,7 +44,7 @@ export function createVillaBedroom(parent: THREE.Object3D, cabinetDetail?:VillaC
     node.userData = { kind, ...data }; b.root.add(node); return node;
   };
   const w = VILLA_MASTER_WARDROBE;
-  const wardrobe = createVillaWardrobe(b.root); b.colliders.push(...wardrobe.colliders);
+  const wardrobe = createVillaWardrobe(b.root,cabinetDetail); b.colliders.push(...wardrobe.colliders);
 
   marker('dressing-table', v.x, v.y, v.z, { openKneeSpace: true, kneeWidth: v.kneeWidth, kneeHeight: v.kneeHeight, drawers: 2 });
   b.at(v.x, v.y, v.z, 0, () => {

@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.js'
-import {Pack,texture,PI} from './geo.js?v=2.22.44'
-import {frontage,doorHead} from './gallery.js?v=2.22.44'
-import {halls} from './layout.js?v=2.22.44'
+import {Pack,texture,PI} from './geo.js?v=2.22.47'
+import {frontage,doorHead} from './gallery.js?v=2.22.47'
+import {halls} from './layout.js?v=2.22.47'
 const ink=0x1b282e,beam=0x475153,safety=0xd08b27,rust=0x8c3920,ivory=0xc6c6b4,glass=0x324657,white=0xffffff
 function plaques(m){
  for(const a of [...halls,{id:4,coat:0x1f3236,code:'B',sign:'EAST  QUAY'}]){
@@ -125,8 +125,8 @@ function services(g,trim,{w,d,h,id}){
    g.box(x+s*.451,y,z,.137,1.117,.442,beam)
    g.cyl(x,y,z,.811,.378,.811,ink,'flat',0,0,PI/2)
    for(const k of [-1,1])g.cyl(x+.205*k,y,z,.958,.054,.958,0xa96536,'flat',0,0,PI/2)
-   trim.cyl(x-s*.244,y,z,.556,.057,.556,beam,'flat',0,0,PI/2)
-   trim.cyl(x-s*.297,y,z,.216,.073,.216,0xadaca0,'flat',0,0,PI/2)
+   g.cyl(x-s*.244,y,z,.556,.057,.556,beam,'flat',0,0,PI/2)
+   g.cyl(x-s*.297,y,z,.216,.073,.216,0xadaca0,'flat',0,0,PI/2)
    g.cyl(x,y-.607,z+.36,.064,1.133,.064,ink)
    trim.cyl(x,y-1.122,z+.36,.118,.239,.118,0x9c7337)
    trim.cyl(x,y-1.244,z+.36,.077,.092,.077,ink)
@@ -227,7 +227,7 @@ function overhead(g,trim,a){
    g.cyl(cx+s*.902,y-.118,z,.746,.113,.746,ink,'flat',0,0,PI/2)
    trim.cyl(cx+s*1.412,y-.082,z,.448,.067,.448,beam,'flat',0,0,PI/2)
    trim.cyl(cx+s*1.454,y-.082,z,.214,.032,.214,ivory,'flat',0,0,PI/2)
-   trim.box(cx,y+.066,z+s*.61,2.882,.089,.069,beam)
+   g.box(cx,y+.066,z+s*.61,2.882,.089,.069,beam)
    for(const k of [-1,1]){
     g.box(cx+s*.846,top+.003,z+k*.406,.451,.635,.206,ink)
     trim.cyl(cx+s*.846,top+.003,z+k*.538,.26,.077,.26,0x778081,'flat',PI/2)
@@ -268,18 +268,18 @@ function portals(g,trim,a){
    g.box(u,h*.5,0,.197,h,.57,ink)
    g.box(u,h*.5,.288,.127,h,.066,0x849195,'plate',0,0,0,.09,h*.55)
    g.box(u,h*.5,-.282,.123,h,.049,beam)
-   trim.box(u-.069*k,h*.5,.321,.026,h,.022,0xa7adab)
+   g.box(u-.069*k,h*.5,.321,.026,h,.022,0xa7adab)
    for(const y of [.26,1.34,2.49,h-.26]){
-    trim.box(u,y,.329,.163,.086,.03,beam)
+    g.box(u,y,.329,.163,.086,.03,beam)
     trim.cyl(u,y,.358,.038,.046,.038,ivory,'flat',PI/2)
    }
    // A backed rubber bumper and a worn high-visibility sleeve on the jamb.
    const pad=k*(width*.5+.342)
    g.box(pad,.62,depth+.048,.253,1.23,.139,ink)
    g.box(pad,.654,depth+.127,.184,1.112,.067,0x313c40,'plate')
-   for(const y of [.841,.997])trim.box(pad,y,depth+.161,.193,.083,.028,0xda9e40)
-   for(const y of [.223,.43,.646,1.144])trim.box(pad,y,depth+.171,.131,.044,.022,0x5c6562)
-   trim.box(u,h+.188,.393,.27,.342,.306,a.coat)
+   for(const y of [.841,.997])g.box(pad,y,depth+.161,.193,.083,.028,0xda9e40)
+   for(const y of [.223,.43,.646,1.144])g.box(pad,y,depth+.171,.131,.044,.022,0x5c6562)
+   g.box(u,h+.188,.393,.27,.342,.306,a.coat)
    trim.box(u,h+.261,.556,.208,.023,.032,0x88989b)
   }
   // Recess the raised shutter into a folded hood and keep the lamp
@@ -297,8 +297,8 @@ function portals(g,trim,a){
   const lamp=side?.37:.744,bar=side?2.36:3
   g.box(0,h+.088,lamp,bar+.12,.049,.276,ink)
   for(const k of [-1,1]){
-   trim.box(0,h+.041,lamp+.106*k,bar+.07,.065,.034,beam)
-   trim.box(k*(bar/2+.018),h+.042,lamp,.054,.061,.209,beam)
+   g.box(0,h+.041,lamp+.106*k,bar+.07,.065,.034,beam)
+   g.box(k*(bar/2+.018),h+.042,lamp,.054,.061,.209,beam)
    trim.box(k*bar*.25,h+.019,lamp,.024,.026,.214,ink)
   }
   if(!side){

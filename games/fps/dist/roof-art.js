@@ -1,11 +1,11 @@
 import {TorusGeometry,Shape,ExtrudeGeometry} from './vendor/three.core.js'
-import {roofs,treads,roofPanels} from './roofs.js?v=2.22.44'
+import {roofs,treads,roofPanels} from './roofs.js?v=2.22.47'
 const frame=0x344951,shadow=0x16262d,aluminium=0xa9b9b8,safety=0xf0b546,light=0xffedc7
 // A continuous bend between the two pipe runs. Build unit geometry inside
 // the Pack part bound so the software renderer and shadow pass cull together.
 const radius=.154,rail=.071,side=2*(radius+rail*.5)
 const elbow=new TorusGeometry(radius/side,rail/(2*side),10,8,Math.PI/2)
-function handhold(g,a,h){
+function handhold(g,trim,a,h){
  const top=h+1.04,colour=0xd69a32
  for(const s of [-1,1]){
   const z=s===1?.32:-.49
@@ -16,7 +16,7 @@ function handhold(g,a,h){
   if(s<0){
    g.box(a,h+.024,z,.22,.048,.19,frame)
    g.box(a,h+.052,z,.167,.012,.134,aluminium)
-   for(const k of [-1,1])g.cyl(a+.07*k,h+.065,z,.024,.016,.024,shadow)
+   for(const k of [-1,1])trim.cyl(a+.07*k,h+.065,z,.024,.016,.024,shadow)
   }
  }
  g.beam([a,top,.32-radius],[a,top,-.49+radius],rail,rail,colour,'flat','cyl')
@@ -63,9 +63,9 @@ function ladderArt(g,trim,{x,z,h,s}){
   for(const y of [.33,1.87,3.37,4.87,5.78]){
    g.box(a,y,.083,.17,.24,.065,frame)
    g.box(a,y,.19,.058,.083,.233,aluminium)
-   for(const dy of [-.076,.076])g.cyl(a,y+dy,.12,.04,.04,.04,shadow,'flat',Math.PI/2)
+   for(const dy of [-.076,.076])trim.cyl(a,y+dy,.12,.04,.04,.04,shadow,'flat',Math.PI/2)
   }
-  handhold(g,a,h)
+  handhold(g,trim,a,h)
   // A pair of chevrons mark the ascent under the overhead screen.
   for(const y of [.056,.39])g.beam([k*.29,y+1.07,.087],[0,y+1.3,.087],.064,.018,safety)
   g.box(k*.803,5.89,1.442,.15,4.76,.18,frame)
@@ -112,7 +112,7 @@ function condenser(g,trim,{x,z,w,d,h},floor){
   for(let i=0;i<7;i++){
    const y=.399+i*.113
    g.box(0,y,edge+s*.027,2.04,.028,.081,0x3e5157,'flat',s*.52)
-   g.box(0,y-.014,edge+s*.056,2.04,.015,.012,0x6e7d80)
+   trim.box(0,y-.014,edge+s*.056,2.04,.015,.012,0x6e7d80)
   }
   for(const j of [-1,1]){
    g.box(1.038*j,.733,edge+s*.024,.038,.834,.051,frame)
@@ -128,7 +128,7 @@ function condenser(g,trim,{x,z,w,d,h},floor){
   g.box(side+.048*s,.737,-.58*s,.02,.184,.065,shadow)
   g.box(side+.056*s,.752,-.58*s,.022,.112,.026,aluminium)
   g.box(side+.047*s,.934,-.312*s,.008,.115,.245,frame)
-  for(const y of [.918,.954])g.box(side+.052*s,y,-.312*s,.005,.009,.18,aluminium)
+  for(const y of [.918,.954])trim.box(side+.052*s,y,-.312*s,.005,.009,.18,aluminium)
  }
  g.add('silo',0,1.276,0,1.738,.042,1.738,0x152126)
  for(let i=0;i<8;i++){
@@ -189,18 +189,18 @@ export function roofArt(g,m,word,areas){
     const edge=t-d/2
     g.box(0,y-.074,edge+.014,2.32,.042,.05,shadow)
     g.box(0,y-.022,edge+.022,2.33,.061,.063,0xe3a73c)
-    trim.box(0,y+.005,edge+.096,2.017,.009,.044,frame)
+    g.box(0,y+.005,edge+.096,2.017,.009,.044,frame)
     g.box(1.18,(y+.8)/2,t,.14,y+.8,d,coat,'plate',0,0,0,1,(y+.8)/3)
    })
    const post=(x,y,z)=>{
     g.box(x,y+.524,z,.055,1.01,.055,frame)
-    trim.box(x,y+.511,z,.066,.077,.066,aluminium)
+    g.box(x,y+.511,z,.066,.077,.066,aluminium)
     // Stanchions on the inclined runs extend into the tread, with
     // the foot plates exactly on top of each stepped mesh.
     const {y:v}=steps.find(step=>step.end>z+.006)
     const toe=Math.min(z+.06,f.d-.068)
-    trim.box(x,v+.019,toe,.121,.029,.129,frame)
-    trim.box(x,v+.046,z+.025,.088,.043,.108,0x607378)
+    g.box(x,v+.019,toe,.121,.029,.129,frame)
+    g.box(x,v+.046,z+.025,.088,.043,.108,0x607378)
    }
    for(const [a,b,y,dy] of [[0,5,0,3],[5,7,3,0],[7,12,3,3],[12,15,6,0]]){
     for(const side of [-1,1]){

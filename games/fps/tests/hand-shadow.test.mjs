@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import * as T from '../dist/vendor/three.module.js'
-import {handShadows} from '../dist/geo.js?v=2.22.44'
-import {contactLight,orientLights,anchorSun,sizeDepth} from '../dist/relight.js?v=2.22.44'
-import {Display} from '../dist/render.js?v=2.22.44'
+import {handShadows} from '../dist/geo.js?v=2.22.47'
+import {contactLight,orientLights,anchorSun,sizeDepth} from '../dist/relight.js?v=2.22.47'
+import {Display} from '../dist/render.js?v=2.22.47'
 import {loadArt} from '../tools/framebench.cjs'
 import {fittingViews,handViews} from '../tools/study-views.mjs'
-import {pickAttachment} from '../dist/attachments.js?v=2.22.44'
-import {equipment} from '../dist/loadout.js?v=2.22.44'
+import {pickAttachment} from '../dist/attachments.js?v=2.22.47'
+import {equipment} from '../dist/loadout.js?v=2.22.47'
 
 const {meshes}=await loadArt(),m={assets:meshes}
 for(const {material} of Object.values(meshes).flat())m[material]??=new T.MeshStandardMaterial({name:material})

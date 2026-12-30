@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import * as T from '../dist/vendor/three.core.js'
-import {boneNames} from '../dist/motion.js?v=2.22.44'
-import {mannequin,weighted} from '../dist/skin.js?v=2.22.44'
+import {boneNames} from '../dist/motion.js?v=2.22.47'
+import {mannequin,weighted} from '../dist/skin.js?v=2.22.47'
 import {loadArt} from '../tools/framebench.cjs'
 import {operatorViews} from '../tools/study-views.mjs'
 

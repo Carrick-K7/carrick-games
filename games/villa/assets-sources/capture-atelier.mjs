@@ -6,7 +6,7 @@ import { createWriteStream } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { atelierRoot as root, readAtelierBuild, sha } from './read-atelier-build.mjs';
-import { cameras, light, salon, travels, travelling, originalViews, downpour, portico, terrace, glazing, ascent, ceiling, lining, softfloor, drape, rugs, runner, airfoil, welt, firework, store, stilllife, trays, chairs, fixtures, blankets, bedframes, bedcovers, hemlines, bedlinen, beside, toilette } from './atelier-cameras.mjs';
+import { cameras, light, salon, travels, travelling, originalViews, downpour, portico, terrace, glazing, ascent, ceiling, lining, softfloor, drape, rugs, runner, airfoil, welt, firework, store, stilllife, trays, chairs, fixtures, blankets, bedframes, bedcovers, hemlines, bedlinen, beside, toilette, robes } from './atelier-cameras.mjs';
 
 // Multiple studies may share the browser executable. Each gets an
 // independent context, instance, clock, material inventory and output folder.
@@ -28,7 +28,7 @@ async function inspect(args) {
   const [w,h]=pixels.split('x').map(Number), frames=Number(n);
   assert(w>=320 && h>=320 && w<=7680 && h<=4320 && Number.isInteger(frames) && (frames===0||frames>=2));
   const out=join(root,'.ci','atelier',label);
-  const selection=({salon,travels,portico,terrace,glazing,ascent,ceiling,lining,softfloor,drape,rugs,runner,airfoil,welt,firework,store,stilllife,trays,chairs,fixtures,blankets,bedframes,bedcovers,hemlines,bedlinen,beside,toilette,downpour,all:originalViews})[ids]??ids.split(',');
+  const selection=({salon,travels,portico,terrace,glazing,ascent,ceiling,lining,softfloor,drape,rugs,runner,airfoil,welt,firework,store,stilllife,trays,chairs,fixtures,blankets,bedframes,bedcovers,hemlines,bedlinen,beside,toilette,robes,downpour,all:originalViews})[ids]??ids.split(',');
   for (const id of selection) assert(Object.hasOwn(cameras,id),id);
   const periods=lights.split(',');
   for(const period of periods)assert(Object.hasOwn(light,period),period);
@@ -213,6 +213,10 @@ async function inspect(args) {
   const save=()=>writeFile(join(out,'survey.json'),JSON.stringify(report,null,1));
   for (const period of periods)for(const id of selection){
     const key=id+'-'+period;
+    if(light[period].cycle){
+      assert.equal(frames,115,'Two 57-frame wardrobe strokes');
+      assert(steady,'The observer must stay outside the sweep');
+    }
     if(light[period].travel)assert.equal(frames,160,'Curtain travel takes 159 steps at 60 Hz');
     const shots=frames?Array.from({length:frames},(_,i)=>
       light[period].travel || steady ? cameras[id] : travelling(id,i/(frames-1))) : [cameras[id]];
@@ -243,6 +247,11 @@ async function inspect(args) {
       // Exactly one 2.65 s traverse. The prescribed phase and eased
       // fraction follow advanceVillaCurtains at 60 Hz. Hold the eye still.
       function move(i){
+        if(settings.armoire!==undefined){
+          const w=s.wardrobes.wardrobes['wardrobe-master'];
+          w.progress=settings.cycle?1-Math.abs(1-i/57):settings.armoire;
+          w.open=settings.cycle?i>0&&i<=57:w.progress>0;
+        }
         if(!settings.travel)return;
         const phase=settings.travel==='out'?1-i/159:i/159;
         for(const id of ['living','master','guest']){

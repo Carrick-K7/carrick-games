@@ -1,3 +1,4 @@
+import { VillaCloseStock } from '../src/villaCloseStock.js';
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createVillaBedroom, VILLA_MASTER_VANITY as V } from '../src/villaBedroom.js';
@@ -30,6 +31,7 @@ function measurements(root:THREE.Object3D) {
   return {triangles,vertices,draws};
 }
 const bedroomRoot=scene(), suiteRoot=scene(), doorsRoot=scene(), bathRoot=scene(), spaRoot=scene();
+const fittedRoom=new VillaCloseStock();
 let bedroom:ReturnType<typeof createVillaBedroom>;
 const makeKit=(root:THREE.Group) => {
   const b=new IndexedFittingBuilder(root,'fixture-section'), m=Object.fromEntries(['oak','walnut','linen','sage','terra','cream','brass','black','steel','white','stone','dark','leaf','leafLight','soil','blue','coral','lampGlow'].map(name=>{
@@ -46,7 +48,7 @@ const makeKit=(root:THREE.Group) => {
   return {kit,b};
 };
 beforeAll(()=>{
-  bedroom=createVillaBedroom(bedroomRoot);createVillaSuiteFittings(suiteRoot);createVillaBathDoorModel(doorsRoot);
+  bedroom=createVillaBedroom(bedroomRoot,fittedRoom);createVillaSuiteFittings(suiteRoot);createVillaBathDoorModel(doorsRoot);
   const {kit,b}=makeKit(bathRoot), water=new THREE.MeshStandardMaterial({transparent:true,opacity:.16}), screen=new THREE.MeshStandardMaterial({transparent:true});
   // The kitchen-owned washer and its contents have their own test. All wet
   // assemblies are built through the actual authoring callbacks at villa scale.
@@ -64,24 +66,27 @@ afterAll(()=>{
 
 describe('inhabited fitted suite: functional sections on scene-owned finished triangles',()=>{
   it('bears on the metal rail and timber shoulders rather than dangling below or poking through the cloth',()=>{
-    const clothes=parts(bedroomRoot,(m,o)=>!(o instanceof THREE.InstancedMesh)&&m.userData.fittedCloth&&m.color.getHex()===0xe4ddca);
-    const stock=parts(bedroomRoot,(m,o)=>!(o instanceof THREE.InstancedMesh)&&m.userData.villaInteriorFinish==='oak');
-    const metal=parts(bedroomRoot,(m,o)=>!(o instanceof THREE.InstancedMesh)&&m.metalness>.5);
-    const x=W.x-W.width/2+.26-.043,z=W.z+.157, rail=W.y+1.98;
-    const f=new THREE.Matrix4().makeRotationY(-.54).setPosition(x,W.y+1.905,z);
-    for(const side of [-1,1])for(const off of [.06,.08,.10,.12,.14]) {
-      const a:P=[side*off,.055,0],b:P=[side*off,-.075,0];
-      const cloth=ray(clothes,a,b,f)[0], support=ray(stock,a,b,f)[0];
-      expect(cloth).toBeDefined();expect(support).toBeDefined();
-      const separation=cloth.point.y-support.point.y;expect(separation).toBeGreaterThan(.0002);expect(separation).toBeLessThan(.0024);
-    }
-    const crown=ray(metal,[x+.022,rail+.05,z],[x+.022,rail,z])[0];
-    const bearing=ray(metal,[x,rail+.004,z],[x,rail+.028,z])[0];
-    expect(bearing.point.y-crown.point.y).toBeGreaterThan(-.0001);expect(bearing.point.y-crown.point.y).toBeLessThan(.0006);
-    expect(ray(metal,[x+.006,rail+.0118,z],[x+.006,rail+.027,z])).toHaveLength(0);
-    const patterns=parts(bedroomRoot,(m,o)=>m.userData.fittedCloth&&!(o instanceof THREE.InstancedMesh)).map(m=>(m.material as THREE.MeshStandardMaterial).map!);
-    expect(new Set(patterns.map(p=>p.name)).size).toBeGreaterThanOrEqual(4);
-    for(const p of patterns){expect(p).toBeInstanceOf(THREE.DataTexture);expect(p.wrapS).toBe(THREE.RepeatWrapping);expect(p.generateMipmaps).toBe(true);}
+    const inspect=()=>{
+      const clothes=parts(bedroomRoot,(m,o)=>!(o instanceof THREE.InstancedMesh)&&m.userData.fittedCloth&&m.color.getHex()===0xe4ddca);
+      const stock=parts(bedroomRoot,(m,o)=>!(o instanceof THREE.InstancedMesh)&&m.userData.villaInteriorFinish==='oak');
+      const metal=parts(bedroomRoot,(m,o)=>!(o instanceof THREE.InstancedMesh)&&m.metalness>.5);
+      const x=W.x-W.width/2+.26-.043,z=W.z+.157, rail=W.y+1.98;
+      const f=new THREE.Matrix4().makeRotationY(-.54).setPosition(x,W.y+1.905,z);
+      for(const side of [-1,1])for(const off of [.06,.08,.10,.12,.14]) {
+        const a:P=[side*off,.055,0],b:P=[side*off,-.075,0];
+        const cloth=ray(clothes,a,b,f)[0], support=ray(stock,a,b,f)[0];
+        expect(cloth).toBeDefined();expect(support).toBeDefined();
+        const separation=cloth.point.y-support.point.y;expect(separation).toBeGreaterThan(.0002);expect(separation).toBeLessThan(.0024);
+      }
+      const crown=ray(metal,[x+.022,rail+.05,z],[x+.022,rail,z])[0];
+      const bearing=ray(metal,[x,rail+.004,z],[x,rail+.028,z])[0];
+      expect(bearing.point.y-crown.point.y).toBeGreaterThan(-.0001);expect(bearing.point.y-crown.point.y).toBeLessThan(.0006);
+      expect(ray(metal,[x+.006,rail+.0118,z],[x+.006,rail+.027,z])).toHaveLength(0);
+      const patterns=parts(bedroomRoot,(m,o)=>m.userData.fittedCloth&&!(o instanceof THREE.InstancedMesh)).map(m=>(m.material as THREE.MeshStandardMaterial).map!);
+      expect(new Set(patterns.map(p=>p.name)).size).toBeGreaterThanOrEqual(4);
+      for(const p of patterns){expect(p).toBeInstanceOf(THREE.DataTexture);expect(p.wrapS).toBe(THREE.RepeatWrapping);expect(p.generateMipmaps).toBe(true);}
+    };
+    inspect();fittedRoom.withFine(inspect);
   });
 
   it('keeps the folded trousers inside the cardigan above its hem, exposed as two legs below it',()=>{
@@ -121,30 +126,33 @@ describe('inhabited fitted suite: functional sections on scene-owned finished tr
   });
 
   it('shows a real clear cut-crystal wall, partial fill with a horizontal level, and a separate seated stopper',()=>{
-    const crystal=parts(bedroomRoot,m=>m.name==='Vanity/cut crystal');expect(crystal).toHaveLength(1);
-    const m=crystal[0].material as THREE.MeshStandardMaterial;expect(m.transparent).toBe(true);expect(m.depthWrite).toBe(false);expect(m.flatShading).toBe(true);
-    const x=V.x-V.width/2+.48-.18,z=V.z+.035,base=V.y+.834,attr=crystal[0].geometry.getAttribute('color');
-    const alpha=(h:THREE.Intersection)=>attr.getW(h.face!.a);
-    // The new 80 × 52 mm carafe has a 61 mm fill line. Check the
-    // exterior above the meniscus at its full width, below the shoulder.
-    const outside=ray(crystal,[x,base+.072,z+.14],[x,base+.072,z-.14]);
-    expect(outside).not.toHaveLength(0);expect(Math.max(...outside.map(alpha))).toBeLessThan(.4);
-    const low=ray(crystal,[x,base+.045,z+.14],[x,base+.045,z-.14]);
-    const amber=low.find(h=>alpha(h)>.7);
-    expect(amber).toBeDefined();
-    expect(alpha(amber!)).toBeCloseTo(.727,4);
-    expect(low[0].distance).toBeLessThan(amber!.distance-.003);
-    for(const dx of [-.019,0,.019]){
-      const level=ray(crystal,[x+dx,base+.066,z+.003],[x+dx,base+.040,z+.003])[0];
-      expect(alpha(level)).toBeCloseTo(.727,4);
-      expect(level.point.y-base).toBeCloseTo(.0607,4);
-    }
-    const stopper=ray(crystal,[x,base+.17,z+.004],[x,base+.115,z+.004])[0];
-    expect(stopper.point.y-base).toBeCloseTo(.146,3);
-    expect(alpha(stopper)).toBeCloseTo(.59,3);
-    const neck=ray(crystal,[x,base+.104,z+.022],[x,base+.104,z-.022]);
-    expect(neck.some(h=>Math.abs(alpha(h)-.59)<.001)).toBe(true);
-    expect(alpha(neck[0])).toBeCloseTo(.324,3);
+    const inspect=()=>{
+      const crystal=parts(bedroomRoot,m=>m.name==='Vanity/cut crystal');expect(crystal).toHaveLength(1);
+      const m=crystal[0].material as THREE.MeshStandardMaterial;expect(m.transparent).toBe(true);expect(m.depthWrite).toBe(false);expect(m.flatShading).toBe(true);
+      const x=V.x-V.width/2+.48-.18,z=V.z+.035,base=V.y+.834,attr=crystal[0].geometry.getAttribute('color');
+      const alpha=(h:THREE.Intersection)=>attr.getW(h.face!.a);
+      // The new 80 × 52 mm carafe has a 61 mm fill line. Check the
+      // exterior above the meniscus at its full width, below the shoulder.
+      const outside=ray(crystal,[x,base+.072,z+.14],[x,base+.072,z-.14]);
+      expect(outside).not.toHaveLength(0);expect(Math.max(...outside.map(alpha))).toBeLessThan(.4);
+      const low=ray(crystal,[x,base+.045,z+.14],[x,base+.045,z-.14]);
+      const amber=low.find(h=>alpha(h)>.7);
+      expect(amber).toBeDefined();
+      expect(alpha(amber!)).toBeCloseTo(.727,4);
+      expect(low[0].distance).toBeLessThan(amber!.distance-.003);
+      for(const dx of [-.019,0,.019]){
+        const level=ray(crystal,[x+dx,base+.066,z+.003],[x+dx,base+.040,z+.003])[0];
+        expect(alpha(level)).toBeCloseTo(.727,4);
+        expect(level.point.y-base).toBeCloseTo(.0607,4);
+      }
+      const stopper=ray(crystal,[x,base+.17,z+.004],[x,base+.115,z+.004])[0];
+      expect(stopper.point.y-base).toBeCloseTo(.146,3);
+      expect(alpha(stopper)).toBeCloseTo(.59,3);
+      const neck=ray(crystal,[x,base+.104,z+.022],[x,base+.104,z-.022]);
+      expect(neck.some(h=>Math.abs(alpha(h)-.59)<.001)).toBe(true);
+      expect(alpha(neck[0])).toBeCloseTo(.324,3);
+    };
+    inspect();fittedRoom.withFine(inspect);
   });
 
   it('leaves bored wastes under both baths and the shared sink; the curved contact line rises above the middle of the water',()=>{

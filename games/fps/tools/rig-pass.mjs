@@ -10,9 +10,11 @@ const [label,...args]=process.argv.slice(2)
 assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]+$/.test(label||''),'Specify a new name for this capture')
 const option=(name,def)=>args.find(a=>a.startsWith('--'+name+'='))?.split('=').slice(1).join('=')??def
 const soft=args.includes('--cpu'),memory=args.includes('--cycles')
+const screens=args.includes('--screens')
 const finish=args.includes('--finish'),reference=args.includes('--direct')
 if(finish)assert(!soft&&!memory,'Map delivery requires a separate GPU run')
 if(reference)assert(finish)
+if(screens)assert(!soft&&!memory&&!finish,'Use --screens alone')
 const selected=option('only','14,5,3,20').split(',').map(Number)
 const [width,height]=option('screen','1920x1080').split('x').map(Number)
 assert(width>=400&&width<=3840&&height>=330&&height<=2400)
@@ -95,6 +97,16 @@ try{
    const mask=r.mods[id]=pickAttachment(id,fullMask(id),1,'vmx')
    r.arsenal[id]=customize(id,mask)
    r.supply[r.slot]=r.gun.mag
+  }
+  let original
+  window.setScreen=quality=>{
+   view.cfg.quality=quality
+   for(let i=0;i<4;i++)draw(1/60)
+   original??=view.held
+   if(original!==view.held||gl.isContextLost())throw Error('Display reset')
+   const point=view.cam.position.clone().set(0,0,-1).applyMatrix4(view.cam.matrixWorld)
+   const centre=view.project(point.x,point.y,point.z).slice(0,2).map(v=>Math.round(v*2)/2)
+   return {w:gl.drawingBufferWidth,h:gl.drawingBufferHeight,aspect:view.cam.aspect,centre}
   }
   window.draw=draw
   window.select=select
@@ -186,7 +198,8 @@ try{
   if(snapshot){
    const bytes=Buffer.from(snapshot,'base64')
    await writeFile(join(out,name+'.png'),bytes)
-   report.frames.push({...row,name,hash:createHash('sha256').update(bytes).digest('hex')})
+   const hash=createHash('sha256').update(bytes).digest('hex')
+   report.frames.push({...row,name,hash,sha256:hash})
   }
   return row
  }
@@ -218,7 +231,28 @@ try{
   report.pairs.push({label,before,frames})
   console.log('complete',label,before.width,before.height,stage)
  }
- if(finish){
+ if(screens){
+  const cdp=await page.context().newCDPSession(page)
+  for(const [name,x,y,dpr,q,w,h] of [
+   ['hd',1920,1080,1,2,2419,1361],['retina',1920,1080,2,2,3840,2160],
+   ['tall',390,844,3,2,1170,2532],['wide',844,390,3,2,2532,1170],
+   ['auto',390,844,3,1,642,1388],['economy',390,844,3,0,265,574],
+   ['qhd',2560,1440,1,2,2560,1440],['uhd',3840,2160,1,2,3840,2160],
+   ['return',1920,1080,1,2,2419,1361]
+  ]){
+   await cdp.send('Emulation.setDeviceMetricsOverride',{width:x,height:y,deviceScaleFactor:dpr,mobile:false})
+   await page.waitForFunction(([x,y,dpr])=>innerWidth===x&&innerHeight===y&&devicePixelRatio===dpr,[x,y,dpr])
+   const state=await page.evaluate(q=>window.setScreen(q),q)
+   assert.deepEqual([state.w,state.h],[w,h],name)
+   assert(Math.abs(state.aspect-x/y)<1e-9)
+   assert.deepEqual(state.centre,[x*.5,y*.5])
+   const actual=await frame(1/60,'size-'+name)
+   assert.deepEqual([actual.width,actual.height],[w,h])
+   report.pairs.push({name,x,y,dpr,q,...state})
+   console.log(name,x,y,dpr,q,w,h)
+  }
+  await cdp.detach()
+ }else if(finish){
   for(const id of [0,5]){
    const event=name=>page.evaluate(([id,name])=>window.coat(id,name),[id,name])
    await event('warm')
