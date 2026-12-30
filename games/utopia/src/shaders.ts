@@ -2,6 +2,8 @@ import { plantMotion } from './plantMotion.ts'
 import { trafficShader } from './vehicleSurface.ts'
 import { larchShader } from './mountainPath.ts'
 import { rimShader } from './riparian.ts'
+import { farmSoil } from './farmyard.ts'
+import { cropShader } from './crops.ts'
 import { snowShader } from './watershed.ts'
 import { mineralShader } from './gneiss.ts'
 import { swardShader } from './sward.ts'
@@ -102,6 +104,22 @@ float shadows(vec3 p,float bias){
  vec3 dx=vec3(.88,.41,0.)*radius,dy=vec3(-.41,.88,0.)*radius;
  return .25*(texture(depthMap,s+dx)+texture(depthMap,s-dx)+texture(depthMap,s+dy)+texture(depthMap,s-dy));
 }`
+const foliageLight=`
+   vec2 loc=P.xz+P.y*vec2(.51,.78);
+   float branch=noise(loc*.009);
+   float speck=noise(loc*.052);
+   float canopy=smoothstep(-.55,.41,Q.y+.19*n.y+.37*(branch-.5));
+   amb*=.57+.47*canopy+.16*branch;
+   a*=mix(vec3(.68,.84,.8),vec3(1.1,1.02,.98),canopy)*(.68+.36*branch+.36*speck);
+`
+const foliageTone=`
+   if(V.z==1.||V.z==2.){
+     amb*=mix(1.095,.756,canopy);
+     a=mix(a,clamp(a,vec3(.21,.125,.112),vec3(1.,.858,.81)),.792);
+   }
+   soft=.35;
+`
+
 export const frag =
   common +
   shade +
@@ -175,11 +193,23 @@ void main(){
   }
  }
  vec3 n=normalize(N), eye=normalize(cameraPosition-P);
+ vec3 a=C, em=vec3(0.),spec=vec3(0.);
+ float amb=1.,soft=0.;
+#ifdef UTOPIA_CROPS
+ // Fields require both faces. Do not compile a second copy of the
+ // whole building, transport and portrait shader for this material.
+ const float sty=4.;
+ float lit=1.-day;
+ if(!gl_FrontFacing)n=-n;
+ {
+   ${foliageLight}
+   ${cropShader}
+   ${foliageTone}
+ }
+#else
  bool wired=V.x>=100., power=V.x>=100.&&V.x<200.;
  float sty=V.x-(wired?(power?100.:200.):0.), lit=1.-day;
- vec3 a=C, em=vec3(0.),spec=vec3(0.);
  if(sty==4.&&V.y<0.)sty=23.;
- float amb=1.,soft=0.;
  if(sty>=63.&&sty<=65.)a=finishSurface(a,Q,U,n,eye,sun,V.xy);
  float fixture=wired?(power?1.:0.):(terrace<2.5?1.:0.);
  if(sty>=66.&&sty<=78.)spec=cafeSurface(a,P,Q,n,eye,vec4(sty,V.yzw),day,fixture);
@@ -414,12 +444,7 @@ void main(){
      a*=1.-.43*gain;
    }
  }else if(sty==4.){
-   vec2 loc=P.xz+P.y*vec2(.51,.78);
-   float branch=noise(loc*.009);
-   float speck=noise(loc*.052);
-   float canopy=smoothstep(-.55,.41,Q.y+.19*n.y+.37*(branch-.5));
-   amb*=.57+.47*canopy+.16*branch;
-   a*=mix(vec3(.68,.84,.8),vec3(1.1,1.02,.98),canopy)*(.68+.36*branch+.36*speck);
+   ${foliageLight}
    // Distinct flowers, autumn lobes and folded green foliage. A tiny amount
    // of transmitted light keeps backlit petals from turning grey.
    if(V.y==1.&&V.w>0.){
@@ -506,11 +531,7 @@ void main(){
      if(V.z==1.)a=mix(a,vec3(.94,.421,.488),.17);
      if(V.z==2.)a=mix(a,vec3(.72,.245,.051),.19);
    }
-   if(V.z==1.||V.z==2.){
-     amb*=mix(1.095,.756,canopy);
-     a=mix(a,clamp(a,vec3(.21,.125,.112),vec3(1.,.858,.81)),.792);
-   }
-   soft=.35;
+   ${foliageTone}
  }else if(sty==56.){
    // Painted timber, with the grain running along the door stiles.
    a*=counterMaple(vec3(Q.y*.61,0.,Q.x),1.,.206);
@@ -524,6 +545,8 @@ void main(){
  }else if(sty==53.){
    a*=counterMaple(Q,n.y,V.y);
    if(dot(V.zw,V.zw)>.5)spec=mapleCoat(P,Q,n,eye,V.zw,day,terrace<2.5?1.:0.);
+ }else if(sty==60.&&V.y>=5.){
+    ${farmSoil}
  }else if(sty==60.&&V.y==4.){
     ${rimShader}
  }else if(sty==60.&&V.y==3.){
@@ -674,6 +697,7 @@ void main(){
  }else if(sty==11.){
    em=a*(.4+lit*.86);
  }
+#endif
  float nl=dot(n,sun);
  float sh=1.;
  if(nl>-.04){

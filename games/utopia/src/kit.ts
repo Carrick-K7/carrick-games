@@ -204,7 +204,7 @@ const temp = new T.Matrix4(),
   up = new T.Vector3(0, 1, 0)
 export class Kit {
   buckets = new Map<string, Bucket>()
-  // Only static woodlands contribute to the moving sun projection.
+  // Wind moves static foliage and live crop instances in the local sun projection.
   readonly swaying: Bucket[] = []
   private hedges?: HedgeBatch
   // Optional control indices travel with their instances through the LOD sort.
@@ -478,7 +478,10 @@ export class Kit {
         a.array.set(array)
         a.needsUpdate = true
       }
-      if (!this.dynamic) {
+      if (this.dynamic) {
+        // Field meshes use per-instance growth, jitter and species in both passes.
+        if(b.fx[0]===4 && b.fx[1]>=6)this.swaying.push(b)
+      } else {
         if(b.fx[0]===4 && (forestGroups.has(b.kind)||fineFoliage.has(b.kind)))
           this.swaying.push(b)
         m.computeBoundingSphere()

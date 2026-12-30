@@ -100,6 +100,7 @@ function record(name, hour = 15.13) {
         show,
         reflect: !b.near && (k === dyn || mirrorFrustum.intersectsObject(b.mesh)),
         static: k === stat,
+        leaf: k === dyn && k.swaying.includes(b) && b.mesh.material.side === T.DoubleSide,
       })
     }
   const geo = {}

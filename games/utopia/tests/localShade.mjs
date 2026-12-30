@@ -72,7 +72,7 @@ const d={
   },
   shadowMat, cam:eye, scene:{overrideMaterial:marker},
   sky:{visible:true}, water:{visible:true}, weather:{visible:false},
-  staticKits:[{clip(c,i){assert.equal(i,4);assert.equal(c,state.camera)}}],
+  mobile:[], staticKits:[{clip(c,i){assert.equal(i,4);assert.equal(c,state.camera)}}],
   u:{sun:{value:direction},roomFrame:{value:frame},roomExtent:{value:room},roomWindow:{value:windows},day:{value:1}},
 }
 state.render(d,true,false)
@@ -198,3 +198,128 @@ assert.equal(last.length,0)
 assert(!shade.trees.root.parent)
 shade.atlas.dispose()
 console.log('PASS moving grove depth, clipped transforms, snapped cache, re-entry, no lingering tree shadows',near)
+
+// An entire field changes growth each frame. Depth uses the original
+// instance buffer rather than broadcasting the first plant's phase.
+import { DoubleSide, FrontSide, ShaderMaterial } from 'three'
+import { fields } from '../src/crops.ts'
+import { fieldVert } from '../src/treeShade.ts'
+const color=new ShaderMaterial(),farm=new Kit(color,true),plots=new Scene()
+plots.add(farm.root)
+const fieldLight=new LocalShade()
+fieldLight.resize(2,4096)
+const player=new PerspectiveCamera(), now={value:7.25}
+player.position.set(-334,.72,27)
+let interrupt=false,draws=0,cutCount=0,variation=0
+let leafMaterial
+function checkSurface(b){
+  const mat=b.mesh.material
+  // The control box is deliberately opaque and single-sided.
+  if(b.kind==='b')return assert.equal(mat,color)
+  assert.notEqual(mat,color)
+  assert.equal(color.side,FrontSide)
+  assert.equal(mat.side,DoubleSide)
+  assert.equal(mat.defines.UTOPIA_CROPS,1)
+  assert.equal(mat.transparent,false)
+  assert.equal(mat.vertexShader,color.vertexShader)
+  assert.equal(mat.fragmentShader,color.fragmentShader)
+  assert.equal(mat.uniforms,color.uniforms)
+  leafMaterial??=mat
+  assert.equal(mat,leafMaterial)
+}
+const daylight={
+  ...d,scene:plots,cam:player,staticKits:[],mobile:[farm],
+  u:{...probe.u,time:now},
+  r:{
+    setRenderTarget(){},
+    render(scene,camera){
+      assert.equal(scene.overrideMaterial,shadowMat)
+      let count=0
+      for(const b of farm.buckets.values()){
+        const mesh=b.mesh
+        if(!mesh?.visible)continue
+        if(!camera.layers.isEnabled(0)||b.fx[0]!==4||!farm.root.visible){
+          checkSurface(b)
+          continue
+        }
+        const m=mesh.material, attrs=mesh.geometry.attributes.fx
+        assert.equal(m.vertexShader,fieldVert)
+        assert.equal(m.side,DoubleSide)
+        assert.equal(m.allowOverride,false)
+        assert.equal(m.colorWrite,false)
+        assert.equal(m.uniforms.time.value,now.value)
+        assert(m.uniforms.observer.value.equals(player.position))
+        let src=0
+        for(let j=0;j<mesh.count;j++){
+          const matrix=mesh.instanceMatrix.array
+          while(src<b.mat.length&&(matrix[16*j+12]!==Math.fround(b.mat[src+12])||
+            matrix[16*j+14]!==Math.fround(b.mat[src+14])))src+=16
+          assert(src<b.mat.length,'projected plant without a source')
+          const f=src/4
+          assert.equal(attrs.getY(j),b.fx[f+1])
+          assert.equal(attrs.getZ(j),Math.fround(b.fx[f+2]))
+          assert.equal(attrs.getW(j),Math.fround(b.fx[f+3]))
+          src+=16
+        }
+        count+=mesh.count
+        cutCount++
+      }
+      if(camera.layers.isEnabled(0)){
+        if(!farm.root.visible||player.position.x>-250)assert.equal(count,0)
+        else assert(count>0 && count<1728,count)
+        draws++
+        if(interrupt)throw Error('interrupted field projection')
+      }
+    },
+  },
+}
+function uncut(){
+  let total=0
+  for(const b of farm.buckets.values()){
+    const m=b.mesh
+    checkSurface(b)
+    if(!m.visible||b.fx[0]!==4)continue
+    const attrs=m.geometry.attributes.fx
+    assert.equal(m.count,b.mat.length/16)
+    for(let j=0;j<m.count;j++){
+      assert.equal(attrs.getY(j),b.fx[4*j+1])
+      assert.equal(attrs.getZ(j),Math.fround(b.fx[4*j+2]))
+      assert.equal(attrs.getW(j),Math.fround(b.fx[4*j+3]))
+      if(attrs.getZ(j)!==attrs.getZ(0))variation++
+      total++
+    }
+  }
+  assert.equal(total,1728)
+}
+for(const distance of [0,22,127]){
+  player.position.x=-334+distance
+  now.value+=.75
+  farm.reset(player.position)
+  fields(farm,now.value,player.position)
+  farm.at().box(0,1,0,1,1,1,0xaa4433)
+  farm.flush()
+  assert.equal(farm.swaying.reduce((n,b)=>n+b.mesh.count,0),1728)
+  for(const visible of [true,false,true]){
+    farm.root.visible=visible
+    fieldLight.render(daylight,false,false)
+    uncut()
+    assert.equal(plots.overrideMaterial,null)
+  }
+  interrupt=true
+  assert.throws(()=>fieldLight.render(daylight,false,false),/interrupted field projection/)
+  interrupt=false
+  uncut()
+  assert.equal(plots.overrideMaterial,null)
+}
+farm.reset()
+farm.flush()
+assert.equal(farm.swaying.length,0)
+assert.equal(draws,12)
+assert(variation>14000 && cutCount>=36)
+let releases=0
+leafMaterial.addEventListener('dispose',()=>releases++)
+color.dispose()
+color.dispose()
+assert.equal(releases,1)
+fieldLight.atlas.dispose()
+console.log('PASS live crop depth, individual phase, three distances, hidden plot and interrupted render',variation,cutCount)

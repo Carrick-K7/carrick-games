@@ -39,13 +39,24 @@ export function cityView(s) {
   if (!ui.hidden) ui.action('hide')
   c.keys.clear()
   w.locked = true
-  if (w.weather !== s.weather) w.supply.setWeather(w, s.weather)
+  // A work pose advances the live island schedule for 29 seconds. Select
+  // fixed weather even when the opening sky already matches the shot.
+  if (s.work || w.weather !== s.weather) w.supply.setWeather(w, s.weather)
   w.setTime(s.time)
   const works = typeof s.progress === 'number'
   const progress = works ? lot.growth.progress : undefined
   if (works) {
     lot.growth.progress = s.progress
     g.rebuildGrowth()
+  }
+  if(s.work){
+    // Walk to the end of the row using the real island routine. Do not set
+    // the pose or override the actor's coordinates for a comparison frame.
+    w.t=s.elapsed-29
+    w.step(29/w.speed)
+    const farmer=w.people.find(p=>p.farm===0)
+    if(farmer?.action!=='松土除草'||farmer.speed||Math.abs(w.t-s.elapsed)>.00001)
+      throw Error('Missing working pose '+s.id)
   }
   w.t = s.elapsed ?? 3.31
   d.cam.userData.closedRoom = undefined
