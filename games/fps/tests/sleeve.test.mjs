@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
 import {loadArt} from '../tools/framebench.cjs'
-import {viewmodel} from '../dist/models.js?v=2.22.43'
-import {paint} from '../dist/geo.js?v=2.22.43'
-import {dress} from '../dist/collection.js?v=2.22.43'
+import {viewmodel} from '../dist/models.js?v=2.22.44'
+import {paint} from '../dist/geo.js?v=2.22.44'
+import {dress} from '../dist/collection.js?v=2.22.44'
 globalThis.document={createElement:()=>createCanvas(1,1)}
 const art=await loadArt(),m=dress(paint(art),art)
 

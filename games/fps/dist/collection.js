@@ -1,12 +1,12 @@
-import {fallState} from './fallen.js?v=2.22.43'
-import {deckAt} from './layout.js?v=2.22.43'
-import {bind,characterPose,hanging} from './motion.js?v=2.22.43'
-import {mannequin} from './skin.js?v=2.22.43'
+import {fallState} from './fallen.js?v=2.22.44'
+import {deckAt} from './layout.js?v=2.22.44'
+import {bind,characterPose,hanging} from './motion.js?v=2.22.44'
+import {mannequin} from './skin.js?v=2.22.44'
 export {characterPose}
 import * as T from './vendor/three.core.js';
-import {texImage,texture} from './geo.js?v=2.22.43';
-import {carryFor} from './carry.js?v=2.22.43'
-import {kits,clamp,trace} from './world.js?v=2.22.43';
+import {texImage,texture} from './geo.js?v=2.22.44';
+import {carryFor} from './carry.js?v=2.22.44'
+import {kits,clamp,trace} from './world.js?v=2.22.44';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Undo tools/packing.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.
@@ -403,22 +403,65 @@ export function dress(m,art){
  }
  return m
 }
-export function finishProp(m,art,tag){
+// A selected AK or Mosin can receive both linear maps long after the
+// opening draw. Keep the shader signature constant through that hand-off.
+// The one neutral texel is shared by both rifles. At weight zero only the
+// original material constants contribute. At one the source maps win.
+const channels=new WeakMap()
+export function primeFinishes(materials){
+ let neutral
+ for(const mat of Object.values(materials)){
+  if(!mat?.userData?.atlas||channels.has(mat)||mat.normalMap)continue
+  if(!neutral){
+   neutral=new T.DataTexture(new Uint8Array([128,128,255,255]),1,1)
+   neutral.needsUpdate=true
+  }
+  mat.normalMap=mat.roughnessMap=mat.metalnessMap=mat.aoMap=neutral
+  mat.normalScale.setScalar(0)
+  mat.aoMapIntensity=0
+  const blend=new T.Vector3(0,mat.roughness,mat.metalness)
+  channels.set(mat,blend)
+  const key=mat.customProgramCacheKey(),before=mat.onBeforeCompile
+  mat.customProgramCacheKey=()=>key+'-field-transfer-1'
+  mat.onBeforeCompile=function(shader,renderer){
+   before.call(this,shader,renderer)
+   shader.uniforms.fieldFinish={value:blend}
+   shader.fragmentShader='uniform vec3 fieldFinish;\n'+shader.fragmentShader
+    .replace('#include <roughnessmap_fragment>',
+     '#include <roughnessmap_fragment>\nroughnessFactor=mix(fieldFinish.y,roughnessFactor,fieldFinish.x);')
+    .replace('#include <metalnessmap_fragment>',
+     '#include <metalnessmap_fragment>\nmetalnessFactor=mix(fieldFinish.z,metalnessFactor,fieldFinish.x);')
+  }
+  mat.needsUpdate=true
+ }
+}
+export function finishProp(m,art,tag,gradual=false){
  if(!art||!art[tag+'-orm']||!art[tag+'-n'])return
  const data=key=>{
   const tex=texImage(art[tag+'-'+key])
   tex.colorSpace=T.NoColorSpace;tex.anisotropy=4
   return tex
  }
- const orm=data('orm'),normal=data('n')
+ const orm=data('orm'),normal=data('n'),parts=[]
  for(const mat of Object.values(m)){
   if(mat?.userData?.atlas!==tag)continue
-  mat.normalMap=normal;mat.normalScale.setScalar(.88)
+  mat.normalMap=normal
   mat.aoMap=mat.metalnessMap=mat.roughnessMap=orm
   mat.roughness=mat.metalness=1
-  mat.aoMapIntensity=.5
-  mat.needsUpdate=true
+  const blend=channels.get(mat)
+  if(!blend)mat.needsUpdate=true
+  parts.push({mat,blend})
  }
+ const apply=t=>{
+  for(const {mat,blend} of parts){
+   const weight=blend?t:1
+   if(blend)blend.x=weight
+   mat.aoMapIntensity=.5*weight
+   mat.normalScale.setScalar(.88*weight)
+  }
+ }
+ apply(gradual?0:1)
+ return apply
 }
 // Isolate the open sight from the long brushed projection on gun bodies.
 // The stipple follows local UV charts and shares only the fine grain normal.

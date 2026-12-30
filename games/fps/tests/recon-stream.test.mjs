@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import * as T from '../dist/vendor/three.core.js'
 import {readFileSync} from 'node:fs'
 import {resolveObjectURL} from 'node:buffer'
-import {Round} from '../dist/sim.js?v=2.22.43'
-import {infantry} from '../dist/collection.js?v=2.22.43'
-import {squadArms} from '../dist/squad.js?v=2.22.43'
-import {prepare,refineUnit} from '../dist/preparation.js?v=2.22.43'
+import {Round} from '../dist/sim.js?v=2.22.44'
+import {infantry} from '../dist/collection.js?v=2.22.44'
+import {squadArms} from '../dist/squad.js?v=2.22.44'
+import {prepare,refineUnit} from '../dist/preparation.js?v=2.22.44'
 
 const saved=[globalThis.fetch,globalThis.Image,console.warn]
 let position=0,checks=0,restored=0

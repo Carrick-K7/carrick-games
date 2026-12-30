@@ -1,34 +1,34 @@
-import {holdPose,rigState,releaseRig,primeRig,resolveRig,startRig,advanceRig,drawRig} from './rig-detail.js?v=2.22.43'
-import {Plumes} from './plumes.js?v=2.22.43'
-import {ignition,mistSheet} from './ignition.js?v=2.22.43'
-import {tracerPool,streak} from './tracer.js?v=2.22.43'
-import {fleetLens,refineScorch,collapsedAtlas} from './fleet.js?v=2.22.43'
-import {demolitionArt} from './demolition-art.js?v=2.22.43'
-import {rocketArt} from './rocket-art.js?v=2.22.43'
-import {serviceTread} from './viaduct.js?v=2.22.43'
-import {roofAt} from './roofs.js?v=2.22.43'
-import {droppedGun,refineContact,squadArms} from './squad.js?v=2.22.43'
-import {deathView} from './fallen.js?v=2.22.43'
-import {fitModel,paintGlass} from './mounts.js?v=2.22.43'
-import {kits} from './world.js?v=2.22.43'
-import {createResolutionController} from './resolution-controller.js?v=2.22.43'
-import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.43'
-import {cast,castPose} from './handling.js?v=2.22.43'
-import {Daylight,skyBelt,paintProbe} from './daylight.js?v=2.22.43'
-import {Ruins} from './ruins.js?v=2.22.43'
-import {finish} from './finish.js?v=2.22.43'
-import {deckAt} from './layout.js?v=2.22.43'
-import {Contacts,groundKind} from './contact.js?v=2.22.43'
-import {createLights,contactLight,anchorSun,sizeDepth} from './relight.js?v=2.22.43'
-import {Raster} from './raster.js?v=2.22.43';
+import {holdPose,rigState,releaseRig,primeRig,resolveRig,startRig,advanceRig,drawRig} from './rig-detail.js?v=2.22.44'
+import {Plumes} from './plumes.js?v=2.22.44'
+import {ignition,mistSheet} from './ignition.js?v=2.22.44'
+import {tracerPool,streak} from './tracer.js?v=2.22.44'
+import {fleetLens,refineScorch,collapsedAtlas} from './fleet.js?v=2.22.44'
+import {demolitionArt} from './demolition-art.js?v=2.22.44'
+import {rocketArt} from './rocket-art.js?v=2.22.44'
+import {serviceTread} from './viaduct.js?v=2.22.44'
+import {roofAt} from './roofs.js?v=2.22.44'
+import {droppedGun,refineContact,squadArms} from './squad.js?v=2.22.44'
+import {deathView} from './fallen.js?v=2.22.44'
+import {fitModel,paintGlass} from './mounts.js?v=2.22.44'
+import {kits} from './world.js?v=2.22.44'
+import {createResolutionController} from './resolution-controller.js?v=2.22.44'
+import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.44'
+import {cast,castPose} from './handling.js?v=2.22.44'
+import {Daylight,skyBelt,paintProbe} from './daylight.js?v=2.22.44'
+import {Ruins} from './ruins.js?v=2.22.44'
+import {finish} from './finish.js?v=2.22.44'
+import {deckAt} from './layout.js?v=2.22.44'
+import {Contacts,groundKind} from './contact.js?v=2.22.44'
+import {createLights,contactLight,anchorSun,sizeDepth} from './relight.js?v=2.22.44'
+import {Raster} from './raster.js?v=2.22.44';
 import * as T from './vendor/three.module.js';
-import {around,clamp,rand,dist} from './world.js?v=2.22.43';
-import {handShadows,V,PI,paint,glow} from './geo.js?v=2.22.43';
-import {infantry,dress,collect,finishProp} from './collection.js?v=2.22.43';
-import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.43';
-import {terrain} from './port.js?v=2.22.43';
+import {around,clamp,rand,dist} from './world.js?v=2.22.44';
+import {handShadows,V,PI,paint,glow} from './geo.js?v=2.22.44';
+import {infantry,dress,collect,finishProp,primeFinishes} from './collection.js?v=2.22.44';
+import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.44';
+import {terrain} from './port.js?v=2.22.44';
 
-import {unitQueue,refineRig,gearContact,scorchSheet,depositSheet,plumeSheet,prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.22.43'
+import {unitQueue,refineRig,gearContact,scorchSheet,depositSheet,plumeSheet,prepare,detailFor,finishQueue} from './preparation.js?v=2.22.44'
 export const loadImages=(which='catalog',ids=[],progress)=>prepare(which,ids,progress)
 // A shared prefiltered sky provides directionally consistent reflections on coated and bare surfaces.
 function environment(renderer,art){
@@ -239,7 +239,13 @@ export class Display{
   primeRig(this)
   this.materials=dress(paint(art),art)
   this.loot=[];this.contactAtlas=art['gear-contact']
-  if(!this.soft)finish(this.materials)
+  if(!this.soft){
+   finish(this.materials)
+   if(!this.saveData){
+    primeFinishes(this.materials)
+    this.upgradeFinish=finishQueue((art,tag)=>finishProp(this.materials,art,tag,true))
+   }
+  }
   this.roof=0;this.ambient=this.vm.children.find(o=>o.isHemisphereLight)
   this.map=terrain(this.s,r,art,this.materials,this.soft,this.gl.capabilities?.maxTextureSize)
   this.contacts=new Contacts(this.s,this.map,this.soft)
@@ -262,7 +268,7 @@ export class Display{
   this.s.add(this.footing);
   this.hawks=[helicopter(this.materials,this.soft?0:2),helicopter(this.materials,this.soft?0:2)];for(const a of this.hawks)this.s.add(a.heli);
   this.ruins=new Ruins(this.s,this.soft,this.contacts.receivers);this.lastChip=-1;this.impactT=-10;this.push=0
-  this.mods=r.mods;this.guns=new Map();this.held=null;this.triedDetail=new Set();this.finishes=new Set()
+  this.mods=r.mods;this.guns=new Map();this.held=null;this.triedDetail=new Set()
   // Every field model is available already. Build a view rig and request its
   // optional close-up only when that weapon is drawn.
   this.flashTex=glow();this.smokeTex=mistSheet(1);
@@ -306,10 +312,6 @@ export class Display{
   if(!this.saveData&&sharp&&!kits[id].melee&&level===1&&!this.triedDetail.has(id)){
    this.triedDetail.add(id)
    detailFor(id,{firstDraw:this.frame===1}).then(a=>{if(!a)setTimeout(()=>this.triedDetail.delete(id),9000)})
-  }
-  if(sharp&&!this.saveData&&!this.soft&&propAtlas(id)&&!this.finishes.has(id)){
-   this.finishes.add(id)
-   propDetail(id).then(art=>finishProp(this.materials,art,propAtlas(id)))
   }
   const key=id*10+level,mask=this.mods[id]||0
   const current=this.held?.userData,prev=this.guns.get(key)
@@ -544,6 +546,7 @@ export class Display{
     gun.visible=true;this.held=gun
    }
    const fading=advanceRig(this,gun,dt)
+   if(!this.saveData&&this.quality!==0)this.upgradeFinish?.(r.visualKit,dt,fading||holdPose(r))
    if(fading)poseHands(fading,r,carrier,this.cam.aspect,dead,impulse)
    poseHands(gun,r,carrier,this.cam.aspect,dead,impulse)
   }

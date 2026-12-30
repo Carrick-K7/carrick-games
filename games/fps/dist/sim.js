@@ -1,26 +1,26 @@
-import {coverTop} from './tanks.js?v=2.22.43'
-import {climb,ladderNear} from './climb.js?v=2.22.43'
-import {prepareArmor,damageArmor,launcher,armorHP,advanceRockets,launch,trackArmor,hull} from './armor.js?v=2.22.43'
-import {deploy} from './spawn.js?v=2.22.43'
-import {Inspection} from './inspection.js?v=2.22.43'
-import {rememberFall,updateFallen} from './fallen.js?v=2.22.43'
-import {readMods,validMask,customize,support,dispersion,aimRate} from './attachments.js?v=2.22.43'
-import {choose,equipped,loadout,orderFor,knifeTime,groupIndex} from './loadout.js?v=2.22.43'
-import {planFootsteps,createFootstepState,stepSurface,FOOTSTEP_HEARING_RADIUS} from './footsteps.js?v=2.22.43'
-import {firstContact} from './body.js?v=2.22.43'
-import {newPersonality,reactionDelay} from './bot-personality.js?v=2.22.43'
-import {spanAt,overhang} from './elevation.js?v=2.22.43'
-import {cast,advanceHands,advanceProp,dropArmed,loadPlan,extract} from './handling.js?v=2.22.43'
-import {height,resetPosture,posture,slideVelocity,slideTravel,lean} from './posture.js?v=2.22.43'
-import {planControl} from './control.js?v=2.22.43'
-import {interiorRoof,galleries} from './gallery.js?v=2.22.43'
-import {roofs,stairCeiling} from './roofs.js?v=2.22.43'
-import {deckAt} from './layout.js?v=2.22.43'
-import {advanceGait} from './motion.js?v=2.22.43';
-import {makePort,Navigation,clear,free,move,dist,trace,kits,mobility,clamp,cycleCues,impactSurface} from './world.js?v=2.22.43';
+import {coverTop} from './tanks.js?v=2.22.44'
+import {climb,ladderNear} from './climb.js?v=2.22.44'
+import {prepareArmor,damageArmor,launcher,armorHP,advanceRockets,launch,trackArmor,hull} from './armor.js?v=2.22.44'
+import {deploy} from './spawn.js?v=2.22.44'
+import {Inspection} from './inspection.js?v=2.22.44'
+import {rememberFall,updateFallen} from './fallen.js?v=2.22.44'
+import {readMods,validMask,customize,support,dispersion,aimRate} from './attachments.js?v=2.22.44'
+import {choose,equipped,loadout,orderFor,knifeTime,groupIndex} from './loadout.js?v=2.22.44'
+import {planFootsteps,createFootstepState,stepSurface,FOOTSTEP_HEARING_RADIUS} from './footsteps.js?v=2.22.44'
+import {firstContact} from './body.js?v=2.22.44'
+import {newPersonality,reactionDelay} from './bot-personality.js?v=2.22.44'
+import {spanAt,overhang} from './elevation.js?v=2.22.44'
+import {cast,advanceHands,advanceProp,dropArmed,loadPlan,extract} from './handling.js?v=2.22.44'
+import {height,resetPosture,posture,slideVelocity,slideTravel,lean} from './posture.js?v=2.22.44'
+import {planControl} from './control.js?v=2.22.44'
+import {interiorRoof,galleries} from './gallery.js?v=2.22.44'
+import {roofs,stairCeiling} from './roofs.js?v=2.22.44'
+import {deckAt} from './layout.js?v=2.22.44'
+import {advanceGait} from './motion.js?v=2.22.44';
+import {makePort,Navigation,clear,free,move,dist,trace,kits,mobility,clamp,cycleCues,impactSurface} from './world.js?v=2.22.44';
 const names='Kiro Atlas Specter Fox Crane Echo Drift Orion Reign Mako Wisp Ember Bolt Juno Dusk Vega Flint Zephyr Frost Cairo Ash Raven Tide Rune Blink Bear North Mars Strom Pike Ace'.split(' ');
 export const forward=(yaw,pitch=0)=>({x:Math.sin(yaw)*Math.cos(pitch),y:Math.sin(pitch),z:-Math.cos(yaw)*Math.cos(pitch)});
-import {beginMatch,checkMatch,scoreDown,nextSet,chooseLane,modeGoal,issueBomb,syncOperator} from './matches.js?v=2.22.43'
+import {beginMatch,checkMatch,scoreDown,nextSet,chooseLane,modeGoal,issueBomb,syncOperator} from './matches.js?v=2.22.44'
 export const redeployTime=5
 export const walkSpeed=5.65,sprintSpeed=8.9
 // A fixed roster keeps drop, shot and replay IDs stable across respawns.
