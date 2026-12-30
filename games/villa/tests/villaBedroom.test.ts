@@ -151,23 +151,30 @@ describe('north-wall master bedroom joinery', () => {
       expect(createVillaBedroom(second).colliders).toEqual(colliders);
       const secondMeshes: THREE.Mesh[] = []; second.traverse(n => { if (n instanceof THREE.Mesh) secondMeshes.push(n); });
       expect(secondMeshes).toHaveLength(meshes.length);
+      let comparedBrushMaps = 0;
       secondMeshes.forEach((mesh, i) => {
-        expect(mesh.material).not.toBe(meshes[i].material);
+        // The negative toBe matcher also walks the whole material graph
+        // to compute a possible diff. Only identity belongs to this check.
+        expect(Object.is(mesh.material, meshes[i].material), `material #${i} reused`).toBe(false);
         const aMap = (mesh.material as THREE.MeshStandardMaterial).map;
-        if (aMap?.name === 'Vanity / cut pile') {
-          const bMap = (meshes[i].material as THREE.MeshStandardMaterial).map!;
-          expect(aMap).not.toBe(bMap);
+        const bMap = (meshes[i].material as THREE.MeshStandardMaterial).map;
+        if (bMap?.name === 'Vanity / cut pile' || aMap?.name === 'Vanity / cut pile') {
+          comparedBrushMaps++;
+          expect(aMap?.name).toBe(bMap?.name);
+          expect(Object.is(aMap, bMap), 'brush texture reused').toBe(false);
           if (!(aMap instanceof THREE.DataTexture && bMap instanceof THREE.DataTexture))
             throw Error('Missing brush map on bedroom clone');
           const first = aMap.image.data, copy = bMap.image.data;
           if (!(first instanceof Uint8Array && copy instanceof Uint8Array)) throw Error('Missing pile samples');
-          expect(first).not.toBe(copy);
+          expect(Object.is(first, copy), 'brush samples reused').toBe(false);
+          expect(Object.is(first.buffer, copy.buffer), 'brush sample storage shared').toBe(false);
           expect(first.length).toBe(copy.length);
           expect(first.every((v,j) => v === copy[j])).toBe(true);
         }
         const a = mesh.geometry.getAttribute('position').array, b = meshes[i].geometry.getAttribute('position').array;
         expect(a.length).toBe(b.length); expect(a.every((value, j) => value === b[j])).toBe(true);
       });
+      expect(comparedBrushMaps).toBe(1);
     } finally { dispose(second); }
   });
 });

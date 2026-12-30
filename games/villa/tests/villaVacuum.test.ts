@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeFurnishedScene } from './villaFurnishedScene.js';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { VILLA_CAR, VILLA_SNOOKER } from '../src/villaActivities.js';
 import { VILLA_BADMINTON } from '../src/villaBadmintonLayout.js';
 import { VILLA_ELEVATOR } from '../src/villaElevator.js';
@@ -20,7 +21,7 @@ const scene=new THREE.Scene(),farAway={x:-33,y:0,z:18},base={evening:false,firep
 const parked=[VILLA_CAR.body,VILLA_PICKUP.body,VILLA_SUV.body];
 const rooms=['snooker','gaming','east-lounge','garage','cinema','gym','utility','tea-room','kitchen','living','gallery'].sort();
 let furniture:ReturnType<typeof furnishVilla>,fixed:THREE.Object3D[],stock:THREE.Object3D[];
-beforeAll(()=>{
+beforeFurnishedScene('Vacuum', ()=>{
   const gradient={addColorStop(){}},paint=new Proxy({}, {get:(_,k)=>k==='measureText'?()=>({width:30}):k==='createLinearGradient'||k==='createRadialGradient'?()=>gradient:()=>undefined,set:()=>true});
   vi.stubGlobal('document',{createElement:()=>({getContext:()=>paint})});
   try {

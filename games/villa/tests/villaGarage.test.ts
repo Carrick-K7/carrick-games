@@ -1,5 +1,6 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
+import { beforeFurnishedScene } from './villaFurnishedScene.js';
 import {
   VILLA_ESTATE_BOUNDS, VILLA_ESTATE_FENCE_SEGMENTS, VILLA_GARAGE_ALL_BAYS, VILLA_GARAGE_BAYS,
   VILLA_GARAGE_COLUMNS, VILLA_GARAGE_EXTENT, VILLA_GARAGE_PLAN,
@@ -62,7 +63,7 @@ const turnRadius = (wheelbase: number, maxSteer: number) => wheelbase / Math.tan
 describe('Villa big garage: five displays, one aisle and a marked walkway', () => {
   // All three surveys use the parked, unmodified house and estate.
   let stock: readonly VillaCollider[];
-  beforeAll(() => { stock = createGarageColliders(); });
+  beforeFurnishedScene('Garage', () => { stock = createGarageColliders(); });
   it('has five displays in one row, every one at least 4.45 m wide and 5.5 m deep', () => {
     expect(VILLA_GARAGE_ALL_BAYS).toHaveLength(5);
     expect(southBays).toHaveLength(6);

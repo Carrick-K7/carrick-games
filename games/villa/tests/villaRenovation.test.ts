@@ -1,5 +1,6 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
+import { beforeFurnishedScene } from './villaFurnishedScene.js';
 import { furnishVilla } from '../src/villaFurnishings.js';
 import { createVillaGarden, VILLA_GARDEN_TREES } from '../src/villaGarden.js';
 import { VILLA_RELAX_SEATS } from '../src/villaSeating.js';
@@ -14,7 +15,7 @@ const scene = new THREE.Scene();
 let furniture: ReturnType<typeof furnishVilla>, garden: ReturnType<typeof createVillaGarden>;
 const base = () => ({ evening: false, fireplace: false, gaming: true, fedUntil: 0, bathDoors: createVillaBathDoors(), grillLids: [false, false, false] });
 let meshes: THREE.Mesh[];
-beforeAll(() => {
+beforeFurnishedScene('Renovation', () => {
   const paint = new Proxy({}, { get: () => () => undefined, set: () => true });
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => paint }) });
   try { furniture = furnishVilla(scene); garden = createVillaGarden(scene); }
