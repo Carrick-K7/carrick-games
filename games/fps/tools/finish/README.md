@@ -166,3 +166,17 @@ done
 - VMX 外壳贴近画面中心，单独按 8 × 8 像素分区采样为 64 × 64，保留 12 档粗糙度，2,048 字节。沿用原有细颗粒法线，去掉旧的彩色方向纹。其余镜座继续使用原材质。
 - WebGL 使用同一份几何和粗糙度。软件绘制从同一通道双线性取样，把顶点反射强度保存在弱引用缓存中。展台另有柔光和轮廓光，战场路径不使用展台补光。
 - 用 `node tests/oxide.test.mjs` 检查 M4A1 的材质边界、纹理范围和轮廓。用 `node tests/finish.test.mjs` 检查全枪的两档网格、图集和 UV。基准对照先保留相同的配装、光照、相机和回放帧，使用没有调用 `coat(gun,id)` 的临时副本，单独启用既有的 oxide 作为对照。再分别看斜射高光、举枪、换弹和检视。
+
+### 首帧颜色与高清图一致性
+
+`tools/compact.mjs --surfaces` 从随库的原图分别生成两档贴图。输入仍是原授权模型和本地制作的颜色贴图。两档天空沿用相同字节，开局路面保留既有滤波。其余颜色图用 [colour-mip.mjs](../colour-mip.mjs) 的两组参数，线性光下分轴滤波，回到 sRGB 后以 BGRA 交给 FFmpeg 的 libwebp。表中两列是 Lanczos 半径和质量。表面法线、材质数据、光照贴花和环境反射不走此处的 sRGB 滤波。
+
+```sh
+node tools/compact.mjs --surfaces --check
+node tests/colour-mip.test.mjs --detail
+node tests/compact.test.mjs
+```
+
+[测量脚本](../mip-study.mjs) 对相同 UV 区域按像素覆盖率积分，计算 D65 下的 CIEDE2000。两种网格分别为 24 × 24 和 64 × 64。方向一致性取水平和垂直中心差分与线性光三瓣 Lanczos 参照的归一化内积。使用同一源图、同一尺寸计算。换图后还要看实机明暗边缘、缝线和机械接缝。不要为缩小色差把轮廓一并抹平。
+
+在同一台设备上以 `tools/surface-study.mjs` 的相同机位、`--field --light --lens` 和相同画质分别加 `--surfaces=original`、`--surfaces=opening` 和 `--surfaces=field`。三组都使用首局几何，区别仅为贴图等级。三次采集各取新名称，按仓库浏览器锁逐次运行。`node tools/mip-study.mjs <原图组> <首帧组或常规组>` 核对机位、绘制次数、三角形和图片摘要后输出色差。2560 × 1440 屏幕按 32 × 32 像素分区。该项单独反映颜色，仍需对照图像检查纹理和边缘。

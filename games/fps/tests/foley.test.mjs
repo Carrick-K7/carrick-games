@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
-import {AudioEngine} from '../dist/sound.js?v=2.22.39'
-import {cues} from '../dist/cues.js?v=2.22.39'
-import {kits,galleryItems,cycleCues} from '../dist/world.js?v=2.22.39'
-import {secondaries} from '../dist/loadout.js?v=2.22.39'
-import {cuesForLoad} from '../dist/handling.js?v=2.22.39'
-import {Round} from '../dist/sim.js?v=2.22.39'
+import {AudioEngine} from '../dist/sound.js?v=2.22.40'
+import {cues} from '../dist/cues.js?v=2.22.40'
+import {kits,galleryItems,cycleCues} from '../dist/world.js?v=2.22.40'
+import {secondaries} from '../dist/loadout.js?v=2.22.40'
+import {cuesForLoad} from '../dist/handling.js?v=2.22.40'
+import {Round} from '../dist/sim.js?v=2.22.40'
 const dir=new URL('../tools/stems/foley/',import.meta.url)
 const src=JSON.parse(readFileSync(new URL('sources.json',dir)))
 const credits=readFileSync(new URL('../dist/art/AUDIO-CREDITS.txt',import.meta.url),'utf8')
