@@ -14,7 +14,12 @@ export function makeSurface(g) {
     faces.push({tri, mid:tri.getMidpoint(new Vector3())});
   }
   assert(faces.length);
-  return {points,faces};
+  // Tube tooling can retain a path centre inside every ring. Only
+  // the indexed surface is submitted, so sample its referenced vertices.
+  if(!ix)return {points,faces};
+  const used=new Uint8Array(points.length);
+  for(let i=0;i<ix.count;i++)used[ix.getX(i)]=1;
+  return {points:points.filter((_,i)=>used[i]),faces};
 }
 
 function partition(faces) {

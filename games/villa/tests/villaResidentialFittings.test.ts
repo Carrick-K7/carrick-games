@@ -1,3 +1,4 @@
+import { VillaCloseStock } from '../src/villaCloseStock.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { createVillaBedroom, VILLA_MASTER_MIRROR, VILLA_MASTER_VANITY } from '../src/villaBedroom.js';
@@ -80,15 +81,25 @@ describe('close-range residential fittings, interrogated as visitor-visible tria
   });
 
   it('cuts side-to-side air passages between the actual cloth folds on the master and dressing shelves', () => {
-    const s = make(); createVillaWardrobe(s); createVillaSuiteFittings(s); s.updateMatrixWorld(true); const all = meshes(s);
+    const s = make(), stock=new VillaCloseStock(); createVillaWardrobe(s,stock); createVillaSuiteFittings(s); s.updateMatrixWorld(true); const all = meshes(s);
     // Shoot through one ply and the air gap directly above it. The cloth turns back
     // over itself only near its end, where that same gap closes.
-    const check = (x: number, y: number, z: number, w: number, d: number, h: number) => {
+    const check = (x: number, y: number, z: number, w: number, d: number, h: number, knit=false) => {
       const across = (level: number, length: number) => hit(v(x - w * .56, y + h * level, z + d * length), v(x + w * .56, y + h * level, z + d * length), all);
+      if(knit){
+        // The three equal plies fill a 32 mm bay over the 9 mm basket floor.
+        for(const level of [.159,.5,.841])expect(across(level,0)).toBeDefined();
+        for(const [level,end] of [[.3295,.468],[.6705,-.468]]){
+          expect(across(level,0)).toBeUndefined();
+          expect(across(level,end)).toBeDefined();
+        }
+        return;
+      }
       expect(across(.125, 0)).toBeDefined(); expect(across(.251, 0)).toBeUndefined(); expect(across(.251, .477)).toBeDefined();
       expect(across(.40, 0)).toBeDefined(); expect(across(.572, 0)).toBeUndefined();
     };
-    check(W.x - W.width / 2 + .26, W.y + .4475, W.z + .10, .235, .184, .026);
+    const scarf=()=>check(W.x-W.width/2+.26,W.y+.4565,W.z+.10,.235,.184,.032,true);
+    scarf();stock.withFine(scarf);
     check(-21.55 - 4.1 / 3, 3.6 + 2.22, -8.52, 4.1 / 3 * .58, .365, .052);
   });
 

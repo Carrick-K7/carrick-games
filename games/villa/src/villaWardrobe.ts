@@ -1,9 +1,14 @@
+import { barSeats, hangSuit, turningBar } from './villaGarmentRail.js';
+import { foldedKnit, scarfTray, warpReeds } from './villaFittedKnit.js';
+import { VillaCloseStock } from './villaCloseStock.js';
+import { frontAssembly,panelAtRoomScale,pullSections,shoeGuide } from './villaArmoireFrame.js';
 import * as THREE from 'three';
+import { registerUpperCase } from './villaSlabCover.js';
 import { PantryBuilder, brushedDoorMap, coldDoor, coldHardware, coldLiner, doorProvisions, glassLedge, stockColdShelves, wrappedParcel, type ColdColumn } from './villaPantryCold.js';
 import { villaMaterial } from './villaModel.js';
-import { millSection } from './villaArchitecturalStock.js';
-import { FittingSkin, foldedLinen, formedTube, surround, vessel, panel, type XYZ } from './villaFittingGeometry.js';
-import { FittedCaseBuilder, fittedVeneer, hanger, hangingGarment, shoe, wovenCloth } from './villaCabinetDressings.js';
+import { FittingSkin, formedTube, surround, vessel, panel, type XYZ } from './villaFittingGeometry.js';
+import { FittedCaseBuilder, fittedVeneer, hangingGarment, shoe } from './villaCabinetDressings.js';
+import { dressingCloth } from './villaDressingCloth.js';
 import { PLAYER_RADIUS, setVillaColliderNarrowPhase, type VillaCollider, type VillaPosition } from './villaWorld.js';
 
 /** The master suite's fitted wardrobe runs along the north wall of the
@@ -74,9 +79,10 @@ export const VILLA_WARDROBE_CONTENTS = Array.from({ length: 10 }, (_, i) => ({
 /** One continuous casting. Each end starts just inside the 13 mm panel face,
  * turns across a bevel and a recessed ring, then bends into the 28 mm grip.
  * The open bases and reverse caps seat in wood, so neither needs a hidden disc. */
-function wardrobePull() {
+function wardrobePull(fine:boolean) {
+  const count=fine?48:8;
   // Millimetres from the fixing towards the centre, projection, radius, bend, patina.
-  const end = [
+  const end = fine?pullSections():[
     [0, 12.6, 26, 0, .32], [0, 19.5, 23.5, 0, 1.25], [0, 17.7, 16.5, 0, .36],
     [0, 23, 11, 0, 1.10], [0, 76, 11, 0, .86], [7, 97, 13, Math.PI / 4, 1.13],
     [26, 105, 14, Math.PI / 2, 1],
@@ -86,8 +92,8 @@ function wardrobePull() {
   for (const sign of [1, -1]) {
     const fixing = sign > 0 ? -320 : 10;
     for (const [lift, depth, radius, bend, gain] of sign > 0 ? end : [...end].reverse()) {
-      const ring = Array.from({ length: 12 }, (_, j) => {
-        const a = j * Math.PI / 6, x = radius * Math.cos(a), radial = radius * Math.sin(a);
+      const ring = Array.from({ length: count }, (_, j) => {
+        const a = j * 2 * Math.PI / count, x = radius * Math.cos(a), radial = radius * Math.sin(a);
         const y = fixing + sign * (lift - radial * Math.cos(bend)), z = depth + radial * Math.sin(bend);
         // Concentric tool marks on the seats, long strokes down the handle.
         uv.push((depth <= 23 ? x : y) / 210, (depth <= 23 ? radius : x + .54 * z) / 44);
@@ -142,11 +148,20 @@ function hingeTravel(angle: number) {
   return .030 * Math.sin(angle) + .076 * (1 - Math.cos(angle));
 }
 
+// A filled, pale stain on the master dressing wall. The scene still
+// owns all oak colour and relief maps shared with other joinery.
+function cabinetOak(color: string, tint: number) {
+  const surface = fittedVeneer(color, tint);
+  surface.userData.villaCabinetWax = true;
+  surface.userData.villaInteriorRelief = .32;
+  return surface;
+}
+
 /** Both fixed oak stains use the same swatch and grain chart. Carry their
  * linear tints in one stock batch so the sliding shoes get their own draw
  * without making the static hardware or clothes move with them. */
 class WardrobeCase extends FittedCaseBuilder {
-  private readonly stock = fittedVeneer('#b69771', 0xffffff);
+  private readonly stock = cabinetOak('#b69771', 0xffffff);
   override geometry(g: THREE.BufferGeometry, m: THREE.Material, pos?: XYZ, rot?: XYZ) {
     if (m.userData.villaInteriorFinish === 'oak') {
       const tint = new THREE.Color(m.userData.villaInteriorSwatchTint);
@@ -160,9 +175,11 @@ class WardrobeCase extends FittedCaseBuilder {
   }
 }
 
-function fitHinges(b: FittedCaseBuilder, brass: THREE.Material) {
+function fitHinges(b: FittedCaseBuilder, brass: THREE.Material,detail?:VillaCloseStock) {
   const moving = new FittedCaseBuilder(b.root, 'wardrobe/sliding-hinges');
   moving.root.position.set(row.x, row.y, row.z);
+  // Twenty-four equal channel sections, with a separate carriage on each.
+  const guide=shoeGuide(false),nearGuide=detail?shoeGuide(true):undefined;
   const direction: number[] = [];
   b.at(row.x, row.y, row.z, 0, () => {
     for (let i = 0; i < leafCount; i++) {
@@ -175,8 +192,9 @@ function fitHinges(b: FittedCaseBuilder, brass: THREE.Material) {
         if (slides(i)) {
           // The two channel lips clear the shoe by 2 mm above and below,
           // and the closed panel by 6 mm. The rail beds in the shared stile.
-          b.geometry(millSection('x', .124, [[.363, -.020], [.390, -.020], [.390, -.011], [.376, -.011],
-            [.376, .011], [.390, .011], [.390, .020], [.363, .020]]), brass, [x + hand(i) * .052, y + .026, 0]);
+          const add=(g:THREE.BufferGeometry)=>b.geometry(g.clone(),brass,[x+hand(i)*.052,y+.026,0]);
+          if(detail&&nearGuide)detail.model(()=>add(guide),()=>add(nearGuide));
+          else add(guide);
           carriage(vessel([[0, 0], [.008, .002], [.008, .022], [.0065, .026], [.008, .030], [.008, .051], [0, .053]], 6), y, .425);
           carriage(new THREE.BoxGeometry(.014, .018, .046), y + .026, .401);
         } else {
@@ -203,21 +221,30 @@ function fitHinges(b: FittedCaseBuilder, brass: THREE.Material) {
 }
 
 /** Hollow fitted joinery plus three instance batches for ten physically separate hinged doors. */
-export function createVillaWardrobe(parent: THREE.Object3D) {
-  const b = new WardrobeCase(parent, 'Bedroom/openable-wardrobe'), w = VILLA_MASTER_WARDROBE;
-  const oak = fittedVeneer('#b69771', 0xfff2db), back = fittedVeneer('#8c7156', 0xa79079);
-  const brass = villaMaterial('#b99b65', .35, .68);
-  const fabrics = [wovenCloth('#e4ddca', 'oxford'), wovenCloth('#98a18a', 'herringbone'),
-    wovenCloth('#b99184', 'houndstooth'), wovenCloth('#8498a2', 'pinstripe')];
+export function createVillaWardrobe(parent: THREE.Object3D,stock?:VillaCloseStock) {
+  const w=VILLA_MASTER_WARDROBE;
+  const site=new THREE.Box3(new THREE.Vector3(w.x-w.width/2,w.y,w.z-w.depth/2),
+    new THREE.Vector3(w.x+w.width/2,w.y+w.height,w.z+.98));
+  const detail=stock?new VillaCloseStock([site],.0038):undefined;
+  const b = new WardrobeCase(parent, 'Bedroom/openable-wardrobe',detail);
+  const oak = cabinetOak('#b69771', 0xfff2db), back = fittedVeneer('#8c7156', 0xa79079);
+  const brass = villaMaterial('#ae824e', .285, .76);
+  const fabrics = [dressingCloth('#e4ddca', 'oxford'), dressingCloth('#98a18a', 'herringbone'),
+    dressingCloth('#b99184', 'houndstooth'), dressingCloth('#8498a2', 'pinstripe')];
   const leather = villaMaterial('#554b3f', 0.71);
   const glow = villaMaterial('#eedec0', 0.8); glow.emissive.set('#eac789'); glow.emissiveIntensity = 0.22;
   const bayWidth = w.width / w.bays, compartmentWidth = bayWidth / 2;
   const marker = new THREE.Object3D(); marker.name = 'Bedroom/wardrobe-row'; marker.position.set(w.x, w.y, w.z);
   marker.userData = { id: w.id, bays: 5, doors: 10, wall: 'north', womenCompartments: 9, menCompartments: 1, approach: w.approach }; b.root.add(marker);
-  const slideHinges = fitHinges(b, brass);
+  const tailor=(fn:(fine:boolean)=>void)=>{
+    if(detail)detail.model(()=>fn(false),()=>fn(true));
+    else fn(false);
+  };
+  const slideHinges = fitHinges(b, brass,detail);
+  const wovenSides=detail?warpReeds():undefined;
   b.at(w.x, w.y, w.z, 0, () => {
     const solid = (x: number, y: number, z: number, width: number, height: number, depth: number, material: THREE.Material) => {
-      b.box(x, y, z, width, height, depth, material, 0); b.collide(x, y - height / 2, z, width, height, depth);
+      tailor(fine=>b.box(x,y,z,width,height,depth,material,fine?.0024:0)); b.collide(x, y - height / 2, z, width, height, depth);
     };
     solid(0, 0.07, -0.035, w.width - 0.12, 0.14, w.depth - 0.1, back);
     solid(0, 1.36, -0.355, w.width, 2.56, 0.07, back);
@@ -242,27 +269,35 @@ export function createVillaWardrobe(parent: THREE.Object3D) {
         b.box(x + side*(compartmentWidth/2-.041), .469, .005, .018, .047, .64, oak, 0);
       }
       b.box(x,.458,.323,compartmentWidth-.080,.024,.014,oak,0);
-      b.box(x, 2.075, -0.24, compartmentWidth - 0.1, 0.013, 0.027, glow, 0.002);
+      tailor(fine=>b.box(x,2.075,-.24,compartmentWidth-.1,.013,.027,glow,fine?.002:0));
       // Two staggered rods sit in real sockets. Each hanger hooks over its rod,
       // rather than floating ahead of or behind a single decorative crossbar.
       for (const side of [-1, 1]) {
         const gx = x + side * .043, z = side < 0 ? .157 : -.136, yaw = side * (.54 + (i % 3) * .075);
-        b.beam([x - .244, 1.98, z], [x + .244, 1.98, z], .012, brass, 10);
-        for(const end of [-1,1]) b.cylinder(x+end*.2415,1.98,z,.021,.021,.024,brass,[0,0,Math.PI/2],9);
+        const seats = barSeats(i,compartmentWidth);
+        tailor(fine=>b.geometry(turningBar(seats.right-seats.left, fine),brass,[x+seats.left,1.98,z]));
         const style = side === 1 && i !== 9 ? 'coat' : i === 9 ? (side < 0 ? 'shirt' : 'trousers') : i % 3 === 0 ? 'dress' : i % 3 === 1 ? 'blouse' : 'cardigan';
         // Adult shoulders are 32–39cm wide. Hang front-to-back and turn the hangers
         // slightly, instead of squeezing two front-facing outfits into 52cm.
         b.at(gx, 0, z, yaw, () => {
-          hanger(b, 0, 1.98, 0, .151, oak, brass, yaw);
-          hangingGarment(b, 0, 1.905, 0, style, side < 0 ? fabric : fabrics[(i + 1) % 4], fabrics[(i + 2) % 4], brass, .32 + i * .61);
+          // Every jacket is cut on the same 316 mm shoulder. Smaller
+          // hangers left the sleeve caps floating off the tips.
+          tailor(fine=>hangSuit(b,oak,brass,fine,yaw));
+          tailor(fine=>hangingGarment(b, 0, 1.905, 0, style, side < 0 ? fabric : fabrics[(i + 1) % 4],
+            fabrics[(i + 2) % 4], brass, .32 + i * .61, 1, 1.82, fine));
         });
       }
       // Hat on top shelf; bag/scarf and closed shoes below the hanging rail.
       // Folded heavier knitwear, interspersed with hat forms; not a row of ten identical cloches.
       const stacked = i % 3 === 1;
       if (stacked) {
-        for(let fold=0;fold<2;fold++) b.geometry(foldedLinen(.36-fold*.018,.31,.082),fabrics[(i+fold)%4],
-          [x-.009*fold,2.1375+.073*fold,.01+.012*fold],[0,.065*fold,0]);
+        tailor(fine=>{
+          for(let fold=0;fold<2;fold++){
+            const h=fold?.0775:.073;
+            b.geometry(foldedKnit(.36-fold*.018,.31,h,.34+i*.277+fold*2.37,fine),fabrics[(i+fold)%4],
+              [x-.009*fold,2.1375+.073*fold,.01+.012*fold],[0,.065*fold,0]);
+          }
+        });
       }
       const hat = i === 9 ? leather : fabric, hatY = stacked ? 2.288 : 2.138;
       if (i===9) {
@@ -283,10 +318,13 @@ export function createVillaWardrobe(parent: THREE.Object3D) {
           [-.042, .073, 0, .006], [-.022, .087, 0, .006], [.022, .087, 0, .006], [.042, .073, 0, .006],
           [.054, .039, 0, .005], [.054, 0, 0, .005]], 7), leather, [x, .627, z]);
         b.box(x, .607, .145, .03, .016, .007, brass, 0);
-      } else for (let fold = 0; fold < 3; fold++) {
-        b.geometry(foldedLinen(.235 - fold * .010, .184 - fold * .006, .026), fold === 1 ? fabrics[(i + 1) % 4] : fabric,
-          [x + .004 * fold, .4475 + fold * .0225, .10], [0, fold * .037, 0]);
-      }
+      } else b.at(x,.4475,.1,0,()=>tailor(fine=>{
+        scarfTray(b,leather,back,fabrics[(i+3)%4],fine,wovenSides);
+        for(let fold=0;fold<3;fold++){
+          b.geometry(foldedKnit(.235-fold*.010,.184-fold*.006,.032,.31*i+fold*2.71,fine),
+            fold===1?fabrics[(i+1)%4]:fabric,[.004*fold,.009+fold*.032,0],[0,fold*.037,0]);
+        }
+      }));
       for (const side of [-1, 1]) shoe(b, x + side * .064, .20, .12, leather, back);
 
     }
@@ -294,37 +332,56 @@ export function createVillaWardrobe(parent: THREE.Object3D) {
   b.finish(); b.root.userData = { id: w.id, hollow: true, compartments: VILLA_WARDROBE_CONTENTS, womenFraction: 0.9, movingDoors: 10 };
 
   // One door template; all frame/panel/handle surfaces have positive separation.
-  const templateParent = new THREE.Group(), door = new FittedCaseBuilder(templateParent, 'wardrobe-door-template');
-  // Real stiles, rails and a recessed floating panel. The reverse has a formed
-  // retaining bead (not another solid oak slab), plus escutcheons behind the pull.
-  const casing = surround(doorWidth, 2.34, .012, [[0, -.024], [0, .025], [.004, .029], [.034, .029],
-    [.046, .018], [.049, .008], [.049, -.014], [.040, -.023], [.037, -.029], [.006, -.029], [0, -.024]], 3);
-  casing.userData.railAndStile = true; door.geometry(casing, oak);
-  const field = panel(doorWidth - .086, 2.254, .008, .026, .003);
-  field.userData.veneerLayup = true; door.geometry(field, oak);
-  // A narrow valet strap hangs over a flush keeper inside each door. The whole
-  // assembly stays inside the retaining bead and follows the moving leaf.
   const metal = pullFinish();
-  const keeper = (g: THREE.BufferGeometry, y = 0) => {
-    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(3 * g.getAttribute('position').count).fill(.84), 3));
-    door.geometry(g, metal, [0, y, 0]);
-  };
-  keeper(formedTube([[-.143,.255,-.013,.003],[-.143,.255,-.023,.003],[-.138,.255,-.024,.003],
-    [-.063,.255,-.024,.003],[-.058,.255,-.023,.003],[-.058,.255,-.013,.003]],6,0,[0,1,0]));
-  door.geometry(formedTube([[.002,.129,-.019,.0008,.016],[.001,.246,-.020,.0008,.017],
-    [0,.255,-.020,.0008,.017],[0,.259,-.023,.0008,.017],[0,.257,-.027,.0008,.017],
-    [0,.250,-.0277,.0008,.017],[-.001,.211,-.026,.0008,.019],[-.006,-.084,-.019,.0009,.021],
-    [-.007,-.115,-.019,.0009,.016],[-.004,-.145,-.020,.0008,.0018]],6,0,[1,0,0]),fabrics[0],[-.10,0,0]);
-  for (const y of [-.32, .01])
-    keeper(vessel([[.012, .0126], [.011, .020], [0, .023]], 8).rotateX(-Math.PI / 2), y);
-  door.geometry(wardrobePull(), metal);
-  door.finish();
-  const batches = door.root.children.filter((n): n is THREE.Mesh => n instanceof THREE.Mesh).map(part => {
+  function leaf(fine:boolean) {
+    const door = new FittedCaseBuilder(new THREE.Group(), 'wardrobe-door-template');
+    if(fine)frontAssembly(door,doorWidth,oak,true);
+    else {
+      // Below the mitre's projected width, sweep one continuous moulding
+      // through the very same four corners. Keep the field separate.
+      const casing=surround(doorWidth,2.34,.010,[[0,-.024],[0,.024],[.005,.029],[.030,.029],
+        [.041,.022],[.049,.014],[.049,.0106],[.0435,.0106],
+        [.0435,-.0106],[.049,-.0106],[.049,-.014],[.041,-.019],
+        [.032,-.029],[.005,-.029],[0,-.024]],1);
+      casing.userData.railAndStile=true;
+      door.geometry(casing,oak);
+      const field=panelAtRoomScale(doorWidth);
+      door.geometry(field,oak);
+    }
+    // A narrow valet strap hangs over a flush keeper inside each door. The whole
+    // assembly stays inside the retaining bead and follows the moving leaf.
+    const keeper = (g: THREE.BufferGeometry, y = 0) => {
+      g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(3 * g.getAttribute('position').count).fill(.84), 3));
+      door.geometry(g, metal, [0, y, 0]);
+    };
+    keeper(formedTube([[-.143,.255,-.013,.003],[-.143,.255,-.023,.003],[-.138,.255,-.024,.003],
+      [-.063,.255,-.024,.003],[-.058,.255,-.023,.003],[-.058,.255,-.013,.003]],fine?20:4,0,[0,1,0]));
+    door.geometry(formedTube([[.002,.129,-.019,.0008,.016],[.001,.246,-.020,.0008,.017],
+      [0,.255,-.020,.0008,.017],[0,.259,-.023,.0008,.017],[0,.257,-.027,.0008,.017],
+      [0,.250,-.0277,.0008,.017],[-.001,.211,-.026,.0008,.019],[-.006,-.084,-.019,.0009,.021],
+      [-.007,-.115,-.019,.0009,.016],[-.004,-.145,-.020,.0008,.0018]],fine?20:4,0,[1,0,0]),fabrics[0],[-.10,0,0]);
+    for (const y of [-.32, .01])
+      keeper(vessel([[.012, .0126], [.011, .020], [0, .023]], fine?32:6).rotateX(-Math.PI / 2), y);
+    door.geometry(wardrobePull(fine), metal);
+    door.finish();
+    return door.root.children.filter((n): n is THREE.Mesh => n instanceof THREE.Mesh);
+  }
+  const close=detail?leaf(true):[];
+  const batches = leaf(false).map(part => {
     const batch = new THREE.InstancedMesh(part.geometry, part.material, 10); batch.name = 'wardrobe/hinged-doors';
+    if(detail){
+      const match=close.find(other=>other.material===part.material);
+      if(!match)throw Error('Wardrobe assembly missing a finish');
+      detail.variant(batch,match.geometry);
+    }
+    if(part.material===oak)for(let i=0;i<10;i++){
+      const v=.978+.019*Math.cos(i*3.89+1.8);
+      batch.setColorAt(i,new THREE.Color(.986*v,v,1.017*v));
+    }
     if(part.material===fabrics[0]) for(let i=0;i<10;i++) batch.setColorAt(i,new THREE.Color([0x768389,0xb28368,0x83896c,0xaca18b][i%4]));
     batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage); batch.frustumCulled = false; batch.castShadow = batch.receiveShadow = true; b.root.add(batch); return batch;
   });
-  templateParent.clear();
+  if(detail)stock!.include(detail);
   const transforms: { x: number; z: number; yaw: number }[] = [];
   const panels: VillaCollider[] = [], markers: THREE.Object3D[] = [];
   for (let i = 0; i < 10; i++) {
@@ -370,6 +427,8 @@ export function createVillaWardrobe(parent: THREE.Object3D) {
     }); lastProgress = progress; return true;
   }
   update();
+  // Include the arc of the turned edge and backplate outside the closed carcass.
+  registerUpperCase(b.root, site.clone().expandByVector(new THREE.Vector3(localBounds.max.z, 0, 0)));
   return { root: b.root, colliders: b.colliders, doorColliders: panels, update };
 }
 
