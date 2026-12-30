@@ -1,3 +1,5 @@
+import { fourWayPanel } from './villaSuiteVeneer.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
 import { loft, rectRing, turn } from './villaFurnitureForms.js';
 import { FINE_CUT, ROOM_CUT } from './villaTableCuts.js';
@@ -53,7 +55,7 @@ export function mitredEdge(w:number,d:number,radius:number,profile:readonly Row[
 }
 
 /** A waxed, edge-joined field with an expansion rebate on all sides. */
-function field(put:Setter,w:number,d:number,h:number,wood:Timber,fine:boolean,seed:number) {
+function field(put:Setter,w:number,d:number,h:number,wood:Timber,fine:boolean,seed:number,matched:boolean) {
   const r=.066,steps=fine?10:3;
   for(let j=0;j<4;j++){
     const q=j%2;
@@ -66,8 +68,15 @@ function field(put:Setter,w:number,d:number,h:number,wood:Timber,fine:boolean,se
     rectRing(w-.112,d-.112,r-.056,h-depth,0,0,steps*2),
     rectRing(w-.112,d-.112,r-.056,h-.00095,0,0,steps*2),
     rectRing(w-.11336,d-.11336,r-.05668,h,0,0,steps*2),
-  ]);
-  put(along(panel,w>=d?'x':'z',seed),wood);
+  ],true,!matched);
+  const base=along(panel,w>=d?'x':'z',seed);
+  if(!matched){put(base,wood);return;}
+  const slice=fourWayPanel(w-.11336,d-.11336,h,r-.05668,steps*2,seed);
+  const veneer=slice.toNonIndexed();
+  const book=mergeGeometries([base,veneer],false);
+  if(!book)throw Error('Incompatible table surfaces');
+  slice.dispose();veneer.dispose();base.dispose();
+  put(book,wood);
 }
 
 /** A radiused rail with an eased end on the two bearing planes. */
@@ -162,8 +171,8 @@ function tripod(put:Setter,d:number,underside:number,floor:number,wood:Timber,fi
   }
 }
 
-export function occasionalTable(put:Setter,w:number,d:number,h:number,floor:number,material:Timber,fine:boolean,seed:number) {
-  field(put,w,d,h,material,fine,seed);
+export function occasionalTable(put:Setter,w:number,d:number,h:number,floor:number,material:Timber,fine:boolean,seed:number,matched=false) {
+  field(put,w,d,h,material,fine,seed,matched);
   if(w<.8)tripod(put,d,h-depth,floor,material,fine,seed);
   else cradles(put,w,d,h-depth,floor,material,fine,seed);
 }

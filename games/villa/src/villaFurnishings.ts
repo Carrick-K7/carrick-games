@@ -1,3 +1,4 @@
+import { carvedPile } from './villaSuitePile.js';
 import { fitBower } from './villaBowerStock.js';
 import { treatmentSupplies } from './villaTreatmentTray.js';
 import { seatTrimmings } from './villaSeatCording.js';
@@ -244,9 +245,9 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   const vases=thrownVessels(root,closeStock);
   const quince=arrangeQuince(root,closeStock);
   const trestles=salonTables(root,closeStock,kit.m);
-  function table(w: number, d: number, h = .76, material = oak, bearing?:number) {
+  function table(w: number, d: number, h = .76, material = oak, bearing?:number, matched=false) {
     if (frame.elements[13] >= 7.19) terraceFurniture(() => joineryTable(kit, w, d, h, material));
-    else if(bearing!==undefined)trestles.place(frame,w,d,h,material===oak?'oak':'walnut',bearing);
+    else if(bearing!==undefined)trestles.place(frame,w,d,h,material===oak?'oak':'walnut',bearing,matched);
     else indoorTable(kit, w, d, h, material);
     hit(0, 0, 0, w, h, d);
   }
@@ -257,12 +258,14 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   function chair(material = sage, seatId?: string) {
     if (seatId?.startsWith('chair-roof-')) terraceFurniture(() => diningChair(kit, material));
     else uprights.place(frame,seatId?.startsWith('chair-dining-')?'spindle':
-      seatId==='chair-guest'?'ladder':seatId==='chair-master-reading'?'reading':'desk');
+      seatId==='chair-guest'?'ladder':seatId==='chair-master-reading'?'reading':'desk',
+      seatId==='chair-master-reading'||seatId==='chair-guest'?trimSeat(frame,seatId):undefined);
     hit(0, 0, 0, .65, 1.1, .68, seatId);
     if (seatId) seatMarker(seatId, .65, .68);
   }
   function bedroomBench(w: number, d: number, id: string) {
-    bench(textileSeatKit(kit, sewn, 'flax', '#c4b5a2'), w, d, .46, sewn); hit(0, 0, 0, w, .54, d, id); seatMarker(id, w, d);
+    uprights.bench(frame,id==='bench-master'?'master':'guest',trimSeat(frame,id));
+    hit(0, 0, 0, w, .54, d, id); seatMarker(id, w, d);
   }
   function seatMarker(id: string, width: number, depth: number): void {
     const definition = villaRelaxSeat(id)!;
@@ -302,9 +305,10 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     boundBook(kit,x,y,z,.039,.325,.228,sage,true,0,{press:artMat,edition,folded:true});
     if (pair) at(x+.009,y+.039,z-.004,.067,()=>boundBook(kit,0,0,0,.027,.287,.208,terra,true,0,{press:artMat,edition:edition+6,folded:true}));
   }
-  function rug(x: number, y: number, z: number, w: number, d: number, h: number, weave?: RugWeave) {
+  function rug(x: number, y: number, z: number, w: number, d: number, h: number, weave?: RugWeave, sheared=false) {
     const bed=y-3.6*Math.round(y/3.6), hand=weave?w-.42*d:0;
-    const cloth=woolRug(w,d-.112,h,hand,bed);
+    const rugCloth=woolRug(w,d-.112,h,hand,bed);
+    const cloth=sheared?carvedPile(rugCloth,w,d-.112):rugCloth;
     const ties=tie(frame,x,y,z,w,d,bed,weave?sewn:cream,!!weave);
     const shade=warpShadow(warpShade,cloth,ties,frame,x,y,z,bed);
     shade.geometry.computeBoundingBox();
@@ -610,8 +614,8 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   // real sitting group east. The entry and balcony routes stay outside the group.
   at(masterSuite.sofa.x, 3.6, masterSuite.sofa.z, masterSuite.sofa.yaw, () => sofa(masterSuite.sofa.width, sage, false, 'sofa-master', 2));
   at(masterSuite.chair.x, 3.6, masterSuite.chair.z, masterSuite.chair.yaw, () => chair(linen, 'chair-master-reading'));
-  at(masterSuite.coffee.x, 3.6, masterSuite.coffee.z, 0, () => { table(masterSuite.coffee.width, masterSuite.coffee.depth, .43, walnut, .026); tea(0, .43, -.3); books(-.25, .43, .3, 7); });
-  rug(-10.7, 3.617, 6.1, 5.4, 4.1, .026, 'oat');
+  at(masterSuite.coffee.x, 3.6, masterSuite.coffee.z, 0, () => { table(masterSuite.coffee.width, masterSuite.coffee.depth, .43, walnut, .026, true); tea(0, .43, -.3); books(-.25, .43, .3, 7); });
+  rug(-10.7, 3.617, 6.1, 5.4, 4.1, .026, 'oat', true);
   at(masterSuite.bench.x, 3.6, masterSuite.bench.z, Math.PI, () => bedroomBench(masterSuite.bench.width, masterSuite.bench.depth, 'bench-master'));
   at(-7.5, 3.6, 7.1, 0, () => lamp(true)); plant(-14.2, 3.6, 7, 1.3);
   // Low storage divider gives the large room a human-scale sleeping zone,
@@ -635,8 +639,8 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   });
   at(guestSuite.chair.x, 3.6, guestSuite.chair.z, guestSuite.chair.yaw, () => chair(sage, 'chair-guest'));
   at(guestSuite.sofa.x, 3.6, guestSuite.sofa.z, guestSuite.sofa.yaw, () => sofa(guestSuite.sofa.width, linen, false, 'sofa-guest-lounge', 3));
-  at(guestSuite.coffee.x, 3.6, guestSuite.coffee.z, 0, () => { table(guestSuite.coffee.width, guestSuite.coffee.depth, .43, walnut, .027); tea(.45, .43, 0); books(-.49, .43, .036, 11); });
-  rug(-10.5, 3.617, -11.35, 5.4, 3.7, .028, 'reed');
+  at(guestSuite.coffee.x, 3.6, guestSuite.coffee.z, 0, () => { table(guestSuite.coffee.width, guestSuite.coffee.depth, .43, walnut, .027, true); tea(.45, .43, 0); books(-.49, .43, .036, 11); });
+  rug(-10.5, 3.617, -11.35, 5.4, 3.7, .028, 'reed', true);
   at(-6.1, 3.6, -9.4, Math.PI, () => shelf(2.5,3));
   at(guestSuite.bench.x, 3.6, guestSuite.bench.z, 0, () => bedroomBench(guestSuite.bench.width, guestSuite.bench.depth, 'bench-guest-window'));
   artwork(-10.5, 5.65, -9.145, 2.7, 1.15, HOUSE_PRINT.glasshouse, Math.PI);

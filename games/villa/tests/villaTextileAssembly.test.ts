@@ -32,7 +32,7 @@ afterAll(() => {
   root.clear();
 });
 
-it('fits the dyed edge to nine indoor sofas with shared stitch dies and no loose thread outside the cull bounds',()=>{
+it('fits the dyed edge to nine indoor sofas and four upstairs seats with shared stitch dies and no loose thread outside the cull bounds',()=>{
   const cushions=root.getObjectsByProperty('name','upholstery/loose-cushions') as THREE.Mesh[];
   expect(cushions).toHaveLength(1);
   const pillows=cushions[0];
@@ -50,8 +50,17 @@ it('fits the dyed edge to nine indoor sofas with shared stitch dies and no loose
     if(o instanceof THREE.InstancedMesh&&o.name.startsWith('upholstery/stitch/'))stitches.push(o);
     if(o instanceof THREE.Mesh&&o.name.startsWith('upholstery/cord/'))cords.push(o);
   });
-  expect(cords).toHaveLength(9);expect(stitches).toHaveLength(cords.length);
-  expect(stitches.reduce((n,t)=>n+t.count,0)).toBe(16780);
+  const suite=new Set(['bench-master','bench-guest-window','chair-master-reading','chair-guest']);
+  const upstairs=stitches.filter(t=>suite.has(t.name.split('/').pop()!));
+  const originalSeats=stitches.filter(t=>!upstairs.includes(t));
+  expect(originalSeats).toHaveLength(9);
+  expect(originalSeats.reduce((n,t)=>n+t.count,0)).toBe(16780);
+  expect(upstairs).toHaveLength(4);
+  expect(new Set(upstairs.map(t=>t.name.split('/').pop()))).toEqual(suite);
+  expect(Object.fromEntries(upstairs.map(t=>[t.name.split('/').pop(),t.count]))).toEqual({
+    'chair-master-reading':224,'bench-master':626,'chair-guest':225,'bench-guest-window':729
+  });
+  expect(cords).toHaveLength(13);expect(stitches).toHaveLength(cords.length);
   const molds=new Set<THREE.BufferGeometry>(),bounds=new THREE.Box3(),m=new THREE.Matrix4();
   const check=()=>{
     expect(new Set(stitches.map(o=>o.geometry)).size).toBe(1);
