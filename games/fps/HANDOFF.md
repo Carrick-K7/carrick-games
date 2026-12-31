@@ -2,6 +2,12 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+## 2027-01-01　东岬港 2.22.54
+
+- [M27 软件绘制、M28 地坪与装配验收](MODELING.md#22254装卸区地坪和接地阴影)。在游戏目录运行 `node tests/hardstand.test.mjs` 核对 72 处装卸地坪和照明采样，用 `node tools/horizon-bench.mjs --yard` 复测软件绘制。仓库根目录沿用浏览器锁，为每次采集指定独立名称。[实拍工具](tools/surface-study.mjs) 用 `--aprons --lens` 检查落脚面，`--separation` 与 `--targets` 各自保留完整空场和目标帧，交给[可见度对照](tools/visibility-study.mjs)。
+- [武器库](tools/studio-study.mjs) 的 `--page=matrix` 按原厂、机瞄、VMX、选配各检查一遍。在战场实拍工具中选用 `--inspect`、`--parts`，配合 `--lens --4k` 分开拍摄，首帧加 `--field --surfaces=opening`，完整模型不加这两项，使用 [组合对照](tools/review-sheets.mjs) 校验。全屏镜内由真实投影和配装码验证，不能取缓存的上把枪当成当前模型。
+- 下一步按原稿核对 AK 与莫辛纳甘的窄 UV 三角面，保留已上线的分帧恢复逻辑，再复核手指、袖口、人物和首轮长帧。现有可见度读数是像素对比，玩家识别速度和实体触屏仍需独立实测。
+
 ## 2027-01-01　东岬港 2.22.53
 
 - [M27 的港区图集接替和显卡逐级复查](MODELING.md#22253港区墙板与漆面接替)。在游戏目录执行 `node tests/pier-upload.test.mjs`。用仓库的浏览器锁运行 `node games/fps/tools/ground-study.mjs --pier`，复查七张高清图第一次接替及重新分配后的各级像素。去掉参数可检查地面、军服、金属及烟片。用 [实拍工具](tools/surface-study.mjs) 加 `--field --surfaces=streamed --lens` 和 `--grounds`、`--quay`、`--halls` 之一复查场景。
