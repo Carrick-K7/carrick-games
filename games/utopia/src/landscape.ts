@@ -1,3 +1,4 @@
+import { concrete, parapet, cleat } from './breakwater.ts'
 import { bankRim, shoreBed } from './riparian.ts'
 import { coping } from './platformEdge.ts'
 import { rails, bearer } from './permanentWay.ts'
@@ -221,6 +222,8 @@ function track(k: Kit) {
 function shore(k: Kit, r: () => number) {
   for (const coast of [west, east]) {
     k.at()
+    concrete(k,coast)
+    const stations:[number,number,number][]=[]
     k.add(land(coast), 0, -0.68, 0, 1, 1.36, 1, 0xc9d6ae, 8)
     for (let j = 0; j < coast.length; j++) {
       const [x, z] = coast[j],
@@ -228,7 +231,6 @@ function shore(k: Kit, r: () => number) {
       const d = Math.hypot(X - x, Z - z),
         a = Math.atan2(z - Z, X - x)
       k.at((x + X) * 0.5, 0, (z + Z) * 0.5, a)
-      k.box(0, -0.6, 0, d + 0.5, 1.23, 1.7, stone)
       const bays = x === 42 && X === 42 && (z === 39 && Z === 19 || z === -51 && Z === -73)
       if (bays) cherryPromenade(k, d, paving)
       const corner = x === 42 && (z === 19 || z === -73) ? 1 : X === 42 && (Z === -51 || Z === 39) ? -1 : 0
@@ -240,9 +242,10 @@ function shore(k: Kit, r: () => number) {
         if (forestClearance(X1, Z1) || !clearOfStreet(X1, Z1, 6.7)) continue
         const width = d / slices + 0.018
         if (!bays && !(corner && cherryCorner(k, dx, width, d, corner, Math.abs(X-x)/d, Math.abs(Z-z)/d, paving))) {
-          k.box(dx, 0.1, 0.63, width, 0.15, 2.48, paving)
+          k.box(dx, 0.1, 0.63, width, 0.15, 2.48, paving, [46,width,2.48])
         }
-        k.box(dx, 0.24, -0.61, d / slices + 0.018, 0.24, 0.21, paper)
+        stations.push([j,q,slices])
+        if(q%9===3&&q<slices-1)cleat(k,dx)
       }
 
       for (let i = -d * 0.5 + 2; i < d * 0.5; i += 5.8) {
@@ -271,6 +274,7 @@ function shore(k: Kit, r: () => number) {
         k.box(i, 0.33, -0.66, 0.35, 0.28, 0.22, gold, 9)
       }
     }
+    parapet(k,coast,stations)
   }
   k.at()
   for (let x of [-113, -102, -91, -49, -37]) {

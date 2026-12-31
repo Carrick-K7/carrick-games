@@ -2,6 +2,7 @@ import * as T from 'three'
 import { Kit, ink, cream, glass, iron, gold, paper, custom, labels, sign } from './kit.ts'
 import { sin, cos, pi, TAU, rand } from './math.ts'
 import { parkArt } from './parkArt.ts'
+import { wrack } from './wrack.ts'
 import { shoreline } from './shoreline.ts'
 import { palm, grass, shrub } from './botany.ts'
 import { arena, carousel, pony, Rides } from './rides.ts'
@@ -54,7 +55,7 @@ function shop(k: Kit, x: number, z: number, paint: number, i: number) {
 export function seaside(k: Kit) {
   const r = rand(956)
   southEnd(k)
-  shoreline(k)
+  wrack(k,shoreline(k))
   for (let i = 0; i < 177; i++) {
     k.box(63 + i * 0.51, 0.052, 88, 0.48, 0.106, 3, i % 3 === 1 ? 0xd6a777 : 0xddb185)
     if (i < 58) k.box(94, 0.053, 88 + i * 0.48, 3, 0.115, 0.45, 0xd7ac7e)

@@ -69,6 +69,10 @@ def run(name):
  gneiss=ctx.texture(ore.size,3,ore.tobytes(),alignment=1)
  gneiss.build_mipmaps()
  gneiss.use(3)
+ grainbed=Image.open(Path(__file__).resolve().parents[1]/'src'/'backwash.png')
+ sand=ctx.texture(grainbed.size,3,grainbed.tobytes(),alignment=1)
+ sand.build_mipmaps()
+ sand.use(4)
  clay=Image.open(Path(__file__).resolve().parents[1]/'src'/'kilnSurface.png')
  kiln=ctx.texture(clay.size,3,clay.tobytes(),alignment=1)
  kiln.build_mipmaps()
@@ -117,6 +121,8 @@ def run(name):
  uniforms['asphalt']=15
  uniforms['sward']=5
  uniforms['gneiss']=3
+ uniforms['backwash']=4
+ uniforms['sandEye']=d['eye']
  for pr in [shadow,*surfaces,back,water,post,blur]:
   for key,val in uniforms.items():
    if key not in pr:continue

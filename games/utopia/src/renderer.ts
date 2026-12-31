@@ -1,3 +1,4 @@
+import { sandTexture } from './backwash.ts'
 import { mineralTexture } from './gneiss.ts'
 import { groundTexture } from './sward.ts'
 import { aggregateTexture } from './bitumen.ts'
@@ -82,11 +83,13 @@ export class Display {
     asphalt: uniform(aggregateTexture()),
     sward: uniform(groundTexture()),
     gneiss: uniform(mineralTexture()),
+    backwash: uniform(sandTexture()),
     limestone: uniform(limestoneTexture()),
     coast: uniform(coastTexture()),
     traffic: uniform(wakeTrack(0)),
     jets: uniform([new T.Vector4(), new T.Vector4()]),
     capture: uniform(0),
+    sandEye: uniform(this.cam.position),
     lightPV: uniform(new T.Matrix4()),
     depthMap: uniform(this.shadow.depthTexture),
     px: uniform(1 / 2048),
