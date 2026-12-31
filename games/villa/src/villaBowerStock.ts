@@ -1,9 +1,9 @@
+import { joinStock, measureStock, placeStock } from './villaGeometryAssembly.js';
 import { bedsidePair } from './villaBedside.js';
 import { bedsideCrystal } from './villaBedsideCrystal.js';
 import { makeDuvet } from './villaDuvetStock.js';
 import type { VILLA_BEDS } from './villaSeating.js';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { FurnitureKit } from './villaFurnitureForms.js';
 import { VillaCloseStock } from './villaCloseStock.js';
 import { chartMillStock } from './villaMillFinish.js';
@@ -35,7 +35,7 @@ export function fitBower(root:THREE.Object3D,stock:VillaCloseStock,kit:Furniture
         chartMillStock(g,finish,true,origin++,label==='canopy'||label==='rail'||g.userData.villaFinishCharted===true);
       }
       if(finish==='brass')chartBrass(g);
-      g.applyMatrix4(frame);
+      placeStock(g,frame);
       if(!parts.has(finish))parts.set(finish,[[],[]]);
       parts.get(finish)![tier].push(g);
     };
@@ -54,11 +54,11 @@ export function fitBower(root:THREE.Object3D,stock:VillaCloseStock,kit:Furniture
         for(let i=0;i<count;i++)ids[i]=i;
         g.setIndex(new THREE.BufferAttribute(ids,1));
       }
-      const merged=mergeGeometries(items,false);
+      const merged=joinStock(items);
       if(!merged)throw Error('Incompatible bedroom stock '+room+' '+tone);
       merged.userData.villaRigidBatch=true;
       for(const a of items)a.dispose();
-      merged.computeBoundingBox();merged.computeBoundingSphere();
+      measureStock(merged);
       return merged;
     });
     const mesh=new THREE.Mesh(far,finishes[tone]);

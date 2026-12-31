@@ -1,5 +1,5 @@
+import { cutFaces, joinStock, measureStock, placeStock } from './villaGeometryAssembly.js';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { VillaCloseStock } from './villaCloseStock.js';
 import { chartMillStock } from './villaMillFinish.js';
 import { chartBrass } from './villaFurnitureFinish.js';
@@ -71,7 +71,7 @@ export function lampWorkshop(root:THREE.Object3D,close:VillaCloseStock,m:Furnitu
           // The historic salon batch consumes triangle soup. Unroll its
           // measured transmission with the same index as the two hems.
           // Other rooms keep shared vertices throughout both assemblies.
-          const fabric=g.toNonIndexed(),source:Float32Array=g.userData.villaShadeFalloff;
+          const fabric=cutFaces(g),source:Float32Array=g.userData.villaShadeFalloff;
           const beam=new Float32Array(g.index!.count);
           for(let i=0;i<beam.length;i++)beam[i]=source[g.index!.getX(i)];
           fabric.userData.villaShadeFalloff=beam;
@@ -89,8 +89,8 @@ export function lampWorkshop(root:THREE.Object3D,close:VillaCloseStock,m:Furnitu
         if(key==='enamel')porcelainCoat(g,tone==='porcelain');
         if(key==='ceramic')blueGreen(g,room==='massage'?0x93a090:room==='master'?0x527b85:0x73918d);
         if(key==='linen')chart.chart(g,room);
-        g.applyMatrix4(frame);
-        if(level){g.computeBoundingBox();bounds.union(g.boundingBox!);}
+        placeStock(g,frame);
+        if(level){measureStock(g,true,false);bounds.union(g.boundingBox!);}
         if(!cell.parts.has(key))cell.parts.set(key,[[],[]]);
         cell.parts.get(key)![level].push(g);
       },tall,style,!!level,phase);
@@ -111,13 +111,12 @@ export function lampWorkshop(root:THREE.Object3D,close:VillaCloseStock,m:Furnitu
       for(const [tone,pair] of cell.parts){
         const [regular,fine]=pair.map((pieces,j)=>{
           if(j===0)for(const p of pieces)measure(p);
-          const item=mergeGeometries(pieces,false);
+          const item=joinStock(pieces);
           if(!item)throw Error('Incompatible surfaces in the '+room+' lamps, '+tone);
           for(const p of pieces)p.dispose();
           pieces.length=0;
           item.userData.villaRigidBatch=true;
-          item.computeBoundingBox();
-          item.computeBoundingSphere();
+          measureStock(item);
           return item;
         });
         const mesh=new THREE.Mesh(regular,material[tone]);
