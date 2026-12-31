@@ -1,12 +1,12 @@
-import {fallState} from './fallen.js?v=2.22.52'
-import {deckAt} from './layout.js?v=2.22.52'
-import {bind,characterPose,hanging} from './motion.js?v=2.22.52'
-import {mannequin} from './skin.js?v=2.22.52'
+import {fallState} from './fallen.js?v=2.22.53'
+import {deckAt} from './layout.js?v=2.22.53'
+import {bind,characterPose,hanging} from './motion.js?v=2.22.53'
+import {mannequin} from './skin.js?v=2.22.53'
 export {characterPose}
 import * as T from './vendor/three.core.js';
-import {texImage,texture} from './geo.js?v=2.22.52';
-import {carryFor} from './carry.js?v=2.22.52'
-import {kits,clamp,trace} from './world.js?v=2.22.52';
+import {texImage,texture,nextFrame} from './geo.js?v=2.22.53';
+import {carryFor} from './carry.js?v=2.22.53'
+import {kits,clamp,trace} from './world.js?v=2.22.53';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Required loads and offline tools drive the same decoder without
 // scheduling work between planes or material groups.
@@ -280,18 +280,6 @@ function* meshes(raw){
  }
  if(offset!==raw.byteLength)throw Error('Incomplete mesh archive');
  return out
-}
-// Wait for the next paint opportunity. If a visible tab is hidden
-// before the callback can run, continue on a timer instead.
-function nextFrame(){
- return new Promise(done=>{
-  if(typeof requestAnimationFrame!=='function'||globalThis.document?.hidden){
-   setTimeout(done,0)
-   return
-  }
-  const frame=requestAnimationFrame(()=>{clearTimeout(timer);done()})
-  const timer=setTimeout(()=>{cancelAnimationFrame(frame);done()},50)
- })
 }
 export async function decodeModels(buffer,signal){
  signal?.throwIfAborted()

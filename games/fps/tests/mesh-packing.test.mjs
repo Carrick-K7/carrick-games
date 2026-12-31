@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {readFileSync} from 'node:fs'
 import {header,packMeshes,meshPayload} from '../tools/packing.mjs'
-import {restoreGeometry} from '../dist/collection.js?v=2.22.52'
+import {restoreGeometry} from '../dist/collection.js?v=2.22.53'
 
 function decode(bytes){
  return Buffer.from(restoreGeometry(Uint8Array.from(bytes).buffer))
