@@ -10,10 +10,11 @@ const [label,...args]=process.argv.slice(2)
 assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]+$/.test(label||''),'Specify a new name for this capture')
 const option=(name,def)=>args.find(a=>a.startsWith('--'+name+'='))?.split('=').slice(1).join('=')??def
 const soft=args.includes('--cpu'),memory=args.includes('--cycles')
-const screens=args.includes('--screens')
+const screens=args.includes('--screens'),recover=args.includes('--recover')
 const finish=args.includes('--finish'),reference=args.includes('--direct')
 if(finish)assert(!soft&&!memory,'Map delivery requires a separate GPU run')
 if(reference)assert(finish)
+if(recover)assert(memory&&!finish&&!screens,'Use --recover with --cycles only')
 if(screens)assert(!soft&&!memory&&!finish,'Use --screens alone')
 const selected=option('only','14,5,3,20').split(',').map(Number)
 const [width,height]=option('screen','1920x1080').split('x').map(Number)
@@ -33,6 +34,8 @@ try{
  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,serviceWorkers:'block'})
  const errors=[]
  const paused=new Map()
+ const damaged=new Set(recover?['/art/ground.webp','/art/ripstop.webp','/art/patina.webp']:[])
+ const restored=[],requests=[]
  page.on('pageerror',e=>errors.push(e.message))
  page.on('console',m=>{if(m.type()==='error'||/INVALID_|GL_ERROR|X4000:|uninitialized variable/i.test(m.text()))errors.push(m.text().slice(0,500))})
  await page.route('**/*',async route=>{
@@ -40,19 +43,24 @@ try{
   if(url.origin!==origin)return route.abort()
   if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><canvas></canvas>'})
   if(!/^\/(?:art\/|vendor\/)?[\w.-]+\.(?:js|webp|jpg|bin|png)$/.test(url.pathname))return route.abort()
+  if(recover&&url.pathname.startsWith('/art/'))requests.push(url.pathname)
+  if(damaged.delete(url.pathname)){
+   restored.push(url.pathname)
+   return route.fulfill({contentType:'image/webp',body:'truncated'})
+  }
   const pause=paused.get(url.pathname)
   if(pause)await pause
   return route.fulfill({path:join(root,url.pathname.slice(1)),contentType:mime[extname(url.pathname)]||'application/octet-stream'})
  })
  await page.goto(origin)
- const info=await page.evaluate(async({version,soft,antialias,finish,reference})=>{
+ const info=await page.evaluate(async({version,soft,antialias,finish,reference,recover})=>{
   const load=name=>import('/'+name+'.js?v='+version)
-  const [{Round},{Display},{prepare,detailFor,refineRig},{groupIndex,galleryItems},
+  const [{Round},{Display},{prepare,detailFor,refineRig,refineField},{groupIndex,galleryItems},
    {customize,fullMask,pickAttachment},{rigState}]=await Promise.all(
     ['sim','render','preparation','loadout','attachments','rig-detail'].map(load))
   let seed=23233
   Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-  const art=await prepare(finish?'catalog':'field')
+  const art=await prepare(finish?'catalog':recover?'play':'field')
   const canvas=document.querySelector('canvas'),gl=soft?null:canvas.getContext('webgl2',
    {antialias,alpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'})
   if(!gl&&!soft)throw Error('No WebGL 2 hardware renderer')
@@ -187,9 +195,33 @@ try{
     return {links,weight,loaded:!!mats[0].normalMap?.image?.width&&mats[0].normalMap.image.width>1}
    }
   }
+  // Corrupt three originals on a direct start, then recover in the same
+  // Display. Check the actual GL handles before cycling the full arsenal.
+  let transfer
+  if(recover){
+   const maps=['ground','cloth','blued'].map(name=>view.materials[name].map)
+   const keys=['ground','ripstop','patina']
+   const sample=()=>{
+    draw(1/60)
+    return maps.map((t,i)=>{
+     if(gl)view.gl.initTexture(t)
+     if(t.onUpdate||t.image!==art[keys[i]])throw Error('Stale map '+keys[i])
+     return t.image.width
+    })
+   }
+   const first=sample()
+   if(!first.every(w=>w>32&&w<2048))throw Error('Missing compact surface')
+   const prior=gl&&maps.map(t=>view.gl.properties.get(t).__webglTexture)
+   if(gl&&!prior.every(h=>h&&gl.isTexture(h)))throw Error('Missing compact allocation')
+   await refineField(14)
+   const final=sample()
+   if(!final.every(w=>w===2048))throw Error('Missing full-size map')
+   if(gl&&prior.some(h=>gl.isTexture(h)))throw Error('Retained compact allocation')
+   transfer={first,final,retired:prior?.length||0}
+  }
   const ext=gl?.getExtension('WEBGL_debug_renderer_info')
-  return {gpu:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):null,aa:gl?.getContextAttributes().antialias,galleryItems}
- },{version,soft,finish,reference,antialias:!args.includes('--single')})
+  return {gpu:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):null,aa:gl?.getContextAttributes().antialias,galleryItems,transfer}
+ },{version,soft,finish,reference,recover,antialias:!args.includes('--single')})
  const report={version,soft,info,label,width,height,browser:browser.version(),pairs:[],frames:[]}
  const frame=async(dt,name)=>{
   const {snapshot,...row}=await page.evaluate(({dt,take})=>({...window.draw(dt),snapshot:take&&window.grab()}),
@@ -231,7 +263,13 @@ try{
   report.pairs.push({label,before,frames})
   console.log('complete',label,before.width,before.height,stage)
  }
- if(screens){
+ if(recover){
+  assert.equal(damaged.size,0)
+  assert.equal(restored.length,3)
+  assert.equal(requests.filter(p=>p==='/art/field-surfaces.bin').length,1)
+  for(const name of restored)assert.equal(requests.filter(p=>p===name).length,2)
+  report.recovered=restored
+ }else if(screens){
   const cdp=await page.context().newCDPSession(page)
   for(const [name,x,y,dpr,q,w,h] of [
    ['hd',1920,1080,1,2,2419,1361],['retina',1920,1080,2,2,3840,2160],
