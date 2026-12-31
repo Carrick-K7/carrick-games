@@ -1,3 +1,4 @@
+import { hangLoggia } from './villaBalconyDoor.js';
 import * as THREE from 'three';
 import { registerSoffits } from './villaSlabCover.js';
 import { villaQuarryStone, villaBeddedStone } from './villaQuarryFinish.js';
@@ -12,7 +13,7 @@ import { casePassage, fitFixedLight } from './villaOpeningStock.js';
 import { satinBronze } from './villaDrawnBronze.js';
 import { tagMillMaterial } from './villaMillFinish.js';
 import { fitExteriorGlass, flashedRoof } from './villaExteriorBuildEnvelope.js';
-import { VILLA_BLOCKS, VILLA_OPENING_SCHEDULE, VILLA_SKIRTING_SPANS, type VillaMaterial, type VillaWallSpan } from './villaWorld.js';
+import { STOREY, VILLA_BLOCKS, VILLA_OPENING_SCHEDULE, VILLA_SKIRTING_SPANS, type VillaMaterial, type VillaWallSpan } from './villaWorld.js';
 import { VILLA_WEST_WALL as W, VILLA_EAST_WALL as E, VILLA_NORTH_WALL as N, VILLA_SOUTH_WALL as S, VILLA_GARAGE_EXTENT as G } from './villaEstateLayout.js';
 
 export type VillaSurfaces = Record<VillaMaterial, THREE.MeshStandardMaterial> & {exteriorTimber?: THREE.MeshStandardMaterial};
@@ -78,7 +79,10 @@ export function createVillaEnvelope(parent: THREE.Object3D, m: VillaSurfaces,
   const windows={metal:frames,stone:quarry,gasket,glass:m.glass,timber:wood};
   for (const [i,s] of VILLA_OPENING_SCHEDULE.entries()) atSpan(shell,s,()=>{
     const length=s.to-s.from,seed=1013*i+17;
-    if(s.door)casePassage(shell,length,outerSpan(s),seed,windows);
+    if(s.door){
+      casePassage(shell,length,outerSpan(s),seed,windows);
+      if(s.axis==='x'&&s.fixed===S.inner&&s.base===STOREY)hangLoggia(shell,length,seed,windows);
+    }
     else fitFixedLight(shell,length,seed,windows);
   });
   for (const s of VILLA_SKIRTING_SPANS) atSpan(shell,s,() => {

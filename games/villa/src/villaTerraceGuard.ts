@@ -32,7 +32,7 @@ export function guardTone(g:G,color:RGB=[1,1,1]) {
 
 // A turned button with a real hexagonal keyway, 6 mm across flats. Draw
 // the radial bands with independent normals so the shoulder stays sharp.
-function button(){
+export function terraceButton(){
   const xyz:number[]=[],rgb:number[]=[];
   const rings:Section=[...GUARD_MILL.button,[3.25,5.1],[3,4.85],[3,1.55]];
   const pt=(i:number,j:number)=>{
@@ -40,18 +40,31 @@ function button(){
     const a=i<GUARD_MILL.button.length?r:r/Math.cos((j%4-2)*Math.PI/12);
     return [.001*a*Math.cos(theta),.001*a*Math.sin(theta),.001*d];
   };
+  // Unroll each band along its circumference and profile. Keep the
+  // bottom of the socket on a separate planar island.
+  const uv:number[]=[],length=[0];
+  for(let i=1;i<rings.length;i++){
+    const [a,b]=rings[i-1]!,[c,d]=rings[i]!;
+    length.push(length[i-1]!+Math.hypot(c-a,d-b));
+  }
+  const chart=(i:number,j:number)=>[j*(Math.PI/1600),length[i]!/256];
   for(let j=0;j<24;j++){
     for(let i=0;i<rings.length-1;i++){
       const a=pt(i,j),b=pt(i,j+1),c=pt(i+1,j+1),d=pt(i+1,j);
       xyz.push(...a,...b,...c,...a,...c,...d);
+      uv.push(...chart(i,j),...chart(i,j+1),...chart(i+1,j+1),
+        ...chart(i,j),...chart(i+1,j+1),...chart(i+1,j));
       const tint=i>=8?shade:i===2||i===3?bronze:rim;
       for(let k=0;k<6;k++)rgb.push(...tint);
     }
-    xyz.push(0,0,.00155,...pt(9,j),...pt(9,j+1));rgb.push(...shade,...shade,...shade);
+    const a=pt(9,j),b=pt(9,j+1);
+    xyz.push(0,0,.00155,...a,...b);rgb.push(...shade,...shade,...shade);
+    uv.push(.5,.5,.5+a[0]!/1.6,.5+a[1]!/.256,.5+b[0]!/1.6,.5+b[1]!/.256);
   }
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
   g.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   g.computeVertexNormals();return g;
 }
 
@@ -85,12 +98,16 @@ export function terraceGuard(b:VillaModelBuilder,r:VillaCollider,glass:THREE.Mat
       const a=p.getX(k);
       if(a<0||along||!balcony)p.setX(k,a+Math.sign(a)*s*p.getZ(k));
     }
-    g.computeVertexNormals();b.geometry(guardTone(g,color),metal,[0,y,0]);
+    g.computeVertexNormals();
+    if(section===cap)roundCrownNormals(g);
+    b.geometry(guardTone(g,color),metal,[0,y,0]);
   };
   const flip=(a:Section,side:number):Section=>a.map(([z,y])=>[z*side,y]);
   const make=(near:boolean)=>{
-    const bolt=near?button():null;
-    mill(near?recess:shoe,0,bronze);mill(near?cap:grip,h,bronze);
+    const bolt=near?terraceButton():null;
+    mill(near?recess:shoe,0,bronze);
+    if(balcony&&along&&near)joinCaps(b,metal,length,n,h);
+    else mill(near?cap:grip,h,bronze);
     if(near)for(const side of [-1,1]){
       mill(flip(bead,side),0,shade);
       mill(flip(pocket,side),h,shade);
@@ -122,4 +139,60 @@ export function terraceGuard(b:VillaModelBuilder,r:VillaCollider,glass:THREE.Mat
     else make(false);
   });
   return true;
+}
+
+/** Follow the milled curve across each strip. Keep the normal break at the
+ * shoulder of a splice and at the flat returns underneath the handrail. */
+function roundCrownNormals(g:G){
+  const p=g.getAttribute('position'),n=g.getAttribute('normal');
+  const across=new THREE.Vector3(),along=new THREE.Vector3(),base=new THREE.Vector3();
+  // millSection emits one quad per profile span, in the order
+  // A-start B-start B-end, A-start B-end A-end. Both ends of a
+  // tapered strip have their own profile, including the mitre offsets.
+  for(let i=0;i<p.count;i+=6){
+    if(p.getY(i)<=-.006)continue;
+    const prev=(i+p.count-6)%p.count,next=(i+6)%p.count;
+    along.fromBufferAttribute(p,i+5).sub(base.fromBufferAttribute(p,i));
+    for(const side of [0,5]){
+      across.fromBufferAttribute(p,next+side).sub(base.fromBufferAttribute(p,prev+side));
+      const {x,y,z}=across.cross(along).normalize();
+      if(side===0){
+        n.setXYZ(i,x,y,z);n.setXYZ(i+3,x,y,z);n.setXYZ(prev+1,x,y,z);
+      }else{
+        n.setXYZ(i+5,x,y,z);n.setXYZ(prev+2,x,y,z);n.setXYZ(prev+4,x,y,z);
+      }
+    }
+  }
+}
+
+/** Four manageable lengths follow the eight lights on the master balcony.
+ * Roll the top and the sides inward over the gasket without disturbing the
+ * glass pocket or either mitre. The dark splice is 4 mm wide with a 1 mm
+ * eased shoulder each side. No second sleeve covering a continuous rail. */
+function joinCaps(b:VillaModelBuilder,metal:THREE.Material,length:number,panes:number,y:number){
+  type Stop=[number,number];
+  const points:Stop[]=[[-length/2,0]];
+  for(let i=2;i<panes;i+=2){
+    const x=length*(i/panes-.5);
+    points.push([x-.003,0],[x-.002,1],[x+.002,1],[x+.003,0]);
+  }
+  points.push([length/2,0]);
+  for(let i=1;i<points.length;i++){
+    const [a,r]=points[i-1],[t,u]=points[i];
+    const g=millSection('x',t-a,cap,'socketed');
+    const p=g.getAttribute('position'),map=g.getAttribute('uv');
+    for(let j=0;j<p.count;j++){
+      const start=p.getX(j)<0;
+      const z=p.getZ(j),h=p.getY(j),weight=start?r:u;
+      const outer=start?i===1:i===points.length-1;
+      const cut=(start?a:t)+(outer?Math.sign(p.getX(j))*z:0);
+      const down=.00145*weight*THREE.MathUtils.smoothstep(h,-.01,.021);
+      const taper=.00132*weight*THREE.MathUtils.smoothstep(Math.abs(z),.022,.033);
+      p.setXYZ(j,cut,h-down,z-Math.sign(z)*taper);
+      map.setX(j,(cut+length/2)/2.5);
+    }
+    g.computeVertexNormals();
+    roundCrownNormals(g);
+    b.geometry(guardTone(g,r&&u?shade:r||u?rim:bronze),metal,[0,y,0]);
+  }
 }

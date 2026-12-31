@@ -1,3 +1,4 @@
+import { loggiaViews } from './loggia-views.mjs';
 import { bayViews } from './bay-views.mjs';
 import { armoireViews } from './armoire-views.mjs';
 import { dressingViews } from './dressing-views.mjs';
@@ -285,4 +286,10 @@ export const bays=Object.keys(bayViews);
 for(const name of bays){
   if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
   cameras[name]=bayViews[name];
+}
+
+export const balconies=Object.keys(loggiaViews);
+for(const name of balconies){
+  if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
+  cameras[name]=loggiaViews[name];
 }

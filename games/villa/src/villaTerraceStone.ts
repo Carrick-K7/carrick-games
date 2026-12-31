@@ -33,7 +33,14 @@ export function paveTerrace(b:VillaModelBuilder,v:VillaBlock,top:number,stone:TH
   course(x0,x1,south+half,z1);
   course(x0,west-half,north-half,south+half);
   course(east+half,x1,north-half,south+half);
-  course(west+half,east-half,north+half,south-half);
+  if(v.assembly==='balcony-slab'){
+    // The landing replaces the first row of flags directly outside the
+    // bedroom. The bronze threshold bridges the existing linear drain.
+    course(west+half,-8.55,north+half,9.634);
+    course(-6.15,east-half,north+half,9.634);
+    course(west+half,east-half,9.634,south-half);
+    bedroomLanding(b,stone,top,north+half);
+  }else course(west+half,east-half,north+half,south-half);
 }
 
 const fold:Section=[[.005,-.007],[.005,-.0017],[.0064,-.0003],[.022,-.0003],
@@ -116,5 +123,33 @@ export function lineLoggia(b:VillaModelBuilder,cedar:THREE.Material,dark:THREE.M
       b.geometry(dressTimber(millSection('x',d-a-.003,board),'x',i*31+j,()=>1.44),
         cedar,[(a+d)/2,3.398,z]);
     }
+  }
+}
+
+/** Four honed stones. Brush across the bedding at the doorway, leaving
+ * fine broken highlights in the grooves. Heights remain below the original
+ * walking plane and the open side of each kerf drains to a real joint. */
+function bedroomLanding(b:VillaModelBuilder,stone:THREE.Material,top:number,north:number){
+  const edge:[number,number][]=[[.002,-.0083],[.002,-.0031],[.005,0]];
+  for(let i=0;i<7;i++){
+    const centre=.102+i*.052;
+    edge.push([centre-.0041,0],[centre-.0028,-.0012],[centre-.0021,-.00165],
+      [centre+.0021,-.00165],[centre+.0028,-.0012],[centre+.0041,0]);
+  }
+  edge.push([.474,0],[.478,-.0031],[.478,-.0083]);
+  for(let i=0;i<4;i++){
+    const g=millSection('x',.596,edge);
+    const p=g.getAttribute('position'),uv=g.getAttribute('uv'),n=g.getAttribute('normal');
+    const t=new Float32Array(p.count*3),tone=.91+.082*sample01(i+46,371);
+    for(let j=0;j<p.count;j++){
+      const x=p.getX(j),z=p.getZ(j);
+      const shade=tone*(.82+.18*Math.max(0,n.getY(j)))*(p.getY(j)<-.0014?.78:1);
+      const cross=Math.abs(n.getX(j))>.9,vertical=Math.abs(n.getZ(j))>.9;
+      uv.setXY(j,(x+i*.602+(cross?p.getY(j):0))/2.56,
+        (z+.16+(vertical?p.getY(j):0)+.11*i)/1.28);
+      t.set([shade*1.11,shade*1.092,shade],j*3);
+    }
+    g.setAttribute('color',new THREE.BufferAttribute(t,3));
+    b.geometry(g,stone,[-8.25+.6*i,top,north]);
   }
 }
