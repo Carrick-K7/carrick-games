@@ -1,3 +1,4 @@
+import { smoothStock } from './villaGeometryAssembly.js';
 import * as THREE from 'three';
 
 /** Metre-scale sections used by the furniture maker. Rings are wound looking down
@@ -18,7 +19,7 @@ function geometry(xyz: number[], uv: number[], elements: number[]) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(elements); g.computeVertexNormals(); return g;
+  g.setIndex(elements); smoothStock(g); return g;
 }
 
 /** Skin a series of convex sections. The end-grain/face caps have independent

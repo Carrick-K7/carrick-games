@@ -11,6 +11,14 @@ GlobalFonts.registerFromPath('/usr/share/fonts/opentype/noto/NotoSansCJK-Regular
 globalThis.document={createElement:()=>createCanvas(1,1),getElementById:()=>null}
 const {materials}=await import('../../dist/render.js')
 async function select(){
+ if(site==='cloud'){
+  const {prepareKitchen}=await import('../../dist/cloud-oven-art.js')
+  const s=prepareKitchen()
+  return ['坂田云谷 3B   ·   B203 烘焙橱窗',[
+   ['橡木',s.oak],['釉砖',s.rear],['地面',s.floor],
+   ['橱窗',s.glass],['金属',s.brass],['展示卡',s.labels],['台面',s.quartz]
+  ]]
+ }
  if(site==='lobby'){
   const {finish,prepareLift}=await import('../../dist/sg-lift-art.js')
   prepareLift()
@@ -68,8 +76,9 @@ function inspect(map){
  const hash=createHash('sha256').update(rgba).digest('hex')
  return {hash,w,h,flags,mips,levels,clipped:hist[0]+hist[255],...(flags&4?{alpha:[lo,hi]}:{})}
 }
-const cols=entries.length%3===0?3:2
-const sheet=createCanvas(96+cols*1120,198+Math.ceil(entries.length/cols)*634),g=sheet.getContext('2d')
+const cols=site==='cloud'?2:entries.length%3===0?3:2
+const side=site==='cloud'?1024:512,stride=side*2+96
+const sheet=createCanvas(96+cols*stride,198+Math.ceil(entries.length/cols)*634),g=sheet.getContext('2d')
 const fill=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h)}
 const label=(x,y,size,color,text)=>{
  g.fillStyle=color
@@ -77,27 +86,27 @@ const label=(x,y,size,color,text)=>{
  g.fillText(text,x,y)
 }
 fill(0,0,sheet.width,sheet.height,'#10191f')
-label(64,73,40,'#faf3dc','新加坡  /  '+title)
+label(64,73,40,'#faf3dc',(site==='cloud'?'深圳':'新加坡')+'  /  '+title)
 label(64,122,24,'#a8c1ce','CARRICK REALITY     /     表面贴图原尺寸 1∶1     /     左为白天，右为夜间     /     Y′ 为 8 位亮度的第 5、50、95 百分位')
 const records=entries.map(([name,id],i)=>{
- const x=64+i%cols*1120,y=170+Math.floor(i/cols)*634
- fill(x,y,1088,608,'#1e2b32')
+ const x=64+i%cols*stride,y=170+Math.floor(i/cols)*634
+ fill(x,y,stride-32,608,'#1e2b32')
  const day=materials[id],night=materials[day.night]
  const pair=[day,night].map((m,k)=>{
   const data=inspect(m)
-  assert(data.w<=512&&data.h<=512)
-  const u=x+24+528*k
+  assert(data.w<=side&&data.h<=512)
+  const u=x+24+(side+16)*k
   const t=y+69
-  fill(u,t,512,512,'#152229')
+  fill(u,t,side,512,'#152229')
   if(data.alpha){
    for(let a=0;a<data.w;a+=32)for(let b=0;b<data.h;b+=32){
     const even=(a+b)%64===0
-    fill(u+(512-data.w)/2+a,t+(512-data.h)/2+b,32,32,even?'#233344':'#626568')
+    fill(u+(side-data.w)/2+a,t+(512-data.h)/2+b,32,32,even?'#233344':'#626568')
    }
    label(u+22,t+494,20,'#bbcede','透明度通道  '+data.alpha.join(' – ')+' / 255')
   }
-  g.drawImage(m.c,u+(512-data.w)/2,t+(512-data.h)/2)
-  label(u+(k?0:309),y+45,20,k?'#9bc3e7':'#c2d4d7',(k?'夜':'昼')+'  Y′ '+data.levels.join(' / '))
+  g.drawImage(m.c,u+(side-data.w)/2,t+(512-data.h)/2)
+  label(u+(k?0:side-203),y+45,20,k?'#9bc3e7':'#c2d4d7',(k?'夜':'昼')+'  Y′ '+data.levels.join(' / '))
   return data
  })
  label(x+24,y+45,27,'#f2ebda',name+'    '+pair[0].w+' × '+pair[0].h)

@@ -1,0 +1,198 @@
+{
+ "title": "深圳 · 坂田云谷 B203",
+ "caption": "从二楼步道看展柜、手作面包与后墙。横移时看吊灯与门框的前后关系。RTX 5070 · Chrome 159 · WebGL。室内与商品均为游戏原创示意。",
+ "sets": [
+  {
+   "label": "2.16.1",
+   "path": "before"
+  },
+  {
+   "label": "2.17.0",
+   "path": "after"
+  }
+ ],
+ "scenes": [
+  {
+   "id": "baker",
+   "label": "云谷 3B · 二楼",
+   "modes": [
+    "0",
+    "1",
+    "2"
+   ],
+   "names": [
+    "baker0",
+    "baker1",
+    "baker2"
+   ]
+  },
+  {
+   "id": "promenade",
+   "label": "沿街看店",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "promenade0",
+    "promenade2"
+   ]
+  },
+  {
+   "id": "service",
+   "label": "收银台",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "service0",
+    "service2"
+   ]
+  },
+  {
+   "id": "shelves",
+   "label": "双层展柜",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "shelves0",
+    "shelves2"
+   ]
+  },
+  {
+   "id": "shortbread",
+   "label": "展示卡与金属边",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "shortbread0",
+    "shortbread2"
+   ]
+  },
+  {
+   "id": "crumb",
+   "label": "黄油可颂",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "crumb0",
+    "crumb2"
+   ]
+  },
+  {
+   "id": "proof",
+   "label": "手作面包",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "proof0",
+    "proof2"
+   ]
+  },
+  {
+   "id": "light",
+   "label": "铜边吊灯",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "light0",
+    "light2"
+   ]
+  },
+  {
+   "id": "across",
+   "label": "看向内侧",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "across0",
+    "across2"
+   ]
+  },
+  {
+   "id": "signboard",
+   "label": "原招牌与楼层牌",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "signboard0",
+    "signboard2"
+   ]
+  },
+  {
+   "id": "walk",
+   "label": "门外横移",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "walk00-0",
+    "walk00-2",
+    "walk01-0",
+    "walk01-2",
+    "walk02-0",
+    "walk02-2",
+    "walk03-0",
+    "walk03-2",
+    "walk04-0",
+    "walk04-2",
+    "walk05-0",
+    "walk05-2",
+    "walk06-0",
+    "walk06-2",
+    "walk07-0",
+    "walk07-2",
+    "walk08-0",
+    "walk08-2",
+    "walk09-0",
+    "walk09-2",
+    "walk10-0",
+    "walk10-2",
+    "walk11-0",
+    "walk11-2",
+    "walk12-0",
+    "walk12-2",
+    "walk13-0",
+    "walk13-2",
+    "walk14-0",
+    "walk14-2",
+    "walk15-0",
+    "walk15-2",
+    "walk16-0",
+    "walk16-2",
+    "walk17-0",
+    "walk17-2",
+    "walk18-0",
+    "walk18-2",
+    "walk19-0",
+    "walk19-2",
+    "walk20-0",
+    "walk20-2",
+    "walk21-0",
+    "walk21-2",
+    "walk22-0",
+    "walk22-2",
+    "walk23-0",
+    "walk23-2",
+    "walk24-0",
+    "walk24-2"
+   ]
+  }
+ ]
+}

@@ -1,4 +1,4 @@
-import {bake,draw,materials} from './render.js'
+import {bake,draw,materials,meshCollector,software} from './render.js'
 export const PI=Math.PI,T=2*PI,C=Math.cos,S=Math.sin,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 let seed=90753;
 export const r=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296),pick=a=>a[Math.floor(r()*a.length)];
@@ -13,11 +13,18 @@ export function featureGroup(kind,data,fn){
 export function zone(x,z,limit=680){
  if(feature){
   if(!chunks.has(feature.id))chunks.set(feature.id,{x,z,limit,feature,batch:new Map()});
-  group=chunks.get(feature.id);batch=group.batch;return
+  group=chunks.get(feature.id);batch=group.batch;return group
  }
  const a=Math.floor(x/85),b=Math.floor(z/85),k=a+':'+b+':'+limit;
  if(!chunks.has(k))chunks.set(k,{x:a*85+42.5,z:b*85+42.5,limit,batch:new Map()});
- group=chunks.get(k);batch=group.batch
+ group=chunks.get(k);batch=group.batch;return group
+}
+// A solid occluder may hide a small part of a much larger city cell.
+// Software, collectors and geometry audits keep the physical opening.
+export function screened(hidden,detail,closed){
+ if(software||meshCollector||isolated)return detail()
+ const layers=group.layers??=[]
+ layers.push({hidden,detail:model(detail),closed:closed&&model(closed)})
 }
 export function model(f,adjust){
  const prior=batch;batch=new Map();f();if(adjust)adjust(batch);
@@ -49,7 +56,13 @@ export function showCity(cam,aspect,soft,range=1100){
   q.d=d2;visible.push(q)
  }
  visible.sort((a,b)=>a.d-b.d);
- for(let t of visible)draw(t.mesh)
+ for(let t of visible){
+  draw(t.mesh)
+  if(t.layers)for(const layer of t.layers){
+   const mesh=layer.hidden(cam,visible)?layer.closed:layer.detail
+   if(mesh)draw(mesh)
+  }
+ }
 }
 function rgb(col,l){return [(col>>16&255)*l/255,(col>>8&255)*l/255,(col&255)*l/255]}
 export const WHITE=0xffffff;

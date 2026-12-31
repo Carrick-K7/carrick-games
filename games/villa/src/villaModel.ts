@@ -1,3 +1,4 @@
+import { cutFaces, placeStock } from './villaGeometryAssembly.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -34,12 +35,12 @@ export class VillaModelBuilder {
   }
 
   geometry(geometry: THREE.BufferGeometry, material: THREE.Material, position: Triple = [0, 0, 0], rotation: Triple = [0, 0, 0]) {
-    const g = geometry.index ? geometry.toNonIndexed() : geometry;
+    const g = geometry.index ? cutFaces(geometry) : geometry;
     if (g !== geometry) geometry.dispose();
     if (!g.getAttribute('normal')) g.computeVertexNormals();
     if (!g.getAttribute('uv')) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count * 2), 2));
     const matrix = new THREE.Matrix4().compose(new THREE.Vector3(...position), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation)), new THREE.Vector3(1, 1, 1));
-    g.applyMatrix4(this.frame.clone().multiply(matrix));
+    placeStock(g,this.frame.clone().multiply(matrix));
     if((this.separate?.get(material)??this.batchDetail)?.collect(material,g))return;
     const list = this.batches.get(material) ?? []; list.push(g); this.batches.set(material, list);
   }

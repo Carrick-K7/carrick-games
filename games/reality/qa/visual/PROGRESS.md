@@ -17,7 +17,8 @@
 | V01.5 · 2.15.0 MAN A22 双轴轮组 | [双轴](axle.md)、[图像](axle-images.json.gz)、[旋转](axle-motion.json.gz)、[27 款车](axle-studio.json.gz)、[几何](../../check-a22-gear.mjs)、[四倍抗锯齿复核](axle-samples.json.gz)、[车门修复对照](berth.json.gz)、[边缘和后视镜](axle-edge.json.gz)、[裁剪复核](axle-clips.json.gz)、[两次轮组装配对照](axle-assembly.json.gz) | V01.07 前后轴沿用原接地点。只对 A22 启用新轮盘和胎面。 |
 | V01.08 · 2.16.0 新加坡露天沥青 | [材质与移动](tarmac.md)、[画面](tarmac-images.json.gz)、[运动](tarmac-motion.json.gz)、[四版](../materials/aggregate.json.gz)、[两城车辆](tarmac-studio.json.gz)、[全城原图](tarmac-boundary.json.gz)、[远处路面](tarmac-lossless.json.gz) | V01.08 裕廊西、南大、滨海湾。现有隧道路面和车辆转台单独作为对照。 |
 | V16.01–02 · 2.16.1 文礼换乘站西厅与东厅 | [站厅和机位](interchange.md)、[实体检查](../../check-sg-boon-fixtures.mjs)、[中心采样与软件](interchange-images.json.gz)、[默认抗锯齿](interchange-display.json.gz)、[B3 横移](interchange-motion.json.gz)、[车道净空与出站视线](../../check-sg-boon-deck.mjs)、[驾驶位](interchange-cab.json.gz)、[玻璃、加载、植被和绘制九版](interchange-transmission.json.gz)、[高分辨率材质加载](../../check-sg-boon-load.mjs)、[JM16 驻车](interchange-garage.json.gz)、[拉手近景与构建复拍](interchange-readback.json.gz)、[植被边界检查](../../check-sg-boon-trees.mjs)、[两城可见范围](interchange-frustum.json.gz)、[小地图](interchange-radar.json.gz)和[裁剪面](../../check-render-state.mjs) | 单独复核文礼西厅与东厅。兀兰等枢纽、运营分配及线路逻辑单列。 |
-| V01.7 · 坂田云谷 3B | 待验 | 商业街、店前细部与昼夜连续性 |
+| V01.09 · 二层补充 · 2.17.0 坂田天安云谷 B203 橱窗 | [商业街复核](cloud.md)、[静帧](cloud-images.json.gz)、[步行](cloud-motion.json.gz)、[全城](cloud-boundary.json.gz)、[几何](../../check-cloud-oven.mjs)、[默认抗锯齿](cloud-display.json.gz) | 作为 V01.09 的二楼对照。保留 60 件陈列、16 组托盘和实体灯具，首层独立验收。 |
+| V01.09 · 云谷 3B 首层 | 待验 | 入口玻璃、洞石、雨棚与接待台 |
 
 ## 后续验收顺序
 

@@ -1,3 +1,4 @@
+import { cutFaces, smoothStock } from './villaGeometryAssembly.js';
 import * as THREE from 'three';
 import { loft,type Ring } from './villaFurnitureForms.js';
 
@@ -117,8 +118,8 @@ export function deepMattress(w:number,guest:boolean,fine:boolean){
   const raw=loft(layers),index=raw.index!;
   const p=raw.getAttribute('position');
   const hub=count*layers.length+count+1;
-  p.setY(hub,bearing(0,0,w,guest));raw.computeVertexNormals();
-  const cut=raw.toNonIndexed(),xyz=cut.getAttribute('position'),uv=cut.getAttribute('uv');
+  p.setY(hub,bearing(0,0,w,guest));smoothStock(raw);
+  const cut=cutFaces(raw),xyz=cut.getAttribute('position'),uv=cut.getAttribute('uv');
   const colour=new Float32Array(xyz.count*3);
   const at=(i:number)=>new THREE.Vector3().fromBufferAttribute(p,i);
   const metres=[0],drop=new Float64Array(count*n);

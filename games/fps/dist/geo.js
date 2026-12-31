@@ -1,5 +1,5 @@
 import * as T from './vendor/three.core.js';
-import {onFullSize} from './preparation.js?v=2.22.50'
+import {onFullSize} from './preparation.js?v=2.22.52'
 const primitives={
  cube:new T.BoxGeometry(),plane:new T.PlaneGeometry(),ball:new T.SphereGeometry(.5,10,7),smooth:new T.SphereGeometry(.5,16,10),
  wheel:new T.TorusGeometry(.45,.05,6,20),cyl:new T.CylinderGeometry(.5,.5,1,12),round:new T.CylinderGeometry(.5,.5,1,24),silo:new T.CylinderGeometry(.5,.5,1,72),cone:new T.CylinderGeometry(.38,.5,1,10),rock:new T.DodecahedronGeometry(.5,0)
@@ -224,7 +224,7 @@ const asImage=image=>image
 // Stage large colour sheets from their completed responses. WebGL
 // ignores UNPACK_FLIP_Y_WEBGL on ImageBitmap, so flip while decoding.
 // The unflipped HTML master stays in art for Raster and context restore.
-export async function uploadSurface(tex,full,encoded,limit){
+export async function uploadSurface(tex,full,encoded,limit,transparent=false){
  const change=image=>{
   tex.dispose()
   tex.image=image
@@ -236,13 +236,15 @@ export async function uploadSurface(tex,full,encoded,limit){
   return
  }
  const initial=tex.image,version=tex.version
- let disposed=false,oriented=false,bitmap
+ let disposed=false,oriented=false,straight=!transparent,bitmap
  const cancel=()=>{disposed=true}
  tex.addEventListener('dispose',cancel)
  try{
   bitmap=await createImageBitmap(encoded,{
    get imageOrientation(){oriented=true;return 'flipY'},
-   premultiplyAlpha:'none'
+   // A transparent cloud uses straight alpha. A browser ignoring this
+   // option would darken its edges a second time during blending.
+   get premultiplyAlpha(){straight=true;return 'none'}
   })
  }catch{
   // The normal decoded image remains valid, including on older devices.
@@ -251,7 +253,7 @@ export async function uploadSurface(tex,full,encoded,limit){
   bitmap?.close()
   return
  }
- if(!oriented||!tex.flipY||tex.onUpdate||bitmap?.width!==full.width||bitmap?.height!==full.height){
+ if(!oriented||!straight||!tex.flipY||tex.onUpdate||bitmap?.width!==full.width||bitmap?.height!==full.height){
   bitmap?.close()
   change(full)
   return

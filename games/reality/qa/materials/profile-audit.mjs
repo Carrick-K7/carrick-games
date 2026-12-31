@@ -8,6 +8,7 @@ import {createHash} from 'node:crypto'
 const sample=process.argv[2]??'desktop'
 const sites={
  interchange:['index.html','sg-boon-fixtures.js','sg-boon-hall.js','sg-occlusion.js','sg-world.js'],
+ cloud:['cloud-bakehouse.js','cloud-oak.js','cloud-oven-art.js','cloud-park.js','cloud-pastries.js','geo.js','index.html','retail.js'],
  tarmac:['index.html','render.js','render.wasm','sg-aggregate.js','sg-busway.js','sg-chip.js','sg-road.js'],
  axle:['index.html','render.js','sg-a22-press.js','sg-a22-running.js','sg-fleet.js','sg-rubber.js'],
  'medicine-first':['index.html','sg-ntu-envelope.js','sg-ntu-light.js','sg-world.js'],
@@ -27,6 +28,7 @@ if(sample==='interchange-eager')sites[sample]=sites.interchange
 if(sample==='interchange-atlas')sites[sample]=sites.interchange
 // The two earlier station profiles predate the world-space box test.
 if(sample==='interchange'||sample==='interchange-drive')sites[sample]=['index.html','render.js',...sites.interchange.slice(1,3),'sg-map.js',...sites.interchange.slice(3)]
+if(sample==='cloud-clock')sites[sample]=sites.cloud
 const site=Object.hasOwn(sites,sample)
 assert(site||['desktop','initial','detail','streets','lobby','lobby-first','lobby-lazy','lobby-pool','lobby-cull'].includes(sample))
 const raw=readFileSync(new URL('./'+sample+'.json.gz',import.meta.url))

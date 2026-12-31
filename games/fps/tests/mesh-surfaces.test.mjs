@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {unpack} from '../dist/collection.js?v=2.22.50'
+import {unpack} from '../dist/collection.js?v=2.22.52'
 import {chartAudit} from '../tools/chart-audit.mjs'
 import {matchSurfaces,traceSurfaces} from '../tools/mesh-corners.mjs'
 import {relaxPanel} from '../tools/panel-uv.mjs'
 import {fittingViews} from '../tools/study-views.mjs'
-import {pickAttachment,installed,validMask} from '../dist/attachments.js?v=2.22.50'
+import {pickAttachment,installed,validMask} from '../dist/attachments.js?v=2.22.52'
 
 // Uniform, recovery, airframe and the two GLB families retain their
 // photographic islands. Unit is untextured. Check each repeatable finish

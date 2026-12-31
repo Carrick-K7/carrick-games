@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
-import {skyBelt,paintProbe,highAir} from '../dist/daylight.js?v=2.22.50'
+import {skyBelt,paintProbe,highAir} from '../dist/daylight.js?v=2.22.52'
 
 const prior=globalThis.document
 let poles=0,ring=0,error=0

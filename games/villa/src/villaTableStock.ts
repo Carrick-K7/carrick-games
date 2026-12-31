@@ -1,3 +1,4 @@
+import { cutFaces, measureStock, placeStock } from './villaGeometryAssembly.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { VillaCloseStock } from './villaCloseStock.js';
@@ -30,11 +31,11 @@ export function salonTables(root:THREE.Object3D,details:VillaCloseStock,m:Furnit
     function make(fine:boolean){
       let order=serial;
       occasionalTable((raw,part)=>{
-        const g=raw.index?raw.toNonIndexed():raw;
+        const g=raw.index?cutFaces(raw):raw;
         if(g!==raw)raw.dispose();
         if(part==='satin')chartBrass(g);
         if(part==='walnut'||part==='oak')chartMillStock(g,part,true,order++,true);
-        g.applyMatrix4(frame);
+        placeStock(g,frame);
         if(profiles.collect(finishes[part],g))return;
         let set=pieces.get(part);
         if(!set){set=[];pieces.set(part,set);}
@@ -48,7 +49,7 @@ export function salonTables(root:THREE.Object3D,details:VillaCloseStock,m:Furnit
       const set=pieces.get(part)!;
       const g=mergeGeometries(set,false);
       g.userData.villaRigidBatch=true;
-      g.computeBoundingSphere();
+      measureStock(g,false);
       measure(g);
       const mesh=new THREE.Mesh(g,finishes[part]);
       mesh.castShadow=mesh.receiveShadow=true;

@@ -13,10 +13,11 @@ import {readSeries,validateSeries} from './repeat.mjs'
 
 const native=process.argv[2]==='--display'
 const [site,root,out]=process.argv.slice(native?3:2)
-const dual=site==='interchange'
+const dual=['interchange','cloud'].includes(site)
 assert(!native||dual)
 const scenes={
  interchange:{previous:'tarmac',version:'2.16.1',groups:['boon','rail','tailor'],control:'tailor',maps:9},
+ cloud:{previous:'interchange',version:'2.17.0',groups:['b203','walkway','neighbours'],maps:7,control:'neighbours'},
  tarmac:{previous:'axle',version:'2.16.0',groups:['paving','flow','bore'],maps:2,control:'bore'},
  axle:{previous:'medicine',version:'2.15.0',groups:['axle','rotation','medicine'],maps:1,control:'medicine',same:['partner0','partner2','cockpit0','cockpit2']},
  medicine:{previous:'deck',version:'2.14.0',groups:['medicine','driveby','deck'],maps:6,control:'deck'},
@@ -239,14 +240,21 @@ for(const ext of ['png','jpg']){
  assert.deepEqual(Object.keys(tracks),['0','2'])
  for(const [i,rows] of Object.values(tracks).entries()){
   assert.deepEqual(rows.map(r=>r.frame),Array.from({length:25},(_,j)=>j))
-  const visible=rows.filter(r=>r.glass===undefined||Math.abs(r.glass)>.03&&Math.abs(r.glass)<.8)
-  assert.equal(visible.length,site==='window'?23:25)
-  const direction=site==='medicine'?-1:1
+  const visible=site==='cloud'?rows.filter(r=>r.frame!==12):
+   rows.filter(r=>r.glass===undefined||Math.abs(r.glass)>.03&&Math.abs(r.glass)<.8)
+  assert.equal(visible.length,site==='window'?23:site==='cloud'?24:25)
+  const direction=site==='medicine'||site==='cloud'?-1:1
   assert(visible.every((r,j)=>Number.isFinite(r.px)&&(!j||direction*(r.px-visible[j-1].px)>0)))
   const t=travel[i]
   const d=key=>visible.at(-1)[key]-visible[0][key]
   assert(Math.abs(d('px')-t.actual)<.011&&Math.abs(d('cx')-t.expected)<.011)
   assert(Math.abs(t.actual-t.expected)<4)
+  if(site==='cloud'){
+   assert(t.expected< -315*scale&&t.expected> -316*scale)
+   assert(Math.abs(t.actual)<Math.abs(t.glassPlane)*.45&&Math.abs(t.actual-t.expected)<3)
+   assert(rows[12].n<20*scale**2)
+   assert(visible.every(r=>r.n>40*scale**2&&Math.abs(r.error)<2*scale))
+  }
   if(site==='window'){
    assert(t.actual<t.glassPlane*.45&&t.expected>413*scale&&t.expected<416*scale)
    assert(visible.every(r=>r.n>=9&&Math.abs(r.error)<3))

@@ -1,5 +1,5 @@
+import { joinStock, measureStock } from './villaGeometryAssembly.js';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 type Geometry = THREE.BufferGeometry;
 // Several rooms can instance the same distant and fine die. The first
@@ -61,7 +61,7 @@ export class VillaCloseStock {
     const changed=pieces.some(g=>this.distant.has(g));
     if(!parts&&!changed)return;
     if(!parts||!changed)throw Error('Mismatched finish in the near and distant assemblies');
-    const near=mergeGeometries([...pieces.filter(g=>!this.distant.has(g)),...parts],false);
+    const near=joinStock([...pieces.filter(g=>!this.distant.has(g)),...parts]);
     this.fine.delete(material);
     for(const part of parts)part.dispose();
     if(!near)throw Error('Mismatched local stock attributes');
@@ -72,8 +72,7 @@ export class VillaCloseStock {
    * the instance transforms, including a pressed key's current travel. */
   variant(mesh:THREE.Mesh,near:THREE.BufferGeometry){
     if(mesh.geometry===near||this.variants.some(v=>v.mesh===mesh))throw Error('Duplicate profile');
-    near.computeBoundingBox();
-    near.computeBoundingSphere();
+    measureStock(near);
     near.userData.villaRigidBatch=true;
     const distant=mesh.geometry;
     const attached=retirement.get(distant)??new WeakSet<Geometry>();

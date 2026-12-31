@@ -1,10 +1,10 @@
-// Offline measured linear radiance. Source entry SHA-256 2ea130c0c6e78d8107cc2269511f0a568edff0aa0bd3e435aa9234e9bddbffc4
+// Offline measured linear radiance. Source entry SHA-256 dc7b8b0f6f5a54d8181c380a2a4e579c059123b8e9e5597a600e58aa0d38564e
 export const VILLA_RADIANCE_MAPS = {
   "day": {
     "path": "assets/lighting/room-day.webp",
-    "bytes": 4264672,
-    "sha256": "0f318ad2d8790547c3f85c9b6d9a0a4c10db0a0cd7e4b7b751be4061a5c6592d",
-    "rgb": "be5acd3e16b23c9e0b34664636e7e0253853e571977060609b4c36efe9109794"
+    "bytes": 4264678,
+    "sha256": "471705427389906c1b138de359d9154bfa52b59eb3d67580fd6d236a5b06dd3c",
+    "rgb": "49fa564c66e426ba0e2a95b9b3913cdda80995c77d5d9c21400393d2e5d725dd"
   },
   "night": {
     "path": "assets/lighting/room-night.webp",

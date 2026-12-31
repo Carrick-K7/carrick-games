@@ -1,3 +1,4 @@
+import { cutFaces } from './villaGeometryAssembly.js';
 import * as THREE from 'three';
 import type { FurnitureKit } from './villaFurnitureForms.js';
 import { houseQuilt } from './villaHouseQuiltData.js';
@@ -182,14 +183,16 @@ function yarnChart(g:THREE.BufferGeometry,rolled?:{edges:number,bands:number}){
 }
 
 export function dress(source: THREE.BufferGeometry, cut: ClothCut, dye: THREE.ColorRepresentation = 0xffffff, bordered = false) {
-  const g = source.index ? source.toNonIndexed() : source; if (source !== g) source.dispose();
+  const g = source.index ? cutFaces(source) : source; if (source !== g) source.dispose();
   if (source.userData.villaLooseCushion) g.userData.villaLooseCushion = true;
   const uv = g.getAttribute('uv'), shape = g.getAttribute('uv1'), shade = g.getAttribute('color');
   // Keep the continuous pattern in metres before cutting the dye and
   // the legacy micro-grain into separate strips, including both returns.
   g.setAttribute('uv2',yarnChart(g,source.userData.villaRolledEdge));
   if(!g.hasAttribute('uv3'))g.setAttribute('uv3',new THREE.BufferAttribute(new Float32Array(uv.count*2).fill(-1),2));
-  const micro = new Float32Array(uv.count * 2), rgb = new Float32Array(uv.count * 3), tint = new THREE.Color(dye);
+  const fibres = new THREE.Float32BufferAttribute(uv.count * 2,2);
+  const pigment = new THREE.Float32BufferAttribute(uv.count * 3,3);
+  const micro=fibres.array,rgb=pigment.array,tint=new THREE.Color(dye);
   const rug = rugWeaves.indexOf(cut as RugWeave), bolt = bolts.indexOf(cut as typeof bolts[number]), yarn = rug >= 0 ? 3 : family[bolt];
   // Choose a period-equivalent chart for each triangle. High-frequency detail
   // crosses the boundary identically on both sides. Only very broad unbroken
@@ -211,5 +214,5 @@ export function dress(source: THREE.BufferGeometry, cut: ClothCut, dye: THREE.Co
       rgb[i * 3] = tint.r * (shade?.getX(i) ?? 1); rgb[i * 3 + 1] = tint.g * (shade?.getY(i) ?? 1); rgb[i * 3 + 2] = tint.b * (shade?.getZ(i) ?? 1);
     }
   }
-  g.setAttribute('uv1', new THREE.Float32BufferAttribute(micro, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3)); return g;
+  g.setAttribute('uv1',fibres); g.setAttribute('color',pigment); return g;
 }
