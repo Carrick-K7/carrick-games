@@ -9,8 +9,10 @@ export const VILLA_RAIN_LIGHT = /* glsl */`
   uniform vec3 wetUp, wetHorizon, wetZenith;
   uniform bool wetPass;
 
+  // Adjacent rays can terminate on different steps. Use the sole level of
+  // the linear colour and depth buffers, without implicit screen gradients.
   float rainDepth(vec2 uv) {
-    return rangeMF.x / max(.000001,1.-texture2D(depthView,uv).r*rangeMF.y);
+    return rangeMF.x / max(.000001,1.-textureLod(depthView,uv,0.).r*rangeMF.y);
   }
   vec3 rainPosition(vec2 uv) {
     return vec3((uv*2.-1.+lens.zw)*lens.xy,-1.)*rainDepth(uv);
@@ -63,7 +65,7 @@ export const VILLA_RAIN_LIGHT = /* glsl */`
         visible*=smoothstep(.025,.18,dot(hit-p,n));
         visible*=1.-smoothstep(47.,126.,length(hit-p));
         // A farther road surface must not sample the same water again.
-        if(visible>.001 && texture2D(picture,uv).a<1.01)return vec3(uv,visible);
+        if(visible>.001 && textureLod(picture,uv,0.).a<1.01)return vec3(uv,visible);
       }
       gap=d;last=a;
     }
@@ -94,12 +96,12 @@ export const VILLA_RAIN_LIGHT = /* glsl */`
     // to a narrow reflection on pooled water. An elliptical kernel avoids
     // bright single pixels on lane markings and guard rails.
     vec2 blur=(.34+1.7*(1.-film))*vec2(.0018,.0043)*(1.-.54*cosine);
-    vec3 color=texture2D(picture,trace.xy).rgb*3.;
+    vec3 color=textureLod(picture,trace.xy,0.).rgb*3.;
     const float turn=2.39996323;
     vec2 spoke=vec2(1.,0.);
     for(int i=1;i<=15;i++){
       vec2 uv=trace.xy+spoke*sqrt(float(i)/15.)*blur;
-      color+=texture2D(picture,uv).rgb;
+      color+=textureLod(picture,uv,0.).rgb;
       spoke=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*spoke;
     }
     color/=18.;

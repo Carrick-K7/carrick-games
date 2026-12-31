@@ -7,6 +7,17 @@ const f = (n: number) => Number.isInteger(n) ? n + '.0' : Number(n.toFixed(6)).t
 const volumes = indoorVolumes.map((v, i) => `${i ? 'else ' : ''}if (p.y >= ${f(v.bottom)} && p.y < ${f(v.top)} && p.x >= ${f(v.x0)} && p.x <= ${f(v.x1)} && p.z >= ${f(v.z0)} && p.z <= ${f(v.z1)}) {
     h = p.y - ${f(v.floor)}; bank = ${f(v.bank * g.layers)}; shift = ${f(v.shift)};
   }`).join('\n');
+// The two shader stages must agree at the floor and pavilion boundaries.
+// Resolve the volume first. Only a valid address may fetch the slanted
+// beam field. Define the outdoor result explicitly on every control path.
+const volume = /* glsl */`
+    float h = 0.0, bank = 0.0, shift = 0.0;
+    bool indoors = true;
+    ${volumes} else indoors = false;`;
+const address = /* glsl */`
+      h = clamp(h, ${f(g.low)}, ${f(g.high)}) - ${f(g.low)};
+      vec2 q = p.xz + vec2(shift, 0.0) - h * vec2(${f(g.dx)}, ${f(g.dz)});
+      vec3 cell = vec3((q - vec2(${f(g.x0)}, ${f(g.z0)})) / ${f(g.pitch)}, bank + h * ${f((g.layers - 1) / (g.high - g.low))});`;
 /** Vertex stage only. The fragment stage keeps its single fetch; this probe
  * costs two fetches per VERTEX and exists only where live shadows do, so the
  * software bridge pays nothing for it at all. */
@@ -16,22 +27,16 @@ export const VILLA_INTERIOR_DAYLIGHT_VERTEX_GLSL = /* glsl */`
   uniform highp sampler3D villaRoomField;
   const float villaRoomFacingStep = 1.6;
   const float villaRoomFacingScale = 8.0;
-  // Locate the baked room that owns this point WITHOUT touching the texture,
-  // so outdoor geometry and the garden never pay for a fetch.
-  float villaRoomCell(vec3 p, out vec3 cell) {
-    float h, bank, shift;
-    ${volumes} else { cell = vec3(0.0); return -1.0; }
-    h = clamp(h, ${f(g.low)}, ${f(g.high)}) - ${f(g.low)};
-    vec2 q = p.xz + vec2(shift, 0.0) - h * vec2(${f(g.dx)}, ${f(g.dz)});
-    cell = vec3((q - vec2(${f(g.x0)}, ${f(g.z0)})) / ${f(g.pitch)}, bank + h * ${f((g.layers - 1) / (g.high - g.low))});
-    return 0.0;
-  }
-  // Measured sky transfer at one point, from the same baked room field the
-  // fragment stage reads. -1 marks a point outside the measured rooms.
+  // Sample only if a measured volume owns this point. A single return
+  // keeps the result defined on the outdoor path in ANGLE's HLSL too.
   float villaRoomSkyAt(vec3 p) {
-    vec3 cell;
-    if (villaRoomCell(p, cell) < 0.0) return -1.0;
-    return textureLod(villaRoomField, (cell + 0.5) / vec3(${f(g.nx)}, ${f(g.nz)}, ${f(2 * g.layers)}), 0.0).g;
+    float sky = -1.0;
+    ${volume}
+    if (indoors) {
+      ${address}
+      sky = textureLod(villaRoomField, (cell + 0.5) / vec3(${f(g.nx)}, ${f(g.nz)}, ${f(2 * g.layers)}), 0.0).g;
+    }
+    return sky;
   }
   // Which way does this surface stand relative to the light it can admit? The
   // probe runs along the surface's OWN horizontal normal, so it stays in the
@@ -57,16 +62,15 @@ export const VILLA_INTERIOR_DAYLIGHT_GLSL = /* glsl */`
   uniform vec3 villaRoomClimate;
   uniform vec3 villaApertureRadiance;
   vec3 villaRoomLight(vec3 p) {
-    float h, bank, shift;
-    ${volumes} else return vec3(1.0, 1.0, 0.0);
-    h = clamp(h, ${f(g.low)}, ${f(g.high)}) - ${f(g.low)};
-    // Store samples in the sun's basis: beams keep their slant at intervening
-    // heights rather than cross-fading several disjoint shadows on the floor.
-    vec2 q = p.xz + vec2(shift, 0.0) - h * vec2(${f(g.dx)}, ${f(g.dz)});
-    vec3 cell = vec3((q - vec2(${f(g.x0)}, ${f(g.z0)})) / ${f(g.pitch)}, bank + h * ${f((g.layers - 1) / (g.high - g.low))});
-    vec3 field = texture(villaRoomField, (cell + 0.5) / vec3(${f(g.nx)}, ${f(g.nz)}, ${f(2 * g.layers)})).rgb;
-    float indirect = sqrt(field.g * field.g + villaRoomClimate.z * field.b * field.b);
-    return vec3(mix(1.0, field.r, villaRoomClimate.x), indirect, 1.0);
+    vec3 light = vec3(1.0, 1.0, 0.0);
+    ${volume}
+    if (indoors) {
+      ${address}
+      vec3 field = texture(villaRoomField, (cell + 0.5) / vec3(${f(g.nx)}, ${f(g.nz)}, ${f(2 * g.layers)})).rgb;
+      float indirect = sqrt(field.g * field.g + villaRoomClimate.z * field.b * field.b);
+      light = vec3(mix(1.0, field.r, villaRoomClimate.x), indirect, 1.0);
+    }
+    return light;
   }
   // Scale only *indirect* irradiance, never emissive or the room-light slots.
   // The pale indoor floor/walls return more light towards a soffit than the

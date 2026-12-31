@@ -76,3 +76,41 @@ it('restores visibility on a failed link and does not move hardware compilation 
     gl.compile=link;sw.draw(gl,root,camera);expect(warmed).toHaveLength(1);
   }finally{sw.dispose();hw.dispose();wall.dispose();m.dispose();}
 });
+
+it('submits only visible materials once per parallel hardware context to the live HDR target',()=>{
+  const {root,camera,wall,m,eye,far,child,warmed,gl}=group();
+  const index=new VillaStaticView(root), target=new THREE.WebGLRenderTarget(4,4);
+  const original=[...root.children], parent=child.parent;
+  const capabilities=new Set<string>();
+  Object.assign(gl,{shadowMap:{enabled:true,autoUpdate:false,needsUpdate:false},
+    extensions:{has:(name:string)=>capabilities.has(name)}, getRenderTarget:()=>target});
+  const draw=()=>index.draw(gl,root,camera,0,true);
+  try {
+    draw();
+    capabilities.add('KHR_parallel_shader_compile');
+    index.draw(gl,root,camera);
+    index.draw(gl,root,camera,1,true);
+    root.overrideMaterial=m;draw();root.overrideMaterial=null;
+    gl.localClippingEnabled=true;draw();gl.localClippingEnabled=false;
+    gl.clippingPlanes=[new THREE.Plane()];draw();gl.clippingPlanes=[];
+    expect(warmed).toHaveLength(0);
+    const link=gl.compile;
+    gl.compile=()=>{throw Error('driver');};
+    expect(draw).toThrow('driver');
+    expect(far.visible).toBe(true);
+    gl.compile=link;
+    draw();draw();
+    expect(warmed).toHaveLength(1);
+    expect(warmed[0]).toHaveLength(1);
+    expect(warmed[0][0]).toBe(eye);
+    expect(root.children.every((o,i)=>o===original[i])).toBe(true);
+    expect(child.parent).toBe(parent);
+    expect(gl.getRenderTarget()).toBe(target);
+    index.invalidatePrograms();
+    camera.rotateY(Math.PI);
+    draw();draw();
+    expect(warmed).toHaveLength(2);
+    expect(warmed[1]).toHaveLength(1);
+    expect(warmed[1][0]).toBe(far);
+  } finally {target.dispose();index.dispose();wall.dispose();m.dispose();}
+});
