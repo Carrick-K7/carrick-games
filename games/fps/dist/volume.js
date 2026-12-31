@@ -1,8 +1,9 @@
 // Two projections of one offline volume. No per-frame texture allocation,
 // UV repacking or renderer-specific random state.
 import * as T from './vendor/three.core.js'
-import {palette,mip} from './plume-mip.js?v=2.22.50'
-import {texture} from './geo.js?v=2.22.50'
+import {palette,mip} from './plume-mip.js?v=2.22.51'
+import {texture,uploadSurface} from './geo.js?v=2.22.51'
+import {plumeSource} from './preparation.js?v=2.22.51'
 
 export function launchMip(){
  return texture(256,256,ctx=>{
@@ -89,10 +90,14 @@ export function sheets(){
  let high
  return {
   low,blend,materials,
-  refine(img){
+  async refine(img,limit=0){
    if(!img||img.width!==2048||img.height!==2048||high)return
    high=new T.Texture(img)
-   high.colorSpace=T.SRGBColorSpace;high.needsUpdate=true
+   high.colorSpace=T.SRGBColorSpace
+   // Keep drawing the embedded mip until the whole atlas is ready.
+   // Switch every sprite and start its existing fade on the same frame.
+   if(limit>=img.width)await uploadSurface(high,img,plumeSource(img),limit,true)
+   else high.needsUpdate=true
    for(const m of materials)m.map=high
    blend.value=0
   },

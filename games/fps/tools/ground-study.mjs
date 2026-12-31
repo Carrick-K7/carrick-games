@@ -20,12 +20,12 @@ try{
   const url=new URL(route.request().url())
   if(url.origin!==origin)return route.abort()
   if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><canvas></canvas>'})
-  const sheet=/^\/art\/(?:ground|ripstop|patina)\.webp$/.test(url.pathname)
+  const sheet=/^\/art\/(?:ground|ripstop|patina|plumes)\.webp$/.test(url.pathname)
   if(!sheet&&!/^\/(?:vendor\/)?[\w.-]+\.js$/.test(url.pathname))return route.abort()
   return route.fulfill({path:join(root,url.pathname.slice(1)),contentType:sheet?'image/webp':'text/javascript'})
  })
  await page.goto(origin)
- for(const name of ['ground','ripstop','patina']){
+ for(const name of ['ground','ripstop','patina','plumes']){
   const result=await page.evaluate(async ({version,name})=>{
    const {texImage,uploadSurface}=await import('/geo.js?v='+version)
    const {WebGLRenderer}=await import('/vendor/three.module.js')
@@ -46,7 +46,7 @@ try{
    gl.initTexture(reference)
    gl.initTexture(stage)
    clean('reference')
-   await uploadSurface(stage,master,encoded,caps)
+   await uploadSurface(stage,master,encoded,caps,name==='plumes')
    if(!(stage.image instanceof ImageBitmap))throw Error('Bitmap unavailable')
    const before=stage.image
    gl.initTexture(stage)
@@ -73,13 +73,15 @@ try{
     for(let i=0,w=width;w>=1;i++,w>>=1){
      const h=Math.max(1,height>>i)
      const a=pixels(reference,i,w,h),b=pixels(stage,i,w,h)
-     let different=0,peak=0,energy=0
+     let different=0,peak=0,energy=0,partial=0
      for(let j=0;j<a.length;j++){
       const delta=Math.abs(a[j]-b[j])
       if(delta){different++;peak=Math.max(peak,delta)}
       if((j&3)!==3)energy+=a[j]
+      else if(a[j]>0&&a[j]<255)partial++
      }
-     results.push({restore,w,h,different,peak,energy})
+     if(name==='plumes'&&i===0&&!partial)throw Error('Missing partial cloud coverage')
+     results.push({restore,w,h,different,peak,energy,partial})
     }
    }
    context.deleteFramebuffer(framebuffer)
