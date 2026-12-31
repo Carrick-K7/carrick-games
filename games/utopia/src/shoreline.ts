@@ -3,23 +3,6 @@ import { custom, type Kit } from './kit.ts'
 import { cos, pi, rand, sin, TAU } from './math.ts'
 import { beachOutline } from './places.ts'
 
-// The water already carries foam. Run a broken edge up the sloping sand,
-// then leave a darker high tide mark above the active swash.
-export const tideShader = `
-    if(P.y<.0){
-      float nearSand=(1.-smoothstep(15.,44.,length(cameraPosition-P)))*(1.-smoothstep(-.15,.0,P.y));
-      float grit=noise(P.xz*.873);
-      float swash=sin(P.x*.71+P.z*.47+time*1.18)+.41*sin(P.x*1.25-P.z*.69-time*.86);
-      float mark=P.y+.226+.069*sin(P.x*.8+P.z*.61)+.046*(speck-.5);
-      float wave=P.y+.732+.079*swash+.062*(speck-.5);
-      float edge=1.-smoothstep(.023,.125,abs(wave));
-      float lace=smoothstep(.23,.69,.52*speck+.21*m+.27*grit);
-      float shine=pow(max(0.,dot(sun,reflect(-eye,n))),42.);
-      a*=1.+nearSand*(.162*(grit-.5)-.108-.17*(1.-smoothstep(.0,.065,abs(mark)))*lace);
-      a=mix(a,vec3(.83,.95,.89),nearSand*edge*lace*.89);
-      spec+=vec3(.26,.24,.19)*nearSand*shine*wetSand*day*(1.-rain);
-    }`
-
 // Keep the entire walkable polygon flat at y=.02. Reshape only its outer
 // bevel, ending beneath the waves at the radius used by coastTexture.
 const sand = new T.ExtrudeGeometry(
@@ -36,7 +19,7 @@ for (let i = 0; i < points.count; i++) {
   points.setY(i, .02 - u * (.38 + .67 * u) + .12 * ripple * u * (1 - u))
 }
 sand.computeVertexNormals()
-const strand = custom(sand)
+export const strand = custom(sand)
 
 // A shared fan of radial ribs, with hinge and fluted lip half buried.
 function scallop() {
@@ -66,12 +49,14 @@ const tones = [0xffefe1, 0xf6aa82, 0xe8a497, 0xffdbb1]
 
 export function shoreline(k: Kit) {
   k.at().add(strand, 0, 0, 0, 1, 1, 1, 0xf3dbab, 19)
+  const shells: T.Sphere[] = []
   const was = k.near
   k.near = true
   const r = rand(31214), face = new T.Triangle(), centre = new T.Vector3()
   const normal = new T.Vector3(), up = new T.Vector3(0, 1, 0), align = new T.Quaternion()
   const place = (size: number, tone: number, yaw: number) => {
     k.base.makeRotationFromQuaternion(align).setPosition(centre.x + k.originX, centre.y, centre.z)
+    shells.push(new T.Sphere(centre.clone(), size * .64))
     k.add(valve, 0, 0, 0, size, size, size, tone, 0, yaw)
   }
   // Seed from the actual triangles so the shells sit flush with the local
@@ -92,4 +77,5 @@ export function shoreline(k: Kit) {
   }
   k.near = was
   k.at()
+  return shells
 }

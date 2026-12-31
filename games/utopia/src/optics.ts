@@ -73,7 +73,7 @@ vec2 chart(vec2 p,float depth){
 // Follow a sand bevel across a pixel using the four depth and colour
 // taps from the same chart. At silhouettes, keep the fractional weight
 // of the front surface but never borrow light from the layer behind it.
-vec4 wetEdge(vec2 uv,out float weight){
+vec4 wetEdge(vec2 uv,bool quay,out float weight){
   vec2 pixel=uv*vec2(textureSize(bedDepth,0))-.5;
   ivec2 a=ivec2(floor(pixel));
   vec2 f=fract(pixel);
@@ -86,27 +86,34 @@ vec4 wetEdge(vec2 uv,out float weight){
   w*=vec4(A.a,B.a,C.a,D.a)*(1.-step(vec4(.9999),z));
   vec4 layer=mix(vec4(1.),z,step(vec4(.00001),w));
   float front=min(min(layer.x,layer.y),min(layer.z,layer.w));
-  w*=1.-smoothstep(vec4(.064),vec4(.156),(z-front)*bedParams.z);
+  // Near a vertical face the measured depth of adjacent samples
+  // can differ by over two chart texels even on one continuous plane.
+  float pitch=1./(bedParams.x*float(textureSize(bedDepth,0).x));
+  float rise=quay?max(.064,2.4*pitch):.064;
+  w*=1.-smoothstep(vec4(rise),vec4(rise+.092),(z-front)*bedParams.z);
   weight=dot(w,vec4(1.));
   vec3 rgb=A.rgb*w.x+B.rgb*w.y+C.rgb*w.z+D.rgb*w.w;
   return vec4(rgb,dot(z,w))/max(weight,.00001);
 }
-vec4 seabed(vec2 p,vec2 tilt,float sand,out float coverage){
+vec4 seabed(vec2 p,vec2 tilt,float sand,bool quay,out float coverage){
  coverage=0.;
  if(bedParams.w<=0.)return vec4(0.);
  vec2 origin=p+(P.y-seaY)*tilt;
  vec2 uv=chart(origin,0.);
- float depth=0.;
+ float depth=0.,border=1.;
  for(int j=0;j<4;j++){
    vec2 rim=min(uv,1.-uv);
    float edge=smoothstep(.004,.118,min(rim.x,rim.y));
    if(edge<=0.)return vec4(0.);
    float raw,valid=1.;
-   bool shallows=sand>.52;
+   bool shallows=sand>.52||quay;
    vec3 colour;
    if(shallows){
-     vec4 bevel=wetEdge(uv,valid);
+     vec4 bevel=wetEdge(uv,quay,valid);
      if(valid<.0001)return vec4(0.);
+     // Reprojection must not resurrect an isolated fragment at the
+     // footprint boundary when the next sample moves back onto land.
+     if(quay)border=min(border,smoothstep(0.,.22,valid));
      raw=bevel.a;
      colour=bevel.rgb;
    }else{
@@ -114,11 +121,17 @@ vec4 seabed(vec2 p,vec2 tilt,float sand,out float coverage){
      if(raw>=.9999)return vec4(0.);
      colour=texture2D(bedColour,uv).rgb;
    }
-   depth=max(shallows?-.063:0.,raw*bedParams.z-bedParams.y);
+   depth=max(sand>.52?-.063:0.,raw*bedParams.z-bedParams.y);
    vec2 next=chart(origin+tilt*depth,depth);
    float residual=length(next-uv)/bedParams.x;
+   // A slanted ray crossing a vertical wall can jump back and forth
+   // between two depths. Keep the correction inside that interval.
+   if(quay && j<3){
+     uv=mix(uv,next,.55);
+     continue;
+   }
    if(residual<.119){
-     coverage=bedParams.w*edge*valid*(1.-smoothstep(.039,.119,residual));
+     coverage=bedParams.w*edge*border*valid*(1.-smoothstep(.039,.119,residual));
      // Match the footprint to the nearest depth texel. Bilinear alpha
      // alone would borrow coverage across a rock silhouette.
      if(!shallows){
@@ -200,7 +213,7 @@ void main(){
  water*=1.+swell*.123+nearW*(ripple*.121+chop*.048);
  water=mix(water,haze*.412,rain*.44+.118*dusk);
  float coverage;
- vec4 object=seabed(p,tilt,sand,coverage);
+ vec4 object=seabed(p,tilt,sand,wall>.84&&bank<1.4,coverage);
  if(object.w>0.){
    depth=mix(depth,max(0.,object.w-1.),coverage);
    float path=max(0.,object.w-1.+P.y-seaY)/max(.35,-beam.y);
@@ -245,8 +258,11 @@ void main(){
  // prevents a pure cyan stripe at the advancing edge of a crest.
  if(object.w>0.&&sand>.52){
    float film=max(0.,object.w-1.+P.y-seaY)/max(.35,-beam.y);
-   float ground=sand*coverage*(1.-smoothstep(.0,.11,film));
-   c=mix(c,object.rgb,ground*(1.-clamp(froth,0.,.952))*(1.-fres));
+   // A receding film has no room for a column of bubbles at its
+   // advancing edge. Bring back the water response across the run-up.
+   float body=smoothstep(.004,.089,film);
+   float ground=smoothstep(.52,.95,sand)*coverage*(1.-smoothstep(.012,.124,film));
+   c=mix(c,object.rgb,ground*(1.-body*clamp(froth,0.,.952))*(1.-mix(.28,1.,body)*fres));
  }
  float horizon=max(smoothstep(650.,1320.,length(P.xz)),smoothstep(575.,1360.,d-max(abs(cameraPosition.y),vista*.92)*.95));
  gl_FragColor=vec4(mix(mist(c,P),haze,horizon),1.);

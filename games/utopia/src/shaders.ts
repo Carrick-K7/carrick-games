@@ -1,4 +1,5 @@
 import { plantMotion } from './plantMotion.ts'
+import { wrackFinish } from './wrack.ts'
 import { surfaceVertex, surfaceFragment } from './optics.ts'
 import { trafficShader } from './vehicleSurface.ts'
 import { larchShader } from './mountainPath.ts'
@@ -26,7 +27,7 @@ import { cafeSurfaceShader } from './cafeSurface.ts'
 import { finishShader } from './finishes.ts'
 import { roomShader } from './roomShader.ts'
 import { wetPostShader, wetStreetShader } from './wetStreet.ts'
-import { tideShader } from './shoreline.ts'
+import { sandShader } from './backwash.ts'
 import { outcropShader } from './outcrop.ts'
 import { plantingShader } from './planting.ts'
 import { tactileShader } from './tactile.ts'
@@ -134,6 +135,7 @@ ${mapleShader}
 ${cafeSurfaceShader}
 ${finishShader}
 ${quiltMaterial}
+${sandShader}
 ${pavingShader}
 ${tactileShader}
 uniform vec4 jets[2];
@@ -155,6 +157,7 @@ float jetShade(vec4 f){
   return (1.-smoothstep(-edge,edge,sd))*(1.-smoothstep(6.,38.,h));
 }
 uniform float terrace,capture;
+uniform vec3 sandEye;
 ${wetStreetShader}
 ${roomShader}
 ${portraitShader}
@@ -239,7 +242,8 @@ void main(){
  if(sty==42.)spec=lathedStone(a,n,P,Q,eye,sun,day);
  if(sty==44.)spec=roadFinish(a,n,P,eye,sun,sty,0.,day,wet);
  if(sty==45.)spec=streetCasting(a,n,P,Q,eye,sun,V.y,day,wet);
- if(sty>=48.&&sty<=52.)spec=autoFinish(a,P,Q,n,eye,sun,V,day,wet);
+ if(sty==49.&&V.y<=-2.)spec=quayHardware(a,Q,F,n,eye,V.y==-3.);
+ else if(sty>=48.&&sty<=52.)spec=autoFinish(a,P,Q,n,eye,sun,V,day,wet);
  if(sty==47.){
    spec=streetEnamel(a,n,P,Q,eye,sun,V.y,day,wet);
    if(V.y==2.){
@@ -644,15 +648,16 @@ void main(){
    em=V.w<0.?a*fixture*lit*(.128+.191*m):a*lit*(.72+.4*m);
  }else if(sty==21.){
     em+=a*lit*.31;
+ }else if(sty==19.&&V.y>0.){
+   ${wrackFinish}
  }else if(sty==19.){
-    float m=noise(P.xz*.002);
-    float speck=noise(P.xz*.127);
-    float wetSand=1.-smoothstep(-.56,.02,P.y+.03*sin(P.x*1.8+time));
+    // The bed camera sits almost level with the strand. Its glancing
+    // angle would turn even a thin film into a mirror of the sky.
+    vec3 visitor=capture<-.5?normalize(sandEye-P):eye;
+    spec+=swashFinish(a,n,P,visitor,wet);
     vec2 park=P.xz-vec2(79.,103.);
     float bulbs=exp(-.045*pow(abs(length(park)-8.),2.))+.5*exp(-.08*abs(P.z-88.));
     em+=lit*vec3(.42,.221,.092)*bulbs;
-    a*=mix(vec3(.95,.95,.93),vec3(1.04,1.04,1.05),m)*(.937+.132*speck)*(1.-.26*wetSand);
-    ${tideShader}
  }else if(sty==18.){
     ${snowShader}
  }else if(sty==7.||sty==8.||sty==17.){
@@ -776,7 +781,7 @@ void main(){
  ai*=.86+.14*n.y+.046*n.x;
  vec3 key=mix(vec3(.16,.20,.26),mix(vec3(.54,.49,.39),vec3(.81,.4,.17),dusk),day);
  key*=1.-.58*rain;
- if((sty>=93.&&sty<=95.)||sty==34.||sty==36.||sty==39.||sty==40.||sty==42.||sty==43.||sty==7.||sty==44.||sty==45.||sty==46.||(sty>=47.&&sty<=52.)||sty==58.||sty==59.)spec*=.31+.69*sh;
+ if(sty==19.||(sty>=93.&&sty<=95.)||sty==34.||sty==36.||sty==39.||sty==40.||sty==42.||sty==43.||sty==7.||sty==44.||sty==45.||sty==46.||(sty>=47.&&sty<=52.)||sty==58.||sty==59.)spec*=.31+.69*sh;
  vec3 c=a*amb*(ai+key*(max(nl,0.)*(1.-soft)+soft)*(.07+.93*sh))+em+spec;
  if(sty==4.&&V.z>0.) c/=1.+.671*max(0.,max(c.r,c.g)-.92);
  if(sty==12.||sty==79.) c+=a*mix(vec3(.24,.17,.113),vec3(.246,.183,.143)*(1.-.79*sh*max(nl,0.)),day);
@@ -799,6 +804,11 @@ void main(){
  float edgeFade=sty==18.?0.:P.x>343.?max(smoothstep(412.,624.,P.z),smoothstep(610.,755.,-P.z)):max(smoothstep(290.,495.,P.z),smoothstep(448.,690.,-P.x));
  if(edgeFade>.001&&hash(floor(gl_FragCoord.xy))<edgeFade)discard;
  float coverage=streetWater(c,sty,n,eye);
+ if(capture<-.5&&sty==46.&&V.y==1.){
+   // Underwater the vertical apron joins the dark silt. Fade before
+   // the lower bevel instead of exposing its cut edge under the water.
+   coverage=smoothstep(-1.36,-.94,P.y);
+ }
  if(capture<-.5&&sty==19.&&V.y==0.){
    // The upper bevel meets the vertical extrusion at -1.03. Only the
    // slope belongs to the swash. Its foot continues into the sandy bed.
