@@ -2,6 +2,11 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+## 2027-01-01　东岬港 2.22.49
+
+- 续接 [M27 的高清接替](MODELING.md#22249地面作战服与金属表面的高清接替)。在游戏目录用 `node tests/ground-upload.test.mjs` 检查上传、取消和回退。显卡读回用 `tools/ground-study.mjs`，同机位复核用 `tools/surface-study.mjs <独立采集名> --field --surfaces=streamed --light --lens`。浏览器验证从仓库根目录按约定串行运行。
+- 优先追踪 2K 贴图接替以外的首轮长帧，复查港区图集调色读回、首帧和原图加载失败的恢复，以及实际公网冷启动。保留 12 月 30 日已有的 M27、M28 清单与试验稿。以版本指针和发布收据核实实际上线状态。
+
 ## 2026-12-30 收尾 · 东岬港 2.22.48
 
 本次收尾覆盖已交付的建模批次与验证记录。后续工作见下表。接手时先核实[当前入口](https://games.carrick7.com/fps/)、[版本指针](https://games.carrick7.com/fps/current.json)和[公开状态](https://games.carrick7.com/release-state/fps.json)。

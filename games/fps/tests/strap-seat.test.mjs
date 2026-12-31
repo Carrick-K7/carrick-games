@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {unpack,infantry} from '../dist/collection.js?v=2.22.48'
-import {characterPose} from '../dist/motion.js?v=2.22.48'
+import {unpack,infantry} from '../dist/collection.js?v=2.22.49'
+import {characterPose} from '../dist/motion.js?v=2.22.49'
 import * as T from '../dist/vendor/three.core.js'
 
 function models(name){
