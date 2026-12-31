@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import {makePort,zones,free,clear,dist,Navigation} from '../dist/world.js?v=2.22.51'
-import {positions} from '../dist/spawn.js?v=2.22.51'
-import {deckAt} from '../dist/layout.js?v=2.22.51'
-import {stations} from '../dist/matches.js?v=2.22.51'
+import {makePort,zones,free,clear,dist,Navigation} from '../dist/world.js?v=2.22.52'
+import {positions} from '../dist/spawn.js?v=2.22.52'
+import {deckAt} from '../dist/layout.js?v=2.22.52'
+import {stations} from '../dist/matches.js?v=2.22.52'
 const map=makePort(),permanent=map.filter(x=>x.type!=='freight'),nav=new Navigation(map)
 let count=0
 for(const q of zones){

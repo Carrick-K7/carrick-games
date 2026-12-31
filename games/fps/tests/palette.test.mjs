@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import * as T from '../dist/vendor/three.module.js'
-import {infantry,unpack} from '../dist/collection.js?v=2.22.51'
-import {Pack} from '../dist/geo.js?v=2.22.51'
-import {Round} from '../dist/sim.js?v=2.22.51'
+import {infantry,unpack} from '../dist/collection.js?v=2.22.52'
+import {Pack} from '../dist/geo.js?v=2.22.52'
+import {Round} from '../dist/sim.js?v=2.22.52'
 
 // Structural coatings recede. Direction markers, lamps and equipment keep
 // their own colours, even if they reuse a painted surface's base swatch.

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import {createCanvas,Path2D} from '@napi-rs/canvas'
-import {Round} from '../dist/sim.js?v=2.22.51'
-import {Display} from '../dist/render.js?v=2.22.51'
-import {roofs} from '../dist/roofs.js?v=2.22.51'
+import {Round} from '../dist/sim.js?v=2.22.52'
+import {Display} from '../dist/render.js?v=2.22.52'
+import {roofs} from '../dist/roofs.js?v=2.22.52'
 import {loadArt} from '../tools/framebench.cjs'
 
 Object.assign(globalThis,{Path2D,document:{createElement:()=>createCanvas(1,1)},

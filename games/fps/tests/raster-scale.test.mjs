@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
 import * as T from '../dist/vendor/three.core.js'
-import {Raster} from '../dist/raster.js?v=2.22.51'
+import {Raster} from '../dist/raster.js?v=2.22.52'
 
 // Render the same surface by baking its transform into the mesh, and
 // by changing the display node. Test uniform and asymmetric mount sizes.
