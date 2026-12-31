@@ -110,7 +110,7 @@ try{
   if(volumes&&!compact&&plumeSheet){
    const img=await plumeSheet()
    if(!img)throw Error('Missing smoke volume')
-   view.air.sheet.refine(img)
+   await view.air.sheet.refine(img,gl?view.gl.capabilities.maxTextureSize:0)
    for(let i=0;i<12;i++)view.air.sheet.warm(.04)
   }
   if(settling&&!compact&&depositSheet){

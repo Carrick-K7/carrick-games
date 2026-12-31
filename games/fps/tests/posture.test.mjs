@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.22.50'
-import {mobility} from '../dist/world.js?v=2.22.50'
-import {Daylight,lightFrame,daylight} from '../dist/daylight.js?v=2.22.50'
-import {cues} from '../dist/cues.js?v=2.22.50'
+import {Round} from '../dist/sim.js?v=2.22.51'
+import {mobility} from '../dist/world.js?v=2.22.51'
+import {Daylight,lightFrame,daylight} from '../dist/daylight.js?v=2.22.51'
+import {cues} from '../dist/cues.js?v=2.22.51'
 const dt=1/60,run={ShiftLeft:true,KeyW:true}
 const tick=(r,count,k={})=>{for(let i=0;i<count;i++)r.update(dt,{...k})}
 const make=()=>{
