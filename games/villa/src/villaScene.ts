@@ -416,6 +416,7 @@ export class VillaScene {
   private readonly onContextRestored = () => {
     this.contextLost = false; this.renderer.shadowMap.needsUpdate = true;
     this.horizon?.invalidate();
+    this.staticView?.invalidatePrograms();
     const gl = this.renderer.getContext();
     this.contactLight = !this.lowSpec && 'fenceSync' in gl && supportsVillaContactLight(gl) ? new VillaContactLight() : null;
     this.readback = 'fenceSync' in gl ? new VillaFrameReadback(gl) : null;
@@ -668,8 +669,11 @@ export class VillaScene {
     const { x, y, z } = camera.position;
     camera.translateZ(-VILLA_VIEW_AXIS_OFFSET); // local -Z is the view axis; no extra state to construct
     try {
+      // Identify the player's pass before contact lighting switches to its
+      // linear render target. Never prime under a nested feed or diagnostic pass.
+      const primaryColour = slot === 0 && !this.lowSpec && this.renderer.getRenderTarget?.() === null;
       const submit = () => {
-        if (this.staticView) this.staticView.draw(this.renderer,this.scene,camera,slot);
+        if (this.staticView) this.staticView.draw(this.renderer,this.scene,camera,slot,primaryColour);
         else this.renderer.render(this.scene,camera); // Renderer-only fixtures do not construct a world.
       };
       const render = () => {
@@ -685,7 +689,7 @@ export class VillaScene {
             this.renderer.getRenderTarget()?.height??this.renderer.domElement?.height) : render();
       // The security camera owns its output transform. Nested render targets
       // must never redirect into the player's colour/depth pair.
-      if (slot === 0 && this.contactLight && !this.renderer.getRenderTarget()) {
+      if (primaryColour && this.contactLight) {
         const rain=this.weather?.beginRoadPass?.()??false;
         try {
           this.contactLight.draw(this.renderer,camera,draw,rain ? {
