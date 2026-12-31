@@ -22,6 +22,18 @@ import { sea, waterGrid, coastTexture, wakeTrack, mirrorInterval, reflectCamera 
 const vec = (c: number) => new T.Vector3((c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255)
 const uniform = <T>(value: T) => ({ value })
 const depth = (w: number, h: number) => new T.DepthTexture(w, h, T.UnsignedIntType)
+// Three disposes the framebuffer on resize, but leaves the depth sampler
+// pointing at its old extent. A different pass can bind it before the first
+// capture (even while that effect is off) and allocate immutable storage
+// at the previous size. Give the three optional captures fresh, lazy depth
+// textures only when their dimensions change.
+function captureDepth(target: T.WebGLRenderTarget) {
+  const { width, height, depthTexture } = target
+  if (depthTexture && depthTexture.image.width === width && depthTexture.image.height === height)
+    return depthTexture
+  target.depthTexture = depth(width, height)
+  return target.depthTexture
+}
 function noise() {
   const data = new Uint8Array(256 * 256),
     r = rand(299)
@@ -234,6 +246,9 @@ export class Display {
     const tex = [1024, 2048, 4096][level]
     this.shadow.setSize(tex, tex)
     this.localShade.resize(level, this.r.capabilities.maxTextureSize)
+    this.u.contactDepth.value = captureDepth(this.localShade.atlas)
+    this.u.mirrorDepth.value = captureDepth(this.reflection)
+    this.u.bedDepth.value = captureDepth(this.refraction.target)
     this.u.px.value = 1 / tex
     this.dirty = true
     this.lastReflection = -1

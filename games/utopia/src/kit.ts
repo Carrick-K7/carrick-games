@@ -507,7 +507,10 @@ export class Kit {
         m.layers.disable(bedLayer)
         const sphere=m.boundingSphere!
         const top=seaLevel+bedGap+.001
-        if(!effects.has(b.kind) && sphere.center.y-sphere.radius<=top && (!b.bounds || b.bounds.min.y<=top))
+        // A wide grove may have a sphere several storeys below the water
+        // while even its lowest moving leaf stays above the bed camera.
+        const envelope=b.bounds ?? b.windBounds
+        if(!effects.has(b.kind) && sphere.center.y-sphere.radius<=top && (!envelope || envelope.min.y<=top))
           this.bedBuckets.push(b)
         if (b.near || b.levels || b.reduced || b.overview) {
           const s = m.boundingSphere!
