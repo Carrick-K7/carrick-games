@@ -1,9 +1,10 @@
 import {gallery,galleryFloor,galleryPlan} from './gallery.js'
 import {decks,stairs,onDeck,terraceMesh,pavilion,auditoriumFloor,officeDetails,terraceIcons,districtGround} from './cloud-district.js'
 import {retail,bespoke} from './retail.js'
+import {bakeryCut,openFacade,registerSoffit} from './cloud-bakehouse.js'
 // 天安云谷 · the mapped plinths stay in the street coordinate system (metres).
 // The annexes, floor setbacks and landscape are interpretive. Keep source heights intact.
-import {zone,local,plane,patch,wall,box,face,pole,WHITE,shadow,buildingShade,PI,S,C,T,clamp} from './geo.js'
+import {zone,local,plane,patch,wall,box,face,pole,WHITE,shadow,buildingShade,PI,S,C,T,clamp,screened} from './geo.js'
 import {materials,surface,LIT,GROUND} from './render.js'
 import {mats,trees,txt,rect,label} from './paint.js'
 import {addPaving} from './paving.js'
@@ -234,7 +235,7 @@ function office(t,x,z,base){
   }else if(index!==11)plantRoof(cx,cz,h,a-1.3,b-1.3,index)
  }
 }
-function entrance(t,len,a,mx,mz,ht,shop,principal){
+function entrance(t,len,a,mx,mz,ht,shop,principal,opening){
  const {index}=t
  zone(mx,mz,425)
  local(mx,0,mz,a,()=>{
@@ -243,7 +244,21 @@ function entrance(t,len,a,mx,mz,ht,shop,principal){
   wall(0,2.48,.056,len,5.08,0,WHITE,yungu.door,.9,len/9.46)
   for(let i=0;i<=bays;i++){
    const u=(i-bays*.5)*wd
-   box(u,ht/2,.23,.34,ht,.5,silver)
+   if(opening&&u+.17>opening.left&&u-.17<opening.right){
+    box(u,opening.low/2,.23,.34,opening.low,.5,silver)
+    if(opening.cap){
+     // Each replacement stile bears on the top return. Join individual
+     // sections at the horizontal transoms without closing the joint
+     // twice. The 340 x 500 profile clears the glass display below.
+     let sill=opening.cap
+     for(let k=1;sill<ht;k++){
+      // Use the top of the 390 mm steel section as the splice datum.
+      const head=min(ht,7.5+k*4.8+.195)
+      box(u,(sill+head)/2,.23,.34,head-sill,.5,silver,k===1)
+      sill=head
+     }
+    }else box(u,(ht+opening.high)/2,.23,.34,ht-opening.high,.5,silver)
+   }else box(u,ht/2,.23,.34,ht,.5,silver)
    if(i&&i!==bays&&abs(u)>4.8&&i%2===0&&!shop)pole(u,2.76,1.84,.32,5.56,steel,8,1)
   }
   box(0,5.43,1.28,len+.29,.42,2.93,silver,true)
@@ -282,13 +297,17 @@ export function cloudBuilding(b,obstacle){
   if(len<.01)continue
   const mx=(x+u)/2,mz=(z+v)/2
   zone(mx,mz,850)
-  wall(mx,base*.5-.1,mz,len,base+.2,a,WHITE,yungu.glass[2],.86+.14*C(a)+.09*S(a),len/47,base/132)
+  const opening=bakeryCut(b.id,j,mx,mz,a,retail)
+  const light=.86+.14*C(a)+.09*S(a)
+  const pane=()=>wall(mx,base*.5-.1,mz,len,base+.2,a,WHITE,yungu.glass[2],light,len/47,base/132)
+  if(opening)screened(opening.hidden,()=>local(mx,0,mz,a,()=>openFacade(opening,len,base,light,yungu.glass[2])),pane)
+  else pane()
   local(mx,0,mz,a,()=>{
    box(0,base-.38,.15,len+.24,.77,.54,silver,true)
    for(let y=7.5;y<base-2;y+=4.8)box(0,y,.18,len+.1,.39,.56,steel)
    if(len>9)deckPlant(0,base,-1.58,len*.89,1.29)
   })
-  if(len>10)entrance(t,len,a,mx,mz,base,bespoke(b.id,j),j===[1,2,1,0,1,3,3,0,0,0,3,3,0,0,0][index])
+  if(len>10)entrance(t,len,a,mx,mz,base,bespoke(b.id,j),j===[1,2,1,0,1,3,3,0,0,0,3,3,0,0,0][index],opening)
   if(len>13&&index===1&&mz<-3526){
    zone(mx,mz,450)
    local(mx,0,mz,a,()=>{
@@ -407,7 +426,7 @@ function rail(x,z,u,v){
 }
 function slab(x1,z1,x2,z2){
  const x=(x1+x2)/2,z=(z1+z2)/2,w=x2-x1,d=z2-z1
- zone(x,z,850)
+ registerSoffit(zone(x,z,850),x1,z1,x2,z2,deckY-1.21)
  box(x,deckY-.61,z,w,1.2,d,0x879da8,true)
  plane(x,deckY,z,w,d,WHITE,yungu.floor,w/7.2,d/7.2)
  for(let side of [-1,1]){

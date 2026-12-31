@@ -65,6 +65,34 @@ export function cameras(group){
   }
  }
  if(group==='street')for(const [name,pose] of Object.entries(street))take(name,aim(...pose))
+ if(group==='neighbours'){
+  take('theatre',[-319,13,-3653,-.69,-.1,0,1.11])
+  take('roadside',[-330,1.7,-3535,.55,-.136,0,1.097])
+  take('plaza',[-117,1.74,-3665,.21,-.113,0,1.17])
+ }
+ if(group==='b203'||group==='walkway'){
+  // 3B Deck, B203. Local +Z faces the promenade.
+  const x=-127.64237114552989,z=-3612.4869625074684,a=.006025153817419614
+  const u=Math.cos(a),v=Math.sin(a),floor=7.56
+  const from=(l,d,h,H,t=l,fov=1.08)=>aim(x+l*u-d*v,z+l*v+d*u,x+t*u,z+t*v,floor+h,floor+H,fov)
+  if(group==='walkway'){
+   for(let i=0;i<=24;i++){
+    const l=(i-12)/12
+    take('walk'+String(i).padStart(2,'0')+'-',from(l,1.584,1.635,1.762,l))
+   }
+  }else{
+   take('baker',from(0,7.7,1.635,1.635-.102*7.7,0,1.187),[0,1,2])
+   take('promenade',from(-6.785,4.15,1.653,1.567,-.771,1.12))
+   take('service',from(.512,1.367,1.643,1.555,.28))
+   take('shelves',from(-3.125,2.439,1.645,1.318,-3.337))
+   take('shortbread',from(2.19,1.115,1.437,1.184,2.657))
+   take('crumb',from(-2.23,.498,1.465,1.304,-2.35,.947))
+   take('proof',from(4.053,.589,1.591,1.298,3.931,.996))
+   take('light',from(-2.53,1.226,1.601,1.945,-2.263,1.213))
+   take('across',from(5.142,1.837,1.678,1.503,1.922,1.24))
+   take('signboard',from(.743,3.622,1.635,2.63,.012,1.241))
+  }
+ }
  if(group==='bore'){
   // Interior controls from dist/validation/tunnel-signs/cameras.json.
   // No exterior road should receive reflections through a closed deck.
@@ -234,7 +262,7 @@ export function cameras(group){
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  const group=process.argv[2]||'hall'
- const city=group==='sz'?'sz':'sg'
+ const city=['sz','b203','walkway','neighbours'].includes(group)?'sz':'sg'
  let bank=cameras(group)
  if(group==='paving'&&process.argv[3]){
   const prefix=process.argv[3]
