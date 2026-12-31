@@ -1,3 +1,4 @@
+import { smoothStock } from './villaGeometryAssembly.js';
 import * as THREE from 'three';
 import { type Point } from './villaFurnitureForms.js';
 import { bearing } from './villaDeepMattress.js';
@@ -119,7 +120,7 @@ function caseShell(columns:number[],rows:number[],width:number,dye:number[],
   g.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
   g.setAttribute('color',new THREE.Float32BufferAttribute(dye,3));
   g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-  g.setIndex(indices);g.computeVertexNormals();
+  g.setIndex(indices);smoothStock(g);
   const n=g.getAttribute('normal');
   for(let i=0;i<2;i++){
     const m=first.fromBufferAttribute(n,start+i).add(top.fromBufferAttribute(n,end+i)).normalize();

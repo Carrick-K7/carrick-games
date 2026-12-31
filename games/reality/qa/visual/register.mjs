@@ -46,6 +46,9 @@ put('sg.road.aggregate','ground','露天路面干湿表面','dist/sg-aggregate.j
 put('sg.boon.hall','building','文礼换乘站','dist/sg-boon-hall.js','两厅地面、吊顶和站位的相对关系')
 put('sg.boon.signs','fixture','文礼候车设施','dist/sg-boon-fixtures.js','半透明隔屏、吊箱背板、柱套和等候区')
 put('sg.boon.contact','light','文礼脚座遮蔽','dist/sg-occlusion.js','按面积光源被矩形挡住的比例估算局部阴影')
+put('sz.b203.bread','prop','B203 烘焙陈列','qa/visual/oven.py','两层陈列与 60 件烘焙食品')
+put('sz.b203.oak','material','B203 橡木','qa/facade/oak.ptex','柜面、侧墙和木纹')
+put('sz.b203.return','fitting','B203 顶封与橱窗','dist/cloud-bakehouse.js','玻璃、封板、柜台与照明',sz)
 put('sg.road.lane','material','道路沥青','qa/materials/asphalt.ptex','颗粒、磨损、色调和尺度')
 put('sg.ntu.glass','material','幕墙玻璃','qa/facade/glass.ptex','玻璃反射共用底图')
 put('sg.building.slab','material','板材','qa/facade/slab.ptex','板材细粒')
@@ -108,5 +111,6 @@ export const issues=[
  ['R08','sg.a22.axles','纸片感','2.14.0','axle','leftTurn0','P1','2.15.0','qa/visual/axle.md','斜视通风孔与紧固件，按实车轮位检查转角、接地和转动'],
  ['R09','sg.road.chip','重复纹理','2.15.0','paving','dryWest0','P0','2.16.0','qa/visual/tarmac.md','查看同一路段的磨耗、骨料、路肩与雨中连续性'],
  ['R1601','sg.boon.signs','纸片感','2.16.0','boon','b03-sign-0','P0','2.16.1','qa/visual/interchange.md','从队列和车道分别看灯箱厚度、背板、安装拉杆与连接件'],
- ['R1602','sg.boon.hall','重复纹理','2.16.0','boon','b07-line-2','P0','2.16.1','qa/visual/interchange.md','东厅灯带和地面铺贴对齐月台轴线，夜间仍能分辨护栏']
+ ['R1602','sg.boon.hall','重复纹理','2.16.0','boon','b07-line-2','P0','2.16.1','qa/visual/interchange.md','东厅灯带和地面铺贴对齐月台轴线，夜间仍能分辨护栏'],
+ ['R10','sz.b203.bread','纸片感','2.16.1','b203','shelves0','P1','2.17.0','qa/visual/cloud.md','在步道上核对前后托盘、夹具、吊灯与后墙的相对位移']
 ]

@@ -1,3 +1,4 @@
+import { smoothStock } from './villaGeometryAssembly.js';
 import * as THREE from 'three';
 
 export type ShadeForm='gathered'|'bedside'|'rice';
@@ -117,7 +118,7 @@ export function lampCut(form:ShadeForm,near:boolean,phase=0){
   const g=new THREE.BufferGeometry();
   for(const [name,values,size] of [['position',pos,3],['color',ink,3],['uv',uv,2]] as const)
     g.setAttribute(name,new THREE.Float32BufferAttribute(values,size));
-  g.setIndex(faces);g.computeVertexNormals();
+  g.setIndex(faces);smoothStock(g);
   const normal=g.getAttribute('normal');
   function seam(a:number,b:number){
     const m=new THREE.Vector3().fromBufferAttribute(normal,a).add(new THREE.Vector3().fromBufferAttribute(normal,b)).normalize();

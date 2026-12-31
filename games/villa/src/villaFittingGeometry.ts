@@ -1,5 +1,5 @@
+import { joinStock, measureStock, placeStock, smoothStock } from './villaGeometryAssembly.js';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { VillaModelBuilder } from './villaModel.js';
 
 /** Preserve radial/cloth vertex sharing through the material merge. The general builder flattens
@@ -17,18 +17,22 @@ export class IndexedFittingBuilder extends VillaModelBuilder {
     if (!g.hasAttribute('normal')) g.computeVertexNormals();
     const count = g.getAttribute('position').count;
     if (!g.hasAttribute('uv')) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
-    if (!g.index) g.setIndex(new THREE.BufferAttribute(Uint32Array.from({ length: count }, (_, i) => i), 1));
+    if (!g.index) {
+      const sequence = new Uint32Array(count);
+      for (let i = 0; i < count; i++) sequence[i] = i;
+      g.setIndex(new THREE.BufferAttribute(sequence, 1));
+    }
     const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot)).setPosition(...pos);
-    g.applyMatrix4(m.premultiply(this.transform));
+    placeStock(g,m.premultiply(this.transform));
     if(this.batchDetail?.collect(mat,g))return;
     const parts = this.byMaterial.get(mat); if (parts) parts.push(g); else this.byMaterial.set(mat, [g]);
   }
   override finish() {
     for (const [material, parts] of this.byMaterial) {
-      const g = mergeGeometries(parts)!; g.userData.villaRigidBatch = true;
+      const g = joinStock(parts)!; g.userData.villaRigidBatch = true;
       // Long narrow guide tracks can have a room-sized sphere. Preserve the exact
       // local AABB so ordinary Three raycasting rejects their whole batch at eye level.
-      g.computeBoundingBox();
+      measureStock(g,true,false);
       const mesh = new THREE.Mesh(g, material); mesh.name = `${this.root.name}/surface`;
       mesh.castShadow = !material.transparent && !(material instanceof THREE.MeshBasicMaterial); mesh.receiveShadow = true; this.root.add(mesh);
       this.batchDetail?.bind(mesh,material,parts);
@@ -62,7 +66,7 @@ export class FittingSkin {
   geometry() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
-    g.setIndex(this.indices); g.computeVertexNormals(); return g;
+    g.setIndex(this.indices); smoothStock(g); return g;
   }
 }
 
