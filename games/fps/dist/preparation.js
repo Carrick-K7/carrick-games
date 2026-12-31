@@ -1,5 +1,5 @@
-import {media} from './resources.js?v=2.22.48'
-import {galleryItems} from './world.js?v=2.22.48'
+import {media} from './resources.js?v=2.22.49'
+import {galleryItems} from './world.js?v=2.22.49'
 const cache=new Map(),decoded=new Set(),art={meshes:{}}
 // Hints share the document's native module map with import(). An
 // unavailable hint cannot reject a match. Actual imports decide readiness.
@@ -191,7 +191,7 @@ function mesh(k,required=false,firstDraw=false){
  const job=once('mesh:'+k,async(signal,progress)=>{
   const [buffer,{decodeModels}]=await Promise.all([
    download(file,signal,progress,required?'high':'auto',firstDraw),
-   loadModule('decoder',()=>import('./collection.js?v=2.22.48')).catch(cause=>{
+   loadModule('decoder',()=>import('./collection.js?v=2.22.49')).catch(cause=>{
     throw Object.assign(Error('模型解码器不可用',{cause}),{permanent:true,decoder:true})
    })
   ])
@@ -349,7 +349,7 @@ function fieldSurfaces(files,opening){
   const levels=await decodeArchive(file,buffer,decodeSurfaces)
   if(!signal.aborted)for(const [key,img] of levels){
    if(art[key] instanceof Image)continue
-   art[key]=img;previews.set(img,[])
+   art[key]=img;previews.set(img,new Set())
   }
  },45000,undefined,()=>retryState(file,true))
  const task=result.finally(()=>retryState(file,false))
@@ -360,7 +360,10 @@ function fieldSurfaces(files,opening){
  })
 }
 export function onFullSize(image,apply){
- previews.get(image)?.push(apply)
+ const pending=previews.get(image)
+ if(!pending)return
+ pending.add(apply)
+ return ()=>pending.delete(apply)
 }
 function map(k,optional=false){
  return once('tex:'+k,async(signal,progress)=>{
@@ -369,8 +372,16 @@ function map(k,optional=false){
   if(signal.aborted)return
   const preview=art[k]
   art[k]=img
-  for(const replace of previews.get(preview)||[])replace(img)
+  // Only the three largest RGB maps are decoded for a deferred GL copy.
+  const large=k==='ground'||k==='ripstop'||k==='patina'
+  const listeners=previews.get(preview)
   previews.delete(preview)
+  // Keep optional copies in the existing one-at-a-time refinement queue.
+  // An unavailable consumer must not interrupt upgrades in another view.
+  if(listeners)await Promise.all([...listeners].map(async replace=>{
+   try{await replace(img,large?image:undefined)}
+   catch(error){console.warn('Retaining surface preview',k,error)}
+  }))
   return true
  },25000).catch(e=>{
   console.warn('Using base finish',k,e)

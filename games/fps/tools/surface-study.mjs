@@ -20,8 +20,8 @@ assert(Number.isInteger(brightness)&&brightness>=0&&brightness<=100)
 const soft=args.includes('--cpu'),compact=args.includes('--field'),large=args.includes('--4k')
 // Keep geometry, hands and equipment constant when isolating streamed maps.
 const surface=option('surfaces',null)
-if(surface!==null)assert(compact&&['opening','field','original'].includes(surface),
- '--surfaces=opening|field|original requires --field')
+if(surface!==null)assert(compact&&['opening','field','original','streamed'].includes(surface),
+ '--surfaces=opening|field|original|streamed requires --field')
 const quality=Number(option('quality',2))
 assert([0,1,2].includes(quality))
 assert(!large||!soft&&quality===2,'4K capture is only for inspecting GPU detail')
@@ -64,7 +64,7 @@ try{
   const composite=lens?document.createElement('canvas'):null
   const seed=()=>{let x=537224;Math.random=()=>((x=Math.imul(x,1664525)+1013904223>>>0)/4294967296)}
   seed()
-  const art=await prepare(compact?'field':'catalog',ids,undefined,{opening:surface==='opening'})
+  const art=await prepare(compact?'field':'catalog',ids,undefined,{opening:surface==='opening'||surface==='streamed'})
   if(surface==='original')await (await load('preparation')).refineField(14)
   // A fallback swatch keeps a live match playable, but it is not a
   // reference texture. Reject the run before writing even the first PNG.
@@ -85,6 +85,27 @@ try{
   let bomb
   const view=new Display(canvas,gl,art,field,config)
   view.saveData=true
+  if(surface==='streamed'){
+   // Exercise the actual swap in a live display. Unlike 'original',
+   // every material starts with its low mip already bound.
+   const source=required.map(k=>art[k])
+   const sheets=['ground','cloth','blued'].map(k=>view.materials[k].map)
+   if(art.ground.width!==320)throw Error('Missing opening sheet')
+   if(gl)for(const map of sheets)view.gl.initTexture(map)
+   await (await load('preparation')).refineField(14)
+   for(const [i,key] of required.entries()){
+    const img=art[key]
+    if(source[i]===img||!(img instanceof Image&&img.complete&&img.naturalWidth))
+     throw Error('Missing upgrade for '+key)
+    window.mipSize[key]=[img.naturalWidth,img.naturalHeight]
+   }
+   for(const [i,key] of ['ground','ripstop','patina'].entries()){
+    const map=sheets[i]
+    if(gl)view.gl.initTexture(map)
+    if(map.image!==art[key]||map.onUpdate)throw Error('Stale texture for '+key)
+   }
+   if(gl&&gl.getError()!==gl.NO_ERROR)throw Error('Failed to upload streamed sheets')
+  }
   if(diagnostic)window.diagnostic={view,round:field}
   if(volumes&&!compact&&plumeSheet){
    const img=await plumeSheet()
@@ -360,7 +381,7 @@ try{
  report.maps=await page.evaluate(()=>window.mipSize)
  if(surface){
   report.surface=surface
-  const expected={opening:320,field:384,original:2048}
+  const expected={opening:320,field:384,original:2048,streamed:2048}
   assert.equal(report.maps.ground[0],expected[surface],'Requested map tier unavailable')
  }
  console.log(label,version,device,views.length,'views')

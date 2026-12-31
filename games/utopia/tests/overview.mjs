@@ -1,3 +1,4 @@
+import { mooring, ring } from '../src/breakwater.ts'
 import { fastener } from '../src/permanentWay.ts'
 import { alertTile } from '../src/tactile.ts'
 import { spinner } from '../src/turbofan.ts'
@@ -15,9 +16,9 @@ import { building } from '../src/architecture.ts'
 
 // Evaluate the architectural pairs by name, independently of the
 // renderer registries. All pre-existing geometry keeps the old distance.
-const reach = new Map([[fastener,9],[escutcheon,9],[webPlate,9],[hipTiles,25],[westTiles,25],[eastTiles,25]])
+const reach = new Map([[fastener,9],[mooring,9],[ring,9],[escutcheon,9],[webPlate,9],[hipTiles,25],[westTiles,25],[eastTiles,25]])
 for(const id of marketParts)reach.set(id,15)
-assert.deepEqual(closeCastings, new Set([escutcheon,webPlate,...civicParts,fastener,alertTile,spinner,rollerPart]))
+assert.deepEqual(closeCastings, new Set([escutcheon,webPlate,...civicParts,fastener,alertTile,spinner,rollerPart,mooring,ring]))
 assert.deepEqual(tiledRoofs, new Set([hipTiles,eastTiles,westTiles]))
 const levels = new Map([...reach.keys()].map(id=>[id,new Set()]))
 const k = new Kit(null, false, true)

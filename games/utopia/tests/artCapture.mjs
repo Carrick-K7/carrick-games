@@ -1,4 +1,5 @@
 import { floorViews } from './floorViews.mjs'
+import { strandViews } from './strandViews.mjs'
 import { seaViews } from './seaViews.mjs'
 import { farmViews } from './farmViews.mjs'
 import { slopeViews, hikeViews, hikerView } from './slopeViews.mjs'
@@ -37,6 +38,7 @@ const storeys = ['floorSun','floorRain','floorDetail'].includes(suite)
 if (storeys) samples.push(...floorViews(suite,lights))
 if (['icons','vistas','building','compass'].includes(suite)) samples.push(...skylineViews(suite,lights))
 if (['airframes','terminal','gates'].includes(suite)) samples.push(...flightViews(suite,lights))
+if (['breakwaters','beaches','beachcombing','strandContext'].includes(suite)) samples.push(...strandViews(suite,lights))
 if (['waves','harbours','wake'].includes(suite)) samples.push(...seaViews(suite,lights))
 if (['cottages','crops','harvest'].includes(suite)) samples.push(...farmViews(suite,lights))
 if (suite === 'hike') samples.push(...hikeViews())
@@ -405,7 +407,7 @@ try {
     if (offline || u.origin !== 'https://localhost' || !u.pathname.startsWith('/utopia/')) return r.abort()
     const path = resolve(base, u.pathname.slice(8) || 'index.html')
     assert(path.startsWith(base + sep))
-    const map=/\/(mapleSurface|kilnSurface|loomSurface|limestone|brick|asphalt|sward|gneiss)-[^/]+\.png$/.exec(u.pathname)
+    const map=/\/(mapleSurface|kilnSurface|loomSurface|limestone|brick|asphalt|sward|gneiss|backwash)-[^/]+\.png$/.exec(u.pathname)
     if(probe && map)return probe.respond(r,path,map[1])
     return r.fulfill({ path })
   })
@@ -428,6 +430,8 @@ try {
     })
     assert.equal(home,2198)
   }
+  if(await page.evaluate(()=>!!game.display.u.backwash))
+    await page.waitForFunction(()=>game.display.u.backwash.value.image?.naturalWidth===2048)
   const mineral = await page.evaluate(() => !!game.display.u.gneiss)
   if (mineral) await page.waitForFunction(() => game.display.u.gneiss.value.image?.naturalWidth === 2048)
   const lawn = await page.evaluate(() => !!game.display.u.sward)

@@ -92,7 +92,7 @@ void main(){
  vec2 f=(gl_FragCoord.xy-.5)/128.;
  vec2 p=((f+1.5)*.25-.5)*vec2(1.,-1.);
  float coverage;
- vec4 hit=seabed(p,vec2(0.),1.,coverage);
+ vec4 hit=seabed(p,vec2(0.),1.,false,coverage);
  result=coverage*vec4(hit.rg,hit.w-1.,1.);
 }""")
 shader["bedDepth"].value = 1
@@ -137,3 +137,81 @@ for depths, opacity in tests:
     np.testing.assert_allclose(observed, expected, atol=1.e-5, rtol=0)
     peak = max(peak, float(np.max(np.abs(observed - expected))))
 print("PASS sand coverage, waterline crests, empty chart and occlusion", len(tests)*129**2, peak)
+
+# Reproject a wall with its face exactly at x = 0. Changing the shear
+# and refracted direction independently models viewing off the optical axis.
+wall = frag[frag.index(" if(capture<-.5&&sty==46.&&V.y==1.)"):frag.index(" if(capture<-.5&&sty==19.")]
+material = ctx.program(vertex_shader=vertex, fragment_shader="""#version 330
+uniform float slope, phase, pitch;
+out vec4 pixel;
+void main(){
+ float depth=((gl_FragCoord.x-32.)*pitch+phase)/slope;
+ float capture=-1.,sty=46.,coverage=1.;
+ vec3 P=vec3(0.,-.87-depth,0.);
+ vec4 V=vec4(sty,1.,0.,4.);
+""" + wall + """
+ pixel=vec4(1.,0.,0.,coverage);
+}""")
+rays = ctx.program(vertex_shader=vertex, fragment_shader="""#version 330
+uniform sampler2D bedColour,bedDepth;
+uniform vec4 field,bedParams;
+const float seaY=-.87;
+const vec3 P=vec3(0.,seaY,0.);
+out vec4 result;
+""" + sample + """
+void main(){
+ vec2 p=vec2((gl_FragCoord.x-.5)/2048.,0.);
+ float coverage;
+ float target=-field.z+float(int(gl_FragCoord.y)-2)*.1;
+ vec4 hit=seabed(p,vec2(-target,0.),0.,true,coverage);
+ result=vec4(coverage,hit.w-1.,target,hit.r);
+}""")
+rays['bedDepth'].value = 1
+patch = ctx.texture((64, 64), 4, dtype='f4')
+depth = ctx.texture(patch.size, 1, dtype='f4')
+depth.filter = gl.NEAREST, gl.NEAREST
+results = ctx.texture((1281, 5), 4, dtype='f4')
+wall_fbo = ctx.framebuffer([patch])
+ray_fbo = ctx.framebuffer([results])
+draw_wall = ctx.vertex_array(material, [])
+draw_rays = ctx.vertex_array(rays, [])
+locations = np.arange(1281) / 2048
+max_step = max_error = 0.
+count = 0
+for resolution in [1024, 2048]:
+    pitch = 72 / resolution
+    rays['bedParams'].value = (1 / (64*pitch), .067, 13.065, 1.)
+    material['pitch'].value = pitch
+    for slope in [.46, .72, .91]:
+        material['slope'].value = slope
+        for phase in [0., pitch*.37]:
+            material['phase'].value = phase
+            wall_fbo.use()
+            draw_wall.render(vertices=3)
+            base = ((np.arange(64)+.5-32)*pitch+phase)/slope
+            encoded = np.where((base>0)&(base<.49), (base+.067)/13.065, 1.)
+            depth.write(np.broadcast_to(encoded, (64,64)).astype('f4').tobytes())
+            rays['field'].value = (phase, 0., -slope, 0.)
+            patch.use(0)
+            depth.use(1)
+            ray_fbo.use()
+            draw_rays.render(vertices=3)
+            recorded = np.frombuffer(results.read(),dtype='f4').reshape(5,-1,4)
+            weights,distances,angles,colours = recorded.transpose(2,0,1)
+            assert np.isfinite(recorded).all()
+            approx = locations / angles
+            core = (approx>.11)&(approx<.26)
+            valid = core&(weights>.2)
+            err = np.abs(approx[valid]-distances[valid])
+            assert weights.min() >= 0 and weights.max() <= 1.00001
+            assert np.all(valid == core)
+            np.testing.assert_allclose(colours[valid], 1., atol=1.e-5)
+            assert not np.any(weights[:, locations > .56])
+            step = float(np.abs(np.diff(weights, axis=1)).max())
+            max_step = max(max_step, step)
+            max_error = max(max_error, float(np.max(err)))
+            assert err.mean() < .31*pitch and np.max(err) < 1.36*pitch
+            assert step < .062, (slope, pitch, phase, step)
+            count += weights.size
+print("PASS quay at two chart pitches, five directions, three shears and two phases",
+      count, max_step, max_error)
