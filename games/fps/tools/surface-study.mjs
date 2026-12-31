@@ -9,7 +9,7 @@ import {join,extname} from 'node:path'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {installShaderTrace,settlePrograms} from './shader-study.mjs'
-import {programViews,rangeViews,looseViews,jointViews,uniformGripViews,smokeViews,ashViews,flashViews,impactViews,fleetViews,dockViews,quayViews,hallViews,accessViews,operatorViews,hardwareViews,bladeViews,trimViews,opticViews,castViews,separationViews,contactViews,groundViews,fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
+import {horizonViews,programViews,rangeViews,looseViews,jointViews,uniformGripViews,smokeViews,ashViews,flashViews,impactViews,fleetViews,dockViews,quayViews,hallViews,accessViews,operatorViews,hardwareViews,bladeViews,trimViews,opticViews,castViews,separationViews,contactViews,groundViews,fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
 
 const [label,...args]=process.argv.slice(2)
 assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]+$/.test(label||''),'Specify a new name for this capture')
@@ -20,8 +20,8 @@ assert(Number.isInteger(brightness)&&brightness>=0&&brightness<=100)
 const soft=args.includes('--cpu'),compact=args.includes('--field'),large=args.includes('--4k')
 // Keep geometry, hands and equipment constant when isolating streamed maps.
 const surface=option('surfaces',null)
-if(surface!==null)assert(compact&&['opening','field','original'].includes(surface),
- '--surfaces=opening|field|original requires --field')
+if(surface!==null)assert(compact&&['opening','field','original','streamed'].includes(surface),
+ '--surfaces=opening|field|original|streamed requires --field')
 const quality=Number(option('quality',2))
 assert([0,1,2].includes(quality))
 assert(!large||!soft&&quality===2,'4K capture is only for inspecting GPU detail')
@@ -33,7 +33,7 @@ const subset=new RegExp(option('views','.*')),keep=new RegExp(option('keep','.*'
 const diagnostic=args.includes('--programs')
 const settleFrames=Number(option('settle',360))
 if(diagnostic)assert(!soft&&Number.isInteger(settleFrames)&&settleFrames>=2&&settleFrames<=900)
-const views=(diagnostic?programViews():args.includes('--ranges')?rangeViews(args.includes('--clear-lanes')):args.includes('--grips')?uniformGripViews():args.includes('--dropped')?looseViews():args.includes('--joints')?jointViews():args.includes('--plumes')?smokeViews():args.includes('--settling')?ashViews():args.includes('--flashes')?flashViews():args.includes('--impacts')?impactViews():args.includes('--fleet')?fleetViews():args.includes('--docks')?dockViews():args.includes('--quay')?quayViews():args.includes('--halls')?hallViews():args.includes('--access')?accessViews():args.includes('--operators')?operatorViews():args.includes('--hardware')?hardwareViews():args.includes('--blades')?bladeViews():args.includes('--trim')?trimViews():args.includes('--optics')?opticViews():args.includes('--cast')?castViews():args.includes('--separation')?separationViews():args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
+const views=(diagnostic?programViews():args.includes('--horizon')?horizonViews():args.includes('--ranges')?rangeViews(args.includes('--clear-lanes')):args.includes('--grips')?uniformGripViews():args.includes('--dropped')?looseViews():args.includes('--joints')?jointViews():args.includes('--plumes')?smokeViews():args.includes('--settling')?ashViews():args.includes('--flashes')?flashViews():args.includes('--impacts')?impactViews():args.includes('--fleet')?fleetViews():args.includes('--docks')?dockViews():args.includes('--quay')?quayViews():args.includes('--halls')?hallViews():args.includes('--access')?accessViews():args.includes('--operators')?operatorViews():args.includes('--hardware')?hardwareViews():args.includes('--blades')?bladeViews():args.includes('--trim')?trimViews():args.includes('--optics')?opticViews():args.includes('--cast')?castViews():args.includes('--separation')?separationViews():args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
 assert(views.length&&new Set(views.map(v=>v.name)).size===views.length)
 await mkdir(directory,{recursive:true})
 await mkdir(out)
@@ -64,10 +64,18 @@ try{
   const composite=lens?document.createElement('canvas'):null
   const seed=()=>{let x=537224;Math.random=()=>((x=Math.imul(x,1664525)+1013904223>>>0)/4294967296)}
   seed()
-  const art=await prepare(compact?'field':'catalog',ids,undefined,{opening:surface==='opening'})
+  const art=await prepare(compact?'field':'catalog',ids,undefined,{opening:surface==='opening'||surface==='streamed'})
   if(surface==='original')await (await load('preparation')).refineField(14)
-  if(surface)window.mipSize=Object.fromEntries(Object.entries(art)
-   .filter(([,im])=>im instanceof Image).map(([name,im])=>[name,[im.width,im.height]]))
+  // A fallback swatch keeps a live match playable, but it is not a
+  // reference texture. Reject the run before writing even the first PNG.
+  const required=['ripstop','oxide','hide','alloy','sky','grain','patina','ak47-base','mosin-base',
+   'airframe','pier','operator','recovery','ground','plate','graphite','cement']
+  const unreadyMaps=required.filter(k=>{
+   const img=art[k]
+   return !(img instanceof Image&&img.complete&&img.naturalWidth>0&&img.naturalHeight>0)
+  })
+  if(unreadyMaps.length)throw Error('Missing reference textures: '+unreadyMaps.join(', '))
+  window.mipSize=Object.fromEntries(required.map(k=>[k,[art[k].naturalWidth,art[k].naturalHeight]]))
   if(drops&&!await gearContact())throw Error('Missing field contact sheet')
   const canvas=document.querySelector('canvas'),gl=soft?null:canvas.getContext('webgl2',
    {antialias:quality!==0,alpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'})
@@ -77,11 +85,32 @@ try{
   let bomb
   const view=new Display(canvas,gl,art,field,config)
   view.saveData=true
+  if(surface==='streamed'){
+   // Exercise the actual swap in a live display. Unlike 'original',
+   // every material starts with its low mip already bound.
+   const source=required.map(k=>art[k])
+   const sheets=['ground','cloth','blued'].map(k=>view.materials[k].map)
+   if(art.ground.width!==320)throw Error('Missing opening sheet')
+   if(gl)for(const map of sheets)view.gl.initTexture(map)
+   await (await load('preparation')).refineField(14)
+   for(const [i,key] of required.entries()){
+    const img=art[key]
+    if(source[i]===img||!(img instanceof Image&&img.complete&&img.naturalWidth))
+     throw Error('Missing upgrade for '+key)
+    window.mipSize[key]=[img.naturalWidth,img.naturalHeight]
+   }
+   for(const [i,key] of ['ground','ripstop','patina'].entries()){
+    const map=sheets[i]
+    if(gl)view.gl.initTexture(map)
+    if(map.image!==art[key]||map.onUpdate)throw Error('Stale texture for '+key)
+   }
+   if(gl&&gl.getError()!==gl.NO_ERROR)throw Error('Failed to upload streamed sheets')
+  }
   if(diagnostic)window.diagnostic={view,round:field}
   if(volumes&&!compact&&plumeSheet){
    const img=await plumeSheet()
    if(!img)throw Error('Missing smoke volume')
-   view.air.sheet.refine(img)
+   await view.air.sheet.refine(img,gl?view.gl.capabilities.maxTextureSize:0)
    for(let i=0;i<12;i++)view.air.sheet.warm(.04)
   }
   if(settling&&!compact&&depositSheet){
@@ -141,9 +170,9 @@ try{
   }
   // Explicit oversize inspection only. Keep the normal in-game 1440p
   // limit for every performance run and all unflagged captures.
-  if(large){view.resize();view.gl.setSize(innerWidth,innerHeight,false)}
+  // Exercise the game's own production buffer choice at every size.
   const vehicle={...field.vehicle},freight={...field.load}
-  window.capture=({name,gun,pose,action,t,cook=0,optic,fitting,socket,sample,loose,pair,actor,impact,shot,slag,variant=0,settle=5})=>{
+  window.capture=({name,gun,pose,action,t,zoom,cook=0,optic,fitting,socket,sample,loose,pair,actor,impact,shot,slag,variant=0,settle=5})=>{
    if(diagnostic)window.beginStage(name)
    const station=action==='case'||action==='disarm',tube=action==='rocket'
    const r=station?(bomb??=new Round({...config,format:2})):field,p=r.p
@@ -229,6 +258,7 @@ try{
    r.changedAt=action==='draw'?r.time-t:0
    if(action==='load'){r.supply[r.slot]=0;r.refill();r.reload*=1-t}
    if(action==='aim'||action==='raising')r.ads=t
+   if(zoom&&Math.abs(r.magnification-zoom)>1e-5)throw Error('Wrong sight magnification '+name)
    if(action==='throw')r.throwTime=cast.duration-t
    if(tube)Object.assign(r,{rounds:1,rpgReady:0,ads:t})
    if(station){
@@ -295,6 +325,11 @@ try{
    if(station||tube){
     const prop=view.vm.getObjectByName(station?'Demolition case':'Launcher')
     if(!prop?.visible||view.held)throw Error('Wrong hand prop '+name)
+   }else if(zoom>1){
+    // The full-screen optic renders the world without the held rig.
+    // Verify the actual world projection in place of a hidden mesh.
+    const ratio=Math.tan(config.fov*Math.PI/360)/Math.tan(view.cam.fov*Math.PI/360)
+    if(r.scopeMix<.992||Math.abs(ratio-zoom)>.0001)throw Error('Scope projection '+name+' '+ratio)
    }else if(gun===10||gun===11){
     if(view.held?.userData.id!==gun)throw Error('Wrong knife '+name)
    }else if(!p.climb&&level!==(compact||quality===0||soft&&quality<2?1:2))throw Error('Wrong weapon detail '+name+' '+level)
@@ -343,10 +378,10 @@ try{
  },{soft,compact,surface,large,lens,quality,brightness,version,diagnostic,volumes:args.includes('--plumes'),settling:args.includes('--settling')||args.includes('--plumes'),fleet:args.includes('--fleet')||args.includes('--plumes'),drops:views.some(v=>v.loose),ids:[...new Set(views.map(v=>v.gun))]})
  const report={version,device,browser:browser.version(),soft,compact,large,lens,quality,brightness,frames:[]}
  if(diagnostic)report.warm=await page.evaluate(settlePrograms,{n:settleFrames,alone:args.includes('--alone')})
+ report.maps=await page.evaluate(()=>window.mipSize)
  if(surface){
   report.surface=surface
-  report.maps=await page.evaluate(()=>window.mipSize)
-  const expected={opening:320,field:384,original:2048}
+  const expected={opening:320,field:384,original:2048,streamed:2048}
   assert.equal(report.maps.ground[0],expected[surface],'Requested map tier unavailable')
  }
  console.log(label,version,device,views.length,'views')

@@ -56,7 +56,7 @@ export function bentYoke(shape:Crest,close:boolean,seed:number){
 /** Fair a measured rail in the direction in which it was bent. Slopes
  * use the physical separation of stations. Clamp a reversal to zero so
  * the grip never overshoots its tenon or narrows past the edge radius. */
-export function fairGrip(stations:readonly Section[],axis:1|2){
+export function fairGrip(stations:readonly Section[],axis:1|2,fine=true){
   const count=stations.length;
   const steps:Section[]=[];
   const delta=(i:number)=>stations[i+1][axis]-stations[i][axis];
@@ -72,7 +72,7 @@ export function fairGrip(stations:readonly Section[],axis:1|2){
   for(let i=0;i<count-1;i++){
     const length=delta(i);
     if(length<=0)throw Error('Non-monotone grip section');
-    const n=Math.max(3,Math.ceil(length/.014));
+    const n=fine?Math.max(3,Math.ceil(length/.014)):Math.ceil(length/.042);
     steps.push(stations[i]);
     for(let j=1;j<n;j++){
       const u=j/n,v=1-u;

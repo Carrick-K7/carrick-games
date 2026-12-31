@@ -1,17 +1,13 @@
-import { type Kit, ink, paper, cream, iron } from './kit.ts'
+import { type Kit, submergedShapes, distantCanopies, ink, paper, cream, iron } from './kit.ts'
 import { pi, sin, cos } from './math.ts'
 import { bridge, passengerSeat } from './marineSeat.ts'
 import { paired, mix } from './aeroLoft.ts'
 import { furnishing } from './houseSurface.ts'
 import { transitPane } from './transitGlass.ts'
-import { sea } from './water.ts'
+import { type Hull, passenger, ferry, freighter, barge, sections, hullOffsets } from './hulls.ts'
+import { waterLine } from './waterSpectrum.ts'
+export { sections, waterLine }
 
-type Hull={length:number,beam:number,draft:number,bulwark:number,bow:number,stern:number}
-const passenger={length:5.21,beam:1.982,draft:.341,bulwark:.49,bow:.249,stern:.812}
-const ferry={length:6.541,beam:.609,draft:.367,bulwark:.476,bow:.163,stern:.794}
-const freighter={length:10.34,beam:3.584,draft:.586,bulwark:.724,bow:.168,stern:.891}
-const barge={length:5.476,beam:2.136,draft:.325,bulwark:.421,bow:.121,stern:.936}
-export const sections=[passenger,passenger,passenger,ferry,freighter,barge]
 export function frame(h:Hull,t:number){
   const x=h.length*(t-.5)
   const edge=t
@@ -48,6 +44,11 @@ function details(h:Hull){
   }
 }
 export const yards=[passenger,ferry,freighter,barge].map(details)
+for(const hull of yards)for(const kind of [hull.hull,hull.stripe]){
+  submergedShapes.add(kind)
+  const far=distantCanopies.get(kind)
+  if(far)submergedShapes.add(far)
+}
 const steel=0xc9d2d2,blue=0x236981,ochre=0xf5a947,red=0xe45836
 export function lifeRing(k:Kit,x:number,y:number,z:number){
   for(let i=0;i<16;i++){
@@ -200,11 +201,10 @@ export function carrier(k:Kit,h:Hull,style:number){
     k.add('round',x,y+.151,(small?.854:1.501)*s,.608,.066,.067,steel,49)
   }
 }
-export const waterLine=(t:number,x:number)=>sea+.02+sin(t*1.43+x)*.046
 export function floating(k:Kit,x:number,z:number,a:number,t:number,style:number){
-  k.at(x,waterLine(t,x),z,a)
+  k.at(x,waterLine(t,x,z),z,a)
   const kit=yards[Math.max(0,style-2)],h=sections[style]
-  for(const offset of style===3?[-.94,.94]:[0]){
+  for(const offset of hullOffsets(style)){
     const col=style===3?0x154b63:style===5?0x156d70:style===4?0x194959:style?paper:0x195577
     k.add(kit.hull,0,0,offset,1,1,1,col,48)
     k.add(kit.stripe,0,0,offset,1,1,1,style===3?ochre:red,48)

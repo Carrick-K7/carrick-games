@@ -23,7 +23,7 @@ export function salonTables(root:THREE.Object3D,details:VillaCloseStock,m:Furnit
   const sites:THREE.Box3[]=[];
   const pieces=new Map<Piece,THREE.BufferGeometry[]>();
   const profiles=new VillaCloseStock(sites,.0052);
-  function place(frame:THREE.Matrix4,w:number,d:number,h:number,wood:Timber,floor:number) {
+  function place(frame:THREE.Matrix4,w:number,d:number,h:number,wood:Timber,floor:number,matched=false) {
     const centre=new THREE.Vector3().setFromMatrixPosition(frame);
     const serial=Math.round(173*centre.x+273*centre.z+34*centre.y);
     sites.push(new THREE.Box3(new THREE.Vector3(-w/2,floor,-d/2),new THREE.Vector3(w/2,h,d/2)).applyMatrix4(frame));
@@ -39,7 +39,7 @@ export function salonTables(root:THREE.Object3D,details:VillaCloseStock,m:Furnit
         let set=pieces.get(part);
         if(!set){set=[];pieces.set(part,set);}
         set.push(g);
-      },w,d,h,floor,wood,fine,serial*.00713);
+      },w,d,h,floor,wood,fine,serial*.00713,matched);
     }
     profiles.model(()=>make(false),()=>make(true));
   }

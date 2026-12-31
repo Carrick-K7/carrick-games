@@ -1,3 +1,4 @@
+import { bedGap, seaLevel } from './bathymetry.ts'
 import { HedgeBatch } from './hedgeBatch.ts'
 import type { ShopWalls } from './shopWalls.ts'
 import { rigidBounds } from './tileBounds.ts'
@@ -126,6 +127,10 @@ for(let i=1;i<specimens.length;i++){
 }
 type InstanceEffect = (parent: T.ShaderMaterial) => T.ShaderMaterial
 const effects = new Map<string, InstanceEffect>()
+// Layer 4 belongs to contact shadows. Only submerged opaque instances
+// participate in the refraction pass on layer 5.
+export const bedLayer=5
+export const submergedShapes=new Set<string>()
 export function custom(g: T.BufferGeometry, effect?: InstanceEffect) {
   const k = 'shape' + id++
   shapes[k] = g
@@ -204,8 +209,11 @@ const temp = new T.Matrix4(),
   up = new T.Vector3(0, 1, 0)
 export class Kit {
   buckets = new Map<string, Bucket>()
-  // Only static woodlands contribute to the moving sun projection.
+  // Wind moves static foliage and live crop instances in the local sun projection.
   readonly swaying: Bucket[] = []
+  // The oblique bed camera shears X/Z, but its near plane is always
+  // horizontal. Only revisit tiles that can reach that plane.
+  readonly bedBuckets: Bucket[] = []
   private hedges?: HedgeBatch
   // Optional control indices travel with their instances through the LOD sort.
   // Only occupied buildings need a mapping, never the moving actors.
@@ -400,6 +408,7 @@ export class Kit {
     this.mapAltitude = this.dynamic ? Infinity : mapDistance
     this.views.clear()
     this.swaying.length=0
+    this.bedBuckets.length=0
     for (const b of this.buckets.values()) {
       const count = b.mat.length / 16
       if (!count) {
@@ -458,7 +467,10 @@ export class Kit {
         // Keep their complete instance list without creating a glass pass.
         const effect = this.material && effects.get(b.kind)
         b.mesh = new T.InstancedMesh(g, effect ? effect(this.material) : this.material, b.cap)
-        if (this.dynamic) b.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+        if (this.dynamic) {
+          b.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+          if(submergedShapes.has(b.kind))b.mesh.layers.enable(bedLayer)
+        }
         b.mesh.frustumCulled = !this.dynamic
         b.mesh.matrixAutoUpdate = false
         b.mesh.matrixWorldAutoUpdate = false
@@ -478,7 +490,11 @@ export class Kit {
         a.array.set(array)
         a.needsUpdate = true
       }
-      if (!this.dynamic) {
+      if (this.dynamic) {
+        if(m.layers.isEnabled(bedLayer))this.bedBuckets.push(b)
+        // Field meshes use per-instance growth, jitter and species in both passes.
+        if(b.fx[0]===4 && b.fx[1]>=6)this.swaying.push(b)
+      } else {
         if(b.fx[0]===4 && (forestGroups.has(b.kind)||fineFoliage.has(b.kind)))
           this.swaying.push(b)
         m.computeBoundingSphere()
@@ -488,6 +504,11 @@ export class Kit {
         b.windBounds = this.chunk && !effects.has(b.kind) && !b.bounds
           ? rigidBounds(m, b.fx, [b.full, b.reduced, b.skyline, b.overview], b.windBounds, true)
           : undefined
+        m.layers.disable(bedLayer)
+        const sphere=m.boundingSphere!
+        const top=seaLevel+bedGap+.001
+        if(!effects.has(b.kind) && sphere.center.y-sphere.radius<=top && (!b.bounds || b.bounds.min.y<=top))
+          this.bedBuckets.push(b)
         if (b.near || b.levels || b.reduced || b.overview) {
           const s = m.boundingSphere!
           this.mapAltitude = Math.max(this.mapAltitude, s.center.y + s.radius + mapDistance)
@@ -511,7 +532,7 @@ export class Kit {
     this.frustum.setFromProjectionMatrix(pv)
     // The local and global shadow maps and the mirror use separate layers.
     if(layer===1)for(const room of this.openings)room.visible=room.check(camera,this.frustum)
-    for (const b of this.buckets.values()) {
+    for (const b of layer===bedLayer ? this.bedBuckets : this.buckets.values()) {
       const mesh = b.mesh
       if (!mesh?.boundingSphere || !b.mat.length) continue
       mesh.frustumCulled = false

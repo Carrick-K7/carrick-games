@@ -1,3 +1,6 @@
+import { loggiaViews } from './loggia-views.mjs';
+import { bayViews } from './bay-views.mjs';
+import { armoireViews } from './armoire-views.mjs';
 import { dressingViews } from './dressing-views.mjs';
 import { nightstandViews } from './nightstand-views.mjs';
 import { casingViews } from './casing-views.mjs';
@@ -266,4 +269,27 @@ export const toilette=Object.keys(dressingViews);
 for(const name of toilette){
   if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
   cameras[name]=dressingViews[name];
+}
+
+export const robes=Object.keys(armoireViews);
+for(const name of robes){
+  if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
+  cameras[name]=armoireViews[name];
+}
+light.fitted={...light.day,armoire:1};
+light['fitted-raking']={...light.raking,armoire:1};
+light['fitted-night']={...light.night,armoire:1};
+light.ajar={...light.day,armoire:.5};
+light.swivel={...light.day,armoire:0,cycle:true};
+
+export const bays=Object.keys(bayViews);
+for(const name of bays){
+  if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
+  cameras[name]=bayViews[name];
+}
+
+export const balconies=Object.keys(loggiaViews);
+for(const name of balconies){
+  if(Object.hasOwn(cameras,name))throw Error('Duplicate camera '+name);
+  cameras[name]=loggiaViews[name];
 }

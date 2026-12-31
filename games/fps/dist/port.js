@@ -1,25 +1,25 @@
-import {groundContact,groundSun} from './relight.js?v=2.22.43'
-import {skyBelt,skyShader} from './daylight.js?v=2.22.43'
-import {tide,yardField} from './harbor-water.js?v=2.22.43'
-import {markPort} from './registry.js?v=2.22.43'
-import {fitStation,instrumentSheet} from './plant.js?v=2.22.43'
-import {onFullSize} from './preparation.js?v=2.22.43'
-import {galleryArt} from './gallery-art.js?v=2.22.43'
-import {roofArt} from './roof-art.js?v=2.22.43'
-import {roofs,roofAt} from './roofs.js?v=2.22.43'
-import {galleries,landingAt,upperLevel} from './gallery.js?v=2.22.43'
-import {control} from './control.js?v=2.22.43'
-import {viaducts} from './viaduct.js?v=2.22.43'
-import {spanAt} from './elevation.js?v=2.22.43'
-import {coast} from './harbour.js?v=2.22.43'
-import {quays} from './quays.js?v=2.22.43'
-import {district,screenPanel,hoist} from './district.js?v=2.22.43'
-import {halls,roomAt,deckAt} from './layout.js?v=2.22.43'
-import {marker} from './fabric.js?v=2.22.43'
-import {parked} from './fleet.js?v=2.22.43'
+import {groundContact,groundSun} from './relight.js?v=2.22.51'
+import {skyBelt,skyShader} from './daylight.js?v=2.22.51'
+import {tide,yardField} from './harbor-water.js?v=2.22.51'
+import {markPort} from './registry.js?v=2.22.51'
+import {fitStation,instrumentSheet} from './plant.js?v=2.22.51'
+import {onFullSize} from './preparation.js?v=2.22.51'
+import {galleryArt} from './gallery-art.js?v=2.22.51'
+import {roofArt} from './roof-art.js?v=2.22.51'
+import {roofs,roofAt} from './roofs.js?v=2.22.51'
+import {galleries,landingAt,upperLevel} from './gallery.js?v=2.22.51'
+import {control} from './control.js?v=2.22.51'
+import {viaducts} from './viaduct.js?v=2.22.51'
+import {spanAt} from './elevation.js?v=2.22.51'
+import {coast} from './harbour.js?v=2.22.51'
+import {quays} from './quays.js?v=2.22.51'
+import {district,screenPanel,hoist} from './district.js?v=2.22.51'
+import {halls,roomAt,deckAt} from './layout.js?v=2.22.51'
+import {marker} from './fabric.js?v=2.22.51'
+import {parked} from './fleet.js?v=2.22.51'
 import * as T from './vendor/three.module.js';
-import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.22.43';
-import {zones} from './world.js?v=2.22.43';
+import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.22.51';
+import {zones} from './world.js?v=2.22.51';
 
 const steel=0x434b4a,dark=0x1e292b,yellow=0xe69836,rust=0xc14e2a,light=0xffdb8f;
 // Faded marine paint. Reserve the stronger cyan and vermilion for combatants.
@@ -349,17 +349,17 @@ function carriage(g,detail,x,z){
    g.cyl(x,.495,w,.792,.349,.792,iron,'flat',0,0,PI/2)
    g.cyl(x+.191,.495,w,.9,.044,.9,dark,'flat',0,0,PI/2)
    g.box(x,.535,w,1.49,.34,.325,steel)
-   detail.cyl(x+.765,.511,w,.376,.18,.376,dark,'flat',0,0,PI/2)
-   detail.cyl(x+.857,.511,w,.241,.063,.241,cap,'flat',0,0,PI/2)
+   g.cyl(x+.765,.511,w,.376,.18,.376,dark,'flat',0,0,PI/2)
+   g.cyl(x+.857,.511,w,.241,.063,.241,cap,'flat',0,0,PI/2)
   }
   g.box(x,.929,v,1.72,.356,2.09,beam,'plate',0,0,0,1,.17)
   g.box(x,1.154,v,1.21,.19,1.18,iron)
   g.cyl(x,1.17,v,.451,1.87,.451,steel,'flat',0,0,PI/2)
-  detail.cyl(x+.947,1.17,v,.309,.08,.309,cap,'flat',0,0,PI/2)
+  g.cyl(x+.947,1.17,v,.309,.08,.309,cap,'flat',0,0,PI/2)
   for(const j of [-1,1]){
    g.box(x+.697,.663,v+j*.468,.108,.502,.46,oxide)
-   detail.box(x+.862,.916,v+j*.53,.023,.186,.777,j<0?0xb69b5e:0x686359)
-   detail.box(x+.869,.94,v+j*.72,.037,.233,.067,iron,'flat',-.375)
+   g.box(x+.862,.916,v+j*.53,.023,.186,.777,j<0?0xb69b5e:0x686359)
+   g.box(x+.869,.94,v+j*.72,.037,.233,.067,iron,'flat',-.375)
   }
  }
  g.box(x,1.45,z,1.81,.53,3.92,beam,'plate',0,0,0,1.51,.5)
@@ -369,18 +369,24 @@ function carriage(g,detail,x,z){
   g.box(x,1.525,z+j*1.978,2.08,.441,.193,steel)
   g.cyl(x,1.491,z+j*2.247,.44,.401,.44,dark,'flat',PI/2)
   g.beam([x,1.8,z+j*1.74],[x-Math.sign(x)*.27,3.85,z-j*.238],.52,.23,oxide)
-  detail.box(x+j*.715,1.392,z,.162,.65,3.24,rust)
+  g.box(x+j*.715,1.392,z,.162,.65,3.24,rust)
   for(const k of [-1,1]){
-   detail.cyl(x+j*.88,1.994,z+k*.905,.123,.263,.123,cap)
-   detail.box(x+.931,1.472,z+k*1.18+j*.337,.108,.494,.087,steel)
+   g.cyl(x+j*.88,1.994,z+k*.905,.123,.263,.123,cap)
+   g.box(x+.931,1.472,z+k*1.18+j*.337,.108,.494,.087,steel)
   }
  }
- // Hydraulic cover, service grille and inspection step.
+ // Raised valve covers project past the body. Keep their frames and
+ // the inspection step in the silhouette. Only the inset blades switch.
  g.box(x+.956,1.473,z,.155,.652,1.053,iron)
- detail.box(x+1.039,1.474,z,.043,.53,.897,dark)
+ g.box(x+1.039,1.474,z,.043,.53,.897,dark)
+ for(const s of [-1,1]){
+  g.box(x+1.078,1.473+.267*s,z,.108,.054,.91,steel)
+  g.box(x+1.078,1.473,z+.431*s,.108,.48,.048,cap)
+ }
  for(let j=-2;j<=2;j++)detail.box(x+1.071,1.473+j*.09,z,.083,.038,.781,0x76756c,'flat',0,0,-.21)
- detail.box(x+1.14,1.052,z,.43,.049,1.5,cap)
+ g.box(x+1.14,1.052,z,.43,.049,1.5,cap)
 }
+export const craneSites=[[-122,42,1],[123,-9,-1],[-122,-66,1],[-119,135,1],[121,150,-1],[119,-165,-1]]
 export function gantry(g,x,z,sgn,details){
  const detail=details.add({x,z,w:17,d:17},.027)
  detail.at(x,0,z,sgn===1?0:PI)
@@ -720,7 +726,7 @@ export function terrain(world,r,images,mats,software,maxSize=4096){
   inst.frustumCulled=false;world.add(inst)
  }
  quays(t,edge,r,mats,word,details)
- for(const [x,z,s] of [[-122,42,1],[123,-9,-1],[-122,-66,1],[-119,135,1],[121,150,-1],[119,-165,-1]])gantry(edge,x,z,s,details);
+ for(const [x,z,s] of craneSites)gantry(edge,x,z,s,details);
  for(let j=-coast.z+13;j<coast.z;j+=27)for(const sign of [-1,1])street(t,sign*103.7,j,-sign)
  for(let j=-92;j<100;j+=22){
   for(const sign of [-1,1]){

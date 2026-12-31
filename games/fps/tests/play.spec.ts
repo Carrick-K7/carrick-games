@@ -1407,3 +1407,70 @@ test('the live catalog keeps the selected subject, motion and pause across a lat
     await Promise.all(blocked.map(r => r.abort()));
   }
 });
+
+test('direct rack and battlefield retain a starter surface until the missing original returns', async ({ page }) => {
+  test.setTimeout(100000);
+  const errors: string[] = [], held: Route[] = [], assets: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', req => {
+    const name = new URL(req.url()).pathname.split('/art/')[1];
+    if (name) assets.push(name);
+  });
+  const count = (name: string) => assets.filter(file => file === name).length;
+  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', {
+    value: { saveData: false, effectiveType: '4g', downlink: 30 },
+  }));
+  // Delay the retry until the corresponding scene is already drawn. Each
+  // failure is independent. Only the first may request a shared backup.
+  const broken = new Set(['patina.webp', 'ground.webp']);
+  await page.route(/\/art\/(patina|ground)\.webp\?v=/, route => {
+    const file = new URL(route.request().url()).pathname.split('/').pop()!;
+    if (broken.delete(file)) return route.fulfill({ contentType: 'image/webp', body: 'corrupt' });
+    held.push(route);
+  });
+  const size = (rack: boolean) => page.evaluate(async rack => {
+    const v = document.querySelector<HTMLMetaElement>('meta[name="version"]')!.content;
+    const { prepare } = await import(new URL('preparation.js?v=' + v, document.baseURI).href);
+    // Read the cached objects. These calls must never start a retry.
+    const art = rack ? await prepare('rack', [14], undefined, { deferPortrait: true }) : await prepare('play');
+    return (rack ? art.patina : art.ground).width;
+  }, rack);
+  try {
+    await page.setViewportSize({ width: 960, height: 540 });
+    await page.goto('/fps/#armory/m4a1', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.rack[data-model="14"] #kitStage')).toHaveAttribute('data-detail', 'studio', { timeout: 20000 });
+    await expect.poll(() => held.length).toBe(1);
+    const first = await size(true);
+    expect(first).toBeGreaterThan(32);
+    expect(first).toBeLessThan(2048);
+    await held.shift()!.continue();
+    await expect.poll(() => size(true)).toBe(2048);
+    await page.locator('#nav [data-do=home]').click();
+    await page.locator('[data-do=play]').click();
+    await expect(page.locator('#field')).toBeVisible({ timeout: 60000 });
+    await expect(page.locator('#loading')).toBeHidden({ timeout: 45000 });
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: '战斗暂停' })).toBeVisible();
+    await expect.poll(() => held.length).toBe(1);
+    expect(await size(false)).toBe(384);
+    const rejected = page.waitForEvent('console', message => message.text().startsWith('Using base finish ground'));
+    await held.shift()!.fulfill({ contentType: 'image/webp', body: 'still corrupt' });
+    await rejected;
+    expect(await size(false)).toBe(384);
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('online'));
+      window.dispatchEvent(new Event('online'));
+    });
+    await expect.poll(() => held.length).toBe(1);
+    await held.shift()!.continue();
+    await expect.poll(() => size(false)).toBe(2048);
+    expect(count('patina.webp')).toBe(2);
+    expect(count('ground.webp')).toBe(3);
+    expect(count('field-surfaces.bin')).toBe(1);
+    expect(count('field-mips.bin')).toBe(0);
+    expect(count('field-gear.bin')).toBe(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await Promise.all(held.map(route => route.abort().catch(() => {})));
+  }
+});

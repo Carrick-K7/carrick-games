@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import * as T from '../dist/vendor/three.module.js'
-import {Round} from '../dist/sim.js?v=2.22.43'
-import {Display} from '../dist/render.js?v=2.22.43'
-import {infantry} from '../dist/collection.js?v=2.22.43'
-import {squadArms} from '../dist/squad.js?v=2.22.43'
+import {Round} from '../dist/sim.js?v=2.22.51'
+import {Display} from '../dist/render.js?v=2.22.51'
+import {infantry} from '../dist/collection.js?v=2.22.51'
+import {squadArms} from '../dist/squad.js?v=2.22.51'
 import {loadArt} from '../tools/framebench.cjs'
 
 const art=await loadArt(),m={assets:art.meshes}
@@ -28,7 +28,7 @@ function screen(soft=false){
  return Object.assign(Object.create(Display.prototype),{soft,s,gl,materials:m,
   issued:squadArms(s,m,soft),rocketry:{mount:new T.Group()},
   vm:new T.Scene(),cam:new T.PerspectiveCamera(),lens:new T.PerspectiveCamera(),
-  guns:new Map(),mods:{},cfg:{quality:2},finishes:new Set(),triedDetail:new Set(),
+  guns:new Map(),mods:{},cfg:{quality:2},upgradeFinish(){assert.fail('Inactive finish download')},triedDetail:new Set(),
   contacts:{stamps:{},batch:{metal:[{}]}},flare:{},frags:[{}],army:infantry(s,m,soft)
  })
 }
@@ -106,7 +106,7 @@ assert.deepEqual(linked.slice(n),[
 const knife=v.equip(11)
 assert.equal(v.guns.size,1)
 assert(knife.userData.melee&&!knife.visible&&!knife.userData.ball.visible)
-assert(!v.finishes.size&&!v.triedDetail.size)
+assert(!v.triedDetail.size)
 for(const mesh of [knife,v.flare])assert(linked.some(p=>p.mesh===mesh&&p.scene===v.vm&&p.cam===v.lens))
 for(const mesh of [v.contacts.stamps,v.contacts.batch.metal[0],v.frags[0]])assert(linked.some(p=>p.mesh===mesh&&p.scene===v.s&&p.cam===v.cam))
 for(const mesh of v.issued.reserve()){

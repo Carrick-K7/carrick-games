@@ -332,6 +332,15 @@ try {
         game.display.mat.fragmentShader.includes('uniform sampler2D gneiss;') &&
         !('gneiss' in game.section.mat.uniforms) && !game.section.mat.fragmentShader.includes('sampler2D gneiss')
     })()`))
+    await p.waitForFunction(()=>game.display.u.backwash.value.image?.naturalHeight===1024)
+    assert(await ev(`(() => {
+      const map=game.display.u.backwash.value
+      return map===game.display.mat.uniforms.backwash.value && map.image.naturalWidth===2048 &&
+        map.name==='south-bay.sand.height-Nx-Nz' && !map.flipY && map.generateMipmaps && map.anisotropy===8 &&
+        map.colorSpace==='' && map.wrapS===map.wrapT &&
+        game.display.mat.fragmentShader.includes('uniform sampler2D backwash;') &&
+        !('backwash' in game.section.mat.uniforms) && !game.section.mat.fragmentShader.includes('sampler2D backwash')
+    })()`))
     await p.waitForFunction(() => game.display.u.sward.value.image?.naturalHeight === 1024)
     assert(await ev(`(() => {
       const m=game.display.u.sward.value

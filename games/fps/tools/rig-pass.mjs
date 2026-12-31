@@ -10,6 +10,12 @@ const [label,...args]=process.argv.slice(2)
 assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]+$/.test(label||''),'Specify a new name for this capture')
 const option=(name,def)=>args.find(a=>a.startsWith('--'+name+'='))?.split('=').slice(1).join('=')??def
 const soft=args.includes('--cpu'),memory=args.includes('--cycles')
+const screens=args.includes('--screens'),recover=args.includes('--recover')
+const finish=args.includes('--finish'),reference=args.includes('--direct')
+if(finish)assert(!soft&&!memory,'Map delivery requires a separate GPU run')
+if(reference)assert(finish)
+if(recover)assert(memory&&!finish&&!screens,'Use --recover with --cycles only')
+if(screens)assert(!soft&&!memory&&!finish,'Use --screens alone')
 const selected=option('only','14,5,3,20').split(',').map(Number)
 const [width,height]=option('screen','1920x1080').split('x').map(Number)
 assert(width>=400&&width<=3840&&height>=330&&height<=2400)
@@ -27,6 +33,9 @@ const browser=await chromium.launch({executablePath:process.env.FPS_CHROME||unde
 try{
  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,serviceWorkers:'block'})
  const errors=[]
+ const paused=new Map()
+ const damaged=new Set(recover?['/art/ground.webp','/art/ripstop.webp','/art/patina.webp']:[])
+ const restored=[],requests=[]
  page.on('pageerror',e=>errors.push(e.message))
  page.on('console',m=>{if(m.type()==='error'||/INVALID_|GL_ERROR|X4000:|uninitialized variable/i.test(m.text()))errors.push(m.text().slice(0,500))})
  await page.route('**/*',async route=>{
@@ -34,17 +43,24 @@ try{
   if(url.origin!==origin)return route.abort()
   if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><canvas></canvas>'})
   if(!/^\/(?:art\/|vendor\/)?[\w.-]+\.(?:js|webp|jpg|bin|png)$/.test(url.pathname))return route.abort()
+  if(recover&&url.pathname.startsWith('/art/'))requests.push(url.pathname)
+  if(damaged.delete(url.pathname)){
+   restored.push(url.pathname)
+   return route.fulfill({contentType:'image/webp',body:'truncated'})
+  }
+  const pause=paused.get(url.pathname)
+  if(pause)await pause
   return route.fulfill({path:join(root,url.pathname.slice(1)),contentType:mime[extname(url.pathname)]||'application/octet-stream'})
  })
  await page.goto(origin)
- const info=await page.evaluate(async({version,soft,antialias})=>{
+ const info=await page.evaluate(async({version,soft,antialias,finish,reference,recover})=>{
   const load=name=>import('/'+name+'.js?v='+version)
-  const [{Round},{Display},{prepare,detailFor,refineRig},{groupIndex,galleryItems},
+  const [{Round},{Display},{prepare,detailFor,refineRig,refineField},{groupIndex,galleryItems},
    {customize,fullMask,pickAttachment},{rigState}]=await Promise.all(
     ['sim','render','preparation','loadout','attachments','rig-detail'].map(load))
   let seed=23233
   Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-  const art=await prepare('field')
+  const art=await prepare(finish?'catalog':recover?'play':'field')
   const canvas=document.querySelector('canvas'),gl=soft?null:canvas.getContext('webgl2',
    {antialias,alpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'})
   if(!gl&&!soft)throw Error('No WebGL 2 hardware renderer')
@@ -70,6 +86,9 @@ try{
   Object.assign(r,{time:7,launcher:false,units:[r.p],throwTime:0,cook:0,reload:0,ads:0,sprint:0,
    swap:0,channel:0,cycleLeft:0,cool:0,pauseLeft:0})
   function draw(dt){
+   // Rotation and time stay fixed. Regenerate the world shadows every
+   // sample too, independently of the number of idle frames before it.
+   if(finish)view.gl.shadowMap.needsUpdate=true
    view.draw(r,dt)
    if(gl){const code=gl.getError();if(code)throw Error('GL error '+code)}
    const a=view.held
@@ -86,6 +105,16 @@ try{
    const mask=r.mods[id]=pickAttachment(id,fullMask(id),1,'vmx')
    r.arsenal[id]=customize(id,mask)
    r.supply[r.slot]=r.gun.mag
+  }
+  let original
+  window.setScreen=quality=>{
+   view.cfg.quality=quality
+   for(let i=0;i<4;i++)draw(1/60)
+   original??=view.held
+   if(original!==view.held||gl.isContextLost())throw Error('Display reset')
+   const point=view.cam.position.clone().set(0,0,-1).applyMatrix4(view.cam.matrixWorld)
+   const centre=view.project(point.x,point.y,point.z).slice(0,2).map(v=>Math.round(v*2)/2)
+   return {w:gl.drawingBufferWidth,h:gl.drawingBufferHeight,aspect:view.cam.aspect,centre}
   }
   window.draw=draw
   window.select=select
@@ -113,9 +142,86 @@ try{
    }
    return records
   }
+  if(finish){
+   const {propDetail,propAtlas}=await load('preparation')
+   const {finishProp}=await load('collection')
+   // Start with both portraits and all common materials. Isolate only
+   // the arrival of the linear channels, in the actual weapon pass.
+   const props=[0,5]
+   await Promise.all(props.map(detailFor))
+   r.time=2
+   let selected,links=0
+   const link=gl.linkProgram
+   gl.linkProgram=function(...args){
+    links++
+    return link.apply(this,args)
+   }
+   window.decoded=key=>art[key]?.width===2048
+   window.coat=async(id,event)=>{
+    const tag=propAtlas(id)
+    const mats=Object.values(view.materials).filter(o=>o?.userData?.atlas===tag)
+    if(event==='warm'){
+     select(id);r.ads=.35
+     for(let i=0;i<5;i++)draw(1/60)
+     if(!mats.length||view.held.userData.level!==2)throw Error('Missing atlas '+tag)
+     if(!reference){
+      // Finish idle work before counting WebGL links during the ramp.
+      for(let i=0;i<700&&(view.combatShaders||view.linkQueued);i++){
+       await new Promise(done=>requestAnimationFrame(done))
+       draw(1/60)
+      }
+      if(view.combatShaders||view.linkQueued)throw Error('Idle work did not drain')
+     }
+     // Flush changes of mesh, projection and shadow grid before taking
+     // a hash. Idle compilation may finish on either render parity.
+     for(let i=0;i<4;i++)draw(0)
+     links=0
+     selected=view.held
+    }
+    if(event==='fetch'){
+     view.saveData=reference
+     draw(0)
+     const art=await propDetail(id)
+     if(!art)throw Error('Missing channels '+tag)
+     if(reference)finishProp(view.materials,art,tag)
+     await new Promise(done=>setTimeout(done,0))
+    }
+    if(event==='release')r.ads=0
+    if(event==='rest')view.saveData=true
+    if(view.held!==selected)throw Error('Changed model during transfer')
+    const weight=mats[0].normalScale.x/.88
+    if(!reference&&mats.some(m=>m.normalScale.x!==mats[0].normalScale.x||
+      m.roughnessMap!==m.aoMap||m.aoMap!==m.metalnessMap))throw Error('Partial update')
+    return {links,weight,loaded:!!mats[0].normalMap?.image?.width&&mats[0].normalMap.image.width>1}
+   }
+  }
+  // Corrupt three originals on a direct start, then recover in the same
+  // Display. Check the actual GL handles before cycling the full arsenal.
+  let transfer
+  if(recover){
+   const maps=['ground','cloth','blued'].map(name=>view.materials[name].map)
+   const keys=['ground','ripstop','patina']
+   const sample=()=>{
+    draw(1/60)
+    return maps.map((t,i)=>{
+     if(gl)view.gl.initTexture(t)
+     if(t.onUpdate||t.image!==art[keys[i]])throw Error('Stale map '+keys[i])
+     return t.image.width
+    })
+   }
+   const first=sample()
+   if(!first.every(w=>w>32&&w<2048))throw Error('Missing compact surface')
+   const prior=gl&&maps.map(t=>view.gl.properties.get(t).__webglTexture)
+   if(gl&&!prior.every(h=>h&&gl.isTexture(h)))throw Error('Missing compact allocation')
+   await refineField(14)
+   const final=sample()
+   if(!final.every(w=>w===2048))throw Error('Missing full-size map')
+   if(gl&&prior.some(h=>gl.isTexture(h)))throw Error('Retained compact allocation')
+   transfer={first,final,retired:prior?.length||0}
+  }
   const ext=gl?.getExtension('WEBGL_debug_renderer_info')
-  return {gpu:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):null,aa:gl?.getContextAttributes().antialias,galleryItems}
- },{version,soft,antialias:!args.includes('--single')})
+  return {gpu:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):null,aa:gl?.getContextAttributes().antialias,galleryItems,transfer}
+ },{version,soft,finish,reference,recover,antialias:!args.includes('--single')})
  const report={version,soft,info,label,width,height,browser:browser.version(),pairs:[],frames:[]}
  const frame=async(dt,name)=>{
   const {snapshot,...row}=await page.evaluate(({dt,take})=>({...window.draw(dt),snapshot:take&&window.grab()}),
@@ -124,7 +230,8 @@ try{
   if(snapshot){
    const bytes=Buffer.from(snapshot,'base64')
    await writeFile(join(out,name+'.png'),bytes)
-   report.frames.push({...row,name,hash:createHash('sha256').update(bytes).digest('hex')})
+   const hash=createHash('sha256').update(bytes).digest('hex')
+   report.frames.push({...row,name,hash,sha256:hash})
   }
   return row
  }
@@ -156,7 +263,97 @@ try{
   report.pairs.push({label,before,frames})
   console.log('complete',label,before.width,before.height,stage)
  }
- for(const id of args.includes('--all')?info.galleryItems:selected){
+ if(recover){
+  assert.equal(damaged.size,0)
+  assert.equal(restored.length,3)
+  assert.equal(requests.filter(p=>p==='/art/field-surfaces.bin').length,1)
+  for(const name of restored)assert.equal(requests.filter(p=>p===name).length,2)
+  report.recovered=restored
+ }else if(screens){
+  const cdp=await page.context().newCDPSession(page)
+  for(const [name,x,y,dpr,q,w,h] of [
+   ['hd',1920,1080,1,2,2419,1361],['retina',1920,1080,2,2,3840,2160],
+   ['tall',390,844,3,2,1170,2532],['wide',844,390,3,2,2532,1170],
+   ['auto',390,844,3,1,642,1388],['economy',390,844,3,0,265,574],
+   ['qhd',2560,1440,1,2,2560,1440],['uhd',3840,2160,1,2,3840,2160],
+   ['return',1920,1080,1,2,2419,1361]
+  ]){
+   await cdp.send('Emulation.setDeviceMetricsOverride',{width:x,height:y,deviceScaleFactor:dpr,mobile:false})
+   await page.waitForFunction(([x,y,dpr])=>innerWidth===x&&innerHeight===y&&devicePixelRatio===dpr,[x,y,dpr])
+   const state=await page.evaluate(q=>window.setScreen(q),q)
+   assert.deepEqual([state.w,state.h],[w,h],name)
+   assert(Math.abs(state.aspect-x/y)<1e-9)
+   assert.deepEqual(state.centre,[x*.5,y*.5])
+   const actual=await frame(1/60,'size-'+name)
+   assert.deepEqual([actual.width,actual.height],[w,h])
+   report.pairs.push({name,x,y,dpr,q,...state})
+   console.log(name,x,y,dpr,q,w,h)
+  }
+  await cdp.detach()
+ }else if(finish){
+  for(const id of [0,5]){
+   const event=name=>page.evaluate(([id,name])=>window.coat(id,name),[id,name])
+   await event('warm')
+   const capture=key=>'coat-'+id+'-'+key
+   const before=await frame(0,capture('aim'))
+   let first
+   if(reference)await event('fetch')
+   else{
+    // Observe the real WebGL draw with only one linear map decoded.
+    // Hold back opposite channels on the two rifles. The other request
+    // has to finish before the shutter opens, independent of disk speed.
+    const [early,late]=id===0?['ak47-n','ak47-orm']:['mosin-orm','mosin-n']
+    const url='/art/'+late+'.jpg',gate=Promise.withResolvers()
+    paused.set(url,gate.promise)
+    const delivery=event('fetch')
+    try{
+     await Promise.race([
+      page.waitForFunction(key=>window.decoded(key),early,{timeout:12000}),
+      delivery.then(()=>{throw Error('Incomplete map gate '+late)})
+     ])
+     const check=await page.evaluate(key=>{
+      window.draw(1/60)
+      return {image:window.grab(),late:window.decoded(key)}
+     },late)
+     assert(!check.late)
+     const row=await event('sample')
+     assert(!row.loaded&&row.links===0&&row.weight===0)
+     const hash=createHash('sha256').update(Buffer.from(check.image,'base64')).digest('hex')
+     assert.equal(hash,report.frames.at(-1).hash,'Single channel visible during aim')
+     first={early,late,hash,...row}
+    }finally{
+     gate.resolve()
+     paused.delete(url)
+     await delivery
+    }
+   }
+   await frame(0,capture('arrived'))
+   await event('release')
+   const steps=[]
+   for(let i=0;i<=22;i++){
+    await frame(i?1/60:0,[0,2,5,8,10,12,15,17,20,22].includes(i)?capture(i):undefined)
+    steps.push(await event('sample'))
+   }
+   await event('rest')
+   if(!reference){
+    const [a,b]=report.frames.slice(-12,-10)
+    assert.equal(a.hash,b.hash,'Finish appeared during aim')
+    assert.equal(steps[0].weight,0)
+    for(const [i,step] of steps.entries()){
+     assert(step.loaded)
+     assert(step.weight>=0&&step.weight<=1)
+     if(i){
+      const d=step.weight-steps[i-1].weight
+      assert(d>=0&&d<.081,'Abrupt step '+d)
+     }
+     assert.equal(step.links,0,'Material linked during fade')
+    }
+   }
+   assert.equal(steps.at(-1).weight,1)
+   report.pairs.push({id,before,first,steps})
+   console.log('Coating',id,steps[0],steps.at(-1))
+  }
+ }else for(const id of args.includes('--all')?info.galleryItems:selected){
   assert(info.galleryItems.includes(id))
   await page.evaluate(id=>window.select(id),id)
   await frame(1/60)

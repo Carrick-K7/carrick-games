@@ -1,20 +1,21 @@
-// Only branches inside the local sun projection need shadows every frame.
-// Reuse the Kit's original geometry, gather the visible instance transforms
-// when the snapped light cache moves, then drive both views with one wind.
+// Gather static foliage when the local light cache moves. Crops keep
+// their live per-instance growth parameters. Both follow the visible wind.
 import * as T from 'three'
 import { shapes, distantCanopies, horizonCanopies, mapCanopies, type Kit } from './kit.ts'
 import { plantMotion } from './plantMotion.ts'
 
-export const boughVert = `
+const depthVertex=(field:boolean)=>`
 uniform float time;
-uniform vec4 species;
+${field?'attribute vec4 fx;':'uniform vec4 species;'}
 uniform vec3 observer;
 ${plantMotion}
 void main(){
  vec4 p=instanceMatrix*vec4(position,1.);
- movePlant(p,species,observer);
+ movePlant(p,${field?'fx':'species'},observer);
  gl_Position=projectionMatrix*viewMatrix*p;
 }`
+export const boughVert=depthVertex(false)
+export const fieldVert=depthVertex(true)
 export const boughFrag = 'void main(){gl_FragColor=vec4(0.);}'
 
 type Caster = {
@@ -96,7 +97,32 @@ export class TreeShade {
     }
   }
 
+  // These meshes are rebuilt every frame. Keep the Kit's live instance
+  // attributes so different growth phases in the same draw move separately.
+  private readonly changed=new Map<T.InstancedMesh,T.InstancedMesh['material']>()
+  private readonly field=new T.ShaderMaterial({
+    vertexShader:fieldVert, fragmentShader:boughFrag, colorWrite:false, side:T.DoubleSide,
+    uniforms:{time:this.time,observer:this.eye},
+  })
+  constructor() { this.field.allowOverride=false }
+
+  castFields(kits:Kit[]){
+    for(const kit of kits){
+      if(!kit.root.visible)continue
+      for(const b of kit.swaying){
+        const mesh=b.mesh!
+        if(!mesh.visible || !mesh.layers.isEnabled(0))continue
+        this.changed.set(mesh,mesh.material)
+        mesh.material=this.field
+      }
+    }
+  }
+
   restore() {
+    if(this.changed.size){
+      for(const [mesh,material] of this.changed)mesh.material=material
+      this.changed.clear()
+    }
     for(const m of this.hidden)m.layers.enable(4)
     this.hidden.length=0
   }

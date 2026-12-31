@@ -16,6 +16,10 @@ def run(name):
   return ctx.program(vertex_shader=vert+v,fragment_shader=frag+f)
  sh=d['shaders']
  mat=prog(sh['vert'],sh['frag'])
+ # As in the WebGL display, a folded leaf uses its own fragment path.
+ surfaces=[mat]
+ if any(m.get('leaf') for m in d['meshes']):
+  surfaces.append(prog(sh['vert'],'#define UTOPIA_CROPS 1\n'+sh['frag']))
  shadow=prog('uniform mat4 lightPV; void main(){gl_Position=lightPV*instanceMatrix*vec4(position,1.);}', 'void main(){color=vec4(1.);}')
  back=prog('out vec3 ray;uniform mat4 inv;void main(){gl_Position=vec4(position,1.);ray=(inv*vec4(position.xy,1.,1.)).xyz;}',sh['skyFrag'])
  water=prog(sh['waterVert'],sh['waterFrag'])
@@ -65,6 +69,10 @@ def run(name):
  gneiss=ctx.texture(ore.size,3,ore.tobytes(),alignment=1)
  gneiss.build_mipmaps()
  gneiss.use(3)
+ grainbed=Image.open(Path(__file__).resolve().parents[1]/'src'/'backwash.png')
+ sand=ctx.texture(grainbed.size,3,grainbed.tobytes(),alignment=1)
+ sand.build_mipmaps()
+ sand.use(4)
  clay=Image.open(Path(__file__).resolve().parents[1]/'src'/'kilnSurface.png')
  kiln=ctx.texture(clay.size,3,clay.tobytes(),alignment=1)
  kiln.build_mipmaps()
@@ -78,13 +86,20 @@ def run(name):
  mix=lambda a,b,t:a+(b-a)*t
  haze=mix(mix(mix(rgb(0x395584),rgb(0xd9eff4),day),rgb(0xffb172),dusk*.86),rgb(0xb5cbd5 if day>.5 else 0x33476a),rain*.76)
  sky=mix(mix(mix(rgb(0x0e193d),rgb(0x59b3e8),day),rgb(0x766caa),dusk*.56),haze,rain*.65)
- coast=ctx.texture((1280,1280),1,Path('shots/coast.raw').read_bytes() if name!='catalog' else None)
+ coast=ctx.texture((2048,2048),4,Path('shots/coast.raw').read_bytes() if name!='catalog' else None)
  coast.repeat_x=coast.repeat_y=False
- coast.filter=(gl.LINEAR,gl.LINEAR)
- mirror=ctx.texture((int(W*.54),int(H*.54)),4)
+ coast.build_mipmaps()
+ coast.filter=(gl.LINEAR_MIPMAP_LINEAR,gl.LINEAR)
+ mirror=ctx.texture((int(W*.875),int(H*.875)),4)
  mirror.repeat_x=mirror.repeat_y=False
  mirror.filter=(gl.LINEAR,gl.LINEAR)
- mb=ctx.framebuffer([mirror],ctx.depth_renderbuffer(mirror.size))
+ mz=ctx.depth_texture(mirror.size);mz.compare_func=''
+ mz.filter=(gl.NEAREST,gl.NEAREST)
+ mb=ctx.framebuffer([mirror],mz)
+ bent=ctx.texture((2048,2048),4)
+ bd=ctx.depth_texture(bent.size);bd.compare_func=''
+ bd.filter=(gl.NEAREST,gl.NEAREST)
+ bb=ctx.framebuffer([bent],bd)
  inv=np.array(d['m']).reshape(4,4).T;inv[:3,3]=0
  inv=np.linalg.inv(np.array(d['proj']).reshape(4,4).T@inv).T
  I=np.eye(4)
@@ -99,12 +114,16 @@ def run(name):
  uniforms['mapleSurface']=9
  uniforms['kilnSurface']=11
  uniforms['loomSurface']=12
+ uniforms.update(mirrorStep=[0.]*4,mirrorDepth=8,mirrorClip=d.get('mirrorClip',[.16,2100.]),bedColour=9,bedDepth=10,
+   field=d.get('field',[0.]*4),bedParams=d.get('bedParams',[0.]*4))
  uniforms['limestone']=13
  uniforms['brick']=14
  uniforms['asphalt']=15
  uniforms['sward']=5
  uniforms['gneiss']=3
- for pr in [shadow,mat,back,water,post,blur]:
+ uniforms['backwash']=4
+ uniforms['sandEye']=d['eye']
+ for pr in [shadow,*surfaces,back,water,post,blur]:
   for key,val in uniforms.items():
    if key not in pr:continue
    if isinstance(val,(np.ndarray,list)):pr[key].write(f32(val))
@@ -121,13 +140,24 @@ def run(name):
   for key in ('mat','col','fx'):m[key]=attribute(m[key])
   count=len(m['mat'])//16
   if (len(m['mat']),len(m['col']),len(m['fx']))!=(16*count,3*count,4*count):raise ValueError('Bad instance count')
+ # Both colour and depth see a folded crop leaf from either side.
+ class Leaf:
+  def __init__(self,array):
+   self.array=array
+  def render(self,instances):
+   ctx.disable(gl.CULL_FACE)
+   try:self.array.render(instances=instances)
+   finally:ctx.enable(gl.CULL_FACE)
  packets=[]
  for m in d['meshes']:
   p,n,uv=data[m['kind']]
   attrs=[(p,'3f','position'),(ctx.buffer(f32(m['mat'])),'16f/i','instanceMatrix')]
   solid=ctx.vertex_array(shadow,attrs)
   attrs.extend([(n,'3f','normal'),(uv,'2f','uv'),(ctx.buffer(f32(m['col'])),'3f/i','tint'),(ctx.buffer(f32(m['fx'])),'4f/i','fx')])
-  packets.append((solid,ctx.vertex_array(mat,attrs),len(m['mat'])//16,m['show'],m['static']))
+  visible=ctx.vertex_array(surfaces[1] if m.get('leaf') else mat,attrs)
+  if m.get('leaf'):
+   solid,visible=Leaf(solid),Leaf(visible)
+  packets.append((solid,visible,len(m['mat'])//16,m['show'],m['static']))
  lf.use();lf.clear();ctx.enable(gl.DEPTH_TEST|gl.CULL_FACE)
  for va,_,cnt,_,stat in packets:
   if stat:va.render(instances=cnt)
@@ -172,20 +202,37 @@ def run(name):
   ctx.enable(gl.DEPTH_TEST)
  mb.use();mb.clear()
  horizon(d['reflectionView'])
- mat['viewMatrix'].write(f32(d['reflectionView']))
- mat['cameraPosition'].write(f32(d['reflectionEye']))
- mat['capture'].value=1.
+ for surface in surfaces:
+  surface['viewMatrix'].write(f32(d['reflectionView']))
+  surface['cameraPosition'].write(f32(d['reflectionEye']))
+  surface['capture'].value=1.
  for m,(_,va,cnt,show,_) in zip(d['meshes'],packets):
   if m['reflect']:va.render(instances=cnt)
- mat['capture'].value=0.
- mat['viewMatrix'].write(f32(d['m']))
- mat['cameraPosition'].write(f32(d['eye']))
- mirror.use(7)
+ for surface in surfaces:
+  surface['capture'].value=0.
+  surface['viewMatrix'].write(f32(d['m']))
+  surface['cameraPosition'].write(f32(d['eye']))
+ if d.get('bedParams',[0.]*4)[3]>0:
+  bb.use();bb.clear()
+  for surface in surfaces:
+   surface['capture'].value=-1.
+   surface['viewMatrix'].write(f32(d['bedView']))
+   surface['projectionMatrix'].write(f32(d['bedProj']))
+   surface['cameraPosition'].write(f32(d['bedEye']))
+  for m,(_,va,cnt,show,_) in zip(d['meshes'],packets,strict=True):
+   if m['below']:va.render(instances=cnt)
+  for surface in surfaces:
+   surface['capture'].value=0.
+   surface['viewMatrix'].write(f32(d['m']))
+   surface['projectionMatrix'].write(f32(d['proj']))
+   surface['cameraPosition'].write(f32(d['eye']))
+ mirror.use(7);mz.use(8);bent.use(9);bd.use(10)
  target.use();target.clear()
  horizon(d['m'])
  water['modelMatrix'].write(f32([1,0,0,0,0,1,0,0,0,0,1,0,0,-.87,0,1]))
  p=ctx.buffer(Path('shots/water.raw').read_bytes())
  ctx.vertex_array(water,[(p,'3f','position')]).render()
+ maple.use(8);coat.use(9);local.use(10)
  for _,va,cnt,show,_ in packets:
   if show:va.render(instances=cnt)
  ctx.disable(gl.DEPTH_TEST|gl.CULL_FACE)

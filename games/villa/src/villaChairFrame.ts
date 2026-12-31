@@ -20,13 +20,15 @@ export function upright(put:Upright,pattern:ChairPattern,near:boolean,offset:num
   const bottom=top-.043,side=near?4:1,round=near?32:10;
   let serial=seed;
   function cut(axis:Axis,a:Section[],label:string,surface:SeatFinish=wood){
-    const grip=near&&(label==='arm'||label==='elbow');
+    // Both profiles follow the same wrist hollow and rounded nose.
+    // The two room-scale elbow pieces share the armrest's tangent.
+    const grip=label==='arm'||label==='elbow';
     if(grip&&axis==='z'){
       const s=Math.sign(a[0][0]);
       a.unshift([s*.277,.685,-.231,.019,.009,.004],[s*.277,.6852,-.230,.031,.014,.006]);
     }
-    const rows=grip?fairGrip(a,axis==='z'?2:1):a;
-    put(surface,steamCut(axis,rows,grip?8:side,(serial+=.1637)%1),label);
+    const rows=grip?fairGrip(a,axis==='z'?2:1,near):a;
+    put(surface,steamCut(axis,rows,grip?(near?8:3):side,(serial+=.1637)%1),label);
   }
   const footY=offset+.0046;
   const stretcher=stool?.269:ladder?.194:.156;

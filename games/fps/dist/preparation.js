@@ -1,5 +1,5 @@
-import {media} from './resources.js?v=2.22.43'
-import {galleryItems} from './world.js?v=2.22.43'
+import {media} from './resources.js?v=2.22.51'
+import {galleryItems} from './world.js?v=2.22.51'
 const cache=new Map(),decoded=new Set(),art={meshes:{}}
 // Hints share the document's native module map with import(). An
 // unavailable hint cannot reject a match. Actual imports decide readiness.
@@ -191,7 +191,7 @@ function mesh(k,required=false,firstDraw=false){
  const job=once('mesh:'+k,async(signal,progress)=>{
   const [buffer,{decodeModels}]=await Promise.all([
    download(file,signal,progress,required?'high':'auto',firstDraw),
-   loadModule('decoder',()=>import('./collection.js?v=2.22.43')).catch(cause=>{
+   loadModule('decoder',()=>import('./collection.js?v=2.22.51')).catch(cause=>{
     throw Object.assign(Error('模型解码器不可用',{cause}),{permanent:true,decoder:true})
    })
   ])
@@ -265,6 +265,44 @@ export function unitQueue(request=refineUnit){
   })
  }
 }
+// The two map requests can settle in either order. Retain the base
+// finish through a failure. Retry once on demand, never in the background
+// while another weapon is equipped. map() reuses the completed channel.
+export function finishQueue(install,request=propDetail,clock=()=>performance.now()){
+ const slots=new Map()
+ return (id,dt,held)=>{
+  const tag=propAtlas(id)
+  if(!tag)return
+  let state=slots.get(id)
+  if(!state){
+   state={attempts:0,after:0,time:0}
+   slots.set(id,state)
+  }
+  if(state.done)return
+  if(!state.art&&!state.mix){
+   if(state.attempts>=2||state.pending||state.after>clock())return
+   state.attempts++
+   state.pending=true
+   const settle=art=>{
+    state.pending=false
+    if(art?.[tag+'-n']&&art[tag+'-orm'])state.art=art
+    else state.after=clock()+12000
+   }
+   request(id).then(settle,()=>settle(null))
+   return
+  }
+  if(held)return
+  if(!state.mix){
+   state.mix=install(state.art,tag)
+   state.art=null
+   return
+  }
+  state.time+=Math.max(0,Math.min(.05,dt))
+  const t=Math.min(1,state.time/.32)
+  state.mix(t*t*(3-2*t))
+  if(t===1){state.mix=null;state.done=true}
+ }
+}
 export async function propDetail(id){
  const tag=propAtlas(id)
  if(!tag)return null
@@ -283,7 +321,7 @@ async function decodeTexture(blob){
 }
 // Each entry is an original texture's small mip level. A single transfer
 // replaces 17 simultaneous requests during a slow cold start.
-const previews=new WeakMap()
+const previews=new WeakMap(),deferred=new Set()
 async function decodeSurfaces(buffer){
  let offset=4+new DataView(buffer).getUint32(0,true)
  const table=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,4,offset-4)))
@@ -300,21 +338,32 @@ async function decodeSurfaces(buffer){
  if(offset!==buffer.byteLength)throw Error('Incomplete texture archive')
  return levels
 }
-function fieldSurfaces(files,opening){
- // Share any already running preview load. A corrupt starter can still
- // fall back to the normal archive, without repeating successful models.
+function fieldSurfaces(files,opening,backup=false){
+ // A missing original can borrow one compact pack for both surface groups.
+ // A required starter arriving during that transfer keeps its own retries.
+ const pending=cache.get('tex:backup')
+ if(pending){
+  files.add('field-surfaces.bin')
+  return backup?pending:pending.catch(()=>fieldSurfaces(files,opening))
+ }
  const small=!cache.has('tex:field')&&(opening||cache.has('tex:opening'))
  const file=small?'field-mips.bin':'field-surfaces.bin'
+ const key=small?'tex:opening':'tex:field'
  files.add(file)
- const result=once(small?'tex:opening':'tex:field',async(signal,progress)=>{
+ const load=async(signal,progress)=>{
   const buffer=await download(file,signal,progress,'high')
   const levels=await decodeArchive(file,buffer,decodeSurfaces)
-  if(!signal.aborted)for(const [key,img] of levels){
-   if(art[key] instanceof Image)continue
-   art[key]=img;previews.set(img,[])
+  if(!signal.aborted)for(const [name,img] of levels){
+   if(art[name] instanceof Image)continue
+   // Keep any view already subscribed to a temporary colour swatch.
+   const bindings=previews.get(art[name])
+   previews.delete(art[name])
+   art[name]=img;previews.set(img,bindings??new Set())
   }
- },45000,undefined,()=>retryState(file,true))
- const task=result.finally(()=>retryState(file,false))
+ }
+ // Limit both transfer and decode. Do not abort an existing gallery load.
+ if(backup)return once('tex:backup',(signal,progress)=>cache.get(key)??load(signal,progress),45000,2500)
+ const task=once(key,load,45000,undefined,()=>retryState(file,true)).finally(()=>retryState(file,false))
  if(!small)return task
  return task.catch(error=>{
   console.warn('Using field surface archive',error)
@@ -322,26 +371,40 @@ function fieldSurfaces(files,opening){
  })
 }
 export function onFullSize(image,apply){
- previews.get(image)?.push(apply)
+ const pending=previews.get(image)
+ if(!pending)return
+ pending.add(apply)
+ return ()=>pending.delete(apply)
 }
-function map(k,optional=false){
+function map(k,optional=false,backup){
  return once('tex:'+k,async(signal,progress)=>{
   const image=await download(k+(/^(ak47|mosin)-/.test(k)?'.jpg':'.webp'),signal,progress,'low')
   const img=await decodeTexture(image)
   if(signal.aborted)return
   const preview=art[k]
-  art[k]=img
-  for(const replace of previews.get(preview)||[])replace(img)
+  art[k]=img;deferred.delete(k)
+  if(k==='plumes')plumeSources.set(img,image)
+  // Only the three largest RGB maps are decoded for a deferred GL copy.
+  const large=k==='ground'||k==='ripstop'||k==='patina'
+  const listeners=previews.get(preview)
   previews.delete(preview)
+  // Keep optional copies in the existing one-at-a-time refinement queue.
+  // An unavailable consumer must not interrupt upgrades in another view.
+  if(listeners)await Promise.all([...listeners].map(async replace=>{
+   try{await replace(img,large?image:undefined)}
+   catch(error){console.warn('Retaining surface preview',k,error)}
+  }))
   return true
- },25000).catch(e=>{
+ },25000).catch(async e=>{
   console.warn('Using base finish',k,e)
   if(optional)return false
+  if(!art[k]&&backup)await backup()
   if(!art[k]){
    const c=document.createElement('canvas');c.width=c.height=32
    const ctx=c.getContext('2d');ctx.fillStyle=k==='sky'?'#bbd4e3':'#aeaca6';ctx.fillRect(0,0,32,32)
-   art[k]=c
+   art[k]=c;previews.set(c,new Set())
   }
+  if(backup&&previews.has(art[k]))deferred.add(k)
  })
 }
 // Only a visible field drop can start the optional sheet. Keep the
@@ -352,6 +415,12 @@ export async function gearContact(){
  const image=art[key]
  if(image?.width===512&&image.height===512)return image
 }
+// Decoding a large transparent sheet from an HTMLImageElement can stall
+// a frame. Share its compressed response across matches, never a live
+// bitmap. Raster and context restoration still use the original image.
+const plumeSources=new WeakMap()
+export const plumeSource=image=>plumeSources.get(image)
+
 // Optional volume atlas. Selection, field entry and the starter weapon
 // have no dependency on this request.
 export async function plumeSheet(){
@@ -388,11 +457,14 @@ const exhibitMaps={
  atlas:['recovery','oxide','alloy'],
  flight:['airframe','alloy']
 }
-export async function refinePreview(item,active,refresh){
+export async function refinePreview(item,active,refresh,compact=true){
  const gun=typeof item==='number'
- const geometry=gun?['addons','arms']:[item]
+ const geometry=!compact?[]:gun?['addons','arms']:[item]
  const atlas=propAtlas(item)
- const finishes=gun?[atlas&&atlas+'-base','patina','sky','ripstop','oxide',
+ // The direct rack already requested every common material. Revisit only
+ // unavailable maps, never unrelated exhibits from the backup archive.
+ const finishes=!compact?[atlas&&atlas+'-base',...common].filter(k=>deferred.has(k)):
+  gun?[atlas&&atlas+'-base','patina','sky','ripstop','oxide',
   [1,3,6,7].includes(item)&&'grain']:exhibitMaps[item]
  let changed=false
  for(const name of geometry){
@@ -431,8 +503,17 @@ export async function prepare(which,ids=[],progress=()=>{},{deferPortrait=false,
  const jobs={},kit=group('field-kit',['kit'])
  const gear=['arms','addons'],units=['recon','atlas','flight']
  const finishes=[...common,...maps.map(k=>k+'-base')]
- const images=keys=>Promise.all(keys.map(k=>map(k)))
- if(which==='field'||compactPreview){
+ const packed=which==='field'||compactPreview
+ // Originals are the last resort after a failed starter. Never loop back
+ // to that archive, or issue one backup request per missing map.
+ let fallback
+ const backup=packed?null:()=>fallback??=fieldSurfaces(files,false,true).catch(error=>{
+  console.warn('No field texture backup',error)
+ })
+ // A lobby preload may already have recovered an unavailable surface.
+ // Never hold the first draw on its optional retry.
+ const images=keys=>Promise.all(keys.map(k=>!packed&&deferred.has(k)?null:map(k,false,backup)))
+ if(packed){
   jobs['武器']=kit
   jobs['动作与配件']=group('field-gear',gear)
   if(which!=='rack')jobs['小队与载具']=group('field-units',units)

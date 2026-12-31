@@ -43,18 +43,31 @@ for(let id=0;id<=hills.length;id++){
   const ridge=id===hills.length
   const [x,z,w,,d]=ridge?[-192,-118,84,0,78]:hills[id]
   const fn=ridge?ridgeY:(u,v)=>headland(id,(u-x)/w,(v-z)/d)
-  let grid
+  let grid,rock
   if(ridge){
     highlands(k)
     const places=[...k.buckets.values()].filter(b=>b.fx[0]===17&&shapes[b.kind]?.parameters?.width===168)
     assert.equal(places.length,1)
     grid=places[0].kind
+    rock=places[0].fx
   }else{
     const slope=reliefGrid(x,z,2*w,2*d,Math.ceil(1.36*w),Math.ceil(1.36*d),fn)
     grid=slope.id
+    rock=slope.rock
     woodland(k,x,z,w,d,(u,v)=>headland(id,u,v),slope.ground)
   }
   const high=shapes[grid],mid=shapes[horizonCanopies.get(grid)],far=shapes[mapCanopies.get(grid)]
+  // Both grid cuts stay submerged. A surviving slope may reach a side,
+  // but the taper in the capture must finish before the first dry vertex.
+  assert.deepEqual(rock,[17,ridge?-1:-2,w,d])
+  for(const g of [high,mid,far]){
+    const p=g.attributes.position
+    for(let j=0;j<p.count;j++){
+      const margin=Math.min(w-Math.abs(p.getX(j)),d-Math.abs(p.getZ(j)))
+      assert(p.getY(j)>=rock[1]&&margin>=0)
+      if(margin<.31)assert(p.getY(j)<-.87)
+    }
+  }
   const {widthSegments:n,heightSegments:m}=mid.parameters
   const surface=triangularHeight(high,x,z),before=triangularHeight(mid,x,z)
   const rx=high.parameters.widthSegments/n,rz=high.parameters.heightSegments/m

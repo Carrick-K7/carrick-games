@@ -151,3 +151,69 @@ it('carries the stone course through the outside corners, including the return u
   expect(hits(shell,[-5.12,3.1,10.23],[0,1,0],.5)[0].point.y).toBeCloseTo(3.386,4);
   expect(hits(shell,[-5.12,3.1,10.185],[0,1,0],.5)[0].point.y).toBeCloseTo(3.39825,4);
 });
+
+it('registers all three bronze cap splices on open glass joints and retains the eased edge',()=>{
+  const top=(x:number)=>hits(guard,[x,4.83,11.45],[0,-1,0],.18)[0].point.y;
+  stock.withFine(()=>{
+    for(const x of [-8.225,-5,-1.775]){
+      const seat=top(x);
+      expect(seat).toBeCloseTo(4.72455,5);
+      for(const sign of [-1,1]){
+        expect(top(x+sign*.0025)).toBeCloseTo(4.725275,5);
+        expect(top(x+sign*.0035)).toBeCloseTo(4.726,5);
+      }
+      expect(hits(glass,[x,4.34,11.28],[0,0,1],.4)).toHaveLength(0);
+    }
+  });
+});
+
+it('rolls the reflected light around each crown while keeping four sharp edges per splice',()=>{
+  stock.withFine(()=>{
+    const p=guard.geometry.getAttribute('position'),n=guard.geometry.getAttribute('normal');
+    const edges=new Map<number,Map<string,THREE.Vector3[]>>();
+    for(const x of [-8225,-5000,-1775])for(const d of [-3,-2,2,3])edges.set(x+d,new Map());
+    for(let i=0;i<p.count;i++){
+      if(p.getY(i)<4.705||Math.abs(p.getZ(i)-11.45)>.036)continue;
+      const row=edges.get(Math.round(p.getX(i)*1000));
+      if(!row)continue;
+      const key=p.getY(i)+'/'+p.getZ(i);
+      if(!row.has(key))row.set(key,[]);
+      row.get(key)!.push(new THREE.Vector3().fromBufferAttribute(n,i));
+    }
+    let largestStep=0,smallestCrease=1;
+    for(const row of edges.values()){
+      expect(row.size).toBeGreaterThan(65);
+      const faces:THREE.Vector3[]=[];
+      for(const pair of row.values()){
+        // Rigid indexing coalesces the two triangles at a curve sample,
+        // but the shoulder and the long section must stay independent.
+        expect(pair).toHaveLength(2);
+        const [face,shoulder]=pair.sort((a,b)=>Math.abs(a.x)-Math.abs(b.x));
+        expect(Math.abs(face.x)).toBeLessThan(.00001);
+        expect(face.y).toBeGreaterThan(0);
+        expect(face.length()).toBeCloseTo(1,5);
+        expect(shoulder.length()).toBeCloseTo(1,5);
+        smallestCrease=Math.min(smallestCrease,face.angleTo(shoulder));
+        faces.push(face);
+      }
+      faces.sort((a,b)=>a.z-b.z);
+      expect(faces[0].z).toBeLessThan(-.95);
+      expect(faces.at(-1)!.z).toBeGreaterThan(.95);
+      for(let i=1;i<faces.length;i++)largestStep=Math.max(largestStep,faces[i].angleTo(faces[i-1]));
+    }
+    expect(largestStep).toBeLessThan(.10);
+    expect(smallestCrease).toBeGreaterThan(.72);
+    if(process.env.VILLA_ROOF_REPORT)console.log({largestStep,smallestCrease});
+  });
+});
+
+it('cuts four grooved landing stones into the balcony field without overlaying the original courses',()=>{
+  for(let i=0;i<4;i++)for(let j=0;j<7;j++){
+    const x=-8.25+.6*i,z=9.154+.102+.052*j;
+    const layers=hits(shell,[x,3.62,z],[0,-1,0],.026);
+    expect(layers).toHaveLength(1);
+    expect(layers[0].point.y).toBeCloseTo(3.59835,5);
+    expect(down(x,z-.012,3.62)).toBeCloseTo(3.6,5);
+    if(i!==3)expect(down(x+.3,z-.012,3.62)).toBeCloseTo(3.592,5);
+  }
+});

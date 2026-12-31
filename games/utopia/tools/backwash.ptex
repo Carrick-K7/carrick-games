@@ -1,0 +1,153 @@
+{
+  "label": "Graph",
+  "name": "SouthStrand",
+  "node_position": {
+    "x": 0,
+    "y": 0
+  },
+  "parameters": {},
+  "type": "graph",
+  "nodes": [
+    {
+      "name": "Quartz",
+      "type": "perlin",
+      "node_position": {
+        "x": -640,
+        "y": -180
+      },
+      "parameters": {
+        "scale_x": 834,
+        "scale_y": 419,
+        "iterations": 3,
+        "persistence": 0.571
+      },
+      "seed_int": 593770
+    },
+    {
+      "name": "Swash",
+      "type": "perlin",
+      "node_position": {
+        "x": -640,
+        "y": 110
+      },
+      "parameters": {
+        "scale_x": 13,
+        "scale_y": 7,
+        "iterations": 5,
+        "persistence": 0.482
+      },
+      "seed_int": 216840
+    },
+    {
+      "name": "Backwash",
+      "type": "shader",
+      "parameters": {},
+      "node_position": {
+        "x": -284,
+        "y": -132
+      },
+      "seed_int": 0,
+      "shader_model": {
+        "name": "Ebb tide",
+        "shortdesc": "Quartz, shell chips and rippling backwash",
+        "longdesc": "Seamless height, 1.44 by 0.72 metre patch on the beach in South Bay.",
+        "inputs": [
+          {
+            "name": "fine",
+            "label": "Mineral sand",
+            "default": "0.5",
+            "type": "f"
+          },
+          {
+            "name": "vein",
+            "label": "Ripple break-up",
+            "default": "0.5",
+            "type": "f"
+          }
+        ],
+        "parameters": [],
+        "global": "",
+        "instance": [
+          "vec3 $(name)_hash(vec2 grid){",
+          "  vec3 p=fract(grid.xyx*vec3(.113,.093,.132));",
+          "  p+=dot(p,p.zxy+32.771);",
+          "  return fract((p.xxy+p.zyz)*p.yzx);",
+          "}",
+          "float $(name)_detritus(vec2 uv,vec2 count,vec2 seed){",
+          "  vec2 p=uv*count;",
+          "  vec3 centre=$(name)_hash(floor(p)+seed);",
+          "  vec3 habit=$(name)_hash(floor(p)+seed.yx+25.);",
+          "  vec2 delta=fract(p)-(.33+.34*centre.xy);",
+          "  float phi=centre.z*6.2831853;",
+          "  vec2 axis=vec2(cos(phi),sin(phi));",
+          "  vec2 q=vec2(dot(delta,axis),dot(delta,vec2(axis.y,-axis.x)));",
+          "  q.y*=mix(1.21,2.72,habit.x);",
+          "  float c=1.-smoothstep(.032,.154+.136*habit.z,length(q));",
+          "  float sharp=1.-smoothstep(.091,.227,abs(q.x+q.y));",
+          "  return c*sharp*(habit.y-.32);",
+          "}",
+          "float $(name)_ebb(vec2 uv,float grit,float swash){",
+          "  vec2 a=uv*6.283185307;",
+          "  float bend=1.7*sin(a.x+1.4*cos(a.y*2.))+.371*sin(a.y*3.-a.x*4.);",
+          "  float wave=sin(a.y*9.+a.x*2.+bend+swash*4.);",
+          "  float tide=mix(wave,.271*sin(a.y*11.-a.x*3.+bend),smoothstep(.38,.619,swash));",
+          "  float chips=$(name)_detritus(uv,vec2(173.,87.),vec2(51.,27.));",
+          "  float pits=$(name)_detritus(uv,vec2(318.,159.),vec2(11.,73.));",
+          "  float lip=smoothstep(.62,1.,tide);",
+          "  return clamp(.478+.94*(grit-.5)+.127*(swash-.5)+.096*tide+.032*lip+.721*chips-.476*pits,0.,1.);",
+          "}"
+        ],
+        "code": "",
+        "outputs": [
+          {
+            "f": "$(name)_ebb($uv,$fine($uv),$vein($uv))",
+            "shortdesc": "Beach sand",
+            "longdesc": "Linear packed elevation from low-water pockets to rolled grains"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Material",
+      "type": "material",
+      "node_position": {
+        "x": 54,
+        "y": -210
+      },
+      "parameters": {
+        "albedo_color": {
+          "type": "Color",
+          "r": 1,
+          "g": 1,
+          "b": 1,
+          "a": 1
+        },
+        "size": 8,
+        "metallic": 0,
+        "roughness": 0.82,
+        "normal_scale": 1
+      },
+      "seed_int": 0
+    }
+  ],
+  "connections": [
+    {
+      "from": "Quartz",
+      "from_port": 0,
+      "to": "Backwash",
+      "to_port": 0
+    },
+    {
+      "from": "Swash",
+      "from_port": 0,
+      "to": "Backwash",
+      "to_port": 1
+    },
+    {
+      "from": "Backwash",
+      "from_port": 0,
+      "to": "Material",
+      "to_port": 0
+    }
+  ]
+}

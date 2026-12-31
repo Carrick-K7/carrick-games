@@ -45,7 +45,7 @@ for(let j=0;j<=5600;j++){
   for(const [i,v] of traffic.entries()){
     const style=[2,0,4,3,5][i]
     const angle=i===3?ferry(t).a:Math.atan2(-v.w,v.z)
-    const y=waterLine(t,v.x),h=sections[style]
+    const y=waterLine(t,v.x,v.y),h=sections[style]
     const draft=sea-y+h.draft
     low=Math.min(low,draft)
     high=Math.min(high,y+h.bulwark-sea)
@@ -129,6 +129,7 @@ for(const key of [pad,distantCanopies.get(pad)]){
   seams+=edges.size
 }
 function checkRoom(pose,floor,length,width,height,count) {
+  assert([pose.x,pose.y,pose.z,pose.a].every(Number.isFinite),'Invalid cabin origin')
   const inv=new T.Matrix4().makeRotationY(pose.a).setPosition(pose.x,pose.y,pose.z).invert()
   const bounds=new T.Box3(), decks=[],foot=[], cushions=[],restsInRoom=[]
   let pads=0
@@ -174,12 +175,14 @@ function checkRoom(pose,floor,length,width,height,count) {
     contacts++
   }
 }
-for(const style of [0,2,3]){
+// Also test away from the origin. Both horizontal coordinates contribute
+// to wave displacement, even with the same cabin and simulation clock.
+for(const style of [0,2,3])for(const [x,z,t] of [[0,0,0],[-125.4,81.2,48]]){
   solids.reset()
-  const y=waterLine(0,0)
-  floating(solids,0,0,.37,0,style)
-  const ferry=style===3,x=ferry?-.031:-.439
-  checkRoom({x:x*Math.cos(.37),y,z:-x*Math.sin(.37),a:.37},ferry?.701:.574,
+  const y=waterLine(t,x,z),a=.37
+  floating(solids,x,z,a,t,style)
+  const ferry=style===3,offset=ferry?-.031:-.439
+  checkRoom({x:x+offset*Math.cos(a),y,z:z-offset*Math.sin(a),a},ferry?.701:.574,
     ferry?4.441:2.804,ferry?2.119:1.51,ferry?1.904:1.347,ferry?13:7)
 }
 solids.reset()

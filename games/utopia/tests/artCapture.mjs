@@ -1,4 +1,7 @@
 import { floorViews } from './floorViews.mjs'
+import { strandViews } from './strandViews.mjs'
+import { seaViews } from './seaViews.mjs'
+import { farmViews } from './farmViews.mjs'
 import { slopeViews, hikeViews, hikerView } from './slopeViews.mjs'
 import { hedgeViews } from './hedgeViews.mjs'
 import { canopyViews } from './canopyViews.mjs'
@@ -35,6 +38,9 @@ const storeys = ['floorSun','floorRain','floorDetail'].includes(suite)
 if (storeys) samples.push(...floorViews(suite,lights))
 if (['icons','vistas','building','compass'].includes(suite)) samples.push(...skylineViews(suite,lights))
 if (['airframes','terminal','gates'].includes(suite)) samples.push(...flightViews(suite,lights))
+if (['breakwaters','beaches','beachcombing','strandContext'].includes(suite)) samples.push(...strandViews(suite,lights))
+if (['waves','harbours','wake'].includes(suite)) samples.push(...seaViews(suite,lights))
+if (['cottages','crops','harvest'].includes(suite)) samples.push(...farmViews(suite,lights))
 if (suite === 'hike') samples.push(...hikeViews())
 if (['granite','snowfall','rushes'].includes(suite)) samples.push(...slopeViews(suite,lights))
 if (['shrubbery','forestFloor','ecotone'].includes(suite)) samples.push(...hedgeViews(suite,lights))
@@ -401,7 +407,7 @@ try {
     if (offline || u.origin !== 'https://localhost' || !u.pathname.startsWith('/utopia/')) return r.abort()
     const path = resolve(base, u.pathname.slice(8) || 'index.html')
     assert(path.startsWith(base + sep))
-    const map=/\/(mapleSurface|kilnSurface|loomSurface|limestone|brick|asphalt|sward|gneiss)-[^/]+\.png$/.exec(u.pathname)
+    const map=/\/(mapleSurface|kilnSurface|loomSurface|limestone|brick|asphalt|sward|gneiss|backwash)-[^/]+\.png$/.exec(u.pathname)
     if(probe && map)return probe.respond(r,path,map[1])
     return r.fulfill({ path })
   })
@@ -424,6 +430,8 @@ try {
     })
     assert.equal(home,2198)
   }
+  if(await page.evaluate(()=>!!game.display.u.backwash))
+    await page.waitForFunction(()=>game.display.u.backwash.value.image?.naturalWidth===2048)
   const mineral = await page.evaluate(() => !!game.display.u.gneiss)
   if (mineral) await page.waitForFunction(() => game.display.u.gneiss.value.image?.naturalWidth === 2048)
   const lawn = await page.evaluate(() => !!game.display.u.sward)
@@ -476,7 +484,8 @@ try {
     d.r.setSize(x, y, false)
     d.target.setSize(x, y)
     d.glow.setSize(Math.ceil(x / 4), Math.ceil(y / 4))
-    d.reflection.setSize(Math.ceil(x * .54), Math.ceil(y * .54))
+    const fraction=d.refraction?.target ? .875 : .54
+    d.reflection.setSize(Math.ceil(x * fraction), Math.ceil(y * fraction))
     d.fx.pixel.value.set(1 / x, 1 / y)
   }, native)
   if (native) await resize()

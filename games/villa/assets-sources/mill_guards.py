@@ -3,6 +3,7 @@ Generate only the manufacturing profiles for the existing linear sweeps.
 """
 from argparse import ArgumentParser
 from pathlib import Path
+from math import hypot
 from json import dumps
 import build123d as b
 
@@ -23,8 +24,17 @@ def profile():
     def p(a, h):
         return (a, 0, h)
     arc = b.Bezier(p(*start[-1]), p(38, 20), p(25, 26), p(0, 26))
+    # The rolled edge of each coupling is visible in silhouette. Sample the
+    # design curve by arc length and check the chord at its midpoint in mm.
+    steps = 50
     tip = [(round(v.X, 4), round(v.Z, 4)) for v in
-           (arc.position_at(i / 10) for i in range(1, 11))]
+           (arc.position_at(i / steps) for i in range(1, steps + 1))]
+    errors = []
+    for i, ((x, z), (u, v)) in enumerate(zip([start[-1]] + tip, tip)):
+        mid = arc.position_at((i + .5) / steps)
+        errors.append(hypot(mid.X - (x + u) / 2, mid.Z - (z + v) / 2))
+    assert max(errors) < .02
+    print('Maximum sampled cap chord error (mm)', max(errors))
     half = start + tip
     grip = half + [(-x, h) for x, h in half[-2::-1]]
     stock = sweep(grip, 1000, (max(x for x, _ in grip)*2, 1000, 47))

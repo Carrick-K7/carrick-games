@@ -30,6 +30,65 @@ export function accessCovers(k: Kit, e: Edge, from: number, to: number) {
 // offset. Drawn district streets use the same units on a scaled box.
 // Keep the pattern fixed to the street as the player turns or zooms.
 export const pavingShader = `
+// Cast saddle and bronze mooring ring. Dimensions in the CAD frame,
+// millimetres from the wall for the saddle, from the torus for the hoop.
+vec3 quayHardware(inout vec3 base,vec3 q,vec3 localN,vec3 n,vec3 eye,bool hoop){
+ vec3 p=q*(hoop?vec3(298.):vec3(336.,336.,137.));
+ float pixel=length(fwidth(p));
+ float detail=1.-smoothstep(.96,6.7,pixel);
+ vec2 uv=p.xy+p.z*vec2(.687,-.516);
+ float grain=noise(uv*.00291)-.5;
+ float fleck=noise(uv*.00027)+.367*grain;
+ float occ=1.,polish=0.,rim=0.;
+ vec3 metal=vec3(.838,.918,.956);
+ if(hoop){
+   // The crown passes through the bearing. A rope pulls at the opposite
+   // inner surface, polishing the patina where the load is transferred.
+   float inner=1.-smoothstep(116.,132.,length(p.xy));
+   float seat=smoothstep(96.,124.,p.y);
+   float contact=max(seat,inner*smoothstep(84.,109.,-p.y));
+   float patina=smoothstep(.403,.885,fleck+.074*inner)*(1.-contact);
+   base=mix(vec3(.622,.43,.272),vec3(.263,.442,.387),.583*patina);
+   base=mix(base,vec3(.817,.64,.376),.83*contact);
+   base*=.92+grain*.23*detail;
+   metal=mix(vec3(.94,.743,.507),vec3(.683,.797,.751),patina);
+   polish=clamp(.63+.31*contact-.39*patina,0.,1.);
+   occ*=1.-.56*seat*(1.-smoothstep(29.,66.,abs(p.x)));
+ }else{
+   vec2 bolt=abs(p.xy)-vec2(122.,69.);
+   float dist=length(bolt);
+   float boltHead=(1.-step(17.,dist))*step(25.95,p.z);
+   float washer=(1.-step(20.,dist))*step(22.98,p.z);
+   float zinc=max(boltHead,washer);
+   vec2 root=abs(p.xy)-vec2(38.,51.);
+   float recess=1.-smoothstep(21.5,26.5+pixel,dist);
+   float neck=1.-smoothstep(1.,24.,length(max(vec2(0.),root)));
+   float bore=1.-smoothstep(30.5,34.+pixel,length(p.yz-vec2(0.,86.)));
+   float bevel=smoothstep(.02,.54,1.-abs(localN.z))*smoothstep(24.,29.,p.z);
+   rim=bevel*(1.-smoothstep(30.,32.,p.z))*(1.-recess);
+   // The root and the counterbores are sheltered from the open sky.
+   occ=1.-.494*neck*(1.-smoothstep(30.,49.,p.z));
+   occ*=1.-.563*recess*(1.-zinc);
+   occ*=1.-.56*bore*(1.-smoothstep(26.,39.,abs(p.x)));
+   occ*=1.-.36*(washer-boltHead);
+   vec3 steel=base*vec3(.934,1.037,1.077);
+   steel*=.93+detail*(.162*grain+.083*(fleck-.5));
+   base=mix(steel,vec3(.737,.775,.767)*(.92+.248*grain*detail),zinc);
+   base+=vec3(.214,.247,.258)*rim;
+   polish=.214+.487*zinc+.21*rim;
+ }
+ vec3 ray=reflect(-eye,n);
+ float facing=clamp(dot(n,eye),0.,1.);
+ float sky=smoothstep(-.187,.539,ray.y);
+ float band=exp(-abs(ray.y-.123)*mix(4.,11.,polish));
+ vec3 reflected=mix(vec3(.054,.163,.168)*(.35+.65*day),skyColor(ray),sky);
+ float edge=.165+.835*pow(1.-facing,4.);
+ float gloss=clamp(polish+.169*wet+.113*detail*grain,0.,1.);
+ float highlight=pow(max(0.,dot(ray,sun)),mix(19.,141.,gloss));
+ vec3 env=reflected*(.18+.54*gloss+.41*edge)+vec3(.88,.942,1.)*band*(.081+.379*gloss)*day;
+ base*=occ*(1.-.126*wet);
+ return occ*metal*(env+highlight*(.37+.39*gloss)*day*(1.-.86*rain));
+}
 vec3 pavingStone(vec3 a,vec2 p,bool curb,inout vec3 n){
  float fade=1.-smoothstep(14.,38.,distance(P,cameraPosition));
  if(fade<=0.)return a;
@@ -105,11 +164,19 @@ vec3 tideFinish(sampler2D stoneMap,vec3 base,vec2 uv,vec3 world,float layer,inou
  base*=1.+(.49*(grain.x-.502)+.085*(hash(floor(unit))-.5)-.236*joint)*detail;
  n=fibreNormal(world,xy,n,(grain.yz-.502)*(.375*detail));
  if(layer==1.){
-   float line=world.y+.048*noise(vec2(uv.x*.89,9.39))+.038*(grain.x-.502);
-   float wetLine=1.-smoothstep(-.385,-.108,line);
-   float salt=1.-smoothstep(.006,.048,abs(line+.135));
-   base*=mix(vec3(1.),vec3(.43,.582,.549),wetLine);
-   base+=vec3(.117,.104,.081)*salt*detail;
+   float tide=world.y+.87-elevation(world.xz);
+   float cloud=noise(vec2(uv.x*.0083,world.y*.011));
+   float streak=noise(vec2(uv.x*.045,world.y*.027)+.009*cloud);
+   float seep=.46*cloud+.34*streak+.2*noise(xy*.128);
+   float line=tide+.052*(seep-.5)+.038*(grain.x-.502);
+   float sub=1.-smoothstep(.016,.158,line);
+   float damp=1.-smoothstep(.072,.492,line);
+   float salt=1.-smoothstep(.011,.072,abs(world.y+.359+.097*(seep-.5)));
+   float algae=smoothstep(.287,.758,.39*grain.x+.61*seep)*damp;
+   base*=mix(vec3(1.),vec3(.611,.705,.749),damp);
+   base=mix(base,base*vec3(.476,.688,.487),algae);
+   base+=vec3(.157,.133,.102)*salt*detail*(.44+.56*seep);
+   base*=1.-.227*sub;
  }
  return base;
 }

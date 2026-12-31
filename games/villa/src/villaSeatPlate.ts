@@ -7,6 +7,6 @@ export const VILLA_SEAT_CONTACTS = {
     "bytes": 1744588,
     "sha256": "7cb6d565b14309829c8f9dd0e132579e2b38426cdc39b09dd81345e7e07770b7",
     "raw": "6c9c668c39592feeeca86983c3db0be29acc5d508065ce0248bcef71d397cb78",
-    "input": "3463926b495220d7fb4ff3ee3c5ef1214ad306cc3bc6dcaf12d699c807ca9f91"
+    "input": "2a254877f3b51ff82c9be1f47ad97c4a0e91534999852694e9f8752a2441b421"
   }
 } as const;

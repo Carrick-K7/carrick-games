@@ -1,5 +1,5 @@
 import * as T from './vendor/three.core.js';
-import {onFullSize} from './preparation.js?v=2.22.43'
+import {onFullSize} from './preparation.js?v=2.22.51'
 const primitives={
  cube:new T.BoxGeometry(),plane:new T.PlaneGeometry(),ball:new T.SphereGeometry(.5,10,7),smooth:new T.SphereGeometry(.5,16,10),
  wheel:new T.TorusGeometry(.45,.05,6,20),cyl:new T.CylinderGeometry(.5,.5,1,12),round:new T.CylinderGeometry(.5,.5,1,24),silo:new T.CylinderGeometry(.5,.5,1,72),cone:new T.CylinderGeometry(.38,.5,1,10),rock:new T.DodecahedronGeometry(.5,0)
@@ -220,22 +220,78 @@ export function handShadows(root){
  })
 }
 const asImage=image=>image
-export function texImage(image,prepare=asImage){
+// Some drivers decode a large HTML image again at texSubImage2D.
+// Stage large colour sheets from their completed responses. WebGL
+// ignores UNPACK_FLIP_Y_WEBGL on ImageBitmap, so flip while decoding.
+// The unflipped HTML master stays in art for Raster and context restore.
+export async function uploadSurface(tex,full,encoded,limit,transparent=false){
+ const change=image=>{
+  tex.dispose()
+  tex.image=image
+  tex.needsUpdate=true
+ }
+ if(!encoded||!limit||limit<Math.max(full.width,full.height)||
+    typeof createImageBitmap!=='function'||!tex.flipY||tex.onUpdate){
+  change(full)
+  return
+ }
+ const initial=tex.image,version=tex.version
+ let disposed=false,oriented=false,straight=!transparent,bitmap
+ const cancel=()=>{disposed=true}
+ tex.addEventListener('dispose',cancel)
+ try{
+  bitmap=await createImageBitmap(encoded,{
+   get imageOrientation(){oriented=true;return 'flipY'},
+   // A transparent cloud uses straight alpha. A browser ignoring this
+   // option would darken its edges a second time during blending.
+   get premultiplyAlpha(){straight=true;return 'none'}
+  })
+ }catch{
+  // The normal decoded image remains valid, including on older devices.
+ }finally{tex.removeEventListener('dispose',cancel)}
+ if(disposed||initial!==tex.image||version!==tex.version){
+  bitmap?.close()
+  return
+ }
+ if(!oriented||!straight||!tex.flipY||tex.onUpdate||bitmap?.width!==full.width||bitmap?.height!==full.height){
+  bitmap?.close()
+  change(full)
+  return
+ }
+ change(bitmap)
+ // Release the staging image immediately after the first upload, or
+ // on disposal. If no frame uses it, fall back to the decoded original
+ // instead of holding a second 2K bitmap indefinitely in a paused tab.
+ const release=()=>{
+  clearTimeout(expiry)
+  tex.removeEventListener('dispose',release)
+  if(tex.onUpdate===release)tex.onUpdate=null
+  if(tex.image===bitmap)tex.image=full
+  bitmap.close()
+ }
+ const expiry=setTimeout(release,4000)
+ tex.onUpdate=release
+ tex.addEventListener('dispose',release)
+}
+export function texImage(image,prepare=asImage,sheetLimit=0){
  const tex=new T.Texture(prepare(image))
- onFullSize(image,full=>{
+ const unsubscribe=onFullSize(image,(full,encoded)=>{
+  tex.removeEventListener('dispose',unsubscribe)
+  if(sheetLimit&&encoded&&prepare===asImage)return uploadSurface(tex,full,encoded,sheetLimit)
   // WebGL 2 allocates immutable storage at the first upload's dimensions.
   // Retire that allocation before reusing this material's texture reference.
   tex.dispose();tex.image=prepare(full);tex.needsUpdate=true
  })
+ if(unsubscribe)tex.addEventListener('dispose',unsubscribe)
  tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4;tex.needsUpdate=true;return tex
 }
 export const lighter=(color,mult=1.65)=>new T.Color(color).multiplyScalar(mult);
-export function paint(images){
+export function paint(images,sheetLimit=0){
  const m={};
  for(const k of ['flat','plate','cement','ground','graphite','gear','light','mark','shiny']){
   const name=k==='gear'?'plate':k;
   const params={vertexColors:true};
-  if(images[name])params.map=texImage(images[name]);
+  if(images[name])params.map=texImage(images[name],asImage,k==='ground'?sheetLimit:0);
   if(k==='light'||k==='mark')m[k]=new T.MeshBasicMaterial(params);
   else if(k==='shiny'||k==='gear'||k==='graphite')m[k]=new T.MeshPhongMaterial({...params,specular:0x526073,shininess:k==='shiny'?36:15});
   else m[k]=new T.MeshLambertMaterial(params)

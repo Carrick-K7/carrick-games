@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
 import {loadArt} from '../tools/framebench.cjs'
-import {viewmodel} from '../dist/models.js?v=2.22.43'
-import {paint} from '../dist/geo.js?v=2.22.43'
-import {dress} from '../dist/collection.js?v=2.22.43'
-import {galleryItems,blades} from '../dist/loadout.js?v=2.22.43'
-import {finish} from '../dist/finish.js?v=2.22.43'
+import {viewmodel} from '../dist/models.js?v=2.22.51'
+import {paint} from '../dist/geo.js?v=2.22.51'
+import {dress} from '../dist/collection.js?v=2.22.51'
+import {galleryItems,blades} from '../dist/loadout.js?v=2.22.51'
+import {finish} from '../dist/finish.js?v=2.22.51'
 
 globalThis.document={createElement:()=>createCanvas(1,1)}
 const art=await loadArt(),fallback=dress(paint(art),art),gpu=dress(paint(art),art)
