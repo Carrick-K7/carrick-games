@@ -1,3 +1,4 @@
+import { cutFaces } from './villaGeometryAssembly.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FittingSkin } from './villaFittingGeometry.js';
@@ -9,7 +10,7 @@ const hems=new WeakMap<THREE.BufferGeometry,Float32Array>();
 export function cutTufts(source:THREE.BufferGeometry){
   const edge=hems.get(source);
   if(!edge)throw Error('Missing developed tuft pattern');
-  const g=source.toNonIndexed(),q=g.getAttribute('uv');
+  const g=cutFaces(source),q=g.getAttribute('uv');
   q.array.set(edge,q.count*2-edge.length);
   hems.delete(source);
   source.dispose();

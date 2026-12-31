@@ -1,3 +1,4 @@
+import { cutFaces, measureStock, placeStock } from './villaGeometryAssembly.js';
 import { footBench,type Bench } from './villaQuietBench.js';
 import type { SeatFitting } from './villaSeatCording.js';
 import { VILLA_BEDROOM_LAYOUT } from './villaBedroomLayout.js';
@@ -35,12 +36,12 @@ function floorSet(root:THREE.Object3D,stock:VillaCloseStock,m:FurnitureKit['m'],
       const add:Upright=(key,raw,label)=>{
         if(fine&&bench&&label==='cushion')bench.trim.pin(raw,'flax',tint,0,0,0,0,0,0);
         if(edge&&fine&&label==='seat')edge.pin(raw,cut,tint,0,0,0,0,0,0);
-        let piece=raw.index?raw.toNonIndexed():raw;
+        let piece=raw.index?cutFaces(raw):raw;
         if(piece!==raw)raw.dispose();
         if(key==='cover')piece=dress(piece,cut,tint);
         if(key==='ferrule')chartBrass(piece);
         if(key==='walnut'||key==='oak')chartMillStock(piece,key,true,part++,true);
-        piece.applyMatrix4(frame);
+        placeStock(piece,frame);
         if(batch.collect(finish[key],piece))return;
         const list=pieces.get(key);
         if(list)list.push(piece);else pieces.set(key,[piece]);
@@ -56,7 +57,7 @@ function floorSet(root:THREE.Object3D,stock:VillaCloseStock,m:FurnitureKit['m'],
       const g=mergeGeometries(list,false);
       if(!g)throw Error('Mismatched chair profiles '+key);
       g.userData.villaRigidBatch=true;
-      g.computeBoundingSphere();
+      measureStock(g,false);
       const mesh=new THREE.Mesh(g,finish[key]);
       mesh.castShadow=mesh.receiveShadow=true;
       mesh.name='joinery/seats-'+tier+'-'+key;

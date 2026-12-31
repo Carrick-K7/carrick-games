@@ -1,3 +1,4 @@
+import { cutFaces, measureStock, placeStock } from './villaGeometryAssembly.js';
 import { carvedPile } from './villaSuitePile.js';
 import { fitBower } from './villaBowerStock.js';
 import { treatmentSupplies } from './villaTreatmentTray.js';
@@ -192,7 +193,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
       }
       material = roomGlows.get(room)!;
     }
-    const g = geometry.index ? geometry.toNonIndexed() : geometry, count = g.getAttribute('position').count;
+    const g = geometry.index ? cutFaces(geometry) : geometry, count = g.getAttribute('position').count;
     if (!g.getAttribute('uv')) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(count * 2), 2));
     const stock = material.userData.villaMillStock, sewn = material.name === 'interior/sewn-textiles';
     if (stock) {
@@ -202,7 +203,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     } else if (sewn && !g.hasAttribute('uv1')) g.setAttribute('uv1',g.getAttribute('uv').clone());
     if (sewn && !g.hasAttribute('uv2')) throw Error('Missing measured bolt');
     if (material === brass) chartBrass(g);
-    if (g !== geometry) geometry.dispose(); g.applyMatrix4(frame.clone().multiply(transform));
+    if (g !== geometry) geometry.dispose(); placeStock(g,frame.clone().multiply(transform));
     for (const key of Object.keys(g.attributes)) if (key !== 'position' && key !== 'normal' && key !== 'uv' && !(key==='uv1'&&(sewn||stock)) && !((key==='uv2'||key==='uv3')&&sewn) && !(key==='color'&&material.vertexColors)) g.deleteAttribute(key);
     if (material === linen) shades.chart(g,shadeRoom);
     if (material === sage || material === terra) chartTerraceCloth(g, terrace, material === terra);
@@ -212,7 +213,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     // the fold with the rugs and beds on every floor.
     if (sewn && geometry.userData.villaFoldedWool) {
       g.userData.villaRigidBatch=true;
-      g.computeBoundingBox(); g.computeBoundingSphere();
+      measureStock(g);
       const cover=new THREE.Mesh(g,material);
       cover.name='upholstery/folded-wool';
       cover.castShadow=cover.receiveShadow=true;
@@ -770,7 +771,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   const cases = mergeGeometries(cushions, false);
   if (!cases) throw Error('Invalid loose cushions');
   cases.userData.villaRigidBatch = true;
-  cases.computeBoundingSphere();
+  measureStock(cases,false);
   const pillows = new THREE.Mesh(cases, sewn);
   pillows.name = 'upholstery/loose-cushions';
   pillows.castShadow = pillows.receiveShadow = true;
@@ -782,7 +783,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     const geometry = mergeGeometries(parts, false);
     if (!geometry) throw Error('Invalid furnishing stock '+material.name);
     geometry.userData.villaRigidBatch = true;
-    geometry.computeBoundingSphere(); staticVertices += geometry.getAttribute('position').count;
+    measureStock(geometry,false); staticVertices += geometry.getAttribute('position').count;
     const mesh = new THREE.Mesh(geometry, material); mesh.name = 'Batched villa details'; mesh.castShadow = !material.transparent; mesh.receiveShadow = !material.transparent; root.add(mesh);
     closeStock.bind(mesh,material,parts);
     serviceStock.bind(mesh,material,parts);

@@ -1,3 +1,4 @@
+import { measureStock, placeStock } from './villaGeometryAssembly.js';
 import { cutTufts } from './villaKnottedFringe.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -40,7 +41,7 @@ export function makeDuvet(root:THREE.Object3D,toggle:VillaCloseStock,material:TH
   const far=mergeGeometries(cuts,false);
   if(!far)throw Error('Mismatched bedding charts');
   for(const piece of cuts)piece.dispose();
-  far.applyMatrix4(frame);
+  placeStock(far,frame);
   far.userData.villaRigidBatch=true;
   const mesh=new THREE.Mesh(far,material);
   indexVillaRigidSurfaces(mesh);
@@ -55,7 +56,7 @@ export function makeDuvet(root:THREE.Object3D,toggle:VillaCloseStock,material:TH
   select.set(ids.subarray(end),shared);
   near.setIndex(new THREE.BufferAttribute(select,1));
   far.setIndex(new THREE.BufferAttribute(ids.slice(0,end),1));
-  far.computeBoundingBox();far.computeBoundingSphere();
+  measureStock(far);
   mesh.name='joinery/'+bed.id+'-linen';
   mesh.castShadow=mesh.receiveShadow=true;
   root.add(mesh);toggle.variant(mesh,near);

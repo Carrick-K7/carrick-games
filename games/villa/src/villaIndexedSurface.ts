@@ -67,13 +67,14 @@ function hashVertex(planes: Plane[], vertex: number) {
 function sameVertex(planes: Plane[], a: number, b: number) {
   for (let p = 0; p < planes.length; p++) {
     const { words, size } = planes[p], x = a * size, y = b * size;
-    for (let k = 0; k < size; k++) if (words[x + k] !== words[y + k]) return false;
+    if (words[x]!==words[y]||words[x+1]!==words[y+1]||
+        (size>=3&&words[x+2]!==words[y+2])||(size===4&&words[x+3]!==words[y+3])) return false;
   }
   return true;
 }
 
 /** A zero result leaves the geometry and all its original buffers untouched. */
-function indexGeometry(g: THREE.BufferGeometry, count: number, scratch: Scratch): number {
+function indexGeometry(g: THREE.BufferGeometry, count: number, scratch: Scratch, useWeave=true): number {
   const draw = g.drawRange;
   if (g.userData.animated === true || g.indirect || g.morphTargetsRelative || Object.keys(g.morphAttributes).length ||
       !Number.isSafeInteger(draw.start) || draw.start < 0 || (draw.count !== Infinity && (!Number.isSafeInteger(draw.count) || draw.count < 0))) return 0;
@@ -100,11 +101,23 @@ function indexGeometry(g: THREE.BufferGeometry, count: number, scratch: Scratch)
   const limit16 = Math.min(MAX_UINT16_VERTICES, Math.floor(count * (.875 - 2 / stride)));
   const limit32 = Math.floor(count * (.875 - 4 / stride));
   const limit = Math.max(limit16, limit32);
+  // The largest linen meshes have four texture charts at every corner.
+  // Position and the grain chart locate a bucket. A collision must still
+  // compare *all* attribute bits. Keep the original hash as a fallback
+  // for degenerate charts with many different normals at a single point.
+  const positions=useWeave && count>=65536 && planes.length===7 && planes.find(a=>a.name==='position')?.words;
+  const yarn=positions && planes.find(a=>a.name==='uv1')?.words;
   let unique = 0, collisionBudget = count * 8;
   for (let group = 0; group < (g.groups.length || 1); group++) {
     const range = g.groups[group], start = range?.start ?? 0, stop = start + (range?.count ?? count);
     for (let i = start; i < stop; i++) {
-      let slot = hashVertex(planes, i) & mask;
+      let slot:number;
+      if(positions && yarn){
+        const h=Math.imul(positions[i*3],0x9e3779b1)^Math.imul(positions[i*3+1],0x85ebca77)^
+          Math.imul(positions[i*3+2],0xc2b2ae3d)^Math.imul(yarn[i*2],0x27d4eb2f)^yarn[i*2+1];
+        const mixed=Math.imul(h^(h>>>16),0x7feb352d);
+        slot=(mixed^(mixed>>>15))&mask;
+      }else slot=hashVertex(planes,i)&mask;
       for (;;) {
         const source = slots[slot] - 1;
         // Zero (or an entry in an earlier group) denotes an empty slot in this group.
@@ -114,7 +127,7 @@ function indexGeometry(g: THREE.BufferGeometry, count: number, scratch: Scratch)
           break;
         }
         if (sameVertex(planes, i, source)) { remap[i] = remap[source]; break; }
-        if (--collisionBudget === 0) return 0; // Bound even a pathological chain, without a partial edit.
+        if (--collisionBudget === 0) return yarn ? indexGeometry(g,count,scratch,false) : 0;
         slot = (slot + 1) & mask;
       }
     }

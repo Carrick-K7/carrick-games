@@ -15,11 +15,16 @@ export function bail(fine:boolean){
 
 export function frontAt(x:number){
   const u=1000*x;
-  for(let i=1;i<standCuts.blade.length;i++){
-    const [a,b]=standCuts.blade[i-1],[s,t]=standCuts.blade[i];
-    if(s>=u)return .001*THREE.MathUtils.lerp(b,t,(u-a)/(s-a));
+  // The die stations are strictly ordered in x, including the two ends.
+  const stations=standCuts.blade;
+  let lo=1, hi:number=stations.length;
+  while(lo<hi){
+    const mid=(lo+hi)>>>1;
+    if(stations[mid][0]>=u)hi=mid;else lo=mid+1;
   }
-  throw Error('Past the bent leaf');
+  if(lo===stations.length)throw Error('Past the bent leaf');
+  const [a,b]=stations[lo-1],[s,t]=stations[lo];
+  return .001*THREE.MathUtils.lerp(b,t,(u-a)/(s-a));
 }
 
 /** Quarter sawn veneers taken from either side of the same cut. Both
