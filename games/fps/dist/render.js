@@ -1,34 +1,34 @@
-import {holdPose,rigState,releaseRig,primeRig,resolveRig,startRig,advanceRig,drawRig} from './rig-detail.js?v=2.22.48'
-import {Plumes} from './plumes.js?v=2.22.48'
-import {ignition,mistSheet} from './ignition.js?v=2.22.48'
-import {tracerPool,streak} from './tracer.js?v=2.22.48'
-import {fleetLens,refineScorch,collapsedAtlas} from './fleet.js?v=2.22.48'
-import {demolitionArt} from './demolition-art.js?v=2.22.48'
-import {rocketArt} from './rocket-art.js?v=2.22.48'
-import {serviceTread} from './viaduct.js?v=2.22.48'
-import {roofAt} from './roofs.js?v=2.22.48'
-import {droppedGun,refineContact,squadArms} from './squad.js?v=2.22.48'
-import {deathView} from './fallen.js?v=2.22.48'
-import {fitModel,paintGlass} from './mounts.js?v=2.22.48'
-import {kits} from './world.js?v=2.22.48'
-import {createResolutionController,backingScale,displayLimits} from './resolution-controller.js?v=2.22.48'
-import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.48'
-import {cast,castPose} from './handling.js?v=2.22.48'
-import {Daylight,skyBelt,paintProbe} from './daylight.js?v=2.22.48'
-import {Ruins} from './ruins.js?v=2.22.48'
-import {finish} from './finish.js?v=2.22.48'
-import {deckAt} from './layout.js?v=2.22.48'
-import {Contacts,groundKind} from './contact.js?v=2.22.48'
-import {createLights,contactLight,anchorSun,sizeDepth} from './relight.js?v=2.22.48'
-import {Raster} from './raster.js?v=2.22.48';
+import {holdPose,rigState,releaseRig,primeRig,resolveRig,startRig,advanceRig,drawRig} from './rig-detail.js?v=2.22.49'
+import {Plumes} from './plumes.js?v=2.22.49'
+import {ignition,mistSheet} from './ignition.js?v=2.22.49'
+import {tracerPool,streak} from './tracer.js?v=2.22.49'
+import {fleetLens,refineScorch,collapsedAtlas} from './fleet.js?v=2.22.49'
+import {demolitionArt} from './demolition-art.js?v=2.22.49'
+import {rocketArt} from './rocket-art.js?v=2.22.49'
+import {serviceTread} from './viaduct.js?v=2.22.49'
+import {roofAt} from './roofs.js?v=2.22.49'
+import {droppedGun,refineContact,squadArms} from './squad.js?v=2.22.49'
+import {deathView} from './fallen.js?v=2.22.49'
+import {fitModel,paintGlass} from './mounts.js?v=2.22.49'
+import {kits} from './world.js?v=2.22.49'
+import {createResolutionController,backingScale,displayLimits} from './resolution-controller.js?v=2.22.49'
+import {createRenderDiagnostics} from './render-diagnostics.js?v=2.22.49'
+import {cast,castPose} from './handling.js?v=2.22.49'
+import {Daylight,skyBelt,paintProbe} from './daylight.js?v=2.22.49'
+import {Ruins} from './ruins.js?v=2.22.49'
+import {finish} from './finish.js?v=2.22.49'
+import {deckAt} from './layout.js?v=2.22.49'
+import {Contacts,groundKind} from './contact.js?v=2.22.49'
+import {createLights,contactLight,anchorSun,sizeDepth} from './relight.js?v=2.22.49'
+import {Raster} from './raster.js?v=2.22.49';
 import * as T from './vendor/three.module.js';
-import {around,clamp,rand,dist} from './world.js?v=2.22.48';
-import {handShadows,V,PI,paint,glow} from './geo.js?v=2.22.48';
-import {infantry,dress,collect,finishProp,primeFinishes} from './collection.js?v=2.22.48';
-import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.48';
-import {terrain} from './port.js?v=2.22.48';
+import {around,clamp,rand,dist} from './world.js?v=2.22.49';
+import {handShadows,V,PI,paint,glow} from './geo.js?v=2.22.49';
+import {infantry,dress,collect,finishProp,primeFinishes} from './collection.js?v=2.22.49';
+import {Carriage,viewmodel,poseHands,climbingHands,rover,helicopter} from './models.js?v=2.22.49';
+import {terrain} from './port.js?v=2.22.49';
 
-import {unitQueue,refineRig,gearContact,scorchSheet,depositSheet,plumeSheet,prepare,detailFor,finishQueue} from './preparation.js?v=2.22.48'
+import {unitQueue,refineRig,gearContact,scorchSheet,depositSheet,plumeSheet,prepare,detailFor,finishQueue} from './preparation.js?v=2.22.49'
 export const loadImages=(which='catalog',ids=[],progress)=>prepare(which,ids,progress)
 // A shared prefiltered sky provides directionally consistent reflections on coated and bare surfaces.
 function environment(renderer,art){
@@ -237,7 +237,8 @@ export class Display{
   sh.mapSize.set(2048,2048);sh.normalBias=.055;sh.bias=-.00026;
   this.gl.shadowMap.type=T.PCFSoftShadowMap;this.gl.shadowMap.autoUpdate=false;
   primeRig(this)
-  this.materials=dress(paint(art),art)
+  const sheetLimit=this.soft?0:this.gl.capabilities.maxTextureSize
+  this.materials=dress(paint(art,sheetLimit),art,sheetLimit)
   this.loot=[];this.contactAtlas=art['gear-contact']
   if(!this.soft){
    finish(this.materials)

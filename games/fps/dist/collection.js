@@ -1,12 +1,12 @@
-import {fallState} from './fallen.js?v=2.22.48'
-import {deckAt} from './layout.js?v=2.22.48'
-import {bind,characterPose,hanging} from './motion.js?v=2.22.48'
-import {mannequin} from './skin.js?v=2.22.48'
+import {fallState} from './fallen.js?v=2.22.49'
+import {deckAt} from './layout.js?v=2.22.49'
+import {bind,characterPose,hanging} from './motion.js?v=2.22.49'
+import {mannequin} from './skin.js?v=2.22.49'
 export {characterPose}
 import * as T from './vendor/three.core.js';
-import {texImage,texture} from './geo.js?v=2.22.48';
-import {carryFor} from './carry.js?v=2.22.48'
-import {kits,clamp,trace} from './world.js?v=2.22.48';
+import {texImage,texture} from './geo.js?v=2.22.49';
+import {carryFor} from './carry.js?v=2.22.49'
+import {kits,clamp,trace} from './world.js?v=2.22.49';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Undo tools/packing.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.
@@ -331,14 +331,14 @@ export const openingAlloy={
  MN_Copper:[349,987],
  MN_Wood_Stock:[380,6]
 }
-export function dress(m,art){
+export function dress(m,art,sheetLimit=0){
  // Separate finishes can share one decoded map and one GPU allocation.
  // Scope this cache to the material set, including its full-size callbacks.
  const maps=Object.create(null)
  const create=(name,map,roughness=.75,metalness=0,detail=0,color=0xffffff)=>{
   const params={vertexColors:true,roughness,metalness,color};
   if(map){
-   params.map=maps[map]??=texImage(art[map]);
+   params.map=maps[map]??=texImage(art[map],undefined,sheetLimit);
    if(detail){params.bumpMap=params.map;params.bumpScale=detail}
   }
   const obj=m[name]=new T.MeshStandardMaterial(params);obj.name=name;
