@@ -1,0 +1,186 @@
+{
+ "label": "Yungu • quarter sawn oak, radial grain and flecks",
+ "name": "SZ_QuarterOak",
+ "type": "graph",
+ "node_position": {
+  "x": 0,
+  "y": 0
+ },
+ "parameters": {},
+ "nodes": [
+  {
+   "name": "pores",
+   "type": "noise_white",
+   "node_position": {
+    "x": -520,
+    "y": -400
+   },
+   "parameters": {
+    "size": 9
+   },
+   "seed_int": 803911,
+   "seed_locked": true
+  },
+  {
+   "name": "figure",
+   "type": "perlin",
+   "node_position": {
+    "x": -520,
+    "y": -150
+   },
+   "parameters": {
+    "scale_x": 28,
+    "scale_y": 4,
+    "iterations": 4,
+    "persistence": 0.52
+   },
+   "seed_int": 805632,
+   "seed_locked": true
+  },
+  {
+   "name": "flow",
+   "type": "perlin",
+   "node_position": {
+    "x": -520,
+    "y": 100
+   },
+   "parameters": {
+    "scale_x": 5,
+    "scale_y": 2,
+    "iterations": 3,
+    "persistence": 0.46
+   },
+   "seed_int": 807353,
+   "seed_locked": true
+  },
+  {
+   "name": "vessels",
+   "type": "noise_anisotropic",
+   "node_position": {
+    "x": -520,
+    "y": 350
+   },
+   "parameters": {
+    "scale_x": 176,
+    "scale_y": 12,
+    "smoothness": 0.28,
+    "interpolation": 1
+   },
+   "seed_int": 809074,
+   "seed_locked": true
+  },
+  {
+   "name": "oak",
+   "type": "shader",
+   "node_position": {
+    "x": -30,
+    "y": 30
+   },
+   "parameters": {},
+   "seed_int": 810795,
+   "seed_locked": true,
+   "shader_model": {
+    "name": "White oak, rift",
+    "global": "",
+    "instance": "",
+    "inputs": [
+     {
+      "name": "pores",
+      "type": "f",
+      "label": "pores",
+      "default": "0.5"
+     },
+     {
+      "name": "figure",
+      "type": "f",
+      "label": "figure",
+      "default": "0.5"
+     },
+     {
+      "name": "flow",
+      "type": "f",
+      "label": "flow",
+      "default": "0.5"
+     },
+     {
+      "name": "vessels",
+      "type": "f",
+      "label": "vessels",
+      "default": "0.5"
+     }
+    ],
+    "parameters": [],
+    "outputs": [
+     {
+      "type": "rgb",
+      "rgb": "$(name_uv)_rgb"
+     }
+    ],
+    "code": [
+     "float $(name_uv)_skew = $flow($uv)-0.5;",
+     "float $(name_uv)_f = $figure($uv)-0.5;",
+     "float $(name_uv)_ring = 6.28318530718*(17.0*($uv).x+1.47*$(name_uv)_skew+0.22*$(name_uv)_f);",
+     "float $(name_uv)_fibre = $(name_uv)_ring*3.0+0.11*sin(6.28318530718*($uv).y);",
+     "float $(name_uv)_early = smoothstep(0.32,1.0,sin($(name_uv)_ring));",
+     "float $(name_uv)_late = smoothstep(0.82,1.0,cos($(name_uv)_fibre));",
+     "float $(name_uv)_value = 0.57-0.19*$(name_uv)_early-0.08*$(name_uv)_late + 0.29*$(name_uv)_skew+0.20*$(name_uv)_f + 0.31*($vessels($uv)-0.5)+0.23*($pores($uv)-0.5);",
+     "vec3 $(name_uv)_rgb = vec3(clamp($(name_uv)_value,0.0,1.0));"
+    ]
+   }
+  },
+  {
+   "name": "Material",
+   "type": "material",
+   "node_position": {
+    "x": 365,
+    "y": 30
+   },
+   "parameters": {
+    "albedo_color": {
+     "a": 1,
+     "r": 1,
+     "g": 1,
+     "b": 1,
+     "type": "Color"
+    },
+    "size": 9,
+    "roughness": 0.79,
+    "metallic": 0
+   },
+   "seed_int": 23476,
+   "seed_locked": true
+  }
+ ],
+ "connections": [
+  {
+   "from": "pores",
+   "from_port": 0,
+   "to": "oak",
+   "to_port": 0
+  },
+  {
+   "from": "figure",
+   "from_port": 0,
+   "to": "oak",
+   "to_port": 1
+  },
+  {
+   "from": "flow",
+   "from_port": 0,
+   "to": "oak",
+   "to_port": 2
+  },
+  {
+   "from": "vessels",
+   "from_port": 0,
+   "to": "oak",
+   "to_port": 3
+  },
+  {
+   "from": "oak",
+   "from_port": 0,
+   "to": "Material",
+   "to_port": 0
+  }
+ ]
+}

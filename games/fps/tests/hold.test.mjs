@@ -4,12 +4,12 @@ import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
 import {Box3,Triangle,Vector3} from '../dist/vendor/three.core.js'
 import {loadArt} from '../tools/framebench.cjs'
-import {galleryItems,groupIndex} from '../dist/loadout.js?v=2.22.51'
-import {pickAttachment} from '../dist/attachments.js?v=2.22.51'
-import {Round} from '../dist/sim.js?v=2.22.51'
-import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.22.51'
-import {paint} from '../dist/geo.js?v=2.22.51'
-import {dress} from '../dist/collection.js?v=2.22.51'
+import {galleryItems,groupIndex} from '../dist/loadout.js?v=2.22.53'
+import {pickAttachment} from '../dist/attachments.js?v=2.22.53'
+import {Round} from '../dist/sim.js?v=2.22.53'
+import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.22.53'
+import {paint} from '../dist/geo.js?v=2.22.53'
+import {dress} from '../dist/collection.js?v=2.22.53'
 
 globalThis.document={createElement:()=>createCanvas(1,1)}
 const art=await loadArt(),m=dress(paint(art),art),r=new Round({kit:0,seed:7})

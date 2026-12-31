@@ -13,16 +13,30 @@ export function rigidBounds(
   includeWind = false,
 ) {
   // Wind, escalator steps and the surf move vertices in the vertex shader.
-  // Only the wall test opts into a conservative swept bound for wind.
+  // Walls and the bed camera may use a swept envelope for wind.
+  let retracts = false
   for (let i = 0; i < effects.length; i += 4) {
     const code = effects[i]
     if ((!includeWind && code === 4) || code === 22 || code === 27) return
+    if (code === 4 && effects[i+1] === 0 && effects[i+3] === 1) retracts = true
   }
   local.makeEmpty()
   for (const geometry of variants) {
     if (!geometry) continue
     if (!geometry.boundingBox) geometry.computeBoundingBox()
     local.union(geometry.boundingBox!)
+    // movePlant retracts a spray along its local normal *before* the
+    // instance transform. Bound both ends of that segment for every LOD.
+    // An inclined tree can turn even a horizontal inset into a drop.
+    if (retracts) {
+      const { position, normal, uv } = geometry.attributes
+      if (!normal || !uv) return
+      for (let i = 0; i < position.count; i++) {
+        const inset = uv.getX(i)
+        if (inset > 0) local.expandByPoint(centre.fromBufferAttribute(position, i)
+          .addScaledVector(half.fromBufferAttribute(normal, i), -inset))
+      }
+    }
   }
   local.getCenter(centre)
   local.getSize(half).multiplyScalar(.5)

@@ -1,4 +1,5 @@
 import {cloudBrands,cloudTenants,glyph,cloudSign} from './cloud-shops.js'
+import {bakehouse} from './cloud-bakehouse.js'
 // Grounded by published branch addresses. Offsets along a footprint are art direction, not survey data.
 import {buildings,roads} from './geodata.js'
 import {C,S,PI,zone,local,wall,box,plane,pole,WHITE,clamp} from './geo.js'
@@ -312,8 +313,11 @@ function model(q){
  const light=['tea','phone','bank'].includes(type),metal=light?0x9b9e9f:0x25282a,h=y?3.88:depth>2?5.08:4.27,head=y?1.01:1.23,sill=h-head
  zone(x,z,305)
  local(x,y,z,a,()=>{
-  box(0,h*.5-.045,-depth+.014,w,h+.09,.04,metal)
-  windowDisplay(w,sill,key,depth,art)
+  if(q.slug==='cloud-bread')bakehouse(q,sill)
+  else{
+   box(0,h*.5-.045,-depth+.014,w,h+.09,.04,metal)
+   windowDisplay(w,sill,key,depth,art)
+  }
   for(const s of [-1,1])box(s*(w*.5-.024),h/2,-depth*.5,.139,h,depth,metal)
   box(0,.093,.014,w,.23,.139,metal)
   box(0,sill-head*.04,.12,w+.13,.158,.49,metal,true)

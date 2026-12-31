@@ -1,16 +1,24 @@
-import {fallState} from './fallen.js?v=2.22.51'
-import {deckAt} from './layout.js?v=2.22.51'
-import {bind,characterPose,hanging} from './motion.js?v=2.22.51'
-import {mannequin} from './skin.js?v=2.22.51'
+import {fallState} from './fallen.js?v=2.22.53'
+import {deckAt} from './layout.js?v=2.22.53'
+import {bind,characterPose,hanging} from './motion.js?v=2.22.53'
+import {mannequin} from './skin.js?v=2.22.53'
 export {characterPose}
 import * as T from './vendor/three.core.js';
-import {texImage,texture} from './geo.js?v=2.22.51';
-import {carryFor} from './carry.js?v=2.22.51'
-import {kits,clamp,trace} from './world.js?v=2.22.51';
+import {texImage,texture,nextFrame} from './geo.js?v=2.22.53';
+import {carryFor} from './carry.js?v=2.22.53'
+import {kits,clamp,trace} from './world.js?v=2.22.53';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
+// Required loads and offline tools drive the same decoder without
+// scheduling work between planes or material groups.
+function complete(work){
+ let step
+ do{step=work.next()}while(!step.done)
+ return step.value
+}
 // Undo tools/packing.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.
-export function restoreGeometry(raw){
+export function restoreGeometry(raw){return complete(planes(raw))}
+function* planes(raw){
  const src=new Uint8Array(raw)
  if(!(src[3]&128))return raw
  const colourDelta=src[3]&0x40,zigzag=src[3]&0x20,predicted=src[3]&0x10
@@ -45,6 +53,7 @@ export function restoreGeometry(raw){
      dst[i]=value
     }
    }
+   yield
   }
  }
  if(zigzag){
@@ -56,6 +65,7 @@ export function restoreGeometry(raw){
     previous=(previous+((code>>>1)^-(code&1)))&65535
     view.setUint16(i,previous,true)
    }
+   yield
   }
   let previous=0
   for(const [,faces,bounds] of spans)for(let i=faces;i<bounds;i+=4){
@@ -63,6 +73,7 @@ export function restoreGeometry(raw){
    previous=(previous+((code>>>1)^-(code&1)))>>>0
    view.setUint32(i,previous,true)
   }
+  yield
  }
  // The earlier byte-plane format stored absolute RGB channels.
  if(colourDelta)for(const [start,faces] of spans){
@@ -76,6 +87,7 @@ export function restoreGeometry(raw){
    dst[i]+=dst[i+1]
    dst[i+2]+=dst[i+1]
   }
+  yield
  }
  if(predicted){
   const view=new DataView(dst.buffer)
@@ -190,8 +202,9 @@ function chartScale(name,material){
  // Flight positions use a quarter-scale grid in the archive.
  return (name.startsWith('kestrel')?4:1)*(material==='rubber'?3:2)
 }
-export function unpack(raw){
- raw=restoreGeometry(raw)
+export function unpack(raw){return complete(meshes(raw))}
+function* meshes(raw){
+ raw=yield* planes(raw)
  const view=new DataView(raw);
  const size=view.getUint32(0,true);
  let offset=4+size;
@@ -263,13 +276,27 @@ export function unpack(raw){
    for(let i=0;i<cl;i+=8)for(let j=0;j<4;j++)g.userData.chunks[i+j]*=4
   }
   (out[name]??=[]).push({part,material,g})
+  yield
  }
  if(offset!==raw.byteLength)throw Error('Incomplete mesh archive');
  return out
 }
-export async function decodeModels(buffer){
+export async function decodeModels(buffer,signal){
+ signal?.throwIfAborted()
  if(new Uint8Array(buffer)[0]===31)buffer=await new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
- return unpack(buffer)
+ if(!signal)return unpack(buffer)
+ // Only deferred fittings yield. Check the budget between byte planes
+ // and parts, and publish the geometries together after validation.
+ const work=meshes(buffer)
+ let start=performance.now()
+ for(;;){
+  signal.throwIfAborted()
+  const step=work.next()
+  if(step.done)return step.value
+  if(performance.now()-start<2)continue
+  await nextFrame()
+  start=performance.now()
+ }
 }
 // The existing sky probe supplies both the sharp coating and a much
 // softer secondary reflection. Normal.xy follows the curvature of the

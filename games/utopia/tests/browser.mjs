@@ -801,6 +801,46 @@ try {
   assert.equal(await lifeMode.getAttribute('aria-checked'), 'false')
   assert.equal(await midnight(), previousQuarter + 85)
   console.log('PASS stable life, keyboard switch, protected seasons, saved city and mobile resume')
+  // At the waterline the mirror may sample the local atlas before it is
+  // drawn. Low quality also leaves both sea captures idle for a frame.
+  await painted()
+  const captures = await p.evaluate(() => {
+    const d = game.display, gl = d.r.getContext(), rig = game.camera
+    const level = d.level, update = rig.update
+    const results = []
+    game.world.supply.setWeather(game.world, 0)
+    game.world.setTime(572)
+    rig.stop()
+    rig.update = () => {
+      d.cam.position.set(35.569, .177, 280.046)
+      d.cam.lookAt(33.183, -.264, 241.279)
+      d.cam.updateMatrixWorld()
+      rig.now.d = 3
+    }
+    try {
+      for (const quality of [1, 2, 0, 2]) {
+        d.resize(quality)
+        for (const [map, sampler] of [
+          [d.localShade.atlas, d.u.contactDepth],
+          [d.reflection, d.u.mirrorDepth],
+          [d.refraction.target, d.u.bedDepth],
+        ]) {
+          const z = sampler.value
+          if (z !== map.depthTexture || z.image.width !== map.width || z.image.height !== map.height)
+            throw Error('Stale capture depth at quality ' + quality)
+        }
+        game.frame(0)
+        results.push([gl.getError(), d.refraction.params.w, d.localShade.params.w])
+      }
+    } finally {
+      rig.update = update
+      d.resize(level)
+    }
+    return results
+  })
+  await painted()
+  assert.deepEqual(captures, [[0, 1, 1], [0, 1, 1], [0, 0, 1], [0, 1, 1]])
+  console.log('PASS shoreline depth, local shade and mirror after quality switches')
   assert.deepEqual(errors, [])
   console.log('PASS tour, UI toggle, Web Audio, automatic save, reload, favorites. No JS or shader errors')
 } finally {

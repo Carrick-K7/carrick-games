@@ -1,8 +1,13 @@
-# Carrick Reality · 2.16.1
+# Carrick Reality · 2.17.0
 
-2026 年 12 月 30 日
+2027 年 1 月 1 日
 
 从开始页选择深圳坂田或新加坡。方向键切换，回车进入。两张地图共用浏览器标题和入口，各自保存位置、车辆和行程。设置中的「切换地图」返回开始页。未指定城市的旧版分享链接仍进入坂田。新加坡链接支持 `?city=sg&place=nus`、`?city=sg&place=ntu`、`?city=sg&place=sentosa`、`?city=sg&bus=123&stop=10&ride=0`。stop 从零起算，ride=0 为驾驶。打开指定位置或线路后，该城市从新的位置继续。封面为概念图，实际场景由游戏实时渲染。
+
+## 2.17.0 · 坂田天安云谷 B203 橱窗
+
+- 二层店铺沿用本作已有的天安云谷门牌和楼层资料。底图建筑 717440131 出自 © OpenStreetMap contributors，ODbL。室内采用原创美术配置。
+- [烘焙陈列](qa/visual/oven.py)由 Blender 离线生成，标签及灯光由游戏程序绘制。[橡木](qa/facade/oak.ptex)由本作 Material Maker 1.8 节点图导出。商品、价签和营业场景只用于游戏。
 
 ## 2.16.1 · 文礼换乘站的站台和候车区
 

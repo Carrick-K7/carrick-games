@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import * as T from '../dist/vendor/three.core.js'
-import {Display} from '../dist/render.js?v=2.22.51'
-import {backingScale,displayLimits,createResolutionController} from '../dist/resolution-controller.js?v=2.22.51'
+import {Display} from '../dist/render.js?v=2.22.53'
+import {backingScale,displayLimits,createResolutionController} from '../dist/resolution-controller.js?v=2.22.53'
 
 const gl={MAX_VIEWPORT_DIMS:1,MAX_RENDERBUFFER_SIZE:2,getParameter:key=>key===1?[8192,7680]:8192}
 const full=displayLimits({getContext:()=>gl,capabilities:{maxTextureSize:16384}})

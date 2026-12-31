@@ -66,6 +66,20 @@ async function main(){
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{if(child.exitCode===null)await send('Browser.close').catch(()=>{})})
 
 async function measure({ask,run,root}){
+ const drivingScene=require('./materials/driving-scene.cjs')
+ // Log the compositor cadence before navigating to either build. Do
+ // not use this data to gate runs or to normalise any in-game sample.
+ let idleClock=await run(async()=>{
+  const next=()=>new Promise(requestAnimationFrame)
+  const start=await next(),intervals=[]
+  let last=start
+  while(last-start<5000){
+   const tick=await next()
+   if(tick>last)intervals.push(tick-last)
+   last=tick
+  }
+  return {url:location.href,visible:document.visibilityState,duration:last-start,intervals}
+ })
  const seconds=duration,list={
  city:'place=bay&car=e200',
  downtown:'bus=97&stop=44&ride=1',
@@ -75,6 +89,7 @@ async function measure({ask,run,root}){
  }
  for(const [scene,query] of Object.entries(list)){
   if(process.argv.length>3&&!process.argv.slice(3).includes(scene))continue
+  const previous=await run(()=>performance.timeOrigin)
   const nav=await ask('Page.navigate',{url:root+query+'&time=day'})
   if(nav.errorText)throw Error(nav.errorText)
   const deadline=Date.now()+85000
@@ -82,14 +97,10 @@ async function measure({ask,run,root}){
   while(Date.now()<deadline){
    await new Promise(yes=>setTimeout(yes,350))
    try{
-    ready=await run(()=>{
-     const loader=document.getElementById('loader'),city=document.getElementById('city'),settings=document.getElementById('settings')
-     if(!city||!settings?.offsetWidth||loader?.offsetWidth)return document.body?.innerText?.slice(0,60)||document.title
-     const gl=city.getContext('webgl')||city.getContext('webgl2')
-     return {visible:document.visibilityState,w:city.width,h:city.height,renderer:gl?.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL)}
-    })
-    if(ready?.renderer)break
-   }catch{}
+    ready=await run(drivingScene,previous)
+   }catch{continue}
+   if(ready?.failed)throw Error('Scene '+scene+' failed during loading')
+   if(ready?.renderer)break
   }
   if(!ready?.renderer||/SwiftShader|llvmpipe|software/i.test(ready.renderer)||ready.w!==1920||ready.h!==1080)throw Error('Scene '+scene+': '+JSON.stringify(ready))
   const memory=await ask('Runtime.getHeapUsage')
@@ -114,6 +125,7 @@ async function measure({ask,run,root}){
     longest:get(1),delta}
   },seconds)
   const end=await ask('Runtime.getHeapUsage')
-  console.log(JSON.stringify({scene,query,ready,mb:[memory.usedSize,end.usedSize].map(v=>Math.round(v/1048576)),...result}))
+  console.log(JSON.stringify({scene,query,ready,mb:[memory.usedSize,end.usedSize].map(v=>Math.round(v/1048576)),...result,idleClock}))
+  idleClock=undefined
  }
 }
