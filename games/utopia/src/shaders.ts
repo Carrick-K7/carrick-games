@@ -1,4 +1,5 @@
 import { plantMotion } from './plantMotion.ts'
+import { crossingFilm } from './crossing.ts'
 import { lagoonLight, lagoonSky, lagoonVert, lagoonSurface } from './reefLight.ts'
 import { wrackFinish } from './wrack.ts'
 import { surfaceVertex, surfaceFragment } from './optics.ts'
@@ -822,6 +823,11 @@ void main(){
  gl_FragColor=vec4(mix(mist(c,P),haze,.63*edgeFade),coverage);
 }`
 export const reefVert=lagoonVert
+export const reefDepth=`flat varying vec4 V;
+void main(){
+ if(V.x==22.)discard;
+ gl_FragColor=vec4(0.);
+}`
 export const reefFrag=common+localShadeShader+lagoonLight+lagoonSurface
 export const skyVert = `varying vec3 ray;
 void main(){ray=position;gl_Position=(projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.)).xyww;}`
@@ -863,6 +869,7 @@ uniform float level, dof,day,focus,street;
 uniform float nearClip;
 float z(vec2 u){return nearClip/(1.-texture2D(zbuf,u).x*(1.-nearClip/2100.));}
 ${wetPostShader}
+${crossingFilm}
 void main(){
  vec4 surface=texture2D(src,U);
  vec3 col=surface.rgb;
@@ -889,5 +896,5 @@ void main(){
  }
  col=(col-.48)*1.052+.48;
  col*=1.022-.165*dot(U-.5,U-.5);
- gl_FragColor=vec4(col,1.);
+ gl_FragColor=vec4(crossing(col,U),1.);
 }`

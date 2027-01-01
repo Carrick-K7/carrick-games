@@ -1,4 +1,6 @@
 import { floorViews } from './floorViews.mjs'
+import { enterAndReturn } from './immersion.mjs'
+import { pelagicViews } from './pelagicViews.mjs'
 import { lagoonViews } from './lagoonViews.mjs'
 import { strandViews } from './strandViews.mjs'
 import { seaViews } from './seaViews.mjs'
@@ -39,6 +41,7 @@ const storeys = ['floorSun','floorRain','floorDetail'].includes(suite)
 if (storeys) samples.push(...floorViews(suite,lights))
 if (['icons','vistas','building','compass'].includes(suite)) samples.push(...skylineViews(suite,lights))
 if (['airframes','terminal','gates'].includes(suite)) samples.push(...flightViews(suite,lights))
+if (['schoolfish','carapace','eagleRay','waterline'].includes(suite)) samples.push(...pelagicViews(suite,lights))
 if (['patches','polyps','snell'].includes(suite)) samples.push(...lagoonViews(suite,lights))
 if (['breakwaters','beaches','beachcombing','strandContext'].includes(suite)) samples.push(...strandViews(suite,lights))
 if (['waves','harbours','wake'].includes(suite)) samples.push(...seaViews(suite,lights))
@@ -519,7 +522,7 @@ try {
       rows.push({ id: s.id, size: [desktop.width, desktop.height] })
       continue
     }
-    const row = await page.evaluate(s.hike ? hikerView : s.track ? walkView : s.view ? cafeView : cityView, s)
+    const row = await page.evaluate(s.under!==undefined ? enterAndReturn : s.hike ? hikerView : s.track ? walkView : s.view ? cafeView : cityView, s)
     if (typeof s.lamp === 'boolean') assert.equal(row.lamp, s.lamp)
     if (s.bedRig) assert.equal(row.lamp,s.bedLamp)
     assert.equal(row.time, s.time)

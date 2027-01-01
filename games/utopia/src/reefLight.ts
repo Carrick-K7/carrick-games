@@ -124,6 +124,7 @@ vec3 lowerSky(vec3 v){
 }
 `
 
+import { swimVertex, swimFilm } from './swimLight.ts'
 export const lagoonVert=`
 attribute vec3 tint;
 attribute vec4 fx;
@@ -131,11 +132,15 @@ uniform float time;
 varying vec3 P,N,C,Q;
 varying vec2 U;
 flat varying vec4 V;
+${swimVertex}
 void main(){
   mat3 m=mat3(instanceMatrix);
   vec3 size=vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]));
-  vec3 p=(instanceMatrix*vec4(position,1.)).xyz;
-  vec3 n=normalize(m*(normal/size));
+  vec3 q=position;
+  vec3 norm=normal;
+  if(fx.x>=25.&&fx.x<=29.)poseSwimmer(q,norm,fx);
+  vec3 p=(instanceMatrix*vec4(q,1.)).xyz;
+  vec3 n=normalize(m*(norm/size));
   if(fx.x==19.||fx.x==18.||fx.x==17.){
     float u=max(0.,position.y);
     float scale=fx.x==19.?.101:fx.x==18.?.046:.019;
@@ -156,6 +161,7 @@ export const lagoonSurface=`
 varying vec3 P,N,C,Q;
 varying vec2 U;
 flat varying vec4 V;
+${swimFilm}
 void main(){
   vec3 n=normalize(N);
   vec3 view=P-cameraPosition;
@@ -242,6 +248,7 @@ void main(){
     }
     gloss=.197;
   }
+  if(kind>=25.&&kind<=29.)coat(albedo,gloss,translucent,n,ray,detail);
   float nl=dot(n,light);
   vec2 contact=vec2(1.);
   if(contactParams.w!=0.)contact=localVisibility(P,n,light,1.);
@@ -266,7 +273,7 @@ void main(){
   if(kind>=13.&&kind<=19.)c+=C*(.147+.15*(1.-day))*max(0.,U.y);
   // Near-field return from the warm sand reaches the shaded side of
   // swimmers. Preserve the contrast between orange flesh and pearl bands.
-  if(kind<11.||kind>22.)c+=C*vec3(.237,.117,.059)*(.438+.562*close);
+  if(kind<11.||kind>22.)c+=albedo*vec3(.237,.117,.059)*(.438+.562*close);
   else if(kind>=13.)c+=C*vec3(.138,.052,.017)*close;
   if(kind==22.){
     // A dark inverted image at the centre and a thin bright contact line
@@ -279,7 +286,7 @@ void main(){
   }
   // Preserve the ribs on a pale shell and the light patterns in sand.
   // The shoulder is continuous in both value and slope at the knee.
-  if(kind>=11.&&kind<=21.){
+  if((kind>=11.&&kind<=21.)||kind==28.||kind==29.){
     float high=max(c.r,max(c.g,c.b));
     if(high>.728)c*=(.728+.272*(1.-exp((.728-high)/.272)))/high;
   }
