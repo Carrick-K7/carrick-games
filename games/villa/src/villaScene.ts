@@ -75,6 +75,7 @@ import { buildGolfGrove } from './villaGolfGrove.js';
 import { createVillaSouth } from './villaSouthGround.js';
 import { southCanopy } from './villaSouthFinish.js';
 import { addVillaValleyAirfield,createVillaApronService } from './villaValleyAirfield.js';
+import { releaseVillaBuffers } from './villaCloseStock.js';
 import { VillaStaticView } from './villaStaticView.js';
 import { indexVillaRigidSurfaces } from './villaIndexedSurface.js';
 import { VillaFrameReadback } from './villaFrameReadback.js';
@@ -425,6 +426,10 @@ export class VillaScene {
     // texture manager. Drop its now-invalid handles while this context
     // is lost. Keep the shared image data for the restored renderer.
     this.renderer.properties.dispose();
+    // Retire the previous context's VAOs while that context is still lost.
+    // A later resize can replace the first compact view, even in a paused room.
+    this.staticView?.releaseBuffers();
+    releaseVillaBuffers(this.scene);
     this.contactLight?.dispose(); this.contactLight = null;
     this.readback?.dispose(); this.readback = null;
     this.invalidateCameraFrame();
