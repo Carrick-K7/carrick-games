@@ -2,12 +2,12 @@ import assert from 'node:assert/strict'
 import {createCanvas,Path2D} from '@napi-rs/canvas'
 import {loadArt} from '../tools/framebench.cjs'
 import * as T from '../dist/vendor/three.core.js'
-import {Round} from '../dist/sim.js?v=2.22.53'
-import {terrain} from '../dist/port.js?v=2.22.53'
-import {paint} from '../dist/geo.js?v=2.22.53'
-import {dress} from '../dist/collection.js?v=2.22.53'
-import {trace} from '../dist/world.js?v=2.22.53'
-import {halls} from '../dist/layout.js?v=2.22.53'
+import {Round} from '../dist/sim.js?v=2.22.54'
+import {terrain} from '../dist/port.js?v=2.22.54'
+import {paint} from '../dist/geo.js?v=2.22.54'
+import {dress} from '../dist/collection.js?v=2.22.54'
+import {trace} from '../dist/world.js?v=2.22.54'
+import {halls} from '../dist/layout.js?v=2.22.54'
 
 Object.assign(globalThis,{Path2D,document:{createElement:()=>createCanvas(1,1)}})
 const art=await loadArt(),m=dress(paint(art),art),world=new T.Scene()

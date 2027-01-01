@@ -1,6 +1,6 @@
-import {propHands} from './models.js?v=2.22.53'
-import {handShadows,PropPack,V,PI} from './geo.js?v=2.22.53'
-import {clamp} from './world.js?v=2.22.53'
+import {propHands} from './models.js?v=2.22.54'
+import {handShadows,PropPack,V,PI} from './geo.js?v=2.22.54'
+import {clamp} from './world.js?v=2.22.54'
 
 // Instanced scene props share their buffers. In local space forward is -Z.
 function buildRound(m){
