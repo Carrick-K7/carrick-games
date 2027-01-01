@@ -1,19 +1,29 @@
 // Vertex-space adaptation of the owner's GLBs. This build step keeps the
 // viewer and the two game renderers on the very same rig and asset format.
+import {createHash} from 'node:crypto'
 import {execFileSync} from 'node:child_process'
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {Sculpt} from '../mesh.mjs'
+// Blender's decimation can break ties differently with different worker
+// counts. Direct builds and pre-extracted data must use the same two meshes.
+export function readAtlasGeometry(bytes){
+ const actual=createHash('sha256').update(bytes).digest('hex')
+ if(actual!=='0f16fe2b6325f907f07217067cb0288bddaef2d78c8c4bdf23abad5fe64d44b1'){
+  throw Error('Unexpected FPS GLB extraction '+actual+'. Re-run tools/props/read.py with Blender 5.2.1 --threads 20. See tools/props/README.md.')
+ }
+ return JSON.parse(bytes)
+}
 let cache
 function extract(){
  if(cache)return cache
- if(process.env.FPS_GLB_DATA)return cache=JSON.parse(readFileSync(process.env.FPS_GLB_DATA))
+ if(process.env.FPS_GLB_DATA)return cache=readAtlasGeometry(readFileSync(process.env.FPS_GLB_DATA))
  const dir=mkdtempSync(join(tmpdir(),'carrick-'))
  try{
   const out=join(dir,'meshes.json')
-  execFileSync(process.env.BLENDER||'blender',['--background','--factory-startup','--disable-autoexec','--python-exit-code','1','--python','tools/props/read.py','--',out],{stdio:'inherit'})
-  return cache=JSON.parse(readFileSync(out))
+  execFileSync(process.env.BLENDER||'blender',['--background','--factory-startup','--disable-autoexec','--threads','20','--python-exit-code','1','--python','tools/props/read.py','--',out],{stdio:'inherit'})
+  return cache=readAtlasGeometry(readFileSync(out))
  }finally{rmSync(dir,{recursive:true,force:true})}
 }
 function group(id,name){
@@ -56,7 +66,7 @@ function adapt(id,name,joint,v,i){
  if(name==='FrontSight_Post')x*=1.19
  return [x,y,z,-v[i+4],v[i+5],-v[i+3],v[i+6],v[i+7],1,1,1]
 }
-export function append(g,j,m,I,adaptPoint,band=0){
+export function append(g,j,m,I,adaptPoint,band=0,keepShape=false){
   const key=j+'|'+m
   if(!I.length)return
   if(!g.parts.has(key))g.parts.set(key,{j,m,v:[],idx:[],pieces:[]})
@@ -76,6 +86,7 @@ export function append(g,j,m,I,adaptPoint,band=0){
     for(let t=0;t<3;t++){
      const src=tri[t],p=pts[t]
      if(!lookup.has(src)){
+      if(keepShape)(dst.portraitGrid??=new Set()).add(dst.v.length/11)
       lookup.set(src,dst.v.length/11);dst.v.push(...p)
       for(let a=0;a<3;a++){lo[a]=Math.min(lo[a],p[a]);hi[a]=Math.max(hi[a],p[a])}
      }
@@ -89,12 +100,28 @@ export function append(g,j,m,I,adaptPoint,band=0){
    }
   }
 }
+// These surfaces fill the centre of the frame in the AK iron-sight view.
+// Keep whole source objects so the cover, lip and ribs stay aligned.
+const sightLine=new Set([
+ 'Receiver','Cover_Button','DustCover','DustCover_Rib_L','DustCover_Rib_R',
+ 'DustCover_RibT1','DustCover_RibT2','DustCover_RibT3',
+ 'RearSight_Notch','FrontSight_Post','RearSight_Leaf','RearSight_Pivot',
+ 'RearSight_Slider','RearSight_SliderBtn_L','RearSight_SliderBtn_R'
+])
 export function imported(id,level,optics){
  const g=new Sculpt('gear'+id+'_'+level,level)
- for(const [name,m,V,I] of extract()[id+'_'+level]){
+ const source=extract()
+ const near=id===0&&level===1?new Map(source['0_2'].filter(([name])=>sightLine.has(name)).map(r=>[r[0],r])):null
+ if(near&&near.size!==sightLine.size)throw Error('Missing AK sight-line surface')
+ for(const row of source[id+'_'+level]){
+  const detail=near?.get(row[0])
+  const [name,m,V,I]=detail??row
+  if(m!==row[1])throw Error('AK material changed at '+name)
   const j=group(id,name)
-  append(g,j,m,I,i=>adapt(id,name,j,V,i*8))
+  append(g,j,m,I,i=>adapt(id,name,j,V,i*8),0,!!detail)
+  if(detail)near.delete(name)
  }
+ if(near?.size)throw Error('Unmatched AK sight-line surface')
  // The supplied Mosin is iron-sighted. Keep the removable game scope.
  if(id===5)for(const [k,p] of optics().parts)if(p.j==='factoryLens')g.parts.set(k,p)
  const rail=(x,y,z,w,h,d)=>g.use('blued',[.34,.367,.405],([a,b,c])=>[c*.003,(a+b)*.004]).box(x,y,z,w,h,d,1.4)

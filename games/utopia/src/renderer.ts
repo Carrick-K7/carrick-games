@@ -131,7 +131,15 @@ export class Display {
     nearClip: uniform(0.16),
   }
   mat = new T.ShaderMaterial({ vertexShader: shader.vert, fragmentShader: shader.frag, uniforms: this.u })
+  private seaBed = new T.ShaderMaterial({ vertexShader:shader.reefVert, fragmentShader:shader.reefFrag, uniforms:this.u })
   shadowMat = new T.MeshBasicMaterial({ colorWrite: false })
+  private reefSky = new T.ShaderMaterial({
+    uniforms: this.u,
+    vertexShader: shader.skyVert,
+    fragmentShader: shader.reefSkyFrag,
+    side: T.BackSide,
+    depthWrite: false,
+  })
   sky = new T.Mesh(
     new T.SphereGeometry(10, 32, 16),
     new T.ShaderMaterial({
@@ -191,6 +199,8 @@ export class Display {
     }))
     r.info.autoReset = false
     this.sky.frustumCulled = false
+    this.sky.material.allowOverride = false
+    this.reefSky.allowOverride = false
     this.sky.renderOrder = 2
     this.water.position.y = sea
     this.water.renderOrder = 1
@@ -363,16 +373,30 @@ export class Display {
     // of viewpoint to avoid subtracting two large positions in GLSL.
     const eye=c.position,old=this.lastMirrorEye
     u.mirrorStep.value.set(eye.x-old.x,old.y-eye.y,eye.z-old.z,0).applyMatrix4(u.mirrorPV.value)
-    this.localShade.render(this,relight,enclosed)
-    const diving = c.position.y < -1 && this.reef?.root.visible
+    const diving = c.position.y < -1 && !!this.reef?.root.visible
+    if(!diving)this.localShade.render(this,relight,enclosed)
     if (enclosed || diving)
       for (const kit of this.staticKits) kit.root.visible = !!diving && kit === this.reef
-    this.refraction.render(this,!!(enclosed||diving))
+    if(diving)this.localShade.render(this,relight,false,true)
+    this.refraction.render(this,enclosed||diving)
     this.weather.visible = this.water.visible = !enclosed && !diving
     const wall = nearestShop(c, this.staticKits, u.subject.value.w)
     for (const kit of this.staticKits) if (kit.root.visible) kit.clip(c, 1, wall)
     r.setRenderTarget(this.target)
-    drawFields(r,this.scene,c,this.mobile)
+    // Dynamic fish and the static reef share their own light transport.
+    // Never leak the override into a following surface or cutaway view.
+    if(diving){
+      const previous=this.scene.overrideMaterial
+      const daylight=this.sky.material
+      try{
+        this.sky.material=this.reefSky
+        this.scene.overrideMaterial=this.seaBed
+        r.render(this.scene,c)
+      }finally{
+        this.sky.material=daylight
+        this.scene.overrideMaterial=previous
+      }
+    }else drawFields(r,this.scene,c,this.mobile)
     if (enclosed || diving)
       for (const kit of this.staticKits) kit.root.visible = kit !== this.reef || !!diving
     this.weather.visible = this.water.visible = true

@@ -123,6 +123,10 @@ export function hands(stance,l=2){
  }
  g.joint('sleeveR')
  sleeve([55,-122,57],[231,-286,256])
+ // On a straight stock the hand wraps over the wood while the forearm
+ // drops away from the sights. Keep the back of that glove on the palm.
+ const palm=small?'sleeveR':'palmR'
+ g.joint(palm)
  fabric()
  g.loft([[-153,43,16,15,29],[-143,43,12,23,40],[-127,43,8,27,45],[-96,43,8,27,49],[-70,42,6,24,44],[-55,38,0,18,32],[-50,34,0,11,25]],hi?19:10,.81)
  for(let i=0;i<4;i++){
@@ -136,7 +140,7 @@ export function hands(stance,l=2){
   }
  }
  if(hi){
-  g.joint('sleeveR')
+  g.joint(palm)
   // Segmented, low-gloss knuckle reinforcement and a bound outer seam.
   solid(0x393930)
   for(let i=0;i<4;i++)pad(67-i,-70-17*i,0,8,8,19,10,5,.68)

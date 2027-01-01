@@ -6,7 +6,7 @@ export const rev={
  "ak47-n.jpg": "908ecea2fea65c01",
  "ak47-orm.jpg": "3cdaf9dc21a9cda9",
  "alloy.webp": "40aa4f542cd48980",
- "arms.bin": "cb74537626ebaecf",
+ "arms.bin": "bd6cd30401d97187",
  "atlas.bin": "77d89c5b9d8998e7",
  "breakline.webp": "a319a0b99bd7d707",
  "carrick-fps.webp": "89517aba8efdf6dd",
@@ -14,8 +14,8 @@ export const rev={
  "deposits.webp": "dfae0537bb56e2b4",
  "field-bank.mp3": "dad4ac0fb884dfcb",
  "field-fx.mp3": "8153b6984c8b8381",
- "field-gear.bin": "14f48df932a8cc15",
- "field-kit.bin": "7c1525429f946649",
+ "field-gear.bin": "ca8f66bc9326cef5",
+ "field-kit.bin": "d9730d3e3795371e",
  "field-mips.bin": "b668965f48d6bb64",
  "field-surfaces.bin": "425f2f01fb458680",
  "field-units.bin": "770312c65330a0dc",
@@ -27,7 +27,7 @@ export const rev={
  "harbor.mp3": "78a2fae86c552419",
  "hide.webp": "c345c977fd607a57",
  "intro.mp3": "0f4be1ac30a551b7",
- "kit.bin": "bfd0f7ffab890ae3",
+ "kit.bin": "f9e0b0df36e966b3",
  "lobby.webp": "ea2500ad087ca322",
  "mist-cue.mp3": "9080a2e84a932439",
  "mist.mp3": "d67167ee1b10cbf6",
@@ -40,7 +40,7 @@ export const rev={
  "pier.webp": "73caa801e29c0c8d",
  "plate.webp": "c5c984f1c0e233e6",
  "plumes.webp": "dc1eb1f33e965a3c",
- "portrait0.bin": "ff7c480a4212e542",
+ "portrait0.bin": "932d0198af05e933",
  "portrait1.bin": "1c8f82880fcd2ea6",
  "portrait13.bin": "f003392055ed0254",
  "portrait14.bin": "23dacd4def1edb8b",
@@ -52,13 +52,13 @@ export const rev={
  "portrait2.bin": "5bf8fef32c644693",
  "portrait20.bin": "8b5a7f4b121d06a8",
  "portrait3.bin": "ef3869b3373c2e9c",
- "portrait5.bin": "d5120c70d1084bc6",
+ "portrait5.bin": "8dac516c95fefb1f",
  "portrait6.bin": "4f828b06af27f005",
  "portrait7.bin": "b1c2c0d98f0609ed",
  "portrait8.bin": "02f3fa2ff418feda",
  "portrait9.bin": "fbd46c6d81d8d792",
- "preview-recon.webp": "56ea77b3994610ad",
- "preview0.webp": "14bc7eb46beb7d85",
+ "preview-recon.webp": "d22c1835ce4f72fd",
+ "preview0.webp": "d1461c55ff4c12e9",
  "preview1.webp": "615bb886b96cb5d4",
  "preview10.webp": "1840deda4b3616ea",
  "preview11.webp": "43c301fcb27e8d71",
@@ -72,7 +72,7 @@ export const rev={
  "preview2.webp": "deeff96fb195b6d8",
  "preview20.webp": "5895109c31dd43df",
  "preview3.webp": "a72fac7f0c5acf3d",
- "preview5.webp": "e6dca95d776ba545",
+ "preview5.webp": "1ddbfd921c14da9c",
  "preview6.webp": "124ca1716a40c22b",
  "preview7.webp": "db0c245268e5abc3",
  "preview8.webp": "b2efb9fa5e3c86f4",
@@ -88,5 +88,5 @@ export const rev={
  "tide.mp3": "f8844612976dcd5a"
 }
 export const media=file=>"art/"+file+"?v="+rev[file]
-export const rackHints=["exhibit.js?v=2.22.54","framing.js?v=2.22.54","studio-bounds.js?v=2.22.54","studio.js?v=2.22.54","raster.js?v=2.22.54","daylight.js?v=2.22.54","finish.js?v=2.22.54","fleet.js?v=2.22.54","models.js?v=2.22.54","rigs.js?v=2.22.54","feed.js?v=2.22.54","cases.js?v=2.22.54","fallen.js?v=2.22.54","motion.js?v=2.22.54","carry.js?v=2.22.54","gaits.js?v=2.22.54","skin.js?v=2.22.54","geo.js?v=2.22.54","mounts.js?v=2.22.54","blade-art.js?v=2.22.54","squad.js?v=2.22.54"]
-export const playHints=["rig-detail.js?v=2.22.54","plumes.js?v=2.22.54","volume.js?v=2.22.54","plume-mip.js?v=2.22.54","geo.js?v=2.22.54","ignition.js?v=2.22.54","tracer.js?v=2.22.54","fleet.js?v=2.22.54","models.js?v=2.22.54","rigs.js?v=2.22.54","feed.js?v=2.22.54","cases.js?v=2.22.54","fallen.js?v=2.22.54","motion.js?v=2.22.54","carry.js?v=2.22.54","gaits.js?v=2.22.54","skin.js?v=2.22.54","mounts.js?v=2.22.54","blade-art.js?v=2.22.54","demolition-art.js?v=2.22.54","rocket-art.js?v=2.22.54","viaduct.js?v=2.22.54","squad.js?v=2.22.54","resolution-controller.js?v=2.22.54","render-diagnostics.js?v=2.22.54","daylight.js?v=2.22.54","ruins.js?v=2.22.54","receivers.js?v=2.22.54","deposits.js?v=2.22.54","spall.js?v=2.22.54","finish.js?v=2.22.54","contact.js?v=2.22.54","raster.js?v=2.22.54","impact-art.js?v=2.22.54","relight.js?v=2.22.54","port.js?v=2.22.54","hardstand.js?v=2.22.54","harbor-water.js?v=2.22.54","registry.js?v=2.22.54","plant.js?v=2.22.54","gallery-art.js?v=2.22.54","roof-art.js?v=2.22.54","quays.js?v=2.22.54","district.js?v=2.22.54","fabric.js?v=2.22.54","climb.js?v=2.22.54","posture.js?v=2.22.54","spawn.js?v=2.22.54","body.js?v=2.22.54","bot-personality.js?v=2.22.54"]
+export const rackHints=["exhibit.js?v=2.22.57","framing.js?v=2.22.57","studio-bounds.js?v=2.22.57","studio.js?v=2.22.57","raster.js?v=2.22.57","daylight.js?v=2.22.57","finish.js?v=2.22.57","fleet.js?v=2.22.57","models.js?v=2.22.57","rigs.js?v=2.22.57","feed.js?v=2.22.57","cases.js?v=2.22.57","fallen.js?v=2.22.57","motion.js?v=2.22.57","carry.js?v=2.22.57","gaits.js?v=2.22.57","skin.js?v=2.22.57","geo.js?v=2.22.57","mounts.js?v=2.22.57","blade-art.js?v=2.22.57","squad.js?v=2.22.57"]
+export const playHints=["rig-detail.js?v=2.22.57","plumes.js?v=2.22.57","volume.js?v=2.22.57","plume-mip.js?v=2.22.57","geo.js?v=2.22.57","ignition.js?v=2.22.57","tracer.js?v=2.22.57","fleet.js?v=2.22.57","models.js?v=2.22.57","rigs.js?v=2.22.57","feed.js?v=2.22.57","cases.js?v=2.22.57","fallen.js?v=2.22.57","motion.js?v=2.22.57","carry.js?v=2.22.57","gaits.js?v=2.22.57","skin.js?v=2.22.57","mounts.js?v=2.22.57","blade-art.js?v=2.22.57","demolition-art.js?v=2.22.57","rocket-art.js?v=2.22.57","viaduct.js?v=2.22.57","squad.js?v=2.22.57","resolution-controller.js?v=2.22.57","render-diagnostics.js?v=2.22.57","daylight.js?v=2.22.57","ruins.js?v=2.22.57","receivers.js?v=2.22.57","deposits.js?v=2.22.57","spall.js?v=2.22.57","finish.js?v=2.22.57","contact.js?v=2.22.57","raster.js?v=2.22.57","impact-art.js?v=2.22.57","relight.js?v=2.22.57","port.js?v=2.22.57","hardstand.js?v=2.22.57","harbor-water.js?v=2.22.57","registry.js?v=2.22.57","plant.js?v=2.22.57","gallery-art.js?v=2.22.57","roof-art.js?v=2.22.57","quays.js?v=2.22.57","district.js?v=2.22.57","fabric.js?v=2.22.57","climb.js?v=2.22.57","posture.js?v=2.22.57","spawn.js?v=2.22.57","body.js?v=2.22.57","bot-personality.js?v=2.22.57"]

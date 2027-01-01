@@ -134,6 +134,13 @@ export class CameraRig {
     this.rideDistance = 1
     this.activity = w.rides
     w.rides.enter(mode, w.t)
+    if (mode === 'dive') {
+      // Start the shot at the swimmer. A flight from a remote camera to
+      // this short underwater orbit could pass right through the wheel.
+      const eye = w.rides.breakers.camera('dive', w.t)
+      Object.assign(this.now, eye)
+      Object.assign(this.goal, eye)
+    }
   }
   rideCamera(dt: number, w: Simulation) {
     const r = this.activity!
@@ -209,7 +216,18 @@ export class CameraRig {
   constructor(public cam: T.PerspectiveCamera) {}
   stop() {
     if (this.activity) {
-      if (this.activity.mode === 'dive') Object.assign(this.now, { d: 17, pitch: 0.68, y: 0.1 })
+      if (this.activity.mode === 'dive') {
+        // Look back along the line from the swimmer to the landing.
+        // Keep the beach in frame even at the outer edge of the lagoon.
+        const { x, z } = this.activity.breakers
+        const [, beachX, beachZ] = spots.dive
+        const dx = x - beachX, dz = z - beachZ
+        Object.assign(this.now, {
+          x: x - dx * .5, y: 1.5, z: z - dz * .5,
+          d: 18 + Math.hypot(dx, dz) * .5,
+          yaw: Math.atan2(dx, dz), pitch: .225,
+        })
+      }
       this.keys.clear()
       this.activity.mode = ''
       this.activity.target = null

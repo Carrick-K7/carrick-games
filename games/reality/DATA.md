@@ -1,8 +1,13 @@
-# Carrick Reality · 2.17.0
+# Carrick Reality · 2.17.1
 
 2027 年 1 月 1 日
 
 从开始页选择深圳坂田或新加坡。方向键切换，回车进入。两张地图共用浏览器标题和入口，各自保存位置、车辆和行程。设置中的「切换地图」返回开始页。未指定城市的旧版分享链接仍进入坂田。新加坡链接支持 `?city=sg&place=nus`、`?city=sg&place=ntu`、`?city=sg&place=sentosa`、`?city=sg&bus=123&stop=10&ride=0`。stop 从零起算，ride=0 为驾驶。打开指定位置或线路后，该城市从新的位置继续。封面为概念图，实际场景由游戏实时渲染。
+
+## 2.17.1 · 坂田云谷 3 栋 B 座首层入口
+
+- 3 栋 B 座位于既有天安云谷地块。建筑轮廓 717440131 沿用 © OpenStreetMap contributors 的 ODbL 数据。门厅的进深、家具、颜色和照明为游戏设计。
+- 首层的玻璃、石材及金属细节使用本作[十套昼夜材质](dist/cloud-foyer-art.js)。[接待台](qa/visual/reception.py)由 build123d 0.15.0 建模，[洞石配方](qa/facade/travertine.ptex)由 Material Maker 1.8 离线导出。
 
 ## 2.17.0 · 坂田天安云谷 B203 橱窗
 

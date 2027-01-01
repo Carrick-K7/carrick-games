@@ -1,3 +1,4 @@
+import {atlasCorners} from './atlas-corners.mjs'
 // Offline modeler. Cross sections, swept curves and bevels in a Y-up right handed space.
 import * as T from '../dist/vendor/three.module.js'
 import {spawnSync} from 'node:child_process'
@@ -228,8 +229,8 @@ export class Sculpt{
 // The packed vertex grid can collapse a tiny bevel or weld points on a
 // cap. Work after AO so surviving positions, tint, normals and seams keep
 // exactly their baked values. Never weld across a software culling chunk.
-export function cleanSurface(verts,indices,pieces,bands,cluster=false){
- const points=Buffer.allocUnsafe(verts.length),faces=[],ranges=[],runs=[]
+export function cleanSurface(verts,indices,pieces,bands,cluster=false,atlas=null){
+ const points=Buffer.allocUnsafe(verts.length),faces=[],ranges=[],runs=[],exact=[]
  const seen=new Uint8Array(verts.length/16),remap=new Uint32Array(seen.length)
  let count=0
  const axis=(i,j)=>verts.readInt16LE(i*16+j)
@@ -260,8 +261,13 @@ export function cleanSurface(verts,indices,pieces,bands,cluster=false){
    for(const group of groups.values())order.push(...group)
   }else for(let i=first;i<last;i++)if(seen[i])order.push(i)
   for(const i of order){
-   const key=verts.toString('latin1',16*i,16*i+16)
+   const point=atlas?.[i]
+   const data=verts.toString('latin1',16*i,16*i+16)
+   // Keep distinct source UVs at a seam even when both rounded to
+   // the same 16 bytes. Store deltas only for surviving corners.
+   const key=point?.fixed?data+point.du+','+point.dv:data
    if(!ids.has(key)){
+    if(point?.fixed)exact.push(count,point.du,point.dv)
     verts.copy(points,count*16,i*16,i*16+16)
     ids.set(key,count++)
    }
@@ -277,7 +283,7 @@ export function cleanSurface(verts,indices,pieces,bands,cluster=false){
    else runs.push(1,tag)
   }
  }
- return [points.subarray(0,count*16),Uint32Array.from(faces),Float32Array.from(ranges),runs]
+ return [points.subarray(0,count*16),Uint32Array.from(faces),Float32Array.from(ranges),runs,exact]
 }
 // Omit UVs only after restoring every coordinate losslessly from the
 // archive grid. Keep split vertices until after this check.
@@ -302,6 +308,7 @@ export function archive(models,ao=true){
  const descriptor=[],data=[]
  for(const model of models){
   const parts=Array.from(model.parts.values()),buf=[]
+  const maps=atlasCorners(parts,model.l)
   let count=0,nt=0;
   for(const p of parts){
    let v=Float32Array.from(p.v);if(v.some(x=>!isFinite(x)))throw Error(model.name+' '+p.j+' bad vertex');
@@ -330,26 +337,32 @@ export function archive(models,ao=true){
     const light=127*occlusion*(1+(wear?.[i]??0)*(native?.87:.74))
     if(!Number.isFinite(light))throw Error('Invalid baked light on '+model.name+' / '+p.j)
     const green=Math.round(p.v[j+9]*light)
-    // The field grid is 1/4096, with normals on a 1/32 grid. Round hue
-    // relative to green to avoid tinting neutral steel, keep full atlas UVs.
+    // Use the portrait grid on retained contours even in the opening pack.
+    // Baked colours and the rest of the model keep their field precision.
+    const coarse=field&&!p.portraitGrid?.has(i)
     for(let a=0;a<3;a++){
      const position=p.v[j+a]*8192,normal=p.v[j+3+a]*127,value=Math.round(p.v[j+8+a]*light)
-     verts.writeInt16LE(clip(field?2*Math.round(position/2):Math.round(position),-32767,32767),k+a*2)
-     verts.writeInt8(clip(field?4*Math.round(normal/4):Math.round(normal),-127,127),k+6+a)
+     verts.writeInt16LE(clip(coarse?2*Math.round(position/2):Math.round(position),-32767,32767),k+a*2)
+     verts.writeInt8(clip(coarse?4*Math.round(normal/4):Math.round(normal),-127,127),k+6+a)
      verts.writeUInt8(clip(field?2*(Math.round(green/2)+Math.round((value-green)/2)):value,0,255),k+9+a)
     }
     // Reprojected studio surfaces have no authored UV pair in the
     // archive. The low byte carries an independent scuff mask.
     if(brushed&&planes==='axial')verts.writeUInt8(Math.min(15,Math.round(24*wear[i])),k+12)
-    else if(!projected)for(let a=0;a<2;a++)verts.writeInt16LE(clip(Math.round(p.v[j+6+a]*(native?16384:4096)),-32767,32767),k+12+a*2)
+    else if(native)for(let a=0;a<2;a++)verts.writeUInt16LE(Math.round(p.v[j+6+a]*65536),k+12+a*2)
+    else if(!projected)for(let a=0;a<2;a++)verts.writeInt16LE(clip(Math.round(p.v[j+6+a]*4096),-32767,32767),k+12+a*2)
    }
    offset+=n
-   const [points,faces,ranges,runs]=cleanSurface(verts,indices,pieces,p.bands,!!density)
+   const [points,faces,ranges,runs,exact]=cleanSurface(verts,indices,pieces,p.bands,!!density,maps.get(p))
    count+=points.length/16-n
    nt+=(faces.length-indices.length)/3
    if(!faces.length)continue
    const row=[model.name,p.j,p.m,points.length/16,faces.length,ranges.length]
-   if(runs?.length||density||planes)row.push(runs?.length?runs:null)
+   if(runs?.length||density||planes||native)row.push(runs?.length?runs:null)
+   if(native){
+    if(density||planes)throw Error('Conflicting native UV chart')
+    row.push(exact)
+   }
    if(planes){
     if(density)throw Error('Duplicate chart mode')
     row.push(planes)

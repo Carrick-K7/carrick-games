@@ -1,3 +1,4 @@
+import {threshold,splitEntry,foyer3B} from './cloud-foyer.js'
 import {gallery,galleryFloor,galleryPlan} from './gallery.js'
 import {decks,stairs,onDeck,terraceMesh,pavilion,auditoriumFloor,officeDetails,terraceIcons,districtGround} from './cloud-district.js'
 import {retail,bespoke} from './retail.js'
@@ -241,11 +242,12 @@ function entrance(t,len,a,mx,mz,ht,shop,principal,opening){
  local(mx,0,mz,a,()=>{
   const bays=max(3,round(len/5.4)),wd=len/bays
 
-  wall(0,2.48,.056,len,5.08,0,WHITE,yungu.door,.9,len/9.46)
+  if(opening===threshold)splitEntry(len,yungu.door)
+  else wall(0,2.48,.056,len,5.08,0,WHITE,yungu.door,.9,len/9.46)
   for(let i=0;i<=bays;i++){
    const u=(i-bays*.5)*wd
    if(opening&&u+.17>opening.left&&u-.17<opening.right){
-    box(u,opening.low/2,.23,.34,opening.low,.5,silver)
+    if(opening.low>0)box(u,opening.low/2,.23,.34,opening.low,.5,silver)
     if(opening.cap){
      // Each replacement stile bears on the top return. Join individual
      // sections at the horizontal transoms without closing the joint
@@ -264,6 +266,7 @@ function entrance(t,len,a,mx,mz,ht,shop,principal,opening){
   box(0,5.43,1.28,len+.29,.42,2.93,silver,true)
   box(0,5.28,2.77,len+.32,.26,.12,graphite,true)
   plane(0,5.21,2.18,len-.5,.095,WHITE,yungu.glow)
+  if(opening===threshold)return foyer3B(mx,mz)
   if(len<17||shop||!principal)return
   const main=min(12.5,len*.45)
   wall(0,2.22,.68,main,4.47,0,WHITE,yungu.door)
@@ -297,10 +300,11 @@ export function cloudBuilding(b,obstacle){
   if(len<.01)continue
   const mx=(x+u)/2,mz=(z+v)/2
   zone(mx,mz,850)
-  const opening=bakeryCut(b.id,j,mx,mz,a,retail)
+  const opening=b.id===717440131&&j===1?threshold:bakeryCut(b.id,j,mx,mz,a,retail)
   const light=.86+.14*C(a)+.09*S(a)
   const pane=()=>wall(mx,base*.5-.1,mz,len,base+.2,a,WHITE,yungu.glass[2],light,len/47,base/132)
-  if(opening)screened(opening.hidden,()=>local(mx,0,mz,a,()=>openFacade(opening,len,base,light,yungu.glass[2])),pane)
+  if(opening===threshold)local(mx,0,mz,a,()=>openFacade(opening,len,base,light,yungu.glass[2]))
+  else if(opening)screened(opening.hidden,()=>local(mx,0,mz,a,()=>openFacade(opening,len,base,light,yungu.glass[2])),pane)
   else pane()
   local(mx,0,mz,a,()=>{
    box(0,base-.38,.15,len+.24,.77,.54,silver,true)

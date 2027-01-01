@@ -70,6 +70,38 @@ export function cameras(group){
   take('roadside',[-330,1.7,-3535,.55,-.136,0,1.097])
   take('plaza',[-117,1.74,-3665,.21,-.113,0,1.17])
  }
+ if(group==='foyer'||group==='portico'){
+  // 3B at street level. Survey the wall from its fixed footprint,
+  // independently of the two new door leaves and reception counter.
+  const x=-105.4425,z=-3634.413,a=-1.5646241586680998
+  const u=Math.cos(a),v=Math.sin(a)
+  const from=(l,d,h,H,t=0,fov=1.09)=>aim(x+l*u-d*v,z+l*v+d*u,x+t*u,z+t*v,h,H,fov)
+  if(group==='portico'){
+   // Cross the centre panel without losing the left stem of the B
+   // behind one of the uprights. The door seam stays in view as well.
+   for(let i=0;i<=24;i++){
+    const l=-.544+(i-12)*.07
+    take('reveal'+String(i).padStart(2,'0')+'-',from(l,4.8,1.67,1.67,l))
+   }
+  }else{
+   take('straight',from(-1.33,6.67,1.67,2.48),[0,1,2])
+   take('near',from(0,4,1.67,1.85),[0,1,2])
+   take('right',from(9,4.6,1.6,2.47))
+   take('left',from(-8,5,1.72,2.34))
+   take('upper',from(.8,16,3.41,3.5))
+   take('low',from(-4.45,3.3,.7,1.23))
+   take('wide',from(0,19,1.71,3.3))
+   take('street',from(-9,11,1.71,2.24))
+   take('trim',from(1.1,2.5,1.6,3.38))
+   take('grip',from(-.624,.978,1.39,1.359,-.149))
+   take('travertine',from(-4.83,.674,1.443,1.634,-4.26))
+   take('plant',from(1.98,1.101,1.702,1.585,2.45))
+   take('sill',from(.975,2.283,1.535,.31,.08))
+   take('reception',from(-1.056,1.739,1.69,1.541,-.942,.87))
+   take('twins',from(-1.841,2.051,1.609,2.56,-.613,1.21))
+   take('directory',from(-.344,5.719,1.72,6.277,.314,.719))
+  }
+ }
  if(group==='b203'||group==='walkway'){
   // 3B Deck, B203. Local +Z faces the promenade.
   const x=-127.64237114552989,z=-3612.4869625074684,a=.006025153817419614
@@ -262,7 +294,7 @@ export function cameras(group){
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  const group=process.argv[2]||'hall'
- const city=['sz','b203','walkway','neighbours'].includes(group)?'sz':'sg'
+ const city=['sz','b203','walkway','neighbours','foyer','portico'].includes(group)?'sz':'sg'
  let bank=cameras(group)
  if(group==='paving'&&process.argv[3]){
   const prefix=process.argv[3]

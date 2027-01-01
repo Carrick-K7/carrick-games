@@ -59,6 +59,7 @@ export function cityView(s) {
       throw Error('Missing working pose '+s.id)
   }
   w.t = s.elapsed ?? 3.31
+  if(s.dive)c.startActivity('dive',w)
   d.cam.userData.closedRoom = undefined
   const car = w.coupe
   const snapshot = s.drive && { ...car }
@@ -185,9 +186,13 @@ export function cityView(s) {
   d.dirty = true
   d.lastReflection = -1
   if (!s.follow) c.update(0, w, true)
+  const surfaceSky = d.sky.material, previousOverride = d.scene.overrideMaterial
   g.frame(0)
+  if (s.dive && (surfaceSky !== d.sky.material || previousOverride !== d.scene.overrideMaterial))
+    throw Error('Submerged material leaked into the next view '+s.id)
   ui.tick(true)
   if (s.eye || s.bedRig) delete c.update
+  if(s.dive&&(!g.reef?.root.visible||d.cam.position.y>=-1||w.rides.mode!=='dive'))throw Error('Failed descent '+s.id)
   const cam = g.section?.cam ?? c.cam
   if(s.zone && g.section){
     // Pan the live cutaway within its normal zoom and pan limits.

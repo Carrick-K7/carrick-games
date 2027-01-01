@@ -8,12 +8,34 @@ export function header(meta){
  text.copy(result,4)
  return result
 }
+// An edge reused by the next triangle usually references one of the last
+// few distinct vertices. Index zero is the next new vertex. Codes 1..n
+// select the recent window. All other codes are offsets from the previous index.
+// Reset at each part because indices are local to that draw.
+function localFaces(block,count){
+ assert(count<=0xfffffff,'Mesh part too large')
+ const recent=[],codes=Buffer.allocUnsafe(block.length)
+ let next=0
+ for(let i=0;i<block.length;i+=4){
+  const index=block.readUInt32LE(i)
+  assert(index<count,'Invalid mesh index')
+  const hit=recent.indexOf(index),offset=index-(recent[0]??0)
+  const code=index===next?0:hit>=0?hit+1:recent.length+((offset<<1)^(offset>>31))
+  codes.writeUInt32LE(code,i)
+  if(hit>=0)recent.splice(hit,1)
+  recent.unshift(index)
+  if(recent.length>10)recent.pop()
+  next=Math.max(next,index+1)
+ }
+ return codes
+}
 // Keep every bit of the selected meshes. Adjacent positions, colours and
 // indices tend to be close, so gzip their byte-wise differences in planes.
-function planes(blocks,stride,literal=0){
+function planes(blocks,stride,literal=0,local=false,repeatNormals=false){
  const src=Buffer.concat(blocks),out=Buffer.alloc(src.length)
  // The baked lighting varies across a surface but usually tints RGB together.
  // Store R−G, G, B−G modulo 256 so all three channels round-trip exactly.
+ const pigment=local&&stride===16?new Uint8Array(512):null
  if(stride===16)for(let i=9;i<src.length;i+=stride){
   // A unit vector predicts the magnitude of its third component. Save
   // the sign separately and wrap the remaining seven bits, so even zero
@@ -23,6 +45,11 @@ function planes(blocks,stride,literal=0){
   src[i-1]=(((z<0?~z:z)-predicted)<<1)|(z<0?1:0)
   src[i]-=src[i+1]
   src[i+2]-=src[i+1]
+  if(pigment){
+   const k=2*src[i+1],r=src[i],b=src[i+2]
+   src[i]-=pigment[k];src[i+2]-=pigment[k+1]
+   pigment[k]=r;pigment[k+1]=b
+  }
  }
  // Predict complete signed deltas for coordinates and UVs before
  // splitting into low/high planes. ZigZag keeps small negative steps cheap.
@@ -37,7 +64,7 @@ function planes(blocks,stride,literal=0){
     previous=value
    }
   }
- }else if(stride===4){
+ }else if(stride===4&&!local){
   let previous=0
   for(let i=0;i<src.length;i+=stride){
    const value=dst.getUint32(i,true),delta=(value-previous)|0
@@ -45,16 +72,29 @@ function planes(blocks,stride,literal=0){
    previous=value
   }
  }
+ // Split UVs and hard edges often repeat a point with a new normal.
+ // Omit the six zero coordinate deltas only. Keep every corner.
+ const bytes=Math.ceil(src.length/128)
+ const keep=local&&stride===16?Buffer.alloc(bytes*(repeatNormals?2:1)):null
+ if(keep)for(let i=0,j=0;i<src.length;i+=16,j++)
+  if(src.readUInt32LE(i)||src.readUInt16LE(i+4))keep[j>>3]|=1<<(j&7)
+ if(repeatNormals)for(let i=6,j=0,previous=0;i<src.length;i+=16,j++){
+  const normal=src.readUIntLE(i,3)
+  if(normal!==previous)keep[bytes+(j>>3)]|=1<<(j&7)
+  previous=normal
+ }
  let offset=0
  for(let b=0;b<stride;b++){
   const absolute=stride!==16||b<6||b===8||b>=12||(literal&(b<8?2:1))
   let previous=0
   for(let i=b;i<src.length;i+=stride){
+   if(keep&&b<6&&!((keep[i>>7]>>((i>>4)&7))&1))continue
+   if(repeatNormals&&b>=6&&b<9&&!((keep[bytes+(i>>7)]>>((i>>4)&7))&1))continue
    out[offset++]=src[i]-previous
    previous=absolute?0:src[i]
   }
  }
- return out
+ return keep?Buffer.concat([keep,out.subarray(0,offset)]):out
 }
 // The first four floats are artist-space bounds. Preserve their IEEE bits.
 // Starts are cumulative within a row. Verify them before dropping them.
@@ -77,7 +117,8 @@ function ranges(src,vertices,indices){
 export function packMeshes(archives,accept){
  return gzipSync(meshPayload(archives,accept),{level:9,memLevel:6})
 }
-export function meshPayload(archives,accept=()=>true,literal=0){
+export function meshPayload(archives,accept=()=>true,literal=0,local=false,repeatNormals=false){
+ assert(!repeatNormals||local)
  assert(Number.isInteger(literal)&&literal>=0&&literal<4)
  const rows=[],points=[],faces=[],bounds=[]
  for(const src of archives){
@@ -89,7 +130,8 @@ export function meshPayload(archives,accept=()=>true,literal=0){
     rows.push(row)
     const start=offset+vertices*16
     points.push(src.subarray(offset,start))
-    faces.push(src.subarray(start,start+indices*4))
+    const block=src.subarray(start,start+indices*4)
+    faces.push(local?localFaces(block,vertices):block)
     bounds.push(ranges(src.subarray(start+indices*4,end),vertices,indices))
    }
    offset=end
@@ -98,12 +140,13 @@ export function meshPayload(archives,accept=()=>true,literal=0){
  }
  const meta=header(rows)
  // Planes, colour differences, ZigZag deltas, normal and chunk predictors.
- meta[3]|=0xf0
+ assert.equal(meta[3]&0xfc,0)
+ meta[3]|=repeatNormals?0xfc:local?0xf8:0xf0
  // Metadata is padded to a 4-byte boundary. Use the two low zero bits
  // for literal colour (bit 0) and normal (bit 1) planes, respectively.
  assert.equal(meta[0]&3,0)
  meta[0]|=literal
  // These planes alternate between dense normals and long zero runs on
  // either side of a UV seam. Smaller deflate blocks adapt to each field.
- return Buffer.concat([meta,planes(points,16,literal),planes(faces,4),planes(bounds,20)])
+ return Buffer.concat([meta,planes(points,16,literal,local,repeatNormals),planes(faces,4,0,local),planes(bounds,20)])
 }

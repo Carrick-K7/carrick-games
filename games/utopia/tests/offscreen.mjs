@@ -56,10 +56,13 @@ const coast = coastTexture()
 fs.writeFileSync(dir + '/coast.raw', coast.image.data)
 const water = waterGrid().toNonIndexed()
 fs.writeFileSync(dir + '/water.raw', new Uint8Array(water.getAttribute('position').array.buffer))
+let reef
 function record(name, hour = 15.13) {
   cam.updateMatrixWorld()
   move(dyn, w, cam, rig.street)
-  stat.detail(cam.position, 150)
+  const diving=cam.position.y< -1&&w.rides.mode==='dive'
+  const fixed=diving?reef:stat
+  fixed.detail(cam.position,150)
   const fr = new T.Frustum().setFromProjectionMatrix(
     new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
   )
@@ -88,7 +91,7 @@ function record(name, hour = 15.13) {
   const kinds = new Set()
   const meshes = []
   let n = 0
-  for (const k of [stat, dyn])
+  for (const k of [fixed, dyn])
     for (const b of k.buckets.values()) {
       if (!b.mesh || b.mesh.count === 0 || !b.mesh.visible) continue
       const show = k === dyn || (!cam.userData.closedRoom && fr.intersectsObject(b.mesh))
@@ -105,7 +108,7 @@ function record(name, hour = 15.13) {
         show,
         below: k===dyn?b.mesh.layers.isEnabled(bedLayer):bedFrustum.intersectsObject(b.mesh),
         reflect: !b.near && (k === dyn || mirrorFrustum.intersectsObject(b.mesh)),
-        static: k === stat,
+        static: k === fixed,
         leaf: k === dyn && k.swaying.includes(b) && b.mesh.material.side === T.DoubleSide,
       })
     }
@@ -123,7 +126,7 @@ function record(name, hour = 15.13) {
   const shade = new LocalShade()
   shade.resize(2,4096)
   shade.aim(cam,sun,lamps.roomFrame.value,lamps.roomExtent.value,lamps.roomWindow.value,
-    hour>6&&hour<18 ? 1 : 0,true,!!cam.userData.closedRoom)
+    hour>6&&hour<18 ? 1 : 0,true,!!cam.userData.closedRoom,diving)
   const up = new T.Vector3(), lens = new T.Vector2()
   wetProjection(cam, up, lens)
   const file = process.env.OUTPUT || 'shots'
@@ -137,7 +140,7 @@ function record(name, hour = 15.13) {
       bedEye:bed.position.toArray(),bedView:bed.matrixWorldInverse.toArray(),bedProj:bed.projectionMatrix.toArray(),
       reflectionEye: mirror.position.toArray(),
       wetUp: up.toArray(), wetLens: lens.toArray(),
-      contactParams: shade.params.toArray(), contactPV: shade.projection.toArray(), enclosed: !!cam.userData.closedRoom,
+      diving, contactParams: shade.params.toArray(), contactPV: shade.projection.toArray(), enclosed: !!cam.userData.closedRoom,
       petPatch: lamps.petPatch.value.toArray(),
       roomWindow: lamps.roomWindow.value.toArray(), roomSun: lamps.roomSun.value.toArray(),
       roomFrame: lamps.roomFrame.value.toArray(), roomExtent: lamps.roomExtent.value.toArray(),
@@ -386,10 +389,10 @@ for (const name of list) {
       w.t += 0.04
       rig.update(0.04, w, true)
     }
-    if (name === 'dive') {
-      stat.reset()
-      reefArt(stat)
-      stat.flush()
+    if(name==='dive'&&!reef){
+      reef=new Kit(stat.material,false,true)
+      reefArt(reef)
+      reef.flush()
     }
   }
   if (name === 'nightFloor') rig.goal = { x: 390, y: 1.5, z: -358, d: 35, pitch: 0.43, yaw: 0.46 }

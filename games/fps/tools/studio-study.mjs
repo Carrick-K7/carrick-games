@@ -19,8 +19,8 @@ assert(width>=320&&width<=4096&&height>=360&&height<=2560)
 const scale=Number(option('scale','1'))
 assert([1,1.25,1.5,2,3].includes(scale))
 const kind=option('page','rack')
-assert(['rack','catalog','bench','scores','matrix'].includes(kind))
-const gallery=kind==='catalog',select=option('only','')
+assert(['rack','catalog','bench','scores','matrix','orbit'].includes(kind))
+const orbit=kind==='orbit',gallery=kind==='catalog'||orbit,select=option('only','')
 const show=select?select.split(',').map(Number):gallery?Array.from({length:equipment.length+3},(_,i)=>i):
  kind==='rack'?equipment:equipment.filter(id=>!blades.includes(id))
 const root=fileURLToPath(new URL('../dist/',import.meta.url))
@@ -33,7 +33,10 @@ const origin='http://127.0.0.1:'+Number(process.env.CG_PREVIEW_PORT||47329)
 const mime={'.js':'text/javascript','.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png',
  '.html':'text/html','.css':'text/css','.woff':'font/woff','.woff2':'font/woff2','.mp3':'audio/mpeg','.svg':'image/svg+xml','.json':'application/json'}
 const browser=await chromium.launch({executablePath:process.env.FPS_CHROME||undefined,headless:true,
- args:['--disable-background-networking','--mute-audio','--disable-webgl']})
+ // Repeated readback can cause a GPU-to-CPU switch halfway through
+ // an orbit and change the rounding of translucent contact shadows.
+ // Keep one 2D backend for the entire offline capture, including reset.
+ args:['--disable-background-networking','--mute-audio','--disable-webgl','--disable-accelerated-2d-canvas']})
 try{
  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:scale,serviceWorkers:'block',reducedMotion:'reduce'})
  const errors=[],frames=[],files=new Set()
@@ -90,8 +93,41 @@ try{
  }
  for(const id of show){
   if(gallery){
-   await click('[data-pick="'+id+'"]')
-   await frame('item-'+id)
+   if(orbit){
+    // Stop automatic breathing and bolt cycling in the selection task, before
+    // either can advance by a frame. Use the real keyboard handler to orbit.
+    const pick=page.locator('[data-pick="'+id+'"]')
+    await pick.evaluate(button=>{
+     button.click()
+     document.querySelector('[data-toggle][aria-label="暂停动作"]')?.click()
+    })
+    assert.equal(await pick.getAttribute('aria-pressed'),'true')
+    assert.equal(await page.locator('[data-toggle]').getAttribute('aria-label'),'播放动作')
+    const step=steps=>page.locator(selector).evaluate((canvas,steps)=>{
+     for(let i=0;i<(steps||1);i++){
+      const key=steps?'ArrowRight':'0'
+      const event=new KeyboardEvent('keydown',{key,cancelable:true,bubbles:true})
+      if(canvas.dispatchEvent(event))throw Error('Orbit key ignored')
+     }
+    },steps)
+    await frame('item-'+id)
+    const first=frames.at(-1)
+    first.steps=0
+    let last=0
+    for(const steps of [9,18,28]){
+     await step(steps-last)
+     await frame('orbit-'+id+'-'+steps)
+     frames.at(-1).steps=steps
+     last=steps
+    }
+    assert.equal(new Set(frames.slice(-4).map(r=>r.hash)).size,4,'Missing azimuth for '+id)
+    await step(0)
+    await frame('reset-'+id)
+    assert.equal(frames.at(-1).hash,first.hash,'Orbit did not reset for '+id)
+   }else{
+    await click('[data-pick="'+id+'"]')
+    await frame('item-'+id)
+   }
    await click('[data-step="2"]')
    await frame('detail-'+id)
    continue

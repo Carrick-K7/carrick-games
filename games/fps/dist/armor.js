@@ -1,5 +1,5 @@
-import {clear,trace,dist,kits} from './world.js?v=2.22.54'
-import {deckAt} from './layout.js?v=2.22.54'
+import {clear,trace,dist,kits} from './world.js?v=2.22.57'
+import {deckAt} from './layout.js?v=2.22.57'
 
 export const launcher=kits[12]
 export const armorHP=330

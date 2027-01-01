@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {readFileSync} from 'node:fs'
 import {header,packMeshes,meshPayload} from '../tools/packing.mjs'
-import {restoreGeometry} from '../dist/collection.js?v=2.22.54'
+import {restoreGeometry} from '../dist/collection.js?v=2.22.57'
 
 function decode(bytes){
  return Buffer.from(restoreGeometry(Uint8Array.from(bytes).buffer))
@@ -45,6 +45,73 @@ invalid.writeFloatLE(256,invalid.length-16)
 invalid.writeFloatLE(65536,invalid.length-12)
 assert.throws(()=>packMeshes([invalid]),/chunk size/)
 
+// The field form predicts a new vertex or revisits one of the last
+// ten. A skipped ID and a revisit after eviction use signed offsets.
+// These parts restart their windows even where the previous one ended.
+{
+ const order=[0,1,2,2,0,1,9,3,4,5,6,7,8,1,2,0,10,11]
+ const count=12,metadata=header(['one','two'].map(k=>['field',k,'test',count,order.length,0]))
+ const mesh=Buffer.concat([Buffer.alloc(count*16),Buffer.from(Uint32Array.from(order).buffer)])
+ const original=Buffer.concat([metadata,mesh,mesh])
+ for(let literal=0;literal<4;literal++){
+  const packed=meshPayload([original],undefined,literal,true)
+  assert.equal(packed[3],0xf8)
+  assert(decode(packed).equals(original))
+  const start=metadata.length+Math.ceil(2*count/8)+2*count*10
+  for(const row of [0,1]){
+   const i=start+row*order.length
+   assert.deepEqual([...packed.subarray(i,i+9)],[0,0,0,1,3,3,19,15,7])
+  }
+  packed[start+order.length]=127
+  assert.throws(()=>decode(packed),/mesh index/)
+ }
+ const invalid=Buffer.from(original)
+ invalid.writeUInt32LE(count,metadata.length+count*16)
+ assert.throws(()=>meshPayload([invalid],undefined,0,true),/mesh index/)
+}
+// Repeat positions across an unaligned part boundary. Normals, UVs
+// and colour still vary independently, including wrapped hue residuals.
+{
+ const counts=[11,6]
+ const meta=header(counts.map((n,i)=>['span','grip'+i,'weave',n,3,0]))
+ const pieces=counts.map((n,row)=>{
+  const p=Buffer.alloc(n*16+12)
+  for(let j=0;j<n;j++){
+   const i=row*counts[0]+j
+   p.writeUInt16LE(i<2?65535:i<12?1:0,j*16+4)
+   p.set([128,127,i,i,240,255-i,255-i],j*16+6)
+  }
+  p.writeUInt32LE(n-1,n*16+4)
+  return p
+ })
+ const source=Buffer.concat([meta,...pieces])
+ for(let literal=0;literal<4;literal++){
+  const packed=meshPayload([source],undefined,literal,true)
+  assert.deepEqual([...packed.subarray(meta.length,meta.length+3)],[5,16,0])
+  assert(decode(packed).equals(source))
+  assert.throws(()=>decode(packed.subarray(0,-1)),/mesh/)
+  packed[meta.length]^=4
+  assert.throws(()=>decode(packed),/mesh/)
+ }
+}
+// Repeated normals must retain the predicted Z component even when
+// encoded literally, including the first vertex and part boundaries.
+{
+ const count=19
+ const meta=header([['fold','wrist','weave',count,3,0]])
+ const points=Buffer.alloc(16*count)
+ for(let j=0;j<count;j++)points.set(j<9?[0,0,127]:j<16?[128,255,128]:[128,255,127],16*j+6)
+ const source=Buffer.concat([meta,points,Buffer.alloc(12)])
+ for(let literal=0;literal<4;literal++){
+  const packed=meshPayload([source],undefined,literal,true,true)
+  assert.equal(packed[3],0xfc)
+  assert.deepEqual([...packed.subarray(meta.length,meta.length+6)],[0,0,0,0,2,1])
+  assert(decode(packed).equals(source))
+  assert(decode(meshPayload([raw],undefined,literal,true,true)).equals(raw))
+  packed[meta.length+4]^=2
+  assert.throws(()=>decode(packed),/mesh/)
+ }
+}
 // Earlier plane archives carry their bounds unchanged and use a delta
 // for all three normal components. Keep a minimal independent fixture.
 const original=header([['plain','whole','grey',1,3,8]])
@@ -58,8 +125,10 @@ legacy[original.length+11]=249
 assert(decode(legacy).equals(Buffer.concat([original,point,Buffer.alloc(12),range])))
 for(const id of ['kit','recon','atlas','flight','arms','addons','field-gear','field-kit','field-units']){
  const z=gunzipSync(readFileSync(new URL('../dist/art/'+id+'.bin',import.meta.url)))
- assert.equal(z[3],0xf0,id)
- if(id.startsWith('field-'))assert(z.equals(meshPayload([decode(z)],undefined,z[0]&3)),id+' plane data')
+ const field=id.startsWith('field-'),local=id==='field-kit'
+ if(local)assert(z[3]===0xf8||z[3]===0xfc,id)
+ else assert.equal(z[3],0xf0,id)
+ if(field)assert(z.equals(meshPayload([decode(z)],undefined,z[0]&3,local,z[3]===0xfc)),id+' plane data')
  assert(decode(z).equals(decode(gunzipSync(packMeshes([decode(z)])))),id)
 }
-console.log('Predictive normals, signed extremes, exact bounds and legacy byte planes verified.')
+console.log('Local index windows, predictive normals, signed extremes, exact bounds and legacy byte planes verified.')

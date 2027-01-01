@@ -1,12 +1,12 @@
-import {rigs} from './rigs.js?v=2.22.54'
-import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.22.54'
-import {fitModel,setLegs} from './mounts.js?v=2.22.54'
-import {support} from './attachments.js?v=2.22.54'
-import {inspectDuration} from './inspection.js?v=2.22.54'
-import {skin,poseSkin} from './blade-art.js?v=2.22.54'
-import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.22.54'
+import {rigs} from './rigs.js?v=2.22.57'
+import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.22.57'
+import {fitModel,setLegs} from './mounts.js?v=2.22.57'
+import {support} from './attachments.js?v=2.22.57'
+import {inspectDuration} from './inspection.js?v=2.22.57'
+import {skin,poseSkin} from './blade-art.js?v=2.22.57'
+import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.22.57'
 import * as T from './vendor/three.core.js';
-import {collect} from './collection.js?v=2.22.54';
+import {collect} from './collection.js?v=2.22.57';
 // Material Maker, packed by tools/finish/bake.mjs. A 32×32 roughness
 // channel lives beside this code so a cold load needs no extra requests.
 const oxideTile='ETJEZVZml7ureGZFM0REEjMzQ0RUVXWIiHdmVUVlVkRFVYaIiHiHd3eYiFdVVVVVeEVEVXaYuqqamXlWdYiZmXdmZVZ2mKqaqruaiJiZiHiJd1ZEVIeYmamqmpmpqqqqq3g2MkN1mJmZqaqqqruqyplnRkNUdoh4d3d3d4eId5eqilc0M1R3iKmqmniHiIipmJmJZ1VEVVV1mJqJiHh2iImIZ2ZWRFRVdpi6q7q7q5qIiIiZeDUyNENlh4iIiIiIeFZld2dFZIeIiKm7u8yribuaeGdGEzJkZneIiIiZmamZiWdmVjQyQ0Rld5iqqpqZiJmId2c1Q2V2mMrdzKuaiHeIiIiYaHaHiImZqpqZmXhmh5i6qpmZiZiZmaqrqnlmM1Rmh4mIiGd2Z3eHeHdXNEVldpeJiJmJmHh3d3d3d1Y0U3apqqqqmpmJiIiommhFiXd3d3eHmaqqmnhnh5iamIlnZnd3h5iaqYlnRVWXmpmaeGdVdajL3e68eUZUh6mqd3dmVnWoqru7mnhWZYeIeHZWRUREhqm6qolXRFRmdmZ3VkU0M2SYqqqJZ0VUZnZ3eHeHeHeXqru7mnhWVWaGiJipmolndoiZmXhWVERUdYhEZWZ2Z2aHmIlnRUM0M1RFVXaIqZp4h5iJd0ZDVGV2V0N1d5iJZ5a7q4lnRTNUVTQ='
@@ -187,12 +187,19 @@ export function viewmodel(id,m,showcase=false,level=2,mask=0){
 function gloves(m,d,small,level){
  const hands=collect(m,'hands'+(small?1:0)+'_'+level,true),bones=hands.userData.parts
  d.left=bones.sleeveL;d.right=bones.sleeveR
+ if(bones.palmR){
+  if(rigs[d.id]?.cuff){
+   d.cuff=bones.sleeveR
+   d.right=bones.palmR
+   d.right.add(d.cuff)
+  }else d.right.add(bones.palmR)
+ }
  d.digits=Array.from({length:4},(_,j)=>bones['digit'+j])
  d.gripDigits=Array.from({length:4},(_,j)=>bones['grip'+j])
  d.right.add(...d.gripDigits)
  d.press=bones.thumbR;if(d.press)d.right.add(d.press)
  d.left.add(...d.digits);d.thumb=bones.thumbL;if(d.thumb)d.left.add(d.thumb)
- d.sleeves=[sleeve(d.right,[55,-122,57],[231,-286,256]),
+ d.sleeves=[sleeve(d.cuff||d.right,[55,-122,57],[231,-286,256],d.right),
   sleeve(d.left,small?[-52,-136,37]:[-100,-87,48],small?[-255,-303,248]:[-378,-261,442])]
  return hands
 }
@@ -253,7 +260,7 @@ export class Carriage{
 }
 // Each uniform has its own dynamic sleeve surface. The glove and fixed cuff
 // stay unchanged. Forms are derived from the original rest shape every frame.
-function sleeve(group,wrist,end){
+function sleeve(group,wrist,end,hand=group){
  const mesh=group.children.find(o=>o.material.name==='cloth')
  if(!mesh)return ()=>{}
  mesh.userData.flexSleeve=true
@@ -284,8 +291,10 @@ function sleeve(group,wrist,end){
   shift.set(0,0,0)
   if(weight){
    shift.set(wrist[0]<0?-.32:.34,-.46,.05).sub(parent.position)
-    .applyQuaternion(q.copy(parent.quaternion).invert()).sub(group.position)
-    .applyQuaternion(q.copy(group.quaternion).invert()).sub(finish).multiplyScalar(weight)
+    .applyQuaternion(q.copy(parent.quaternion).invert()).sub(hand.position)
+    .applyQuaternion(q.copy(hand.quaternion).invert())
+   if(group!==hand)shift.sub(group.position).applyQuaternion(q.copy(group.quaternion).invert())
+   shift.sub(finish).multiplyScalar(weight)
   }
   for(let i=0;i<b.length;i+=3){
    const k=bend[i/3]
@@ -652,6 +661,9 @@ export function animateProp(gun,r,body){
  d.right.position.z+=right[1]*.001*grip
  const pitch=(right[2]||0)*grip
  d.right.rotation.x+=pitch
+ // Hinge inside the leather gusset. Only the cuff and the attached
+ // sleeve turn. The palm, digits and every grip contact stay in place.
+ if(d.cuff)pivot(d.cuff,.041,-.109,.041,rigs[d.id].cuff*grip,0,0)
  if(r.inspectTime){
   const u=r.inspectTime/inspectDuration(d.id)
   weight=ramp(u,0,.2)*(1-ramp(u,.78,1))

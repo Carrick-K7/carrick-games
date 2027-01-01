@@ -1,0 +1,272 @@
+{
+ "title": "深圳 · 天安云谷 3B 首层",
+ "caption": "从雨棚走近接待台。左右移动时，留意玻璃门中缝和洞石墙上的铜字。贴图与内装为游戏原创示意。RTX 5070 · Chrome 159 · WebGL。",
+ "sets": [
+  {
+   "label": "2.17.0",
+   "path": "before"
+  },
+  {
+   "label": "2.17.1",
+   "path": "after"
+  }
+ ],
+ "scenes": [
+  {
+   "id": "straight",
+   "label": "3B 首层入口",
+   "modes": [
+    "0",
+    "1",
+    "2"
+   ],
+   "names": [
+    "straight0",
+    "straight1",
+    "straight2"
+   ]
+  },
+  {
+   "id": "near",
+   "label": "门厅、前台与后墙",
+   "modes": [
+    "0",
+    "1",
+    "2"
+   ],
+   "names": [
+    "near0",
+    "near1",
+    "near2"
+   ]
+  },
+  {
+   "id": "right",
+   "label": "从右侧沿廊抵达",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "right0",
+    "right2"
+   ]
+  },
+  {
+   "id": "left",
+   "label": "左侧雨棚与门楣",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "left0",
+    "left2"
+   ]
+  },
+  {
+   "id": "upper",
+   "label": "商业平台的高位视线",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "upper0",
+    "upper2"
+   ]
+  },
+  {
+   "id": "low",
+   "label": "低位看门槛",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "low0",
+    "low2"
+   ]
+  },
+  {
+   "id": "wide",
+   "label": "对街与原有立柱",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "wide0",
+    "wide2"
+   ]
+  },
+  {
+   "id": "street",
+   "label": "沿人行道望向入口",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "street0",
+    "street2"
+   ]
+  },
+  {
+   "id": "trim",
+   "label": "檐底木条与灯带",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "trim0",
+    "trim2"
+   ]
+  },
+  {
+   "id": "grip",
+   "label": "门把手与金属环",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "grip0",
+    "grip2"
+   ]
+  },
+  {
+   "id": "travertine",
+   "label": "洞石分格与退缝",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "travertine0",
+    "travertine2"
+   ]
+  },
+  {
+   "id": "plant",
+   "label": "靠窗长椅与盆栽",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "plant0",
+    "plant2"
+   ]
+  },
+  {
+   "id": "sill",
+   "label": "石材铺地与地垫",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "sill0",
+    "sill2"
+   ]
+  },
+  {
+   "id": "reception",
+   "label": "弧角接待台",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "reception0",
+    "reception2"
+   ]
+  },
+  {
+   "id": "twins",
+   "label": "双环吊灯",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "twins0",
+    "twins2"
+   ]
+  },
+  {
+   "id": "directory",
+   "label": "中英文楼名",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "directory0",
+    "directory2"
+   ]
+  },
+  {
+   "id": "reveal",
+   "label": "沿入口横移 1.68 米",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "reveal00-0",
+    "reveal00-2",
+    "reveal01-0",
+    "reveal01-2",
+    "reveal02-0",
+    "reveal02-2",
+    "reveal03-0",
+    "reveal03-2",
+    "reveal04-0",
+    "reveal04-2",
+    "reveal05-0",
+    "reveal05-2",
+    "reveal06-0",
+    "reveal06-2",
+    "reveal07-0",
+    "reveal07-2",
+    "reveal08-0",
+    "reveal08-2",
+    "reveal09-0",
+    "reveal09-2",
+    "reveal10-0",
+    "reveal10-2",
+    "reveal11-0",
+    "reveal11-2",
+    "reveal12-0",
+    "reveal12-2",
+    "reveal13-0",
+    "reveal13-2",
+    "reveal14-0",
+    "reveal14-2",
+    "reveal15-0",
+    "reveal15-2",
+    "reveal16-0",
+    "reveal16-2",
+    "reveal17-0",
+    "reveal17-2",
+    "reveal18-0",
+    "reveal18-2",
+    "reveal19-0",
+    "reveal19-2",
+    "reveal20-0",
+    "reveal20-2",
+    "reveal21-0",
+    "reveal21-2",
+    "reveal22-0",
+    "reveal22-2",
+    "reveal23-0",
+    "reveal23-2",
+    "reveal24-0",
+    "reveal24-2"
+   ]
+  }
+ ]
+}

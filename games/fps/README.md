@@ -1,6 +1,6 @@
 # Carrick FPS
 
-当前版本 2.22.54
+当前版本 2.22.57
 
 《Carrick FPS》延续同一张原创东岬港。单人游玩，其他席位由 AI 控制。大厅可选模式、阵营和难度，装备、设置、战绩和回放共用。三个装备栏各自保留选择。角色与阵营不限制配装。
 
@@ -220,7 +220,7 @@ VERSION 是游戏版本的唯一来源。用 `node tools/version.mjs --patch` �
 
 武器库、模型检视和第一人称共用两把枪的 Blender 导出模型。通过 `#armory/ak47` 和 `#armory/mosin` 可直接预览，不会改变已保存的装备。要带入战场，点左侧对应的武器。
 
-- 构建时用 Blender 4.3.2 读取 `tools/props` 里的两个 GLB。运行 `sh tools/rebuild.sh kit recon` 和 `node tools/resources.mjs` 可重新生成模型、角色近景持枪和贴图。可用环境变量 `BLENDER` 指定可执行文件。游戏只加载压缩网格和原始 JPEG。
+- 重建模型时用 Blender 5.2.1 LTS 读取 `tools/props` 里的两份 GLB。按[离线重建说明](tools/props/README.md)核对 `read.py` 的减面参数和提取文件摘要。运行 `sh tools/rebuild.sh kit recon` 和 `node tools/resources.mjs` 可重新生成模型、角色近景持枪和贴图。可用环境变量 `BLENDER` 指定可执行文件。游戏只加载压缩网格和原始 JPEG。
 - 武器库和高画质近景使用精细模型，软件渲染的普通画质使用简化模型。两档共用原始颜色纹理，WebGL 另加载法线、环境光遮蔽、粗糙度和金属度。游戏的动画系统驱动独立部件。莫辛纳甘的原配镜沿用游戏里的可拆镜。
 - `node tests/imported.test.mjs` 对照 GLB 验证贴图内容、两档模型和动画部件。瞄具的视线测试在 `tests/attachments.test.mjs` 中。
 
