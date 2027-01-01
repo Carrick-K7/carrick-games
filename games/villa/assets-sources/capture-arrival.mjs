@@ -25,6 +25,23 @@ const [width, height] = pixels.split('x').map(Number);
 const photos = kind !== 'pace';
 // Extra proof for drivers whose asynchronous decodes run past the eight-second sample.
 const settle = kind === 'settle';
+// Optional slow-network control. Release the untouched response bytes only
+// after the first real frame. Keep normal resource and performance clocks.
+const hold = process.env.VILLA_ARRIVAL_HOLD;
+const recovery = process.env.VILLA_ARRIVAL_RECOVERY === '1';
+if (recovery) assert.equal(hold, 'house', 'Only cycle a local, hardware, delayed-house probe');
+const controls = {
+  quarry: [1, /^assets\/atelier\/quarry-grain\.webp$/],
+  atlas: [6, /^assets\/atelier\/(oak|plaster|limestone)-(colour|relief)\.webp$/],
+  survey: [2, /^assets\/lighting\/(sun-survey|interior-fine)\.bin$/],
+  radiance: [4, /^assets\/lighting\/room-[a-z]+\.webp$/],
+  metal: [2, /^assets\/atelier\/bronze-(grain|relief)\.webp$/],
+  house: [37, /^assets\/(?!ground\/).+\.(webp|bin)$/],
+};
+if (hold !== undefined) assert(Object.hasOwn(controls, hold) && settle && agent === 'native');
+const pending = [];
+let runningAt;
+const holdRequest = name => hold && controls[hold][1].test(name);
 const isMobile = width === 390;
 const {release, source, manifest} = await readAtelierBuild();
 assert.equal(manifest.files['entry.js'], expected);
@@ -47,12 +64,17 @@ const server = createServer((req, res) => {
   const body = source.get(path);
   if (path === '/favicon.ico' && !body) { res.writeHead(204).end(); return; }
   if (req.method !== 'GET' || !body) { unknown.push(path); res.writeHead(404).end(); return; }
-  log.push({name:path.slice(release.base.length), at:Date.now(), bytes:body.length});
-  res.writeHead(200, {
-    'content-type':mime[path.split('.').at(-1)] || 'application/octet-stream',
-    'content-length':body.length, 'cache-control':'no-store',
-  });
-  res.end(body);
+  const name = path.slice(release.base.length);
+  log.push({name, at:Date.now(), bytes:body.length});
+  const respond = () => {
+    res.writeHead(200, {
+      'content-type':mime[path.split('.').at(-1)] || 'application/octet-stream',
+      'content-length':body.length, 'cache-control':'no-store',
+    });
+    res.end(body);
+  };
+  if (!runningAt && holdRequest(name)) pending.push({name, respond});
+  else respond();
 });
 function options() {
   if (agent === 'webkit') {
@@ -101,8 +123,39 @@ try {
   await page.addInitScript(instrument, {photos, settle});
   const doc = await page.goto(origin + '/villa/', {waitUntil:'commit', timeout:60000});
   assert(doc.ok());
+  if (hold) {
+    await page.waitForFunction(() => document.getElementById('gameCanvas')?.dataset.gameRunning === 'true',
+      null, {timeout:60000, polling:100});
+    const beforeDelivery = await page.evaluate(() => {
+      const s = window.villaWorldProbe.report();
+      return [s.first, s.ready, s.draws, s.dataset.instance];
+    });
+    const [first, ready, draws, instance] = beforeDelivery;
+    assert(first > 0 && ready >= first && draws >= 1 && instance === '1');
+    if (recovery) {
+      await page.evaluate(() => window.villaWorldProbe.cycle());
+      await page.waitForFunction(() => !!window.villaWorldProbe.recovered(),
+        null, {timeout:90000, polling:100});
+    }
+    runningAt = beforeDelivery;
+    assert(pending.length > 0, 'No delayed requests at first frame');
+    for (const {respond} of pending) respond();
+  }
   await page.waitForFunction(() => window.villaWorldProbe?.complete(), null, {timeout:210000, polling:200});
   const data = await page.evaluate(() => window.villaWorldProbe.report());
+  if (hold) {
+    const waiting = log.filter(row => holdRequest(row.name));
+    assert.equal(waiting.length, controls[hold][0]);
+    for (const {name} of waiting) {
+      const received = data.resources.filter(row => row.name === name.split('/').pop());
+      assert.equal(received.length, 1);
+      assert(received[0].end > data.ready);
+      if (recovery) assert(received[0].ttfb > data.cycle.drawn);
+    }
+    assert.equal(runningAt[0], data.first);
+    assert.equal(runningAt[1], data.ready);
+    data.held = {hold, pending:pending.map(r => r.name), runningAt, count:waiting.length};
+  }
   data.customMinute = minute === undefined ? null : Number(minute);
   assert.deepEqual([data.dataset.id, data.dataset.version, data.dataset.running, data.dataset.instance],
     ['villa', release.version, 'true', '1']);
@@ -130,7 +183,13 @@ try {
     assert.equal(surfaces.length, 40);
     for (const {name} of surfaces) assert(resources.has(name.split('/').pop()), name);
   }
-  assert.deepEqual(data.collected.map(o => o.key).sort(), expectedFrames);
+  if (recovery) {
+    const {requested, lost, restored, drawn} = data.cycle;
+    assert(data.ready <= requested && requested <= lost && lost < restored && restored <= drawn);
+    assert.equal(data.webgl.length, 1);
+    expectedFrames.push('restored');
+  }
+  assert.deepEqual(data.collected.map(o => o.key).sort(), expectedFrames.sort());
   for (const row of data.collected) {
     const buf = Buffer.from(await page.evaluate(k => window.villaWorldProbe.png(k), row.key), 'base64');
     assert.deepEqual([buf.readUInt32BE(16), buf.readUInt32BE(20)], row.size);
@@ -141,6 +200,11 @@ try {
   assert.deepEqual(errors, []);
   assert.deepEqual(data.errors, []);
   const metrics = photos ? await page.evaluate(() => window.villaWorldProbe.pixels()) : cadence(data);
+  if (recovery) {
+    assert.deepEqual(warnings.filter(msg=>/INVALID_|does not belong to this context/i.test(msg)), []);
+    const facade = metrics.restored.entrance.outside;
+    assert(facade.mae < 1 && facade.over20 < .01, 'Restored field is visibly different');
+  }
   if (photos) for (const row of data.collected) assert(metrics[row.key].sigma > 1, row.key + ' lost detail');
   const board = photos || agent !== 'native' ? null : await boardAfterTest();
   const memory = photos || agent !== 'native' ? null : await residentMemory(browser);
@@ -150,7 +214,7 @@ try {
     gpu:data.gl.renderer, sizes:data.sizes, warnings:warnings.length});
 } catch (error) {
   const s = await page?.evaluate(() => window.villaWorldProbe?.report()).catch(() => null);
-  if (s) console.error('Incomplete', s.ready, s.first, s.visible, s.draws, s.gl, s.dataset, s.collected, s.errors);
+  if (s) console.error('Incomplete', s.ready, s.first, s.visible, s.draws, s.gl, s.dataset, s.sizes, s.cycle, s.collected, s.errors);
   console.error('Events', errors, unknown, warnings.slice(-5), log.length);
   throw error;
 } finally {
@@ -219,7 +283,7 @@ async function boardAfterTest() {
 /** Observe the game's real 2D presentation surface. Never draw to a game canvas. */
 function instrument({photos, settle}) {
   const s={ready:null,visible:null,first:null,main:null,draws:0,collected:[],errors:[],ticks:[],sizes:[],present:[],phases:[],gl:null};
-  let settledDraw = 0;
+  let settledDraw = 0, displayGL;
   const gpu=new WeakMap(),cache=new WeakMap(),stills=new Map(),nativeDraw=CanvasRenderingContext2D.prototype.drawImage;
   const native=HTMLCanvasElement.prototype.getContext;
   const now=()=>Math.round(performance.now()*1000)/1000;
@@ -330,7 +394,10 @@ function instrument({photos, settle}) {
     const context=native.call(this,type,...args);
     if(context&&type==='webgl2'&&!gpu.has(this)) {
       gpu.set(this,context);s.webgl.push({time:now(),size:size(this)});observePrograms(context);
-      this.addEventListener('webglcontextlost',()=>s.errors.push('contextlost'));
+      this.addEventListener('webglcontextlost',()=>{
+        if (context===displayGL && s.cycle?.requested && !s.cycle.lost) s.cycle.lost=now();
+        else s.errors.push('contextlost');
+      });
     }
     return context;
   };
@@ -344,6 +411,7 @@ function instrument({photos, settle}) {
     if(target.id!=='gameCanvas'){cache.set(target,context);return result;}
     const t=now();
     if(!s.first){
+      displayGL=context;
       s.first=t;s.driver=programStats.get(context)||null;
       const ext=context.getExtension('WEBGL_debug_renderer_info');
       s.gl={color:context.drawingBufferColorSpace,attributes:context.getContextAttributes(),renderer:context.getParameter(ext?.UNMASKED_RENDERER_WEBGL||context.RENDERER),
@@ -357,6 +425,10 @@ function instrument({photos, settle}) {
     if(photos){
       if(s.draws===1)store('first',target);
       if(s.draws===2)store('second',target);
+      if(s.cycle?.restored && !s.cycle.drawn && context===displayGL && !context.isContextLost()){
+        store('restored',target);
+        s.cycle.drawn=now();
+      }
       for(const delay of [500,2500,8000])if(t-s.first>=delay)store('ms'+delay,target);
       // This additional frame is specific to Villa's full material set. It
       // does not replace an earlier observation, unblock or delay the game.
@@ -387,6 +459,30 @@ function instrument({photos, settle}) {
     .map(r=>({name:new URL(r.name).pathname.split('/').pop(),start:Math.round(r.startTime),end:Math.round(r.responseEnd),bytes:r.decodedBodySize,wire:r.transferSize,encoded:r.encodedBodySize,ttfb:Math.round(r.responseStart)}));
   // Defer readback and comparison until all six observations are frozen.
   // A rain ripple, motion or a HUD update also counts as a pixel change.
+  // Fixed areas in the 17:25 garden view. The lawn and the pets move,
+  // so measure the facade separately from the full image. Do not infer
+  // positions by stretching these samples onto a wider or different FOV.
+  function entrance(p, ref, width, height, luma) {
+    const wide = width * 9 === height * 16;
+    if (!wide && width * 844 !== height * 390) return;
+    const regions = wide
+      ? {outside:[0,0,660,270], entry:[196,135,230,208], upper:[332,116,380,153], sod:[298,337,408,367]}
+      : {outside:[0,0,202,273], pier:[7,149,19,226], upper:[61,128,105,180], sod:[75,377,118,416]};
+    const result = {};
+    for (const [name, rect] of Object.entries(regions)) {
+      const [x0,y0,x1,y1] = rect.map(v => Math.round(v * width / (wide ? 660 : 202)));
+      const n = (x1-x0) * (y1-y0);
+      if (x1 > width || y1 > height || n <= 0) throw Error('Invalid garden crop');
+      let delta = 0, large = 0;
+      for (let y=y0; y<y1; y++) for (let x=x0; x<x1; x++) {
+        const i = (y * width + x) * 4, d = Math.abs(luma(p,i) - luma(ref,i));
+        delta += d;
+        large += +(d > 20);
+      }
+      result[name] = {n, mae:+(delta/n).toFixed(5), over20:+(large/n).toFixed(7)};
+    }
+    return result;
+  }
   const pixels = () => {
     const pixelsOf = key => {
       const image = stills.get(key);
@@ -419,12 +515,26 @@ function instrument({photos, settle}) {
         mean:round(mean), sigma:round(Math.sqrt(Math.max(0, squares / n - mean * mean))),
         nearBlack:round(dark / n), nearWhite:round(clipped / n),
         mae:round(delta / n), over20:round(large / n), p99,
+        entrance:settle && key !== 'ready' ? entrance(p, ref, c.width, c.height, luma) : undefined,
       };
     }
     return result;
   };
   window.villaWorldProbe={
     pixels,
+    // A single intentional loss on the real display context. The game must
+    // prevent the loss itself and draw again before we release any material.
+    cycle(){
+      const gl=displayGL, ext=gl?.getExtension('WEBGL_lose_context');
+      if(!s.ready || s.cycle || !ext) throw Error('No display to cycle');
+      s.cycle={requested:now()};
+      gl.canvas.addEventListener('webglcontextlost',()=>{
+        setTimeout(()=>ext.restoreContext(),100);
+      },{once:true});
+      gl.canvas.addEventListener('webglcontextrestored',()=>{s.cycle.restored=now();},{once:true});
+      ext.loseContext();
+    },
+    recovered:()=>s.cycle?.drawn,
     complete:()=>s.ready&&s.first&&s.visible&&(photos?stills.has(settle ? 'settled' : 'ms8000'):performance.now()-s.visible>14000),
     png:k=>stills.get(k).toDataURL('image/png').split(',')[1],
     report:()=>{

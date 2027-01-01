@@ -1,10 +1,12 @@
 # Carrick Villa 交接
 
-[Villa 1.73.1](https://games.carrick7.com/villa/) 已切至第 49 代。主线 `2550f02647f5f4bbe7d48ccb078883e2fce3cad2`。[完整 CI 与签名](https://github.com/Carrick-K7/carrick-games/actions/runs/53033526034/attempts/2)及 61 个公网文件核验通过。阳台、装配与复核记录见[本轮验收](assets-sources/LOGGIA.md#1731-正式收据)。1.73.0 未上线。前一代为 [1.72.0](HANDOFF-2026-12-30.md)。后续以实际发布状态为准。
+[Villa 1.73.2](https://games.carrick7.com/villa/) 已切至第 50 代。主线 `cabed087332256bc0afdbc5bc2f34a8605b6ffae`。[完整 CI 与签名](https://github.com/Carrick-K7/carrick-games/actions/runs/53050844414/attempts/1)、全部 61 个公网文件、历史入口、直达与刷新核验通过。首次编译、跨浏览器和连续帧实测见[验收与发布记录](assets-sources/ARRIVAL.md#1732-正式收据)。前一代为 [Villa 1.73.1](assets-sources/LOGGIA.md#1731-正式收据)。后续以实际发布状态为准。
 
 建模时把试导出的网格、材质通道、试拍和视频中间帧放进当前工作树的独立临时目录。迭代时复用该目录，视频尽量直接送入编码器。核对成片、对照页和源文件后，清理本任务可重建的草稿。若任务中断，恢复时按输出清单逐项确认再清理。保留建模源稿、制作脚本、素材授权、正式资源、验收记录和剪辑工程引用的原帧。不要批量清空共享目录或其他工作树。
 
 ## 各阶段记录
+
+- 1.73.3 [石墙与落地窗的第一帧](assets-sources/PORCH.md)。M23.11、M23.12、M23.18 阶段复核。高画质入口共用一份实景，石材与玻璃反射在完整贴图到达前使用同源小图。刷新室内反射时同时校验 `pack-opening.mjs`，再测 37 项响应延迟下的昼夜横竖屏与上下文恢复。仍需实测实体移动设备和长期帧率。
 
 - 1.73.2 [走进主宅时的第一帧](assets-sources/ARRIVAL.md)。M23.11、M23.12、M23.18 分阶段复核。保留实际 HDR、阴影和全分辨率。覆盖首次材质编译、上下文恢复、WebKit 与 Chrome、触屏模拟和持续帧时间。仍需解决进门后墙面和室内材质的可见切换，并补测实体移动设备。
 

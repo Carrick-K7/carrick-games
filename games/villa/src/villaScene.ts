@@ -22,6 +22,7 @@ import { loadEmbers } from './villaEmberSurface.js';
 import { loadSeatContacts } from './villaSeatContact.js';
 import { loadUpholstery } from './villaSalonFinish.js';
 import { loadVillaLoom } from './villaLoomFinish.js';
+import { applyVillaField } from './villaOpeningField.js';
 import { loadVillaRoomRadiance, type VillaRoomRadiance } from './villaRoomRadiance.js';
 import { alignVillaSunGrid, supportsVillaContactLight, VillaContactLight } from './villaContactLight.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -367,7 +368,9 @@ export class VillaScene {
   private readonly sky: THREE.ShaderMaterial;
   private disposed = false;
   private contextLost = false;
-  get recovering() { return this.contextLost; }
+  // A lost drawing buffer is already 0 × 0 before the browser dispatches
+  // webglcontextlost. Retain the last 2D world during that interval too.
+  get recovering() { return this.contextLost || this.renderer.getContext().isContextLost(); }
   private readonly atmosphereColor = new THREE.Color();
   private readonly securityCamera = new THREE.PerspectiveCamera(66, 16 / 9, .065, 1020);
   private securityTarget: THREE.WebGLRenderTarget | null = null;
@@ -408,6 +411,10 @@ export class VillaScene {
   }
   private readonly onContextLost = (event: Event) => {
     event.preventDefault(); this.contextLost = true; this.securityKey = '';
+    // Late surface swaps still dispatch dispose events to the old Three
+    // texture manager. Drop its now-invalid handles while this context
+    // is lost. Keep the shared image data for the restored renderer.
+    this.renderer.properties.dispose();
     this.contactLight?.dispose(); this.contactLight = null;
     this.readback?.dispose(); this.readback = null;
     this.invalidateCameraFrame();
@@ -663,6 +670,22 @@ export class VillaScene {
     this.collection=createVillaDecorScene(this.scene,this.surveyedSun.wireReceiver);
     this.handTea=buildCarriedTea(this.scene);
     // Room names belong to the optional floor plan/HUD, never pasted onto the house.
+  }
+
+  openingField(image:HTMLImageElement){
+    if(!this.disposed&&!this.recovering&&!this.lowSpec)applyVillaField(image,this.radiance,this.quarry);
+  }
+
+  /** Include the stone and ground in front of the visitor plus the materials
+   * and lighting visible through the glazing. Off-camera rooms, the tiled
+   * baths and the sequence of mirror plates can continue independently. */
+  openingSurfaces() {
+    return Promise.allSettled([
+      this.groundSwatches.ready, this.quarry?.ready, this.bronze?.ready,
+      this.roomSwatches.ready, this.flax?.ready, this.floorFinish?.[0]?.ready,
+      this.salonTextiles?.ready, this.warpShadow?.ready, this.loom?.ready,
+      this.surveyedSun.ready, this.radiance?.ready,
+    ]).then(() => {});
   }
 
   private drawWorld(camera: THREE.PerspectiveCamera, slot: 0 | 1 = 0) {
@@ -1018,7 +1041,7 @@ export class VillaScene {
    * forcing synchronous software WebGL frames during fast terminal transitions
    * or re-rendering idle hardware frames. */
   drawBackdrop(ctx: CanvasRenderingContext2D, width: number, height: number, pixelRatio: number, view: VillaView, time: number, state: VillaSceneState): boolean {
-    if (this.disposed || this.contextLost) return false;
+    if (this.disposed || this.recovering) return false;
     if (this.lowSpec) {
       if (this.cachedFrame.width > 0 && this.cachedFrame.height > 0 && !this.homeCutKey) {
         this.showWaitingWorld(ctx, width, height);
@@ -1039,6 +1062,7 @@ export class VillaScene {
       this.camera.rotation.set(view.pitch, view.yaw, view.roll ?? 0, 'YXZ');
       this.prepareVisuals(time, state, this.camera.position);
       this.drawWorld(this.camera);
+      if (this.recovering) return false;
       if (backdrop.width !== w || backdrop.height !== h) {
         backdrop.width = w; backdrop.height = h;
       }
@@ -1054,7 +1078,7 @@ export class VillaScene {
   }
 
   render(ctx: CanvasRenderingContext2D, width: number, height: number, pixelRatio: number, view: VillaView, time: number, state: VillaSceneState): boolean {
-    if (this.disposed || this.contextLost) return false;
+    if (this.disposed || this.recovering) return false;
     const { w, h } = villaRendererSize(width, height, pixelRatio, this.lowSpec);
     const now = performance.now();
     const stateKey = villaSceneInputKey(state);
@@ -1117,6 +1141,7 @@ export class VillaScene {
     this.handTea?.(state.decor?.edit||state.garageFocus?undefined:state.carriedTea,camera,time);
     try { this.drawWorld(camera); }
     finally { this.handTea?.(undefined,camera,time); }
+    if (this.recovering) return false;
     if (defer) {
       if (this.readback!.submit(w,h)) {
         this.queuedTime=time; this.queuedWidth=w; this.queuedHeight=h; this.showWaitingWorld(ctx,width,height); return true;

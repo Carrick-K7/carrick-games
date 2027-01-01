@@ -78,6 +78,41 @@ function fixture() {
 }
 
 describe('Villa scene logical cache and live Home/Outdoor integration', () => {
+  it('keeps the presented world when the buffer vanishes before the loss event',()=>{
+    const {api,h,renderer,primaryView,state}=fixture();
+    const ctx=canvas().context as unknown as CanvasRenderingContext2D;
+    const gl={isContextLost:vi.fn(()=>true)};
+    renderer.getContext=()=>gl;
+    expect(h.contextLost).toBe(false);
+    expect(api.recovering).toBe(true);
+    expect(api.render(ctx,800,500,1,primaryView,0,state)).toBe(false);
+    expect(api.drawBackdrop(ctx,800,500,1,primaryView,0,state)).toBe(false);
+    expect(renderer.render).not.toHaveBeenCalled();
+    expect(ctx.drawImage).not.toHaveBeenCalled();
+    gl.isContextLost.mockReturnValue(false);
+    expect(api.recovering).toBe(false);
+    h.contextLost=true;
+    expect(api.recovering).toBe(true);
+  });
+
+  it('does not copy a lost buffer or mark it fresh after rendering has started',()=>{
+    const {api,h,renderer,primaryView,state}=fixture();
+    const ctx=canvas().context as unknown as CanvasRenderingContext2D;
+    h.lowSpec=false;
+    const gl={isContextLost:vi.fn(()=>false)};
+    renderer.getContext=()=>gl;
+    h.drawWorld=vi.fn(()=>gl.isContextLost.mockReturnValue(true));
+    const prev=h.lastStateKey;
+    expect(api.render(ctx,800,500,1,primaryView,0,state)).toBe(false);
+    expect(h.drawWorld).toHaveBeenCalledOnce();
+    expect(ctx.drawImage).not.toHaveBeenCalled();
+    expect(h.lastStateKey).toBe(prev);
+    gl.isContextLost.mockReturnValue(false);
+    expect(api.drawBackdrop(ctx,800,500,1,primaryView,0,state)).toBe(false);
+    expect(h.backdropKey).toBeFalsy();
+    expect(ctx.drawImage).not.toHaveBeenCalled();
+  });
+
   it('redraws a change of vessel, serving round or cup for the same leaves', () => {
     const state=snapshot();
     state.teaRoom={phase:'idle',leaf:'fenghuang-milanxiang',elapsed:0};
