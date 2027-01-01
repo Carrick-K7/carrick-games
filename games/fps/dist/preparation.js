@@ -1,5 +1,5 @@
-import {media} from './resources.js?v=2.22.63'
-import {galleryItems} from './world.js?v=2.22.63'
+import {media} from './resources.js?v=2.22.64'
+import {galleryItems} from './world.js?v=2.22.64'
 const cache=new Map(),decoded=new Set(),art={meshes:{}}
 // Hints share the document's native module map with import(). An
 // unavailable hint cannot reject a match. Actual imports decide readiness.
@@ -191,7 +191,7 @@ function mesh(k,required=false,firstDraw=false){
  const job=once('mesh:'+k,async(signal,progress)=>{
   const [buffer,{decodeModels}]=await Promise.all([
    download(file,signal,progress,required?'high':'auto',firstDraw),
-   loadModule('decoder',()=>import('./collection.js?v=2.22.63')).catch(cause=>{
+   loadModule('decoder',()=>import('./collection.js?v=2.22.64')).catch(cause=>{
     throw Object.assign(Error('模型解码器不可用',{cause}),{permanent:true,decoder:true})
    })
   ])
@@ -395,8 +395,8 @@ function map(k,optional=false,backup){
   art[k]=img;deferred.delete(k)
   if(k==='plumes')plumeSources.set(img,image)
   if(/^(ak47|mosin)-(n|orm)$/.test(k))finishSources.set(img,image)
-  // Rifle colour copies are opt-in per WebGL subscriber. The general
-  // surface and Raster callbacks retain their normal three-map contract.
+  // Uniform and rifle colour copies are opt-in per WebGL subscriber.
+  // Other listeners keep receiving just the full image for these maps.
   const large=k==='ground'||k==='ripstop'||k==='patina'
   const listeners=previews.get(preview)
   previews.delete(preview)

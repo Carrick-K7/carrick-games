@@ -1,13 +1,13 @@
-import {fallState} from './fallen.js?v=2.22.63'
-import {deckAt} from './layout.js?v=2.22.63'
-import {bind,characterPose,hanging} from './motion.js?v=2.22.63'
-import {mannequin} from './skin.js?v=2.22.63'
+import {fallState} from './fallen.js?v=2.22.64'
+import {deckAt} from './layout.js?v=2.22.64'
+import {bind,characterPose,hanging} from './motion.js?v=2.22.64'
+import {mannequin} from './skin.js?v=2.22.64'
 export {characterPose}
-import {takeFinishSource} from './preparation.js?v=2.22.63'
+import {takeFinishSource} from './preparation.js?v=2.22.64'
 import * as T from './vendor/three.core.js';
-import {texImage,texture,nextFrame,uploadSurface} from './geo.js?v=2.22.63';
-import {carryFor} from './carry.js?v=2.22.63'
-import {kits,clamp,trace} from './world.js?v=2.22.63';
+import {texImage,texture,nextFrame,uploadSurface} from './geo.js?v=2.22.64';
+import {carryFor} from './carry.js?v=2.22.64'
+import {kits,clamp,trace} from './world.js?v=2.22.64';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Required loads and offline tools drive the same decoder without
 // scheduling work between planes or material groups.
@@ -458,7 +458,8 @@ export function dress(m,art,sheetLimit=0){
  const create=(name,map,roughness=.75,metalness=0,detail=0,color=0xffffff)=>{
   const params={vertexColors:true,roughness,metalness,color};
   if(map){
-   params.map=maps[map]??=texImage(art[map],undefined,sheetLimit);
+   // Only a uniform already seen in this WebGL view needs a staging copy.
+   params.map=maps[map]??=texImage(art[map],undefined,sheetLimit,map==='operator');
    if(detail){params.bumpMap=params.map;params.bumpScale=detail}
   }
   const obj=m[name]=new T.MeshStandardMaterial(params);obj.name=name;

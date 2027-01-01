@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import * as T from '../dist/vendor/three.core.js'
-import {finish} from '../dist/finish.js?v=2.22.63'
+import {finish} from '../dist/finish.js?v=2.22.64'
 
 // The rack and the field both rely on the same seven relief generators.
 // Only the texture transform changes on the second UV set of an atlas.

@@ -2,6 +2,12 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+## 2027-01-01　东岬港 2.22.64
+
+- [M27、M28 军服贴图的高清接替](MODELING.md#22264军服贴图的高清接替)。在本款目录运行 `node tests/uniform-upload.test.mjs`、`node tests/colour-mip.test.mjs` 和 `node tools/resources.mjs --check`。关注已显示、未显示、设备上限、取消、暂停后回退与复用。原始贴图和预览等大，不能以尺寸判断是否接替。
+- 复拍在根目录用 `node tests/with-browser-lock.mjs node games/fps/tools/surface-study.mjs fps64cloth --operators --lens --4k --field --surfaces=streamed --views='^pier-[01]-full-front$'`，每次更换输出名。仓库工具用于构图及完整原图检查。另需在真实 WebGL 显示器先上传 `materials.uniform.map` 的首帧预览，等 `refineField(14)` 后再上传同一对象，读回每一级纹理并核实旧分配与临时位图释放。近身最高档还须确认已取得完整 `recon`。
+- 新流程缩短军服写入对主线程的阻塞，首秒仍有长帧。下一步复核 M27.10、11 的首帧提交、渲染进程与 GPU 等待、第一次模拟及第三次动画回调。采集连续动作前后的真实帧时间，分开记录总等待和绘制。M28 继续检查动作、武器与场景，真机触控待测。
+
 ## 2027-01-01　东岬港 2.22.63
 
 - [M27.07、09、10、12、14、15 与 M28.04、08、09 首帧人物装备](MODELING.md#22263首帧人物装备)。人物原稿、部件拆分、UV 或首帧压缩格式变化后，在本款目录运行 `node tools/compact.mjs --models --check`、`node tools/compact.mjs --surfaces --check`、`node tests/mesh-packing.test.mjs`、`node tests/compact.test.mjs`、`node tests/colour-mip.test.mjs` 和 `node tools/resources.mjs --check`。
