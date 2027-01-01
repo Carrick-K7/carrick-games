@@ -2,6 +2,7 @@ import { bedGap, seaLevel } from './bathymetry.ts'
 import { HedgeBatch } from './hedgeBatch.ts'
 import type { ShopWalls } from './shopWalls.ts'
 import { rigidBounds } from './tileBounds.ts'
+import { PartBounds, type PartVolume } from './partBounds.ts'
 import { ShopOpening } from './shopOpening.ts'
 import { atlas } from './signAtlas.ts'
 import { MapBatch } from './mapBatch.ts'
@@ -137,6 +138,14 @@ export function custom(g: T.BufferGeometry, effect?: InstanceEffect) {
   if (effect) effects.set(k, effect)
   return k
 }
+// Opt in only rigid shapes with no shader displacement. Static kits keep
+// their existing tile/LOD bounds; registration doesn't create a new draw.
+const partBounds = new Map<string, PartBounds>()
+export function rigidShape(geometry: T.BufferGeometry, volume: PartVolume) {
+  const kind = custom(geometry)
+  partBounds.set(kind, new PartBounds(geometry, volume))
+  return kind
+}
 export function land(pts: number[][]) {
   const s = new T.Shape(pts.map(([x, z]) => new T.Vector2(x, -z)))
   return custom(
@@ -144,6 +153,7 @@ export function land(pts: number[][]) {
   )
 }
 type Bucket = {
+  part?: PartBounds
   bounds?: T.Box3
   windBounds?: T.Box3
   shops?: Set<ShopOpening> | null
@@ -211,6 +221,8 @@ export class Kit {
   buckets = new Map<string, Bucket>()
   // Wind moves static foliage and live crop instances in the local sun projection.
   readonly swaying: Bucket[] = []
+  // Only swaying plants get the special wind shader in the shadow atlas.
+  readonly viewBatches: Bucket[] = []
   // The oblique bed camera shears X/Z, but its near plane is always
   // horizontal. Only revisit tiles that can reach that plane.
   readonly bedBuckets: Bucket[] = []
@@ -408,6 +420,7 @@ export class Kit {
     this.mapAltitude = this.dynamic ? Infinity : mapDistance
     this.views.clear()
     this.swaying.length=0
+    this.viewBatches.length=0
     this.bedBuckets.length=0
     for (const b of this.buckets.values()) {
       const count = b.mat.length / 16
@@ -468,6 +481,7 @@ export class Kit {
         const effect = this.material && effects.get(b.kind)
         b.mesh = new T.InstancedMesh(g, effect ? effect(this.material) : this.material, b.cap)
         if (this.dynamic) {
+          b.part = partBounds.get(b.kind)
           b.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
           if(submergedShapes.has(b.kind))b.mesh.layers.enable(bedLayer)
         }
@@ -493,7 +507,10 @@ export class Kit {
       if (this.dynamic) {
         if(m.layers.isEnabled(bedLayer))this.bedBuckets.push(b)
         // Field meshes use per-instance growth, jitter and species in both passes.
-        if(b.fx[0]===4 && b.fx[1]>=6)this.swaying.push(b)
+        if(b.fx[0]===4 && b.fx[1]>=6){
+          this.swaying.push(b)
+          this.viewBatches.push(b)
+        } else if(b.part) this.viewBatches.push(b)
       } else {
         if(b.fx[0]===4 && (forestGroups.has(b.kind)||fineFoliage.has(b.kind)))
           this.swaying.push(b)

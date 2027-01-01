@@ -11,29 +11,6 @@ interface BathFinishes {
   cream: THREE.Material;
 }
 
-/** Basin mixer measured up from the top of the stone. The sweep is hollow
- * right up to the rolled aerator. The lever projects into the clear space
- * beside the wall and behind the bowl, seated in its own transverse boss. */
-export function fitVanityMixer(b: FittedCaseBuilder, {nickel,cream}: BathFinishes, x: number) {
-  b.at(x, .88, -.294, 0, () => {
-    b.geometry(vessel([[.034,0],[.036,.003],[.036,.008],[.032,.012],[.025,.013],
-      [.025,.110],[.024,.115],[.016,.116]], 14), nickel, [0,0,0]);
-    // Quarter arcs blend the rising stem into the shallow arch and return.
-    b.geometry(formedTube([
-      [0,.113,0,.016],[0,.252,0,.016],[0,.284,.004,.016],[0,.314,.016,.016],
-      [0,.340,.037,.016],[0,.357,.064,.016],[0,.365,.093,.016],[0,.364,.126,.016],
-      [0,.354,.159,.016],[0,.335,.184,.016],[0,.314,.195,.016],
-      [0,.303,.196,.016],[0,.301,.196,.019],[0,.294,.196,.019],
-    ],12,.0025,[1,0,0]), nickel, [0,0,0]);
-    b.geometry(vessel([[.017,.015],[.020,.023],[.020,.047],[.017,.050],[0,.050]], 12),
-      nickel, [0,.077,0], [0,0,-Math.PI/2]);
-    b.geometry(formedTube([[.040,.083,0,.007],[.043,.104,.004,.006],[.047,.165,.025,.0055],
-      [.048,.181,.031,.006],[.048,.184,.032,.004]],10,0,[1,0,0]), nickel, [0,0,0]);
-    b.geometry(vessel([[.011,0],[.011,.0015],[.009,.0025],[0,.0025]],10),
-      cream, [.049,.077,0], [0,0,-Math.PI/2]);
-  });
-}
-
 /** A removable walnut tray between the bowls. Its lipped edge keeps the
  * soap and unglazed bases away from the pale mineral worktop. */
 export function fitBasinTray(b: FittedCaseBuilder, { oak, walnut, nickel, cream, stone }: BathFinishes) {

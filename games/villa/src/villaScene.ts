@@ -596,6 +596,17 @@ export class VillaScene {
     }
     buildGolfGrove(createVillaSouth(this.scene,southCanopy(foliage)),foliage);
     this.furnishings = furnishVilla(this.scene, this.homeModel.addPractical,ware);
+    for(const key of ['villa-suite-fittings','bath/east-counter']){
+      const room=this.scene.getObjectByName(key);
+      for(const part of room?.children??[]){
+        if(!(part instanceof THREE.Mesh)||!(part.material instanceof THREE.MeshStandardMaterial))continue;
+        const m=part.material;
+        if(m.name==='bath/satin-nickel'||m.name==='bath/pale-steel'){
+          m.userData.villaPolish=.112;
+          brush(m,.36);
+        }
+      }
+    }
     const weave=this.furnishings.linenWeave;
     const drapery=draperyStock(weave, !this.lowSpec && this.renderer.capabilities.maxTextureSize>=2048 &&
       !!resolveAsset && typeof createImageBitmap==='function',brush);

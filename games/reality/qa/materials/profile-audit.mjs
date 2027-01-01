@@ -9,6 +9,7 @@ const sample=process.argv[2]??'desktop'
 const sites={
  interchange:['index.html','sg-boon-fixtures.js','sg-boon-hall.js','sg-occlusion.js','sg-world.js'],
  foyer:['cloud-counter.js','cloud-foyer-art.js','cloud-foyer.js','cloud-park.js','cloud-travertine.js','index.html'],
+ geometry:['detail-mesh.js','index.html','sg-cassette.js','sg-hardware.js','sg-lift-art.js','sg-mail.js','sg-vestibule.js','sg-world.js'],
  cloud:['cloud-bakehouse.js','cloud-oak.js','cloud-oven-art.js','cloud-park.js','cloud-pastries.js','geo.js','index.html','retail.js'],
  tarmac:['index.html','render.js','render.wasm','sg-aggregate.js','sg-busway.js','sg-chip.js','sg-road.js'],
  axle:['index.html','render.js','sg-a22-press.js','sg-a22-running.js','sg-fleet.js','sg-rubber.js'],
@@ -30,6 +31,7 @@ if(sample==='interchange-atlas')sites[sample]=sites.interchange
 // The two earlier station profiles predate the world-space box test.
 if(sample==='interchange'||sample==='interchange-drive')sites[sample]=['index.html','render.js',...sites.interchange.slice(1,3),'sg-map.js',...sites.interchange.slice(3)]
 if(sample==='cloud-clock')sites[sample]=sites.cloud
+if(sample==='geometry-eager')sites[sample]=sites.geometry
 const site=Object.hasOwn(sites,sample)
 assert(site||['desktop','initial','detail','streets','lobby','lobby-first','lobby-lazy','lobby-pool','lobby-cull'].includes(sample))
 const raw=readFileSync(new URL('./'+sample+'.json.gz',import.meta.url))

@@ -1,5 +1,17 @@
 # Carrick Reality 进度交接 · 2027 年 1 月 1 日（新加坡）
 
+## 2.18.0 · 裕廊西 621 门厅五金与倒角
+
+从电梯旁沿信箱正面走到斜侧方。贴近上排箱门看卷边下方的暗线、卡片在铝框里的退深和钥匙孔侧壁。再到丹戎巴葛路 78 号核对门把手。
+
+首轮驾驶有三处未通过最慢 1% 帧率保留检查。复验第三趟在市区仍出现 342.4 毫秒的长帧，该段最慢 1% 为 24.7 FPS。详见[两轮原始记录与逐趟结果](qa/materials/README.md)。
+
+[空间和复建](qa/visual/geometry.md)、[静帧](qa/visual/geometry-images.json.gz)、[横移](qa/visual/geometry-motion.json.gz)、[驾驶帧率](qa/materials/README.md)及[验收索引](qa/visual/PROGRESS.md)。本批单独对照 2.17.2。2.17.2 于 2027 年 1 月 1 日（新加坡时间）上线第 13 代。[游戏提交 a3cd8af4](https://github.com/Carrick-K7/carrick-games/commit/a3cd8af459c5c2f944ac938ae111abc702a74db1)通过 157 项本机发布契约、172 项游戏脚本、构建及 57 项浏览器检查。[主线 3728e278](https://github.com/Carrick-K7/carrick-games/commit/3728e278772a22b9fcecac2538ab0401d4f2985f)取得[第 1 次检查与签名](https://github.com/Carrick-K7/carrick-games/actions/runs/53103413716)。本地跟踪器读取 GitHub 作业遇到 EOF，显示 `RELEASE_BLOCKED`。按同一提交复核从 `VERIFYING`、`VERIFIED` 至 `LIVE`，未重推。切换期间一对相邻请求先后读到了两版，后续三次核对发布状态与入口均一致。回滚参考为 2.17.1。
+
+按 V4 清单核对全部 3,610 个文件，共 149,304,447 字节。15 个大文件分段拼回，再逐项核实主线输入、四份 HTML、安装清单及游戏入口。清单 SHA-256 为 `25ed0d74acfd7d15ff7613fdd82fd4c1d2d1a0efe2f4d2e5a0fd6eb0c2cb9d36`。旧入口 `/#city`、`/#/reality`、从 2.17.1 恢复的 NTU-02 和 CLD-03、JM16-02 停车重载、188 项台账和 M068 链接均通过。
+
+Windows Chrome 159、RTX 5070、HTTP/1.1 实机。新加坡冷启动 440.4 秒，其中 `sg/blocks.bin` 用时 375.1 秒，热重载 4.7 秒。另一轮存档验证中同一文件用时 443.0 秒。首次下载慢仍是已知问题。JM16-02 驻车 24 秒记录 3,122 个帧间隔，中位 131.6 FPS，最慢 1% 为 115.5 FPS，最长间隔 8.9 毫秒。坂田首层、横移和 B203 按 1920 × 1080 默认四倍抗锯齿复拍，105 张中 103 张完全相同，`reveal02-2` 和 `reveal03-0` 分别有 9 和 6 个像素相差一个色阶。
+
 ## 2.17.2 · V02 资产制作与离线导出
 
 制作前在[资产索引](qa/visual/sources.md)查标识、母版和许可范围，修改后按[复建说明](qa/production/README.md)检查尺寸、朝向、材质和导出内容。坂田导出器增加法线、切线及材质数据，另验部件轴心和实例。运行时未接入新依赖。本次使用上一版同组入口、横移和 B203 的 105 个机位检查网页显示。[逐项证据](qa/visual/PROGRESS.md)区分已验证的正式源件、离线参数件和未覆盖的历史内容。

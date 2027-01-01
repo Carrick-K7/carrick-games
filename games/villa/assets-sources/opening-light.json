@@ -1,25 +1,25 @@
 {
   "width": 1024,
   "height": 1952,
-  "bytes": 454784,
-  "sha256": "44ec14c8a9493764c0eeb3c1b45efec0b304f5710cad924999f743e97c7d15df",
-  "rgb": "32eda7e44ae2560cbee0c79bb87e5366f4b4c80512dfb1ff1fc0c902111172b1",
+  "bytes": 453832,
+  "sha256": "1c2d68132932529a0a8c82e48604eca86474f91aaa81a4858d4f28a2bd636d66",
+  "rgb": "bfd8ba5700f41664f2c2e9f2ef8845848f53fdaa085ccca56b5a7439532f222e",
   "sources": [
     {
       "path": "assets/lighting/room-day.webp",
-      "sha256": "6ecee933f66bb3c2ec016fd933bc366a35e9e7e5d6cca034488e57152a45b895"
+      "sha256": "7a9b3d923046523ff03a904df5c17889a6b51c3f4a45d8b2d174eb1432a92607"
     },
     {
       "path": "assets/lighting/room-night.webp",
-      "sha256": "436d7fec9f8ca70bf6f1dc7388ec9ebd0ea9043a7d11a45a4a69f58e0257712e"
+      "sha256": "a7ad6ae408da1e81be639f6e7d525a50ef7647055af51e420ed089f19d9a9cf5"
     },
     {
       "path": "assets/lighting/room-lit.webp",
-      "sha256": "bdcc231e52cb69f6ffa346864fd83e6a8b3be96b130dbbc6b38b4ef1a0a7cbab"
+      "sha256": "a684d5c243c2ba459a34bd7f18067067033b7e2644d9a57be63de51dfc7c086c"
     },
     {
       "path": "assets/lighting/room-garden.webp",
-      "sha256": "cb4c350181c59883a8860154e8ad2a92c3f74b3355d7de27d416a3ec7e91c718"
+      "sha256": "cca7375396dd4405f9c0c62a76b2c9f33548534e496811af7f2f55eff361bdd4"
     },
     {
       "path": "assets/atelier/quarry-grain.webp",

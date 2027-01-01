@@ -1,3 +1,4 @@
+import {markMetal,sinkMixer} from './villaBasinMixer.js';
 import { BATH_FIRES } from './villaBathFires.js';
 import { basinDetail, bedBasin } from './villaBathPorcelain.js';
 import { celadonTile } from './villaCeladon.js';
@@ -227,9 +228,20 @@ export function bathFittings(k: FurnitureKit, water: THREE.Material, screen: THR
     const stone=new THREE.MeshStandardMaterial({name:'bath/green-limestone',color:recipe.stone,roughness:.51});
     stone.userData.villaInteriorFinish='limestone';
     stone.userData.villaInteriorSwatchTint=recipe.stoneTint;
-    const nickel=new THREE.MeshStandardMaterial({name:'bath/pale-steel',color:recipe.metal,roughness:recipe.brush,metalness:.78});
+    const nickel=new THREE.MeshStandardMaterial({name:'bath/pale-steel',vertexColors:true,roughness:recipe.brush,metalness:.78});
     draw(casting(rectXY(2,.94,.05),.075,[circleXY(0,-.031,.036,64)]),stone,0,.9025,0,-Math.PI/2);
-    bedBasin(draw,'east',fitted?.ware??celadonTile(true),nickel,0,.94,.031,detail);
+    const mill:PutSurface=(g,m,...pos)=>{
+      if(m===nickel){
+        markMetal(g);
+        const dye=new THREE.Color(g.userData.nickelDye??recipe.metal);
+        const shade=new THREE.Uint8BufferAttribute(new Uint8Array(g.getAttribute('position').count*3),3,true);
+        for(let i=0;i<shade.count;i++)shade.setXYZ(i,dye.r,dye.g,dye.b);
+        g.setAttribute('color',shade);
+      }
+      draw(g,m,...pos);
+    };
+    bedBasin(mill,'east',fitted?.ware??celadonTile(true),nickel,0,.94,.031,detail);
+    sinkMixer(mill,'east',nickel,0,detail);
   };
   if(fitted){
     const detail=basinDetail([new THREE.Vector3(counter[0],counter[1]+.94,counter[2]-.031)]);
@@ -249,10 +261,6 @@ export function bathFittings(k: FurnitureKit, water: THREE.Material, screen: THR
       pull(k,x,y+.045,.384,.179,.028,m.steel);
     }
     if(!fitted)washstand(put);
-    put(formedTube([[0,.939,-.306,.040],[0,.964,-.306,.040],[0,.977,-.306,.028],[0,1.25,-.306,.025],
-      [0,1.288,-.292,.023],[0,1.306,-.253,.023],[0,1.306,-.149,.022],[0,1.291,-.127,.022],
-      [0,1.266,-.126,.022]],9,.0035,[1,0,0]),m.steel,0,0,0);
-    pull(k,.042,1.078,-.306,.087,.013,m.steel,true);
     const mirror = rectXY(1.48, 1.38, .242);
     put(casting(mirror, .046, [rectXY(1.429, 1.329, .223)]), m.brass, 0, 1.96, -.372);
     put(casting(rectXY(1.440, 1.340, .227), .015), createVillaRoomMirror('bath'), 0, 1.96, -.367);

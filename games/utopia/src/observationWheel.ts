@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { type Kit, cream, paper, gold, custom, distantCanopies, horizonCanopies } from './kit.ts'
+import { type Kit, cream, paper, gold, rigidShape, distantCanopies, horizonCanopies } from './kit.ts'
 import { cos, sin, pi, TAU } from './math.ts'
 import { finish } from './finishes.ts'
 import { capsule } from './capsule.ts'
@@ -16,7 +16,7 @@ function channel(kind:string,r:number){
   function pipe(longs:number,ribs:number){
     const g=new T.TorusGeometry(.5,r,ribs,longs)
     g.name=kind
-    return custom(g)
+    return rigidShape(g,'z')
   }
   const k=pipe(288,16)
   distantCanopies.set(k,pipe(144,10))

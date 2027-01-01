@@ -113,7 +113,9 @@ export function materialImage(source:URL,height:number){
   const direct=new Image()
   let disposed=false, recovering=false
   const usable=(img:HTMLImageElement)=>img.naturalWidth===2048&&img.naturalHeight===height
+  let frame:number|undefined,timer:ReturnType<typeof setTimeout>|undefined
   const stop=()=>{
+    if(frame!==undefined)cancelAnimationFrame(frame)
     clearTimeout(timer)
     direct.onload=null
     direct.onerror=null
@@ -153,7 +155,6 @@ export function materialImage(source:URL,height:number){
       if(!disposed)console.warn('Material image unavailable',map.name,error)
     }
   }
-  const timer=setTimeout(retry,directTimeout)
   map.addEventListener('dispose',dispose)
   direct.onerror=retry
   direct.onload=()=>{
@@ -162,5 +163,17 @@ export function materialImage(source:URL,height:number){
     publish(direct)
   }
   direct.src=source.href
+  // Start downloading immediately. The first draw may block delivery of
+  // image events for longer than the deadline, synchronously or in the
+  // first animation frame. Give the browser a turn after that draw.
+  frame=requestAnimationFrame(()=>{
+    frame=requestAnimationFrame(()=>{
+      frame=undefined
+      timer=setTimeout(()=>{
+        // A finished image still has its load or error event to deliver.
+        if(!direct.complete)void retry()
+      },directTimeout)
+    })
+  })
   return map
 }
