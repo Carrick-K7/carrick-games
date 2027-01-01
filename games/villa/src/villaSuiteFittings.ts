@@ -1,3 +1,6 @@
+import { BATH_FIRES } from './villaBathFires.js';
+import { basinDetail, bedBasin } from './villaBathPorcelain.js';
+import { celadonTile } from './villaCeladon.js';
 import * as THREE from 'three';
 import { villaMaterial } from './villaModel.js';
 import { FittingSkin, cabinetPull, foldedLinen, formedTube, panel, piercedPanel, surround, vessel } from './villaFittingGeometry.js';
@@ -9,17 +12,53 @@ import { fitBasinTray, fitBathBridge, fitShowerHardware, fitVanityMixer } from '
 import { createVillaRoomMirror } from './villaInteriorMirror.js';
 import type { PutSurface } from './villaFurnitureForms.js';
 
+// The two oak stains share a grain chart and both metal finishes are
+// satin nickel. Use the baked linear stain at each vertex to preserve
+// the distinction without one new draw for each shade of the same stock.
+class SuiteCase extends FittedCaseBuilder {
+  private readonly timber=fittedVeneer('#aa805d',0xffffff);
+  private readonly plated=villaMaterial(0xffffff,.264,.74);
+  override geometry(g:THREE.BufferGeometry,m:THREE.Material,pos?:[number,number,number],rot?:[number,number,number]){
+    const oak=m.userData.villaInteriorFinish==='oak';
+    if(oak || m.userData.satinNickel){
+      const tint=oak?new THREE.Color(m.userData.villaInteriorSwatchTint):(m as THREE.MeshStandardMaterial).color;
+      const colors=new THREE.Uint8BufferAttribute(new Uint8Array(3*g.getAttribute('position').count),3,true);
+      for(let j=0;j<colors.count;j++)colors.setXYZ(j,tint.r,tint.g,tint.b);
+      g.setAttribute('color',colors);
+      m=oak?this.timber:this.plated;
+      m.vertexColors=true;
+      this.plated.name='bath/satin-nickel';
+    }
+    super.geometry(g,m,pos,rot);
+  }
+}
+
 /** Fitted joinery follows solid partitions, never the guest/dressing doorway or
  * the west glazing. The clear cross-aisle joins the two suite doors at z=-4.9. */
-export function createVillaSuiteFittings(parent: THREE.Object3D) {
-  const b = new FittedCaseBuilder(parent, 'villa-suite-fittings');
+export function createVillaSuiteFittings(parent: THREE.Object3D, ware=celadonTile(true)) {
+  const recipe=BATH_FIRES.suite;
+  const vanity = new THREE.Vector3(-8,3.6+.88,-8.39), centres=[-1.04,1.04];
+  const basins=basinDetail(centres.map(x=>vanity.clone().add(new THREE.Vector3(x,0,.008))),[
+    // Matching satin pulls on the island and two dressing runs share
+    // the hardware batch. Cover all three positions when projecting it.
+    new THREE.Box3(new THREE.Vector3(-23.6,4,-8.28),new THREE.Vector3(-19.50,4.3,-8.19)),
+    new THREE.Box3(new THREE.Vector3(-23.05,4,-.84),new THREE.Vector3(-14.55,4.3,-.74)),
+    new THREE.Box3(new THREE.Vector3(-20.4,3.7,-5.15),new THREE.Vector3(-17.6,4.6,-2.95)),
+  ]);
+  const satin=villaMaterial(recipe.metal,recipe.brush,.79);
+  satin.name='bath/champagne-nickel';
+  const b = new SuiteCase(parent, 'villa-suite-fittings',basins);
   const oak=fittedVeneer('#aa805d',0xffefde), walnut=fittedVeneer('#654d3b',0xb09986);
   const cream=villaMaterial('#f0eee4',.235), nickel=villaMaterial('#acb7b4',.26,.60);
-  const stone=villaMaterial('#d8d2c5',.79); stone.userData.villaInteriorFinish='limestone';stone.userData.villaInteriorSwatchTint=0xf6f1e2;
+  satin.userData.satinNickel=nickel.userData.satinNickel=true;
+  const stone=villaMaterial(recipe.stone,.79); stone.userData.villaInteriorFinish='limestone';stone.userData.villaInteriorSwatchTint=recipe.stoneTint;
   const water = new THREE.MeshStandardMaterial({color:'#c4dfdb',roughness:.14,transparent:true,opacity:.22,depthWrite:false});
   const screen = new THREE.MeshStandardMaterial({color:'#acc6c0',roughness:.38,transparent:true,opacity:.61,depthWrite:false});
   const garments=[wovenCloth('#9e7160','houndstooth'),wovenCloth('#50636b','pinstripe'),wovenCloth('#ded5c4','oxford')], cloth=garments[2];
   const put:PutSurface=(g,m,x,y,z,rx=0,ry=0,rz=0)=>b.geometry(g,m,[x,y,z],[rx,ry,rz]);
+  const grip=(span:number,stand:number,r:number,finish:THREE.Material,site:[number,number,number])=>
+    basins.model(()=>b.geometry(cabinetPull(span,stand,r,6),finish,site),
+      ()=>b.geometry(cabinetPull(span,stand,r,28),finish,site));
   const fixture = (id: string, x: number, z: number, w: number, d: number, yaw: number, build: () => void) => {
     const marker = new THREE.Object3D(); marker.name = `suite/${id}`; marker.position.set(x, 3.6, z);
     marker.userData = { width: w, depth: d, yaw }; b.root.add(marker);
@@ -64,7 +103,7 @@ export function createVillaSuiteFittings(parent: THREE.Object3D) {
         b.box(cx+end*(bay/2-.038),.504,-.02,.018,.016,.53,nickel,0);
       }
       b.geometry(panel(bay - .081, .17, .015, .026, .003), oak, [cx, .545, .242]);
-      b.geometry(cabinetPull(.17, .028, .008), nickel, [cx, .57, .255]);
+      grip(.17, .028, .008, nickel, [cx, .57, .255]);
     }
     b.collide(0, 0, 0, width + .06, 2.65, .65);
   });
@@ -78,7 +117,7 @@ export function createVillaSuiteFittings(parent: THREE.Object3D) {
       for (const side of [-1, 1]) for (let row = 0; row < 3; row++) {
         const open=row===2 && face===1 && side===-1 ? .162 : 0, y=.251+row*.268;
         b.geometry(panel(1.30,.252,.012,.024,.003),oak,[side*.673,y,.012+open]);
-        b.geometry(cabinetPull(.215,.031,.009),nickel,[side*.673,y+.009,.024+open]);
+        grip(.215,.031,.009,nickel,[side*.673,y+.009,.024+open]);
         if(open){
           b.box(-.673,y-.095,-.063,1.245,.022,.45,oak,0);
           for(const e of [-1,1]){b.box(-.673+e*.61,y,-.063,.024,.192,.45,oak,0);b.box(-.673+e*.635,y-.066,-.07,.016,.023,.41,nickel,0);}
@@ -119,38 +158,30 @@ export function createVillaSuiteFittings(parent: THREE.Object3D) {
   const finishes = { oak, walnut, nickel, stone, cream };
   const bathSheet = (reverse: boolean, w: number, d: number, h: number, x: number, y: number, z: number, yaw = 0) =>
     bathLinen(put, reverse ? garments[1] : cloth, reverse ? cloth : garments[1], w, d, h, x, y, z, yaw);
-  const vanity = new THREE.Vector3(-8, 3.6 + .88, -8.39);
   stone.userData.villaVanityTop = vanity;
   fixture('double-vanity', vanity.x, vanity.z, 4.4, .78, 0, () => {
     b.box(0, .063, 0, 4.17, .126, .62, walnut, .008);
     for (const x of [-2.139, 0, 2.139]) b.box(x, .455, 0, .042, .69, .71, walnut, .005);
     b.box(0, .452, -.335, 4.30, .682, .038, walnut, .005);
     b.box(0, .133, 0, 4.32, .042, .71, walnut, .005);
-    const centres = [-1.04, 1.04];
     b.geometry(piercedPanel(4.4, .78, .08, centres.map(x => [x, -.008, .029, .029])), stone, [0, .84, 0], [-Math.PI / 2, 0, 0]);
     // Two fine returns under the honed edge catch light from the basin side.
     b.box(0, .793, .351, 4.35, .014, .042, nickel, .003);
     b.box(0, .782, .347, 4.31, .011, .032, walnut, 0);
     for (const x of centres) {
-      // Basin wall returns all the way to the waste: the top is not a flat plate under an open cone.
-      b.geometry(vessel([[.024, 0, .024], [.16, 0, .115], [.22, .013, .16], [.271, .052, .194],
-        [.309, .119, .225], [.32, .148, .231], [.320, .157, .231], [.316, .160, .228], [.305, .158, .218],
-        [.299, .147, .212], [.28, .107, .201], [.240, .070, .172], [.175, .040, .127], [.091, .026, .069],
-        [.035, .018, .033], [.024, .014, .024], [.024, 0, .024]], 36), cream, [x, .88, .008]);
-      b.geometry(vessel([[.022, -.022], [.022, .010], [.034, .014], [.035, .017], [.030, .018], [.017, .016], [.017, -.022]], 22), nickel, [x, .88, .008]);
-      b.beam([x - .017, .889, .008], [x + .017, .889, .008], .002, nickel, 6);
-      fitVanityMixer(b, finishes, x);
+      bedBasin(put,'suite',ware,satin,x,.88,.008,basins);
+      fitVanityMixer(b, {...finishes,nickel:satin}, x);
       for (const y of [.306, .626]) {
         b.geometry(panel(2.05, .301, .016, .025, .003), oak, [x, y, .344]);
         b.geometry(surround(1.989, .247, .024, [[0,0],[.003,.007],[.011,.009],[.015,.003],[.018,0]],3),
           walnut, [x, y, .356]);
-        b.geometry(cabinetPull(.37, .024, .0085), nickel, [x, y + .065, .356]);
+        grip(.37, .024, .0085, satin, [x, y + .065, .356]);
       }
     }
     b.geometry(surround(4.1, 1.28, .084, [[0, -.023], [0, .014], [.005, .022], [.018, .028], [.032, .021],
       [.037, .012], [.035, -.020], [0, -.023]]), nickel, [0, 1.96, -.423]);
     b.geometry(panel(4.037, 1.217, .051, .016, .002), createVillaRoomMirror('ensuite'), [0, 1.96, -.415]);
-    fitBasinTray(b, finishes);
+    fitBasinTray(b,{...finishes,nickel:satin});
     bathSheet(false,.39,.29,.060,1.76,.88,.062,-.16);
     b.collide(0, 0, 0, 4.4, 1.04, .78);
   });
@@ -239,5 +270,6 @@ export function createVillaSuiteFittings(parent: THREE.Object3D) {
     b.collide(0, 0, 0, 1.5, .75, .5);
   });
   b.finish();
-  return { root: b.root, colliders: b.colliders };
+  for(const m of b.root.children)if(m instanceof THREE.Mesh&&m.material===ware)m.name='bath/suite-porcelain';
+  return { root: b.root, colliders: b.colliders, basins };
 }

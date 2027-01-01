@@ -2,6 +2,12 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+## 2027-01-01　东岬港 2.22.57
+
+- [M28.03 手腕与袖口](MODELING.md#22257直托长枪的手腕与机瞄视野)。长枪掌背与袖口使用同一副手模的不同关节。手部改动在本款目录运行 `sh tools/rebuild.sh arms` 和 `node tools/compact.mjs --models`，更新清单。复验使用 `sh tools/rebuild.sh --check arms`、`node tools/compact.mjs --models --check`、`node tests/stock-wrist.test.mjs`、`node tests/wrist.test.mjs`、`node tests/hold.test.mjs` 与 `node tests/cast-contact.test.mjs`。
+- 仓库根目录通过浏览器锁串行运行[战场实拍](tools/surface-study.mjs)。固定 `--lens --inspect --views=^inspect-5- --4k`，先追加 `--field --surfaces=opening`，再去掉这两个参数。编号 5、6、1 依次为莫辛纳甘、M1 加兰德、PPSH-41。复拍机瞄、VMX、换弹和检视，检查袖口下沉时掌根与袖布连续。用 `--hands` 与 `--joints` 对照特殊装备，软件绘制时用 `--cpu` 取代 `--4k`。
+- 下一步分段测首次进入时引擎模块接收、场景创建和第一次绘制的等待，保持首帧武器、材质和保存行为。继续检查角色关节与装备、远近景交替及镜面反光。实体触屏仍待实测。
+
 ## 2027-01-01　东岬港 2.22.56
 
 - [M27 首帧 AK 轮廓和 M28 实拍](MODELING.md#22256首帧-ak-机匣和机瞄轮廓)。按[原稿重建说明](tools/props/README.md)准备经过摘要校验的提取数据。用 `node tests/sight-line.test.mjs` 在本款目录复查两份首帧包与近景包的 15 个对象。用 `node tools/props/atlas-check.mjs` 读回 UV、法线和分档位置，连同 `node tests/compact.test.mjs` 核对四个首帧包和短音效大小。

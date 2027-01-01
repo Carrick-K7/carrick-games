@@ -1,4 +1,5 @@
 import { cutFaces, measureStock, placeStock } from './villaGeometryAssembly.js';
+import { celadonTile } from './villaCeladon.js';
 import { carvedPile } from './villaSuitePile.js';
 import { fitBower } from './villaBowerStock.js';
 import { treatmentSupplies } from './villaTreatmentTray.js';
@@ -98,7 +99,7 @@ export interface VillaFurnishingState {
 }
 
 /** Procedural, scene-owned furnishings. The host disposes geometry/material/maps by traversal. */
-export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSink): {
+export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSink, ware=celadonTile(true)): {
   colliders: VillaCollider[];
   linenWeave: THREE.Texture;
   closeStock: VillaCloseStock;
@@ -548,7 +549,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   for(const g of VILLA_GALLERY_SHELVES) at(g.x, 3.6, g.z, g.yaw, () => shelf(g.width, g.edition));
   // Fitted suite cabinetry, real double basins and shower: authored around the
   // doors, rather than solid placeholder boxes spanning glazing and passages.
-  const suite = createVillaSuiteFittings(root); colliders.push(...suite.colliders);
+  const suite = createVillaSuiteFittings(root,ware); closeStock.include(suite.basins); colliders.push(...suite.colliders);
   plant(-14.1, 3.6, -7.7, 1.1);
   // The lounge's old indoor fountain went with the rest of the east lounge's
   // furniture when that hall was cleared for now.
@@ -666,7 +667,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   // Bathroom: the tub grew 50 % in both plan dimensions and a walk-in shower
   // with frosted panels fills the north-east corner.
   const frosted = mat('#cfe4e8', .12); frosted.transparent = true; frosted.opacity = .32; frosted.roughness = .3; frosted.depthWrite = false;
-  bathFittings(kit, water, frosted, ovenGlass);
+  bathFittings(kit, water, frosted, ovenGlass, {root,closeStock,ware});
 
   // The measured 1.12.0 garden stream begins here. A new indoor leaf or book
   // must never move a roof spray or resculpt the established privet outside.
