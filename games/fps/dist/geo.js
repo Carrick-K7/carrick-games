@@ -1,5 +1,5 @@
 import * as T from './vendor/three.core.js';
-import {onFullSize} from './preparation.js?v=2.22.58'
+import {onFullSize} from './preparation.js?v=2.22.59'
 const primitives={
  cube:new T.BoxGeometry(),plane:new T.PlaneGeometry(),ball:new T.SphereGeometry(.5,10,7),smooth:new T.SphereGeometry(.5,16,10),
  wheel:new T.TorusGeometry(.45,.05,6,20),cyl:new T.CylinderGeometry(.5,.5,1,12),round:new T.CylinderGeometry(.5,.5,1,24),silo:new T.CylinderGeometry(.5,.5,1,72),cone:new T.CylinderGeometry(.38,.5,1,10),rock:new T.DodecahedronGeometry(.5,0)
@@ -285,16 +285,24 @@ export async function uploadSurface(tex,full,encoded,limit,transparent=false){
  tex.onUpdate=release
  tex.addEventListener('dispose',release)
 }
-export function texImage(image,prepare=asImage,sheetLimit=0){
+export function texImage(image,prepare=asImage,sheetLimit=0,drawnOnly=false){
  const tex=new T.Texture(prepare(image))
+ // A round can receive both rifle colours without ever showing both.
+ // Only a preview used by this renderer warrants an extra staging image.
+ let drawn=!drawnOnly
+ const first=()=>{drawn=true;tex.onUpdate=null}
  const unsubscribe=onFullSize(image,(full,encoded)=>{
   tex.removeEventListener('dispose',unsubscribe)
-  if(sheetLimit&&encoded&&prepare===asImage)return uploadSurface(tex,full,encoded,sheetLimit)
+  if(tex.onUpdate===first)tex.onUpdate=null
+  if(drawn&&sheetLimit&&encoded&&prepare===asImage)return uploadSurface(tex,full,encoded,sheetLimit)
   // WebGL 2 allocates immutable storage at the first upload's dimensions.
   // Retire that allocation before reusing this material's texture reference.
   tex.dispose();tex.image=prepare(full);tex.needsUpdate=true
- })
- if(unsubscribe)tex.addEventListener('dispose',unsubscribe)
+ },drawnOnly&&sheetLimit>0)
+ if(unsubscribe){
+  tex.addEventListener('dispose',unsubscribe)
+  if(drawnOnly&&sheetLimit)tex.onUpdate=first
+ }
  tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4;tex.needsUpdate=true;return tex
 }
 export const lighter=(color,mult=1.65)=>new T.Color(color).multiplyScalar(mult);
