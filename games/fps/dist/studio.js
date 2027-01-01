@@ -1,7 +1,7 @@
 // A neutral photography tent in camera space. Only the equipment viewer
 // and its generated stills request it. Battle rendering has no dependency
 // on the tent, an environment download, or a second graphics context.
-import {sampleRGB} from './raster.js?v=2.22.63'
+import {sampleRGB} from './raster.js?v=2.22.64'
 
 const saturate=x=>x<0?0:x>1?1:x
 // Preserve the toe in dark finishes and compress bright alloy roll-off.
