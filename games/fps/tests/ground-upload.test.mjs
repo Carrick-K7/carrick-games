@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {Texture} from '../dist/vendor/three.module.js'
-import {uploadSurface} from '../dist/geo.js?v=2.22.57'
+import {uploadSurface} from '../dist/geo.js?v=2.22.58'
 
 // The HTML image belongs to the CPU renderer as well. Never close,
 // flip or replace it in the shared cache for a short-lived GL upload.

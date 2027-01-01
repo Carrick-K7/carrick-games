@@ -1,10 +1,10 @@
-import {collect} from '../dist/collection.js?v=2.22.57'
-import {sockets,variantsFor} from '../dist/attachments.js?v=2.22.57'
+import {collect} from '../dist/collection.js?v=2.22.58'
+import {sockets,variantsFor} from '../dist/attachments.js?v=2.22.58'
 import {loadArt} from '../tools/framebench.cjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {survey,region} from '../tools/studio-frames.mjs'
-import {partPhoto,bearing,framing,photograph} from '../dist/framing.js?v=2.22.57'
+import {partPhoto,bearing,framing,photograph} from '../dist/framing.js?v=2.22.58'
 import * as T from '../dist/vendor/three.core.js'
 
 const aspectRatios=[390/844,16/10,16/9,21/9,2.8]

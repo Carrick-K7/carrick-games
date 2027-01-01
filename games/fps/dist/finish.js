@@ -20,10 +20,17 @@ function samples(tile,n){
 function filtered(tile,size,n){
  const data=samples(tile,size),mask=size-1
  const out=new Float32Array(n*n)
+ // Square, power-of-two tiles use the same wrapped taps on either
+ // axis. The pixel-centre weights are exact binary fractions.
+ const left=new Uint16Array(n),right=new Uint16Array(n),weight=new Float32Array(n)
+ for(let x=0;x<n;x++){
+  const u=(x+.5)*size/n-.5,i=Math.floor(u)
+  left[x]=i&mask;right[x]=(i+1)&mask;weight[x]=u-i
+ }
  for(let y=0;y<n;y++){
-  const v=(y+.5)*size/n-.5,j=Math.floor(v),b=v-j,lo=(j&mask)*size,hi=((j+1)&mask)*size
+  const b=weight[y],lo=left[y]*size,hi=right[y]*size
   for(let x=0;x<n;x++){
-   const u=(x+.5)*size/n-.5,i=Math.floor(u),a=u-i,l=i&mask,r=(i+1)&mask
+   const a=weight[x],l=left[x],r=right[x]
    out[y*n+x]=(1-b)*((1-a)*data[lo+l]+a*data[lo+r])+b*((1-a)*data[hi+l]+a*data[hi+r])
   }
  }
@@ -136,9 +143,11 @@ function micro(kind){
  else if(kind==='rubber')stipple(N,h,rough,rng)
  else if(kind==='walnut')walnut(N,h,rough,rng)
  else emboss(N,h,rough,rng,kind==='hide')
+ // The gradients come from Float32 heights. With a fixed Z of 1 the
+ // squared norm is nonzero and comfortably inside the JS number range.
  for(let i=0;i<n;i++){
   const mask=N-1,x=i&mask,row=i-x
-  const a=h[row+((x-1)&mask)]-h[row+((x+1)&mask)],b=h[(i-N)&(n-1)]-h[(i+N)&(n-1)],f=127/Math.hypot(1,a,b)
+  const a=h[row+((x-1)&mask)]-h[row+((x+1)&mask)],b=h[(i-N)&(n-1)]-h[(i+N)&(n-1)],f=127/Math.sqrt(1+a*a+b*b)
   normal[i*4]=128+f*a;normal[i*4+1]=128+f*b;normal[i*4+2]=128+f;normal[i*4+3]=255
  }
  return [normal,rough].map(data=>{

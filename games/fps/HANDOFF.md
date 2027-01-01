@@ -2,6 +2,12 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+## 2027-01-01　东岬港 2.22.58
+
+- [M27 首帧材质与接替](MODELING.md#22258首帧七类材质生成与法线精度)。在本游戏目录运行 `node tests/finish-normal.test.mjs`、`node tests/finish.test.mjs`、`node tests/stock.test.mjs` 和 `node tests/studio.test.mjs`。检查七类纹理使用的源瓦片与目标仍为方形 2 次幂。法线按有限高度差计算，避免在这一环节混入颜色或光照。
+- 在仓库根目录通过浏览器锁串行运行[同机位实拍](tools/surface-study.mjs)。先用 `--programs --settle=120 --field --surfaces=opening`，再测普通和完整包。机瞄使用 `--inspect --lens --views='^inspect-[0-9]+-iron-aim$' --4k`，分别核对首帧与高清接替结果，另以 `--cpu`、`--quality=0`、`--quality=1` 替代 4K。保留首次与重复绘制的着色器等待、帧间隔和第十帧到达时间。
+- 下一步用正式站的资源时序核对慢网首帧分档和引擎下载，区分响应头、传输和后续画面准备。沿用本地同一组战场输入，不将降低首帧画质或把等待转到可操作阶段计作优化。另以 `--programs --settle=120` 复测 `drop-yard-5` 在完整原图下的首次与重复绘制。继续检查手套腕带贴合与缝边、人物装备和强逆光下的视野。实体触控仍需单独验收。
+
 ## 2027-01-01　东岬港 2.22.57
 
 - [M28.03 手腕与袖口](MODELING.md#22257直托长枪的手腕与机瞄视野)。长枪掌背与袖口使用同一副手模的不同关节。手部改动在本款目录运行 `sh tools/rebuild.sh arms` 和 `node tools/compact.mjs --models`，更新清单。复验使用 `sh tools/rebuild.sh --check arms`、`node tools/compact.mjs --models --check`、`node tests/stock-wrist.test.mjs`、`node tests/wrist.test.mjs`、`node tests/hold.test.mjs` 与 `node tests/cast-contact.test.mjs`。

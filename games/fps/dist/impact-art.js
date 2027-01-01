@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.js'
-import {texture} from './geo.js?v=2.22.57'
+import {texture} from './geo.js?v=2.22.58'
 
 // One atlas for every receiver. The second sheet packs relief, roughness
 // and exposed metal in linear RGB. Both sheets use the same contours.
