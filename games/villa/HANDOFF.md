@@ -1,6 +1,6 @@
 # Carrick Villa 交接
 
-[Villa 1.73.2](https://games.carrick7.com/villa/) 已切至第 50 代。主线 `cabed087332256bc0afdbc5bc2f34a8605b6ffae`。[完整 CI 与签名](https://github.com/Carrick-K7/carrick-games/actions/runs/53050844414/attempts/1)、全部 61 个公网文件、历史入口、直达与刷新核验通过。首次编译、跨浏览器和连续帧实测见[验收与发布记录](assets-sources/ARRIVAL.md#1732-正式收据)。前一代为 [Villa 1.73.1](assets-sources/LOGGIA.md#1731-正式收据)。后续以实际发布状态为准。
+[Villa 1.73.3](https://games.carrick7.com/villa/) 已切至第 51 代。主线 `97b5ee986adb76d32ea84f9e2475aae56882f997`。[完整 CI 与签名](https://github.com/Carrick-K7/carrick-games/actions/runs/53067919593/attempts/2)、全部 61 个公网文件、历史入口、直达与刷新核验通过。首帧材质、延迟加载与上下文恢复见[验收与发布记录](assets-sources/PORCH.md#1733-正式收据)。前一代为 [Villa 1.73.2](assets-sources/ARRIVAL.md#1732-正式收据)。后续以实际发布状态为准。
 
 建模时把试导出的网格、材质通道、试拍和视频中间帧放进当前工作树的独立临时目录。迭代时复用该目录，视频尽量直接送入编码器。核对成片、对照页和源文件后，清理本任务可重建的草稿。若任务中断，恢复时按输出清单逐项确认再清理。保留建模源稿、制作脚本、素材授权、正式资源、验收记录和剪辑工程引用的原帧。不要批量清空共享目录或其他工作树。
 
