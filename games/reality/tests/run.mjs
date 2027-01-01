@@ -16,4 +16,8 @@ for (const file of [
     execFileSync(process.execPath, [file, '', 'dist/validation/record-27111.json', '--biology'], { stdio: 'inherit' });
   }
 }
+for (const fixture of ['entry-621', 'visual-pilots']) {
+  console.log('Checking', 'tests/' + fixture + '.mjs');
+  execFileSync(process.execPath, ['tests/' + fixture + '.mjs'], { stdio: 'inherit' });
+}
 execFileSync(process.execPath, ['verify-milestones.mjs', '--check'], { stdio: 'inherit' });
