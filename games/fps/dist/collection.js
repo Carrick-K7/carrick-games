@@ -1,12 +1,12 @@
-import {fallState} from './fallen.js?v=2.22.57'
-import {deckAt} from './layout.js?v=2.22.57'
-import {bind,characterPose,hanging} from './motion.js?v=2.22.57'
-import {mannequin} from './skin.js?v=2.22.57'
+import {fallState} from './fallen.js?v=2.22.58'
+import {deckAt} from './layout.js?v=2.22.58'
+import {bind,characterPose,hanging} from './motion.js?v=2.22.58'
+import {mannequin} from './skin.js?v=2.22.58'
 export {characterPose}
 import * as T from './vendor/three.core.js';
-import {texImage,texture,nextFrame} from './geo.js?v=2.22.57';
-import {carryFor} from './carry.js?v=2.22.57'
-import {kits,clamp,trace} from './world.js?v=2.22.57';
+import {texImage,texture,nextFrame} from './geo.js?v=2.22.58';
+import {carryFor} from './carry.js?v=2.22.58'
+import {kits,clamp,trace} from './world.js?v=2.22.58';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Required loads and offline tools drive the same decoder without
 // scheduling work between planes or material groups.

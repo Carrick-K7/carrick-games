@@ -1,7 +1,7 @@
 // The actor and the first-person prop use different bind spaces. Keep the
 // whole transform here so the hands, muzzle, cases and magazine share it.
 import * as T from './vendor/three.core.js'
-import {rigs} from './rigs.js?v=2.22.57'
+import {rigs} from './rigs.js?v=2.22.58'
 
 const V=(...args)=>new T.Vector3(...args)
 const local=(x,y,z)=>V(x,y,z).multiplyScalar(.001)
