@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { beforeFurnishedScene } from './villaFurnishedScene.js';
 import { furnishVilla } from '../src/villaFurnishings';
 import { VillaGame } from '../src/villa';
 import { createVillaMotion } from '../src/villaMotion';
@@ -95,7 +96,7 @@ describe('the tea caddy standing on the tea table', () => {
 const scene = new THREE.Scene();
 let f: ReturnType<typeof furnishVilla>;
 const fixed = { evening: false, fireplace: false, gaming: false, fedUntil: 0 };
-beforeAll(() => {
+beforeFurnishedScene('TeaCaddy', () => {
   const ctx = new Proxy({}, { get: () => () => {}, set: () => true });
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
   try { f = furnishVilla(scene); } finally { vi.unstubAllGlobals(); }

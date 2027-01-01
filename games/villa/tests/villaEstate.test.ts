@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { beforeFurnishedScene } from './villaFurnishedScene.js';
 import * as THREE from 'three';
 import { furnishVilla } from '../src/villaFurnishings.js';
 import {
@@ -114,7 +115,7 @@ describe('Villa estate terrain-sampled static models and scenic routes', () => {
   // the triangles of the same, untouched assembly. Build it only once.
   const interior = new THREE.Scene();
   let fittings: VillaCollider[];
-  beforeAll(() => {
+  beforeFurnishedScene('Estate', () => {
     const paint = new Proxy({}, { get: () => () => undefined, set: () => true });
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => paint }) });
     try { fittings = furnishVilla(interior).colliders; }

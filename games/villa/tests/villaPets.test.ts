@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { beforeFurnishedScene } from './villaFurnishedScene.js';
 import * as THREE from 'three';
 import {
   advanceVillaPets, createVillaPets, feedVillaPet, nearestVillaPet, villaPetLabel, VILLA_PET_IDS, VILLA_PET_SHELTERS,
@@ -293,7 +294,7 @@ describe('peaceful villa lawn pets', () => {
 
 describe('continuous rain shelter in the actual furnished estate', () => {
   let scene: THREE.Scene, colliders: VillaCollider[];
-  beforeAll(() => {
+  beforeFurnishedScene('Pets', () => {
     const paint = new Proxy({}, { get: () => () => undefined, set: () => true });
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => paint }) });
     scene = new THREE.Scene(); let furnishing: ReturnType<typeof furnishVilla>;

@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { beforeFurnishedScene } from './villaFurnishedScene.js';
 import * as THREE from 'three';
 import { advanceVillaDriving, createVillaDriving, VILLA_CAR_LIMITS, villaDrivingPoseBlocked, villaDrivingSteerLimit } from '../src/villaDriving.js';
 import { advanceVillaPickup, createVillaPickup, VILLA_PICKUP_LIMITS, villaPickupPoseBlocked } from '../src/villaPickup.js';
@@ -86,7 +87,7 @@ describe('integrated north stream and real bridge support', () => {
 
 describe('bedroom circulation in the fully furnished plan', () => {
   const scene = new THREE.Scene(); let obstacles: VillaCollider[];
-  beforeAll(() => {
+  beforeFurnishedScene('UpgradeIntegration', () => {
     const paint = new Proxy({}, { get: () => () => undefined, set: () => true });
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => paint }) });
     try { obstacles = [...VILLA_WALL_COLLIDERS, ...VILLA_RAILS, ...furnishVilla(scene).colliders]; }
