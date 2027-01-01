@@ -2,6 +2,13 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+## 2027-01-01　东岬港 2.22.61
+
+- [M27.07、10 与 M28.04 首帧迷彩与布面接缝](MODELING.md#22261首帧迷彩与布面接缝)。在本款目录运行 `node tools/compact.mjs --models --check`、`node tools/compact.mjs --surfaces --check`、`node tests/colour-mip.test.mjs --detail`、`node tests/mesh-packing.test.mjs` 和 `node tests/compact.test.mjs`。换布料必须复查两条拼接边与原图的亮度差，检查两个开局包和高清接替。打包参数见[制作说明](tools/finish/README.md#首帧颜色与高清图一致性)。
+- 用仓库浏览器锁串行运行[同机位实拍](tools/surface-study.mjs)。使用 `--field --lens --4k` 分开采集 `--surfaces=opening`、`--surfaces=field` 和 `--surfaces=original`，分别配 `--hands --views='^(blade-|tube-|install-)'`、`--operators --views='^(pier-|hall-)'`。三种档位使用相同首局几何。只测迷彩时，在本地测试环境将原尺寸迷彩放回对应小包，保留其他 16 张图不变。覆盖镜内中央、不同队服、明暗区域、距离和软件绘制。
+- 角色远景请用 `--operators --clear-lanes --views='^pier-[01]-range-'` 另拍两队 4–30 米，并排除前景手臂。默认海关机位仍用于遮挡检查。开场弱网档 15 米以外的亮度误差略增。玻璃层与两处梯顶远景有微小同机波动，严格整帧比对必须同时保留同版重复样本，见上方验收段。
+- M27.15 下一步对照公网冷启动中 `three.core.js` 的请求排序、传输和解析时间。用同一网络条件回放，核实开场资产和渲染模块各自的等待占比，保留上游许可、公共导出和着色器。M28.04 继续核实头盔、挂具与四档人物轮廓的近远切换，实体触控与长时间负载另测。
+
 ## 2027-01-01　东岬港 2.22.60
 
 - [M28.03、08 手套腕带与袖口接缝](MODELING.md#22260手套腕带与袖口接缝)。在本款目录运行 `node tests/cuff-band.test.mjs`、`node tests/operator.test.mjs`、`node tests/glove-uv.test.mjs`、`node tests/mesh-packing.test.mjs`。变更针距、压扣或翻边后重新烘焙 `arms`，同步复核首局小包、真实装配位置、橡胶纹理的方向和原有顶点上限。

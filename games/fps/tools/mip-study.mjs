@@ -51,7 +51,7 @@ function residual(source,target){
 // Project detail onto the size of the requested mip. A large isolated
 // glint should not outweigh thousands of edge samples. Compare luminance
 // derivatives in sRGB display coordinates after a linear-light downsample.
-function edges(raw,nx,ny,reference){
+function edges(raw,nx,ny,reference,tile){
  const luma=i=>(raw[i]*.2126+raw[i+1]*.7152+raw[i+2]*.0722)
  const target=i=>(reference[i]*.0722+reference[i+1]*.7152+reference[i+2]*.2126)
  let dot=0,a=0,b=0,abs=0
@@ -64,7 +64,21 @@ function edges(raw,nx,ny,reference){
    abs+=Math.abs(old-now)
   }
  }
- return {energy:Math.sqrt(b/a),alignment:dot/Math.sqrt(a*b),loss:abs/(2*(ny-2)*(nx-2))}
+ // A tile edge can cross a real colour boundary. Compare the signed
+ // luminance step with the source at this footprint, on each axis.
+ const edge=(length,step,span)=>{
+  let contrast=0,base=0,error=0
+  for(let i=0;i<length;i++){
+   const left=i*step,right=left+span
+   const ideal=target(left)-target(right),actual=luma(left)-luma(right)
+   contrast+=Math.abs(actual);base+=Math.abs(ideal)
+   error+=Math.abs(ideal-actual)
+  }
+  return {ratio:contrast/base,loss:error/length}
+ }
+ const result={energy:Math.sqrt(b/a),alignment:dot/Math.sqrt(a*b),loss:abs/(2*(ny-2)*(nx-2))}
+ if(tile)result.seams=[edge(ny,4*nx,4*(nx-1)),edge(nx,4,4*nx*(ny-1))]
+ return result
 }
 
 export async function inspect(root=current){
@@ -77,9 +91,10 @@ export async function inspect(root=current){
   const maps=[24,64].map(n=>patches(original,n,n))
   for(const [level,data] of [['opening',block],['field',medium.get(name)]]){
    const test=decode(await loadImage(data)),{w,h}=test
-   const ideal=resize(original.px,original.w,original.h,w,h,3)
+   const tile=name==='ripstop'
+   const ideal=resize(original.px,original.w,original.h,w,h,3,tile)
    const colour=maps.map((ref,i)=>residual(patches(test,[24,64][i],[24,64][i]),ref))
-   result.push({name,level,w,h,bytes:data.length,colour,...edges(test.px,w,h,ideal)})
+   result.push({name,level,w,h,bytes:data.length,colour,...edges(test.px,w,h,ideal,tile)})
   }
  }
  return result

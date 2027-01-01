@@ -6,7 +6,7 @@ const opening={
  plate:[3,77],
  graphite:[3,81],
  cement:[3,72],
- ripstop:[3,81],
+ ripstop:[3,75],
  oxide:[3,77],
  hide:[3,77],
  alloy:[2,81],
@@ -24,7 +24,7 @@ const standard={
  plate:[3,83],
  graphite:[3,83],
  cement:[3,74],
- ripstop:[2,83],
+ ripstop:[3,77],
  oxide:[3,80],
  hide:[2,83],
  alloy:[3,83],
@@ -47,31 +47,58 @@ export async function colourMip(key,src,width,small){
  const height=Math.round(h*width/(2*w))*2
  const c=createCanvas(w,h).getContext('2d')
  c.drawImage(image,0,0)
- return webp(resize(c.getImageData(0,0,w,h).data,w,h,width,height,radius),width,height,q)
+ const tile=key==='ripstop'
+ const pixels=resize(c.getImageData(0,0,w,h).data,w,h,width,height,radius,tile)
+ return webp(tile?balanceCloth(pixels,width):pixels,width,height,q)
 }
 import {execFileSync} from 'node:child_process'
 import {srgb} from './colour-difference.mjs'
 
+const encode=v=>Math.max(0,Math.min(255,Math.round(255*(v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055))))
+
+// On this cloth the vertical join is much stronger than the same
+// step in the master after block compression. Share light between
+// the two edge columns only. Preserve the mean and all inner texels.
+export function balanceCloth(bgra,width){
+ const stride=4*width
+ if(!Number.isInteger(width)||width<1||bgra.length%stride)throw Error('Invalid cloth width')
+ for(let left=0;left<bgra.length;left+=stride){
+  const right=left+stride-4
+  for(let k=0;k<3;k++){
+   const a=srgb[bgra[left+k]],b=srgb[bgra[right+k]]
+   const share=(b-a)*.375
+   bgra[left+k]=encode(a+share)
+   bgra[right+k]=encode(b-share)
+  }
+ }
+ return bgra
+}
+
 // Pixel footprints, including fractional end taps. The continuous Lanczos
 // kernel is evaluated at source-texel centres in destination-pixel units.
-function contributions(n,m,lobes){
+function contributions(n,m,lobes,repeat){
  const product=n/m
  const sinc=x=>Math.abs(x)<1e-9?1:Math.sin(Math.PI*x)/(Math.PI*x)
  return Array.from({length:m},(_,j)=>{
   const lo=j*product,hi=(j+1)*product,c=(lo+hi)*.5
   const taps=[]
   let total=0
-  for(let i=Math.max(0,Math.floor(c-Math.max(1,lobes)*product));i<Math.min(n,c+Math.max(1,lobes)*product);i++){
+  // A wrapping cloth continues across both boundaries. Fold the filter
+  // taps across the seam before normalization. Atlases retain their edge.
+  const support=Math.max(1,lobes)*product
+  const first=Math.floor(c-support),end=c+support
+  const limit=repeat?end:Math.min(n,end)
+  for(let i=repeat?first:Math.max(0,first);i<limit;i++){
    const x=(i+.5-c)/product
    const scale=lobes?Math.abs(x)<lobes?sinc(x)*sinc(x/lobes):0:Math.max(0,Math.min(hi,i+1)-Math.max(lo,i))
-   if(scale){taps.push([i,scale]);total+=scale}
+   if(scale){taps.push([repeat?((i%n)+n)%n:i,scale]);total+=scale}
   }
   return taps.map(([i,a])=>[i,a/total])
  })
 }
 
-export function resize(px,w,h,width,height,lobes=2){
- const xTaps=contributions(w,width,lobes),yTaps=contributions(h,height,lobes)
+export function resize(px,w,h,width,height,lobes=2,repeat=false){
+ const xTaps=contributions(w,width,lobes,repeat),yTaps=contributions(h,height,lobes,repeat)
  const tmp=new Float32Array(3*width*h),dst=Buffer.alloc(width*height*4,255)
  for(let j=0;j<h;j++)for(let i=0;i<width;i++){
   let r=0,g=0,b=0
@@ -85,7 +112,6 @@ export function resize(px,w,h,width,height,lobes=2){
   const q=(j*width+i)*3
   tmp[q]=r;tmp[q+1]=g;tmp[q+2]=b
  }
- const encode=v=>Math.max(0,Math.min(255,Math.round(255*(v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055))))
  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
   let r=0,g=0,b=0
   for(const [k,weight] of yTaps[y]){

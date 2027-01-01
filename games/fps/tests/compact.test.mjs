@@ -3,17 +3,17 @@ import {readFileSync} from 'node:fs'
 import {resolveObjectURL} from 'node:buffer'
 import {gunzipSync} from 'node:zlib'
 import {loadImage} from '@napi-rs/canvas'
-import {compactStart,slowStart,prepare,refineField} from '../dist/preparation.js?v=2.22.60'
-import {cues} from '../dist/cues.js?v=2.22.60'
-import {pieces} from '../dist/score.js?v=2.22.60'
-import {fieldCues} from '../dist/field-cues.js?v=2.22.60'
-import {texImage} from '../dist/geo.js?v=2.22.60'
-import {Display} from '../dist/render.js?v=2.22.60'
-import {fullMask} from '../dist/attachments.js?v=2.22.60'
-import {equipment} from '../dist/loadout.js?v=2.22.60'
-import {viewmodel,rover,helicopter} from '../dist/models.js?v=2.22.60'
+import {compactStart,slowStart,prepare,refineField} from '../dist/preparation.js?v=2.22.61'
+import {cues} from '../dist/cues.js?v=2.22.61'
+import {pieces} from '../dist/score.js?v=2.22.61'
+import {fieldCues} from '../dist/field-cues.js?v=2.22.61'
+import {texImage} from '../dist/geo.js?v=2.22.61'
+import {Display} from '../dist/render.js?v=2.22.61'
+import {fullMask} from '../dist/attachments.js?v=2.22.61'
+import {equipment} from '../dist/loadout.js?v=2.22.61'
+import {viewmodel,rover,helicopter} from '../dist/models.js?v=2.22.61'
 import {MeshStandardMaterial} from '../dist/vendor/three.module.js'
-import {restoreGeometry} from '../dist/collection.js?v=2.22.60'
+import {restoreGeometry} from '../dist/collection.js?v=2.22.61'
 import {header,packMeshes} from '../tools/packing.mjs'
 import {loadArt} from '../tools/framebench.cjs'
 
@@ -159,7 +159,8 @@ try{
  assert.equal(art,again)
  assert.equal(requests.length,4)
  assert(requests.every(r=>r.priority==='high'))
- assert(requests.reduce((sum,r)=>sum+r.bytes,0)<1000000)
+ assert(requests.reduce((sum,r)=>sum+r.bytes,0)<=951884)
+ assert.equal(art.ripstop.width,448)
  assert.equal(events.at(-1),requests.reduce((sum,r)=>sum+Math.floor(r.bytes/1024),0))
  assert.equal(Object.values(art).filter(value=>value instanceof Image).length,17)
  const m={assets:art.meshes}
@@ -226,8 +227,8 @@ try{
  // The match and the rack can meet while either one is still opening.
  // Reuse the set in flight, regardless of which one got there first.
  {
-  const fast=await import('../dist/preparation.js?v=2.22.60#rack-first')
-  const weak=await import('../dist/preparation.js?v=2.22.60#field-first')
+  const fast=await import('../dist/preparation.js?v=2.22.61#rack-first')
+  const weak=await import('../dist/preparation.js?v=2.22.61#field-first')
   const rackFirst={compactPreview:true},launch={opening:true}
   for(const [loader,first] of [[fast,false],[weak,true]]){
    requests.length=0
@@ -239,8 +240,9 @@ try{
     'field-gear.bin','field-kit.bin',first?'field-mips.bin':'field-surfaces.bin','field-units.bin'
    ])
    assert.equal(a.ground.width,first?320:384)
+   assert.equal(a.ripstop.width,first?416:448)
    if(!first)continue
-   assert(requests.reduce((n,r)=>n+r.bytes,0)+read('field-fx.mp3').length<980000)
+   assert(requests.reduce((n,r)=>n+r.bytes,0)+read('field-fx.mp3').length<=952525)
    const keys=Object.keys(a).filter(k=>a[k] instanceof Image)
    assert.equal(keys.length,17)
    assert.equal(a.pier.width,512)
@@ -292,7 +294,7 @@ try{
  // Even a valid empty table is unusable. The regular compact pack must
  // replace the broken starter once without re-fetching the three models.
  {
-  const {prepare}=await import('../dist/preparation.js?v=2.22.60#bad-first')
+  const {prepare}=await import('../dist/preparation.js?v=2.22.61#bad-first')
   const seen=[],warn=console.warn,errors=[]
   requests.length=0
   globalThis.fetch=(url,opts)=>{
@@ -304,6 +306,7 @@ try{
    const [a,b]=await Promise.all([0,1].map(()=>prepare('field',[],undefined,{opening:true})))
    assert.equal(a,b)
    assert.equal(a.ground.width,384)
+   assert.equal(a.ripstop.width,448)
    assert.equal(seen.length,5)
    assert.equal(seen.filter(f=>f==='art/field-surfaces.bin').length,1)
    assert.deepEqual(errors[0],['Using field surface archive','Missing surface textures'])
@@ -313,7 +316,7 @@ try{
  // Failure in any one group must not re-fetch other groups at full size.
  const missing=new Set(['field-gear.bin'])
  globalThis.fetch=(url,opts)=>missing.has(url.split('?')[0].slice(4))?new Response(null,{status:404}):serve(url,opts)
- const {prepare:recover}=await import('../dist/preparation.js?v=2.22.60#fallback')
+ const {prepare:recover}=await import('../dist/preparation.js?v=2.22.61#fallback')
  const warn=console.warn,warnings=[]
  console.warn=(...args)=>warnings.push(args[0])
  try{
@@ -326,7 +329,7 @@ try{
   assert.deepEqual(warnings,['Using original models for field-gear'])
   missing.clear()
   missing.add('field-units.bin')
-  const {prepare:units}=await import('../dist/preparation.js?v=2.22.60#units')
+  const {prepare:units}=await import('../dist/preparation.js?v=2.22.61#units')
   requests.length=0
   const squad=await units('field')
   assert.notEqual(squad.meshes.atlas1,squad.meshes.atlas2)
@@ -334,7 +337,7 @@ try{
   assert.deepEqual(originals(),['atlas.bin','flight.bin','recon.bin'])
   missing.clear()
   missing.add('field-surfaces.bin')
-  const {prepare:maps}=await import('../dist/preparation.js?v=2.22.60#surfaces')
+  const {prepare:maps}=await import('../dist/preparation.js?v=2.22.61#surfaces')
   requests.length=0
   const field=await maps('field')
   assert(field['ak47-base'].bytes===read('ak47-base.jpg').length)
@@ -346,13 +349,13 @@ try{
 
   missing.clear()
   missing.add('field-kit.bin')
-  const {prepare:kitFallback}=await import('../dist/preparation.js?v=2.22.60#kit')
+  const {prepare:kitFallback}=await import('../dist/preparation.js?v=2.22.61#kit')
   requests.length=0
   const rescued=await kitFallback('field')
   assert(rescued.meshes.gear0_1?.length)
   assert.equal(requests.length,4)
   assert(requests.some(r=>r.file==='kit.bin'))
-  const {prepare:broken}=await import('../dist/preparation.js?v=2.22.60#missing')
+  const {prepare:broken}=await import('../dist/preparation.js?v=2.22.61#missing')
   missing.add('kit.bin')
   requests.length=0
   await assert.rejects(broken('field'),/kit.bin.*404/)
