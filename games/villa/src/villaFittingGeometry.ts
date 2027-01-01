@@ -128,11 +128,11 @@ export function foldedLinen(width: number, depth: number, height: number) {
 }
 
 /** Horizontal bent pull, backed by the front at z=0; the user's fingers pass underneath. */
-export function cabinetPull(span: number, projection: number, r: number) {
+export function cabinetPull(span: number, projection: number, r: number, sides=10) {
   const x = span / 2, k = Math.min(projection * .52, span * .10);
   return formedTube([[-x, 0, 0, r * 1.24], [-x, 0, projection - k, r], [-x + .26 * k, 0, projection - .30 * k, r],
     [-x + k, 0, projection, r], [x - k, 0, projection, r], [x - .26 * k, 0, projection - .30 * k, r],
-    [x, 0, projection - k, r], [x, 0, 0, r * 1.24]], 10, 0, [0, 1, 0]);
+    [x, 0, projection - k, r], [x, 0, 0, r * 1.24]], sides, 0, [0, 1, 0]);
 }
 
 /** Sectioned moulding around a rounded rectangle, in its own XY plane (normal +Z).

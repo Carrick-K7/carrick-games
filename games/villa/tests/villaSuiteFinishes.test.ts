@@ -1,3 +1,4 @@
+import {isFixedRoomPart} from './villaInteriorContactBake.js';
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { VILLA_MASTER_STOOL } from '../src/villaBedroomLayout.js';
@@ -9,10 +10,11 @@ type XYZ = [number,number,number];
 const scene = new THREE.Scene(), wet: THREE.Mesh[] = [], shared: THREE.Mesh[] = [], room: THREE.Mesh[] = [];
 const floor = new THREE.MeshBasicMaterial(), tile: THREE.Mesh[] = [];
 let blocks: VillaCollider[];
+let fixtures:ReturnType<typeof furnishVilla>;
 beforeAll(() => {
   const ink = new Proxy({}, { get: () => () => undefined, set: () => true });
   vi.stubGlobal('document',{ createElement: () => ({getContext: () => ink}) });
-  try { blocks = [...VILLA_WALL_COLLIDERS, ...furnishVilla(scene).colliders]; }
+  try { fixtures=furnishVilla(scene); blocks = [...VILLA_WALL_COLLIDERS, ...fixtures.colliders]; }
   finally { vi.unstubAllGlobals(); }
   const west = VILLA_BLOCKS.find(v => v.assembly === 'storey-slab' && v.material === 'oak' && v.x < 0)!;
   for (const {trade,geometry} of cutInteriorFloor(west,west.y + west.h/2)) {
@@ -24,7 +26,7 @@ beforeAll(() => {
     if (!(o instanceof THREE.Mesh)) return;
     if (o.parent?.name === 'villa-suite-fittings') wet.push(o);
     if (o.parent?.name === 'Villa master bedroom') room.push(o);
-    if (o.name === 'Batched villa details') shared.push(o);
+    if (o.name === 'Batched villa details'||o.parent?.name==='bath/east-counter') shared.push(o);
   });
 });
 afterAll(() => {
@@ -163,4 +165,51 @@ describe('finished wet rooms and bedroom', () => {
       }
     }
   });
+});
+
+it('keeps three fired bearing rings in contact with the pierced tops in both views',()=>{
+  const cases=[
+    {x:-9.04,z:-8.382,y:.88,n:.13,lip:.313,set:wet},
+    {x:-6.96,z:-8.382,y:.88,n:.13,lip:.313,set:wet},
+    {x:13.7,z:.389,y:.94,n:.11,lip:.311,set:shared}
+  ];
+  const bowls=[...wet,...shared].filter(m=>(m.material as THREE.Material).name==='bath/fired-porcelain');
+  expect(bowls.length).toBe(2);
+  expect(bowls[0].material===bowls[1].material).toBe(true);
+  expect(bowls.every(isFixedRoomPart)).toBe(true);
+  const initial=bowls.map(m=>m.geometry);
+  const visit=(fine:boolean)=>{
+    for(const [i,m]of bowls.entries()){
+      expect(m.geometry===initial[i]).toBe(!fine);
+      const pair=m.parent!.name==='villa-suite-fittings';
+      // 352 triangles of the original 1280 are now in the metal return
+      // and its rolled seat. The full 192-station die is unchanged.
+      expect(m.geometry.index!.count/3).toBe((fine?43008:928)*(pair?2:1));
+    }
+    for(const {x,z,y,n,lip,set} of cases){
+      const east=x>0;
+      const stone=set.filter(m=>(m.material as THREE.Material).userData.villaInteriorFinish==='limestone');
+      const cup=set.filter(m=>bowls.includes(m));
+      for(const hand of [-1,1]){
+        const shelf=top(down(stone,x+hand*n,z,y+.018,y-.018));
+        const foot=cast(cup,[x+hand*n,3.6+y-.018,z],[0,.036,0])[0].point.y-3.6;
+        expect(shelf).toBeCloseTo(y,5);
+        expect(foot).toBeCloseTo(shelf,5);
+        expect(top(down(cup,x+hand*lip,z,y+.214,y+.10))).toBeCloseTo(y+(east?.179:.16),5);
+        const bore=set.filter(m=>m.parent?.name===(east?'bath/east-counter':'villa-suite-fittings'));
+        for(const side of [-1,1]){
+          expect(down(bore,x+hand*.007,z+side*.008,y+.05,y-.113)).toHaveLength(0);
+          const bend=down(bore,x+hand*.007,z+side*.008,y+.05,y-.31)[0];
+          expect(material(bend).metalness).toBeGreaterThan(.68);
+          expect(bend.point.y-3.6-y).toBeLessThan(-.235);
+        }
+        const ring=down(bore,x+hand*(east?.031:.027),z,y+.04,y-.015)[0];
+        expect(material(ring).metalness).toBeGreaterThan(.68);
+        expect(ring.point.y-3.6-y).toBeGreaterThan(east?.022:.018);
+      }
+    }
+  };
+  visit(false);
+  fixtures.closeStock.withFine(()=>visit(true));
+  for(const [j,m]of bowls.entries())expect(m.geometry===initial[j]).toBe(true);
 });
