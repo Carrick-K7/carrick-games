@@ -1,5 +1,5 @@
 import { BoxGeometry, Vector3 } from 'three'
-import { custom } from './kit.ts'
+import { custom, rigidShape } from './kit.ts'
 
 // Sculpt one family of cushions in a common rest frame. +X is the exposed
 // face, Y the spine and Z the lateral direction. Use an analytic normal
@@ -40,7 +40,7 @@ function form(type:'insert'|'pad'|'roll'|'head'|'pull'){
     n.setXYZ(i,dir.x,dir.y,dir.z)
   }
   g.name='trim-'+type
-  return custom(g)
+  return type==='pad'||type==='insert' ? rigidShape(g,'box') : custom(g)
 }
 export const cushion=form('pad'), headrest=form('head'), bolster=form('roll')
 export const insert=form('insert'), grab=form('pull')

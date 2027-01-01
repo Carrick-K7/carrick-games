@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { pi } from './math.ts'
-import { type Kit, custom, distantCanopies, cream, paper, gold } from './kit.ts'
+import { type Kit, rigidShape, distantCanopies, cream, paper, gold } from './kit.ts'
 import { cushion, insert } from './driverPadding.ts'
 import { transitPane } from './transitGlass.ts'
 
@@ -40,7 +40,7 @@ function rolled(name:string,profile:number[][],count:number){
     if(b.cross(c).lengthSq()>1e-20)triangles.push(x,y,z)
   }
   shape.setIndex(triangles)
-  return custom(shape)
+  return rigidShape(shape,'y')
 }
 function shell(name:string,profile:number[][]){
   const full=rolled(name,profile,64)
