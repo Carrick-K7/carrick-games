@@ -2,6 +2,13 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+## 2027-01-01　东岬港 2.22.63
+
+- [M27.07、09、10、12、14、15 与 M28.04、08、09 首帧人物装备](MODELING.md#22263首帧人物装备)。人物原稿、部件拆分、UV 或首帧压缩格式变化后，在本款目录运行 `node tools/compact.mjs --models --check`、`node tools/compact.mjs --surfaces --check`、`node tests/mesh-packing.test.mjs`、`node tests/compact.test.mjs`、`node tests/colour-mip.test.mjs` 和 `node tools/resources.mjs --check`。
+- 在仓库根目录用 `node tests/with-browser-lock.mjs node games/fps/tools/surface-study.mjs fps63check --operators --field --lens --4k --surfaces=opening --views='^pier-[01]-(back|full-front)$'` 复拍。每次更换采集名。分别用 `--surfaces=field`、`--surfaces=original` 与 `--surfaces=streamed` 检查普通档、原图和接替。距离复查加 `--clear-lanes` 并改用 `--views='^pier-[01]-range-'`。软件路径去掉 `--4k`，分开测 `--cpu --quality=0` 和 `--cpu --quality=2`。
+- 两档首帧和原图都是 1672 × 941。验收接替请检查图像身份、实际 texel、纹理生命周期与角色姿态。WebGL 的军服颜色走 UV0，法线与粗糙度走 UV1。跨首载档位时全部原图就绪后仍有最高 3 色阶的整帧微差，原版本也存在。
+- 下一步优先实测 M27.10、11 的开局等待与首秒长帧，分开记发请求、网络完成、初始化、第一次绘制和材质接替。M28 继续实战动态、建筑和掩体复核，真实手机触控单列。
+
 ## 2027-01-01　东岬港 2.22.62
 
 - [M27.10、15 和 M28.01–04、08 首访渲染模块与画面一致性](MODELING.md#22262首访渲染模块与画面一致性)。在本款目录运行 `node tools/three.mjs --check`、`node tests/renderer-modules.test.mjs`、`node tools/resources.mjs --check`。重新生成时保持上游版本、名称、许可和模块边界。两份文件都要检查，不要只比较两者合计。

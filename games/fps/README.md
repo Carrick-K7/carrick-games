@@ -1,6 +1,6 @@
 # Carrick FPS
 
-当前版本 2.22.62
+当前版本 2.22.63
 
 《Carrick FPS》延续同一张原创东岬港。单人游玩，其他席位由 AI 控制。大厅可选模式、阵营和难度，装备、设置、战绩和回放共用。三个装备栏各自保留选择。角色与阵营不限制配装。
 
@@ -13,6 +13,11 @@ VERSION 是游戏版本的唯一来源。用 `node tools/version.mjs --patch` �
 ## 运行与测试
 
 使用静态 HTTP 服务打开 dist 目录。游戏没有后端依赖，不使用远程素材。使用 Node.js 22 或更高版本执行 `node tools/verify.mjs` 检查资源、模块、回归和测试前后的完整性。安装测试依赖 node-web-audio-api 2.3.0 后运行 `node tools/verify.mjs --mix --report quality.json`，可一并检验离线声音链并记录文件清单。任何 art 二进制或音频资源变更之后应运行 `node tools/resources.mjs`。
+
+## 2.22.63　首帧人物装备
+
+- 两队的胸挂、背包和裤腿使用原尺寸军服预览。首帧先显示细节，完整原图仍在后台接替。
+- 更新人物网格或 UV 后一并重建模型与表面包。参阅[制作与验收步骤](tools/finish/README.md#首帧颜色与高清图一致性)。
 
 ## 2.22.21　重建首局模型
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {readFileSync} from 'node:fs'
 import {header,packMeshes,meshPayload} from '../tools/packing.mjs'
-import {restoreGeometry} from '../dist/collection.js?v=2.22.62'
+import {restoreGeometry} from '../dist/collection.js?v=2.22.63'
 
 function decode(bytes){
  return Buffer.from(restoreGeometry(Uint8Array.from(bytes).buffer))
@@ -112,6 +112,43 @@ assert.throws(()=>packMeshes([invalid]),/chunk size/)
   assert.throws(()=>decode(packed),/mesh/)
  }
 }
+// A hard edge can revisit any XYZ in the preceding 255 points of this
+// draw. Keep the signed extremes, delta after a copy, and per-corner data.
+{
+ const count=260
+ const meta=header(['a','b'].map(k=>['rig',k,'uniform',count,3,0]))
+ const part=Buffer.alloc(16*count+12)
+ for(let i=0;i<count;i++){
+  const at=16*i
+  const p=i===255||i===256?0:i===257?1:i
+  part.writeUInt16LE(p,at)
+  part.writeInt16LE(p%2?32767:-32768,at+2)
+  part.writeUInt16LE(65535-p,at+4)
+  part.set([i,255-i,i*37,i*13,11,i*27],at+6)
+  part.writeUInt16LE(101*i,at+12)
+  part.writeUInt16LE(237*i,at+14)
+ }
+ part.writeUInt32LE(255,count*16+4)
+ part.writeUInt32LE(259,count*16+8)
+ const src=Buffer.concat([meta,part,part])
+ assert.throws(()=>meshPayload([src],undefined,0,true,false,{shared:true}),/local normals/)
+ for(let literal=0;literal<4;literal++){
+  const pack=b=>meshPayload([b],undefined,literal,true,true,{shared:true})
+  const z=pack(src)
+  assert.equal(z[3],0xfe)
+  for(const start of [meta.length,meta.length+count]){
+   assert.equal(z[start],0)
+   assert.deepEqual([...z.subarray(start+254,start+260)],[0,255,1,0,0,0])
+  }
+  assert(decode(z).equals(src))
+  assert(decode(pack(raw)).equals(raw))
+  assert.throws(()=>decode(z.subarray(0,-1)),/mesh/)
+  const bad=Buffer.from(z)
+  bad[meta.length+count]=1
+  bad[meta.length+count+255]=0
+  assert.throws(()=>decode(bad),/shared position/)
+ }
+}
 // Earlier plane archives carry their bounds unchanged and use a delta
 // for all three normal components. Keep a minimal independent fixture.
 const original=header([['plain','whole','grey',1,3,8]])
@@ -126,7 +163,7 @@ assert(decode(legacy).equals(Buffer.concat([original,point,Buffer.alloc(12),rang
 for(const id of ['kit','recon','atlas','flight','arms','addons','field-gear','field-kit','field-units']){
  const z=gunzipSync(readFileSync(new URL('../dist/art/'+id+'.bin',import.meta.url)))
  const field=id.startsWith('field-')
- if(field)assert(z[3]===0xf8||z[3]===0xfc,id)
+ if(field)assert.equal(z[3],0xfe,id)
  else assert.equal(z[3],0xf0,id)
  if(id==='field-gear'||id==='field-units'){
   const crew=id==='field-units'
@@ -135,7 +172,7 @@ for(const id of ['kit','recon','atlas','flight','arms','addons','field-gear','fi
   const expected=decode(meshPayload(parts,name=>crew?!name.endsWith('2'):name.endsWith('1')))
   assert(decode(z).equals(expected),id+' changed from its selected meshes')
  }
- if(field)assert(z.equals(meshPayload([decode(z)],undefined,z[0]&3,true,z[3]===0xfc)),id+' plane data')
+ if(field)assert(z.equals(meshPayload([decode(z)],undefined,z[0]&3,true,true,{shared:true})),id+' plane data')
  assert(decode(z).equals(decode(gunzipSync(packMeshes([decode(z)])))),id)
 }
-console.log('Local index windows, predictive normals, signed extremes, exact bounds and legacy byte planes verified.')
+console.log('Shared XYZ, local index windows, predictive normals, signed extremes, exact bounds and legacy byte planes verified.')

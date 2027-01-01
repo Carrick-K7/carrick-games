@@ -3,17 +3,17 @@ import {readFileSync} from 'node:fs'
 import {resolveObjectURL} from 'node:buffer'
 import {gunzipSync} from 'node:zlib'
 import {loadImage} from '@napi-rs/canvas'
-import {compactStart,slowStart,prepare,refineField} from '../dist/preparation.js?v=2.22.62'
-import {cues} from '../dist/cues.js?v=2.22.62'
-import {pieces} from '../dist/score.js?v=2.22.62'
-import {fieldCues} from '../dist/field-cues.js?v=2.22.62'
-import {texImage} from '../dist/geo.js?v=2.22.62'
-import {Display} from '../dist/render.js?v=2.22.62'
-import {fullMask} from '../dist/attachments.js?v=2.22.62'
-import {equipment} from '../dist/loadout.js?v=2.22.62'
-import {viewmodel,rover,helicopter} from '../dist/models.js?v=2.22.62'
+import {compactStart,slowStart,prepare,refineField} from '../dist/preparation.js?v=2.22.63'
+import {cues} from '../dist/cues.js?v=2.22.63'
+import {pieces} from '../dist/score.js?v=2.22.63'
+import {fieldCues} from '../dist/field-cues.js?v=2.22.63'
+import {texImage} from '../dist/geo.js?v=2.22.63'
+import {Display} from '../dist/render.js?v=2.22.63'
+import {fullMask} from '../dist/attachments.js?v=2.22.63'
+import {equipment} from '../dist/loadout.js?v=2.22.63'
+import {viewmodel,rover,helicopter} from '../dist/models.js?v=2.22.63'
 import {MeshStandardMaterial} from '../dist/vendor/three.module.js'
-import {restoreGeometry} from '../dist/collection.js?v=2.22.62'
+import {restoreGeometry} from '../dist/collection.js?v=2.22.63'
 import {header,packMeshes} from '../tools/packing.mjs'
 import {loadArt} from '../tools/framebench.cjs'
 
@@ -152,7 +152,7 @@ try{
    const img=await loadImage(bytes)
    assert(img.width>0&&img.height>0)
    this.bytes=blob.size
-   this.width=img.width
+   this.width=img.width;this.height=img.height
   }
  }
  const [art,again]=await Promise.all([prepare('field'),prepare('field',[],(_p,_n,_r,kb)=>events.push(kb))])
@@ -161,6 +161,10 @@ try{
  assert(requests.every(r=>r.priority==='high'))
  assert(requests.reduce((sum,r)=>sum+r.bytes,0)<=951884)
  assert.equal(art.ripstop.width,448)
+ const uniform=art.operator,dress=texImage(uniform)
+ assert.deepEqual([uniform.width,uniform.height],[1672,941])
+ let exchanged=0
+ dress.addEventListener('dispose',()=>exchanged++)
  assert.equal(events.at(-1),requests.reduce((sum,r)=>sum+Math.floor(r.bytes/1024),0))
  assert.equal(Object.values(art).filter(value=>value instanceof Image).length,17)
  const m={assets:art.meshes}
@@ -183,6 +187,12 @@ try{
  assert.notEqual(tex.image,before)
  assert.equal(tex.image,art['ak47-base'])
  assert(tex.image.bytes>before.bytes)
+ // Same dimensions do not mean the full original is already present.
+ assert.equal(exchanged,1)
+ assert.notEqual(dress.image,uniform)
+ assert.equal(dress.image,art.operator)
+ assert.equal(art.operator.bytes,read('operator.webp').length)
+ assert(uniform.bytes<art.operator.bytes)
  // The full armory and a later compact launch must not replace any HD assets
  // that are already present. Re-entering a match also reuses the first transfer.
  await prepare('play')
@@ -227,8 +237,8 @@ try{
  // The match and the rack can meet while either one is still opening.
  // Reuse the set in flight, regardless of which one got there first.
  {
-  const fast=await import('../dist/preparation.js?v=2.22.62#rack-first')
-  const weak=await import('../dist/preparation.js?v=2.22.62#field-first')
+  const fast=await import('../dist/preparation.js?v=2.22.63#rack-first')
+  const weak=await import('../dist/preparation.js?v=2.22.63#field-first')
   const rackFirst={compactPreview:true},launch={opening:true}
   for(const [loader,first] of [[fast,false],[weak,true]]){
    requests.length=0
@@ -248,7 +258,9 @@ try{
    assert.equal(a.pier.width,512)
    assert.equal(a.sky.width,512)
    assert.equal(a.sky.bytes,sky.length)
-   assert.equal(a.operator.width,320)
+   const uniform=a.operator
+   assert.deepEqual([uniform.width,uniform.height],[1672,941])
+   assert(uniform.bytes<read('operator.webp').length)
    const swaps=new Map(),staged=[]
    const copied=Promise.withResolvers(),copyStarted=Promise.withResolvers()
    const discarded=weak.onFullSize(a.ground,()=>staged.push('discarded'))
@@ -281,6 +293,8 @@ try{
    assert.equal(requests[5].file,'ak47-base.jpg')
    assert.equal(requests.length,4+1+17+2)
    assert.equal(swaps.size,17)
+   assert.notEqual(swaps.get('operator'),uniform)
+   assert.equal(swaps.get('operator').bytes,read('operator.webp').length)
    assert.deepEqual(staged.sort(),['ground','patina','ripstop'])
    for(const k of keys){
     assert.equal(a[k],swaps.get(k))
@@ -294,7 +308,7 @@ try{
  // Even a valid empty table is unusable. The regular compact pack must
  // replace the broken starter once without re-fetching the three models.
  {
-  const {prepare}=await import('../dist/preparation.js?v=2.22.62#bad-first')
+  const {prepare}=await import('../dist/preparation.js?v=2.22.63#bad-first')
   const seen=[],warn=console.warn,errors=[]
   requests.length=0
   globalThis.fetch=(url,opts)=>{
@@ -316,7 +330,7 @@ try{
  // Failure in any one group must not re-fetch other groups at full size.
  const missing=new Set(['field-gear.bin'])
  globalThis.fetch=(url,opts)=>missing.has(url.split('?')[0].slice(4))?new Response(null,{status:404}):serve(url,opts)
- const {prepare:recover}=await import('../dist/preparation.js?v=2.22.62#fallback')
+ const {prepare:recover}=await import('../dist/preparation.js?v=2.22.63#fallback')
  const warn=console.warn,warnings=[]
  console.warn=(...args)=>warnings.push(args[0])
  try{
@@ -329,7 +343,7 @@ try{
   assert.deepEqual(warnings,['Using original models for field-gear'])
   missing.clear()
   missing.add('field-units.bin')
-  const {prepare:units}=await import('../dist/preparation.js?v=2.22.62#units')
+  const {prepare:units}=await import('../dist/preparation.js?v=2.22.63#units')
   requests.length=0
   const squad=await units('field')
   assert.notEqual(squad.meshes.atlas1,squad.meshes.atlas2)
@@ -337,7 +351,7 @@ try{
   assert.deepEqual(originals(),['atlas.bin','flight.bin','recon.bin'])
   missing.clear()
   missing.add('field-surfaces.bin')
-  const {prepare:maps}=await import('../dist/preparation.js?v=2.22.62#surfaces')
+  const {prepare:maps}=await import('../dist/preparation.js?v=2.22.63#surfaces')
   requests.length=0
   const field=await maps('field')
   assert(field['ak47-base'].bytes===read('ak47-base.jpg').length)
@@ -349,13 +363,13 @@ try{
 
   missing.clear()
   missing.add('field-kit.bin')
-  const {prepare:kitFallback}=await import('../dist/preparation.js?v=2.22.62#kit')
+  const {prepare:kitFallback}=await import('../dist/preparation.js?v=2.22.63#kit')
   requests.length=0
   const rescued=await kitFallback('field')
   assert(rescued.meshes.gear0_1?.length)
   assert.equal(requests.length,4)
   assert(requests.some(r=>r.file==='kit.bin'))
-  const {prepare:broken}=await import('../dist/preparation.js?v=2.22.62#missing')
+  const {prepare:broken}=await import('../dist/preparation.js?v=2.22.63#missing')
   missing.add('kit.bin')
   requests.length=0
   await assert.rejects(broken('field'),/kit.bin.*404/)

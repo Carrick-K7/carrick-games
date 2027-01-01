@@ -1,8 +1,8 @@
-import {coverTop} from './tanks.js?v=2.22.62'
+import {coverTop} from './tanks.js?v=2.22.63'
 // Visual records are independent of the live roster and its respawn timers.
 // Store scalar pose inputs only. Never copy a target, AI state, or random stream.
-import {around,clamp,trace} from './world.js?v=2.22.62'
-import {deckAt} from './layout.js?v=2.22.62'
+import {around,clamp,trace} from './world.js?v=2.22.63'
+import {deckAt} from './layout.js?v=2.22.63'
 export const restTime=11,fadeTime=2
 const {abs,sin,cos,atan2,min,max,PI}=Math
 const ease=x=>x*x*(3-2*x)

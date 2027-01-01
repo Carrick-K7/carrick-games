@@ -1,13 +1,13 @@
-import {fallState} from './fallen.js?v=2.22.62'
-import {deckAt} from './layout.js?v=2.22.62'
-import {bind,characterPose,hanging} from './motion.js?v=2.22.62'
-import {mannequin} from './skin.js?v=2.22.62'
+import {fallState} from './fallen.js?v=2.22.63'
+import {deckAt} from './layout.js?v=2.22.63'
+import {bind,characterPose,hanging} from './motion.js?v=2.22.63'
+import {mannequin} from './skin.js?v=2.22.63'
 export {characterPose}
-import {takeFinishSource} from './preparation.js?v=2.22.62'
+import {takeFinishSource} from './preparation.js?v=2.22.63'
 import * as T from './vendor/three.core.js';
-import {texImage,texture,nextFrame,uploadSurface} from './geo.js?v=2.22.62';
-import {carryFor} from './carry.js?v=2.22.62'
-import {kits,clamp,trace} from './world.js?v=2.22.62';
+import {texImage,texture,nextFrame,uploadSurface} from './geo.js?v=2.22.63';
+import {carryFor} from './carry.js?v=2.22.63'
+import {kits,clamp,trace} from './world.js?v=2.22.63';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Required loads and offline tools drive the same decoder without
 // scheduling work between planes or material groups.
@@ -24,12 +24,14 @@ function* planes(raw){
  if(!(src[3]&128))return raw
  const local=(src[3]&0xf8)===0xf8
  const repeatNormals=local&&!!(src[3]&4)
+ const shared=repeatNormals&&!!(src[3]&2)
  const colourDelta=src[3]&0x40,zigzag=src[3]&0x20,predicted=src[3]&0x10
  if(predicted&&(!colourDelta||!zigzag))throw Error('Invalid mesh flags')
  // Current headers have four-byte alignment. The low pair selects
  // literal channels instead of accumulating adjacent byte differences.
  const literal=predicted?src[0]&3:0
- const size=(new DataView(raw).getUint32(0,true)&(repeatNormals?0x03ffffff:local?0x07ffffff:0x0fffffff))-literal
+ const sizeMask=shared?0x01ffffff:repeatNormals?0x03ffffff:local?0x07ffffff:0x0fffffff
+ const size=(new DataView(raw).getUint32(0,true)&sizeMask)-literal
  const rows=JSON.parse(new TextDecoder().decode(new Uint8Array(raw,4,size)))
  const header=4+size
  let end=header,blocks=0,total=0
@@ -42,17 +44,18 @@ function* planes(raw){
   if(end-blocks*12-(local?total*(repeatNormals?9:6):0)>src.length)throw Error('Invalid mesh span')
   return [start,faces,bounds,end]
  })
- const bytes=local?Math.ceil(total/8):0,mask=bytes*(repeatNormals?2:1)
+ const bytes=local?Math.ceil(total/8):0,head=shared?total:bytes,mask=head+(repeatNormals?bytes:0)
+ if(header+mask>src.length)throw Error('Incomplete mesh archive')
  let omitted=0
  if(local)for(let i=0;i<total;i++){
   const j=header+(i>>3),bit=1<<(i&7)
-  if(!(src[j]&bit))omitted+=6
-  if(repeatNormals&&!(src[j+bytes]&bit))omitted+=3
+  if(shared?src[header+i]:!(src[j]&bit))omitted+=6
+  if(repeatNormals&&!(src[j+head]&bit))omitted+=3
  }
  if(end-blocks*12+mask-omitted!==src.length)throw Error('Incomplete mesh archive')
  const dst=new Uint8Array(end)
  dst.set(src.subarray(0,header))
- dst[3]&=repeatNormals?0x03:local?0x07:0x0f;dst[0]-=literal
+ dst[3]&=sizeMask>>>24;dst[0]-=literal
  let offset=header+mask
  for(const [column,stride] of [[0,16],[1,4]]){
   for(let b=0;b<stride;b++){
@@ -61,10 +64,10 @@ function* planes(raw){
    for(const span of spans){
     for(let i=span[column]+b;i<span[column+1];i+=stride){
      if(local&&column===0&&b<(repeatNormals?9:6)){
-      const present=src[header+(b>=6?bytes:0)+(j>>3)]&(1<<(j&7))
+      const present=shared&&b<6?!src[header+j]:src[header+(b>=6?head:0)+(j>>3)]&(1<<(j&7))
       j++
-      // A zero position delta is implicit; normals repeat the last
-      // three encoded bytes, including the absolute Z residual.
+      // Unstored coordinates are expanded in the next pass.
+      // Normals repeat all three bytes, including the Z residual.
       if(!present){
        if(b>=6)dst[i]=value
        continue
@@ -80,10 +83,18 @@ function* planes(raw){
  if(zigzag){
   const view=new DataView(dst.buffer)
   for(const component of [0,2,4,12,14]){
-   let previous=0
+   let previous=0,j=header
    for(const [start,faces] of spans)for(let i=start+component;i<faces;i+=16){
-    const code=view.getUint16(i,true)
-    previous=(previous+((code>>>1)^-(code&1)))&65535
+    // A distance can only point to a decoded corner in this draw. Use its
+    // position for the next delta too. No linked traversal or lookup table.
+    const lag=shared&&component<6?src[j++]*16:0
+    if(lag){
+     if(i-lag<start)throw Error('Invalid shared position')
+     previous=view.getUint16(i-lag,true)
+    }else{
+     const code=view.getUint16(i,true)
+     previous=(previous+((code>>>1)^-(code&1)))&65535
+    }
     view.setUint16(i,previous,true)
    }
    yield

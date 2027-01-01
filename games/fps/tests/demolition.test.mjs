@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.22.62'
-import {checkMatch,stations} from '../dist/matches.js?v=2.22.62'
-import {deckAt} from '../dist/layout.js?v=2.22.62'
-import {galleries} from '../dist/gallery.js?v=2.22.62'
-import {roofs} from '../dist/roofs.js?v=2.22.62'
-import {free} from '../dist/world.js?v=2.22.62'
-import {Tape} from '../dist/tape.js?v=2.22.62'
+import {Round} from '../dist/sim.js?v=2.22.63'
+import {checkMatch,stations} from '../dist/matches.js?v=2.22.63'
+import {deckAt} from '../dist/layout.js?v=2.22.63'
+import {galleries} from '../dist/gallery.js?v=2.22.63'
+import {roofs} from '../dist/roofs.js?v=2.22.63'
+import {free} from '../dist/world.js?v=2.22.63'
+import {Tape} from '../dist/tape.js?v=2.22.63'
 
 const [A,B]=stations,step=1/60
 function game(team=0){

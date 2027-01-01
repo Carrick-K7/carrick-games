@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import * as T from '../dist/vendor/three.core.js'
 import {gunzipSync} from 'node:zlib'
 import {readFileSync} from 'node:fs'
-import {unpack} from '../dist/collection.js?v=2.22.62'
-import {squadArms} from '../dist/squad.js?v=2.22.62'
-import {carryFor} from '../dist/carry.js?v=2.22.62'
-import {galleryItems} from '../dist/loadout.js?v=2.22.62'
+import {unpack} from '../dist/collection.js?v=2.22.63'
+import {squadArms} from '../dist/squad.js?v=2.22.63'
+import {carryFor} from '../dist/carry.js?v=2.22.63'
+import {galleryItems} from '../dist/loadout.js?v=2.22.63'
 
 const m={assets:{}}
 for(const archive of ['kit','addons']){

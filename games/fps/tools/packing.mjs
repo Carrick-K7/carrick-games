@@ -31,7 +31,7 @@ function localFaces(block,count){
 }
 // Keep every bit of the selected meshes. Adjacent positions, colours and
 // indices tend to be close, so gzip their byte-wise differences in planes.
-function planes(blocks,stride,literal=0,local=false,repeatNormals=false){
+function planes(blocks,stride,literal=0,local=false,repeatNormals=false,shared=false){
  const src=Buffer.concat(blocks),out=Buffer.alloc(src.length)
  // The baked lighting varies across a surface but usually tints RGB together.
  // Store R−G, G, B−G modulo 256 so all three channels round-trip exactly.
@@ -72,15 +72,26 @@ function planes(blocks,stride,literal=0,local=false,repeatNormals=false){
    previous=value
   }
  }
- // Split UVs and hard edges often repeat a point with a new normal.
- // Omit the six zero coordinate deltas only. Keep every corner.
- const bytes=Math.ceil(src.length/128)
- const keep=local&&stride===16?Buffer.alloc(bytes*(repeatNormals?2:1)):null
- if(keep)for(let i=0,j=0;i<src.length;i+=16,j++)
+ // Revisit a position without welding its UV, colour, normal or joint.
+ // The distance byte replaces the old position bit mask. Zero means
+ // the three deltas follow. Never reference a different mesh part.
+ const bytes=Math.ceil(src.length/128),head=shared?src.length/16:bytes
+ const keep=local&&stride===16?Buffer.alloc(head+(repeatNormals?bytes:0)):null
+ if(shared){
+  let j=0
+  for(const block of blocks){
+   const recent=new Map()
+   for(let i=0;i<block.length;i+=16,j++){
+    const xyz=block.readUIntLE(i,6),last=recent.get(xyz)
+    if(last!==undefined&&j-last<=255)keep[j]=j-last
+    recent.set(xyz,j)
+   }
+  }
+ }else if(keep)for(let i=0,j=0;i<src.length;i+=16,j++)
   if(src.readUInt32LE(i)||src.readUInt16LE(i+4))keep[j>>3]|=1<<(j&7)
  if(repeatNormals)for(let i=6,j=0,previous=0;i<src.length;i+=16,j++){
   const normal=src.readUIntLE(i,3)
-  if(normal!==previous)keep[bytes+(j>>3)]|=1<<(j&7)
+  if(normal!==previous)keep[head+(j>>3)]|=1<<(j&7)
   previous=normal
  }
  let offset=0
@@ -88,8 +99,8 @@ function planes(blocks,stride,literal=0,local=false,repeatNormals=false){
   const absolute=stride!==16||b<6||b===8||b>=12||(literal&(b<8?2:1))
   let previous=0
   for(let i=b;i<src.length;i+=stride){
-   if(keep&&b<6&&!((keep[i>>7]>>((i>>4)&7))&1))continue
-   if(repeatNormals&&b>=6&&b<9&&!((keep[bytes+(i>>7)]>>((i>>4)&7))&1))continue
+   if(keep&&b<6&&(shared?keep[i>>4]:!((keep[i>>7]>>((i>>4)&7))&1)))continue
+   if(repeatNormals&&b>=6&&b<9&&!((keep[head+(i>>7)]>>((i>>4)&7))&1))continue
    out[offset++]=src[i]-previous
    previous=absolute?0:src[i]
   }
@@ -117,8 +128,9 @@ function ranges(src,vertices,indices){
 export function packMeshes(archives,accept){
  return gzipSync(meshPayload(archives,accept),{level:9,memLevel:6})
 }
-export function meshPayload(archives,accept=()=>true,literal=0,local=false,repeatNormals=false){
+export function meshPayload(archives,accept=()=>true,literal=0,local=false,repeatNormals=false,{shared=false}={}){
  assert(!repeatNormals||local)
+ assert(!shared||repeatNormals,'Shared positions require local normals')
  assert(Number.isInteger(literal)&&literal>=0&&literal<4)
  const rows=[],points=[],faces=[],bounds=[]
  for(const src of archives){
@@ -140,13 +152,13 @@ export function meshPayload(archives,accept=()=>true,literal=0,local=false,repea
  }
  const meta=header(rows)
  // Planes, colour differences, ZigZag deltas, normal and chunk predictors.
- assert.equal(meta[3]&0xfc,0)
- meta[3]|=repeatNormals?0xfc:local?0xf8:0xf0
+ assert.equal(meta[3]&(repeatNormals?0xfe:0xfc),0)
+ meta[3]|=shared?0xfe:repeatNormals?0xfc:local?0xf8:0xf0
  // Metadata is padded to a 4-byte boundary. Use the two low zero bits
  // for literal colour (bit 0) and normal (bit 1) planes, respectively.
  assert.equal(meta[0]&3,0)
  meta[0]|=literal
  // These planes alternate between dense normals and long zero runs on
  // either side of a UV seam. Smaller deflate blocks adapt to each field.
- return Buffer.concat([meta,planes(points,16,literal,local,repeatNormals),planes(faces,4,0,local),planes(bounds,20)])
+ return Buffer.concat([meta,planes(points,16,literal,local,repeatNormals,shared),planes(faces,4,0,local),planes(bounds,20)])
 }

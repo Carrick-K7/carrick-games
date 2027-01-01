@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {de00,lab,srgb} from '../tools/colour-difference.mjs'
 import {inspect} from '../tools/mip-study.mjs'
-import {resize,balanceCloth} from '../tools/colour-mip.mjs'
+import {resize,balanceCloth,uniformDistance,uniformPixels} from '../tools/colour-mip.mjs'
 
 // Analytic sources test the filter separately from the original-image
 // comparison. Read RGBA, emit raw BGRA for ffmpeg. A linear midpoint encodes
@@ -79,6 +79,33 @@ for(const [first,second,dist] of [
  norm(de00(second,second),0)
 }
 
+// Map UVs from the bottom of an odd-height sheet. The protected region
+// includes two rings around the union of every part on every rig.
+{
+ const w=23,h=15
+ const patch=(x,y,X,Y)=>({material:'uniform',g:{
+  attributes:{uv:{array:[[x,y],[X,y],[x,Y]].flatMap(([i,j])=>[(i+.5)/w,1-(j+.5)/h])}},
+  index:{array:[0,1,2]}
+ }})
+ const models={far:[patch(3,1,6,3)],near:[{material:'other'},patch(14,10,18,13)]}
+ const d=uniformDistance(models,w,h)
+ const input=Buffer.alloc(4*w*h,255)
+ for(let i=0;i<w*h;i++)input.set(i%2?[20,105,77]:[232,105,124],4*i)
+ const out=uniformPixels(input,w,h,models)
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=y*w+x
+  const distance=Math.min(Math.max(0,3-x,x-6,1-y,y-3),Math.max(0,14-x,x-18,10-y,y-13))
+  assert.equal(d[i],distance)
+  assert.equal(out[i*4+3],255)
+  assert.equal(out[i*4+1],105)
+  if(distance<=2)for(let k=0;k<3;k++)assert.equal(out[4*i+k],input[4*i+2-k])
+  if(distance>5)assert(out[4*i+2]>20&&out[4*i+2]<232)
+ }
+ assert.throws(()=>uniformDistance({},w,h),/Missing uniform/)
+ assert.throws(()=>uniformDistance({a:[patch(3,0,w,7)]},w,h),/outside sheet/)
+ assert.throws(()=>uniformPixels(input.subarray(1),w,h,models),/Invalid uniform/)
+}
+
 const data=await inspect()
 assert.equal(data.length,34)
 let total=0,peak=0,tail=0
@@ -94,6 +121,10 @@ for(const {name,colour,energy,alignment,level,seams} of data){
    assert(median<1.3&&p95<3.3,level+' cloth colour')
   }
  }else assert.equal(seams,undefined)
+ if(name==='operator'){
+  assert(energy>.70&&alignment>.75,level+' uniform detail')
+  for(const {median,p95} of colour)assert(median<.6&&p95<1.4,level+' uniform colour')
+ }
  assert(energy>.28&&energy<1.1,name+' contrast '+energy)
  assert(alignment>.28,name+' spatial alignment '+alignment)
  for(const {count,median,p95} of colour){

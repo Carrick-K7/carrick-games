@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
-import {Round,redeployTime} from '../dist/sim.js?v=2.22.62'
-import {kits,galleryItems,trace,free,move,zones} from '../dist/world.js?v=2.22.62'
-import {longarms} from '../dist/loadout.js?v=2.22.62'
-import {coast} from '../dist/harbour.js?v=2.22.62'
-import {dispatch} from '../dist/elevation.js?v=2.22.62'
-import {Tape,action} from '../dist/tape.js?v=2.22.62'
-import {Confirmation} from '../dist/confirmation.js?v=2.22.62'
-import {scoreScene} from '../dist/score.js?v=2.22.62'
+import {Round,redeployTime} from '../dist/sim.js?v=2.22.63'
+import {kits,galleryItems,trace,free,move,zones} from '../dist/world.js?v=2.22.63'
+import {longarms} from '../dist/loadout.js?v=2.22.63'
+import {coast} from '../dist/harbour.js?v=2.22.63'
+import {dispatch} from '../dist/elevation.js?v=2.22.63'
+import {Tape,action} from '../dist/tape.js?v=2.22.63'
+import {Confirmation} from '../dist/confirmation.js?v=2.22.63'
+import {scoreScene} from '../dist/score.js?v=2.22.63'
 const r=new Round({seed:534}),{nav,boxes}=r
 assert.equal(zones.length,6)
 assert.equal(nav.w*nav.h,(2*coast.x+1)*(2*coast.z+1))
