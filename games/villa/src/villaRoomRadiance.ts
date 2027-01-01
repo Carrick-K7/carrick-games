@@ -13,11 +13,13 @@ type Layers = Record<Phase, SwatchDecodeOutcome>;
 /** Each tile carries six GGX bands, with a two-pixel guard on all sides.
  * The on-disk sheets are lossless colourless data. Only copy whole tiles,
  * with no axis reversal, transfer function or filtering between rooms. */
-export function scatterVillaRadiance(ctx: CanvasRenderingContext2D, bytes: Uint8Array, phase: number) {
+export function scatterVillaRadiance(ctx: CanvasRenderingContext2D, bytes: Uint8Array, phase: number, scale: 1 | 4 = 1) {
+  const w=width/scale, h=height/scale;
+  const top=scale===1 ? 0 : phase*h*rows;
   for(let i=0;i<sites.length;i++){
     const x=i%columns, y=Math.floor(i/columns);
-    const tile=ctx.getImageData(width*x,height*y,width,height);
-    bytes.set(tile.data, (phase*sites.length+i)*width*height*4);
+    const tile=ctx.getImageData(w*x,top+h*y,w,h);
+    bytes.set(tile.data, (phase*sites.length+i)*w*h*4);
   }
 }
 
@@ -59,19 +61,31 @@ export function loadVillaRoomRadiance(resolve:(file:string)=>string, onReady:()=
       return 'failed';
     }
   }
+  function install(pixels:Uint8Array<ArrayBuffer>, scale:1|4) {
+    const texture=new THREE.DataArrayTexture(pixels,width/scale,height/scale,sites.length*phases.length);
+    texture.name=scale===1?'residence/linear-radiance':'residence/opening-radiance';
+    texture.colorSpace=THREE.NoColorSpace;
+    texture.minFilter=texture.magFilter=THREE.LinearFilter;
+    texture.generateMipmaps=false;
+    texture.flipY=false;
+    texture.needsUpdate=true;
+    const old=map.value;
+    map.value=texture;
+    old?.dispose();
+    onReady();
+  }
+  const needsField=()=>!released&&!suspended&&!map.value;
+  function seed(ctx:CanvasRenderingContext2D) {
+    if(!needsField())return;
+    const pixels=new Uint8Array(width/4*height/4*4*sites.length*phases.length);
+    for(let i=0;i<phases.length;i++)scatterVillaRadiance(ctx,pixels,i,4);
+    install(pixels,4);
+  }
   const ready:Promise<Layers>=(async()=>{
     const pixels=new Uint8Array(width*height*4*sites.length*phases.length);
     const outcomes=await Promise.all(phases.map(phase=>read(phase,pixels)));
     if(!released&&outcomes.every(o=>o==='decoded')){
-      const texture=new THREE.DataArrayTexture(pixels,width,height,sites.length*phases.length);
-      texture.name='residence/linear-radiance';
-      texture.colorSpace=THREE.NoColorSpace;
-      texture.minFilter=texture.magFilter=THREE.LinearFilter;
-      texture.generateMipmaps=false;
-      texture.flipY=false;
-      texture.needsUpdate=true;
-      map.value=texture;
-      onReady();
+      install(pixels,1);
     }
     return Object.fromEntries(phases.map((phase,i)=>[phase,outcomes[i]])) as Layers;
   })();
@@ -96,7 +110,7 @@ export function loadVillaRoomRadiance(resolve:(file:string)=>string, onReady:()=
     }
   }
   return {
-    uniforms,ready,update,failures,
+    uniforms,ready,update,failures,needsField,seed,
     suspendForBake(){suspended=true;ambient.w=0;},
     dispose(){
       if(released)return;
