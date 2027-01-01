@@ -2,6 +2,13 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+## 2027-01-01　东岬港 2.22.62
+
+- [M27.10、15 和 M28.01–04、08 首访渲染模块与画面一致性](MODELING.md#22262首访渲染模块与画面一致性)。在本款目录运行 `node tools/three.mjs --check`、`node tests/renderer-modules.test.mjs`、`node tools/resources.mjs --check`。重新生成时保持上游版本、名称、许可和模块边界。两份文件都要检查，不要只比较两者合计。
+- 从仓库根目录用 `node tests/with-browser-lock.mjs node games/fps/tools/surface-study.mjs fps62check` 串行复拍。每次将 `fps62check` 换成独立的采集名。参数组合有 `--lens --4k --inspect --views='-vmx-aim$'`、`--lens --4k --field --surfaces=opening --inspect --views='-iron-aim$'`、`--lens --4k --field --surfaces=opening --operators --clear-lanes --views='^pier-[01]-range-'`、`--lens --horizon --quality=2`。加 `--cpu` 另验软件绘制。高倍镜和玻璃边缘要保留同版重拍，在相同 GPU 上同时检查着色器输入、瞄具中央与整帧差异。
+- 首访用全新会话，区分点击、两份渲染模块到齐、四包到齐、载入层关闭和后续两帧。回环 HTTP/2 的模块与四包完成顺序和公网不同。部署后继续记录公网次序和时间。
+- M28.04 下一步核对人物头盔、挂具、裤装和四档模型的首帧表现，按近景与两队远景检查。M27.11 继续定位首秒长帧，保留实体触控和持续负载复验。
+
 ## 2027-01-01　东岬港 2.22.61
 
 - [M27.07、10 与 M28.04 首帧迷彩与布面接缝](MODELING.md#22261首帧迷彩与布面接缝)。在本款目录运行 `node tools/compact.mjs --models --check`、`node tools/compact.mjs --surfaces --check`、`node tests/colour-mip.test.mjs --detail`、`node tests/mesh-packing.test.mjs` 和 `node tests/compact.test.mjs`。换布料必须复查两条拼接边与原图的亮度差，检查两个开局包和高清接替。打包参数见[制作说明](tools/finish/README.md#首帧颜色与高清图一致性)。

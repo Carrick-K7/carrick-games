@@ -3,12 +3,12 @@
 // surface are accepted without a vertex on the exact contact edge.
 import assert from 'node:assert/strict'
 import {loadArt} from '../tools/framebench.cjs'
-import {galleryItems} from '../dist/loadout.js?v=2.22.61'
-import {sockets,variantsFor,pickAttachment} from '../dist/attachments.js?v=2.22.61'
-import {viewmodel} from '../dist/models.js?v=2.22.61'
-import {fitModel,setLegs} from '../dist/mounts.js?v=2.22.61'
-import {paint} from '../dist/geo.js?v=2.22.61'
-import {dress} from '../dist/collection.js?v=2.22.61'
+import {galleryItems} from '../dist/loadout.js?v=2.22.62'
+import {sockets,variantsFor,pickAttachment} from '../dist/attachments.js?v=2.22.62'
+import {viewmodel} from '../dist/models.js?v=2.22.62'
+import {fitModel,setLegs} from '../dist/mounts.js?v=2.22.62'
+import {paint} from '../dist/geo.js?v=2.22.62'
+import {dress} from '../dist/collection.js?v=2.22.62'
 import {Triangle,Vector3,Box3,Matrix4,Ray,Raycaster} from '../dist/vendor/three.core.js'
 import {createCanvas} from '@napi-rs/canvas'
 globalThis.document={createElement:()=>createCanvas(1,1)}

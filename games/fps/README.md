@@ -1,6 +1,6 @@
 # Carrick FPS
 
-当前版本 2.22.61
+当前版本 2.22.62
 
 《Carrick FPS》延续同一张原创东岬港。单人游玩，其他席位由 AI 控制。大厅可选模式、阵营和难度，装备、设置、战绩和回放共用。三个装备栏各自保留选择。角色与阵营不限制配装。
 
@@ -71,8 +71,8 @@ VERSION 是游戏版本的唯一来源。用 `node tools/version.mjs --patch` �
 ## 2.16.4　缩短渲染脚本下载
 
 - 武器库和模型检视由软件渲染器绘制，只下载 Three.js 的核心模块。进入战场时才请求 WebGL 渲染器和环境反射所需的着色器。直接开局仍并行请求两个模块。同一页面内复用已加载的核心模块。
-- 保留 Three.js r180 的[原始文件](tools/three-r180/)与[许可](dist/vendor/THREE-LICENSE.txt)。项目已有的 Vite 工具在离线制作时精简注释与空白。用同一 gzip 默认设置测算，预览所需的 Three.js 从 396,505 降至 120,064 字节，直接进场从 396,505 降至 210,169 字节。实际传输量随服务器压缩设置而变。
-- 根目录安装本游戏的开发依赖后，在本目录用 `node tools/three.mjs` 生成两个发布模块，用 `node tools/three.mjs --check` 检查生成结果。`node tests/renderer-modules.test.mjs` 核对导出、共享类型、版本和着色器源码。游戏运行时使用随包文件。
+- 保留 Three.js r180 的[原始文件](tools/three-r180/)与[许可](dist/vendor/THREE-LICENSE.txt)。离线用项目自带的 Vite 精简空白、注释和局部变量名，保留函数名与类名。武器库预览只取核心模块，进场才需要 WebGL 模块。按 Node 默认 gzip 分别压缩，核心从上游的 278,298 字节降至 109,339 字节，两模块合计从 396,505 降至 194,762 字节。线上传输量随服务器设置而变。
+- 根目录安装本游戏的开发依赖后，在本目录用 `node tools/three.mjs` 生成两个发布模块，用 `node tools/three.mjs --check` 检查生成结果。`node tests/renderer-modules.test.mjs` 核对两条路径的体积、出处、导出、函数与原型属性、共享类型、版本和着色器源码。游戏运行时使用随包文件。
 
 ## 2.16.3　武器库与模型检视加载
 
