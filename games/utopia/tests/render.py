@@ -124,6 +124,15 @@ def run(name):
  uniforms['gneiss']=3
  uniforms['backwash']=4
  uniforms['sandEye']=d['eye']
+ # A still has no previous frame. Limb and tail silhouettes in the
+ # dynamic atlas use the same vertex deformation as the colour image.
+ uniforms.update(priorFrame=0,waterline=[0,0])
+ swim=None
+ if diving:
+  swim=prog(sh['reefVert'],sh['reefDepth'])
+  swim['viewMatrix'].write(f32(np.eye(4)))
+  swim['projectionMatrix'].write(f32(uniforms['contactPV']))
+  if 'time' in swim:swim['time'].value=uniforms['time']
  for pr in [shadow,*surfaces,back,water,post,blur]:
   for key,val in uniforms.items():
    if key not in pr:continue
@@ -155,6 +164,9 @@ def run(name):
   attrs=[(p,'3f','position'),(ctx.buffer(f32(m['mat'])),'16f/i','instanceMatrix')]
   solid=ctx.vertex_array(shadow,attrs)
   attrs.extend([(n,'3f','normal'),(uv,'2f','uv'),(ctx.buffer(f32(m['col'])),'3f/i','tint'),(ctx.buffer(f32(m['fx'])),'4f/i','fx')])
+  if swim is not None and not m['static']:
+   solid.release()
+   solid=ctx.vertex_array(swim,[block for block in attrs if block[2] in swim])
   visible=ctx.vertex_array(surfaces[1] if m.get('leaf') else mat,attrs)
   if m.get('leaf'):
    solid,visible=Leaf(solid),Leaf(visible)

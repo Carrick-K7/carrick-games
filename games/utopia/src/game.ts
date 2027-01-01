@@ -737,7 +737,10 @@ export class Game {
     if (this.section) {
       const v = this.section
       v.prepare(w, dt, d.canvas?.width || innerWidth, d.canvas?.height || innerHeight)
-      if (d.r) v.draw(d)
+      if (d.r) {
+        d.waterline?.reset()
+        v.draw(d)
+      }
       this.sound.update(w, d.cam.position, v.lot, v.floor ? undefined : w.pets.at(v.lot, v.unit))
       this.tick()
       return
@@ -805,7 +808,7 @@ export class Game {
     this.sound.update(w, d.cam.position, indoor, pet)
     const rain = [0, 0.36, 0.67, 1, 0.18][w.weather],
       wet = [0, 0, 0.63, 1, 0.89][w.weather]
-    d.draw(w.t, w.minutes, rain, wet, this.camera.now.d)
+    d.draw(w.t, w.minutes, rain, wet, this.camera.now.d, dt)
     this.tick()
   }
   run() {

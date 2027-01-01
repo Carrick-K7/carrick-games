@@ -65,7 +65,7 @@ def verify(name,kind,obj,query):
         raise RuntimeError(name+" "+log.value.decode())
 
 sources["cropFrag"]="#define UTOPIA_CROPS 1\n"+sources["frag"]
-for v,f in (("boughVert","boughFrag"),("fieldVert","boughFrag"),("vert","cropFrag"),("paneVert","paneFrag"),("steamVert","steamFrag"),("vert","frag"),("reefVert","reefFrag"),("skyVert","skyFrag"),("skyVert","reefSkyFrag"),("waterVert","waterFrag"),
+for v,f in (("boughVert","boughFrag"),("fieldVert","boughFrag"),("vert","cropFrag"),("paneVert","paneFrag"),("steamVert","steamFrag"),("vert","frag"),("reefVert","reefFrag"),("reefVert","reefDepth"),("skyVert","skyFrag"),("skyVert","reefSkyFrag"),("waterVert","waterFrag"),
             ("passVert","blurFrag"),("passVert","postFrag"),("roomVert","roomFrag"),("roomScreen","roomPost")):
     prog=fn(GL,"glCreateProgram",U)()
     for stage,k,prefix in ((0x8B31,v,vert),(0x8B30,f,frag)):

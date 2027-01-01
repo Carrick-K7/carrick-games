@@ -1,6 +1,9 @@
 import * as T from 'three'
+import { eagleRay } from './eagleRay.ts'
+import { turtle } from './seaTurtle.ts'
+import { reefFish } from './fins.ts'
 import { Kit, custom, paper, cream } from './kit.ts'
-import { cos, sin, pi, clamp } from './math.ts'
+import { cos, sin, pi, clamp, smooth } from './math.ts'
 
 // The craft, fins and foliage are lofted across a shared, smooth parametric
 // surface. +X is forward for the swimmers and animals, +Y points out of water.
@@ -251,209 +254,52 @@ export function speciesAt(i: number, t: number) {
     a: Math.atan2(-v * S * cos(u), -v * R * sin(u)),
   }
 }
-const fishBody = sculpt((x, y, z) => [x, y * (1 + x * 0.6), z * (1 + x * 0.33)], 16, 11)
-const tail = sculpt((x, y, z) => [x - 1.24 * y * y, y * (1 - 0.71 * x), z], 10, 8)
-// Curved latitudinal bands wrap around both sides of the clownfish.
-function band(start: number, end: number, radius: number) {
-  const profile: T.Vector2[] = []
-  for (let j = 0; j <= 8; j++) {
-    const x = start + ((end - start) * j) / 8
-    profile.push(new T.Vector2(Math.sqrt(0.25 - x * x) * (1 + 0.48 * x) * radius, x))
+type Swimmer = ReturnType<typeof speciesAt>
+function follower(leader: Swimmer, t: number, j: number, ray?: Swimmer) {
+  const behind = 0.54 + j * 0.35
+  const off = (j % 2 ? 1 : -1) * (0.396 + j * 0.163 + 0.237 * sin(t + j))
+  const bob = sin(0.8 * t + j * 1.75)
+  const x = leader.x - behind * cos(leader.a) + off * sin(leader.a)
+  const z = leader.z + behind * sin(leader.a) + off * cos(leader.a)
+  let y = leader.y + 0.4 * bob
+  let approach = 0
+  if (ray) {
+    // Only the clownfish school crosses the ray's path. Centre the
+    // clearance envelope behind the disc to include the trailing whip.
+    const distance = Math.hypot(x - ray.x + .66 * cos(ray.a), z - ray.z - .66 * sin(ray.a))
+    approach = clamp((6.6 - distance) / (6.6 - 2.21))
+    // Match vertical speed and acceleration on both ends of the arc.
+    const u = approach
+    const dip = u * u * u * (10 + u * (-15 + 6 * u))
+    y += (ray.y - 1.165 + .052 * bob - y) * dip
   }
-  return custom(new T.LatheGeometry(profile, 18).rotateZ(-pi / 2))
+  return { x, y, z, approach }
 }
-const stripes = [
-  [-0.341, -0.228],
-  [-0.147, 0.003],
-  [0.181, 0.294],
-].map(([l, h]) => [band(l - 0.015, h + 0.015, 1.019), band(l, h, 1.035)])
-const clown = sculpt((x, y, z) => [x, y * (1 + x * 0.48), z * (1 + x * 0.48)], 18, 16)
-const paint = [0xff762b, 0x2d75f5, 0xffdf24]
-function fish(k: Kit, i: number, t: number, s: number, detail: boolean) {
-  const h = [0.379, 0.421, 0.542][i] * s,
-    L = 0.734 * s,
-    w = 0.202 * s
-  const c = paint[i],
-    rim = i === 2 ? 0xffac17 : navy
-  const wag = 0.35 * sin(7.47 * t),
-    fin = sin(t * 5.42)
-  k.add(i === 0 ? clown : fishBody, 0, 0, 0, L, h, w, c)
-  k.add(tail, -0.413 * s, 0, 0.109 * s * wag, 0.241 * s, 0.297 * s, 0.047 * s, rim, 0, wag)
-  k.add(tail, -0.414 * s, 0, 0.109 * s * wag, 0.188 * s, 0.234 * s, 0.057 * s, i === 1 ? lemon : c, 0, wag)
-  k.add('orb', -0.047 * s, h * 0.42, 0, 0.41 * s, h * (i === 2 ? 0.5 : 0.428), 0.063 * s, rim, 0, 0, 0, -0.23)
-  k.add('orb', -0.03 * s, h * 0.41, 0, 0.387 * s, h * 0.377, 0.073 * s, c, 0, 0, 0, -0.197)
-  k.add('orb', -0.154 * s, -h * 0.317, 0, 0.254 * s, h * 0.31, 0.052 * s, rim, 0, 0, 0, 0.26)
-  if (i === 0) {
-    for (const [edge, middle] of stripes) {
-      k.add(edge, 0, 0, 0, L, h, w, navy)
-      k.add(middle, 0, 0, 0, L, h, w, paper)
-    }
-  }
-  if (i === 2) k.add(spot, 0.346 * s, -0.036 * s, 0, 0.125 * s, 0.067 * s, 0.08 * s, c)
-  for (const d of both) {
-    if (i === 1) {
-      k.add(spot, 0.009 * s, h * 0.18, d * 0.09 * s, 0.501 * s, 0.105 * s, 0.042 * s, navy, 0, 0, 0, 0.084)
-      k.add(spot, -0.117 * s, 0.003 * s, d * 0.086 * s, 0.234 * s, 0.157 * s, 0.051 * s, navy)
-      k.add(spot, -0.121 * s, 0.023 * s, d * 0.109 * s, 0.121 * s, 0.084 * s, 0.027 * s, c)
-    }
-    if (detail)
-      k.add(
-        spot,
-        0.248 * s,
-        0.05 * s,
-        d * 0.076 * s,
-        0.091 * s,
-        0.091 * s,
-        0.038 * s,
-        i === 2 ? cream : lemon,
-      )
-    k.add(spot, 0.251 * s, 0.05 * s, d * 0.084 * s, 0.067 * s, 0.067 * s, 0.036 * s, navy)
-    if (detail) k.add(spot, 0.261 * s, 0.064 * s, d * 0.102 * s, 0.019 * s, 0.019 * s, 0.012 * s, paper)
-    k.add(
-      spot,
-      0.051 * s,
-      -h * 0.082,
-      0.128 * s * d,
-      0.188 * s,
-      0.092 * s,
-      0.039 * s,
-      i === 1 ? lemon : c,
-      0,
-      d * (0.45 + 0.225 * fin),
-      0,
-      0.322,
-    )
-  }
-}
-function turtle(k: Kit, t: number) {
-  const jade = 0x4e9374,
-    jadeLight = 0xa6c77e,
-    moss = 0x527951
-  k.ball(0, 0, 0, 1.248, 0.534, 0.922, 0x355d52)
-  k.ball(0.026, -0.074, 0, 1.282, 0.404, 0.93, 0xe2c995)
-  k.ball(0, -0.016, 0, 1.29, 0.116, 0.971, jadeLight)
-  k.ball(0.626, -0.028, 0, 0.561, 0.237, 0.23, jade)
-  k.ball(0.771, 0.048, 0, 0.392, 0.294, 0.287, jadeLight)
-  k.ball(0.775, 0.088, 0, 0.384, 0.247, 0.291, jade)
-  k.ball(0.836, -0.017, 0, 0.274, 0.093, 0.239, 0xe8d497)
-  k.ball(-0.589, -0.03, 0, 0.35, 0.129, 0.134, jade)
-  for (let j = -1; j <= 1; j++) {
-    k.add('orb', j * 0.304, 0.245 - 0.037 * j * j, 0, 0.34, 0.096, 0.354, moss, 0, 0, 0, -0.22 * j)
-    k.add('orb', j * 0.304, 0.276 - 0.037 * j * j, 0, 0.19, 0.055, 0.162, 0x719962, 0, 0, 0, -0.22 * j)
-  }
-  for (const d of both) {
-    const stroke = 0.418 * sin(t * 2.09)
-    k.add(
-      fluke,
-      0.237,
-      -0.061 - sin(stroke) * 0.42,
-      d * (0.364 + 0.372 * cos(stroke)),
-      0.47,
-      0.112,
-      0.923,
-      jade,
-      0,
-      0.364 * d,
-      d * stroke,
-    )
-    k.add(fluke, -0.539, -0.081, d * 0.387, 0.359, 0.103, 0.494, jadeLight, 0, d * 0.87, -d * stroke * 0.49)
-    k.ball(0.846, 0.103, d * 0.135, 0.083, 0.093, 0.046, 0x22403e)
-    k.ball(0.853, 0.121, d * 0.155, 0.029, 0.03, 0.017, cream)
-    for (let j = 0; j < 4; j++) {
-      const x = (j - 1.5) * 0.237
-      k.add(
-        'orb',
-        x,
-        0.167 - x * x * 0.44,
-        d * 0.244,
-        0.306,
-        0.11,
-        0.307,
-        j % 2 ? 0x729955 : 0x5d925c,
-        0,
-        0,
-        0.512 * d,
-        -x * 0.72,
-      )
-      k.add(spot, 0.681 + j * 0.056, 0.151, d * 0.094, 0.048, 0.04, 0.043, moss)
-    }
-  }
-}
-function ray(k: Kit, t: number) {
-  const flap = 0.322 * sin(t * 2.51)
-  k.ball(0, 0, 0, 1.495, 0.288, 0.738, 0x2b5568)
-  k.ball(0.04, -0.041, 0, 1.489, 0.227, 0.708, cream)
-  k.ball(0.546, -0.009, 0, 0.572, 0.166, 0.491, 0x40687c)
-  let dx = -0.5,
-    dz = 0
-  for (let j = 1; j <= 10; j++) {
-    const X = -0.5 - j * 0.163,
-      Z = sin(t * 2.52 - j * 0.345) * 0.022 * j
-    k.rod(dx, -0.026, dz, X, -0.026, Z, 0.065 - 0.005 * j, navy, 0, 'pole')
-    dx = X
-    dz = Z
-  }
-  for (const d of both) {
-    k.add(
-      fluke,
-      -0.081,
-      -0.454 * sin(flap),
-      d * (0.249 + 0.46 * cos(flap)),
-      0.811,
-      0.16,
-      1.35,
-      0x2b5568,
-      0,
-      0.341 * d,
-      d * flap,
-    )
-    k.ball(0.52, 0.067, 0.175 * d, 0.084, 0.084, 0.086, navy)
-    for (let j = 0; j < 13; j++) {
-      // Project each pearl onto the deformed wing before applying the
-      // same roll and sweep as the wing. The spots move with the skin.
-      const u = 0.207 * sin(2.392 * j),
-        w = d * (0.029 * j - 0.143)
-      const X = 0.811 * (u - 1.32 * w * w),
-        Y = 0.16 * Math.sqrt(0.25 - u * u - w * w),
-        Z = 1.35 * w * (0.97 - 0.27 * u)
-      const h = cos(flap) * Y - d * sin(flap) * Z,
-        span = d * sin(flap) * Y + cos(flap) * Z
-      k.add(
-        spot,
-        -0.081 + cos(0.341) * X + d * sin(0.341) * span,
-        -0.454 * sin(flap) + h,
-        d * (0.249 + 0.46 * cos(flap)) - d * sin(0.341) * X + cos(0.341) * span,
-        0.047,
-        0.029,
-        0.047,
-        paper,
-      )
-    }
-  }
-  for (let j = 0; j < 13; j++) {
-    const x = (j - 6) * 0.078,
-      z = 0.098 * cos(j * 2.37)
-    k.add(spot, x, 0.144 * Math.sqrt(1 - (x / 0.747) ** 2 - (z / 0.369) ** 2), z, 0.048, 0.028, 0.045, cream)
-  }
+function alongside(t: number, j: number) {
+  return follower(speciesAt(0, t), t, j, speciesAt(4, t))
 }
 export function reefLife(k: Kit, t: number) {
+  const ray = speciesAt(4, t)
   for (let i = 0; i < 5; i++) {
-    const { x, y, z, a } = speciesAt(i, t)
+    const leader = i === 4 ? ray : speciesAt(i, t)
+    const { x, y, z, a } = leader
     k.at(x, y, z, a).grade(0.097 * cos(t * 0.865 + i))
     if (i === 3) turtle(k, t)
-    else if (i === 4) ray(k, t)
+    else if (i === 4) eagleRay(k, t)
     else {
-      fish(k, i, t, 1, true)
+      reefFish(k,i,t,1,true)
       for (let j = 1; j <= 6; j++) {
-        const behind = 0.54 + j * 0.35,
-          off = (j % 2 ? 1 : -1) * (0.396 + j * 0.163 + 0.237 * sin(t + j))
-        k.at(
-          x - behind * cos(a) + off * sin(a),
-          y + 0.4 * sin(0.8 * t + j * 1.75),
-          z + behind * sin(a) + off * cos(a),
-          a + 0.17 * cos(0.77 * t + j),
-        )
-        fish(k, i, t + 0.196 * j, 0.49 + 0.117 * cos(j * 8.19), false)
+        const p = follower(leader, t, j, i === 0 ? ray : undefined)
+        k.at(p.x, p.y, p.z, a + 0.17 * cos(0.77 * t + j))
+        if (p.approach > 0) {
+          // Tip the little fish into the dive and back out again. The
+          // pitch follows the path even if the player pauses or seeks.
+          const before = alongside(t - 1 / 16, j)
+          const after = alongside(t + 1 / 16, j)
+          const run = Math.hypot(after.x - before.x, after.z - before.z)
+          k.grade(.4 * smooth(p.approach * 4) * Math.atan2(after.y - before.y, Math.max(.1, run)))
+        }
+        reefFish(k,i,t+.196*j,.49+.117*cos(j*8.19),false)
       }
     }
   }
