@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {statusLine} from '../dist/ui.js?v=2.22.59'
+import {statusLine} from '../dist/ui.js?v=2.22.60'
 
 const pending=new Map()
 let now=0

@@ -28,16 +28,22 @@ function geometry(file,archives,accept){
  // its neighbour. Compare literal and differential channels on the
  // real archive, and keep the smallest verified gzip stream.
  let winner,reference
- // The opening weapons keep the same UV precision as the close-ups.
- // Encode their repeated vertices and face references losslessly.
- const local=file==='field-kit'
+ // The opening weapons and equipment keep full UV precision. Encode
+ // repeated vertices, normals and face references losslessly.
+ const local=file==='field-kit'||file==='field-gear'
+ // The gear combines two archives. Require the same filtered rows as the
+ // original non-local codec before comparing any smaller encodings.
+ if(file==='field-kit')reference=source[0]
+ if(file==='field-gear'){
+  const original=meshPayload(source,accept)
+  reference=Buffer.from(restoreGeometry(original.buffer.slice(original.byteOffset,original.byteOffset+original.length)))
+ }
  for(const repeat of local?[false,true]:[false])for(let literal=0;literal<4;literal++){
   const payload=meshPayload(source,accept,literal,local,repeat)
   const packed=execFileSync('python3',['-B','tools/field_deflate.py',String(payload.length)],{input:payload,timeout:60000,maxBuffer:32<<20})
   const bytes=gunzipSync(packed)
   assert(bytes.equals(payload),'Field mesh mismatch '+file)
   const decoded=Buffer.from(restoreGeometry(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)))
-  if(local)assert(decoded.equals(source[0]),'Opening kit drifted from the baked model')
   reference??=decoded
   assert(reference.equals(decoded),'Plane decoding changed '+file)
   if(!winner||packed.length<winner.length)winner=packed

@@ -1,4 +1,5 @@
 import {glovePad,gloveFinger,gripRib} from './glove-shape.mjs'
+import {wristBand} from './glove-cuff.mjs'
 import {relaxPanel} from './panel-uv.mjs'
 import {imported} from './props/import.mjs'
 import {studio,supplied} from './props/studio.mjs'
@@ -100,25 +101,7 @@ export function hands(stance,l=2){
   // Leather gusset, fabric overlap and a fastened wrist tab.
   solid(0x292923)
   g.loft([[-33,0,0,38,29],[-10,0,0,42,35],[34,0,0,46,43]],hi?19:10,.85)
-  fabric(1.12)
-  g.loft([[24,0,0,46,41],[30,0,0,56,54],[45,0,0,60,57],[50,0,0,53,49]],hi?24:12,.86)
-  fabric(.72)
-  g.loft([[-4,0,0,42,38],[1,0,0,48,43],[23,0,0,49,43],[26,0,0,46,40]],hi?24:10,.86)
-  solid(0x30302b)
-  g.box(0,12,-42,39,21,7,hi?3:0)
-  solid(0x756f5f)
-  for(let j=-1;j<=1;j++)g.box(5.6*j,12,-46,2.95,10,1.2,0,[0,0,.64])
-  if(hi){
-   for(const h of [2,22])seam(Array.from({length:29},(_,i)=>[49*sp(cos(TAU*i/28),.86),h,43.3*sp(sin(TAU*i/28),.86)]),.65)
-   // Folded tab on the outer wrist, with bound edges.
-   fabric(.98);g.box(-27,12,-36,23,21,6,2,[0,.61,0])
-   seam([[-39,5,-32],[-31,5,-38],[-19,5,-44]],.69)
-   seam([[-39,19,-32],[-31,19,-38],[-19,19,-44]],.69)
-   solid(0x594f3d)
-   g.box(21,12,-39,8,18,5,2,[0,-.3,0])
-   solid(0x262720)
-   g.box(22,12,-41,3.6,14,3,1,[0,-.3,0])
-  }
+  wristBand(g,hi,solid,fabric)
   g.restore()
  }
  g.joint('sleeveR')
