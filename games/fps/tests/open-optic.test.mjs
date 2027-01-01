@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {boxUV,collect,unpack} from '../dist/collection.js?v=2.22.64'
+import {boxUV,collect,unpack} from '../dist/collection.js?v=2.22.65'
 import * as T from '../dist/vendor/three.core.js'
 import {chartAudit} from '../tools/chart-audit.mjs'
 import {reliefChart} from '../tools/mesh.mjs'

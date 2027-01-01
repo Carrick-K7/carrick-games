@@ -1,6 +1,6 @@
-import {roofs} from './roofs.js?v=2.22.64'
-import {resetPosture} from './posture.js?v=2.22.64'
-import {clamp} from './world.js?v=2.22.64'
+import {roofs} from './roofs.js?v=2.22.65'
+import {resetPosture} from './posture.js?v=2.22.65'
+import {clamp} from './world.js?v=2.22.65'
 
 // The wall is z=0 in ladder space. Positive distances face the street.
 // Reserve the narrow shaft for vertical travel, then step onto solid roofing.

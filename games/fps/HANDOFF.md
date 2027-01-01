@@ -2,6 +2,11 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+## 2027-01-01　东岬港 2.22.65
+
+- 见[开局小地图与弹药底板](MODELING.md#22265开局小地图与弹药底板)。只调整界面矩形的物理像素边界。在本款目录运行 `node tests/panel-edges.test.mjs`、`node tests/continuity.test.mjs`、`node tests/live-score.test.mjs` 和 `node tests/health.test.mjs`。
+- 复测开局用同一设备、相同高画质、固定输入和全新浏览器进程，分别跑突破与占领。区分从进入请求到加载页隐藏、首秒最长绘制间隔及后续长帧。浏览器完整跟踪会干扰开局，计时与诊断需分开。保留正式站慢网、真机触控和 M28 全枪、动作、人物及场景的后续检查。
+
 ## 2027-01-01　东岬港 2.22.64
 
 - [M27、M28 军服贴图的高清接替](MODELING.md#22264军服贴图的高清接替)。在本款目录运行 `node tests/uniform-upload.test.mjs`、`node tests/colour-mip.test.mjs` 和 `node tools/resources.mjs --check`。关注已显示、未显示、设备上限、取消、暂停后回退与复用。原始贴图和预览等大，不能以尺寸判断是否接替。

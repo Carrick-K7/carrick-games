@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
-import {confirmationDuration} from '../dist/confirmation.js?v=2.22.64'
-import {Interface} from '../dist/hud.js?v=2.22.64'
+import {confirmationDuration} from '../dist/confirmation.js?v=2.22.65'
+import {Interface} from '../dist/hud.js?v=2.22.65'
 
 let layers=0
 globalThis.document={createElement:()=>{layers++;return createCanvas(1,1)}}
