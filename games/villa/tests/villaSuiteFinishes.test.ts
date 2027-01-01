@@ -99,6 +99,35 @@ describe('finished wet rooms and bedroom', () => {
     }
   });
 
+
+  it('locates all three filters, index colours and receiving inner wells on both sides of the house',()=>{
+    const inspect=(fine:boolean)=>{
+      for(const x of [-9.04,-6.96,13.7]){
+        const single=x>0, sense=single?-1:1;
+        const steel=(single?shared:wet).filter(m=>(m.material as THREE.Material).name===(single?'bath/pale-steel':'bath/satin-nickel'));
+        const [z,mouth,mount,axis]=single?[.546,1.266,.726,1.036]:[-8.488,1.174,-8.684,.957];
+        const up=(dx:number)=>cast(steel,[x+dx,3.6+mouth-.025,z],[0,.036,0]);
+        expect(steel.length).toBe(1);
+        expect(up(0)).toHaveLength(0);
+        expect(top(up(.016))).toBeCloseTo(mouth,5);
+        expect(top(up(-.016))).toBeCloseTo(mouth,5);
+        const hit=top(down(single?shared:wet,x,z,mouth-.005,single?.94:.88));
+        expect(hit).toBeGreaterThan(single?.955:.898);
+        expect(hit).toBeLessThan(single?1.102:1.01);
+        for(const sign of [-1,1]){
+          const h=cast(steel,[x+sense*.081,3.6+axis,mount+sense*sign*.0041],[-sense*.065,0,0])[0];
+          expect(sense*(h.point.x-x)).toBeCloseTo(fine?.052735:.0524,5);
+          const c=(h.object as THREE.Mesh).geometry.getAttribute('color');
+          expect(c.normalized).toBe(true);
+          if(fine)expect(sign*(c.getZ(h.face!.a)-c.getX(h.face!.a))).toBeGreaterThan(.08);
+        }
+      }
+    };
+    inspect(false);
+    fixtures.closeStock.withFine(()=>inspect(true));
+    inspect(false);
+  });
+
   it('fits all four caddy pads to the curved lip and lets water pass through each routed slot', () => {
     for (const x of [-.614,.614]) for (const z of [.41,.585]) {
       const rim = down(wet,-11.55+x,-6.65+z,.658,.62)[0];

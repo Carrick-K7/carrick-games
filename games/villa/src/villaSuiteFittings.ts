@@ -1,3 +1,4 @@
+import {markMetal,sinkMixer} from './villaBasinMixer.js';
 import { BATH_FIRES } from './villaBathFires.js';
 import { basinDetail, bedBasin } from './villaBathPorcelain.js';
 import { celadonTile } from './villaCeladon.js';
@@ -8,7 +9,7 @@ import { FittedCaseBuilder, fittedVeneer, hanger, hangingGarment, shoe, wovenClo
 
 import { reededGlass } from './villaBathDoors.js';
 import { bathLinen, bathMat, mountedTowels } from './villaInteriorBath.js';
-import { fitBasinTray, fitBathBridge, fitShowerHardware, fitVanityMixer } from './villaSuiteBath.js';
+import { fitBasinTray, fitBathBridge, fitShowerHardware } from './villaSuiteBath.js';
 import { createVillaRoomMirror } from './villaInteriorMirror.js';
 import type { PutSurface } from './villaFurnitureForms.js';
 
@@ -21,7 +22,9 @@ class SuiteCase extends FittedCaseBuilder {
   override geometry(g:THREE.BufferGeometry,m:THREE.Material,pos?:[number,number,number],rot?:[number,number,number]){
     const oak=m.userData.villaInteriorFinish==='oak';
     if(oak || m.userData.satinNickel){
-      const tint=oak?new THREE.Color(m.userData.villaInteriorSwatchTint):(m as THREE.MeshStandardMaterial).color;
+      if(!oak)markMetal(g);
+      const tint=oak?new THREE.Color(m.userData.villaInteriorSwatchTint):
+        g.userData.nickelDye!==undefined?new THREE.Color(g.userData.nickelDye):(m as THREE.MeshStandardMaterial).color;
       const colors=new THREE.Uint8BufferAttribute(new Uint8Array(3*g.getAttribute('position').count),3,true);
       for(let j=0;j<colors.count;j++)colors.setXYZ(j,tint.r,tint.g,tint.b);
       g.setAttribute('color',colors);
@@ -170,7 +173,7 @@ export function createVillaSuiteFittings(parent: THREE.Object3D, ware=celadonTil
     b.box(0, .782, .347, 4.31, .011, .032, walnut, 0);
     for (const x of centres) {
       bedBasin(put,'suite',ware,satin,x,.88,.008,basins);
-      fitVanityMixer(b, {...finishes,nickel:satin}, x);
+      sinkMixer(put,'suite',satin,x,basins);
       for (const y of [.306, .626]) {
         b.geometry(panel(2.05, .301, .016, .025, .003), oak, [x, y, .344]);
         b.geometry(surround(1.989, .247, .024, [[0,0],[.003,.007],[.011,.009],[.015,.003],[.018,0]],3),
