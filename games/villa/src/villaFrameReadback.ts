@@ -103,16 +103,20 @@ export class VillaFrameReadback {
     } catch { this.cancel(); return false; }
   }
 
-  /** Result is borrowed until the next download. 'waiting' does not bind or download any buffer. */
-  poll(): ImageData | 'waiting' | null {
+  /** Result is borrowed until the next download. The live loop never waits.
+   * A one-shot snapshot may synchronously copy the submitted buffer if no
+   * subsequent frame will be available to present the result. */
+  poll(mode: 'live' | 'snapshot' = 'live'): ImageData | 'waiting' | null {
     const gl = this.gl, fence = this.fence;
     if (!fence) return null;
     try {
       if (gl.isContextLost()) { this.cancel(); return null; }
       const status = gl.clientWaitSync(fence, 0, 0);
       if (gl.isContextLost() || !Number.isInteger(status)) { this.cancel(); return null; }
-      if (status === gl.TIMEOUT_EXPIRED) return 'waiting';
-      if (status !== gl.ALREADY_SIGNALED && status !== gl.CONDITION_SATISFIED) { this.cancel(); return null; }
+      if (status === gl.TIMEOUT_EXPIRED) {
+        if (mode === 'live') return 'waiting';
+        // getBufferSubData below synchronizes this exact transfer. No spin or global finish.
+      } else if (status !== gl.ALREADY_SIGNALED && status !== gl.CONDITION_SATISFIED) { this.cancel(); return null; }
 
       const w = this.width, h = this.height;
       if (!this.image || this.image.width !== w || this.image.height !== h || this.image.data.byteLength !== this.bytes) {

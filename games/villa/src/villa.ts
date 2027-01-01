@@ -3091,7 +3091,8 @@ export class VillaGame extends BaseGame {
       if (camera) this.terminal.presentCamera(this.scene?.renderSecurityFeed(camera, this.time, this.state) ?? null);
       return;
     }
-    const rendered = this.scene?.render(ctx, this.width, this.height, this.pixelRatio, this.view(), this.time, this.state);
+    const rendered = this.scene?.render(ctx, this.width, this.height, this.pixelRatio, this.view(), this.time, this.state,
+      this.presentationPaused ? 'paused' : 'live');
     if (!rendered) {
       if (this.scene?.recovering) return;
       ctx.textAlign = 'center'; ctx.fillStyle = dark ? '#f2e9d8' : '#493e30';

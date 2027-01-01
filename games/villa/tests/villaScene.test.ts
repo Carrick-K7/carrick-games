@@ -327,6 +327,72 @@ describe('Villa Home destination-only software camera cut', () => {
     api.dispose(); expect(ticket.pending).toBe(false); expect(ticket.dispose).toHaveBeenCalledTimes(1); expect(render(.08)).toBe(false);
   });
 
+  it.each(['before submission', 'in flight', 'resized'])('paints Home in the one pause repaint when the destination is %s', phase => {
+    const { api, h, dst, state, home, ticket, renderer, render, seed } = setup();
+    seed(); api.beginHomeCameraCut(state);
+    if (phase !== 'before submission') render(.01);
+    if (phase === 'resized') {
+      api.setPrimaryAspect(1600,1000,'live');
+      render(.02, home, 1600, 1000);
+    }
+    const w=phase==='resized'?1600:800, ht=phase==='resized'?1000:500;
+    const draws=renderer.render.mock.calls.length, attempts=ticket.submit.mock.calls.length;
+    const pause=()=>api.render(dst as unknown as CanvasRenderingContext2D, w, ht, 1, home, .02, state, 'paused');
+    const waiting=phase!=='before submission';
+    const image={data:Uint8ClampedArray.of(12,24,45,255)} as ImageData;
+    if (waiting) ticket.poll.mockImplementationOnce(()=>{ticket.pending=false;return image;});
+    expect(pause()).toBe(true);
+    expect(renderer.render).toHaveBeenCalledTimes(draws+(waiting?0:1));
+    if (waiting) {
+      expect(ticket.poll).toHaveBeenCalledWith('snapshot');
+      expect(h.cachedFrame.context.putImageData).toHaveBeenCalledWith(image,0,0);
+      expect(h.cachedFrame.context.drawImage).not.toHaveBeenCalled();
+    } else expect(h.cachedFrame.context.drawImage).toHaveBeenCalledWith(renderer.domElement,0,0);
+    expect(dst.drawImage.mock.calls).toEqual([[h.cachedFrame,0,0,w,ht]]);
+    expect(h.camera.position.toArray()).toEqual([home.x,home.eyeHeight,home.z]);
+    expect(ticket.submit).toHaveBeenCalledTimes(attempts);
+    expect(ticket.pending).toBe(false);
+    expect(ticket.dispose).not.toHaveBeenCalled();
+    expect(pause()).toBe(true);
+    expect(renderer.render).toHaveBeenCalledTimes(draws+(waiting?0:1));
+    h.softwareInputFrames=0; h.lastDrawAt=performance.now()-100;
+    render(.03,home,w,ht);
+    expect(ticket.pending).toBe(true);
+  });
+
+  it('keeps an identical software raster and projection across a CSS-only Home resize', () => {
+    const { api, h, home, state, ticket, render, seed }=setup();
+    seed();api.beginHomeCameraCut(state);render(.01,home,1280,800);
+    const size=[h.queuedWidth,h.queuedHeight];
+    api.setPrimaryAspect(1600,1000,'live');render(.02,home,1600,1000);
+    expect([h.queuedWidth,h.queuedHeight]).toEqual(size);
+    expect(ticket.submit).toHaveBeenCalledTimes(1);
+    expect(ticket.cancel).not.toHaveBeenCalled();
+    expect(ticket.poll).toHaveBeenCalledWith('live');
+    api.setPrimaryAspect(1601,1000,'live');
+    expect(ticket.pending).toBe(false);
+  });
+
+  it('uses the ready Home ticket on pause and keeps ordinary in-flight frames asynchronous', () => {
+    const { api, h, dst, state, home, ticket, renderer, render, seed } = setup();
+    const pause=()=>api.render(dst as unknown as CanvasRenderingContext2D,800,500,1,home,.03,state,'paused');
+    seed(); api.beginHomeCameraCut(state); render(.01);
+    const image={data:Uint8ClampedArray.of(13,85,17,255)} as ImageData;
+    ticket.poll.mockImplementationOnce(()=>{ticket.pending=false;return image;});
+    expect(pause()).toBe(true);
+    expect(h.cachedFrame.context.putImageData).toHaveBeenCalledWith(image,0,0);
+    expect(renderer.render).toHaveBeenCalledTimes(2);
+    expect(ticket.cancel).not.toHaveBeenCalled();
+    h.softwareInputFrames=0;h.lastDrawAt=performance.now()-100;
+    render(.03,home);
+    expect(ticket.pending).toBe(true);
+    expect(pause()).toBe(true);
+    expect(ticket.pending).toBe(true);
+    expect(ticket.poll).toHaveBeenLastCalledWith('live');
+    expect(renderer.render).toHaveBeenCalledTimes(3);
+    expect(dst.drawImage).toHaveBeenLastCalledWith(h.cachedFrame,0,0,800,500);
+  });
+
   it('retargets an active Home cut across two mobile sizes without blocking or showing the departed room', () => {
     const { api, h, state, dst, home, ticket, render, seed } = setup();
     seed(); api.beginHomeCameraCut(state); render(.01, home, 390, 844);

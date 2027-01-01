@@ -440,6 +440,20 @@ describe('Villa direct utility routes and native fallback', () => {
 });
 
 describe('Villa responsive input and contextual targets', () => {
+  it('marks the shell pause repaint as the final world image and resumes live draws on close', () => {
+    const { game }=fixture();
+    game.draw(context);
+    expect(game.scene.render.mock.lastCall.at(-1)).toBe('live');
+    game.setPresentationPaused(true);
+    game.onShellOverlayChange(true);
+    game.draw(context);
+    expect(game.scene.render.mock.lastCall.at(-1)).toBe('paused');
+    game.setPresentationPaused(false);
+    game.onShellOverlayChange(false);
+    game.draw(context);
+    expect(game.scene.render.mock.lastCall.at(-1)).toBe('live');
+  });
+
   it('permits an asynchronous Home resize only with an active software frame loop', () => {
     const { game } = fixture();
     game.scene.lowSpec = true;
