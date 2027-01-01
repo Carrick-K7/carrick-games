@@ -440,6 +440,27 @@ describe('Villa direct utility routes and native fallback', () => {
 });
 
 describe('Villa responsive input and contextual targets', () => {
+  it('permits an asynchronous Home resize only with an active software frame loop', () => {
+    const { game } = fixture();
+    game.scene.lowSpec = true;
+    const size = { width: 390, height: 664, dpr: 3, safeArea: zeroSafe };
+    const resize = () => {
+      game.setViewport(size);
+      return game.scene.setPrimaryAspect.mock.lastCall;
+    };
+    const immediate = [size.width, size.height];
+    expect(resize()).toEqual([...immediate, 'live']);
+    game.setPresentationPaused(true);
+    expect(resize()).toEqual(immediate);
+    game.setPresentationPaused(false);
+    expect(resize()).toEqual([...immediate, 'live']);
+    game.running = false;
+    expect(resize()).toEqual(immediate);
+    game.running = true;
+    game.scene.lowSpec = false;
+    expect(resize()).toEqual(immediate);
+  });
+
   it('maps client coordinates through the real HiDPI canvas path after resizing, without reinitializing', () => {
     const { game, canvas } = fixture();
     const state = game.state, position = { ...game.position }, time = game.time;

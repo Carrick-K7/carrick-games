@@ -317,7 +317,9 @@ export class VillaGame extends BaseGame {
    * (position, activities, panels) is never reset by a resize. */
   setViewport(viewport: GameViewport) {
     const seed=this.firstStageFit; this.firstStageFit=null;
-    this.scene?.setPrimaryAspect(viewport.width,viewport.height);
+    if (this.scene?.lowSpec && this.running && !this.presentationPaused && !document.hidden && !this.shellOpen()) {
+      this.scene.setPrimaryAspect(viewport.width, viewport.height, 'live');
+    } else this.scene?.setPrimaryAspect(viewport.width, viewport.height);
     // Only the synchronous handoff immediately after the real preview paint.
     // Insets, density, physical resize, a lost context or a later turn must redraw.
     if (seed && this.viewport===seed && !this.running && this.scene && !this.scene.lowSpec && this.scene.renderer.info.render.frame>0 &&

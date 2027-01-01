@@ -256,12 +256,19 @@ export class VillaScene {
 
   /** Projection belongs to the host viewport, even during a terminal feed or cached-input
    * frame. The next actual frame must use this aspect, even if rounding kept the raster size. */
-  setPrimaryAspect(width: number, height: number) {
+  setPrimaryAspect(width: number, height: number, mode: 'immediate' | 'live' = 'immediate') {
     if (!(width > 0 && height > 0 && Number.isFinite(width) && Number.isFinite(height))) return;
     const aspect = width / height;
     if (this.camera.aspect !== aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
     if (width === this.requestedWidth && height === this.requestedHeight) return;
     this.requestedWidth=width; this.requestedHeight=height;
+    // A live resize during Home supersedes the old raster, not the destination.
+    // Keep the cut so render can submit at the new aspect without blocking on
+    // the old readback or exposing the room the visitor has just left.
+    if (mode === 'live' && this.lowSpec && this.readback && this.homeCutKey) {
+      if (this.readback.pending) this.readback.cancel();
+      return;
+    }
     if (this.lowSpec && this.readback && this.cachedAspect>0 && this.lastStateKey) {
       if(this.readback.pending) this.readback.cancel();
       this.resizing=true; this.resizeLead=true; this.softwareInputFrames=0;

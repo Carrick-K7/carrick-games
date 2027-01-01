@@ -327,6 +327,52 @@ describe('Villa Home destination-only software camera cut', () => {
     api.dispose(); expect(ticket.pending).toBe(false); expect(ticket.dispose).toHaveBeenCalledTimes(1); expect(render(.08)).toBe(false);
   });
 
+  it('retargets an active Home cut across two mobile sizes without blocking or showing the departed room', () => {
+    const { api, h, state, dst, home, ticket, render, seed } = setup();
+    seed(); api.beginHomeCameraCut(state); render(.01, home, 390, 844);
+    expect(ticket.pending).toBe(true);
+    for (const [t,w,ht] of [[.02,844,390],[.03,390,664]]) {
+      api.setPrimaryAspect(w,ht,'live');
+      api.setPrimaryAspect(w,ht,'live');
+      expect(api.cameraAspect).toBe(w/ht);
+      expect(ticket.pending).toBe(false);
+      expect(render(t,{ ...home, x:t },w,ht)).toBe(true);
+      expect(ticket.pending).toBe(true);
+      expect(h.queuedCamera.aspect).toBe(w/ht);
+      expect(h.queuedCamera.position.x).toBe(t);
+      expect(api.projectInteraction({ x:0, y:1.4, z:7 },w,ht)).toBeNull();
+    }
+    expect(ticket.cancel).toHaveBeenCalledTimes(2);
+    expect(ticket.submit).toHaveBeenCalledTimes(3);
+    expect(ticket.poll).not.toHaveBeenCalled();
+    render(.04, home, 390, 664);
+    expect(dst.drawImage).not.toHaveBeenCalled();
+    expect(h.cachedFrame.context.drawImage).not.toHaveBeenCalled();
+    const image = { data: Uint8ClampedArray.of(31, 83, 43, 255) } as ImageData;
+    ticket.poll.mockImplementationOnce(() => { ticket.pending=false; return image; });
+    render(.05, home, 390, 664);
+    expect(h.cachedFrame.context.putImageData).toHaveBeenCalledWith(image, 0, 0);
+    expect(dst.drawImage.mock.calls).toEqual([[h.cachedFrame,0,0,390,664]]);
+    expect(h.camera.aspect).toBe(390/664);
+    expect(h.camera.position.x).toBe(.03);
+    expect(h.cachedTime).toBe(.03);
+  });
+
+  it.each(['state','clock','readback'])('keeps the synchronous fallback for a live resize with an invalid %s', mode => {
+    const { api, h, state, renderer, dst, home, ticket, render, seed } = setup();
+    seed(); api.beginHomeCameraCut(state); render(.01);
+    api.setPrimaryAspect(390,664,'live');
+    if (mode==='state') state.fireplace=!state.fireplace;
+    if (mode==='readback') ticket.submit.mockReturnValueOnce(false);
+    render(mode==='clock' ? 2 : .02, { ...home, x:2 },390,664);
+    expect(ticket.pending).toBe(false);
+    expect(ticket.poll).not.toHaveBeenCalled();
+    expect(h.cachedFrame.context.drawImage).toHaveBeenCalledWith(renderer.domElement,0,0);
+    expect(dst.drawImage).toHaveBeenCalledTimes(1);
+    expect(h.camera.position.x).toBe(2);
+    expect(h.camera.aspect).toBe(390/664);
+  });
+
   it.each(['semantic action', 'forced snapshot', 'clock jump', 'viewport resize', 'same-raster aspect', 'restart/material invalidation'])('discards a pending destination on %s and draws the current world synchronously', mode => {
     const { api, h, state, renderer, dst, home, ticket, render, seed } = setup(); seed(); api.beginHomeCameraCut(state); render(.02);
     let t = .04, w = 800;
