@@ -1,0 +1,9 @@
+{
+ "tube": {"diameter":42.4,"wall":2.6,"length":756,"bevel":0.5},
+ "channel": {"width":62,"depth":35,"wall":4,"length":1218,"radius":1.4},
+ "nut": {"flat":33,"bore":18,"height":17,"bevel":1.6},
+ "hub": {"radius":168,"thickness":11,"bore":108,"pitch":114,"hole":22,"count":10,"bevel":1.5},
+ "hinge": {"length":112,"leaf":39,"pin":8,"gauge":2.5,"clearance":0.38},
+ "clamp": {"bore":42.8,"wall":5,"depth":27,"gap":2.5,"eye":6.5},
+ "railing": {"span":1450,"height":1078,"diameter":42.4,"wall":2.6,"offset":145}
+}

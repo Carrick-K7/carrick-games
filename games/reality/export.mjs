@@ -2,15 +2,17 @@
 import fs from 'node:fs';
 import {createCanvas,GlobalFonts} from '@napi-rs/canvas';
 import validator from 'gltf-validator';
+import {frame,finish,stride} from './qa/production/frame.mjs'
 GlobalFonts.registerFromPath('/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc','Noto Sans CJK SC');
 GlobalFonts.registerFromPath('/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc','Microsoft YaHei');
 globalThis.document={getElementById(){return null},createElement(){return createCanvas(1,1)}};
 const {materials,setCollector}=await import('./dist/render.js');
-const {initPaint}=await import('./dist/paint.js');
+const {initPaint,mats,facades}=await import('./dist/paint.js');
 const {finalize,separateFeatures}=await import('./dist/geo.js');
 const {makeCity,footprints,road,pois}=await import('./dist/city.js');
 const {fleet,makeFleet}=await import('./dist/motors.js')
 const single=process.argv.length>=4,carId=single?Number(process.argv[3]):0,car=fleet[carId];
+if(!Number.isInteger(carId)||!car)throw RangeError('Expected a Bantian car index in 0..'+(fleet.length-1))
 const {makeActors,vehicleParts}=await import('./dist/actors.js');
 const {createCabins,cabParts}=await import('./dist/cabin.js')
 setCollector(map=>{for(let [k,v] of map)map.set(k,new Float32Array(v));return map});separateFeatures();
@@ -29,37 +31,52 @@ if(single){
 }else{
  let a=pois[1];doc.nodes[1].translation=[a[3],0,a[4]];doc.nodes[1].rotation=[0,-Math.sin(a[5]/2),0,Math.cos(a[5]/2)];
 }
+doc.asset.generator='Carrick Reality · model exchange 2'
+doc.asset.extras.up='+Y'
+doc.asset.extras.materials='Day colour with baked shadows. Approximate surface factors per batch. Tangent.w includes UV reflection.'
+delete doc.extensionsUsed
 let size=0,data=[],faces=0;
+const geometry={skipped:0,constant:0,mirrored:0}
 function append(b,attrs={}){
  let v={buffer:0,byteOffset:size,byteLength:b.byteLength,...attrs},pad=(4-b.byteLength%4)%4;
  data.push(b);if(pad)data.push(Buffer.alloc(pad));size+=b.length+pad;return doc.bufferViews.push(v)-1
 }
-let keys=new Map();
-function getmat(i){
- if(keys.has(i))return keys.get(i);
- let mat=materials[i],pbr={metallicFactor:0,roughnessFactor:.87},d={name:'Material '+i,pbrMetallicRoughness:pbr,doubleSided:true,extensions:{KHR_materials_unlit:{}}};
+const keys=new Map(),textures=new Map()
+function getmat(i,part){
+ const mat=materials[i]
+ const [finishId,metallicFactor,roughnessFactor,unlit]=finish(i,mat,part,mats,facades)
+ const key=finishId+'-'+i
+ if(keys.has(key))return keys.get(key)
+ const pbr={metallicFactor,roughnessFactor}
+ const d={name:key,pbrMetallicRoughness:pbr,doubleSided:true,extras:{finishId,source:i,flags:mat.flags}}
+ if(unlit){
+  d.extensions={KHR_materials_unlit:{}}
+  doc.extensionsUsed=['KHR_materials_unlit']
+ }
  if(mat.c){
-  const tex=mat.c.toBuffer('image/png');
-  let view=append(tex);
-  pbr.baseColorTexture={index:doc.textures.push({source:doc.images.push({bufferView:view,mimeType:'image/png'})-1})-1};
+  if(!textures.has(i)){
+   const view=append(mat.c.toBuffer('image/png'))
+   textures.set(i,doc.textures.push({source:doc.images.push({bufferView:view,mimeType:'image/png'})-1})-1)
+  }
+  pbr.baseColorTexture={index:textures.get(i)}
   if(mat.flags&4)d.alphaMode='BLEND';else{d.alphaMode='MASK';d.alphaCutoff=.37}
  }
- let j=doc.materials.push(d)-1;keys.set(i,j);return j
+ let j=doc.materials.push(d)-1;keys.set(key,j);return j
 }
-const toLinear=c=>c<.04045?c/12.92:Math.pow((Math.min(1,c)+.055)/1.055,2.4);
-function mesh(group,name,parent,translation=[0,0,0],extras=undefined,localize=false){
+function mesh(group,name,parent,translation=[0,0,0],extras=undefined,localize=false,part='city'){
  let primitives=[];
  for(let [id,batch] of group){
   if(!batch.length)continue;
-  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity],count=batch.length/8;
-  const dest=new Float32Array(batch.length);faces+=count/3;
-  for(let i=0;i<batch.length;i+=8){
-    for(let j=0;j<3;j++){dest[i+j]=batch[i+j]-(localize?translation[j]:0);min[j]=Math.min(min[j],dest[i+j]);max[j]=Math.max(max[j],dest[i+j]);dest[i+5+j]=toLinear(batch[i+5+j])}
-    dest[i+3]=batch[i+3];dest[i+4]=batch[i+4]
-  }
-  const bufferView=append(Buffer.from(dest.buffer),{target:34962,byteStride:32});
+  const result=frame(batch,localize?translation:undefined)
+  for(const k in geometry)geometry[k]+=result[k]
+  const {buffer,count,min,max}=result
+  if(!count)continue
+  faces+=count/3
+  const bufferView=append(Buffer.from(buffer.buffer,buffer.byteOffset,buffer.byteLength),{target:34962,byteStride:stride*4});
   const access=(byteOffset,type='VEC3',extra={})=>doc.accessors.push({bufferView,byteOffset,componentType:5126,count,type,...extra})-1;
-  primitives.push({attributes:{POSITION:access(0,'VEC3',{min,max}),TEXCOORD_0:access(12,'VEC2'),COLOR_0:access(20)},material:getmat(id)})
+  const attributes={POSITION:access(0,'VEC3',{min,max}),TEXCOORD_0:access(12,'VEC2'),
+   COLOR_0:access(20),NORMAL:access(32),TANGENT:access(44,'VEC4')}
+  primitives.push({attributes,material:getmat(id,part)})
  }
  if(primitives.length)doc.nodes[parent].children.push(doc.nodes.push({name,extras,mesh:doc.meshes.push({name,primitives})-1,translation})-1)
 }
@@ -86,7 +103,13 @@ for(let [key,group]of sectors){
  for(let [id,parts] of group){const dst=new Float32Array(parts.reduce((n,q)=>n+q.length,0));let i=0;for(let part of parts){dst.set(part,i);i+=part.length}group.set(id,dst)}
  mesh(group,'街区 '+key,0);group.clear()}
 }
-for(let p of [...vehicleParts(carId).slice(0,-1),...cabParts(carId)])mesh(p.mesh,p.name,single?0:1,[p.x,p.y||0,p.z]);
+for(const [source,parts] of [['vehicle',vehicleParts(carId).slice(0,-1)],['interior',cabParts(carId)]]){
+ for(const [index,p] of parts.entries()){
+  const kind=source==='interior'?source:/轮$/.test(p.name)?'wheel':/卡钳$/.test(p.name)?'caliper':'body'
+  const pivot=[p.x,p.y??0,p.z]
+  mesh(p.mesh,p.name,single?0:1,pivot,{part:kind,source,index,pivot},false,kind)
+ }
+}
 if(single&&carId===3){
  const door=doc.nodes.findIndex(n=>n.name.startsWith('右后门'))
  const times=new Float32Array([0,.15,.27,.45,.6,.72,.85,2.36,2.51,2.66,2.8,2.95,3.07,3.4])
@@ -99,12 +122,20 @@ if(single&&carId===3){
  const output=doc.accessors.push({bufferView:append(Buffer.from(q.buffer)),type:'VEC4',count:times.length,componentType:5126})-1
  doc.animations=[{name:'右后门开合',channels:[{sampler:0,target:{node:door,path:'rotation'}}],samplers:[{input,output,interpolation:'LINEAR'}]}]
 }
+doc.asset.extras.geometry=geometry
 doc.buffers[0]={byteLength:size};const json=Buffer.from(JSON.stringify(doc),'utf8');let pad=Buffer.alloc((4-json.length%4)%4,32);
 const header=Buffer.alloc(20),bin=Buffer.alloc(8);
 header.write('glTF');header.writeUInt32LE(2,4);header.writeUInt32LE(28+json.length+pad.length+size,8);header.writeUInt32LE(json.length+pad.length,12);header.write('JSON',16);
 bin.writeUInt32LE(size);bin.write('BIN',4);
 const out=Buffer.concat([header,json,pad,bin,...data]);
-const validation=await validator.validateBytes(new Uint8Array(out.buffer,out.byteOffset,out.byteLength),{maxIssues:5,ignoredIssues:['UNUSED_OBJECT']});
-console.log(JSON.stringify({bytes:out.length,faces,tiles:tiles.length,buildings:footprints.length,materials:doc.materials.length,issues:validation.issues,pois:pois.length}));
-if(validation.issues.numErrors)process.exit(1);
+const validation=await validator.validateBytes(new Uint8Array(out.buffer,out.byteOffset,out.byteLength),{maxIssues:0,writeTimestamp:false})
+const {messages,...issues}=validation.issues
+const codes={}
+for(const {code} of messages)codes[code]=(codes[code]??0)+1
+console.log(JSON.stringify({bytes:out.length,faces,tiles:tiles.length,buildings:footprints.length,
+ materials:doc.materials.length,issues,codes,geometry,pois:pois.length}))
+if(issues.numErrors||issues.numWarnings||issues.truncated){
+ console.error(messages.filter(v=>v.severity<2).slice(0,6))
+ process.exit(1)
+}
 fs.writeFileSync(process.argv[2],out)

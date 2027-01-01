@@ -1,0 +1,103 @@
+{
+ "programs": [
+  "a6abb4dd9f9d5d0c21ff5141a698767794096f4ca4c04b455d135e8d54a3d2b2",
+  "5c938f079e17f98bb52ba47c20a0044deb925ea4da6740145c78a4deb5323597",
+  "2a8bb004a31907a3f56d42a9b37c9ca6af6f13453e3ece0982172838368deb29",
+  "e9dc423d79b25481890268742b10d4bd91d5704ec4c7273cfb6599ddf89d7647"
+ ],
+ "pair": [
+  "bfaa74fb6e5f9ae470ff4b8217c550e77dc55aa5d5c29bb9e94b05a7d2e67d10",
+  "bfaa74fb6e5f9ae470ff4b8217c550e77dc55aa5d5c29bb9e94b05a7d2e67d10"
+ ],
+ "data": {
+  "generator": "Khronos glTF Blender I/O v5.2.40",
+  "materials": [
+   "mat_paint_blue_01",
+   "mat_steel_zinc_01",
+   "mat_steel_turned_01",
+   "mat_steel_brushed_01"
+  ],
+  "nodes": 21,
+  "meshes": {
+   "channel.body": {
+    "material": "mat_paint_blue_01",
+    "corners": 1376,
+    "facesHash": "60407678e599a8a3dd4b3980cf66d182e4ce3126d1157884dfd6f64068ddac68",
+    "splits": 688
+   },
+   "hinge.lower": {
+    "material": "mat_steel_zinc_01",
+    "corners": 3712,
+    "facesHash": "e9139f8272d724bc4a10ef7bd5e7e6a3bd4b948c204cc3197a69bf75c34741ff",
+    "splits": 1854
+   },
+   "hinge.moving": {
+    "material": "mat_steel_zinc_01",
+    "corners": 3712,
+    "facesHash": "f2f4b76827ba500408683c47d898c86d34dededb850370a3ec517dcf0b1e9afd",
+    "splits": 1854
+   },
+   "hinge.upper": {
+    "material": "mat_steel_zinc_01",
+    "corners": 3712,
+    "facesHash": "3eef4a4a42cc7d0c8f70b7c5d44fc847425222b7e3956cce3e1d207051248c39",
+    "splits": 1854
+   },
+   "hinge.pin": {
+    "material": "mat_steel_zinc_01",
+    "corners": 2158,
+    "facesHash": "716e8656d87b1939619692eaa2e7ba42af81ea8de1809eb884b13fc3b6cd727c",
+    "splits": 996
+   },
+   "nut.body": {
+    "material": "mat_steel_zinc_01",
+    "corners": 1744,
+    "facesHash": "89db65ace4249da7e53b6de497ce68ef76a1773038faa2ae2299395a664e4186",
+    "splits": 688
+   },
+   "hub.body": {
+    "material": "mat_steel_turned_01",
+    "corners": 21912,
+    "facesHash": "e530a793ddd24147b955eee2b99d90d2062d125bb98b18605eb8182f425fb0b1",
+    "splits": 9296
+   },
+   "railing.left": {
+    "material": "mat_steel_brushed_01",
+    "corners": 2286,
+    "facesHash": "ecb59519dc5a0a5660cf21d01dbc8c410fa44c8d67d4359857d28beaf8a5f541",
+    "splits": 1143
+   },
+   "railing.right": {
+    "material": "mat_steel_brushed_01",
+    "corners": 2286,
+    "facesHash": "ecb59519dc5a0a5660cf21d01dbc8c410fa44c8d67d4359857d28beaf8a5f541",
+    "splits": 1143
+   },
+   "railing.top": {
+    "material": "mat_steel_brushed_01",
+    "corners": 2656,
+    "facesHash": "e5f0ebaf658711feb87760a36ac903736165a292b2a0fe8de518b659be568e5a",
+    "splits": 1328
+   },
+   "clamp.body": {
+    "material": "mat_paint_blue_01",
+    "corners": 4920,
+    "facesHash": "ec884014ed31d608e90e21dba4db9f52e0814fc95b727c6208a13b1d7ee7bcb8",
+    "splits": 2448
+   },
+   "tube.body": {
+    "material": "mat_steel_brushed_01",
+    "corners": 2656,
+    "facesHash": "88e7eb06695185ef231db39d7a1ced2536cb783dbb1a7e19e7c21ccbcad7900d",
+    "splits": 1328
+   }
+  },
+  "digest": "bfaa74fb6e5f9ae470ff4b8217c550e77dc55aa5d5c29bb9e94b05a7d2e67d10",
+  "issues": [
+   0,
+   0,
+   0,
+   0
+  ]
+ }
+}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {AudioEngine} from '../dist/sound.js?v=2.22.58'
-import {fieldCues} from '../dist/field-cues.js?v=2.22.58'
+import {AudioEngine} from '../dist/sound.js?v=2.22.59'
+import {fieldCues} from '../dist/field-cues.js?v=2.22.59'
 
 const combat=readFileSync(new URL('../dist/art/field-fx.mp3',import.meta.url))
 const full=readFileSync(new URL('../dist/art/field-bank.mp3',import.meta.url))

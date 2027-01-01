@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.22.58'
-import {roofs,roofAt,treads} from '../dist/roofs.js?v=2.22.58'
-import {clear,trace,free,move,dist,zones,mobility} from '../dist/world.js?v=2.22.58'
-import {deckAt} from '../dist/layout.js?v=2.22.58'
-import {control} from '../dist/control.js?v=2.22.58'
-import {positions} from '../dist/spawn.js?v=2.22.58'
+import {Round} from '../dist/sim.js?v=2.22.59'
+import {roofs,roofAt,treads} from '../dist/roofs.js?v=2.22.59'
+import {clear,trace,free,move,dist,zones,mobility} from '../dist/world.js?v=2.22.59'
+import {deckAt} from '../dist/layout.js?v=2.22.59'
+import {control} from '../dist/control.js?v=2.22.59'
+import {positions} from '../dist/spawn.js?v=2.22.59'
 
 const r=new Round({seed:43}),{p,nav,boxes}=r,u=r.units[1]
 const permanent=boxes.filter(b=>b.type!=='freight')

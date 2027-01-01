@@ -19,12 +19,24 @@ for(const key of ['name','size','pose','settle','cook','action','gun','optic','c
 }
 assert.throws(()=>matchViews(original,{...revision,quality:0}))
 assert.throws(()=>matchViews(original,{...revision,brightness:80}))
+const live={...original,atlas:[{id:0,tag:'ak47',opacity:[0,.44,.88]}]}
+assert.throws(()=>matchViews(original,live),/Rifle finish/)
+assert.equal(matchViews(live,structuredClone(live)).length,1)
+const late=structuredClone(live)
+late.atlas[0].opacity[1]=0
+assert.throws(()=>matchViews(live,late),/Rifle finish/)
 const x=Uint8Array.of(255,30,127,255,18,23,26,255,10,2,0,255,0,0,0,255),y=x.slice()
 y[0]=245;y[5]=24;y[14]=254
 const stats=comparePixels(x,y,2,2)
 assert.deepEqual(stats,{changed:3,visible:2,maximum:254,clipped:1,recovered:1,mean:265/9,bounds:[0,0,1,1]})
 assert.equal(comparePixels(x,x,2,2).bounds,null)
 assert.throws(()=>comparePixels(x,y,4,4))
+const empty=new Uint8Array(x.length)
+assert.throws(()=>comparePixels(empty,empty,2,2),/Transparent frame/)
+const cut=x.slice()
+cut[15]=0
+assert.throws(()=>comparePixels(x,cut,2,2),/Transparent frame at 1,1/)
+assert.throws(()=>comparePixels(cut,x,2,2),/Transparent frame at 1,1/)
 // One sleeve vanishes into the background, another emerges. Both
 // changes must count against the same denominator, ignoring alpha.
 const wall=new Uint8Array(16),left=wall.slice(),right=wall.slice()

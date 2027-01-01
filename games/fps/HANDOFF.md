@@ -2,6 +2,12 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+## 2027-01-01　东岬港 2.22.59
+
+- [M27 贴图接替与 M28 实拍](MODELING.md#22259两把步枪的高清贴图分帧接替)。在本款目录运行 `node tests/rifle-upload.test.mjs`、`node tests/finish-transfer.test.mjs`、`node tests/study-metrics.test.mjs`，并核对原图解码失败时的回退。两张线性贴图必须同帧绑定，过渡前的复合贴图上传可以早一帧。准星、枪械动作和各档的资源选择不变。
+- 从根目录通过浏览器锁串行运行[实拍工具](tools/surface-study.mjs)，指定独立输出名。使用 `--inspect --lens --views='^inspect-(0|5)-' --field --surfaces=streamed --atlas --4k`，再用 `--dropped --lens --views='^drop-[a-z]+-(0|5)$' --atlas --4k`。只测通道和采样时追加 `--keep=never`。报告的 `atlas` 按实际使用的两把枪记录权重，从安装帧起每 40 毫秒采一次，前九个值由 0 平滑至 0.88。工具的 2D 合成画布用于离线读回，验证 WebGL 和最终图片都没有出现透明空帧。独立的 `--programs` 诊断仍观察未经主动接替的首次绘制。
+- 继续 M28.03 第一人称腕带、缝线与袖口接合。先核对双手不同腕带曲面在亮、暗两侧和瞄准、换弹、切刀时是否悬空，再处理角色装备与逆光。保持原版关节、配装与武器姿态。M27 慢网继续核对脚本传输及贴图以外的长帧，实体触控仍待实测。
+
 ## 2027-01-01　东岬港 2.22.58
 
 - [M27 首帧材质与接替](MODELING.md#22258首帧七类材质生成与法线精度)。在本游戏目录运行 `node tests/finish-normal.test.mjs`、`node tests/finish.test.mjs`、`node tests/stock.test.mjs` 和 `node tests/studio.test.mjs`。检查七类纹理使用的源瓦片与目标仍为方形 2 次幂。法线按有限高度差计算，避免在这一环节混入颜色或光照。

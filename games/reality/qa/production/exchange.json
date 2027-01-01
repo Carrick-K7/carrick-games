@@ -1,0 +1,406 @@
+{
+ "version": 2,
+ "validator": "2.0.0-dev.3.10",
+ "programs": {
+  "../../export.mjs": "5ddc5c75cce453f2ef13084261a5387136e566cd0e48608597ecedf1a4b68b3a",
+  "frame.mjs": "b27a48a69b5bc7f3470a751408487c20fdb1155c9f89bebe5611da4802fb6db1",
+  "mesh-codec.mjs": "d89e705709841529f54dceb2c9a3798bb68f2abc8bd634a8b32e0ff6a1d759aa",
+  "roundtrip.mjs": "e0ebc9fffda64da4c3fb7cdbb3aba54bebf185e9ce6828b059185f9d2d296e10",
+  "exchange.mjs": "faca6230d8a2b25c1866e797111e1a98a84e619b14a4f6d608e5438fe1dceadf",
+  "batch.mjs": "bbae81b927d208ee229eb07f41a8985ec6f8fdf307273025ed85bdf560b42d6f",
+  "tracked.mjs": "78a29b0d3d733159ca8f2d31fb1f0de358a3561bb18906ff7dd46810e9c5c9c2"
+ },
+ "inputs": {
+  "env": {
+   "node": "24.14.1",
+   "platform": "linux",
+   "arch": "x64",
+   "packages": {
+    "@napi-rs/canvas": "0.1.80",
+    "gltf-validator": "2.0.0-dev.3.10"
+   },
+   "fonts": {
+    "NotoSansCJK-Regular.ttc": "b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a",
+    "NotoSansCJK-Bold.ttc": "faa5f3656a78b2e2d450d27fe8382c778bc2b6bb5ea29c986664a6a435056ceb"
+   }
+  },
+  "scene": {
+   "access.js": "807f32bf93bdd24b24ee3176a18ca48442e903fb8733aeacb5d82b0113fbe35c",
+   "actors.js": "c2703fc5f3a3af1f51ef110580468c256027a6db932e8ece67caf7b710b135ac",
+   "bus-fleet.js": "5d36b3ac0748887ebb9bcb434170dc1f47639c8b8f098300b3bd96a090449199",
+   "cabin.js": "b492a87596cb2992ebe4bf160e9a56a907f2c616d7c19a579a776d414545ca9d",
+   "city.js": "ca444b873081523e5477a0742236289d41b29488782df94220e2c5c46e039f45",
+   "civic.js": "636ba02692d2d2dc3bf29eb6c61d18efa4011c56e69f5952bfe84e217a99fe49",
+   "cloud-bakehouse.js": "353a15164666f362efd7a3e8b9889addc050eba93601388329bc44dcb838e72b",
+   "cloud-counter.js": "be7dde236585984dcc91a63442b019a03f9daa692dedaed678f0ccd4d0b34d90",
+   "cloud-district.js": "000081dfa427f3c2bfbc7cae70ced587ab7ee95d2a020936e37ca5c255bb7b05",
+   "cloud-foyer-art.js": "84d76eccea05c40bd0adc17bcbadea4e4caa69b5f29f1fddb5113f314f1b31ab",
+   "cloud-foyer.js": "33b21c4b0d36d4e45d7b0f125d398f37e256dd6d8a17c2e654c7e06ec30c5cf7",
+   "cloud-oak.js": "ef92c3a9f4fb5e53d9a74f51c8986e2f000b4e08bff371f615c7753335681807",
+   "cloud-oven-art.js": "11b170656b85e4d7b386ac4be528022395e325306e548558a28307c791f1fbe8",
+   "cloud-park.js": "5b1fcca7f155863fcc479faea52e3559424b6016fb5eb5ee2e2a09f6c1fff6a3",
+   "cloud-pastries.js": "25960def9b2bb09a13ec0a2c31e788c79ad0085b19f3f63ab293f281d3917cdf",
+   "cloud-shops.js": "b73ce62e32b4b34ccdbcb2ea8a3c3a25ad08dcc27cdb46b5d7fcf4826e8dc88c",
+   "cloud-travertine.js": "04474a76b11b31312bd914cf86cfa7b4cf630c21d7b69cf83f0a261474ac591b",
+   "coachwork.js": "472b795d31c77028b98d482bf2070593441622dc7c607113184983cc7db6a603",
+   "dynamics.js": "4a6d47c04c94f2c9d808b90bb053126f2b4916a39a1fbb9e5a63d54680bddb6e",
+   "edge.js": "87378b3ee7707c80c95a42b13b7e9a132b937a0a8cc0197cfb579eba9aa1755b",
+   "footwell.js": "d06140bc92ea857da3cad74390e7419c2a4582d0d86c498ecdde6884a10d8b1d",
+   "frontages.js": "d1770887e2cd2433c999e44ce13fce2a9a704d76920760d694b78ebd8f1867c8",
+   "gallery.js": "b021f8a9fe6acd6baf9586b21f11534dde5fe52f88f9483ab02ace9e2c97cdda",
+   "geo.js": "8a5dd6ce23ad959689aaef3c81f69d54ab7ba7bde8844a7b31b46ad0efc9bd57",
+   "geodata.js": "4171ee0e9cd0122bcd8c89e2ef771643ac4c6b1f3169b0ee61e0c2dc515dc1bb",
+   "geometry.js": "4f03bf84c8f9bfad20a5031e62cd841627ef421d868a301db65f2f3db78a7391",
+   "glazing.js": "839143a4f5cc1d57ebc63ab642797d1bfa7911e2087e8cfe88b8b697357286f7",
+   "greenways.js": "f3360c464973c5875c0e32589169f474accf5b6a5fd0c7bf016f42828df023d6",
+   "instruments.js": "14bf873155ab79626da24fa31b82601f27f66b332301a2c2b704320da0c82a78",
+   "islands.js": "94b18049fd9e824188a9e61b3d465158255df36bf266e526eca39b1d37ad3d85",
+   "junctions.js": "b417965c5aec216ee7efc05e92366d0ba0e8fa121399177ce32322e7d7531667",
+   "levels.js": "9ddb09507b7c66f314ecebc85334d26b7d3158a30b07b913bb8a6686640ff859",
+   "limousine.js": "a3269ceb15addca8202708d1daefa279c2a7ac2fa91b389abbcacaddc79a6667",
+   "local-buses.js": "99b6420b2ab9201b1dd179fa45f20ef600db4d6694e6095c0ead60d2a3f6ab51",
+   "motors.js": "ecadd3a506ca22ce5c59b262241a0ba2a6361117ed20295b219f0764e71bf618",
+   "network.js": "a74badef8a2fd7d0ebe3a3906a0a9ae89b2767e73a501c7868eed22ec3a18630",
+   "paint.js": "cc69eb6f236642448364218bd7c2c5da901a7eb971f380dce95b1af04353f314",
+   "parking.js": "679f87ebadb21d9daa5d14aeec69b878bb36293c765c0c8c4fcf4635d7bec653",
+   "paving.js": "728b2b9cc6519cd40443000113d4dfdb1d2f93c30edf3a178f903e07d363f36c",
+   "portrait.js": "111525efe379a8cab7d7207950b25e94004f36381baf0d7ed14873a6bc14a994",
+   "public-realm.js": "acb8cf01a51db0bb85aefd82c4ec8ac56c50a31f9641035cad97aef1d767a8f6",
+   "relief.js": "8ad180d773c4c7d0dd56e59b9ddede027e2d24c4f5efc3fbc9d52270bc1880da",
+   "render.js": "b447e66a6f71076958a84e09de1fb59ff1cd155acb758b10ef99729bee0ac487",
+   "retail.js": "534ad252a8283c203f0077ccfc088618d8d50d4b142a70920cfe29d9c46d248b",
+   "scene-art.js": "f98b6f25c528d0263c676af0f940bcad565abe285736f1e473b79037fe4acfed",
+   "sg-cars.js": "76e764017959ac7b01ca1b1a100d78287e2b7215c2abe597d7769ed58750ed7b",
+   "sg-garage-walk.js": "b32d36ac048ac8e9f91ffcea0ad0ef405058405f00448e90bd6ac94c42210a83",
+   "sg-garages.js": "1ccc64cb1b9f2497a73dda6fe553b1689f11f4b6da14e42bc0e286e9f464c03b",
+   "sg-jm16.js": "ff5339141ebfed750e4a6ba40d09a840aa71ce099286627444e4103e3433235a",
+   "signals.js": "0922f935e5813b942692072647346de4f50e2bee4881d57cc3d457dc0c393c5d",
+   "streets.js": "0396a4acfe3a9f38cdde94c40bfe40f5a187a4ed8f0588637852f38cbe0cd39b",
+   "streetscape.js": "1eb9d044c716351cfec7a218fa131659878d0c1ba28070396283bf433c87e6a0",
+   "traffic-data.js": "155e964c2320732b407fc63ef196262a8e75c22cf854d954e84257a9627f4dc9",
+   "traffic-wheels.js": "d93b53d8f43ab49027c3bd7d106f5885e01913bbf2a7542bdf6d092bcb87ce4e",
+   "transit-data.js": "5fc3bf86fb93ef0cc3d05b84eaf04f7e04d189369d5904e4b74a00c548dbc6c2",
+   "transit-place.js": "864fbba00d881ae3e0c363cc9e9225f4166284ca351c2748d4441be0598ba166",
+   "views.js": "fdb546d295e98cdb2efa271b5dcd604ad694245314738bd1efdee45054b4c195"
+  }
+ },
+ "rows": [
+  {
+   "model": 0,
+   "bytes": 26622080,
+   "tiles": 0,
+   "issues": {
+    "numErrors": 0,
+    "numWarnings": 0,
+    "numInfos": 67,
+    "numHints": 0,
+    "truncated": false
+   },
+   "codes": {
+    "UNUSED_MESH_TANGENT": 54,
+    "UNUSED_OBJECT": 13
+   },
+   "sha256": "c52774ac2369a441f57d8f1d9352c9d7830f3bb256fda0d4d01965ede76f0661",
+   "nodes": 14,
+   "meshes": 13,
+   "parts": 54,
+   "faces": 141076,
+   "vehicleParts": 13,
+   "materials": 32,
+   "finishes": [
+    "body-atlas",
+    "brake",
+    "instrument",
+    "interior",
+    "transparent",
+    "wheel-atlas",
+    "wheel-trim"
+   ],
+   "error": 9.198434014479062e-8,
+   "geometry": {
+    "skipped": 14140,
+    "constant": 0,
+    "mirrored": 43202
+   },
+   "pack": {
+    "bytes": 15248604,
+    "corners": 423228,
+    "parts": 54,
+    "mirrored": 129606,
+    "normal": 0.0035455853429219135,
+    "tangent": 0.003469617190391641,
+    "maxDot": 7.402411672215517e-8,
+    "colour": 0.00000762939453125,
+    "legacy": 0.000007673747190128921,
+    "sha256": "2a238d653356671f1c5123cc265be3172b18fbb7ea3d63064b4bff401ea18bbe"
+   },
+   "source": "d27073e3bf158fb97102fb76c0eae459b930ddca4c7c317fc30192fcc216d4d9"
+  },
+  {
+   "model": 1,
+   "bytes": 24106960,
+   "tiles": 0,
+   "issues": {
+    "numErrors": 0,
+    "numWarnings": 0,
+    "numInfos": 62,
+    "numHints": 0,
+    "truncated": false
+   },
+   "codes": {
+    "UNUSED_MESH_TANGENT": 50,
+    "UNUSED_OBJECT": 12
+   },
+   "sha256": "b9a652e4dbf360b893906f457f54beff775a8f52e8e583cf8631a56fdbdd9cc9",
+   "nodes": 13,
+   "meshes": 12,
+   "parts": 50,
+   "faces": 128336,
+   "vehicleParts": 12,
+   "materials": 29,
+   "finishes": [
+    "body-atlas",
+    "brake",
+    "instrument",
+    "interior",
+    "transparent",
+    "wheel-atlas",
+    "wheel-trim"
+   ],
+   "error": 9.16556253116596e-8,
+   "geometry": {
+    "skipped": 14508,
+    "constant": 0,
+    "mirrored": 41848
+   },
+   "pack": {
+    "bytes": 13871716,
+    "corners": 385008,
+    "parts": 50,
+    "mirrored": 125544,
+    "normal": 0.003494416163879329,
+    "tangent": 0.0034500824027574035,
+    "maxDot": 7.18130699350894e-8,
+    "colour": 0.00000762939453125,
+    "legacy": 0.000007676571484038774,
+    "sha256": "e19a67aff575a52c0222f63cc9f04e661024ef7a30ca8b0c9df4f5a0a7485325"
+   },
+   "source": "d27073e3bf158fb97102fb76c0eae459b930ddca4c7c317fc30192fcc216d4d9"
+  },
+  {
+   "model": 2,
+   "bytes": 25202424,
+   "tiles": 0,
+   "issues": {
+    "numErrors": 0,
+    "numWarnings": 0,
+    "numInfos": 67,
+    "numHints": 0,
+    "truncated": false
+   },
+   "codes": {
+    "UNUSED_MESH_TANGENT": 54,
+    "UNUSED_OBJECT": 13
+   },
+   "sha256": "f633c35a2efb143d39235608f67210e3273ead49f1b65f955382aed5e6bf69b0",
+   "nodes": 14,
+   "meshes": 13,
+   "parts": 54,
+   "faces": 132570,
+   "vehicleParts": 13,
+   "materials": 31,
+   "finishes": [
+    "body-atlas",
+    "brake",
+    "instrument",
+    "interior",
+    "transparent",
+    "wheel-atlas",
+    "wheel-trim"
+   ],
+   "error": 8.331926060201056e-8,
+   "geometry": {
+    "skipped": 14672,
+    "constant": 0,
+    "mirrored": 42260
+   },
+   "pack": {
+    "bytes": 14330000,
+    "corners": 397710,
+    "parts": 54,
+    "mirrored": 126780,
+    "normal": 0.003469781896491808,
+    "tangent": 0.003476798174652031,
+    "maxDot": 6.712256839236375e-8,
+    "colour": 0.00000762939453125,
+    "legacy": 0.000007686507478843474,
+    "sha256": "de97000b0e743981bc3ad0b3673db7fe21e99f6a7bae8f892f7f33ca9ab09cfe"
+   },
+   "source": "d27073e3bf158fb97102fb76c0eae459b930ddca4c7c317fc30192fcc216d4d9"
+  },
+  {
+   "model": 3,
+   "bytes": 25514764,
+   "tiles": 0,
+   "issues": {
+    "numErrors": 0,
+    "numWarnings": 0,
+    "numInfos": 82,
+    "numHints": 0,
+    "truncated": false
+   },
+   "codes": {
+    "UNUSED_MESH_TANGENT": 66,
+    "UNUSED_OBJECT": 16
+   },
+   "sha256": "5cd152f8ed2073be01d40dd0a7d4f7e6074698218a9b91c7a8abd191887997f5",
+   "nodes": 17,
+   "meshes": 16,
+   "parts": 66,
+   "faces": 133039,
+   "vehicleParts": 16,
+   "materials": 38,
+   "finishes": [
+    "body-atlas",
+    "brake",
+    "instrument",
+    "interior",
+    "transparent",
+    "wheel-atlas",
+    "wheel-trim"
+   ],
+   "error": 9.52572420942488e-8,
+   "geometry": {
+    "skipped": 14955,
+    "constant": 0,
+    "mirrored": 33634
+   },
+   "pack": {
+    "bytes": 14383284,
+    "corners": 399117,
+    "parts": 66,
+    "mirrored": 100902,
+    "normal": 0.003469781896491808,
+    "tangent": 0.0034500824027574035,
+    "maxDot": 7.247921589188735e-8,
+    "colour": 0.00000762939453125,
+    "legacy": 0.000007676040442050613,
+    "sha256": "dbd43b1b6e3aa5b5e9a095adbff3061ad42adff967c130b5ba3c9c850b311e1a"
+   },
+   "source": "d27073e3bf158fb97102fb76c0eae459b930ddca4c7c317fc30192fcc216d4d9"
+  },
+  {
+   "model": 4,
+   "bytes": 28206932,
+   "tiles": 0,
+   "issues": {
+    "numErrors": 0,
+    "numWarnings": 0,
+    "numInfos": 70,
+    "numHints": 0,
+    "truncated": false
+   },
+   "codes": {
+    "UNUSED_MESH_TANGENT": 55,
+    "UNUSED_OBJECT": 13,
+    "IMAGE_NPOT_DIMENSIONS": 2
+   },
+   "sha256": "1c19b88f5d4db2219cfdf7a9eb49010975c95f99a4c83d0e9b63f199e904b26f",
+   "nodes": 14,
+   "meshes": 13,
+   "parts": 55,
+   "faces": 150180,
+   "vehicleParts": 13,
+   "materials": 32,
+   "finishes": [
+    "body-atlas",
+    "brake",
+    "instrument",
+    "interior",
+    "transparent",
+    "wheel-atlas",
+    "wheel-trim"
+   ],
+   "error": 8.615987212579057e-8,
+   "geometry": {
+    "skipped": 15204,
+    "constant": 0,
+    "mirrored": 44088
+   },
+   "pack": {
+    "bytes": 16232076,
+    "corners": 450540,
+    "parts": 55,
+    "mirrored": 132264,
+    "normal": 0.0034753386668735058,
+    "tangent": 0.003393671766068725,
+    "maxDot": 7.316941474933003e-8,
+    "colour": 0.00000762939453125,
+    "legacy": 0.000007691910969387372,
+    "sha256": "d822f6f945d1b1b6d4c53fd23c7e22bd4a895cb6e6f726de358bf6a9a34ffb47"
+   },
+   "source": "d27073e3bf158fb97102fb76c0eae459b930ddca4c7c317fc30192fcc216d4d9"
+  },
+  {
+   "model": "city",
+   "bytes": 695328356,
+   "tiles": 38067,
+   "issues": {
+    "numErrors": 0,
+    "numWarnings": 0,
+    "numInfos": 65299,
+    "numHints": 0,
+    "truncated": false
+   },
+   "codes": {
+    "UNUSED_MESH_TANGENT": 48445,
+    "UNUSED_OBJECT": 16854
+   },
+   "sha256": "12072e75ae0b4c9e7b5ddfc775ecf170cbdfe9515391193116f16d2e05290b9b",
+   "nodes": 18798,
+   "meshes": 18794,
+   "parts": 48445,
+   "faces": 3468972,
+   "vehicleParts": 13,
+   "materials": 675,
+   "finishes": [
+    "asphalt",
+    "body-atlas",
+    "brake",
+    "cladding",
+    "fins",
+    "instrument",
+    "interior",
+    "pavement",
+    "surface",
+    "transparent",
+    "vegetation",
+    "wheel-atlas",
+    "wheel-trim"
+   ],
+   "error": 9.816379531457642e-8,
+   "geometry": {
+    "skipped": 33007,
+    "constant": 96064,
+    "mirrored": 46703
+   },
+   "pack": {
+    "bytes": 385196224,
+    "corners": 10406916,
+    "parts": 48445,
+    "mirrored": 140109,
+    "normal": 0.003643489814431276,
+    "tangent": 0.003821871548952879,
+    "maxDot": 7.757771330885177e-8,
+    "colour": 0.00000762939453125,
+    "legacy": 0.000007677873595124396,
+    "sha256": "a9a6b769ac1cb7ecbc7a1e48db1a6100b15e7270d2d55f40a29ca739c12abefb"
+   },
+   "source": "d27073e3bf158fb97102fb76c0eae459b930ddca4c7c317fc30192fcc216d4d9"
+  }
+ ],
+ "passes": [
+  "e1b25915dede03640a738dd351d12630a2275d4af3b72a5f3ace084e315a49a2",
+  "e1b25915dede03640a738dd351d12630a2275d4af3b72a5f3ace084e315a49a2"
+ ]
+}
