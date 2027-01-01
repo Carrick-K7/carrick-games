@@ -11,6 +11,15 @@ GlobalFonts.registerFromPath('/usr/share/fonts/opentype/noto/NotoSansCJK-Regular
 globalThis.document={createElement:()=>createCanvas(1,1),getElementById:()=>null}
 const {materials}=await import('../../dist/render.js')
 async function select(){
+ if(site==='foyer'){
+  const {prepareFoyer}=await import('../../dist/cloud-foyer-art.js')
+  const s=prepareFoyer()
+  return ['坂田云谷 3B   ·   首层门厅',[
+   ['洞石',s.stone],['对纹背墙',s.slab],['地砖',s.floor],['木饰面',s.walnut],
+   ['古铜',s.bronze],['通透玻璃',s.glass],['门楣',s.number],['接待牌',s.register],
+   ['嵌入地垫',s.mat],['外廊铺地',s.apron]
+  ]]
+ }
  if(site==='cloud'){
   const {prepareKitchen}=await import('../../dist/cloud-oven-art.js')
   const s=prepareKitchen()
@@ -77,7 +86,7 @@ function inspect(map){
  return {hash,w,h,flags,mips,levels,clipped:hist[0]+hist[255],...(flags&4?{alpha:[lo,hi]}:{})}
 }
 const cols=site==='cloud'?2:entries.length%3===0?3:2
-const side=site==='cloud'?1024:512,stride=side*2+96
+const side=site==='cloud'||site==='foyer'?1024:512,stride=side*2+96
 const sheet=createCanvas(96+cols*stride,198+Math.ceil(entries.length/cols)*634),g=sheet.getContext('2d')
 const fill=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h)}
 const label=(x,y,size,color,text)=>{
@@ -86,7 +95,7 @@ const label=(x,y,size,color,text)=>{
  g.fillText(text,x,y)
 }
 fill(0,0,sheet.width,sheet.height,'#10191f')
-label(64,73,40,'#faf3dc',(site==='cloud'?'深圳':'新加坡')+'  /  '+title)
+label(64,73,40,'#faf3dc',(site==='cloud'||site==='foyer'?'深圳':'新加坡')+'  /  '+title)
 label(64,122,24,'#a8c1ce','CARRICK REALITY     /     表面贴图原尺寸 1∶1     /     左为白天，右为夜间     /     Y′ 为 8 位亮度的第 5、50、95 百分位')
 const records=entries.map(([name,id],i)=>{
  const x=64+i%cols*stride,y=170+Math.floor(i/cols)*634

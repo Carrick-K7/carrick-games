@@ -9,14 +9,16 @@ import {gunzipSync,gzipSync} from 'node:zlib'
 import {readBrass,validateBrass} from './interchange-series.mjs'
 import {checkInterchange} from './interchange-audit.mjs'
 import {cameras} from './cameras.mjs'
+import {auditFoyer} from './foyer-proof.mjs'
 import {readSeries,validateSeries} from './repeat.mjs'
 
 const native=process.argv[2]==='--display'
 const [site,root,out]=process.argv.slice(native?3:2)
-const dual=['interchange','cloud'].includes(site)
+const dual=['interchange','cloud','foyer'].includes(site)
 assert(!native||dual)
 const scenes={
  interchange:{previous:'tarmac',version:'2.16.1',groups:['boon','rail','tailor'],control:'tailor',maps:9},
+ foyer:{previous:'cloud',version:'2.17.1',groups:['foyer','portico','b203'],maps:10,control:'b203'},
  cloud:{previous:'interchange',version:'2.17.0',groups:['b203','walkway','neighbours'],maps:7,control:'neighbours'},
  tarmac:{previous:'axle',version:'2.16.0',groups:['paving','flow','bore'],maps:2,control:'bore'},
  axle:{previous:'medicine',version:'2.15.0',groups:['axle','rotation','medicine'],maps:1,control:'medicine',same:['partner0','partner2','cockpit0','cockpit2']},
@@ -180,6 +182,10 @@ for(const ext of ['png','jpg']){
  for(const [name,before,after]of hashes){
   assert(valid(before)&&valid(after))
   assert.equal(before===after,same(name),name)
+ }
+ if(site==='foyer'){
+  auditFoyer(proofs[ext],scale)
+  continue
  }
  if(site==='interchange'){
   checkInterchange(proofs[ext],take)

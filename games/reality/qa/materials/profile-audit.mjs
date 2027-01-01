@@ -8,6 +8,7 @@ import {createHash} from 'node:crypto'
 const sample=process.argv[2]??'desktop'
 const sites={
  interchange:['index.html','sg-boon-fixtures.js','sg-boon-hall.js','sg-occlusion.js','sg-world.js'],
+ foyer:['cloud-counter.js','cloud-foyer-art.js','cloud-foyer.js','cloud-park.js','cloud-travertine.js','index.html'],
  cloud:['cloud-bakehouse.js','cloud-oak.js','cloud-oven-art.js','cloud-park.js','cloud-pastries.js','geo.js','index.html','retail.js'],
  tarmac:['index.html','render.js','render.wasm','sg-aggregate.js','sg-busway.js','sg-chip.js','sg-road.js'],
  axle:['index.html','render.js','sg-a22-press.js','sg-a22-running.js','sg-fleet.js','sg-rubber.js'],

@@ -1,0 +1,189 @@
+{
+ "label": "Cloud Park 3B · honed travertine, cross-cut pores and carbonate bedding",
+ "name": "SZ_Travertine",
+ "type": "graph",
+ "node_position": {
+  "x": 0,
+  "y": 0
+ },
+ "parameters": {},
+ "nodes": [
+  {
+   "name": "mineral",
+   "type": "noise_white",
+   "node_position": {
+    "x": -520,
+    "y": -400
+   },
+   "parameters": {
+    "size": 9
+   },
+   "seed_int": 424063,
+   "seed_locked": true
+  },
+  {
+   "name": "bands",
+   "type": "perlin",
+   "node_position": {
+    "x": -520,
+    "y": -150
+   },
+   "parameters": {
+    "scale_x": 5,
+    "scale_y": 23,
+    "iterations": 5,
+    "persistence": 0.66
+   },
+   "seed_int": 429332,
+   "seed_locked": true
+  },
+  {
+   "name": "flow",
+   "type": "perlin",
+   "node_position": {
+    "x": -520,
+    "y": 100
+   },
+   "parameters": {
+    "scale_x": 3,
+    "scale_y": 5,
+    "iterations": 4,
+    "persistence": 0.53
+   },
+   "seed_int": 434601,
+   "seed_locked": true
+  },
+  {
+   "name": "vugs",
+   "type": "noise_anisotropic",
+   "node_position": {
+    "x": -520,
+    "y": 350
+   },
+   "parameters": {
+    "scale_x": 56,
+    "scale_y": 183,
+    "smoothness": 0.36,
+    "interpolation": 1
+   },
+   "seed_int": 439870,
+   "seed_locked": true
+  },
+  {
+   "name": "travertine",
+   "type": "shader",
+   "node_position": {
+    "x": -30,
+    "y": 30
+   },
+   "parameters": {},
+   "seed_int": 445139,
+   "seed_locked": true,
+   "shader_model": {
+    "name": "Ivory vein-cut travertine",
+    "global": "",
+    "instance": "",
+    "inputs": [
+     {
+      "name": "mineral",
+      "type": "f",
+      "label": "mineral",
+      "default": "0.5"
+     },
+     {
+      "name": "bands",
+      "type": "f",
+      "label": "bands",
+      "default": "0.5"
+     },
+     {
+      "name": "flow",
+      "type": "f",
+      "label": "flow",
+      "default": "0.5"
+     },
+     {
+      "name": "vugs",
+      "type": "f",
+      "label": "vugs",
+      "default": "0.5"
+     }
+    ],
+    "parameters": [],
+    "outputs": [
+     {
+      "type": "rgb",
+      "rgb": "$(name_uv)_rgb"
+     }
+    ],
+    "code": [
+     "float $(name_uv)_w = $flow($uv) - 0.5;",
+     "float $(name_uv)_s = $bands($uv) - 0.5;",
+     "float $(name_uv)_v = $vugs($uv);",
+     "float $(name_uv)_p = $mineral($uv) - 0.5;",
+     "float $(name_uv)_z = 6.28318530718*(9.0*($uv).y+0.317*$(name_uv)_w+0.094*$(name_uv)_s);",
+     "float $(name_uv)_r = sin($(name_uv)_z+0.327*sin(6.28318530718*($uv).x));",
+     "float $(name_uv)_f = sin($(name_uv)_z*3.0+$(name_uv)_w*5.0);",
+     "float $(name_uv)_weather = smoothstep(0.42,0.88,$(name_uv)_r);",
+     "float $(name_uv)_holes = smoothstep(0.21,0.36,0.5-$(name_uv)_v+0.12*$(name_uv)_p);",
+     "float $(name_uv)_t = 0.60 + 0.265*$(name_uv)_s + 0.113*$(name_uv)_w + 0.08*$(name_uv)_p - 0.018*$(name_uv)_r + 0.058*smoothstep(0.76,0.99,$(name_uv)_f) - $(name_uv)_holes*(0.149+0.21*$(name_uv)_weather);",
+     "vec3 $(name_uv)_rgb = vec3(clamp($(name_uv)_t,0.04,0.97));"
+    ]
+   }
+  },
+  {
+   "name": "Material",
+   "type": "material",
+   "node_position": {
+    "x": 365,
+    "y": 30
+   },
+   "parameters": {
+    "albedo_color": {
+     "a": 1,
+     "r": 1,
+     "g": 1,
+     "b": 1,
+     "type": "Color"
+    },
+    "size": 9,
+    "roughness": 0.54,
+    "metallic": 0
+   },
+   "seed_int": 450408,
+   "seed_locked": true
+  }
+ ],
+ "connections": [
+  {
+   "from": "mineral",
+   "from_port": 0,
+   "to": "travertine",
+   "to_port": 0
+  },
+  {
+   "from": "bands",
+   "from_port": 0,
+   "to": "travertine",
+   "to_port": 1
+  },
+  {
+   "from": "flow",
+   "from_port": 0,
+   "to": "travertine",
+   "to_port": 2
+  },
+  {
+   "from": "vugs",
+   "from_port": 0,
+   "to": "travertine",
+   "to_port": 3
+  },
+  {
+   "from": "travertine",
+   "from_port": 0,
+   "to": "Material",
+   "to_port": 0
+  }
+ ]
+}
