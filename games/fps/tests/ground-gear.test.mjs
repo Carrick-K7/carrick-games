@@ -1,20 +1,20 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {resolveObjectURL} from 'node:buffer'
-import {gearContact} from '../dist/preparation.js?v=2.22.53'
+import {gearContact} from '../dist/preparation.js?v=2.22.54'
 import {createCanvas} from '@napi-rs/canvas'
 import * as T from '../dist/vendor/three.core.js'
 import {loadArt} from '../tools/framebench.cjs'
 import {looseViews} from '../tools/study-views.mjs'
-import {dress} from '../dist/collection.js?v=2.22.53'
-import {paint} from '../dist/geo.js?v=2.22.53'
-import {galleryItems} from '../dist/loadout.js?v=2.22.53'
-import {deckAt} from '../dist/layout.js?v=2.22.53'
-import {refineContact} from '../dist/squad.js?v=2.22.53'
-import {Display} from '../dist/render.js?v=2.22.53'
-import {spans,dispatch} from '../dist/elevation.js?v=2.22.53'
-import {serviceSteps} from '../dist/viaduct.js?v=2.22.53'
-import {Round} from '../dist/sim.js?v=2.22.53'
+import {dress} from '../dist/collection.js?v=2.22.54'
+import {paint} from '../dist/geo.js?v=2.22.54'
+import {galleryItems} from '../dist/loadout.js?v=2.22.54'
+import {deckAt} from '../dist/layout.js?v=2.22.54'
+import {refineContact} from '../dist/squad.js?v=2.22.54'
+import {Display} from '../dist/render.js?v=2.22.54'
+import {spans,dispatch} from '../dist/elevation.js?v=2.22.54'
+import {serviceSteps} from '../dist/viaduct.js?v=2.22.54'
+import {Round} from '../dist/sim.js?v=2.22.54'
 globalThis.document={createElement:()=>createCanvas(1,1)}
 const art=await loadArt(),materials=dress(paint(art),art)
 const r=new Round({seed:482,format:0})
@@ -214,7 +214,7 @@ try{
  assert.equal(requests[0].priority,'low')
  assert.match(requests[0].url,/^art\/gear-contact\.webp\?v=[a-f0-9]{16}$/)
  valid=false
- const isolated=await import('../dist/preparation.js?v=2.22.53#short-sheet')
+ const isolated=await import('../dist/preparation.js?v=2.22.54#short-sheet')
  assert.equal(await isolated.gearContact(),undefined)
  assert.equal(requests.length,2)
 }finally{Object.assign(globalThis,original)}

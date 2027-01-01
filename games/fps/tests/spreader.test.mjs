@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import * as T from '../dist/vendor/three.core.js'
-import {Pack} from '../dist/geo.js?v=2.22.53'
-import {makePort} from '../dist/world.js?v=2.22.53'
-import {halls} from '../dist/layout.js?v=2.22.53'
-import {spreader,hoist} from '../dist/district.js?v=2.22.53'
+import {Pack} from '../dist/geo.js?v=2.22.54'
+import {makePort} from '../dist/world.js?v=2.22.54'
+import {halls} from '../dist/layout.js?v=2.22.54'
+import {spreader,hoist} from '../dist/district.js?v=2.22.54'
 import {quayViews} from '../tools/study-views.mjs'
 
 const outline=new Pack(),trim=new Pack()

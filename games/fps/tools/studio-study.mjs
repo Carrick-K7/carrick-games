@@ -8,7 +8,8 @@ import {join,extname} from 'node:path'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {equipment,blades} from '../dist/loadout.js'
-import {sockets} from '../dist/attachments.js'
+import {sockets,variantsFor} from '../dist/attachments.js'
+import {inspectionBuilds,inspectionKits} from './review-views.mjs'
 
 const [label,...args]=process.argv.slice(2)
 assert(/^[a-zA-Z0-9][a-zA-Z0-9_-]+$/.test(label||''),'Specify a new name for this capture')
@@ -18,7 +19,7 @@ assert(width>=320&&width<=4096&&height>=360&&height<=2560)
 const scale=Number(option('scale','1'))
 assert([1,1.25,1.5,2,3].includes(scale))
 const kind=option('page','rack')
-assert(['rack','catalog','bench','scores'].includes(kind))
+assert(['rack','catalog','bench','scores','matrix'].includes(kind))
 const gallery=kind==='catalog',select=option('only','')
 const show=select?select.split(',').map(Number):gallery?Array.from({length:equipment.length+3},(_,i)=>i):
  kind==='rack'?equipment:equipment.filter(id=>!blades.includes(id))
@@ -48,6 +49,7 @@ try{
  })
  await page.goto(origin+(gallery?'/#models':'/#armory/m4a1'),{waitUntil:'domcontentloaded'})
  const selector=gallery?'#orbit':'#kitStage'
+ const kits=kind==='matrix'?inspectionKits():null
  const click=async selector=>page.locator(selector).first().evaluate(button=>button.click())
  await page.waitForSelector(gallery?'[data-pick="0"][aria-pressed=true]':'#kitStage[title]',{timeout:60000})
  // Fetch the same detail assets a user would get by paging through the list.
@@ -101,6 +103,34 @@ try{
    continue
   }
   await click('[data-upgrade]')
+  if(kits){
+   for(const {kind:preset,mask,parts} of inspectionBuilds(id,kits.get(id))){
+    // Select the same four real configurations as the field views.
+    // Drive only the visible workflow. Checking the selected part on
+    // every card catches a stale preview or leaked choice on a new gun.
+    await click('[data-fit="clear"]')
+    for(const [bit,key] of parts){
+     const slot='[data-mod="'+bit+'"]'
+     if(await page.locator(slot).getAttribute('data-piece')===key)continue
+     await click(slot)
+     await click('[data-rail="'+bit+'"] [data-piece="'+key+'"]')
+     await click('[data-apply]')
+    }
+    const active=await page.locator('[data-mod]').evaluateAll(list=>
+     list.map(b=>[+b.dataset.mod,b.dataset.piece]))
+    const base=variantsFor(id,1).find(v=>v.code===0).key
+    assert.deepEqual(active,sockets[id].map(({bit})=>
+     [bit,parts.find(p=>p[0]===bit)?.[1]??(bit===1?base:'')]))
+    await click('[data-back]')
+    await frame('inspect-'+id+'-'+preset)
+    const row=frames.at(-1)
+    assert.equal(row.detail,'studio')
+    row.mask=mask
+    row.parts=active
+    if(preset!=='kit')await click('[data-upgrade]')
+   }
+   continue
+  }
   await click('[data-fit="fill"]')
   await frame('build-'+id)
   for(const {bit} of sockets[id]){
