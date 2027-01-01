@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {createCanvas} from '@napi-rs/canvas'
 import * as T from '../dist/vendor/three.core.js'
-import {sheets,vapor} from '../dist/volume.js?v=2.22.64'
-import {plumeSheet,plumeSource} from '../dist/preparation.js?v=2.22.64'
+import {sheets,vapor} from '../dist/volume.js?v=2.22.65'
+import {plumeSheet,plumeSource} from '../dist/preparation.js?v=2.22.65'
 
 const original={fetch,Image:globalThis.Image,document:globalThis.document,createImageBitmap:globalThis.createImageBitmap}
 const raw=await readFile(new URL('../dist/art/plumes.webp',import.meta.url))

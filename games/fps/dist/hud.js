@@ -1,21 +1,21 @@
-import {roofs,roofAt} from './roofs.js?v=2.22.64'
-import {armorHP} from './armor.js?v=2.22.64'
-import {cast,fuseLeft} from './handling.js?v=2.22.64'
-import {support,sightName} from './attachments.js?v=2.22.64'
-import {badges} from './ui.js?v=2.22.64'
+import {roofs,roofAt} from './roofs.js?v=2.22.65'
+import {armorHP} from './armor.js?v=2.22.65'
+import {cast,fuseLeft} from './handling.js?v=2.22.65'
+import {support,sightName} from './attachments.js?v=2.22.65'
+import {badges} from './ui.js?v=2.22.65'
 const icons=new Map()
 function itemGlyph(c,id,x,y,scale,tint){
  if(typeof Path2D==='undefined'||!badges[id])return
  if(!icons.has(id))icons.set(id,new Path2D(badges[id]))
  c.save();c.translate(x,y);c.scale(scale,scale);c.fillStyle=tint;c.fill(icons.get(id),'evenodd');c.restore()
 }
-import {formats,stations,sideName} from './matches.js?v=2.22.64'
-import {spans,spanAt,overhang,dispatch,dispatchFloor} from './elevation.js?v=2.22.64'
-import {coast,sectorName,tracks} from './harbour.js?v=2.22.64'
-import {cueLayer,Confirmation,DamageIndicator} from './confirmation.js?v=2.22.64'
-import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.22.64'
-import {roomAt,deckAt} from './layout.js?v=2.22.64'
-import {clamp,zones,dist,clear,kits} from './world.js?v=2.22.64';
+import {formats,stations,sideName} from './matches.js?v=2.22.65'
+import {spans,spanAt,overhang,dispatch,dispatchFloor} from './elevation.js?v=2.22.65'
+import {coast,sectorName,tracks} from './harbour.js?v=2.22.65'
+import {cueLayer,Confirmation,DamageIndicator} from './confirmation.js?v=2.22.65'
+import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.22.65'
+import {roomAt,deckAt} from './layout.js?v=2.22.65'
+import {clamp,zones,dist,clear,kits} from './world.js?v=2.22.65';
 const PI=Math.PI,blue='#5ad8ff',green='#6af0ad',red='#ff694d',white='#f5fafc',gray='#b6c4ce',dark='#07141cba',gold='#ffc33b';
 const font='Arial,"Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 const time=t=>String(Math.max(0,t/60|0)).padStart(2,'0')+':'+String(Math.max(0,t%60|0)).padStart(2,'0');
@@ -134,9 +134,22 @@ function interiorMap(c,r,ox,oz,scale,full){
   }
  }
 }
+// A fractional clip and a gradient with fractional edges can both stall
+// the first accelerated overlay. Round each edge in physical pixels, then
+// map it back. Leave the projection, text and gradient stops untouched.
+function panelRect(c,x,y,w,h){
+ const m=c.getTransform?.()
+ if(!m||m.b||m.c||!m.a||!m.d)return [x,y,w,h]
+ const left=Math.round(m.e+x*m.a),top=Math.round(m.f+y*m.d)
+ const right=Math.round(m.e+(x+w)*m.a),bottom=Math.round(m.f+(y+h)*m.d)
+ return [(left-m.e)/m.a,(top-m.f)/m.d,(right-left)/m.a,(bottom-top)/m.d]
+}
 export function chart(c,r,x,y,w,h,full=true){
  const p=r.p,scale=full?Math.min(w/(coast.x*2+10),h/(coast.z*2+14)):w/(galleryAt(p.x,p.z)?43:102),ox=x+w/2-(full?0:p.x)*scale,oz=y+h/2-(full?0:p.z)*scale;
- c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
+ c.save();c.beginPath()
+ if(full)c.rect(x,y,w,h)
+ else c.rect(...panelRect(c,x,y,w,h))
+ c.clip()
  fill(c,x,y,w,h,'#081821cd');fill(c,ox-coast.x*scale,oz-coast.z*scale,2*coast.x*scale,2*coast.z*scale,'#314249c7');
  for(const a of tracks)for(const s of [-1,1])line(c,ox+(a+s)*scale,oz+96*scale,ox+(a+s)*scale,oz+coast.z*scale,'#afc3c6aa',.9)
  if(full){
@@ -737,9 +750,9 @@ export class Interface{
    }
    const plate=c.createLinearGradient(-228,0,0,0)
    plate.addColorStop(0,'#07182496');plate.addColorStop(1,'#071623dd')
-   if(operating||p.climb)fill(c,-228,0,228,extra,plate)
-   else{
-    fill(c,-228,-76,228,76+extra,plate)
+   const top=operating||p.climb?0:-76
+   fill(c,...panelRect(c,-228,top,228,extra-top),plate)
+   if(!operating&&!p.climb){
     hud(r.gun.name,-213,-59,18,white,'left','Barlow,'+font)
     const status=support(r)>.9?'脚架展开':r.gun.mask?sightName(r.gun)+(r.gun.laser?(r.laserOn?' · L 开':' · L 关'):''):r.gun.type
     hud(p.ride?'车载炮':status,-14,-59,13,r.laserOn?r.gun.laserColor??green:'#c7d6df','right')

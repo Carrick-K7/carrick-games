@@ -3,9 +3,9 @@ import {resolveObjectURL} from 'node:buffer'
 import {readFileSync} from 'node:fs'
 import {loadImage} from '@napi-rs/canvas'
 import * as T from '../dist/vendor/three.module.js'
-import {primeFinishes,finishProp} from '../dist/collection.js?v=2.22.64'
-import {finishQueue,propDetail} from '../dist/preparation.js?v=2.22.64'
-import {Daylight} from '../dist/daylight.js?v=2.22.64'
+import {primeFinishes,finishProp} from '../dist/collection.js?v=2.22.65'
+import {finishQueue,propDetail} from '../dist/preparation.js?v=2.22.65'
+import {Daylight} from '../dist/daylight.js?v=2.22.65'
 
 const original={fetch:globalThis.fetch,Image:globalThis.Image,warn:console.warn}
 try{

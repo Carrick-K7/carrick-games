@@ -1,10 +1,10 @@
-import {tricks} from './tricks.js?v=2.22.64'
+import {tricks} from './tricks.js?v=2.22.65'
 // Stylized props in art space. Both animations share one interaction clock.
 // Keep the two handle strips independent. Bake the accent layers together
 // so the small decals don't become individual WebGL submissions.
 import * as T from './vendor/three.core.js'
-import {knifeTime} from './loadout.js?v=2.22.64'
-import {path} from './handling.js?v=2.22.64'
+import {knifeTime} from './loadout.js?v=2.22.65'
+import {path} from './handling.js?v=2.22.65'
 const tau=2*Math.PI
 const cache=new Map()
 function sculpt(id){

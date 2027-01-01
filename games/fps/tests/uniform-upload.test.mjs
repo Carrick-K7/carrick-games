@@ -3,8 +3,8 @@ import {readFileSync} from 'node:fs'
 import {resolveObjectURL} from 'node:buffer'
 import {createCanvas,loadImage} from '@napi-rs/canvas'
 import {SRGBColorSpace} from '../dist/vendor/three.core.js'
-import {dress} from '../dist/collection.js?v=2.22.64'
-import {prepare,refineField} from '../dist/preparation.js?v=2.22.64'
+import {dress} from '../dist/collection.js?v=2.22.65'
+import {prepare,refineField} from '../dist/preparation.js?v=2.22.65'
 
 // Both previews have the master's dimensions. Use actual images and the
 // production subscriber. Simulate GL's first-use and upload callbacks only.

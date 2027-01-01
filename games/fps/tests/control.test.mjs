@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.22.64'
-import {control,updateControl} from '../dist/control.js?v=2.22.64'
-import {sideName} from '../dist/matches.js?v=2.22.64'
-import {positions} from '../dist/spawn.js?v=2.22.64'
-import {dist,free,clear} from '../dist/world.js?v=2.22.64'
-import {galleries} from '../dist/gallery.js?v=2.22.64'
-import {outcome} from '../dist/outcome.js?v=2.22.64'
+import {Round} from '../dist/sim.js?v=2.22.65'
+import {control,updateControl} from '../dist/control.js?v=2.22.65'
+import {sideName} from '../dist/matches.js?v=2.22.65'
+import {positions} from '../dist/spawn.js?v=2.22.65'
+import {dist,free,clear} from '../dist/world.js?v=2.22.65'
+import {galleries} from '../dist/gallery.js?v=2.22.65'
+import {outcome} from '../dist/outcome.js?v=2.22.65'
 const log=[]
 const round=(team=0)=>new Round({seed:123,team,format:3},(kind,e)=>{if(kind==='control')log.push(e)})
 const put=(a,q)=>Object.assign(a,{x:q.x,z:q.z,y:q.y??0,hp:100})
