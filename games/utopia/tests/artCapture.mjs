@@ -1,4 +1,5 @@
 import { floorViews } from './floorViews.mjs'
+import { lagoonViews } from './lagoonViews.mjs'
 import { strandViews } from './strandViews.mjs'
 import { seaViews } from './seaViews.mjs'
 import { farmViews } from './farmViews.mjs'
@@ -38,6 +39,7 @@ const storeys = ['floorSun','floorRain','floorDetail'].includes(suite)
 if (storeys) samples.push(...floorViews(suite,lights))
 if (['icons','vistas','building','compass'].includes(suite)) samples.push(...skylineViews(suite,lights))
 if (['airframes','terminal','gates'].includes(suite)) samples.push(...flightViews(suite,lights))
+if (['patches','polyps','snell'].includes(suite)) samples.push(...lagoonViews(suite,lights))
 if (['breakwaters','beaches','beachcombing','strandContext'].includes(suite)) samples.push(...strandViews(suite,lights))
 if (['waves','harbours','wake'].includes(suite)) samples.push(...seaViews(suite,lights))
 if (['cottages','crops','harvest'].includes(suite)) samples.push(...farmViews(suite,lights))

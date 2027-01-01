@@ -9,11 +9,17 @@ export const coastNorth=-677
 
 // Height of the actual diving terrain (world Y). The same ripples place
 // coral and shells, colour the lagoon and limit the optical path on top.
-const lagoonY = (x: number, z: number) =>
-  -6 +
+// The two gullies meet well below the observation paths. The chart and
+// reef use the same height function, including every rippled sand bar.
+const lagoonY = (x: number, z: number) =>{
+  const c=x-88.4-6.52*sin(.161*z)-.35*(z-244)
+  const b=z-252.25+4.05*sin(.133*x)+.24*(x-106)
+  const cut=.642/(1+.121*c*c)+.497/(1+.201*b*b)
+  return -6 - cut +
   0.13 * sin(0.37 * x + 0.26 * z) +
   0.1 * sin(0.61 * z - 0.09 * x) +
   0.047 * cos(2.4 * x + 0.41 * sin(z) + 0.52 * z)
+}
 
 export const smoothWater=(x:number)=>{
   const t=clamp(x)

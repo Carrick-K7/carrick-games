@@ -40,15 +40,15 @@ export class LocalShade {
   // A room sees the footprint beneath its lights. In the street the
   // projection shares the sun vector and blends into the city shadow.
   aim(eye:T.Camera, sun:T.Vector3, frame:T.Vector4, room:T.Vector4, windows:T.Vector4,
-    day:number, refresh:boolean, enclosed:boolean) {
+    day:number, refresh:boolean, enclosed:boolean, diving=false) {
     const inside=room.x>0, h=eye.position.y
     const strength=inside?1:smooth((22-h)/9)*smooth((day-.035)/.19)
-    if(!this.resolution || h< -1 || strength<=0) {
+    if(!this.resolution || (!diving&&h< -1) || strength<=0) {
       this.params.w=0
       this.valid=false
       return false
     }
-    const half=inside?Math.hypot(room.x,room.y)+.27:14
+    const half=inside?Math.hypot(room.x,room.y)+.27:diving?11:14
     const l=this.camera
     if(inside){
       // Start below the pendant shade so it cannot throw a black disk
@@ -77,6 +77,11 @@ export class LocalShade {
       // An integer number of texels on the light-space axes keeps the
       // projected pattern fixed when the cache follows the observer.
       this.direction.copy(sun).normalize()
+      if(diving){
+        // Refraction towards the surface normal, also used by lagoonLight.
+        const v=this.direction.multiplyScalar(.75019)
+        v.y=Math.sqrt(1-v.x*v.x-v.z*v.z)
+      }
       this.right.crossVectors(l.up,this.direction).normalize()
       this.vertical.crossVectors(this.direction,this.right)
       this.point.set(0,0,0)
@@ -95,11 +100,11 @@ export class LocalShade {
     this.valid=true
     return true
   }
-  render(d: Display, refresh:boolean, enclosed:boolean) {
+  render(d: Display, refresh:boolean, enclosed:boolean, diving=false) {
     const { r, cam, scene, u }=d, l=this.camera
-    const review=this.aim(cam,u.sun.value,u.roomFrame.value,u.roomExtent.value,u.roomWindow.value,u.day.value,refresh,enclosed)
+    const review=this.aim(cam,u.sun.value,u.roomFrame.value,u.roomExtent.value,u.roomWindow.value,u.day.value,refresh,enclosed,diving)
     if(!this.params.w)return
-    const outdoors=this.params.w>0 && !enclosed
+    const outdoors=this.params.w>0 && !enclosed && !diving
     const tile=(index:number)=>{
       const s=this.resolution
       this.atlas.viewport.set(index*s,0,s,s)
