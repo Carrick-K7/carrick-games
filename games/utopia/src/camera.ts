@@ -134,10 +134,10 @@ export class CameraRig {
     this.rideDistance = 1
     this.activity = w.rides
     w.rides.enter(mode, w.t)
-    if (mode === 'dive') {
-      // Start the shot at the swimmer. A flight from a remote camera to
-      // this short underwater orbit could pass right through the wheel.
-      const eye = w.rides.breakers.camera('dive', w.t)
+    if (mode === 'dive' || mode === 'wheel') {
+      // A flight from a distant viewpoint can cross the wheel rim or its
+      // piers. Start on the current orbit of the swimmer or cabin.
+      const eye = w.rides.breakers.camera(mode, w.t)
       Object.assign(this.now, eye)
       Object.assign(this.goal, eye)
     }

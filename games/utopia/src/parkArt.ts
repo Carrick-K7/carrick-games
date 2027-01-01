@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { Kit, cream, paper, gold, ink, glass, custom, labels, sign } from './kit.ts'
+import { bayTurn, frame as wheelFrame, rotateWheel } from './observationWheel.ts'
+import { Kit, cream, gold, ink, custom, labels, sign } from './kit.ts'
 import { pi, TAU, cos, sin, mod, rand, clamp } from './math.ts'
 import { palm, grass } from './botany.ts'
 
@@ -181,28 +182,7 @@ function podium(k: Kit, x: number, z: number, w: number, d: number, paint: numbe
 function wheel(k: Kit) {
   podium(k, 98, 157, 35, 20, teal)
   k.at(98, 0, 157)
-  for (const s of opposite) {
-    for (const side of opposite) {
-      k.rod(7.7 * s, 0.29, 6.7 * side, 0, 20.1, 2.44 * side, 0.79, paper)
-      k.rod(6.52 * s, 0.29, 6.4 * side, 0, 20.1, 2.44 * side, 0.29, teal)
-      k.add('round', 7.02 * s, 0.78, 6.59 * side, 2.5, 1.17, 1.54, teal)
-    }
-    k.rod(0, 20.1, s * 2.35, 0, 20.1, s * 3.17, 4.3, teal)
-    k.rod(0, 20.1, s * 3.11, 0, 20.1, s * 3.32, 3.5, cream, 9)
-    k.rod(0, 20.1, s * 3.25, 0, 20.1, s * 3.55, 2.91, red)
-    k.ball(0, 20.1, s * 3.52, 1.94, 1.94, 0.84, gold, 9)
-    for (const [d, c] of [
-      [31.8, paper],
-      [29.2, teal],
-      [26.7, cream],
-      [11.8, brass],
-    ])
-      k.add('ring', 0, 20.1, 1.3 * s, d, d, d, c, d === 29.2 ? 9 : 0)
-  }
-  k.rod(0, 20.1, -3, 0, 20.1, 3, 2.66, marine)
-  k.add('round', 0, 0.72, 3.02, 10, 1.28, 3.38, teal)
-  k.box(0, 1.36, 3.02, 10, 0.17, 3.38, cream)
-  for (let i = 0; i < 8; i++) k.box(0, 1.32 - 0.14 * i, 4.9 + i * 0.38, 3.86, 0.21, 0.4, cedar)
+  wheelFrame(k,true)
 }
 const hull = (() => {
   const s = new T.Shape()
@@ -306,7 +286,7 @@ export function parkArt(k: Kit) {
   }
   k.at()
 }
-const turn = (t: number) => (t * TAU) / 88 - pi * 0.5
+const turn = bayTurn
 const arc = (t: number) => sin((t * TAU) / 8) * 0.94
 const spin = (t: number) => (t * TAU) / 12
 export function parkSeat(kind: 'coaster' | 'wheel' | 'ship' | 'swing', t: number) {
@@ -342,38 +322,6 @@ function riders(k: Kit, t: number, near: boolean) {
       }
     }
     k.box(0.28, 1.075, 0, 0.08, 0.105, 1.72, cream)
-  }
-}
-function cabins(k: Kit, t: number, near: boolean) {
-  k.at(98, 20.1, 157)
-  for (let i = 0; i < 24; i++) {
-    const a = turn(t) + (TAU * i) / 24,
-      x = cos(a) * 16,
-      y = sin(a) * 16
-    const c = colors[i % 6]
-    const dx = cos(a + pi / 24),
-      dy = sin(a + pi / 24)
-    for (const s of opposite) {
-      k.rod(0, 0, 0.95 * s, x, y, 1.3 * s, 0.114, paper)
-      if (near) {
-        k.rod(x, y, 1.3 * s, dx * 13.36, dy * 13.36, 1.3 * s, 0.138, teal)
-        k.rod(x, y, 1.3 * s, cos(a - pi / 24) * 13.36, sin(a - pi / 24) * 13.36, 1.3 * s, 0.135, teal)
-        k.rod(dx * 13.36, dy * 13.36, 1.3 * s, 0, 0, 1.15 * s, 0.053, gold, 9)
-        k.ball(x, y, 1.37 * s, 0.39, 0.39, 0.28, gold, 9)
-      }
-    }
-    k.rod(x, y, -1.51, x, y, 1.51, 0.176, brass)
-    k.cyl(x, y - 0.251, 0, 0.263, 0.52, marine)
-    k.add('round', x, y - 1.35, 0, 2.19, 1.18, 2.05, glass, [1, 2, 1, i])
-    k.add('round', x, y - 2.15, 0, 2.31, 0.61, 2.15, c)
-    k.add('round', x, y - 0.641, 0, 2.43, 0.32, 2.23, c)
-    if (!near) continue
-    k.add('round', x, y - 1.849, 0, 2.39, 0.13, 2.22, cream, 9)
-    for (const s of opposite) {
-      k.cyl(x + s * 0.963, y - 1.31, 0.949, 0.129, 1.05, paper)
-      k.cyl(x + s * 0.963, y - 1.31, -0.949, 0.129, 1.05, paper)
-      k.box(x + 0.38, y - 1.31, s * 1.037, 0.092, 1.17, 0.05, paper)
-    }
   }
 }
 function galleon(k: Kit, t: number, near: boolean) {
@@ -430,7 +378,10 @@ export function parkMotion(k: Kit, t: number, eye: { x: number; y: number; z: nu
     c = distance(190, 120),
     g = distance(151, 168),
     s = distance(197, 175)
-  if (w < 650) cabins(k, t, w < 110)
+  if (w < 650) {
+    k.at(98,0,157)
+    rotateWheel(k,t,true,w,eye)
+  }
   if (c < 476) riders(k, t, c < 105)
   if (g < 600) galleon(k, t, g < 104)
   if (s < 470) chairs(k, t, s < 84)
