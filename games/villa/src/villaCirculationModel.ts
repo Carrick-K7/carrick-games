@@ -6,6 +6,7 @@ import { millSection, turnSection, type Section } from './villaArchitecturalStoc
 import type { VillaSurfaces } from './villaEnvelope.js';
 import { dressTimber, exteriorTimber } from './villaWeatheredFinish.js';
 import { STOREY, VILLA_NORTH_RAMPS, VILLA_RAMPS, VILLA_RAILS, type VillaCollider, type VillaRamp } from './villaWorld.js';
+import { markLongProfiles } from './villaProfileViewport.js';
 import { guardTone, terraceGuard } from './villaTerraceGuard.js';
 import type { VillaCloseStock } from './villaCloseStock.js';
 import { fitVillaStairBody, villaStairFinishes } from './villaStairModel.js';
@@ -103,6 +104,7 @@ export function createVillaStairAndGuards(parent: THREE.Object3D, m: VillaSurfac
   }
   const metal=villaMaterial('#584e43',.38,.56);
   metal.name='guard/aged-bronze';metal.vertexColors=true;
+  markLongProfiles(metal);
   /** One flight's handrail: the outer side is its own sweep, the inner side
    *  joins the chain, and both carry real posts and saddles. */
   const flightRail=(r:VillaRamp, chain:RailPoint[], turns:Return[], next:VillaRamp|undefined, first:boolean)=>{

@@ -268,11 +268,23 @@ export function cameras(group){
    take('sign',from(.04,1.531,1.64,2.24,0,1.22))
   }
  }
- if(group==='hall'||group==='slide'){
+ if(group==='hall'||group==='slide'||group==='mail'||group==='hinges'){
   const [,,x,z]=street.B3
   const u=-.9838195801219376,v=.17916203216277257
   const from=(at,d,y=1.58,height=1.34,to=0,depth=0)=>aim(x+at*u-d*v,z+at*v+d*u,x+to*u+depth*v,z+to*v-depth*u,y,height)
-  if(group==='slide'){
+  if(group==='mail'){
+   take('approach',from(.24,.91,1.46,1.23,-1.32,1.15),[0,1,2])
+   take('lower',from(-.41,.54,.81,1.13,-1.23,.72))
+   take('upper',from(.73,.36,1.68,1.54,-1.18,1.12))
+   take('lock',from(-.71,.36,1.54,1.43,-1.21,.59))
+   take('skim',from(-1.01,.54,1.5,1.41,-1.21,.56))
+   take('macro',from(-.51,.28,1.55,1.54,-1.21,.62).with(6,.34))
+   take('plate',from(.16,.41,1.41,1.23,-1.21,.84).with(6,.53))
+   take('roadside',from(0,6.8))
+   take('distant',from(0,31))
+  }else if(group==='hinges'){
+   for(let i=0;i<25;i++)take('brim'+String(i).padStart(2,'0')+'-',from(-.83+i*.06,.41,1.55,1.42,-1.21,.85))
+  }else if(group==='slide'){
    // A two metre sideways walk with the gaze kept parallel to the façade normal.
    for(let i=0;i<=24;i++){
     const s=(i-12)/12

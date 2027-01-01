@@ -1,0 +1,11 @@
+{
+ "schema":1,
+ "unit":"mm",
+ "samples":[
+  {"material":"steel",    "stock":"folded-channel", "gauge":4,   "radius":1.4, "chamfer":0.5, "min":0.6, "max":1.8},
+  {"material":"aluminium","stock":"label-surround", "gauge":5,   "radius":2,   "chamfer":1.2, "min":1.0, "max":2.4},
+  {"material":"polymer",  "stock":"switch-bezel",   "gauge":8,   "radius":2.8, "chamfer":0.7, "min":1.5, "max":3.5},
+  {"material":"concrete", "stock":"drain-coping",   "gauge":110, "radius":12,  "chamfer":8,   "min":7,   "max":18},
+  {"material":"wood",     "stock":"counter-nosing", "gauge":31,  "radius":5,   "chamfer":3,   "min":3,   "max":7}
+ ]
+}

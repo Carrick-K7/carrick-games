@@ -41,6 +41,7 @@ const tools={
   ['sg.a22.centre','cad','wheel-pilot/build','sg-a22-centre','1 mm','wheel centre, +Z outward','wheel'],
   ['sg.a22.axles','cad','wheel-pilot/press','sg-a22-press','1 mm','wheel centre, +Z outward','wheel'],
   ['sg.621.panel','cad','visual/lift','sg-lift-panel','1 mm','panel rear centre, +Z out','front'],
+  ['sg.621.cassette','cad','visual/cassette','sg-cassette','0.01 mm','mailbox centre, +Z out','front'],
   ['sg.78.pull','cad','visual/pull','sg-pull','0.1 mm','upright grip, +Z out','front'],
   ['sg.78.jacket','blender','visual/jacket','sg-jacket','0.5 mm','centre seam, +Z to glass','front'],
   ['sz.b203.bread','blender','visual/oven','cloud-pastries','0.1 mm','tray contact, +Z to glass','front']
@@ -184,7 +185,7 @@ export async function inventory(){
  // QA-only authoring inputs have their own receipts. Never count them
  // as shipped models or allow arbitrary unregistered Python scripts.
  const calibration=['datum.py','datum-blender.py'].map(f=>tag('qa/visual/'+f))
- const bench=['sections.py','bench.py'].map(name=>'qa/production/'+name)
+ const bench=['sections.py','bench.py','edge-radii.py'].map(name=>'qa/production/'+name)
  assert.deepEqual(inputs.sort(),[...sources,...models].map(r=>r.source.path)
   .concat(prototype.path,calibration.map(r=>r.path),bench).sort())
  return {format:2,sources,models,prototype,calibration,legacy,world:world()}

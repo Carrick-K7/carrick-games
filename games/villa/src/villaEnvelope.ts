@@ -12,6 +12,7 @@ import { dressTimber, exteriorTimber, stoneTint, sample01 } from './villaWeather
 import { casePassage, fitFixedLight } from './villaOpeningStock.js';
 import { satinBronze } from './villaDrawnBronze.js';
 import { tagMillMaterial } from './villaMillFinish.js';
+import { markLongProfiles } from './villaProfileViewport.js';
 import { fitExteriorGlass, flashedRoof } from './villaExteriorBuildEnvelope.js';
 import { STOREY, VILLA_BLOCKS, VILLA_OPENING_SCHEDULE, VILLA_SKIRTING_SPANS, type VillaMaterial, type VillaWallSpan } from './villaWorld.js';
 import { VILLA_WEST_WALL as W, VILLA_EAST_WALL as E, VILLA_NORTH_WALL as N, VILLA_SOUTH_WALL as S, VILLA_GARAGE_EXTENT as G } from './villaEstateLayout.js';
@@ -35,6 +36,7 @@ export function createVillaEnvelope(parent: THREE.Object3D, m: VillaSurfaces,
   interior=roomFinishes()) {
   const shell = new VillaModelBuilder(parent, 'villa-fabric-and-joinery');
   const agedBronze = villaMaterial('#52473f', .43, .58), gasket = villaMaterial('#343736', .87);
+  markLongProfiles(agedBronze, interior.board, interior.ceiling);
   const underside = villaMaterial('#ddd2bf', .94); underside.map = m.plaster.map;
   const oiledOak = m.oak.clone(); oiledOak.color.set('#b69472');
   const cutStone = m.stone.clone(); cutStone.color.set('#c4b5a1');

@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import {createCanvas,Path2D} from '@napi-rs/canvas'
 import {loadArt} from '../tools/framebench.cjs'
-import {carryFor} from '../dist/carry.js?v=2.22.60'
+import {carryFor} from '../dist/carry.js?v=2.22.62'
 import {Group,MeshStandardMaterial,Vector3} from '../dist/vendor/three.module.js'
-import {demolitionArt} from '../dist/demolition-art.js?v=2.22.60'
-import {characterPose,bind} from '../dist/motion.js?v=2.22.60'
-import {Round} from '../dist/sim.js?v=2.22.60'
-import {checkMatch,stations} from '../dist/matches.js?v=2.22.60'
-import {Interface} from '../dist/hud.js?v=2.22.60'
-import {deckAt} from '../dist/layout.js?v=2.22.60'
+import {demolitionArt} from '../dist/demolition-art.js?v=2.22.62'
+import {characterPose,bind} from '../dist/motion.js?v=2.22.62'
+import {Round} from '../dist/sim.js?v=2.22.62'
+import {checkMatch,stations} from '../dist/matches.js?v=2.22.62'
+import {Interface} from '../dist/hud.js?v=2.22.62'
+import {deckAt} from '../dist/layout.js?v=2.22.62'
 
 Object.assign(globalThis,{innerWidth:1330,innerHeight:820,devicePixelRatio:1,Path2D})
 const s=new Group(),vm=new Group(),lens={aspect:1.6}

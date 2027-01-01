@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import {de00,lab} from '../tools/colour-difference.mjs'
+import {de00,lab,srgb} from '../tools/colour-difference.mjs'
 import {inspect} from '../tools/mip-study.mjs'
-import {resize} from '../tools/colour-mip.mjs'
+import {resize,balanceCloth} from '../tools/colour-mip.mjs'
 
 // Analytic sources test the filter separately from the original-image
 // comparison. Read RGBA, emit raw BGRA for ffmpeg. A linear midpoint encodes
@@ -20,6 +20,48 @@ for(const lobes of [2,3]){
  for(let i=0;i<3;i++)assert.equal(out[i*4],out[(6-i)*4])
 }
 assert.throws(()=>resize([1,2,3,127],1,1,1,1),/Transparent texel/)
+
+// Cloth repeats on a continuous UV sheet. The central image of a
+// three-by-three repeat is an independent reference for both seams and corners.
+for(const [w,h,width,height] of [[13,11,5,4],[12,15,4,5]])for(const lobes of [2,3]){
+ const pixels=(nx,ny)=>Uint8Array.from({length:nx*ny*4},(_,i)=>{
+  const x=(i>>2)%nx%w,y=Math.floor(i/(nx*4))%h
+  return i%4===3?255:(x*17+y*35+((i%4)*x*y*13))&255
+ })
+ const src=pixels(w,h)
+ const tiled=resize(src,w,h,width,height,lobes,true)
+ const limited=resize(src,w,h,width,height,lobes)
+ const wide=resize(pixels(3*w,3*h),3*w,3*h,3*width,3*height,lobes)
+ assert.notDeepEqual(tiled,limited)
+ for(let y=0;y<height;y++){
+  const start=4*((y+height)*3*width+width)
+  assert.deepEqual(tiled.subarray(y*width*4,(y+1)*width*4),wide.subarray(start,start+4*width))
+ }
+}
+
+// Only the first and last columns can exchange light. Check a
+// black-to-white step, a reversed seam, a constant and a narrow tile.
+{
+ const row=[12,179,66,255,21,80,228,255]
+ const source=Buffer.from([...black,...row,...white,...white,...row,...black,...row,...row])
+ const balanced=balanceCloth(Buffer.from(source),4)
+ for(let y=0;y<3;y++){
+  const i=y*16
+  assert(balanced.subarray(i+4,i+12).equals(source.subarray(i+4,i+12)))
+  assert.equal(balanced[i+3],255);assert.equal(balanced[i+15],255)
+  for(let k=0;k<3;k++){
+   const sum=p=>srgb[p[i+k]]+srgb[p[i+k+12]]
+   assert(Math.abs(sum(balanced)-sum(source))<.009)
+  }
+ }
+ assert.deepEqual([...balanced.subarray(0,4)],[165,165,165,255])
+ assert.deepEqual([...balanced.subarray(12,16)],[207,207,207,255])
+ assert.equal(balanced[0],balanced[28])
+ assert.equal(balanced[12],balanced[16])
+ const tile=Buffer.from(row)
+ for(const w of [0,-1,1.5,3])assert.throws(()=>balanceCloth(tile,w),/cloth width/)
+ assert(balanceCloth(Buffer.from(tile),1).equals(tile))
+}
 
 const norm=(a,b,precision=5e-5)=>assert(Math.abs(a-b)<precision,[a,b].join(' vs '))
 for(const [i,x] of lab(1,1,1).entries())norm(x,i?0:100)
@@ -40,7 +82,18 @@ for(const [first,second,dist] of [
 const data=await inspect()
 assert.equal(data.length,34)
 let total=0,peak=0,tail=0
-for(const {name,colour,energy,alignment,level} of data){
+for(const {name,colour,energy,alignment,level,seams} of data){
+ if(name==='ripstop'){
+  assert(energy>.87&&alignment>.87,level+' cloth structure')
+  assert.equal(seams.length,2)
+  for(const {ratio,loss} of seams){
+   assert(Math.abs(ratio-1)<.22,level+' seam contrast '+ratio)
+   assert(loss<4.15,level+' seam error '+loss)
+  }
+  for(const {median,p95} of colour){
+   assert(median<1.3&&p95<3.3,level+' cloth colour')
+  }
+ }else assert.equal(seams,undefined)
  assert(energy>.28&&energy<1.1,name+' contrast '+energy)
  assert(alignment>.28,name+' spatial alignment '+alignment)
  for(const {count,median,p95} of colour){

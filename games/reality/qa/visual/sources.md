@@ -18,6 +18,7 @@
 | sg.a22.centre | [轮心](../wheel-pilot/build.py) → sg-a22-centre | CAD 半径、深度与螺母，毫米 |
 | sg.a22.axles | [前后轴](../wheel-pilot/press.py) → sg-a22-press | 轮轴居中，局部 Z 向车外，毫米 |
 | sg.621.panel | [电梯](lift.py) → sg-lift-panel | 背板中心，毫米 |
+| sg.621.cassette | [信箱六件](cassette.py) → sg-cassette | 每格门板中心，0.01 毫米，+Z 朝外。含雨挡、卡框、衬卡与三层锁具 |
 | sg.78.pull | [门拉手](pull.py) → sg-pull | 玻璃面，0.1 毫米 |
 | sg.78.jacket | [西装](jacket.py) → sg-jacket | 中缝居中，0.5 毫米 |
 | sz.b203.bread | [四种面包](oven.py) → cloud-pastries | 托盘接触面，0.1 毫米 |

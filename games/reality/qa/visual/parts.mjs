@@ -2,6 +2,7 @@
 // here is right/up/front, units in millimetres. No baked gradient is a normal.
 import assert from 'node:assert/strict'
 import {callPanel} from '../../dist/sg-lift-panel.js'
+import {mailFittings} from '../../dist/sg-cassette.js'
 import {fittings} from '../../dist/sg-pull.js'
 import {vertexCount,jacket} from '../../dist/sg-jacket.js'
 import {counter} from '../../dist/cloud-counter.js'
@@ -23,6 +24,7 @@ const map=(table,decode)=>Object.fromEntries(Object.entries(table).map(([key,d])
 export function solids(){
  return {
   'sg.621.panel':map(callPanel,([xyz,faces])=>({xyz,tri:faces.map(f=>f.slice(0,3))})),
+  'sg.621.cassette':map(mailFittings,b=>unpack(b,{tick:.01})),
   'sg.78.pull':map(fittings,b=>unpack(b)),
   'sg.78.jacket':{suit:unpack(jacket,{header:0,n:vertexCount,face:10,tick:.5})},
   'sz.b203.bread':map(pastries,b=>unpack(b,{vertex:7,face:7})),

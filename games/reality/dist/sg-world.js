@@ -31,6 +31,7 @@ import {roadStrip,prepareRoad,infrastructure,edgeIndex} from './sg-road.js'
 import {prepareTunnels,openPortals,tunnelStrip,drawSea,trimTunnels} from './sg-tunnels.js'
 import {prepareStreets,streetFacade,streetText} from './sg-streets.js'
 import {liftOpening,approachLift} from './sg-vestibule.js'
+import {buildMail,showMail} from './sg-mail.js'
 import {windowAt,tailorWindow,approachWindow} from './sg-tailor.js'
 import {wallOpening} from './sg-aperture.js'
 import {parkingDeck,parkingWall,parkingLining,jurongDeck} from './sg-mscp.js'
@@ -605,7 +606,9 @@ export function recentDistricts(dispose,capacity=24*1024*1024,limit=80){
  function retire(tile,layer){
   // Only plain static WebGL batches. CPU buffers have their own pool.
   const mesh=layer.mesh
-  if(software||!mesh.parts)return dispose(layer)
+  // A distant tile can still be reused until its separate fixtures
+  // have been uploaded. The reserve counts the street buffer alone.
+  if(software||!mesh.parts||layer.mail?.mesh)return dispose(layer)
   let bytes=0
   for(const part of mesh.parts)bytes+=part.count*32
   if(limit<1||!bytes||bytes>capacity)return dispose(layer)
@@ -615,7 +618,7 @@ export function recentDistricts(dispose,capacity=24*1024*1024,limit=80){
  }
  return {take,retire}
 }
-const recent=recentDistricts(layer=>dropMesh(layer.mesh))
+const recent=recentDistricts(dropLayer)
 // Positions are fixed after trimming and elevation. Keep the material
 // order and the bounding sphere used by geometry inspectors.
 export function districtBounds(batch){
@@ -660,7 +663,7 @@ function build(o,lod){
   if(cached)packed.set(o,cached)
  }
  if(cached&&cached.lod===lod){cached.tick=tick;return cached}
- if(cached)dropMesh(cached.mesh)
+ if(cached)dropLayer(cached)
  const near=lod===2
  o.labels=[];o.stops=[];o.lights=[]
  let start,slice,deck=false
@@ -706,7 +709,15 @@ function build(o,lod){
   if(!software&&!meshCollector)slice=districtBounds(batch)
  })
  cached={mesh,lod,tick,deck,slice};packed.set(o,cached);serial++
+ if(near&&o.b.includes(db.blocks[1912])){
+  const opening=liftOpening(db.blocks[1912])
+  if(opening)cached.mail=buildMail(opening)
+ }
  return cached
+}
+function dropLayer(layer){
+ if(layer.mail)dropMesh(layer.mail.mesh)
+ dropMesh(layer.mesh)
 }
 export function info(){return {loaded:packed.size,generated:serial}}
 // Use the same baked geometry and instance transforms as drawWorld. The
@@ -715,7 +726,9 @@ export function info(){return {loaded:packed.size,generated:serial}}
 export function visitStreetMeshes(districts,visit){
  for(const icon of icons)visit(icon.mesh,'landmark')
  for(const o of districts){
-  visit(build(o,2).mesh,'street')
+  const layer=build(o,2)
+  visit(layer.mesh,'street')
+  if(layer.mail)showMail(layer.mail,null,(mesh,...args)=>visit(mesh,'fixture',...args))
   for(const [x,z,h] of o.stops)visit(busStop,'stop',x,groundAt(x,z),z,h)
   for(const [x,z,h,,,y] of o.lights)visit(signals[0],'signal',x,y+groundAt(x,z),z,h)
   for(const s of o.labels)visit(signs[0][signKind(s)],'sign',s.x,s.y+groundAt(s.x,s.z),s.z,s.h)
@@ -826,6 +839,7 @@ export function drawWorld(cam,ratio=1.7,mirror=false,centre=null){
   const lod=d<max(software?435:560,(o.radius||0)+112)+(old?.lod===2?95:0)?2:1
   const a=mirror?old:build(o,lod)
   draw(districtView(a))
+  if(a.mail)showMail(a.mail,cam,draw)
   if(a.deck)parkedVehicles(cam,ratio)
   if(a.lod===2){
    for(const [u,v,r]of o.stops){
