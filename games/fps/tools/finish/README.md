@@ -171,6 +171,10 @@ done
 
 `tools/compact.mjs --surfaces` 从随库的原图分别生成两档贴图。输入仍是原授权模型和本地制作的颜色贴图。两档天空沿用相同字节，开局路面保留既有滤波。其余颜色图用 [colour-mip.mjs](../colour-mip.mjs) 的两组参数，线性光下分轴滤波，回到 sRGB 后以 BGRA 交给 FFmpeg 的 libwebp。表中两列是 Lanczos 半径和质量。表面法线、材质数据、光照贴花和环境反射不走此处的 sRGB 滤波。
 
+第一人称袖布与两队的迷彩共用 `ripstop.webp`。首局从同一张 2048² 原图生成 416² 和 448² 两档。布料沿两轴重复，滤波超出边缘时从另一边取样。WebP 编码前对首尾两列在线性光下各分配对侧 3/8 的颜色，减少相邻区块在接缝上的反差。这个权重只适合当前迷彩原图。更换图样或编码器后，用 `--detail` 的 `seams` 复核左右、上下两个方向。用同尺寸且未经边缘修正的三瓣 Lanczos 原图作为参照，`ratio` 是跨缝平均亮度差绝对值之比，`loss` 是亮度变化的平均绝对误差。最后对照身前袖口与角色背心周围的图案，避免误抹真实衣褶。
+
+首局三个模型包统一使用可逆索引编码。更新贴图前先执行 `node tools/compact.mjs --models --check` 和 `node tests/mesh-packing.test.mjs`，检查每个对象解码后的顶点、法线、UV、索引和剔除范围。首局验证在四个模型与表面请求之外，弱网档还需计入 `field-fx.mp3`。
+
 ```sh
 node tools/compact.mjs --surfaces --check
 node tests/colour-mip.test.mjs --detail

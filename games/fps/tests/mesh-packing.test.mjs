@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {readFileSync} from 'node:fs'
 import {header,packMeshes,meshPayload} from '../tools/packing.mjs'
-import {restoreGeometry} from '../dist/collection.js?v=2.22.60'
+import {restoreGeometry} from '../dist/collection.js?v=2.22.62'
 
 function decode(bytes){
  return Buffer.from(restoreGeometry(Uint8Array.from(bytes).buffer))
@@ -125,15 +125,17 @@ legacy[original.length+11]=249
 assert(decode(legacy).equals(Buffer.concat([original,point,Buffer.alloc(12),range])))
 for(const id of ['kit','recon','atlas','flight','arms','addons','field-gear','field-kit','field-units']){
  const z=gunzipSync(readFileSync(new URL('../dist/art/'+id+'.bin',import.meta.url)))
- const field=id.startsWith('field-'),local=id==='field-kit'||id==='field-gear'
- if(local)assert(z[3]===0xf8||z[3]===0xfc,id)
+ const field=id.startsWith('field-')
+ if(field)assert(z[3]===0xf8||z[3]===0xfc,id)
  else assert.equal(z[3],0xf0,id)
- if(id==='field-gear'){
-  const parts=['arms','addons'].map(name=>decode(gunzipSync(readFileSync(new URL('../dist/art/'+name+'.bin',import.meta.url)))))
-  const expected=decode(meshPayload(parts,name=>name.endsWith('1')))
-  assert(decode(z).equals(expected),'Opening gloves, grenade or fittings changed')
+ if(id==='field-gear'||id==='field-units'){
+  const crew=id==='field-units'
+  const names=crew?['atlas','recon','flight']:['arms','addons']
+  const parts=names.map(name=>decode(gunzipSync(readFileSync(new URL('../dist/art/'+name+'.bin',import.meta.url)))))
+  const expected=decode(meshPayload(parts,name=>crew?!name.endsWith('2'):name.endsWith('1')))
+  assert(decode(z).equals(expected),id+' changed from its selected meshes')
  }
- if(field)assert(z.equals(meshPayload([decode(z)],undefined,z[0]&3,local,z[3]===0xfc)),id+' plane data')
+ if(field)assert(z.equals(meshPayload([decode(z)],undefined,z[0]&3,true,z[3]===0xfc)),id+' plane data')
  assert(decode(z).equals(decode(gunzipSync(packMeshes([decode(z)])))),id)
 }
 console.log('Local index windows, predictive normals, signed extremes, exact bounds and legacy byte planes verified.')

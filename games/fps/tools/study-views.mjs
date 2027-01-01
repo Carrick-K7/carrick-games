@@ -134,7 +134,7 @@ export function horizonViews(){
  return frames
 }
 
-export function operatorViews(){
+export function operatorViews(clearLanes=false){
  const shots=[]
  for(const [place,x,z] of [['pier',11,198],['hall',9,-2]]){
   for(const team of [0,1]){
@@ -154,7 +154,14 @@ export function operatorViews(){
     shots.push({name:place+'-'+team+'-face-'+i,gun:14,action:'uniform',actor,pose:[x,z,x,z-1.028,.076]})
    }
    if(place==='pier'){
-    for(const d of [4,8,15,18,20,26,30])add('range-'+d,d,.32,-.41/d)
+    // Keep the historical view along the customs wall for occlusion checks.
+    // Shift both endpoints into the service road for distance comparisons.
+    const lane=clearLanes?16:x
+    for(const d of [4,8,15,18,20,26,30]){
+     const actor={team,angle:.32,move:0,phase:0}
+     shots.push({name:place+'-'+team+'-range-'+d+(clearLanes?'-open':''),gun:14,
+      action:'uniform',actor,pose:[lane,z,lane,z-d,-.41/d]})
+    }
    }
   }
  }
