@@ -1,5 +1,7 @@
 import { floorViews } from './floorViews.mjs'
 import { enterAndReturn } from './immersion.mjs'
+import { wheelFollow } from './wheelFollow.mjs'
+import { wheelViews } from './wheelViews.mjs'
 import { pelagicViews } from './pelagicViews.mjs'
 import { lagoonViews } from './lagoonViews.mjs'
 import { strandViews } from './strandViews.mjs'
@@ -41,6 +43,8 @@ const storeys = ['floorSun','floorRain','floorDetail'].includes(suite)
 if (storeys) samples.push(...floorViews(suite,lights))
 if (['icons','vistas','building','compass'].includes(suite)) samples.push(...skylineViews(suite,lights))
 if (['airframes','terminal','gates'].includes(suite)) samples.push(...flightViews(suite,lights))
+if (['oceanEye','capsule','baskets'].includes(suite)) samples.push(...wheelViews(suite,lights))
+if (suite === 'capsule') samples.push(...wheelFollow(lights))
 if (['schoolfish','carapace','eagleRay','waterline'].includes(suite)) samples.push(...pelagicViews(suite,lights))
 if (['patches','polyps','snell'].includes(suite)) samples.push(...lagoonViews(suite,lights))
 if (['breakwaters','beaches','beachcombing','strandContext'].includes(suite)) samples.push(...strandViews(suite,lights))
