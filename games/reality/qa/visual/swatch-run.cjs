@@ -13,11 +13,11 @@ module.exports=async function swatches({ask,run,root,details}){
   if(await run(page=>location.href===page&&document.readyState==='complete',page))break
   if(i===99)throw Error('Rig page unavailable')
  }
- const rows=await run(async()=>{
-  const {makeRig,views}=await import('./swatch.mjs')
+ const rows=await run(async assembly=>{
+  const {makeRig,views}=await import(assembly?'../production/mesh-rig.mjs':'./swatch.mjs')
   globalThis.paint=await makeRig(1920,1080)
   return views()
- })
+ },process.argv[5]==='--mesh')
  mkdirSync(output)
  const metadata=[]
  for(const row of rows){
