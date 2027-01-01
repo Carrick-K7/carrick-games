@@ -129,6 +129,8 @@ export class LocalShade {
         }
         this.staticPasses++
       }
+      // Moving fins and their shadows use the same rest-space wave.
+      if(diving)scene.overrideMaterial=d.seaShade
       tile(1)
       l.layers.set(0)
       if(outdoors){

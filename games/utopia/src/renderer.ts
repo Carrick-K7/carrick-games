@@ -7,6 +7,7 @@ import { limestoneTexture } from './facadeSurface.ts'
 import { nearestShop } from './shopWalls.ts'
 import { upholsteryTexture } from './houseSurface.ts'
 import { kilnTexture } from './kiln.ts'
+import { Waterline } from './crossing.ts'
 import { LocalShade } from './localShade.ts'
 import { roomDaylight, roomUniforms } from './roomLight.ts'
 import { wetProjection } from './wetStreet.ts'
@@ -67,6 +68,7 @@ export class Display {
   reflection = new T.WebGLRenderTarget(1, 1, { depthTexture: depth(1, 1) })
   refraction = new Refraction()
   localShade = new LocalShade()
+  waterline = new Waterline()
   u = {
     contactDepth: uniform(this.localShade.atlas.depthTexture),
     contactPV: uniform(this.localShade.projection),
@@ -119,6 +121,8 @@ export class Display {
   fx = {
     wetUp: uniform(new T.Vector3()),
     wetLens: uniform(new T.Vector2()),
+    priorFrame: this.waterline.source,
+    waterline: this.waterline.phase,
     src: uniform(this.target.texture),
     zbuf: uniform(this.target.depthTexture),
     blurred: uniform(this.glow.texture),
@@ -132,6 +136,7 @@ export class Display {
   }
   mat = new T.ShaderMaterial({ vertexShader: shader.vert, fragmentShader: shader.frag, uniforms: this.u })
   private seaBed = new T.ShaderMaterial({ vertexShader:shader.reefVert, fragmentShader:shader.reefFrag, uniforms:this.u })
+  seaShade = new T.ShaderMaterial({ vertexShader:shader.reefVert, fragmentShader:shader.reefDepth, uniforms:this.u, colorWrite:false })
   shadowMat = new T.MeshBasicMaterial({ colorWrite: false })
   private reefSky = new T.ShaderMaterial({
     uniforms: this.u,
@@ -243,6 +248,7 @@ export class Display {
     )
     const x = this.canvas.width,
       y = this.canvas.height
+    this.waterline.reset()
     this.target.samples = level === 2 ? 4 : 0
     this.target.dispose()
     this.target.setSize(x, y)
@@ -263,11 +269,20 @@ export class Display {
     this.dirty = true
     this.lastReflection = -1
   }
-  draw(t: number, minutes: number, rain: number, wet: number, focus: number) {
+  draw(t: number, minutes: number, rain: number, wet: number, focus: number, elapsed=0) {
     const u = this.u,
       r = this.r,
       c = this.cam
     r.info.reset()
+    const diving=c.position.y < -1 && !!this.reef?.root.visible
+    this.waterline.begin(diving,elapsed,this.target.width,this.target.height,frame=>{
+      const target=r.getRenderTarget()
+      try{
+        this.quad.material=this.post
+        r.setRenderTarget(frame)
+        r.render(this.quad,this.ortho)
+      }finally{r.setRenderTarget(target)}
+    })
     const hr = minutes / 60,
       angle = ((hr - 6) / 24) * TAU
     const elev = sin(angle),
@@ -373,7 +388,6 @@ export class Display {
     // of viewpoint to avoid subtracting two large positions in GLSL.
     const eye=c.position,old=this.lastMirrorEye
     u.mirrorStep.value.set(eye.x-old.x,old.y-eye.y,eye.z-old.z,0).applyMatrix4(u.mirrorPV.value)
-    const diving = c.position.y < -1 && !!this.reef?.root.visible
     if(!diving)this.localShade.render(this,relight,enclosed)
     if (enclosed || diving)
       for (const kit of this.staticKits) kit.root.visible = !!diving && kit === this.reef

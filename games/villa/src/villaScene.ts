@@ -3,7 +3,7 @@ import { VillaHorizonPrograms } from './villaHorizonPrograms.js';
 import { fixedVillaCurtains } from './villaSideHangings.js';
 import { draperyStock, loadFlax } from './villaDraperyStock.js';
 import { loadFloorFinish } from './villaResilientFloor.js';
-import { loadCeladon } from './villaCeladon.js';
+import { celadonTile, loadCeladon } from './villaCeladon.js';
 import { roomFinishes } from './villaRoomLining.js';
 import { ceilingStock } from './villaOpalStock.js';
 import { bindVillaRelief } from './villaFinishAtlas.js';
@@ -536,7 +536,7 @@ export class VillaScene {
     const glow = (id: string) => this.homeModel.glow(id);
     const limestone=villaQuarryStone(),bed=villaBeddedStone(limestone),bronze=satinBronze();
     const brushed=cabinSteel(this.lowSpec?null:bronze.normalMap),lift=liftStock();
-    const rooms=roomFinishes();
+    const rooms=roomFinishes(),ware=celadonTile(true);
     createVillaEnvelope(this.scene,materials,limestone,this.homeModel.portico,bed,bronze,rooms);
     const brushedSurfaces=[brushed] as THREE.MeshStandardMaterial[];
     const brush=(material:THREE.MeshStandardMaterial,depth:number)=>{
@@ -576,11 +576,11 @@ export class VillaScene {
     if(!this.lowSpec && this.renderer.capabilities.maxTextureSize>=2048 && resolveAsset && typeof createImageBitmap==='function'){
       this.floorFinish=(['wool','rubber'] as const).map(kind=>
         loadFloorFinish(kind,rooms.floor[kind],resolveAsset,finishReady));
-      this.celadon=loadCeladon(rooms.tile,resolveAsset,finishReady);
+      this.celadon=loadCeladon(rooms.tile,resolveAsset,finishReady,ware);
       this.bronze=loadBronze(bronze,resolveAsset,finishReady,brushedSurfaces);
     }
     buildGolfGrove(createVillaSouth(this.scene,southCanopy(foliage)),foliage);
-    this.furnishings = furnishVilla(this.scene, this.homeModel.addPractical);
+    this.furnishings = furnishVilla(this.scene, this.homeModel.addPractical,ware);
     const weave=this.furnishings.linenWeave;
     const drapery=draperyStock(weave, !this.lowSpec && this.renderer.capabilities.maxTextureSize>=2048 &&
       !!resolveAsset && typeof createImageBitmap==='function',brush);
