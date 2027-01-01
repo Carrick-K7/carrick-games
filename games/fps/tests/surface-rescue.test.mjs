@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {resolveObjectURL} from 'node:buffer'
 import {createCanvas} from '@napi-rs/canvas'
-import {texImage} from '../dist/geo.js?v=2.22.54'
-import {prepare,refineField} from '../dist/preparation.js?v=2.22.54'
+import {texImage} from '../dist/geo.js?v=2.22.55'
+import {prepare,refineField} from '../dist/preparation.js?v=2.22.55'
 
 const saved={fetch,Image:globalThis.Image,document:globalThis.document,setTimeout,warn:console.warn}
 const pack='field-surfaces.bin'
@@ -71,7 +71,7 @@ try{
 
  // The rack must not refine the unrelated landscape or other weapon
  // textures just because a shared archive contains them.
- const rack=await import('../dist/preparation.js?v=2.22.54#rack-recovery')
+ const rack=await import('../dist/preparation.js?v=2.22.55#rack-recovery')
  unavailable=new Set(['hide.webp','alloy.webp','ak47-base.jpg'])
  const slot=await rack.prepare('rack',[0],undefined,{deferPortrait:true})
  assert.equal(count(pack),1)
@@ -87,7 +87,7 @@ try{
  assert.equal(slot.hide.bytes,bytes('hide.webp').length)
 
  // No recursion if the primary starter and its originals both fail.
- const both=await import('../dist/preparation.js?v=2.22.54#both-unavailable')
+ const both=await import('../dist/preparation.js?v=2.22.55#both-unavailable')
  seen.length=0
  unavailable=new Set(['ground.webp'])
  intercept=file=>file===pack?new Response(null,{status:404}):null
@@ -110,7 +110,7 @@ try{
 
  // A timed-out backup cannot stall a match or poison its next launch.
  // Only advance the optional deadline, not the required assets' timers.
- const delay=await import('../dist/preparation.js?v=2.22.54#stalled-backup')
+ const delay=await import('../dist/preparation.js?v=2.22.55#stalled-backup')
  seen.length=0;warnings.length=0
  let aborted=false
  globalThis.setTimeout=(fn,ms,...args)=>saved.setTimeout(fn,ms===2500?15:ms,...args)
@@ -136,7 +136,7 @@ try{
  // If the catalog was already loading its own starter, the deadline
  // applies only to the borrower. Releasing it must satisfy the catalog
  // and preserve a subscription made before the complete image arrived.
- const shared=await import('../dist/preparation.js?v=2.22.54#catalog-pending')
+ const shared=await import('../dist/preparation.js?v=2.22.55#catalog-pending')
  const latched=Promise.withResolvers(),ready=Promise.withResolvers()
  unavailable=new Set(['ground.webp'])
  seen.length=0

@@ -1,19 +1,29 @@
 // Vertex-space adaptation of the owner's GLBs. This build step keeps the
 // viewer and the two game renderers on the very same rig and asset format.
+import {createHash} from 'node:crypto'
 import {execFileSync} from 'node:child_process'
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {Sculpt} from '../mesh.mjs'
+// Blender's decimation can break ties differently with different worker
+// counts. Direct builds and pre-extracted data must use the same two meshes.
+export function readAtlasGeometry(bytes){
+ const actual=createHash('sha256').update(bytes).digest('hex')
+ if(actual!=='0f16fe2b6325f907f07217067cb0288bddaef2d78c8c4bdf23abad5fe64d44b1'){
+  throw Error('Unexpected FPS GLB extraction '+actual+'. Re-run tools/props/read.py with Blender 5.2.1 --threads 20. See tools/props/README.md.')
+ }
+ return JSON.parse(bytes)
+}
 let cache
 function extract(){
  if(cache)return cache
- if(process.env.FPS_GLB_DATA)return cache=JSON.parse(readFileSync(process.env.FPS_GLB_DATA))
+ if(process.env.FPS_GLB_DATA)return cache=readAtlasGeometry(readFileSync(process.env.FPS_GLB_DATA))
  const dir=mkdtempSync(join(tmpdir(),'carrick-'))
  try{
   const out=join(dir,'meshes.json')
-  execFileSync(process.env.BLENDER||'blender',['--background','--factory-startup','--disable-autoexec','--python-exit-code','1','--python','tools/props/read.py','--',out],{stdio:'inherit'})
-  return cache=JSON.parse(readFileSync(out))
+  execFileSync(process.env.BLENDER||'blender',['--background','--factory-startup','--disable-autoexec','--threads','20','--python-exit-code','1','--python','tools/props/read.py','--',out],{stdio:'inherit'})
+  return cache=readAtlasGeometry(readFileSync(out))
  }finally{rmSync(dir,{recursive:true,force:true})}
 }
 function group(id,name){

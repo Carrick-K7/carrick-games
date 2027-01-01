@@ -27,12 +27,14 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
   --python tools/props/response.py -- "$FPS_STUDIO_ROOT" "$FPS_STUDIO"
 export FPS_GLB_DATA="$PWD/../../.ci/glbs.json"
-blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
+blender --background --factory-startup --disable-autoexec --threads 20 --python-exit-code 1 \
   --python tools/props/read.py -- "$FPS_GLB_DATA"
 sh tools/rebuild.sh
 node tools/compact.mjs --models
 node tools/resources.mjs
 ```
+
+本次 AK 和莫辛纳甘的两份 GLB 使用 Blender 5.2.1 LTS（9e2066aef7ef）提取。只在执行 `read.py` 的这一进程上设 `--threads 20`。本机默认线程与显式 20 线程都得到同一份 7,741,722 字节的提取记录，SHA-256 为 `0f16fe2b6325f907f07217067cb0288bddaef2d78c8c4bdf23abad5fe64d44b1`。两次 4 线程试验的近景一致，但首帧简化模型有 10 个部件不同。直接提取和复用 `FPS_GLB_DATA` 都会先校验记录。遇到不一致时保留原有成品，在新目录中核对 Blender 构建、线程参数、原稿和脚本。变更原稿或工具版本时应重新验收两档外形和拓扑，再登记摘要。
 
 从 2.22.6 起，`studio.py` 和 `read.py` 读入前核对清单中的原稿摘要。`read.py` 默认只检查已发布的六张 JPEG 图集。确需从已核准的 GLB 重建图集时，将 `--write-atlas` 放在 `--` 与输出路径之间。它直接取出原始 JPEG 字节。
 
@@ -88,3 +90,15 @@ node tools/resources.mjs --check
 - [镜座](../prism.py)沿用 [VMX](../vmx.py) 的外观浮雕工具，在本游戏的虚拟美术坐标中独立制作。两档的外框、支撑和压板由 build123d 0.15.0 生成。[Blender 网格整理](../prism_normals.py)在 5.2.1 中合并共面，按两档显示精度吸附顶点、重划分、核对封闭性，再按硬边拆分法线。过程不导入场景脚本或第三方模型。临时数据留在工作树的 .ci。构建应用和游戏运行均不需要这两个工具。
 - [外形](../portrait.mjs)、[手套和投掷物](../equipment.mjs)、[军服](../operator.mjs)和[材质](../finish/README.md)均为本游戏原创。重烘后用 `node tools/previews.mjs` 将原装预览输出到工作树的 .ci/quick，复核通过后更新 dist/art 下对应预览，再运行 `node tools/resources.mjs`。
 - [网格整理](../mesh.mjs)在环境遮蔽烘焙和显示精度量化后处理枪模。只移除零面积三角形，且仅在同一绘制区块内按坐标、法线、颜色和 UV 全部相等合并顶点。可见面的顺序和活动件分组都保留。用 `node tests/finish.test.mjs`、`node tests/fittings.test.mjs`、`node tests/hold.test.mjs` 和 `node tests/wrist.test.mjs` 复测。
+
+## 细窄原稿图集
+
+AK 和莫辛纳甘的图集坐标来自 `read.py`，保留小数点后七位。两档模型都使用完整的无符号 16 位坐标，量化间距从 1/16384 缩小至 1/65536。每个顶点仍占 16 字节。只有这两份原稿的图集材质在描述的第八项使用数组。空数组表示新网格，无需额外修正。旧包没有数组，仍按原来的有符号方式还原。
+
+[导出检查](../atlas-corners.mjs)先排除位置量化后已删的面。对剩下的每个三角形，以两条边为列，分别组成原值转成 Float32 后的矩阵 P 和量化矩阵 Q。用 `(Q − P) P⁻¹` 的 Frobenius 范数给出任意纹理方向上相对误差的上界，超过 1/8 时恢复该面的三个角。每一轮先找齐问题面，再一起恢复所有副本，循环检查共享坐标的相邻面。无法保持原稿方向、镜像或精度时停止重建。
+
+修正数组每组三个整数依次是分段中的递增顶点编号和 U、V 相对于网格坐标的差，修正单位为一千万分之一，范围是 −77 至 77。解包时原位写入 WebGL 和软件绘制共用的 Float32 UV。着色器仍使用片元导数恢复切线。
+
+首帧包 `field-kit.bin` 和 `kit.bin` 使用同一套模型。为保留首帧精度，[离线打包](../packing.mjs)按部件记录最近十个顶点索引，省略相邻重复位置，按绿色通道预测色差。带重复法线标记的分支还省去连续相同的编码法线。完整保留 UV 分缝、法线分缝、索引顺序和包围体。[首帧生成器](../compact.mjs)会将每个候选解包后与烘焙输入逐字节比较，再选取最小的无损文件。
+
+完成上文的模型重建后运行 `node tools/props/atlas-check.mjs`。保留同一批已验证的离线输入。报告中的 `singular` 和 `reversed` 是按旧网格重新计算的参照数。检查逐面验证当前的方向、坐标及形变上界，单列原稿镜像。开局包和整包分别检查，统计独立原稿时只计一次。用 `node tests/atlas-corners.test.mjs` 检查镜像、剪切、跨材质副本与错误记录，`node tests/mesh-packing.test.mjs` 检查变长索引、颜色、法线及旧格式。

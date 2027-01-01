@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {inventory,compareInventory} from '../tools/mesh-inventory.mjs'
 const report=await inventory()
-for(const name of ['trim.mjs','field_deflate.py','glove-shape.mjs','edge-finish.mjs','props/pigment.mjs',
+for(const name of ['trim.mjs','field_deflate.py','glove-shape.mjs','edge-finish.mjs','props/pigment.mjs','atlas-corners.mjs',
  'finish/nubuck.ptex','finish/selvedge.ptex','finish/oxide.ptex','finish/textile.mjs','finish/stock.mjs','finish/yard.mjs',
  'finish/cinder.ptex','finish/flake.ptex','finish/cinder.mjs','finish/runoff.ptex','finish/chips.ptex']){
  assert.match(report.inputs['tools/'+name],/^[a-f0-9]{64}$/,name)

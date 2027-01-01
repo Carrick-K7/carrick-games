@@ -104,7 +104,7 @@ export async function inventory(){
   }
  }
  const scripts=new Set(['forge.mjs','mesh.mjs','panel-uv.mjs','packing.mjs','bake.cpp','compact.mjs','equipment.mjs',
-  'edge-finish.mjs','trim.mjs','field_deflate.py','glove-shape.mjs','props/pigment.mjs','props/originals.json','props/studio.py','props/read.py','props/response.py','prism_normals.py'])
+  'edge-finish.mjs','trim.mjs','field_deflate.py','glove-shape.mjs','props/pigment.mjs','atlas-corners.mjs','props/originals.json','props/studio.py','props/read.py','props/response.py','prism_normals.py'])
  for(const {detail:{source}} of Object.values(models)){
   scripts.add(source.recipe)
   if(source.cad)scripts.add(source.cad)

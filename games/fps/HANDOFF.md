@@ -2,6 +2,12 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+## 2027-01-01　东岬港 2.22.55
+
+- [M27 两档模型、M28 全枪与配件对照](MODELING.md#22255枪身窄面贴图与武器库转台验收)。按[原稿重建说明](tools/props/README.md)准备核对过的 Blender 数据。在本游戏目录用 `node tools/props/atlas-check.mjs` 读回两把枪的成品，再复查 [UV](tests/atlas-corners.test.mjs) 与[首帧压缩](tests/mesh-packing.test.mjs)。首帧副本与完整模型分开复查，若改动减面规则，按实际保留的三角面重算。
+- 从仓库根目录用浏览器锁串行运行 [展柜与武器库](tools/studio-study.mjs)，每次指定独立采集名。用 `--page=orbit` 复查 22 件展品的四个朝向、复位和特写，用 `--page=matrix` 核对 17 枪各四套装配，用 `--page=bench` 与 `--page=scores` 查槽位。战场沿用 2.22.54 的首帧与完整模型实拍办法，保留原尺寸开镜中心裁切。
+- 下一步先核对首帧 AK 机匣后端减面后的斜向反光，沿用同机位把局部投影与完整模型逐面比较。检查供弹、握持动作、开局体积与绘制量。随后复核长枪机瞄时的手腕和袖口、人物与首轮长帧。实体触屏另验。
+
 ## 2027-01-01　东岬港 2.22.54
 
 - [M27 软件绘制、M28 地坪与装配验收](MODELING.md#22254装卸区地坪和接地阴影)。在游戏目录运行 `node tests/hardstand.test.mjs` 核对 72 处装卸地坪和照明采样，用 `node tools/horizon-bench.mjs --yard` 复测软件绘制。仓库根目录沿用浏览器锁，为每次采集指定独立名称。[实拍工具](tools/surface-study.mjs) 用 `--aprons --lens` 检查落脚面，`--separation` 与 `--targets` 各自保留完整空场和目标帧，交给[可见度对照](tools/visibility-study.mjs)。
