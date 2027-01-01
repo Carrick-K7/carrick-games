@@ -138,6 +138,29 @@
    ],
    "ref": "README.md"
   },
+  "sg.621.cassette": {
+   "name": "sg_hdb_jurongwest_621_mail_fittings_01_lod0",
+   "materials": [
+    "mat_metal_painted_01",
+    "mat_metal_brass_01",
+    "mat_paper_matte_01",
+    "mat_rubber_seal_01"
+   ],
+   "parts": ["hood","frame","paper","seal","collar","plug"],
+   "extents": [
+    [-133, -49.42, 0],
+    [131, 64, 19]
+   ],
+   "variants": {
+    "hood": [[-131,50,0],[131,64,19]],
+    "frame": [[-133,-48.5,0],[-31,-15.5,5]],
+    "paper": [[-127,-42.5,0],[-37,-21.5,2]],
+    "seal": [[94.5,-49.42,0],[125.5,-18.58,2.4]],
+    "collar": [[95.75,-48.17,2.4],[124.25,-19.83,6.5]],
+    "plug": [[101.7,-42.25,2.4],[118.3,-25.75,8]]
+   },
+   "ref": "geometry.md"
+  },
   "sg.78.pull": {
    "name": "sg_shophouse_tanjongpagar_078_door_pull_01_lod0",
    "materials": [

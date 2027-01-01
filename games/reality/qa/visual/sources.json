@@ -385,6 +385,29 @@
    "metres": "[x,y,z] * unit in metres"
   },
   {
+   "id": "sg.621.cassette",
+   "author": "Carrick Reality",
+   "tool": {
+    "software": "build123d",
+    "version": "0.15.0",
+    "toolLicense": "Apache-2.0"
+   },
+   "source": {
+    "path": "qa/visual/cassette.py",
+    "sha256": "eecddae000d3b6b4f41d7c81c28ca41addb69778de69c47e1342bc6b3032b70d"
+   },
+   "result": {
+    "path": "dist/sg-cassette.js",
+    "sha256": "c51560049adb3d9cb3720fc026b5eaf5dfd107a860758340f9086b797cc8d463",
+    "readers": [
+     "sg-mail.js"
+    ]
+   },
+   "unit": "0.01 mm",
+   "origin": "mailbox centre, +Z out",
+   "metres": "[x,y,z] * unit in metres"
+  },
+  {
    "id": "sg.78.pull",
    "author": "Carrick Reality",
    "tool": {

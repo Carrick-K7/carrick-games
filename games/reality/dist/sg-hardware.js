@@ -1,5 +1,6 @@
 // Mount the same cast pulls on either side of the glass. Curved surfaces
 // use a continuous warm edge reflection and a soft dark bounce at the foot.
+import {detailMesh} from './detail-mesh.js'
 import {fittings} from './sg-pull.js'
 import {bakedTriangle} from './geo.js'
 import {LIT} from './render.js'
@@ -7,28 +8,9 @@ import {LIT} from './render.js'
 const {max,abs,hypot,exp}=Math
 const finish={rubber:0x282724,rosette:0xd7ae73,neck:0xc99a55,grip:0xe1b871,ferrule:0xecc98a}
 let assembly
-function decode(){
- const parts={}
- for(const [name,data]of Object.entries(fittings)){
-  const raw=Uint8Array.from(atob(data),c=>c.charCodeAt(0)),b=new DataView(raw.buffer)
-  const count=b.getUint16(0,true),mm=i=>b.getInt16(i,true)*.0001
-  const points=Array.from({length:count},(_,i)=>[mm(2+6*i),mm(4+6*i),mm(6+6*i)])
-  const triangles=[]
-  for(let j=count*6+2;j<raw.length;j+=6){
-   const ids=[0,2,4].map(k=>b.getUint16(j+k,true))
-   const [a,c,d]=ids.map(k=>points[k])
-   const p=c.map((v,i)=>v-a[i]),q=d.map((v,i)=>v-a[i])
-   const n=p.map((v,i)=>p[(i+1)%3]*q[(i+2)%3]-p[(i+2)%3]*q[(i+1)%3])
-   const length=hypot(...n)
-   triangles.push([...ids,...n.map(v=>v/length)])
-  }
-  parts[name]={points,triangles}
- }
- return parts
-}
 
 export function doorPull(x,y,z,metal){
- assembly??=decode()
+ assembly??=detailMesh(fittings,.0001)
  function draw(name,along,ys,zs){
   const {points,triangles}=assembly[name]
   const upright=name==='grip'||name==='ferrule'

@@ -6,6 +6,7 @@ import {streetDetails} from './sg-street-plan.js'
 import {db,floorOf} from './sg-net.js'
 import {wallOpening} from './sg-aperture.js'
 import {callPanel} from './sg-lift-panel.js'
+import {mailCells} from './sg-mail.js'
 import {finish,floor,back,entry,depth,lamps,prepareLift} from './sg-lift-art.js'
 
 // Start well before the high-detail district enters view. A direct jump
@@ -56,8 +57,7 @@ function lift(x){
 function mail(x){
  const z=-1.046
  box(x+.088,1.23,z,.192,1.274,1.386,0x223c3f,true)
- for(let i=0;i<4;i++)for(let j=0;j<7;j++){
-  const u=z+(i-1.5)*.335,y=1.23+(j-3)*.171
+ mailCells((u,y,j)=>{
   // Four folded edges around the recessed slot. Coordinates in the
   // face map also define the cut, so the rolled lip never floats.
   const at=(a,b,d=.207)=>[x+d,y+.162*(.5-b),u+.324*(.5-a),a,b]
@@ -77,8 +77,7 @@ function mail(x){
    const c=outer[q],e=outer[(q+1)%4]
    face(at(...c),at(...e),at(...e,.183),at(...c,.183),0x4c6667,LIT,[1,.51,.24,.57][q])
   }
-  box(x+.215,y+.058,u,.022,.011,.256,0xa1b5ac,true)
- }
+ })
 }
 function board(x){
  const z=-1.138

@@ -1,0 +1,186 @@
+{
+ "title": "裕廊西 621 · 信箱五金",
+ "caption": "沿门厅入口移动，观察檐口、卡框和黄铜锁芯。两个放大镜头用于核对倒角，信箱与内装为原创模拟。RTX 5070 · Chrome 159 · WebGL。",
+ "sets": [
+  {
+   "label": "2.17.2",
+   "path": "before"
+  },
+  {
+   "label": "2.18.0",
+   "path": "after"
+  }
+ ],
+ "scenes": [
+  {
+   "id": "approach",
+   "label": "从门口看信箱",
+   "modes": [
+    "0",
+    "1",
+    "2"
+   ],
+   "names": [
+    "approach0",
+    "approach1",
+    "approach2"
+   ]
+  },
+  {
+   "id": "upper",
+   "label": "高处俯视",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "upper0",
+    "upper2"
+   ]
+  },
+  {
+   "id": "lower",
+   "label": "看折边下沿",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "lower0",
+    "lower2"
+   ]
+  },
+  {
+   "id": "lock",
+   "label": "近看锁芯",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "lock0",
+    "lock2"
+   ]
+  },
+  {
+   "id": "skim",
+   "label": "沿箱门斜看",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "skim0",
+    "skim2"
+   ]
+  },
+  {
+   "id": "macro",
+   "label": "钥匙槽放大",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "macro0",
+    "macro2"
+   ]
+  },
+  {
+   "id": "plate",
+   "label": "卡框与衬卡放大",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "plate0",
+    "plate2"
+   ]
+  },
+  {
+   "id": "roadside",
+   "label": "街外视角",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "roadside0",
+    "roadside2"
+   ]
+  },
+  {
+   "id": "distant",
+   "label": "远景对照",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "distant0",
+    "distant2"
+   ]
+  },
+  {
+   "id": "brim",
+   "label": "沿入口横移",
+   "modes": [
+    "0",
+    "2"
+   ],
+   "names": [
+    "brim00-0",
+    "brim00-2",
+    "brim01-0",
+    "brim01-2",
+    "brim02-0",
+    "brim02-2",
+    "brim03-0",
+    "brim03-2",
+    "brim04-0",
+    "brim04-2",
+    "brim05-0",
+    "brim05-2",
+    "brim06-0",
+    "brim06-2",
+    "brim07-0",
+    "brim07-2",
+    "brim08-0",
+    "brim08-2",
+    "brim09-0",
+    "brim09-2",
+    "brim10-0",
+    "brim10-2",
+    "brim11-0",
+    "brim11-2",
+    "brim12-0",
+    "brim12-2",
+    "brim13-0",
+    "brim13-2",
+    "brim14-0",
+    "brim14-2",
+    "brim15-0",
+    "brim15-2",
+    "brim16-0",
+    "brim16-2",
+    "brim17-0",
+    "brim17-2",
+    "brim18-0",
+    "brim18-2",
+    "brim19-0",
+    "brim19-2",
+    "brim20-0",
+    "brim20-2",
+    "brim21-0",
+    "brim21-2",
+    "brim22-0",
+    "brim22-2",
+    "brim23-0",
+    "brim23-2",
+    "brim24-0",
+    "brim24-2"
+   ]
+  }
+ ]
+}
