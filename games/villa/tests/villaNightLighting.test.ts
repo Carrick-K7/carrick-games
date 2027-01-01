@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { beforeFurnishedScene } from './villaFurnishedScene.js';
 import * as THREE from 'three';
 import { createVillaHome, VILLA_HOME_LIGHTS } from '../src/villaHome.js';
 import { createVillaHomeModel } from '../src/villaHomeModel.js';
@@ -33,7 +34,7 @@ const scene=new THREE.Scene(), lamps=createVillaHomeModel(scene), field=createVi
 const slots = Array.from({length:6},(_,i)=>scene.getObjectByName(`villa-home-light-slot-${i}`) as THREE.PointLight);
 let furnishings: ReturnType<typeof furnishVilla>;
 const points: {room:string; position:THREE.Vector3; kind:string}[]=[];
-beforeAll(()=>{
+beforeFurnishedScene('NightLighting', ()=>{
   const paint = new Proxy({}, {get:()=>()=>undefined,set:()=>true});
   vi.stubGlobal('document',{createElement:()=>({getContext:()=>paint})});
   try { furnishings=furnishVilla(scene,(room,p,kind)=>{

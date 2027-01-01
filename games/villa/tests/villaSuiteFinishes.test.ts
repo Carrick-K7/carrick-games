@@ -1,6 +1,7 @@
 import {isFixedRoomPart} from './villaInteriorContactBake.js';
 import * as THREE from 'three';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { beforeFurnishedScene } from './villaFurnishedScene.js';
 import { VILLA_MASTER_STOOL } from '../src/villaBedroomLayout.js';
 import { furnishVilla } from '../src/villaFurnishings.js';
 import { cutInteriorFloor } from '../src/villaInteriorFlooring.js';
@@ -11,7 +12,7 @@ const scene = new THREE.Scene(), wet: THREE.Mesh[] = [], shared: THREE.Mesh[] = 
 const floor = new THREE.MeshBasicMaterial(), tile: THREE.Mesh[] = [];
 let blocks: VillaCollider[];
 let fixtures:ReturnType<typeof furnishVilla>;
-beforeAll(() => {
+beforeFurnishedScene('SuiteFinishes', () => {
   const ink = new Proxy({}, { get: () => () => undefined, set: () => true });
   vi.stubGlobal('document',{ createElement: () => ({getContext: () => ink}) });
   try { fixtures=furnishVilla(scene); blocks = [...VILLA_WALL_COLLIDERS, ...fixtures.colliders]; }

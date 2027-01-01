@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { beforeFurnishedScene } from './villaFurnishedScene.js';
 import * as THREE from 'three';
 import {
   EYE_HEIGHT, PLAYER_RADIUS, POOL, STAIR_TREAD_THICKNESS, STOREY, VILLA_BLOCKS, VILLA_ENTRANCE, VILLA_HOTSPOTS,
@@ -196,7 +197,7 @@ describe('Villa four-way staircase branch', () => {
 });
 
 describe('Villa doors and furniture-free room reachability', () => {
-  beforeAll(prepareFurniture);
+  beforeFurnishedScene('World', prepareFurniture);
   const doors = [
     { name: 'front entrance', from: [0, 0, 11.5], to: [0, 7.5] },
     { name: 'rear garden entrance', from: [0, 0, -10.5], to: [0, -8] },

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import * as THREE from 'three';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { beforeFurnishedScene } from './villaFurnishedScene.js';
 import { furnishVilla } from '../src/villaFurnishings.js';
 import { HOUSE_PRINT, HOUSE_TITLES, spineTile, type PrintTile } from '../src/villaDomesticArt.js';
 import { VILLA_AQUARIUM, VILLA_FIREPLACE_WALL, VILLA_TEA_BAR } from '../src/villaLivingLayout.js';
@@ -8,7 +9,7 @@ import { VILLA_AQUARIUM, VILLA_FIREPLACE_WALL, VILLA_TEA_BAR } from '../src/vill
 type Point = [number, number, number];
 const scene = new THREE.Scene(), meshes: THREE.Mesh[] = [], captions = new Set<string>();
 let furniture: ReturnType<typeof furnishVilla>, prints: THREE.Mesh;
-beforeAll(() => {
+beforeFurnishedScene('Cabinetmaker', () => {
   // Observe the printable words without pretending that a Node shim is a GPU.
   const ctx = new Proxy({}, { get: (_,key) => key === 'fillText' ? (s:string)=>{captions.add(s);} : ()=>{}, set: ()=>true });
   vi.stubGlobal('document', {createElement:()=>({ getContext:()=>ctx })});

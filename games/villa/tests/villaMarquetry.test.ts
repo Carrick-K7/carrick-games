@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { beforeFurnishedScene } from './villaFurnishedScene.js';
 import { furnishVilla } from '../src/villaFurnishings.js';
 import { cottonRounds, spatula } from '../src/villaTreatmentTray.js';
 import { mitredEdge } from '../src/villaTablemaker.js';
@@ -14,7 +15,7 @@ const tables=[
   [24.6,3.6,4.4,1.5,.9,.42],[20.8,3.6,-4.6,1.75,.8,.46],[20.4,3.6,3.2,1.15,.75,.46],
   [24.05,3.6,-14.1,.62,.44,.7],[20.5,3.6,-11,.54,.54,.47,.3],
 ];
-beforeAll(()=>{
+beforeFurnishedScene('Marquetry', ()=>{
   const ctx=new Proxy({}, {get:()=>()=>{},set:()=>true});
   vi.stubGlobal('document',{createElement:()=>({getContext:()=>ctx})});
   try{f=furnishVilla(scene);}finally{vi.unstubAllGlobals();}

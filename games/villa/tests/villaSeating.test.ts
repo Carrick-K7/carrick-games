@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { beforeFurnishedScene } from './villaFurnishedScene.js';
 import * as THREE from 'three';
 import { furnishVilla } from '../src/villaFurnishings';
 import { VILLA_AQUARIUM, VILLA_BEDS, VILLA_RELAX_SEATS, resolveVillaSeatPosition, villaBedRestPose, villaRelaxSeat, villaSeatColliderId, villaSeatExitCandidates } from '../src/villaSeating';
@@ -8,7 +9,7 @@ import { VILLA_WALL_COLLIDERS, VILLA_RAILS, villaCollides, villaSupportAt, neare
 import { POOL } from '../src/villaWorld';
 
 let scene: THREE.Scene, furniture: ReturnType<typeof furnishVilla>, colliders: VillaCollider[];
-beforeAll(() => {
+beforeFurnishedScene('Seating', () => {
   // Exercise real geometry and collider authoring without installing a browser/canvas.
   const paint = new Proxy({}, { get: () => () => undefined, set: () => true });
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => paint }) });

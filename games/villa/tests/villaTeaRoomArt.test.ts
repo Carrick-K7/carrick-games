@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { afterAll,beforeAll,describe,expect,it,vi } from 'vitest';
+import { afterAll,describe,expect,it,vi } from 'vitest';
+import { beforeFurnishedScene } from './villaFurnishedScene.js';
 import { furnishVilla } from '../src/villaFurnishings';
 import { createTeaRoom,advanceTeaRoom,interactTeaRoom,selectTeaRoomLeaf,TEA_TABLE as T,TEA_CABINET as C,TEA_POUR_SECONDS,VILLA_TEA_ROOM_HOTSPOTS as spots, VILLA_TEA_ROOM_ANCHORS as anchors } from '../src/villaTeaRoom';
 import { teaSteepSeconds, TEA_COLLECTION } from '../src/villaTeaCollection';
@@ -15,7 +16,7 @@ const scene=new THREE.Scene(), meshes:THREE.Mesh[]=[], text=new Set<string>();
 let f:ReturnType<typeof furnishVilla>, colliders:VillaCollider[];
 const v=(x:number,y:number,z:number)=>new THREE.Vector3(x,y,z);
 const fixed={evening:false,fireplace:false,gaming:false,fedUntil:0};
-beforeAll(()=>{
+beforeFurnishedScene('TeaRoomArt', ()=>{
   const ctx=new Proxy({}, {get:(_t,key)=>key==='fillText'?(s:string)=>text.add(s):()=>{},set:()=>true});
   vi.stubGlobal('document',{createElement:()=>({getContext:()=>ctx})});
   try{f=furnishVilla(scene);}finally{vi.unstubAllGlobals();}

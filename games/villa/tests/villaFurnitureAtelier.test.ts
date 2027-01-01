@@ -1,6 +1,7 @@
 import { VILLA_WALL_COLLIDERS } from '../src/villaWorld.js';
 import * as THREE from 'three';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { beforeFurnishedScene } from './villaFurnishedScene.js';
 import { furnishVilla } from '../src/villaFurnishings.js';
 import { VILLA_BEDS, villaRelaxSeat } from '../src/villaSeating.js';
 import { VILLA_FAUCET } from '../src/villaFaucet.js';
@@ -30,7 +31,7 @@ function matchingCut(cut: ClothCut) {
     return sample;
   });
 }
-beforeAll(() => {
+beforeFurnishedScene('FurnitureAtelier', () => {
   const context = new Proxy({}, { get: () => () => undefined, set: () => true });
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => context }) });
   try { furniture = furnishVilla(scene); } finally { vi.unstubAllGlobals(); }

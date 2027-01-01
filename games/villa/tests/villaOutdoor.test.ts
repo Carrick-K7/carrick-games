@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeFurnishedScene } from './villaFurnishedScene.js';
 import * as THREE from 'three';
 import {
   advanceVillaOutdoor, createVillaOutdoor, isVillaCampingCollider, pickUpVillaCampingChair,
@@ -144,7 +145,7 @@ describe('Villa outdoor model attachment and live collider contracts', () => {
 
 describe('Villa portable chair against actual estate furniture', () => {
   const scene = new THREE.Scene(); let colliders: VillaCollider[];
-  beforeAll(() => {
+  beforeFurnishedScene('Outdoor', () => {
     const ctx = new Proxy({}, { get: (_, name) => name === 'createLinearGradient' || name === 'createRadialGradient' ? () => ({ addColorStop() {} }) : name === 'measureText' ? () => ({ width: 10 }) : () => {}, set: () => true });
     vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) });
     const furnishings = furnishVilla(scene), garden = createVillaGarden(scene), outdoor = createVillaOutdoorModel(scene);

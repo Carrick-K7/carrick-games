@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
+import {afterAll,describe,expect,it,vi} from 'vitest';
+import { beforeFurnishedScene } from './villaFurnishedScene.js';
 import {furnishVilla} from '../src/villaFurnishings.js';
 import {TEA_TABLE as table,TEA_POUR_SECONDS,TEA_DRINK_SECONDS,VILLA_TEA_ROOM_HOTSPOTS,type TeaRoomPhase} from '../src/villaTeaRoom.js';
 
@@ -20,7 +21,7 @@ const point=new THREE.Vector3(),relative=new THREE.Matrix4(),ray=new THREE.Rayca
 const update=(phase:TeaRoomPhase,elapsed:number,visitor=VILLA_TEA_ROOM_HOTSPOTS[1] as {x:number;y:number;z:number;eyeHeight?:number})=>{
   f.update(20+elapsed,{evening:false,fireplace:false,gaming:false,fedUntil:0,teaRoom:{phase,elapsed,leaf:'wuyi-dahongpao'}},visitor);scene.updateMatrixWorld(true);
 };
-beforeAll(()=>{const ink=new Proxy({},{get:()=>()=>{},set:()=>true});vi.stubGlobal('document',{createElement:()=>({getContext:()=>ink})});try{f=furnishVilla(scene);}finally{vi.unstubAllGlobals();}scene.traverse(o=>{if(o instanceof THREE.Mesh&&o.name==='Batched villa details')fixed.push(o);});update('idle',0);});
+beforeFurnishedScene('TeaServiceFit', ()=>{const ink=new Proxy({},{get:()=>()=>{},set:()=>true});vi.stubGlobal('document',{createElement:()=>({getContext:()=>ink})});try{f=furnishVilla(scene);}finally{vi.unstubAllGlobals();}scene.traverse(o=>{if(o instanceof THREE.Mesh&&o.name==='Batched villa details')fixed.push(o);});update('idle',0);});
 afterAll(()=>{const G=new Set<THREE.BufferGeometry>(),M=new Set<THREE.Material>(),T=new Set<THREE.Texture>();scene.traverse(o=>{if(o instanceof THREE.Mesh){G.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])M.add(m);}});G.forEach(g=>g.dispose());M.forEach(m=>{for(const t of Object.values(m))if(t instanceof THREE.Texture)T.add(t);m.dispose();});T.forEach(t=>t.dispose());});
 
 // Independent section of the actual turned porcelain. A skirt INSIDE the open mouth isn't
