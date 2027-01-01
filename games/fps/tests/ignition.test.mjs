@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
 import {createHash} from 'node:crypto'
 import * as T from '../dist/vendor/three.module.js'
-import {discharge,densityArt,ignition} from '../dist/ignition.js?v=2.22.57'
-import {spunCase,spentFinish} from '../dist/cases.js?v=2.22.57'
-import {streak,tracerPool} from '../dist/tracer.js?v=2.22.57'
-import {LightField} from '../dist/relight.js?v=2.22.57'
+import {discharge,densityArt,ignition} from '../dist/ignition.js?v=2.22.58'
+import {spunCase,spentFinish} from '../dist/cases.js?v=2.22.58'
+import {streak,tracerPool} from '../dist/tracer.js?v=2.22.58'
+import {LightField} from '../dist/relight.js?v=2.22.58'
 
 const V=(...a)=>new T.Vector3(...a)
 const sizes=[],levels=[],hashes=new Set()

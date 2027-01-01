@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {unpack} from '../dist/collection.js?v=2.22.57'
+import {unpack} from '../dist/collection.js?v=2.22.58'
 
 const bytes=path=>readFileSync(new URL('../'+path,import.meta.url))
 const glb=bytes('tools/props/ak47_baked.glb')
