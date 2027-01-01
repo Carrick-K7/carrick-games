@@ -1,3 +1,4 @@
+import { VillaProfileViewport } from './villaProfileViewport.js';
 import { VillaRangePage } from './villaRangePage.js';
 import { finishKeepsBounds, finishUsesTuples } from './villaSurfaceBounds.js';
 import * as THREE from 'three';
@@ -29,6 +30,7 @@ export class VillaStaticView {
   private readonly shadowFrustum = new THREE.Frustum();
   private readonly shadowTargetPos = new THREE.Vector3();
   private readonly walls: VillaWallVisibility | null;
+  private readonly profiles: VillaProfileViewport | null;
   private readonly identity = new THREE.Matrix4();
   private readonly worldBounds = new THREE.Box3();
   private targetMatrix: THREE.Matrix4 | null = null;
@@ -36,6 +38,7 @@ export class VillaStaticView {
   constructor(root: THREE.Object3D, softwareWallCulling = false, private readonly sunLight: THREE.DirectionalLight | null = null, detail?: VillaCloseStock) {
     this.behindSlab = fittedSlabCover(root);
     this.walls = softwareWallCulling ? new VillaWallVisibility(root) : null;
+    this.profiles = softwareWallCulling ? new VillaProfileViewport() : null;
     const register = (object:THREE.Object3D) => {
       if (!(object instanceof THREE.Mesh) || !object.frustumCulled || object instanceof THREE.InstancedMesh || object instanceof THREE.SkinnedMesh || object.morphTargetInfluences) return;
       const mats = Array.isArray(object.material) ? object.material : [object.material];
@@ -45,6 +48,7 @@ export class VillaStaticView {
       const g = object.geometry;
       if (!g.userData.villaRigidBatch || (g.index?.count ?? g.getAttribute('position').count) < 900) return;
       const material = !Array.isArray(object.material) ? object.material : null, p=g.getAttribute('position');
+      if (material) this.profiles?.add(object, material);
       const positions=p instanceof THREE.BufferAttribute && p.usage===THREE.StaticDrawUsage ? p : null;
       const ranges=VillaVisibleRanges.forMesh(object,softwareWallCulling);
       const page=softwareWallCulling&&ranges&&material&&finishUsesTuples(material)&&
@@ -63,6 +67,14 @@ export class VillaStaticView {
    * mirror hooks were installed. Never infer future shader safety from a name or cache key. */
   sealEstateFinishes() {
     for (const item of this.candidates) if (item.material && item.mesh.material === item.material) item.hook = item.material.onBeforeCompile;
+  }
+  /** The reduced meshes are not part of the scene graph between draws. */
+  releaseBuffers() {
+    for (const { page, ranges } of this.candidates) {
+      page?.dispose();
+      ranges?.dispose();
+    }
+    this.profiles?.invalidateContext();
   }
   /** Every WebGL context owns its own linked programs, including after loss. */
   invalidatePrograms() { this.cold = true; }
@@ -153,7 +165,8 @@ export class VillaStaticView {
         else if(geometry!==source) {this.replaced.push(item);mesh.geometry=geometry;}
       }
       if (slot === 0 && this.cold) this.warmEye(renderer, root, camera, primaryColour);
-      renderer.render(root,camera);
+      if (this.profiles && slot === 0) this.profiles.draw(renderer,root,camera);
+      else renderer.render(root,camera);
     } finally {
       if (covered) covered.visible = true;
       for (const item of this.replaced) item.mesh.geometry=item.source;
@@ -161,5 +174,9 @@ export class VillaStaticView {
       this.replaced.length=this.hidden.length=0;
     }
   }
-  dispose() { for(const item of this.candidates) {item.page?.dispose();item.ranges?.dispose();} this.candidates.length=0; }
+  dispose() {
+    this.releaseBuffers();
+    this.profiles?.dispose();
+    this.candidates.length = 0;
+  }
 }

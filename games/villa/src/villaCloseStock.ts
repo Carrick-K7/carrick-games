@@ -2,6 +2,24 @@ import { joinStock, measureStock } from './villaGeometryAssembly.js';
 import * as THREE from 'three';
 
 type Geometry = THREE.BufferGeometry;
+type BufferRelease = { type: 'dispose'; villaBuffers?: Set<Geometry> };
+
+/** A restored renderer attaches a new set of disposal listeners. Notify the
+ * old ones before restoration, including both distance variants, without
+ * breaking their lifetime link, deleting CPU attributes or clearing morph data. */
+export function releaseVillaBuffers(root: THREE.Object3D) {
+  const geometry = new Set<Geometry>();
+  root.traverse(object => {
+    if (object instanceof THREE.InstancedMesh) object.dispatchEvent({type:'dispose'});
+    if (object instanceof THREE.Mesh || object instanceof THREE.Line || object instanceof THREE.Points)
+      geometry.add(object.geometry);
+  });
+  // A distant profile can enqueue its fine partner, possibly shared by more
+  // than one mesh. Set iteration visits these additions exactly once.
+  const event: BufferRelease = {type:'dispose',villaBuffers:geometry};
+  for (const shape of geometry) shape.dispatchEvent(event);
+}
+
 // Several rooms can instance the same distant and fine die. The first
 // release of their shared stock retires its matching profile once.
 const retirement=new WeakMap<Geometry,WeakSet<Geometry>>();
@@ -79,7 +97,8 @@ export class VillaCloseStock {
     if(!attached.has(near)){
       attached.add(near);
       retirement.set(distant,attached);
-      const release=()=>{
+      const release=(event:BufferRelease)=>{
+        if (event.villaBuffers) { event.villaBuffers.add(near); return; }
         distant.removeEventListener('dispose',release);
         attached.delete(near);
         near.dispose();

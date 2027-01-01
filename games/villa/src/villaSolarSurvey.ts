@@ -8,6 +8,7 @@ import { VILLA_FINE_BYTES_LENGTH, VILLA_FINE_PATH } from './villaFineContactData
 import { VILLA_CONTACT_BYTES_LENGTH, VILLA_CONTACT_PATH } from './villaInteriorContactData.js';
 import { createVillaInteriorDaylight, VILLA_INTERIOR_DAYLIGHT_GLSL, VILLA_INTERIOR_DAYLIGHT_VERTEX_GLSL } from './villaInteriorDaylight.js';
 import { VILLA_SUN_BYTES_LENGTH, VILLA_SUN_PATH } from './villaSunSurveyData.js';
+import { profileBand } from './villaProfileViewport.js';
 import { allowVillaWallLighting } from './villaWallVisibility.js';
 import { villaLocalLampCount, villaLocalLampLoop } from './villaLocalLampLoop.js';
 import { VILLA_HOUSE_BOUNCE_GLSL, type VillaHouseBounce } from './villaHouseLightOptics.js';
@@ -116,6 +117,7 @@ export function addSurveyedSun(
     if (seen.has(mat) || (!(mat instanceof THREE.MeshStandardMaterial) && !(mat instanceof THREE.MeshLambertMaterial) && !(mat instanceof THREE.MeshPhongMaterial))) return;
     seen.add(mat);
     const original = mat.onBeforeCompile, prev = original.bind(mat), key = mat.customProgramCacheKey();
+    const band = softwareSurvey ? profileBand(mat) : undefined;
     const hairline = !!mat.userData.villaMilledShadow && !softwareSurvey;
     const pathReceiver = !!pathLampLevel && receivesVillaPathLight(mat);
     const localRadiance = radiance && mat instanceof THREE.MeshStandardMaterial &&
@@ -170,10 +172,16 @@ export function addSurveyedSun(
       }
       #endif
       #include <lights_fragment_end>`);
+      if (band) {
+        shader.uniforms.villaClipWidth = band.scale;
+        shader.vertexShader = 'uniform float villaClipWidth;\n' + shader.vertexShader.replace(
+          '#include <project_vertex>', '#include <project_vertex>\n gl_Position.xy /= villaClipWidth;');
+      }
       if(hairline)shader.fragmentShader=filterVillaMetalLight(shader.fragmentShader);
     };
+    if (band) band.receiver = mat.onBeforeCompile;
     allowVillaWallLighting(mat, original);
-    mat.customProgramCacheKey = () => key + '|estate-sun-and-room-field-v4|local-lamp-loop-v1' + (softwareSurvey?'|unshadowed-visible-v1':'') + (pathReceiver?'|path-irradiance-v1':'') + (houseBounce?'|house-bounce-v1':'') + (localRadiance?'|measured-room-v1':'') + (facade?'|measured-garden-v1':'') + (fineContacts?'|fine-contact-v1':'') + (rugs?'|wool-contact-v1':'') + (chalk?'|chalk-v2':shade==='cloth'?'|cloth-aperture-v1':shade==='shared'?'|baffled-shared-v1':shade?'|baffled-v1':'') + (hairline?'|hairline-v1':'');
+    mat.customProgramCacheKey = () => key + '|estate-sun-and-room-field-v4|local-lamp-loop-v1' + (softwareSurvey?'|unshadowed-visible-v1':'') + (pathReceiver?'|path-irradiance-v1':'') + (houseBounce?'|house-bounce-v1':'') + (localRadiance?'|measured-room-v1':'') + (facade?'|measured-garden-v1':'') + (fineContacts?'|fine-contact-v1':'') + (rugs?'|wool-contact-v1':'') + (chalk?'|chalk-v2':shade==='cloth'?'|cloth-aperture-v1':shade==='shared'?'|baffled-shared-v1':shade?'|baffled-v1':'') + (hairline?'|hairline-v1':'') + (band?'|wide-profile-v1':'');
     mat.needsUpdate = true;
   };
   root.traverse(object => {
