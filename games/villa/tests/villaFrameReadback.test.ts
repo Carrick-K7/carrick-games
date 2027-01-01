@@ -164,6 +164,43 @@ describe('Villa single-flight default-framebuffer readback', () => {
     reader.dispose(); expect(gl.deleteBuffer).toHaveBeenCalledWith(gl.buffers[0]);
   });
 
+  it('finishes a one-shot snapshot from the same submitted buffer while live polling still defers', () => {
+    const { gl, reader }=fixture(), previous=gl.bound;
+    expect(reader.submit(3,3)).toBe(true);
+    const source=gl.frame.slice();
+    gl.frame.fill(0);
+    expect(reader.poll()).toBe('waiting');
+    expect(gl.getBufferSubData).not.toHaveBeenCalled();
+    const download=gl.getBufferSubData.getMockImplementation()!;
+    // Model the ordered buffer copy reaching the submitted pixels during the call.
+    gl.getBufferSubData.mockImplementationOnce((target,offset,dst)=>{
+      expect(gl.bound).toBe(gl.buffers[0]);
+      gl.buffers[0].ready=true;
+      download(target,offset,dst);
+    });
+    const pixel=reader.poll('snapshot');
+    if (!pixel || pixel==='waiting') throw Error('Missing frozen frame');
+    expect([...pixel.data]).toEqual([...source.slice(24),...source.slice(12,24),...source.slice(0,12)]);
+    expect(gl.clientWaitSync).toHaveBeenCalledTimes(2);
+    expect(gl.getBufferSubData).toHaveBeenCalledTimes(1);
+    expect(gl.readPixels).toHaveBeenCalledTimes(1);
+    expect(gl.bound).toBe(previous);
+    expect(reader.pending).toBe(false);
+    expect(gl.deleteSync).toHaveBeenCalledTimes(1);
+    reader.dispose();
+  });
+
+  it('does not download a failed fence for a paused snapshot',()=>{
+    const {gl,reader}=fixture();
+    expect(reader.submit(3,3)).toBe(true);
+    gl.status=gl.WAIT_FAILED;
+    expect(reader.poll('snapshot')).toBeNull();
+    expect(gl.getBufferSubData).not.toHaveBeenCalled();
+    expect(reader.pending).toBe(false);
+    expect(gl.deleteSync).toHaveBeenCalledTimes(1);
+    expect(gl.deleteBuffer).toHaveBeenCalledTimes(1);
+  });
+
   it('allocates one PBO/store/image at steady size, retires every fence and resizes only what changed', () => {
     const { gl, reader } = fixture(); gl.status = gl.ALREADY_SIGNALED;
     gl.pack.set(gl.PACK_ALIGNMENT, 4); gl.pack.set(gl.PACK_ROW_LENGTH, 0); gl.pack.set(gl.PACK_SKIP_PIXELS, 0); gl.pack.set(gl.PACK_SKIP_ROWS, 0);

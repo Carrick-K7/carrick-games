@@ -317,7 +317,9 @@ export class VillaGame extends BaseGame {
    * (position, activities, panels) is never reset by a resize. */
   setViewport(viewport: GameViewport) {
     const seed=this.firstStageFit; this.firstStageFit=null;
-    this.scene?.setPrimaryAspect(viewport.width,viewport.height);
+    if (this.scene?.lowSpec && this.running && !this.presentationPaused && !document.hidden && !this.shellOpen()) {
+      this.scene.setPrimaryAspect(viewport.width, viewport.height, 'live');
+    } else this.scene?.setPrimaryAspect(viewport.width, viewport.height);
     // Only the synchronous handoff immediately after the real preview paint.
     // Insets, density, physical resize, a lost context or a later turn must redraw.
     if (seed && this.viewport===seed && !this.running && this.scene && !this.scene.lowSpec && this.scene.renderer.info.render.frame>0 &&
@@ -3089,7 +3091,8 @@ export class VillaGame extends BaseGame {
       if (camera) this.terminal.presentCamera(this.scene?.renderSecurityFeed(camera, this.time, this.state) ?? null);
       return;
     }
-    const rendered = this.scene?.render(ctx, this.width, this.height, this.pixelRatio, this.view(), this.time, this.state);
+    const rendered = this.scene?.render(ctx, this.width, this.height, this.pixelRatio, this.view(), this.time, this.state,
+      this.presentationPaused ? 'paused' : 'live');
     if (!rendered) {
       if (this.scene?.recovering) return;
       ctx.textAlign = 'center'; ctx.fillStyle = dark ? '#f2e9d8' : '#493e30';

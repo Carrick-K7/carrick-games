@@ -1,24 +1,24 @@
-import {exhibitVolume,fullView,footprint} from './exhibit.js?v=2.22.59'
-import {partPhoto,bearing,framing,photograph} from './framing.js?v=2.22.59'
-import {lightTent} from './studio.js?v=2.22.59'
-import {finish as finishSurface} from './finish.js?v=2.22.59'
-import {rotateAxles} from './fleet.js?v=2.22.59'
-import {detailFor,refinePreview} from './preparation.js?v=2.22.59'
-import {Inspection,inspectDuration} from './inspection.js?v=2.22.59'
-import {equipment as galleryItems,knifeTime} from './loadout.js?v=2.22.59'
-import {bind,characterPose,hanging,strideLength} from './motion.js?v=2.22.59'
-import {suit} from './squad.js?v=2.22.59'
-import {carryFor} from './carry.js?v=2.22.59'
-import {dress} from './collection.js?v=2.22.59';
+import {exhibitVolume,fullView,footprint} from './exhibit.js?v=2.22.61'
+import {partPhoto,bearing,framing,photograph} from './framing.js?v=2.22.61'
+import {lightTent} from './studio.js?v=2.22.61'
+import {finish as finishSurface} from './finish.js?v=2.22.61'
+import {rotateAxles} from './fleet.js?v=2.22.61'
+import {detailFor,refinePreview} from './preparation.js?v=2.22.61'
+import {Inspection,inspectDuration} from './inspection.js?v=2.22.61'
+import {equipment as galleryItems,knifeTime} from './loadout.js?v=2.22.61'
+import {bind,characterPose,hanging,strideLength} from './motion.js?v=2.22.61'
+import {suit} from './squad.js?v=2.22.61'
+import {carryFor} from './carry.js?v=2.22.61'
+import {dress} from './collection.js?v=2.22.61';
 import * as T from './vendor/three.core.js';
-import {viewmodel,cycleProp} from './models.js?v=2.22.59';
-import {Raster} from './raster.js?v=2.22.59';
-import {paint} from './geo.js?v=2.22.59';
-import {poseHands,Carriage} from './models.js?v=2.22.59'
-import {cuesForCast,cast,castPose,loadPlan} from './handling.js?v=2.22.59'
-import {drawSight} from './hud.js?v=2.22.59'
-import {fitModel,paintGlass,socketPoint} from './mounts.js?v=2.22.59'
-import {customize} from './attachments.js?v=2.22.59'
+import {viewmodel,cycleProp} from './models.js?v=2.22.61';
+import {Raster} from './raster.js?v=2.22.61';
+import {paint} from './geo.js?v=2.22.61';
+import {poseHands,Carriage} from './models.js?v=2.22.61'
+import {cuesForCast,cast,castPose,loadPlan} from './handling.js?v=2.22.61'
+import {drawSight} from './hud.js?v=2.22.61'
+import {fitModel,paintGlass,socketPoint} from './mounts.js?v=2.22.61'
+import {customize} from './attachments.js?v=2.22.61'
 function aimStage(r,q){
  const {w,h,ctx:c}=r,x=w/2,y=h/2,g=q.visualGun
  c.save();c.globalCompositeOperation='destination-over'
@@ -339,9 +339,9 @@ export function showcase(art,parent,id,sfx,mask=0,refine=false){
  return close
 }
 
-import {collect} from './collection.js?v=2.22.59';
-import {helicopter} from './models.js?v=2.22.59';
-import {kits,clamp} from './world.js?v=2.22.59';
+import {collect} from './collection.js?v=2.22.61';
+import {helicopter} from './models.js?v=2.22.61';
+import {kits,clamp} from './world.js?v=2.22.61';
 
 export const catalog=[
  ['突击队员','RECON','步兵',-.55,.083,2.52],

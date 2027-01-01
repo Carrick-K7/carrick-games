@@ -1,5 +1,5 @@
-import {media} from './resources.js?v=2.22.59'
-import {cancelWelcome,streamMusic} from './stream.js?v=2.22.59'
+import {media} from './resources.js?v=2.22.61'
+import {cancelWelcome,streamMusic} from './stream.js?v=2.22.61'
 // Each join starts on a full frame about half a second before the lead ends.
 // These 44.1 kHz masters have 1,105 samples of encoder/decoder delay.
 export const pieces=[

@@ -75,6 +75,7 @@ import { buildGolfGrove } from './villaGolfGrove.js';
 import { createVillaSouth } from './villaSouthGround.js';
 import { southCanopy } from './villaSouthFinish.js';
 import { addVillaValleyAirfield,createVillaApronService } from './villaValleyAirfield.js';
+import { releaseVillaBuffers } from './villaCloseStock.js';
 import { VillaStaticView } from './villaStaticView.js';
 import { indexVillaRigidSurfaces } from './villaIndexedSurface.js';
 import { VillaFrameReadback } from './villaFrameReadback.js';
@@ -256,12 +257,22 @@ export class VillaScene {
 
   /** Projection belongs to the host viewport, even during a terminal feed or cached-input
    * frame. The next actual frame must use this aspect, even if rounding kept the raster size. */
-  setPrimaryAspect(width: number, height: number) {
+  setPrimaryAspect(width: number, height: number, mode: 'immediate' | 'live' = 'immediate') {
     if (!(width > 0 && height > 0 && Number.isFinite(width) && Number.isFinite(height))) return;
     const aspect = width / height;
     if (this.camera.aspect !== aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
     if (width === this.requestedWidth && height === this.requestedHeight) return;
     this.requestedWidth=width; this.requestedHeight=height;
+    // A live resize during Home supersedes the old raster, not the destination.
+    // Keep the cut so render can submit at the new aspect without blocking on
+    // the old readback or exposing the room the visitor has just left.
+    if (mode === 'live' && this.lowSpec && this.readback && this.homeCutKey) {
+      if (this.readback.pending) {
+        const { w, h } = villaRendererSize(width, height, 1, true);
+        if (w !== this.queuedWidth || h !== this.queuedHeight || aspect !== this.queuedCamera.aspect) this.readback.cancel();
+      }
+      return;
+    }
     if (this.lowSpec && this.readback && this.cachedAspect>0 && this.lastStateKey) {
       if(this.readback.pending) this.readback.cancel();
       this.resizing=true; this.resizeLead=true; this.softwareInputFrames=0;
@@ -415,6 +426,10 @@ export class VillaScene {
     // texture manager. Drop its now-invalid handles while this context
     // is lost. Keep the shared image data for the restored renderer.
     this.renderer.properties.dispose();
+    // Retire the previous context's VAOs while that context is still lost.
+    // A later resize can replace the first compact view, even in a paused room.
+    this.staticView?.releaseBuffers();
+    releaseVillaBuffers(this.scene);
     this.contactLight?.dispose(); this.contactLight = null;
     this.readback?.dispose(); this.readback = null;
     this.invalidateCameraFrame();
@@ -1077,7 +1092,8 @@ export class VillaScene {
     return false;
   }
 
-  render(ctx: CanvasRenderingContext2D, width: number, height: number, pixelRatio: number, view: VillaView, time: number, state: VillaSceneState): boolean {
+  render(ctx: CanvasRenderingContext2D, width: number, height: number, pixelRatio: number, view: VillaView, time: number,
+    state: VillaSceneState, presentation: 'live' | 'paused' = 'live'): boolean {
     if (this.disposed || this.recovering) return false;
     const { w, h } = villaRendererSize(width, height, pixelRatio, this.lowSpec);
     const now = performance.now();
@@ -1103,7 +1119,9 @@ export class VillaScene {
         // A resize (even with identical rounded raster), clock jump or semantic change supersedes the ticket.
         this.readback.cancel(); this.homeCutKey=null;
       } else {
-        const frame = this.readback.poll();
+        // The shell repaints only once on pause. Complete an already submitted
+        // Home destination instead of freezing its neutral transition or drawing it twice.
+        const frame = this.readback.poll(this.homeCutKey && presentation === 'paused' ? 'snapshot' : 'live');
         if (frame === 'waiting') { this.showWaitingWorld(ctx,width,height); return true; }
         if (frame) {
           if(this.cachedFrame.width!==w || this.cachedFrame.height!==h) {this.cachedFrame.width=w;this.cachedFrame.height=h;}
@@ -1130,7 +1148,7 @@ export class VillaScene {
     if (this.renderer.domElement.width !== w || this.renderer.domElement.height !== h) this.renderer.setSize(w, h, false);
     // Home may queue its destination WITHOUT a displayable old frame. Every other
     // invalidation, cold start, forced snapshot or unsupported bridge seeds synchronously.
-    const defer = this.readback && canQueue && (validPrevious || !!this.homeCutKey);
+    const defer = this.readback && canQueue && (validPrevious || (presentation === 'live' && !!this.homeCutKey));
     const camera = defer ? this.queuedCamera.copy(this.camera,false) : this.camera;
     camera.aspect = width / height; camera.fov = view.fov ?? 64; camera.far=isVillaPilotSeat(state.seated)||state.seated==='grand-jet-cabin'?3300:1020; camera.updateProjectionMatrix();
     if(view.shiftX||view.shiftY)camera.setViewOffset(width,height,width*(view.shiftX??0),height*(view.shiftY??0),width,height);

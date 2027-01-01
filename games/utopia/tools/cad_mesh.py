@@ -12,6 +12,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 # Identifier, position transform, tessellation deflection and angular tolerance.
 PARTS = {
+    "eyeHub": ((1, 2, 3), (2992, 2992, 610), .096, .123),
+    "eyeHubFar": ((1, 2, 3), (2992, 2992, 610), 1.71, .487),
     "mooring": ((1, 2, 3), (336, 336, 137), .018, .129),
     "mooringFar": ((1, 2, 3), (336, 336, 137), .366, .412),
     "inletHub": ((1, 2, 3), (676, 676, 106), .018, .118),

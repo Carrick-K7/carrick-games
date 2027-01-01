@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import {loadArt} from '../tools/framebench.cjs'
 import * as T from '../dist/vendor/three.core.js'
 import {operatorViews} from '../tools/study-views.mjs'
-import {weighted} from '../dist/skin.js?v=2.22.59'
+import {makePort,free,clear} from '../dist/world.js?v=2.22.61'
+import {weighted} from '../dist/skin.js?v=2.22.61'
 
 const {meshes}=await loadArt()
 const material=new T.MeshBasicMaterial({side:T.DoubleSide})
@@ -53,6 +54,28 @@ assert.equal(new Set(poses.map(v=>v.name)).size,poses.length)
 for(const place of ['pier','hall']){
  const team=s=>poses.filter(v=>v.actor.team===s&&v.name.startsWith(place)).map(v=>v.pose)
  assert.deepEqual(team(0),team(1))
+}
+// Do not treat the x = 11 customs corner as a distant actor. Both
+// teams need identical, unobstructed views from head to shoulders.
+const lane=operatorViews(true),port=makePort()
+assert.equal(lane.length,poses.length)
+const distances=[4,8,15,18,20,26,30]
+const open=team=>lane.filter(v=>v.actor.team===team&&v.name.endsWith('-open')).map(v=>v.pose)
+assert.deepEqual(open(0),open(1))
+assert.deepEqual(open(0).map(p=>p[1]-p[3]),distances)
+for(const [i,view] of lane.entries()){
+ const old=poses[i]
+ if(!old.name.includes('-range-')){
+  assert.deepEqual(view,old)
+  continue
+ }
+ const [x,z,tx,tz,pitch]=view.pose
+ assert.equal(tx,x)
+ assert.deepEqual({...view,name:old.name,pose:[old.pose[0],z,old.pose[2],tz,pitch]},old)
+ assert.equal(view.name,old.name+'-open')
+ for(let t=tz;t<=z;t+=.5)assert(free(port,x,t,.8),view.name+' blocked at '+t)
+ for(const side of [-.4,0,.4])for(const h of [.85,1.4,1.82])
+  assert(clear(port,{x,z},{x:tx+side,z:tz},1.61,h),view.name+' occluded')
 }
 console.log('Helmet clearance (mm)',samples.map(a=>[a.length,Math.min(...a),Math.max(...a)]),
  'mean LOD change',delta.reduce((a,b)=>a+b,0)/delta.length,'eye rays',sight)

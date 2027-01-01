@@ -508,3 +508,22 @@ cmp src/mooringFar.json "$OUT/mooringFar.json"
 - 小丑鱼的六条跟游鱼根据鹰鳐的位置调整深度。把靠近范围的中心向尾部移动 0.66，让长尾也留在范围内。相距 6.6 至 2.21 个城市单位时以五次多项式过渡，靠近或离开边界时速度和加速度均连续。小鱼保持横向队形，跟着升降曲线俯仰。本次只影响外观，不改变观察对象、游戏时钟、活动控制和存档。
 - [水面过渡](src/crossing.ts)在介质变化时保存上一幅合成图，薄水线经过时只扭曲水线附近。中途反向从当前合成状态继续。按真实帧间隔推进，单步上限 42 毫秒，典型扫过时间 417 毫秒。瞬间切换机位、异常和尺寸改变时释放过渡资源。
 - `node --experimental-transform-types tests/swimmers.mjs` 检查网格、接合、轨迹和过渡，`python3 tests/swimPose.py` 通过 ModernGL 读取实际水下顶点程序的变形结果，通过射线奇偶性复查动态接合，再核对相遇时鱼群与整条鹰鳐的间隔。[实机机位](tests/pelagicViews.mjs)覆盖 `schoolfish`、`carapace`、`eagleRay` 和 `waterline`。后者用[连续帧](tests/immersion.mjs)复核进出水面。全部几何和图案均为本项目原创，无外部贴图或运行依赖。
+
+## V4.15.0　在海风里转一圈
+
+- [海湾之眼与海风摩天轮](src/observationWheel.ts)共用双环梁和吊点，半径、转速、舱数和轮心取自各自原有的运行轨迹。环梁、光带和斜撑围绕转轴旋转，吊点带着舱体平移。[台座与支架](src/eyeBearing.ts)、登乘台和市区售票亭保持静止。南湾支架的外脚距转轮中面 4.34 个城市单位，双杆之间的连杆对齐管箍，高处的细杆收在轴承下方的叉座内。
+- [观景舱](src/capsule.ts)的底盘、窗台与舱顶用三条独立剖面回转成形。扇区交界处对齐顶点和法线，轴心只保留有面积的三角形。八块窗玻璃使用已有的[客车玻璃材质](src/transitGlass.ts)。远处保留透明窗和座椅，近处增加压条、扶手和面料嵌片。站台铺板错开拼缝，压条与板面之间留一条黄色停靠线。
+- [南湾端盖](tools/axle.py)以毫米为单位绕正 Z 轴回转，安装面在 Z = 0，设 24 毫米圆角。中央孔直径 920 毫米，节圆半径 1,184 毫米，16 个锚孔各有一段直径 110 毫米的通孔和直径 220 毫米的沉孔。[装配脚本](src/eyeBearing.ts)另加杆身、垫片和六角头。模型及配色由本项目制作。网页沿用 Three.js、Kit 和现有材质，无新增运行时依赖。
+- 复建时在本游戏目录指定含 build123d 0.15 的 `CAD_PYTHON`、独立空目录 `OUT` 和 Blender 5.2。两档零件共用 [CAD 导出约定](tools/cad_mesh.py)，先逐字节比较，再由 Blender 读取游戏内的网格和法线。
+
+~~~sh
+"$CAD_PYTHON" tools/axle.py "$OUT"
+for p in eyeHub eyeHubFar
+do
+  cmp "$OUT/$p.json" "src/$p.json"
+done
+blender --background --factory-startup --python-exit-code 1 --python tools/material_stage.py -- --parts "$OUT/check" eyeHub eyeHubFar
+node --experimental-transform-types tests/eye.mjs
+~~~
+
+- [轮体和站台机位](tests/wheelViews.mjs)分为 `oceanEye`、`capsule` 与 `baskets`。[跟拍机位](tests/wheelFollow.mjs)为 `capsule` 增加两侧支架前后和高处的固定画面。[实测](tests/eye.mjs)用游戏相机、真实缩放输入和当时的轮相复核这些取景。登舱和座椅特写为模型检查视角。
