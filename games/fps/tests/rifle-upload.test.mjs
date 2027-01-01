@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import {resolveObjectURL} from 'node:buffer'
 import {readFileSync} from 'node:fs'
 import {MeshStandardMaterial,NoColorSpace,SRGBColorSpace} from '../dist/vendor/three.core.js'
-import {prepare,refineField,finishQueue,propDetail,propAtlas} from '../dist/preparation.js?v=2.22.61'
-import {texImage} from '../dist/geo.js?v=2.22.61'
-import {stageProp,primeFinishes,finishProp} from '../dist/collection.js?v=2.22.61'
+import {prepare,refineField,finishQueue,propDetail,propAtlas} from '../dist/preparation.js?v=2.22.62'
+import {texImage} from '../dist/geo.js?v=2.22.62'
+import {stageProp,primeFinishes,finishProp} from '../dist/collection.js?v=2.22.62'
 
 // Exercise the same compressed replies, preview bindings and held-rig gate
 // as a live match. Only the actual GPU upload and decoding are simulated.
