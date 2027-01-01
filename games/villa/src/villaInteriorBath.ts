@@ -1,3 +1,8 @@
+import { BATH_FIRES } from './villaBathFires.js';
+import { basinDetail, bedBasin } from './villaBathPorcelain.js';
+import { celadonTile } from './villaCeladon.js';
+import { FittedCaseBuilder } from './villaCabinetDressings.js';
+import type { VillaCloseStock } from './villaCloseStock.js';
 import * as THREE from 'three';
 import { bent, board, casting, circleXY, loft, oval, rail, rectRing, rectXY, sheet, stock, turn, type FurnitureKit, type Point, type PutSurface } from './villaFurnitureForms.js';
 import { pull } from './villaFurnitureJoinery.js';
@@ -143,7 +148,8 @@ function bathWater() {
   return loft(rings,false,true);
 }
 
-export function bathFittings(k: FurnitureKit, water: THREE.Material, screen: THREE.Material, glass: THREE.Material) {
+export function bathFittings(k: FurnitureKit, water: THREE.Material, screen: THREE.Material, glass: THREE.Material,
+  fitted?:{root:THREE.Object3D;closeStock:VillaCloseStock;ware:THREE.MeshStandardMaterial}) {
   const { at, put, box, m, hit } = k;
   at(11.4, 3.6, -4.4, 0, () => {
     // A recessed open foot closes the 18 mm installation gap at the floor.
@@ -215,7 +221,24 @@ export function bathFittings(k: FurnitureKit, water: THREE.Material, screen: THR
     rail(k,[.44,1.03,-.858],[.36,.976,-.819],.012,m.steel);
     hit(-.925, 0, 0, .1, 2.4, 1.9); hit(-.475, 0, .925, .95, 2.4, .1);
   });
-  at(13.7, 3.6, .42, Math.PI, () => {
+  const counter=[13.7,3.6,.42,Math.PI] as const;
+  const washstand=(draw:PutSurface,detail?:VillaCloseStock)=>{
+    const recipe=BATH_FIRES.east;
+    const stone=new THREE.MeshStandardMaterial({name:'bath/green-limestone',color:recipe.stone,roughness:.51});
+    stone.userData.villaInteriorFinish='limestone';
+    stone.userData.villaInteriorSwatchTint=recipe.stoneTint;
+    const nickel=new THREE.MeshStandardMaterial({name:'bath/pale-steel',color:recipe.metal,roughness:recipe.brush,metalness:.78});
+    draw(casting(rectXY(2,.94,.05),.075,[circleXY(0,-.031,.036,64)]),stone,0,.9025,0,-Math.PI/2);
+    bedBasin(draw,'east',fitted?.ware??celadonTile(true),nickel,0,.94,.031,detail);
+  };
+  if(fitted){
+    const detail=basinDetail([new THREE.Vector3(counter[0],counter[1]+.94,counter[2]-.031)]);
+    const b=new FittedCaseBuilder(fitted.root,'bath/east-counter',detail);
+    b.at(...counter,()=>washstand((g,m,x,y,z,rx=0,ry=0,rz=0)=>b.geometry(g,m,[x,y,z],[rx,ry,rz]),detail));
+    b.finish();
+    fitted.closeStock.include(detail);
+  }
+  at(...counter, () => {
     // No invisible cabinet lid under the waste. Drawer runners stop either
     // side of the trap, and both stone and ceramic have the same plumbing bore.
     box(0,.046,-.040,1.81,.092,.715,m.walnut,.004);
@@ -225,11 +248,7 @@ export function bathFittings(k: FurnitureKit, water: THREE.Material, screen: THR
       put(board(.893,.295,.035,.018,.006).rotateX(Math.PI/2),m.oak,x,y,.366);
       pull(k,x,y+.045,.384,.179,.028,m.steel);
     }
-    put(casting(rectXY(2,.94,.05),.075,[circleXY(0,-.031,.036,18)]),m.stone,0,.9025,0,-Math.PI/2);
-    put(sectionVessel([[.029,0],[.129,0,.110],[.184,.016,.150],[.252,.059,.199],[.303,.134,.244],
-      [.320,.166,.251],[.317,.178,.249],[.301,.179,.239],[.290,.154,.228],[.238,.095,.186],
-      [.157,.046,.125],[.076,.030,.064],[.028,.022],[.028,0]],20),m.white,0,.94,.031);
-    put(turn([[.021,-.026],[.025,-.026],[.027,.018],[.036,.021],[.036,.024],[.023,.024],[.021,.018],[.021,-.026]],10),m.steel,0,.94,.031);
+    if(!fitted)washstand(put);
     put(formedTube([[0,.939,-.306,.040],[0,.964,-.306,.040],[0,.977,-.306,.028],[0,1.25,-.306,.025],
       [0,1.288,-.292,.023],[0,1.306,-.253,.023],[0,1.306,-.149,.022],[0,1.291,-.127,.022],
       [0,1.266,-.126,.022]],9,.0035,[1,0,0]),m.steel,0,0,0);

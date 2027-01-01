@@ -1,9 +1,9 @@
 // Two projections of one offline volume. No per-frame texture allocation,
 // UV repacking or renderer-specific random state.
 import * as T from './vendor/three.core.js'
-import {palette,mip} from './plume-mip.js?v=2.22.55'
-import {texture,uploadSurface} from './geo.js?v=2.22.55'
-import {plumeSource} from './preparation.js?v=2.22.55'
+import {palette,mip} from './plume-mip.js?v=2.22.57'
+import {texture,uploadSurface} from './geo.js?v=2.22.57'
+import {plumeSource} from './preparation.js?v=2.22.57'
 
 export function launchMip(){
  return texture(256,256,ctx=>{

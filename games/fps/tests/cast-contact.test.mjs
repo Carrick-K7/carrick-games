@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
 import {Box3,Matrix4,Triangle,Vector3} from '../dist/vendor/three.core.js'
 import {loadArt} from '../tools/framebench.cjs'
-import {galleryItems,groupIndex,blades} from '../dist/loadout.js?v=2.22.55'
-import {pickAttachment} from '../dist/attachments.js?v=2.22.55'
-import {Round} from '../dist/sim.js?v=2.22.55'
-import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.22.55'
-import {cast} from '../dist/handling.js?v=2.22.55'
-import {paint} from '../dist/geo.js?v=2.22.55'
-import {dress} from '../dist/collection.js?v=2.22.55'
+import {galleryItems,groupIndex,blades} from '../dist/loadout.js?v=2.22.57'
+import {pickAttachment} from '../dist/attachments.js?v=2.22.57'
+import {Round} from '../dist/sim.js?v=2.22.57'
+import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.22.57'
+import {cast} from '../dist/handling.js?v=2.22.57'
+import {paint} from '../dist/geo.js?v=2.22.57'
+import {dress} from '../dist/collection.js?v=2.22.57'
 
 globalThis.document={createElement:()=>createCanvas(1,1)}
 const art=await loadArt(),m=dress(paint(art),art),r=new Round({kit:0,seed:7}),body=new Carriage()
@@ -82,12 +82,13 @@ for(const id of [...galleryItems,...blades])for(const level of [1,2]){
  const rest=all.map(joint=>joint.matrix.clone())
  pose(.235)
  const grasp=right.map(joint=>local(joint,shell)),pinch=left.map(joint=>local(joint,ring))
- if([14,3].includes(id)){
-  // Both stances must stay outside the prop on the way in and out,
-  // including the three folded fingers behind the pinch.
+ if([14,3,1,5,6].includes(id)){
+  // Include the palm and the cuff even when they have independent
+  // joints. Cover both stances and each straight-stock wrist angle.
+  const joints=new Set([d.right,d.left,...all,gun.getObjectByName('palmR'),d.cuff].filter(Boolean))
   for(let ms=115;ms<=351;ms+=2){
    pose(ms/1000)
-   for(const joint of [d.right,d.left,...all])depth=Math.max(depth,inside(joint,shell))
+   for(const joint of joints)depth=Math.max(depth,inside(joint,shell))
    checked++
   }
   pose(.235)
@@ -108,6 +109,6 @@ for(const id of [...galleryItems,...blades])for(const level of [1,2]){
  pose(0)
  all.forEach((joint,i)=>assert.deepEqual(joint.matrix.elements,rest[i].elements))
 }
-assert.equal(checked,476)
+assert.equal(checked,1190)
 console.log(n,'cast poses,',checked,'closure samples, largest shell and ring gaps (mm)',largest*1000,rim*1000,'max radial overlap',depth)
 assert(largest<.001&&rim<.001&&depth<4)

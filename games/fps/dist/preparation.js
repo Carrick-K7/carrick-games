@@ -1,5 +1,5 @@
-import {media} from './resources.js?v=2.22.55'
-import {galleryItems} from './world.js?v=2.22.55'
+import {media} from './resources.js?v=2.22.57'
+import {galleryItems} from './world.js?v=2.22.57'
 const cache=new Map(),decoded=new Set(),art={meshes:{}}
 // Hints share the document's native module map with import(). An
 // unavailable hint cannot reject a match. Actual imports decide readiness.
@@ -191,7 +191,7 @@ function mesh(k,required=false,firstDraw=false){
  const job=once('mesh:'+k,async(signal,progress)=>{
   const [buffer,{decodeModels}]=await Promise.all([
    download(file,signal,progress,required?'high':'auto',firstDraw),
-   loadModule('decoder',()=>import('./collection.js?v=2.22.55')).catch(cause=>{
+   loadModule('decoder',()=>import('./collection.js?v=2.22.57')).catch(cause=>{
     throw Object.assign(Error('模型解码器不可用',{cause}),{permanent:true,decoder:true})
    })
   ])

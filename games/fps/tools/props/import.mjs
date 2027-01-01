@@ -66,7 +66,7 @@ function adapt(id,name,joint,v,i){
  if(name==='FrontSight_Post')x*=1.19
  return [x,y,z,-v[i+4],v[i+5],-v[i+3],v[i+6],v[i+7],1,1,1]
 }
-export function append(g,j,m,I,adaptPoint,band=0){
+export function append(g,j,m,I,adaptPoint,band=0,keepShape=false){
   const key=j+'|'+m
   if(!I.length)return
   if(!g.parts.has(key))g.parts.set(key,{j,m,v:[],idx:[],pieces:[]})
@@ -86,6 +86,7 @@ export function append(g,j,m,I,adaptPoint,band=0){
     for(let t=0;t<3;t++){
      const src=tri[t],p=pts[t]
      if(!lookup.has(src)){
+      if(keepShape)(dst.portraitGrid??=new Set()).add(dst.v.length/11)
       lookup.set(src,dst.v.length/11);dst.v.push(...p)
       for(let a=0;a<3;a++){lo[a]=Math.min(lo[a],p[a]);hi[a]=Math.max(hi[a],p[a])}
      }
@@ -99,12 +100,28 @@ export function append(g,j,m,I,adaptPoint,band=0){
    }
   }
 }
+// These surfaces fill the centre of the frame in the AK iron-sight view.
+// Keep whole source objects so the cover, lip and ribs stay aligned.
+const sightLine=new Set([
+ 'Receiver','Cover_Button','DustCover','DustCover_Rib_L','DustCover_Rib_R',
+ 'DustCover_RibT1','DustCover_RibT2','DustCover_RibT3',
+ 'RearSight_Notch','FrontSight_Post','RearSight_Leaf','RearSight_Pivot',
+ 'RearSight_Slider','RearSight_SliderBtn_L','RearSight_SliderBtn_R'
+])
 export function imported(id,level,optics){
  const g=new Sculpt('gear'+id+'_'+level,level)
- for(const [name,m,V,I] of extract()[id+'_'+level]){
+ const source=extract()
+ const near=id===0&&level===1?new Map(source['0_2'].filter(([name])=>sightLine.has(name)).map(r=>[r[0],r])):null
+ if(near&&near.size!==sightLine.size)throw Error('Missing AK sight-line surface')
+ for(const row of source[id+'_'+level]){
+  const detail=near?.get(row[0])
+  const [name,m,V,I]=detail??row
+  if(m!==row[1])throw Error('AK material changed at '+name)
   const j=group(id,name)
-  append(g,j,m,I,i=>adapt(id,name,j,V,i*8))
+  append(g,j,m,I,i=>adapt(id,name,j,V,i*8),0,!!detail)
+  if(detail)near.delete(name)
  }
+ if(near?.size)throw Error('Unmatched AK sight-line surface')
  // The supplied Mosin is iron-sighted. Keep the removable game scope.
  if(id===5)for(const [k,p] of optics().parts)if(p.j==='factoryLens')g.parts.set(k,p)
  const rail=(x,y,z,w,h,d)=>g.use('blued',[.34,.367,.405],([a,b,c])=>[c*.003,(a+b)*.004]).box(x,y,z,w,h,d,1.4)

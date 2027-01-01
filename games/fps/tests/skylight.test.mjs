@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
 import * as T from '../dist/vendor/three.module.js'
-import {enclosure,lightHands,orientLights,shadeAt} from '../dist/relight.js?v=2.22.55'
-import {skyBelt,paintProbe} from '../dist/daylight.js?v=2.22.55'
-import {makePort,trace} from '../dist/world.js?v=2.22.55'
+import {enclosure,lightHands,orientLights,shadeAt} from '../dist/relight.js?v=2.22.57'
+import {skyBelt,paintProbe} from '../dist/daylight.js?v=2.22.57'
+import {makePort,trace} from '../dist/world.js?v=2.22.57'
 import {lightViews} from '../tools/study-views.mjs'
 
 const views=lightViews(),boxes=makePort(),dir=new T.Vector3(-43,58,-82)

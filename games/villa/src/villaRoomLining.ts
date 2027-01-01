@@ -391,7 +391,7 @@ export function fitRoomLining(b:VillaModelBuilder,m:RoomFinishes){
     b.box(0,h/2,.002775,w,h,.01355,m.ceramicJoint,0);
     // Keep the indexed shoulders per wall for room culling. An expanded
     // full-house batch would repeat every smooth ring six times.
-    const g=wetWallPanel(w,h,pour++);
+    const g=wetWallPanel(w,h,pour++,x<0?'suite':'east');
     g.translate(0,0,.004).rotateY(yaw).translate(x,y,z);
     const mesh=new THREE.Mesh(g,m.tile);
     mesh.name='bath / fired slip '+pour;
