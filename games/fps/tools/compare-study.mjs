@@ -20,6 +20,7 @@ export function matchViews(a,b){
  assert.equal(a.quality??2,b.quality??2,'Quality preset differs')
  assert.equal(a.brightness??75,b.brightness??75,'Brightness differs')
  assert.equal(!!a.lens,!!b.lens,'Glass and sight layers differ')
+ assert.deepEqual(a.atlas,b.atlas,'Rifle finish or fade differs')
  for(const report of [a,b]){
   assert(report.frames.length>0)
   assert.equal(new Set(report.frames.map(v=>v.name)).size,report.frames.length,'Duplicate frame')
@@ -39,6 +40,9 @@ export function comparePixels(a,b,w,h){
  assert.equal(b.length,w*h*4)
  let changed=0,visible=0,sum=0,maximum=0,clipped=0,recovered=0,x0=w,y0=h,x1=-1,y1=-1
  for(let k=0,y=0;y<h;y++)for(let x=0;x<w;x++,k+=4){
+  // Two empty exports can have matching RGB. Every scene frame includes
+  // an opaque world pass, even underneath transparent glass or smoke.
+  if(a[k+3]!==255||b[k+3]!==255)throw Error('Transparent frame at '+x+','+y)
   const r=Math.abs(a[k]-b[k]),g=Math.abs(a[k+1]-b[k+1]),blue=Math.abs(a[k+2]-b[k+2])
   const high=Math.max(r,g,blue)
   if(!high)continue

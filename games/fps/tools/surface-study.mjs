@@ -32,6 +32,9 @@ const directory=fileURLToPath(new URL('../../../.ci/fps-study/',import.meta.url)
 const out=join(directory,label)
 const subset=new RegExp(option('views','.*')),keep=new RegExp(option('keep','.*'))
 const diagnostic=args.includes('--programs')
+const atlas=args.includes('--atlas')
+if(atlas)assert(!diagnostic&&!soft&&quality>0&&(!compact||surface==='streamed'||surface==='original'),
+ '--atlas checks the live WebGL finish queue. Use complete or streamed colour maps.')
 const settleFrames=Number(option('settle',360))
 if(diagnostic)assert(!soft&&Number.isInteger(settleFrames)&&settleFrames>=2&&settleFrames<=900)
 const review=args.includes('--inspect'),pieces=args.includes('--parts')
@@ -41,6 +44,8 @@ if(review||pieces||centre){
 }
 const views=(args.includes('--aprons')?bayViews():centre?targetViews():review?inspectionViews():pieces?partViews():diagnostic?programViews():args.includes('--horizon')?horizonViews():args.includes('--ranges')?rangeViews(args.includes('--clear-lanes')):args.includes('--grips')?uniformGripViews():args.includes('--dropped')?looseViews():args.includes('--joints')?jointViews():args.includes('--plumes')?smokeViews():args.includes('--settling')?ashViews():args.includes('--flashes')?flashViews():args.includes('--impacts')?impactViews():args.includes('--fleet')?fleetViews():args.includes('--docks')?dockViews():args.includes('--quay')?quayViews():args.includes('--halls')?hallViews():args.includes('--access')?accessViews():args.includes('--operators')?operatorViews():args.includes('--hardware')?hardwareViews():args.includes('--blades')?bladeViews():args.includes('--trim')?trimViews():args.includes('--optics')?opticViews():args.includes('--cast')?castViews():args.includes('--separation')?separationViews():args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
 assert(views.length&&new Set(views.map(v=>v.name)).size===views.length)
+// A dropped rifle may use a different atlas from the gun in the player's hands.
+const ids=[...new Set(views.flatMap(v=>atlas&&v.loose?[v.gun,v.loose[0]]:[v.gun]))]
 await mkdir(directory,{recursive:true})
 await mkdir(out)
 const origin='http://127.0.0.1:'+Number(process.env.CG_PREVIEW_PORT||47329)
@@ -62,12 +67,15 @@ try{
  })
  await page.goto(origin)
  if(diagnostic)await page.evaluate(installShaderTrace)
- const device=await page.evaluate(async({soft,compact,surface,large,lens,quality,brightness,version,ids,drops,fleet,settling,volumes,diagnostic})=>{
+ const device=await page.evaluate(async({soft,compact,surface,large,lens,quality,brightness,version,ids,atlas,drops,fleet,settling,volumes,diagnostic})=>{
   const load=name=>import('/'+name+'.js?v='+version)
   const [{Round},{Display},{prepare,propDetail,propAtlas,gearContact,scorchSheet,depositSheet,plumeSheet},{groupIndex},{collect,finishProp},{roofs},{pickAttachment,customize,installed},{cast},{kits}]=
    await Promise.all(['sim','render','preparation','loadout','collection','roofs','attachments','handling','world'].map(load))
   const drawSight=lens?(await load('hud')).drawSight:null
   const composite=lens?document.createElement('canvas'):null
+  // Keep one CPU buffer for large offline captures. On some D3D drivers
+  // drawImage(WebGL) can silently return a transparent frame at 4K.
+  let photo,strip
   const seed=()=>{let x=537224;Math.random=()=>((x=Math.imul(x,1664525)+1013904223>>>0)/4294967296)}
   seed()
   const art=await prepare(compact?'field':'catalog',ids,undefined,{opening:surface==='opening'||surface==='streamed'})
@@ -91,6 +99,12 @@ try{
   let bomb
   const view=new Display(canvas,gl,art,field,config)
   view.saveData=true
+  const rifles=atlas?ids.filter(id=>propAtlas(id)):[]
+  const coating=id=>Object.values(view.materials).find(m=>m?.userData?.atlas===propAtlas(id))
+  if(atlas){
+   if(!view.upgradeFinish||!rifles.length)throw Error('No selected rifle finish to test')
+   for(const id of rifles)view.gl.initTexture(coating(id).map)
+  }
   if(surface==='streamed'){
    // Exercise the actual swap in a live display. Unlike 'original',
    // every material starts with its low mip already bound.
@@ -170,7 +184,36 @@ try{
     return result
    }
   }
-  if(!compact&&!soft)for(const id of ids)if(propAtlas(id)){
+  if(atlas){
+   // Do not advance the fade during the network request. The queue returns
+   // immediately. Sample from the first frame in which BOTH maps are bound.
+   window.atlasRows=[]
+   for(const id of rifles){
+    const tag=propAtlas(id),m=coating(id),neutral=m.normalMap,opacity=[]
+    view.gl.initTexture(m.map)
+    for(const start=performance.now();opacity.length<12;){
+     if(performance.now()-start>15000)throw Error('Timed out waiting for '+tag)
+     await new Promise(requestAnimationFrame)
+     view.upgradeFinish(id,.04,false)
+     if(m.normalMap===neutral){
+      if(m.roughnessMap!==neutral||m.normalScale.x!==0)throw Error('Partial channels '+tag)
+      continue
+     }
+     if(m.roughnessMap===neutral)throw Error('Missing packed channels '+tag)
+     if(!opacity.length){
+      view.gl.initTexture(m.normalMap)
+      view.gl.initTexture(m.roughnessMap)
+     }
+     opacity.push(m.normalScale.x)
+    }
+    const maps=[m.map,m.normalMap,m.roughnessMap]
+    if(!maps.every((t,i)=>!t.onUpdate&&t.image.width===2048&&t.image.height===2048&&
+       t.image===art[tag+['-base','-n','-orm'][i]])||m.aoMap!==m.roughnessMap||
+       m.metalnessMap!==m.roughnessMap||m.normalScale.x!==.88||m.aoMapIntensity!==.5||
+       gl.getError()!==gl.NO_ERROR)throw Error('Invalid final channels '+tag)
+    window.atlasRows.push({id,tag,opacity})
+   }
+  }else if(!compact&&!soft)for(const id of ids)if(propAtlas(id)){
    if(!await propDetail(id))throw Error('Missing atlas for '+id)
    finishProp(view.materials,art,propAtlas(id))
   }
@@ -361,11 +404,44 @@ try{
    }else if(!p.climb&&level!==(compact||quality===0||soft&&quality<2?1:2))throw Error('Wrong weapon detail '+name+' '+level)
    if(composite){
     const {width:w,height:h}=canvas
-    composite.width=w;composite.height=h
-    const c=composite.getContext('2d')
-    c.drawImage(canvas,0,0)
+    if(composite.width!==w)composite.width=w
+    if(composite.height!==h)composite.height=h
+    const c=composite.getContext('2d',large?{willReadFrequently:true}:undefined)
+    if(large){
+     if(!photo||photo.width!==w||photo.height!==h){
+      photo=c.createImageData(w,h)
+      strip=new Uint8Array(w*4*64)
+     }
+     if(gl.isContextLost()||gl.getParameter(gl.READ_FRAMEBUFFER_BINDING)||
+        gl.drawingBufferWidth!==w||gl.drawingBufferHeight!==h)throw Error('Invalid capture buffer '+name)
+     // Resolve a reference pixel first. Keep each transfer below 1 MiB
+     // and check for empty reads even when the driver reports NO_ERROR.
+     const ref=new Uint8Array(4),stride=w*4
+     gl.readPixels(w>>1,h>>1,1,1,gl.RGBA,gl.UNSIGNED_BYTE,ref)
+     if(ref[3]!==255||gl.getError()!==gl.NO_ERROR)throw Error('Invalid world pass '+name)
+     for(let y=0;y<h;y+=64){
+      const n=Math.min(h-y,64)
+      strip.fill(0)
+      gl.readPixels(0,y,w,n,gl.RGBA,gl.UNSIGNED_BYTE,strip)
+      for(let i=3;i<n*stride;i+=4)if(strip[i]!==255)throw Error('Incomplete read '+name+' at '+y)
+      // WebGL reads rows bottom up. Leave the sight in screen coordinates.
+      for(let i=0;i<n;i++)
+       photo.data.set(strip.subarray(i*stride,(i+1)*stride),(h-y-i-1)*stride)
+     }
+     const at=(h-1-(h>>1))*stride+(w>>1)*4
+     if(gl.getError()!==gl.NO_ERROR||ref.some((x,i)=>x!==photo.data[at+i]))
+      throw Error('World readback mismatch '+name)
+     c.putImageData(photo,0,0)
+    }else{
+     c.clearRect(0,0,w,h)
+     c.drawImage(canvas,0,0)
+    }
+    c.save()
     if(!sample&&!station&&!tube&&!p.climb&&!p.ride&&r.scopeMix<.992)view.drawGlass(c,w,h)
     if(!sample&&!station&&!p.climb)drawSight(c,w/2,h/2,w,h,r)
+    c.restore()
+    if(large&&c.getImageData(w>>1,h>>1,1,1).data[3]!==255)
+     throw Error('Transparent composite '+name)
     if((action==='aim'||centre)&&optic==='vmx'){
      const [red,green,blue]=c.getImageData(w>>1,h>>1,1,1).data
      if(red<green+30||red<blue+55)throw Error('Unlit VMX centre '+name)
@@ -401,8 +477,9 @@ try{
   }
   const ext=gl?.getExtension('WEBGL_debug_renderer_info')
   return gl?(ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'WebGL 2'):'Raster'
- },{soft,compact,surface,large,lens,quality,brightness,version,diagnostic,volumes:args.includes('--plumes'),settling:args.includes('--settling')||args.includes('--plumes'),fleet:args.includes('--fleet')||args.includes('--plumes'),drops:views.some(v=>v.loose),ids:[...new Set(views.map(v=>v.gun))]})
+ },{soft,compact,surface,large,lens,quality,brightness,version,diagnostic,volumes:args.includes('--plumes'),settling:args.includes('--settling')||args.includes('--plumes'),fleet:args.includes('--fleet')||args.includes('--plumes'),drops:views.some(v=>v.loose),ids,atlas})
  const report={version,device,browser:browser.version(),soft,compact,large,lens,quality,brightness,frames:[]}
+ if(atlas)report.atlas=await page.evaluate(()=>window.atlasRows)
  if(diagnostic)report.warm=await page.evaluate(settlePrograms,{n:settleFrames,alone:args.includes('--alone')})
  report.maps=await page.evaluate(()=>window.mipSize)
  if(surface){

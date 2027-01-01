@@ -1,11 +1,11 @@
-import {carryFor} from '../dist/carry.js?v=2.22.58'
-import {galleryItems} from '../dist/loadout.js?v=2.22.58'
-import {bind,characterPose} from '../dist/motion.js?v=2.22.58'
+import {carryFor} from '../dist/carry.js?v=2.22.59'
+import {galleryItems} from '../dist/loadout.js?v=2.22.59'
+import {bind,characterPose} from '../dist/motion.js?v=2.22.59'
 import {Triangle,Vector3,Box3} from '../dist/vendor/three.module.js'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {unpack} from '../dist/collection.js?v=2.22.58'
+import {unpack} from '../dist/collection.js?v=2.22.59'
 
 const models={}
 for(const pack of ['recon','arms','kit']){

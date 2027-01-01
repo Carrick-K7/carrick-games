@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {openingAlloy} from '../dist/collection.js?v=2.22.58'
+import {openingAlloy} from '../dist/collection.js?v=2.22.59'
 import {sampleAtlas} from '../tools/alloy-study.mjs'
 
 // Use fresh, stratified locations. Score surface area, so a heavily
