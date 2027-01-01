@@ -1,5 +1,5 @@
-import {media} from './resources.js?v=2.22.58'
-import {galleryItems} from './world.js?v=2.22.58'
+import {media} from './resources.js?v=2.22.59'
+import {galleryItems} from './world.js?v=2.22.59'
 const cache=new Map(),decoded=new Set(),art={meshes:{}}
 // Hints share the document's native module map with import(). An
 // unavailable hint cannot reject a match. Actual imports decide readiness.
@@ -191,7 +191,7 @@ function mesh(k,required=false,firstDraw=false){
  const job=once('mesh:'+k,async(signal,progress)=>{
   const [buffer,{decodeModels}]=await Promise.all([
    download(file,signal,progress,required?'high':'auto',firstDraw),
-   loadModule('decoder',()=>import('./collection.js?v=2.22.58')).catch(cause=>{
+   loadModule('decoder',()=>import('./collection.js?v=2.22.59')).catch(cause=>{
     throw Object.assign(Error('模型解码器不可用',{cause}),{permanent:true,decoder:true})
    })
   ])
@@ -296,6 +296,13 @@ export function finishQueue(install,request=propDetail,clock=()=>performance.now
   }
   if(held)return
   if(!state.mix){
+   // Use the first eligible frame for one upload. Keep the neutral
+   // channels bound until both maps are ready to enter the same fade.
+   if(!state.primed&&state.art.prime){
+    state.primed=true
+    state.art.prime()
+    return
+   }
    state.mix=install(state.art,tag)
    state.art=null
    return
@@ -361,7 +368,7 @@ function fieldSurfaces(files,opening,backup=false){
    // Keep any view already subscribed to a temporary colour swatch.
    const bindings=previews.get(art[name])
    previews.delete(art[name])
-   art[name]=img;previews.set(img,bindings??new Set())
+   art[name]=img;previews.set(img,bindings??new Map())
   }
  }
  // Limit both transfer and decode. Do not abort an existing gallery load.
@@ -373,10 +380,10 @@ function fieldSurfaces(files,opening,backup=false){
   return fieldSurfaces(files,false)
  })
 }
-export function onFullSize(image,apply){
+export function onFullSize(image,apply,withSource=false){
  const pending=previews.get(image)
  if(!pending)return
- pending.add(apply)
+ pending.set(apply,withSource)
  return ()=>pending.delete(apply)
 }
 function map(k,optional=false,backup){
@@ -387,14 +394,16 @@ function map(k,optional=false,backup){
   const preview=art[k]
   art[k]=img;deferred.delete(k)
   if(k==='plumes')plumeSources.set(img,image)
-  // Only the three largest RGB maps are decoded for a deferred GL copy.
+  if(/^(ak47|mosin)-(n|orm)$/.test(k))finishSources.set(img,image)
+  // Rifle colour copies are opt-in per WebGL subscriber. The general
+  // surface and Raster callbacks retain their normal three-map contract.
   const large=k==='ground'||k==='ripstop'||k==='patina'
   const listeners=previews.get(preview)
   previews.delete(preview)
   // Keep optional copies in the existing one-at-a-time refinement queue.
   // An unavailable consumer must not interrupt upgrades in another view.
-  if(listeners)await Promise.all([...listeners].map(async replace=>{
-   try{await replace(img,large?image:undefined)}
+  if(listeners)await Promise.all([...listeners].map(async ([replace,withSource])=>{
+   try{await replace(img,large||withSource?image:undefined)}
    catch(error){console.warn('Retaining surface preview',k,error)}
   }))
   return true
@@ -405,7 +414,7 @@ function map(k,optional=false,backup){
   if(!art[k]){
    const c=document.createElement('canvas');c.width=c.height=32
    const ctx=c.getContext('2d');ctx.fillStyle=k==='sky'?'#bbd4e3':'#aeaca6';ctx.fillRect(0,0,32,32)
-   art[k]=c;previews.set(c,new Set())
+   art[k]=c;previews.set(c,new Map())
   }
   if(backup&&previews.has(art[k]))deferred.add(k)
  })
@@ -423,6 +432,15 @@ export async function gearContact(){
 // bitmap. Raster and context restoration still use the original image.
 const plumeSources=new WeakMap()
 export const plumeSource=image=>plumeSources.get(image)
+
+// These four sheets are requested only for a selected rifle. Give the
+// field one chance to decode a flipped copy off the drawing thread.
+const finishSources=new WeakMap()
+export function takeFinishSource(image){
+ const response=finishSources.get(image)
+ finishSources.delete(image)
+ return response
+}
 
 // Optional volume atlas. Selection, field entry and the starter weapon
 // have no dependency on this request.

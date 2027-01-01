@@ -1,12 +1,13 @@
-import {fallState} from './fallen.js?v=2.22.58'
-import {deckAt} from './layout.js?v=2.22.58'
-import {bind,characterPose,hanging} from './motion.js?v=2.22.58'
-import {mannequin} from './skin.js?v=2.22.58'
+import {fallState} from './fallen.js?v=2.22.59'
+import {deckAt} from './layout.js?v=2.22.59'
+import {bind,characterPose,hanging} from './motion.js?v=2.22.59'
+import {mannequin} from './skin.js?v=2.22.59'
 export {characterPose}
+import {takeFinishSource} from './preparation.js?v=2.22.59'
 import * as T from './vendor/three.core.js';
-import {texImage,texture,nextFrame} from './geo.js?v=2.22.58';
-import {carryFor} from './carry.js?v=2.22.58'
-import {kits,clamp,trace} from './world.js?v=2.22.58';
+import {texImage,texture,nextFrame,uploadSurface} from './geo.js?v=2.22.59';
+import {carryFor} from './carry.js?v=2.22.59'
+import {kits,clamp,trace} from './world.js?v=2.22.59';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Required loads and offline tools drive the same decoder without
 // scheduling work between planes or material groups.
@@ -520,7 +521,7 @@ export function dress(m,art,sheetLimit=0){
  for(const [prefix,tag] of [['AK_','ak47'],['MN_','mosin']]){
   const base=art[tag+'-base']
   if(!base)continue
-  const atlas=texImage(base);atlas.anisotropy=8
+  const atlas=texImage(base,undefined,sheetLimit,true);atlas.anisotropy=8
   for(const part of m.assets[prefix==='AK_'?'gear0_1':'gear5_1']||[]){
    const name=part.material
    if(!name.startsWith(prefix)||m[name])continue
@@ -568,14 +569,36 @@ export function primeFinishes(materials){
   mat.needsUpdate=true
  }
 }
+function linearSheet(image){
+ const tex=texImage(image)
+ tex.colorSpace=T.NoColorSpace;tex.anisotropy=4
+ return tex
+}
+// Only prepare the selected pair. Retain the normal and packed channels
+// together until the visible rig can start the existing material fade.
+export async function stageProp(art,tag,renderer){
+ if(!art?.[tag+'-orm']||!art[tag+'-n'])return
+ const pair={}
+ for(const k of [tag+'-orm',tag+'-n']){
+  const img=art[k],tex=linearSheet(img)
+  await uploadSurface(tex,img,takeFinishSource(img),renderer.capabilities.maxTextureSize)
+  pair[k]=tex
+ }
+ pair.prime=()=>{
+  const orm=pair[tag+'-orm']
+  try{renderer.initTexture(orm)}
+  catch(error){
+   // The regular material pass can still upload the decoded original.
+   orm.dispose();orm.needsUpdate=true
+   console.warn('Deferred rifle texture upload',tag,error)
+  }
+ }
+ return pair
+}
 export function finishProp(m,art,tag,gradual=false){
  if(!art||!art[tag+'-orm']||!art[tag+'-n'])return
- const data=key=>{
-  const tex=texImage(art[tag+'-'+key])
-  tex.colorSpace=T.NoColorSpace;tex.anisotropy=4
-  return tex
- }
- const orm=data('orm'),normal=data('n'),parts=[]
+ const data=value=>value.isTexture?value:linearSheet(value)
+ const orm=data(art[tag+'-orm']),normal=data(art[tag+'-n']),parts=[]
  for(const mat of Object.values(m)){
   if(mat?.userData?.atlas!==tag)continue
   mat.normalMap=normal

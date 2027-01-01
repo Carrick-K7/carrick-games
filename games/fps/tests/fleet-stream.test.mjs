@@ -4,12 +4,12 @@ import {readFileSync} from 'node:fs'
 import {resolveObjectURL} from 'node:buffer'
 import {createCanvas} from '@napi-rs/canvas'
 import {loadArt} from '../tools/framebench.cjs'
-import {Round} from '../dist/sim.js?v=2.22.58'
-import {prepare,refineUnit,unitQueue} from '../dist/preparation.js?v=2.22.58'
-import {rover,helicopter} from '../dist/models.js?v=2.22.58'
-import {paint} from '../dist/geo.js?v=2.22.58'
-import {dress} from '../dist/collection.js?v=2.22.58'
-import {fleetLens,parked,wheelRadius} from '../dist/fleet.js?v=2.22.58'
+import {Round} from '../dist/sim.js?v=2.22.59'
+import {prepare,refineUnit,unitQueue} from '../dist/preparation.js?v=2.22.59'
+import {rover,helicopter} from '../dist/models.js?v=2.22.59'
+import {paint} from '../dist/geo.js?v=2.22.59'
+import {dress} from '../dist/collection.js?v=2.22.59'
+import {fleetLens,parked,wheelRadius} from '../dist/fleet.js?v=2.22.59'
 
 globalThis.document={createElement:()=>createCanvas(1,1)}
 const art=await loadArt()
