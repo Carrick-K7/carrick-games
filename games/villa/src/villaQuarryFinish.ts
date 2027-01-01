@@ -40,9 +40,26 @@ export function villaBeddedStone(m:THREE.MeshStandardMaterial) {
 export function loadVillaQuarry(m:THREE.MeshStandardMaterial,resolve:(path:string)=>string,redraw:()=>void,
   bed?:THREE.MeshStandardMaterial) {
   const grainMap=m.map,reliefMap=m.normalMap;
-  return deliverVillaPlates(VILLA_QUARRY,resolve,({grain,relief})=>{
-    if(m.map!==grainMap||m.normalMap!==reliefMap)return false;
-    if(bed&&(bed.map!==grainMap||bed.normalMap!==reliefMap))return false;
+  let live=true,seeded=false;
+  const original=()=>live && m.map===grainMap && m.normalMap===reliefMap &&
+    (!bed || (bed.map===grainMap && bed.normalMap===reliefMap));
+  const needsField=()=>!seeded && original();
+  function seed(ctx:CanvasRenderingContext2D){
+    if(!needsField() || !(grainMap instanceof THREE.DataTexture) || !(reliefMap instanceof THREE.DataTexture))return;
+    if(!(grainMap.image.data instanceof Uint8Array) || !(reliefMap.image.data instanceof Uint8Array))return;
+    // Both channels must be readable before we touch the live, shared pair.
+    const grain=ctx.getImageData(0,1824,256,128).data;
+    const relief=ctx.getImageData(256,1824,256,128).data;
+    if(grainMap.image.data.length!==grain.length || reliefMap.image.data.length!==relief.length)return;
+    grainMap.image.data.set(grain);
+    reliefMap.image.data.set(relief);
+    grainMap.anisotropy=reliefMap.anisotropy=16;
+    grainMap.needsUpdate=reliefMap.needsUpdate=true;
+    seeded=true;
+    redraw();
+  }
+  const pair=deliverVillaPlates(VILLA_QUARRY,resolve,({grain,relief})=>{
+    if(!original())return false;
     m.map=villaPlate(grain,name+'/bedding',false);
     m.normalMap=villaPlate(relief,name+'/pores',true);
     m.normalMap.userData.villaRelief='quarry';
@@ -50,4 +67,8 @@ export function loadVillaQuarry(m:THREE.MeshStandardMaterial,resolve:(path:strin
     grainMap?.dispose();reliefMap?.dispose();
     return true;
   },redraw);
+  return {ready:pair.ready,needsField,seed,dispose(){
+    live=false;
+    pair.dispose();
+  }};
 }

@@ -1,8 +1,8 @@
-import {caseHeight} from './motion.js?v=2.22.51'
-import {propHands} from './models.js?v=2.22.51'
-import {handShadows,PropPack,PI,V} from './geo.js?v=2.22.51'
-import {smooth} from './handling.js?v=2.22.51'
-import {clamp} from './world.js?v=2.22.51'
+import {caseHeight} from './motion.js?v=2.22.55'
+import {propHands} from './models.js?v=2.22.55'
+import {handShadows,PropPack,PI,V} from './geo.js?v=2.22.55'
+import {smooth} from './handling.js?v=2.22.55'
+import {clamp} from './world.js?v=2.22.55'
 
 // Local +Z faces the operator. The case and its lights share geometry
 // between the close-up in the player's hands and the one world prop.

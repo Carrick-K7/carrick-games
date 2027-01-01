@@ -1,50 +1,79 @@
-import {fallState} from './fallen.js?v=2.22.51'
-import {deckAt} from './layout.js?v=2.22.51'
-import {bind,characterPose,hanging} from './motion.js?v=2.22.51'
-import {mannequin} from './skin.js?v=2.22.51'
+import {fallState} from './fallen.js?v=2.22.55'
+import {deckAt} from './layout.js?v=2.22.55'
+import {bind,characterPose,hanging} from './motion.js?v=2.22.55'
+import {mannequin} from './skin.js?v=2.22.55'
 export {characterPose}
 import * as T from './vendor/three.core.js';
-import {texImage,texture} from './geo.js?v=2.22.51';
-import {carryFor} from './carry.js?v=2.22.51'
-import {kits,clamp,trace} from './world.js?v=2.22.51';
+import {texImage,texture,nextFrame} from './geo.js?v=2.22.55';
+import {carryFor} from './carry.js?v=2.22.55'
+import {kits,clamp,trace} from './world.js?v=2.22.55';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
+// Required loads and offline tools drive the same decoder without
+// scheduling work between planes or material groups.
+function complete(work){
+ let step
+ do{step=work.next()}while(!step.done)
+ return step.value
+}
 // Undo tools/packing.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.
-export function restoreGeometry(raw){
+export function restoreGeometry(raw){return complete(planes(raw))}
+function* planes(raw){
  const src=new Uint8Array(raw)
  if(!(src[3]&128))return raw
+ const local=(src[3]&0xf8)===0xf8
+ const repeatNormals=local&&!!(src[3]&4)
  const colourDelta=src[3]&0x40,zigzag=src[3]&0x20,predicted=src[3]&0x10
  if(predicted&&(!colourDelta||!zigzag))throw Error('Invalid mesh flags')
  // Current headers have four-byte alignment. The low pair selects
  // literal channels instead of accumulating adjacent byte differences.
  const literal=predicted?src[0]&3:0
- const size=(new DataView(raw).getUint32(0,true)&0x0fffffff)-literal
+ const size=(new DataView(raw).getUint32(0,true)&(repeatNormals?0x03ffffff:local?0x07ffffff:0x0fffffff))-literal
  const rows=JSON.parse(new TextDecoder().decode(new Uint8Array(raw,4,size)))
  const header=4+size
- let end=header,blocks=0
+ let end=header,blocks=0,total=0
  const spans=rows.map(([,,,vertices,indices,chunks])=>{
   const start=end,faces=start+vertices*16,bounds=faces+indices*4
   end=bounds+chunks*4
   if(![vertices,indices,chunks].every(n=>Number.isSafeInteger(n)&&n>=0)||chunks%8)throw Error('Invalid mesh span')
   if(predicted)blocks+=chunks/8
-  if(end-blocks*12>src.length)throw Error('Invalid mesh span')
+  total+=vertices
+  if(end-blocks*12-(local?total*(repeatNormals?9:6):0)>src.length)throw Error('Invalid mesh span')
   return [start,faces,bounds,end]
  })
- if(end-blocks*12!==src.length)throw Error('Incomplete mesh archive')
+ const bytes=local?Math.ceil(total/8):0,mask=bytes*(repeatNormals?2:1)
+ let omitted=0
+ if(local)for(let i=0;i<total;i++){
+  const j=header+(i>>3),bit=1<<(i&7)
+  if(!(src[j]&bit))omitted+=6
+  if(repeatNormals&&!(src[j+bytes]&bit))omitted+=3
+ }
+ if(end-blocks*12+mask-omitted!==src.length)throw Error('Incomplete mesh archive')
  const dst=new Uint8Array(end)
  dst.set(src.subarray(0,header))
- dst[3]&=0x0f;dst[0]-=literal
- let offset=header
+ dst[3]&=repeatNormals?0x03:local?0x07:0x0f;dst[0]-=literal
+ let offset=header+mask
  for(const [column,stride] of [[0,16],[1,4]]){
   for(let b=0;b<stride;b++){
-   let value=0
+   let value=0,j=0
    const absolute=zigzag&&(stride===4||b<6||(predicted&&b===8)||b>=12||(literal&(b<8?2:1)))
    for(const span of spans){
     for(let i=span[column]+b;i<span[column+1];i+=stride){
+     if(local&&column===0&&b<(repeatNormals?9:6)){
+      const present=src[header+(b>=6?bytes:0)+(j>>3)]&(1<<(j&7))
+      j++
+      // A zero position delta is implicit; normals repeat the last
+      // three encoded bytes, including the absolute Z residual.
+      if(!present){
+       if(b>=6)dst[i]=value
+       continue
+      }
+     }
      value=absolute?src[offset++]:(value+src[offset++])&255
      dst[i]=value
     }
    }
+   yield
   }
  }
  if(zigzag){
@@ -56,15 +85,45 @@ export function restoreGeometry(raw){
     previous=(previous+((code>>>1)^-(code&1)))&65535
     view.setUint16(i,previous,true)
    }
+   yield
   }
-  let previous=0
-  for(const [,faces,bounds] of spans)for(let i=faces;i<bounds;i+=4){
-   const code=view.getUint32(i,true)
-   previous=(previous+((code>>>1)^-(code&1)))>>>0
-   view.setUint32(i,previous,true)
+  if(local){
+   // The hot loop uses no per-triangle arrays or map allocations.
+   const recent=new Uint32Array(10),codes=new Uint32Array(dst.buffer)
+   for(const [start,faces,bounds] of spans){
+    const count=(faces-start)/16
+    let used=0,next=0
+    for(let i=faces/4;i<bounds/4;i++){
+     const code=codes[i]
+     let slot=used,index=next
+     if(code!==0){
+      if(code<=used){slot=code-1;index=recent[slot]}
+      else{
+       const delta=code-used
+       index=(used?recent[0]:0)+((delta>>>1)^-(delta&1))
+      }
+     }
+     if(index<0||index>=count)throw Error('Invalid mesh index')
+     if(slot===used&&used<recent.length)used++
+     for(let k=Math.min(slot,recent.length-1);k>0;k--)recent[k]=recent[k-1]
+     recent[0]=index
+     if(index>=next)next=index+1
+     codes[i]=index
+    }
+    yield
+   }
+  }else{
+   let previous=0
+   for(const [,faces,bounds] of spans)for(let i=faces;i<bounds;i+=4){
+    const code=view.getUint32(i,true)
+    previous=(previous+((code>>>1)^-(code&1)))>>>0
+    view.setUint32(i,previous,true)
+   }
+   yield
   }
  }
  // The earlier byte-plane format stored absolute RGB channels.
+ const pigment=local?new Uint8Array(512):null
  if(colourDelta)for(const [start,faces] of spans){
   for(let i=start+9;i<faces;i+=16){
    if(predicted){
@@ -73,9 +132,17 @@ export function restoreGeometry(raw){
     const mag=((code>>>1)+q)&127
     dst[i-1]=code&1?~mag:mag
    }
+   if(pigment){
+    // Use the last hue recorded at the same green level. Uint8Array
+    // assignment restores the original modular colour differences.
+    const k=2*dst[i+1]
+    dst[i]+=pigment[k];dst[i+2]+=pigment[k+1]
+    pigment[k]=dst[i];pigment[k+1]=dst[i+2]
+   }
    dst[i]+=dst[i+1]
    dst[i+2]+=dst[i+1]
   }
+  yield
  }
  if(predicted){
   const view=new DataView(dst.buffer)
@@ -190,14 +257,36 @@ function chartScale(name,material){
  // Flight positions use a quarter-scale grid in the archive.
  return (name.startsWith('kestrel')?4:1)*(material==='rubber'?3:2)
 }
-export function unpack(raw){
- raw=restoreGeometry(raw)
+// Authored UVs occupy the whole unsigned 16-bit lane in the new packs.
+// Recover selected corners in place on the shared GPU / software buffer.
+export function restoreAtlasUV(uv,data){
+ if(!data.length||data.length%3)throw Error('Incomplete atlas UV')
+ let previous=-1
+ for(let i=0;i<data.length;i+=3){
+  const at=data[i]
+  if(!Number.isInteger(at)||at<=previous||at>=uv.length/2)throw Error('Invalid atlas vertex')
+  previous=at
+  for(let j=0;j<2;j++){
+   const delta=data[i+1+j],k=2*at+j
+   if(!Number.isInteger(delta)||Math.abs(delta)>77)throw Error('Invalid atlas correction')
+   const point=(Math.round(uv[k]*1e7)+delta)/1e7
+   if(!(point>=0&&point<=1))throw Error('Invalid atlas coordinate')
+   uv[k]=point
+  }
+ }
+}
+
+export function unpack(raw){return complete(meshes(raw))}
+function* meshes(raw){
+ raw=yield* planes(raw)
  const view=new DataView(raw);
  const size=view.getUint32(0,true);
  let offset=4+size;
  const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(raw,4,size))),out={};
  for(const [name,part,material,count,n,cl,runs,density] of meta){
-  const tile=/^(AK|MN)_/.test(material)?16384:4096
+  const atlas=Array.isArray(density)
+  const tile=/^(AK|MN)_/.test(material)?(atlas?65536:16384):4096
+  if(atlas&&tile===4096)throw Error('Unexpected native atlas')
   const projected=!density&&tile===4096&&/^(gear|addon_).*_1$/.test(name)
   const base=offset
   offset+=count*16
@@ -249,6 +338,9 @@ export function unpack(raw){
     const x=pos[i*3],y=pos[i*3+1],z=pos[i*3+2],wood=material==='walnut'
     uv[i*2]=(z+.14*x)*(wood?1.85:3)
     uv[i*2+1]=(y+.4*x)*(wood?4:5)
+   }else if(tile===65536){
+    uv[2*i]=view.getUint16(at+12,true)/tile
+    uv[2*i+1]=view.getUint16(at+14,true)/tile
    }else if(!axial||overlay)for(let j=0;j<2;j++)uv[i*2+j]=view.getInt16(at+12+j*2,true)/tile
   }
   for(const [key,data,stride] of [['position',pos,3],['normal',norm,3],['color',color,3],['uv',uv,2]])g.setAttribute(key,new T.BufferAttribute(data,stride))
@@ -257,19 +349,35 @@ export function unpack(raw){
   g.userData.chunks=chunks;g.userData.forge=true
   if(wear)g.setAttribute('wear',new T.BufferAttribute(wear,1,true))
   if(runs!=null)finishBands(g,total,runs)
-  if(density!==undefined&&!axial)boxUV(pos,index,density,uv)
+  if(atlas){
+   if(density.length)restoreAtlasUV(uv,density)
+  }else if(density!==undefined&&!axial)boxUV(pos,index,density,uv)
   if(name.startsWith('kestrel')){
    for(let i=0;i<pos.length;i++)pos[i]*=4;
    for(let i=0;i<cl;i+=8)for(let j=0;j<4;j++)g.userData.chunks[i+j]*=4
   }
   (out[name]??=[]).push({part,material,g})
+  yield
  }
  if(offset!==raw.byteLength)throw Error('Incomplete mesh archive');
  return out
 }
-export async function decodeModels(buffer){
+export async function decodeModels(buffer,signal){
+ signal?.throwIfAborted()
  if(new Uint8Array(buffer)[0]===31)buffer=await new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
- return unpack(buffer)
+ if(!signal)return unpack(buffer)
+ // Only deferred fittings yield. Check the budget between byte planes
+ // and parts, and publish the geometries together after validation.
+ const work=meshes(buffer)
+ let start=performance.now()
+ for(;;){
+  signal.throwIfAborted()
+  const step=work.next()
+  if(step.done)return step.value
+  if(performance.now()-start<2)continue
+  await nextFrame()
+  start=performance.now()
+ }
 }
 // The existing sky probe supplies both the sharp coating and a much
 // softer secondary reflection. Normal.xy follows the curvature of the

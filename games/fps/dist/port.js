@@ -1,25 +1,26 @@
-import {groundContact,groundSun} from './relight.js?v=2.22.51'
-import {skyBelt,skyShader} from './daylight.js?v=2.22.51'
-import {tide,yardField} from './harbor-water.js?v=2.22.51'
-import {markPort} from './registry.js?v=2.22.51'
-import {fitStation,instrumentSheet} from './plant.js?v=2.22.51'
-import {onFullSize} from './preparation.js?v=2.22.51'
-import {galleryArt} from './gallery-art.js?v=2.22.51'
-import {roofArt} from './roof-art.js?v=2.22.51'
-import {roofs,roofAt} from './roofs.js?v=2.22.51'
-import {galleries,landingAt,upperLevel} from './gallery.js?v=2.22.51'
-import {control} from './control.js?v=2.22.51'
-import {viaducts} from './viaduct.js?v=2.22.51'
-import {spanAt} from './elevation.js?v=2.22.51'
-import {coast} from './harbour.js?v=2.22.51'
-import {quays} from './quays.js?v=2.22.51'
-import {district,screenPanel,hoist} from './district.js?v=2.22.51'
-import {halls,roomAt,deckAt} from './layout.js?v=2.22.51'
-import {marker} from './fabric.js?v=2.22.51'
-import {parked} from './fleet.js?v=2.22.51'
+import {stampBays} from './hardstand.js?v=2.22.55'
+import {groundContact,groundSun} from './relight.js?v=2.22.55'
+import {skyBelt,skyShader} from './daylight.js?v=2.22.55'
+import {tide,yardField} from './harbor-water.js?v=2.22.55'
+import {markPort} from './registry.js?v=2.22.55'
+import {fitStation,instrumentSheet} from './plant.js?v=2.22.55'
+import {onFullSize} from './preparation.js?v=2.22.55'
+import {galleryArt} from './gallery-art.js?v=2.22.55'
+import {roofArt} from './roof-art.js?v=2.22.55'
+import {roofs,roofAt} from './roofs.js?v=2.22.55'
+import {galleries,landingAt,upperLevel} from './gallery.js?v=2.22.55'
+import {control} from './control.js?v=2.22.55'
+import {viaducts} from './viaduct.js?v=2.22.55'
+import {spanAt} from './elevation.js?v=2.22.55'
+import {coast} from './harbour.js?v=2.22.55'
+import {quays} from './quays.js?v=2.22.55'
+import {district,screenPanel,hoist} from './district.js?v=2.22.55'
+import {halls,roomAt,deckAt} from './layout.js?v=2.22.55'
+import {marker} from './fabric.js?v=2.22.55'
+import {parked} from './fleet.js?v=2.22.55'
 import * as T from './vendor/three.module.js';
-import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.22.51';
-import {zones} from './world.js?v=2.22.51';
+import {Pack,V,PI,lighter as lit,texture,texImage,nextFrame} from './geo.js?v=2.22.55';
+import {zones} from './world.js?v=2.22.55';
 
 const steel=0x434b4a,dark=0x1e292b,yellow=0xe69836,rust=0xc14e2a,light=0xffdb8f;
 // Faded marine paint. Reserve the stronger cyan and vermilion for combatants.
@@ -30,36 +31,71 @@ const word=(m,key,txt,bg='#131f28',fg='#f1e9d6',s=72)=>{
   c.fillStyle=fg;c.font='900 '+s+'px Barlow, Arial';c.textAlign='center';c.textBaseline='middle';c.fillText(txt,256,62);
  }),transparent:!bg,depthWrite:!!bg,alphaTest:.1});
 };
-function surfaces(mats,sheet){
+function gradePaint(key,ctx,a,b){
+ const data=ctx.getImageData(0,0,a,b),p=data.data
+ for(let i=0;i<p.length;i+=4){
+  const value=p[i]*.32+p[i+1]*.52+p[i+2]*.16
+  const l=key==='hangar'?value*.82+47:key==='drumPaint'?value*.8+26:value*(key==='bayEnd'?1.23:1.1)
+  const rust=key==='drumPaint'?.39:key==='bayWall'&&p[i]>p[i+1]+15?.21:.08
+  p[i]=l+rust*(p[i]-l);p[i+1]=l+rust*(p[i+1]-l);p[i+2]=l+rust*(p[i+2]-l)
+ }
+ ctx.putImageData(data,0,0)
+}
+export function pierSurfaces(mats,sheet){
+ const tiles=new Map()
  const rects={bayWall:[0,0,1,.25],bayEnd:[0,.5,.25,.25],traffic:[0,.25,1,.25],pallet:[.25,.5,.25,.25],shutter:[.5,.5,.25,.25],drumPaint:[.75,.5,.25,.25],hangar:[0,.75,1,.25]}
  for(const [key,[u,v,w,h]] of Object.entries(rects)){
-  const long=w===1
+  const long=w===1,graded=key==='bayWall'||key==='bayEnd'||key==='hangar'||key==='drumPaint'
   const draw=(source,ctx,a,b)=>{
    const {width:W,height:H}=source
    ctx.drawImage(source,u*W+2,v*H+2,w*W-4,h*H-4,0,0,a,b)
-   if(key==='bayWall'||key==='bayEnd'||key==='hangar'||key==='drumPaint'){
-    const data=ctx.getImageData(0,0,a,b),p=data.data
-    for(let i=0;i<p.length;i+=4){
-     const value=p[i]*.32+p[i+1]*.52+p[i+2]*.16
-     const l=key==='hangar'?value*.82+47:key==='drumPaint'?value*.8+26:value*(key==='bayEnd'?1.23:1.1)
-     const rust=key==='drumPaint'?.39:key==='bayWall'&&p[i]>p[i+1]+15?.21:.08
-     p[i]=l+rust*(p[i]-l);p[i+1]=l+rust*(p[i+1]-l);p[i+2]=l+rust*(p[i+2]-l)
-    }
-    ctx.putImageData(data,0,0)
-   }
   }
-  const map=texture(long?1280:384,384,(ctx,a,b)=>draw(sheet,ctx,a,b))
-  onFullSize(sheet,full=>{
-   // The CPU renderer caches sampled pixels by image identity.
-   const canvas=map.image.cloneNode(false)
-   draw(full,canvas.getContext('2d'),canvas.width,canvas.height)
-   map.image=canvas;map.needsUpdate=true
+  const map=texture(long?1280:384,384,(ctx,a,b)=>{
+   draw(sheet,ctx,a,b)
+   if(graded)gradePaint(key,ctx,a,b)
   })
+  tiles.set(map,{key,draw,graded,original:map.image})
   map.wrapS=T.RepeatWrapping;map.anisotropy=4;
   const paint=key==='bayWall'||key==='bayEnd'||key==='drumPaint';
   const mat=mats[key]=new T.MeshStandardMaterial({map,vertexColors:true,bumpMap:map,bumpScale:.05,roughness:paint?.59:.84,metalness:paint?.17:.03});
   mat.userData.long=long
  }
+ // Let the browser rasterise every crop before the first blocking read.
+ // Stage the paint off screen so a frame cannot mix the two sets of tiles.
+ const stop=onFullSize(sheet,async full=>{
+  try{
+   for(const tile of tiles.values()){
+    const canvas=tile.original.cloneNode(false)
+    tile.ctx=canvas.getContext('2d')
+    tile.draw(full,tile.ctx,canvas.width,canvas.height)
+   }
+   // During entry the opening WebGL draws are still in flight. Give
+   // them up to four paints before a read can force a GPU sync. Bound
+   // the grace period on slow devices and never rely on hidden frames.
+   const visible=()=>typeof requestAnimationFrame==='function'&&!globalThis.document?.hidden
+   const start=performance.now()
+   for(let i=0;i<4&&tiles.size&&visible()&&performance.now()-start<100;i++)await nextFrame()
+   for(const [map,tile] of tiles){
+    if(!tile.graded)continue
+    if(visible())await nextFrame()
+    if(tiles.has(map))gradePaint(tile.key,tile.ctx,tile.original.width,tile.original.height)
+   }
+   // The CPU renderer caches sampled pixels by image identity.
+   for(const [map,tile] of tiles){
+    if(map.image!==tile.original)continue
+    map.image=tile.ctx.canvas;map.needsUpdate=true
+   }
+  }finally{
+   for(const map of tiles.keys())map.removeEventListener('dispose',cancel)
+   tiles.clear()
+  }
+ })
+ function cancel({target}){
+  target.removeEventListener('dispose',cancel)
+  tiles.delete(target)
+  if(!tiles.size)stop()
+ }
+ if(stop)for(const map of tiles.keys())map.addEventListener('dispose',cancel)
 }
 // Group small high-contrast parts by area. The container posts, bars,
 // roof, straps and full silhouette remain in the base instance.
@@ -668,7 +704,7 @@ export function detailAreas(){
  }
 }
 export function terrain(world,r,images,mats,software,maxSize=4096){
- surfaces(mats,images.pier);instrumentSheet(mats)
+ pierSurfaces(mats,images.pier);instrumentSheet(mats)
  if(!software){
   const map=mats.plate.map
   mats.plate=new T.MeshStandardMaterial({map,vertexColors:true,metalness:.24,roughness:.63,bumpMap:map,bumpScale:.038})
@@ -797,6 +833,7 @@ export function terrain(world,r,images,mats,software,maxSize=4096){
   ctx.globalCompositeOperation='multiply';ctx.fillStyle='#ff00ff'
   for(const a of halls)ctx.fillRect(a.x-a.w*.5,a.z-a.d*.5,a.w,a.d)
   groundSun(ctx,r.boxes)
+  stampBays(ctx,r.boxes,halls)
  });pad.colorSpace=T.NoColorSpace;
  const skytex=texImage(images.sky,skyBelt);skytex.wrapS=T.RepeatWrapping;skytex.wrapT=T.ClampToEdgeWrapping;
  const yard=yardField()
@@ -824,9 +861,14 @@ export function terrain(world,r,images,mats,software,maxSize=4096){
  vec3 grit=texture2D(yard,p/1.22).rgb;
  vec4 basin=texture2D(yard,p/vec2(13.5,18.7)).rgba;
  float dust=texture2D(yard,vec2(.88*p.y-.47*p.x,.47*p.y+.88*p.x)/5.73).a;
- vec3 floorMap=texture2D(ao,vec2(p.x/${W}.+.5,.5-p.y/${D}.)).rgb;
+ vec4 floorMap=texture2D(ao,vec2(p.x/${W}.+.5,.5-p.y/${D}.));
  float f=floorMap.r;
  float inside=1.-smoothstep(.015,.51,floorMap.g/max(f,.02));
+ // The dark bitumen at the cast edge is narrower and rougher than
+ // the concrete. Use the ground atlas for coverage, never for height.
+ float boundary=(1.-floorMap.a)*2.778+.19*(grit.b-.5);
+ float apron=smoothstep(.27,.73,boundary)*(1.-inside);
+ float tar=(1.-smoothstep(.065,.255,abs(boundary-.47)))*(1.-inside);
  vec2 coord=(p-localBase)/32.;
  vec3 local=texture2D(motionMap,clamp(coord,0.,1.)).rgb;
  local*=1.-smoothstep(.459,.5,max(abs(coord.x-.5),abs(coord.y-.5)));
@@ -858,6 +900,27 @@ export function terrain(world,r,images,mats,software,maxSize=4096){
  float rake=dot(normalize(vec2(.43,.82)),grain);
  c*=.933+clamp(noise,.0,.17)*.76+.176*(grit.b-.5)+.28*(dust-.5);
  c*=f*(1.-.213*rim-.165*pool)*(1.+openSun*rake*1.18*(1.-.85*pool));
+ // Light concrete carries the same tyres, repairs, damp and contact
+ // shadows as asphalt. Compute the footprint before a divergent branch.
+ // Integrate both edges of the narrow saw cut over one screen pixel.
+ vec2 dx=dFdx(p),dy=dFdy(p);
+ vec2 pixel=max(abs(dx)+abs(dy),vec2(.001));
+ if(apron>.001||tar>.001){
+  vec2 cell=p/3.;
+  vec2 joint=abs(fract(cell+.5)-.5)*3.;
+  float nick=mix(.001,.004,grit.b);
+  vec2 groove=clamp((.009+nick-joint)/pixel+.5,vec2(0.),min(vec2(1.),(2.*(.009+nick))/pixel));
+  vec2 bevel=clamp((.019+nick-joint)/pixel+.5,vec2(0.),min(vec2(1.),(2.*(.019+nick))/pixel));
+  float lips=(.116*max(bevel.x,bevel.y)-.61*max(groove.x,groove.y))*(1.-smoothstep(8.,31.,d));
+  // Each pour has a single pigment value, even at a joint.
+  float batch=textureLod(stain,(floor(cell)+.5)/17.,0.).r;
+  vec3 chalk=textureGrad(slab,cell,dx/3.,dy/3.).rgb;
+  vec3 cement=mix(vec3(.214,.211,.195),chalk,.29);
+  cement*=.902+.39*batch+.155*(dust-.5)+.28*(grit.b-.5)+lips;
+  cement*=f*(1.-.174*rim-.093*pool)*(1.+openSun*rake*.52*(1.-.87*pool));
+  c=mix(c,cement,apron);
+  c*=1.-(.18+.35*grit.b)*tar*(1.-smoothstep(6.,25.,d));
+ }
  vec2 slope=((grit.rg-.5)*.197+(basin.rg-.5)*.054-grain*.53)*(1.-pool*.946);
  vec3 n=normalize(vec3(slope.x,1.,slope.y));
  vec3 reflected=reflect(-v,n);

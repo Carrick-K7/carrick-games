@@ -223,7 +223,8 @@ export class VillaGame extends BaseGame {
   private readonly resolveAsset: (relativePath: string) => string;
   private readonly telemetry = new VillaTelemetryPublisher();
 
-  constructor(host?: GameHost, private readonly courtyard?: import('./villaCourtyardArrival.js').VillaCourtyardArrival) {
+  constructor(host?: GameHost, private readonly courtyard?: import('./villaCourtyardArrival.js').VillaCourtyardArrival,
+              private firstView?: import('./villaArrival.js').VillaFirstView) {
     super(host ?? createDefaultGameHost('gameCanvas', 1120, 700));
     const hostAssetUrl = host?.assetUrl;
     this.resolveAsset = hostAssetUrl
@@ -1026,8 +1027,13 @@ export class VillaGame extends BaseGame {
     this.telemetry.resetCache();
     this.touchMode = window.matchMedia?.('(pointer: coarse)').matches ?? false;
     if (!this.scene) {
-      try { this.scene = new VillaScene(this.resolveAsset, () => this.onGraphicsChange(), this.courtyard); }
-      catch { this.scene = null; }
+      const firstView = this.firstView;
+      this.firstView = undefined;
+      const changed = () => this.onGraphicsChange();
+      try {
+        this.scene = firstView ? firstView(this.resolveAsset, changed)
+          : new VillaScene(this.resolveAsset, changed, this.courtyard);
+      } catch { this.scene = null; }
     } else this.scene.resetVacuum?.();
     this.scene?.invalidateCameraFrame?.();
     this.state.home.curtainShade=this.state.curtains.shade;
@@ -3085,6 +3091,7 @@ export class VillaGame extends BaseGame {
     }
     const rendered = this.scene?.render(ctx, this.width, this.height, this.pixelRatio, this.view(), this.time, this.state);
     if (!rendered) {
+      if (this.scene?.recovering) return;
       ctx.textAlign = 'center'; ctx.fillStyle = dark ? '#f2e9d8' : '#493e30';
       ctx.font = `600 27px ${TITLE_FONT}`;
       ctx.fillText(zh ? '3D 漫游需要 WebGL 2' : 'This home needs WebGL 2', this.width / 2, this.height / 2 - 25);

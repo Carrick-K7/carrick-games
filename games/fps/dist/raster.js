@@ -1,9 +1,9 @@
 const dither=[.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5]
-import {onFullSize} from './preparation.js?v=2.22.51'
-import {coast} from './harbour.js?v=2.22.51'
+import {onFullSize} from './preparation.js?v=2.22.55'
+import {coast} from './harbour.js?v=2.22.55'
 const gx=coast.groundX,gz=coast.groundZ,ux=512/gx,uz=1024/gz
 // Portable perspective rasterizer. Consumes the same indexed meshes as the accelerated path.
-import {lightFrame,skyBelt,highAir} from './daylight.js?v=2.22.51'
+import {lightFrame,skyBelt,highAir} from './daylight.js?v=2.22.55'
 import * as T from './vendor/three.core.js';
 const textures=new WeakMap();
 function skyPixels(img){return pixels(img,4096,768,true)}
@@ -33,6 +33,40 @@ export function sampleRGB(p,u,v,maskU,maskV,shift){
  const green=(((A&0xff00)*r+(B&0xff00)*f)*t+((C&0xff00)*r+(D&0xff00)*f)*g)>>>10&0xff00
  return (j*t+k*g)>>>5&0xff00ff|green|A&0xff000000
 }
+// One texel covers roughly 22 cm. Sample light and concrete coverage at
+// texel centres without wrapping across the shoreline. Green is a room
+// classification (zero indoors), not a colour to blur into its neighbours.
+function sampleValue(a,b,c,d,t,s){
+ const u=(a&255)+((b&255)-(a&255))*t
+ return u+((c&255)+((d&255)-(c&255))*t-u)*s+.5|0
+}
+// The upper bytes carry sun exposure and slab coverage. If they are
+// constant, filter only the contact shadow and keep the room bit exact.
+function sampleQuad(map,k,t,s){
+ const a=map[k],b=map[k+1],c=map[k+1024],d=map[k+1025]
+ const mask=(a^b)|(a^c)|(a^d)
+ if(!mask)return a|0
+ const r=sampleValue(a,b,c,d,t,s)
+ if(!(mask&0xffff0000))return r|(map[k+(t+.5|0)+((s+.5|0)<<10)]&0xffffff00)
+ return mixEdge(a,b,c,d,t,s,r)
+}
+function mixEdge(a,b,c,d,t,s,r){
+ const blue=sampleValue(a>>>16,b>>>16,c>>>16,d>>>16,t,s)
+ const alpha=sampleValue(a>>>24,b>>>24,c>>>24,d>>>24,t,s)
+ const centre=s<.5?(t<.5?a:b):(t<.5?c:d)
+ return r|(centre&0xff00)|blue<<16|alpha<<24
+}
+export function floorSample(map,u,v){
+ const x=Math.min(1023,Math.max(0,u-.5)),y=Math.min(2047,Math.max(0,v-.5))
+ const i=Math.min(1022,x|0),j=Math.min(2046,y|0)
+ return sampleQuad(map,i+(j<<10),x-i,y-j)>>>0
+}
+
+function blendStone(a,b,t){
+ const s=1-t
+ return rgb((a&255)*s+(b&255)*t,(a>>8&255)*s+(b>>8&255)*t,(a>>16&255)*s+(b>>16&255)*t)
+}
+
 // Same linear green channel as WebGL. Sample at the packed mesh's UVs
 // once per detail level, then interpolate with the existing vertex light.
 const satinCache=new WeakMap()
@@ -95,7 +129,8 @@ export function yardSample(data,u,v,channel=3){
  const a=((i&127)<<2)+channel,b=(((i+1)&127)<<2)+channel
  const c=(j&127)<<9,d=((j+1)&127)<<9
  const tx=x-i,tz=z-j
- return ((data[a+c]*(1-tx)+data[b+c]*tx)*(1-tz)+(data[a+d]*(1-tx)+data[b+d]*tx)*tz)/255
+ const top=data[a+c]+(data[b+c]-data[a+c])*tx
+ return (top+(data[a+d]+(data[b+d]-data[a+d])*tx-top)*tz)/255
 }
 // Intersect the water a metre below the dock, then reflect the sky and
 // the same piers used by the hardware shader. No extra scene or timer.
@@ -218,28 +253,61 @@ export class Raster{
      if(Math.abs(px)>=gx||Math.abs(pz)>=gz){
       buf[ofs]=tidePixel(this,px,pz,pos,d,vy,u[x]);continue
      }
-     const surface=ao[(((px+gx)*ux)|0)+((((pz+gz)*uz)|0)<<10)]
+     // Interior samples need no clamp. At either shore, repeat the last texel.
+     const fx=px*ux+511.5,fz=pz*uz+1023.5
+     const ix=fx|0,iz=fz|0
+     const surface=fx>=0&&ix<1023&&fz>=0&&iz<2047?sampleQuad(ao,ix+(iz<<10),fx-ix,fz-iz):floorSample(ao,fx+.5,fz+.5)
      const indoors=(surface&0xff00)===0
-     const texel=indoors?this.slab[((px*146.286)&511)+(((pz*146.286)&511)<<9)]:fine?sampleRGB(road,px*151.032,-pz*151.032,511,511,9):road[((px*151.032)&511)+(((-pz*151.032)&511)<<9)];
-     const base=indoors?0xff818683:this.roadMip[((px*37.758)&127)+(((-pz*37.758)&127)<<7)];
-     let light=(surface&255)/255
+     let texel=0,base=0,light=(surface&255)*(1/255)
      if(indoors){
+      texel=this.slab[((px*146.286)&511)+(((pz*146.286)&511)<<9)]
+      base=0xff818683
       const seam=Math.min(Math.abs(px-3.5*Math.round(px/3.5)),Math.abs(pz-3.5*Math.round(pz/3.5)))
       light=light*.858+.175
       if(seam<.017&&d<16)light*=.81
+     }else{
+      // Dark seam between asphalt and poured concrete. The ramp spans
+      // the same central part of the coverage mask as the GPU material.
+      const opacity=surface>>>24
+      if(opacity>187){
+       texel=fine?sampleRGB(road,px*151.032,-pz*151.032,511,511,9):road[((px*151.032)&511)+(((-pz*151.032)&511)<<9)]
+       base=this.roadMip[((px*37.758)&127)+(((-pz*37.758)&127)<<7)]
+      }
+      if(opacity<231){
+       const cast=fine?sampleRGB(this.slab,px*(512/3),-pz*(512/3),511,511,9):this.slab[((px*(512/3))&511)+(((-pz*(512/3))&511)<<9)]
+       let apron=1
+       if(opacity<=187){
+        texel=cast;base=0xff747f82
+       }else{
+        const t=(231-opacity)/44
+        apron=t*t*(3-2*t)
+        texel=blendStone(texel,cast,apron)
+        base=blendStone(base,0xff747f82,apron)
+        if(d<25)light*=1-.47*apron*(1-apron)*Math.min(1,(25-d)/19)
+       }
+       if(d<31){
+        const gap=Math.min(Math.abs(px-3*Math.round(px/3)),Math.abs(pz-3*Math.round(pz/3)))
+        const pixel=Math.max(.003,d/(f*Math.max(.2,-vy)))
+        if(gap<.022+.5*pixel){
+         const cut=Math.min(1,.024/pixel,Math.max(0,.5+(.012-gap)/pixel))
+         const edge=Math.min(1,.044/pixel,.5+(.022-gap)/pixel)
+         light*=1+(.052*edge-.31*cut)*apron*Math.min(1,(31-d)/23)
+        }
+       }
+      }
      }
      // Stable large-scale wet areas, even in the 320px opening art.
-     const basin=indoors?0:yardSample(yard,px/13.5,pz/18.7)
-     const dust=indoors?0:yardSample(yard,(.88*pz-.47*px)/5.73,(.47*pz+.88*px)/5.73)
+     const basin=indoors?0:yardSample(yard,px*(1/13.5),pz*(1/18.7))
+     const dust=indoors?0:yardSample(yard,(.88*pz-.47*px)*(1/5.73),(.47*pz+.88*px)*(1/5.73))
      const fill=.68*basin+.32*dust
-     const margin=Math.min(1,Math.max(0,(fill-.47)*6.67))
-     const pool=Math.min(1,Math.max(0,(fill-.626)*37.04))
+     const margin=fill<.47?0:Math.min(1,(fill-.47)*6.67)
+     const pool=fill<.626?0:Math.min(1,(fill-.626)*37.04)
      const wet=indoors?.066:.052+.25*margin+.62*pool
      const glance=1+vy*cs[x]
      const reflect=sun[(Math.max(0,Math.min(767,717+622*vy*cs[x]))<<12)+u[x]]
      const glint=indoors?wet:wet*(.045+.54*glance*glance*glance)
      if(!indoors)light*=(1-.107*margin-.076*pool)*(.914+.16*dust)
-     let exposure=1-(1-((surface>>>16)&255)/255)*(indoors?.12:.28),heat=0;
+     let exposure=1-(1-((surface>>>16)&255)*(1/255))*(indoors?.12:.28),heat=0;
      const xx=(px-ox)*16|0,zz=(pz-oz)*16|0;
      if(data&&((xx|zz)>>>0)<512){
       const o=((zz<<9)+xx)*4;

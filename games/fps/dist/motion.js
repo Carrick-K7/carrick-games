@@ -1,8 +1,8 @@
 // Retargeted locomotion, hand constraints and secondary cloth motion.
 // Matrices in this module map bind positions directly to posed positions.
 import * as T from './vendor/three.core.js'
-import {serviceLoad,supportAt} from './carry.js?v=2.22.51'
-import {walk,run} from './gaits.js?v=2.22.51'
+import {serviceLoad,supportAt} from './carry.js?v=2.22.55'
+import {walk,run} from './gaits.js?v=2.22.55'
 const {sin,cos,abs,sqrt,PI,min,max}=Math,TAU=PI*2
 const V=(...args)=>new T.Vector3(...args),M=()=>new T.Matrix4()
 const clamp=(v,l=0,h=1)=>min(h,max(l,v)),mix=(a,b,t)=>a+(b-a)*t

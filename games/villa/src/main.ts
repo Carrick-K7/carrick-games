@@ -15,5 +15,7 @@ let timer: number | undefined;
 const limit = new Promise<void>(resolve => { timer = window.setTimeout(resolve, 1500); });
 await Promise.race([fonts, limit]);
 window.clearTimeout(timer);
-mountGame(meta, { ...game, create: host => new game.VillaGame(host, courtyard) }, base);
-installVillaMenu();
+await game.enterVilla(base, courtyard, take => {
+  mountGame(meta, { ...game, create: host => new game.VillaGame(host, courtyard, take) }, base);
+  installVillaMenu();
+});

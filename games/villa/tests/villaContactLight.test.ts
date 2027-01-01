@@ -153,6 +153,9 @@ it('resolves road water from the same off-axis HDR eye and restores the ordinary
     expect(wet.uniforms.wetUp!.value.distanceTo(up)).toBeLessThan(1e-8);
     expect(wet.uniforms.wetPass!.value).toBe(false);
     expect(wet.fragmentShader).toContain('wetResolve(');
+    const rays=wet.fragmentShader.slice(wet.fragmentShader.indexOf('float rainDepth('),wet.fragmentShader.indexOf('void main('));
+    expect(rays.match(/textureLod\((?:depthView|picture),[^)]+,0\.\)/g)).toHaveLength(4);
+    expect(rays).not.toMatch(/\btexture(?:2D)?\(/);
     expect(wet.fragmentShader.indexOf('inLight=wetResolve')).toBeLessThan(wet.fragmentShader.indexOf('<tonemapping_fragment>'));
     light.draw(renderer,camera,world);
     expect(use).toEqual([true,false]);

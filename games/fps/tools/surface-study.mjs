@@ -9,6 +9,7 @@ import {join,extname} from 'node:path'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {installShaderTrace,settlePrograms} from './shader-study.mjs'
+import {inspectionViews,partViews,targetViews,bayViews} from './review-views.mjs'
 import {horizonViews,programViews,rangeViews,looseViews,jointViews,uniformGripViews,smokeViews,ashViews,flashViews,impactViews,fleetViews,dockViews,quayViews,hallViews,accessViews,operatorViews,hardwareViews,bladeViews,trimViews,opticViews,castViews,separationViews,contactViews,groundViews,fittingViews,handViews,lightViews,studyViews} from './study-views.mjs'
 
 const [label,...args]=process.argv.slice(2)
@@ -33,7 +34,12 @@ const subset=new RegExp(option('views','.*')),keep=new RegExp(option('keep','.*'
 const diagnostic=args.includes('--programs')
 const settleFrames=Number(option('settle',360))
 if(diagnostic)assert(!soft&&Number.isInteger(settleFrames)&&settleFrames>=2&&settleFrames<=900)
-const views=(diagnostic?programViews():args.includes('--horizon')?horizonViews():args.includes('--ranges')?rangeViews(args.includes('--clear-lanes')):args.includes('--grips')?uniformGripViews():args.includes('--dropped')?looseViews():args.includes('--joints')?jointViews():args.includes('--plumes')?smokeViews():args.includes('--settling')?ashViews():args.includes('--flashes')?flashViews():args.includes('--impacts')?impactViews():args.includes('--fleet')?fleetViews():args.includes('--docks')?dockViews():args.includes('--quay')?quayViews():args.includes('--halls')?hallViews():args.includes('--access')?accessViews():args.includes('--operators')?operatorViews():args.includes('--hardware')?hardwareViews():args.includes('--blades')?bladeViews():args.includes('--trim')?trimViews():args.includes('--optics')?opticViews():args.includes('--cast')?castViews():args.includes('--separation')?separationViews():args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
+const review=args.includes('--inspect'),pieces=args.includes('--parts')
+const centre=args.includes('--targets')
+if(review||pieces||centre){
+ assert(lens&&[review,pieces,centre,args.includes('--aprons')].filter(Boolean).length===1&&!diagnostic,'Use --lens and one review group')
+}
+const views=(args.includes('--aprons')?bayViews():centre?targetViews():review?inspectionViews():pieces?partViews():diagnostic?programViews():args.includes('--horizon')?horizonViews():args.includes('--ranges')?rangeViews(args.includes('--clear-lanes')):args.includes('--grips')?uniformGripViews():args.includes('--dropped')?looseViews():args.includes('--joints')?jointViews():args.includes('--plumes')?smokeViews():args.includes('--settling')?ashViews():args.includes('--flashes')?flashViews():args.includes('--impacts')?impactViews():args.includes('--fleet')?fleetViews():args.includes('--docks')?dockViews():args.includes('--quay')?quayViews():args.includes('--halls')?hallViews():args.includes('--access')?accessViews():args.includes('--operators')?operatorViews():args.includes('--hardware')?hardwareViews():args.includes('--blades')?bladeViews():args.includes('--trim')?trimViews():args.includes('--optics')?opticViews():args.includes('--cast')?castViews():args.includes('--separation')?separationViews():args.includes('--contact')?contactViews():args.includes('--grounds')?groundViews():args.includes('--fittings')?fittingViews():args.includes('--light')?lightViews():args.includes('--hands')?handViews():studyViews()).filter(({name})=>subset.test(name))
 assert(views.length&&new Set(views.map(v=>v.name)).size===views.length)
 await mkdir(directory,{recursive:true})
 await mkdir(out)
@@ -58,7 +64,7 @@ try{
  if(diagnostic)await page.evaluate(installShaderTrace)
  const device=await page.evaluate(async({soft,compact,surface,large,lens,quality,brightness,version,ids,drops,fleet,settling,volumes,diagnostic})=>{
   const load=name=>import('/'+name+'.js?v='+version)
-  const [{Round},{Display},{prepare,propDetail,propAtlas,gearContact,scorchSheet,depositSheet,plumeSheet},{groupIndex},{collect,finishProp},{roofs},{pickAttachment,customize},{cast},{kits}]=
+  const [{Round},{Display},{prepare,propDetail,propAtlas,gearContact,scorchSheet,depositSheet,plumeSheet},{groupIndex},{collect,finishProp},{roofs},{pickAttachment,customize,installed},{cast},{kits}]=
    await Promise.all(['sim','render','preparation','loadout','collection','roofs','attachments','handling','world'].map(load))
   const drawSight=lens?(await load('hud')).drawSight:null
   const composite=lens?document.createElement('canvas'):null
@@ -172,7 +178,7 @@ try{
   // limit for every performance run and all unflagged captures.
   // Exercise the game's own production buffer choice at every size.
   const vehicle={...field.vehicle},freight={...field.load}
-  window.capture=({name,gun,pose,action,t,zoom,cook=0,optic,fitting,socket,sample,loose,pair,actor,impact,shot,slag,variant=0,settle=5})=>{
+  window.capture=({name,gun,pose,action,t,zoom,centre,cook=0,optic,fitting,socket,sample,loose,pair,actor,impact,shot,slag,variant=0,settle=5})=>{
    if(diagnostic)window.beginStage(name)
    const station=action==='case'||action==='disarm',tube=action==='rocket'
    const r=station?(bomb??=new Round({...config,format:2})):field,p=r.p
@@ -257,7 +263,7 @@ try{
    }
    r.changedAt=action==='draw'?r.time-t:0
    if(action==='load'){r.supply[r.slot]=0;r.refill();r.reload*=1-t}
-   if(action==='aim'||action==='raising')r.ads=t
+   if(centre||action==='aim'||action==='raising')r.ads=t
    if(zoom&&Math.abs(r.magnification-zoom)>1e-5)throw Error('Wrong sight magnification '+name)
    if(action==='throw')r.throwTime=cast.duration-t
    if(tube)Object.assign(r,{rounds:1,rpgReady:0,ads:t})
@@ -273,8 +279,8 @@ try{
      voice,moving:move,flash:0,hp:100,pitch:0,markerY:undefined,tracking:false})
     if(feed)Object.assign(r.units[1],{ammo:0,spare:1,fire:kits[voice].reload*(1-feed)})
    }
-   if(action==='line')for(const team of [0,1])r.units.push({...all[team?16:1],
-    x:tx+(team?1:-1)*.92,z:tz,y:0,team,hp:100,yaw:2.8,pitch:0,voice:team?9:16,walk:0,flash:0,moving:0})
+   if(action==='line')for(const team of centre?[1]:[0,1])r.units.push({...all[team?16:1],
+    x:tx+(centre?0:(team?1:-1)*.92),z:tz,y:0,team,hp:100,yaw:2.8,pitch:0,voice:team?9:16,walk:0,flash:0,moving:0})
    if(action==='east'||action==='west'){
     const {ladder}=roofs[+(action==='east')]
     Object.assign(p,{x:ladder.x,z:ladder.z+ladder.s*.84,y:t,yaw:ladder.s>0?0:Math.PI,pitch:.16,climb:{ladder,blend:1}})
@@ -315,21 +321,41 @@ try{
     view.vm.remove(stand)
     if(gl&&!near)throw Error('No visible sample '+name)
    }
-   if(fitting&&!view.held?.userData.accessories?.some(o=>o.name===fitting))
-    throw Error('Wrong fitting '+name)
+   // A full-screen sight skips the foreground pass. The previous gun
+   // can remain cached, so never certify a mount from that stale object.
+   const scoped=r.scopeMix>=.992
+   if(fitting){
+    const match=scoped?installed(r.visualKit,r.visualGun.mask??0).some(part=>part.key===fitting&&part.bit===socket):
+     view.held?.userData.accessories?.some(o=>o.name===fitting&&o.userData.socket===socket&&o.parent)
+    if(!match)throw Error('Wrong fitting '+name)
+   }
+   if(name.startsWith('inspect-')&&!zoom){
+    const d=view.held?.userData
+    if(!d||d.id!==gun||(d.mask??0)!==mask)
+     throw Error('Review rig mismatch '+name)
+    if(pair)for(const [bit,key] of pair){
+     const part=d.accessories.find(o=>o.name===key&&o.userData.socket===bit)
+     if(!part?.parent)throw Error('Missing review part '+name+' '+key)
+    }
+    if(optic==='iron'&&(r.gun.scope||r.gun.reticle))
+     throw Error('Optical overlay in iron view '+name)
+    if(optic==='vmx'&&!d.pane)throw Error('Missing VMX pane '+name)
+   }
    if(actor&&!Number.isFinite(r.units[1].markerY))throw Error('Crew outside visible area '+name)
    if(gl?.isContextLost())throw Error('Context loss '+name)
    if(action==='turn'&&!r.inspection.active||action==='load'&&!r.reload)throw Error('Pose failed '+name)
    if(loose&&!view.loot.some(o=>o.visible&&o.name==='gear'+loose[0]+'_1'))throw Error('Missing drop '+name)
-   const level=view.held?.userData.level
+   const level=scoped?undefined:view.held?.userData.level
    if(station||tube){
     const prop=view.vm.getObjectByName(station?'Demolition case':'Launcher')
     if(!prop?.visible||view.held)throw Error('Wrong hand prop '+name)
-   }else if(zoom>1){
+   }else if(zoom>1||scoped){
     // The full-screen optic renders the world without the held rig.
     // Verify the actual world projection in place of a hidden mesh.
     const ratio=Math.tan(config.fov*Math.PI/360)/Math.tan(view.cam.fov*Math.PI/360)
-    if(r.scopeMix<.992||Math.abs(ratio-zoom)>.0001)throw Error('Scope projection '+name+' '+ratio)
+    if(!scoped||near||r.visualKit!==gun||(r.visualGun.mask??0)!==mask||
+       !Number.isFinite(ratio)||Math.abs(ratio-(zoom??r.magnification))>.0001)
+     throw Error('Scope projection '+name+' '+ratio)
    }else if(gun===10||gun===11){
     if(view.held?.userData.id!==gun)throw Error('Wrong knife '+name)
    }else if(!p.climb&&level!==(compact||quality===0||soft&&quality<2?1:2))throw Error('Wrong weapon detail '+name+' '+level)
@@ -340,12 +366,12 @@ try{
     c.drawImage(canvas,0,0)
     if(!sample&&!station&&!tube&&!p.climb&&!p.ride&&r.scopeMix<.992)view.drawGlass(c,w,h)
     if(!sample&&!station&&!p.climb)drawSight(c,w/2,h/2,w,h,r)
-    if(action==='aim'&&optic==='vmx'){
+    if((action==='aim'||centre)&&optic==='vmx'){
      const [red,green,blue]=c.getImageData(w>>1,h>>1,1,1).data
      if(red<green+30||red<blue+55)throw Error('Unlit VMX centre '+name)
     }
    }
-   if(gl&&action!=='aim'&&['compact','prism','precision','variable'].includes(optic)&&!curved)
+   if(gl&&!centre&&action!=='aim'&&['compact','prism','precision','variable'].includes(optic)&&!curved)
     throw Error('Missing optic in '+name)
    if(missing.size)throw Error('Missing shader input in '+name+' on '+[...missing])
    // Project fixed head-to-boot windows in the actual camera, including
@@ -353,7 +379,7 @@ try{
    let windows
    if(action==='line'){
     const [w,h]=[canvas.width,canvas.height]
-    windows=[-.92,.92].map(offset=>{
+    windows=(centre?[0]:[-.92,.92]).map(offset=>{
      const points=[]
      for(const u of [-.50,.50])for(const v of [.16,1.90]){
       const q=view.cam.position.clone().set(tx+offset+u,v,tz).project(view.cam)

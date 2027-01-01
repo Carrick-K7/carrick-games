@@ -1,4 +1,5 @@
 import { plantMotion } from './plantMotion.ts'
+import { lagoonLight, lagoonSky, lagoonVert, lagoonSurface } from './reefLight.ts'
 import { wrackFinish } from './wrack.ts'
 import { surfaceVertex, surfaceFragment } from './optics.ts'
 import { trafficShader } from './vehicleSurface.ts'
@@ -47,11 +48,6 @@ float hash(vec2 p){
 float noise(vec2 p){return texture2D(grain,p).r;}
 vec3 mist(vec3 c,vec3 pos){
  float d=length(cameraPosition-pos);
- if(cameraPosition.y< -1. && pos.z>190. && cameraPosition.z>200.){
-   float spark=.5+.5*sin(pos.x*4.+sin(pos.z*3.+time*.96)+time*.77)*sin(pos.z*2.4+sin(pos.x*2.-time*.72));
-   vec3 lit=c*vec3(.73,1.07,1.11)+vec3(.068,.16,.14)*pow(spark,4.);
-   return mix(lit,vec3(.048,.44,.52),1.-exp(-d*.068));
- }
  float altitude=max(abs(cameraPosition.y),vista*.87);
  float mapView=smoothstep(55.,236.,altitude);
  float air=max(0.,d-62.-altitude*.91);
@@ -825,19 +821,17 @@ void main(){
  }
  gl_FragColor=vec4(mix(mist(c,P),haze,.63*edgeFade),coverage);
 }`
+export const reefVert=lagoonVert
+export const reefFrag=common+localShadeShader+lagoonLight+lagoonSurface
 export const skyVert = `varying vec3 ray;
 void main(){ray=position;gl_Position=(projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.)).xyww;}`
+export const reefSkyFrag = common + lagoonLight + lagoonSky + `varying vec3 ray;
+void main(){gl_FragColor=vec4(lowerSky(normalize(ray)),1.);}`
 export const skyFrag =
   common +
   `varying vec3 ray;
-uniform float capture;
 void main(){
  vec3 v=normalize(ray); vec3 c=skyColor(v);
- if(capture<.5 && cameraPosition.y< -1. && cameraPosition.z>190.){
-   float rays=noise(v.xz*.023+time*.0003);
-   gl_FragColor=vec4(mix(vec3(.048,.44,.52),vec3(.54,.97,.91),smoothstep(-.12,.92,v.y)*(.68+.32*rays)),1.);
-   return;
- }
  if(v.y>.001){
   vec2 pos=v.xz/(v.y+.035)*.0035+vec2(.00027,.00008)*time;
   float cloud=noise(pos)*.59+noise(pos*2.15)*.31+noise(pos*5.)*.10;

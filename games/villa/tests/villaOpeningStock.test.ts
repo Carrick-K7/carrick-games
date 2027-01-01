@@ -148,6 +148,16 @@ it('isolates the resolved millwork shadow to a live directional pass, including 
   const src=filterVillaMetalLight('#include <shadowmap_pars_fragment>\n'+THREE.ShaderChunk.lights_fragment_begin);
   expect(src).toContain('defined(SHADOWMAP_TYPE_PCF)');
   expect(src).toContain('#define villaJointLight getShadow');
+  const taps = [...src.matchAll(/villaJointTap\(depth, [^;]*vec2\((-?\d)\., (-?\d)\.\), ratio\);/g)]
+    .map(([,x,y]) => [Number(x),Number(y)]);
+  const offsets = [...src.matchAll(/z \+ (-?\d)\. \* 0\.000067/g)].map(([,dz])=> Number(dz));
+  expect(taps).toEqual(Array.from({length:25},(_,i)=> [Math.floor(i/5)-2,i%5-2]));
+  expect(offsets).toEqual([-2,-1,0,1,2]);
+  const weight=taps.reduce((sum,[x,y]) => sum+(3-Math.abs(x))*(3-Math.abs(y))*offsets.length,0);
+  expect(weight).toBe(405);
+  expect(src).toContain('ratio/405.');
+  expect(src.match(/textureLod\(depth,/g)).toHaveLength(5);
+  expect(src).not.toMatch(/\btexture\s*\(\s*depth,/);
   expect(src).toContain('villaJointLight( directionalShadowMap[');
   expect(src).not.toContain('villaJointLight( spotShadowMap[');
   expect(src).toContain('getPointShadow( pointShadowMap[');

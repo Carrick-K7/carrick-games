@@ -6,7 +6,8 @@ import {fileURLToPath} from 'node:url'
 import {resolve} from 'node:path'
 import {Round} from '../dist/sim.js'
 import {Display} from '../dist/render.js'
-import {horizonViews} from './study-views.mjs'
+import {horizonViews,groundViews} from './study-views.mjs'
+import {bayViews} from './review-views.mjs'
 import {loadArt} from './framebench.cjs'
 import assert from 'node:assert/strict'
 
@@ -24,7 +25,17 @@ for(let i=0;i<3;i++)v.draw(r,1/60)
 assert(v.soft)
 const frames=process.argv.includes('--quick')?4:16
 gl.deferPresent=false
-const angles=horizonViews().map(({name,zoom,pose:[x,z,u,w,pitch,y]})=>{
+// Sample doors, bay edges and the feet of round, rectangular and raised
+// objects in the same software pass as the long views. No HUD or AI.
+function loadingViews(){
+ const sites=['drums','barrel','garage','steps','timber','stack-west','clearance','entrance-1','apron-2']
+ const near=groundViews().filter(v=>sites.includes(v.name))
+ const bays=bayViews().filter((_,i)=>[0,16,27,36,41,45,56,61,71].includes(i))
+ assert.equal(near.length,sites.length)
+ return [...near,...bays]
+}
+const frameset=process.argv.includes('--yard')?loadingViews():horizonViews()
+const angles=frameset.map(({name,zoom=1,pose:[x,z,u,w,pitch,y=0]})=>{
  const eye=y+1.615
  return [name,x,eye,z,u,eye+Math.tan(pitch)*Math.hypot(x-u,z-w),w,zoom]
 })

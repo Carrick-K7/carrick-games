@@ -64,12 +64,19 @@ export class VillaStaticView {
   sealEstateFinishes() {
     for (const item of this.candidates) if (item.material && item.mesh.material === item.material) item.hook = item.material.onBeforeCompile;
   }
-  /** Let the software driver link the first visible set together, before
-   * material-by-material uniform lookups start synchronising the GPU. A
-   * read-only traversal borrows the actual meshes without reparenting them.
-   * Lights belong solely to targetScene. No off-screen world compilation. */
-  private warmEye(renderer: THREE.WebGLRenderer, root: THREE.Scene, camera: THREE.PerspectiveCamera) {
-    if (!this.cold || !this.walls || !renderer.compile || renderer.getRenderTarget?.() !== null || root.overrideMaterial) return;
+  /** Every WebGL context owns its own linked programs, including after loss. */
+  invalidatePrograms() { this.cold = true; }
+
+  /** Submit the visible set together before first-use uniform queries can
+   * serialize shader links. Use the actual colour target (including the
+   * linear HDR buffer), lights and camera. Three still owns diagnostics
+   * and the first real draw. Never borrow the security or shadow view. */
+  private warmEye(renderer: THREE.WebGLRenderer, root: THREE.Scene, camera: THREE.PerspectiveCamera, primaryColour: boolean) {
+    if (!this.cold || !renderer.compile || root.overrideMaterial) return;
+    if (this.walls) {
+      if (renderer.shadowMap.enabled || renderer.getRenderTarget?.() !== null) return;
+    } else if (!primaryColour || !renderer.extensions?.has('KHR_parallel_shader_compile') ||
+        renderer.localClippingEnabled || renderer.clippingPlanes?.length || renderer.xr?.isPresenting) return;
     if (root.matrixWorldAutoUpdate) root.updateMatrixWorld();
     const eye = this.frustum.setFromProjectionMatrix(this.cameraMatrix, camera.coordinateSystem);
     const visible = new THREE.Group();
@@ -85,7 +92,7 @@ export class VillaStaticView {
   /** Always restore flags, including on a failed security read/render. For updated sun maps
    * off-camera casters inside the known sun shadow frustum stay submitted; if no sun light
    * was bound (isolated unit fixtures), fall back conservatively to full submission. */
-  draw(renderer: THREE.WebGLRenderer, root: THREE.Scene, camera: THREE.PerspectiveCamera, slot: 0 | 1 = 0) {
+  draw(renderer: THREE.WebGLRenderer, root: THREE.Scene, camera: THREE.PerspectiveCamera, slot: 0 | 1 = 0, primaryColour = false) {
     const shadows = renderer.shadowMap;
     const shadowUpdating = Boolean(shadows.enabled && (shadows.autoUpdate || shadows.needsUpdate));
     if (shadowUpdating && !this.sunLight?.castShadow) { renderer.render(root,camera); return; }
@@ -145,7 +152,7 @@ export class VillaStaticView {
         if (!geometry) { this.hidden.push(mesh); mesh.visible=false; }
         else if(geometry!==source) {this.replaced.push(item);mesh.geometry=geometry;}
       }
-      if (slot === 0 && !shadows.enabled) this.warmEye(renderer, root, camera);
+      if (slot === 0 && this.cold) this.warmEye(renderer, root, camera, primaryColour);
       renderer.render(root,camera);
     } finally {
       if (covered) covered.visible = true;

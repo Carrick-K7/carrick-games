@@ -144,7 +144,13 @@ describe('surveyed room daylight', () => {
     expect(other.map.type).toBe(THREE.UnsignedShort5551Type);
     expect(other.map.magFilter).toBe(THREE.LinearFilter);expect(other.map.minFilter).toBe(THREE.LinearFilter);expect(other.map.generateMipmaps).toBe(false);
     expect(glsl.match(/\btexture\s*\(/g)).toHaveLength(1);expect(glsl).not.toMatch(/\b(?:for|while)\s*\(|PointLight|totalEmissiveRadiance/); // one fetch, never modifies lamps
-    expect(glsl.indexOf('else return vec3(1.0, 1.0, 0.0)')).toBeLessThan(glsl.indexOf('texture('));
+    // Prove the fallbacks actually exist. An absent marker also has index
+    // -1, which would pass a bare index comparison against the texture fetch.
+    expect(glsl).toMatch(/vec3 light = vec3\(1\.0, 1\.0, 0\.0\);[\s\S]*?else indoors = false;\s*if \(indoors\) \{[^}]*texture\([^}]*\}\s*return light;/);
+    expect(vertexGlsl).toMatch(/float sky = -1\.0;[\s\S]*?else indoors = false;\s*if \(indoors\) \{[^}]*textureLod\([^}]*\}\s*return sky;/);
+    const locate = (source:string) => source.match(/float h = 0\.0, bank[\s\S]*?vec3 cell = [^;]+;/)?.[0];
+    expect(locate(glsl)).toBeDefined();
+    expect(locate(vertexGlsl)).toBe(locate(glsl));
     expect(other.map !== room.map && other.map.image.data !== room.map.image.data).toBe(true);
     expect(Buffer.from((other.map.image.data as Uint16Array).buffer).equals(Buffer.from((room.map.image.data as Uint16Array).buffer))).toBe(true);
     other.setAtmosphere(0,1,1);expect(room.uniforms.villaRoomClimate.value.x).toBe(1);

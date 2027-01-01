@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Kit, custom, paper, cream } from './kit.ts'
-import { cos, sin, pi, TAU, clamp, rand } from './math.ts'
+import { cos, sin, pi, clamp } from './math.ts'
 
 // The craft, fins and foliage are lofted across a shared, smooth parametric
 // surface. +X is forward for the swimmers and animals, +Y points out of water.
@@ -229,196 +229,8 @@ export function waterPlayer(
   k.at()
 }
 
-// The water above the reef uses the identical floor, including the ridges.
-import { sandY } from './bathymetry.ts'
-let floorShape = ''
-function bed() {
-  if (!floorShape) {
-    const g = new T.PlaneGeometry(168, 136, 278, 172).rotateX(-pi / 2).translate(99, 0, 255)
-    const p = g.getAttribute('position')
-    for (let j = 0; j < p.count; j++) p.setY(j, sandY(p.getX(j), p.getZ(j)))
-    g.computeVertexNormals()
-    floorShape = custom(g)
-  }
-  return floorShape
-}
-const blade = sculpt((x, y, z) => [z * 0.47 + sin(8 * x) * 0.58 + 1.92 * x * x, x, y * (1.2 - x)], 6, 7)
-const shelf = sculpt(
-  (x, y, z) => {
-    const wave = 1 + 0.062 * sin(19 * x + 9 * z) + 0.05 * sin(18 * z - 10 * x)
-    return [x * wave, y * 0.62 + 1.81 * (x * x + z * z) + 0.074 * sin(21 * x - 15 * z), z * wave]
-  },
-  16,
-  9,
-)
-const chimney = custom(
-  new T.LatheGeometry(
-    [
-      [0.04, 0],
-      [0.4, 0.04],
-      [0.49, 0.18],
-      [0.37, 0.66],
-      [0.472, 0.949],
-      [0.46, 0.989],
-      [0.37, 1],
-      [0.325, 0.96],
-      [0.249, 0.74],
-      [0, 0.55],
-    ].map(([x, y]) => new T.Vector2(x, y)),
-    12,
-  ),
-)
-const antler = custom(
-  new T.LatheGeometry(
-    [
-      [0.02, -0.5],
-      [0.5, -0.48],
-      [0.37, 0.38],
-      [0.299, 0.48],
-      [0, 0.5],
-    ].map(([x, y]) => new T.Vector2(x, y)),
-    8,
-  ),
-)
+export { reefArt } from './reef.ts'
 const spot = sculpt((x, y, z) => [x, y, z], 8, 5)
-const gardens = [0x38a67d, 0x47906e, 0x76ae69, 0x71be83, 0x54b1a0]
-const fans = [0xf57d59, 0xfc5860, 0xf7a257, 0xc3649b, 0xe383ab]
-const sandstones = [0x92a499, 0x698c87, 0x779c90, 0x90ada0, 0x94a090]
-
-function coralTree(k: Kit, r: () => number, s: number, c: number) {
-  const cap = c === fans[2] ? 0xffdf92 : 0xffb0a7
-  k.rod(0, 0, 0, 0, 0.38 * s, 0, 0.152 * s, c, 0, antler)
-  for (let j = 0; j < 5; j++) {
-    const x = (j - 2) * s * 0.226,
-      y = s * (0.432 + r() * 0.219),
-      z = s * (r() - 0.5) * 0.37
-    k.rod(0, s * (0.115 + r() * 0.145), 0, x, y, z, s * 0.101, c, 0, antler)
-    for (const d of both) {
-      const X = x + d * (0.071 + 0.049 * r()) * s,
-        Y = y + s * (0.15 + r() * 0.247),
-        Z = z + s * (r() - 0.5) * 0.25
-      k.rod(x * 0.88, y - 0.08 * s, z * 0.9, X, Y, Z, 0.078 * s, c, 0, antler)
-      k.add(spot, X, Y, Z, s * 0.056, s * 0.069, s * 0.056, cap)
-    }
-  }
-}
-function seagrass(k: Kit, r: () => number, x: number, z: number, tall: number) {
-  k.at(x, sandY(x, z) - 0.08, z, r() * TAU)
-  for (let j = 0; j < 8; j++) {
-    const a = 2.4 * j,
-      w = 0.083 + r() * 0.11,
-      h = tall * (0.61 + r() * 0.55),
-      f = 0.09 + 0.28 * r()
-    k.add(blade, cos(a) * f, h * 0.44, -sin(a) * f, w * 0.72, h, w, gardens[j % 5], 0, a, 0, -f * 1.1)
-  }
-}
-export function reefArt(k: Kit) {
-  const r = rand(92257)
-  k.at()
-  k.add(bed(), 0, 0, 0, 1, 1, 1, 0xf8dfb5)
-  // Several arcs of patch reefs, leaving sandy channels through the lagoon.
-  for (let i = 0; i < 41; i++) {
-    const x = 66 + (i % 8) * 8.15 + 4 * (r() - 0.5),
-      z = 227 + Math.floor(i / 8) * 9.2 + 5.6 * sin(i * 1.54) + r() * 1.62
-    const s = 0.86 + r() * 0.86
-    for (let j = 0; j < 6; j++) {
-      const a = j * 2.4,
-        w = s * (j === 0 ? 1.24 : 0.41 + 0.49 * r())
-      const X = x + cos(a) * 1.11 * s * (j === 0 ? 0 : 1),
-        Z = z + sin(a) * 1.16 * s * (j === 0 ? 0 : 1),
-        Y = sandY(X, Z)
-      k.at(X, Y, Z, r() * TAU)
-      k.add('boulder', 0, w * 0.06, 0, w * 1.98, w, w * 1.5, sandstones[Math.floor(r() * 5)], 60)
-      k.add(shelf, 0, w * 0.355, 0, w * 1.48, w * 0.39, w * 1.034, 0x759f73, 0, 0, 0.1, 0.075)
-      if ((i + j) % 4 === 0) {
-        k.at(X, Y + 0.35 * w, Z, a)
-        coralTree(k, r, 0.61 + 0.36 * w, fans[i % 5])
-      } else if ((i + j) % 4 === 1) {
-        for (let b = 0; b < 5; b++) {
-          const h = (0.24 + 0.24 * r()) * w
-          k.add(
-            chimney,
-            0.268 * w * cos(2.4 * b),
-            0.346 * w,
-            0.223 * w * sin(2.4 * b),
-            0.211 * w,
-            h,
-            0.211 * w,
-            b % 2 ? 0xd791dc : 0xb073bb,
-            0,
-            2.4 * b,
-            0,
-            -0.236,
-          )
-        }
-      } else {
-        for (let b = 0; b < 6; b++) {
-          const R = b * 0.061 * w,
-            h = (1 - 0.11 * b) * w
-          const c = (i + j) % 4 === 2 ? [0xf6b065, 0xffd88d] : [0xed8471, 0xffaea1]
-          k.add(
-            shelf,
-            cos(b * 2.4) * R,
-            0.64 * w - b * 0.044 * w,
-            sin(b * 2.4) * R,
-            h * 0.911,
-            h * 0.224,
-            h * 0.725,
-            c[b % 2],
-            0,
-            b * 2.4,
-            0,
-            -0.139,
-          )
-        }
-      }
-      seagrass(k, r, X + w * cos(a), Z + w * sin(a), 0.43 + r() * 0.63)
-    }
-    for (let j = 0; j < 10; j++) {
-      const a = j * 2.398,
-        R = 2.34 * s + r() * 1.64,
-        X = x + cos(a) * R,
-        Z = z + sin(a) * R
-      const w = 0.12 + r() * 0.44
-      k.at(X, sandY(X, Z), Z, a)
-      k.add('boulder', 0, 0.015, 0, w, 0.55 * w, 0.72 * w, sandstones[j % 5], 60)
-      k.add(spot, w * 0.64, 0.022, w * 0.304, w * 0.39, w * 0.186, 0.22 * w, 0xbeb393)
-    }
-    // Five-armed sea stars and scallops with radiating ribs.
-    for (let j = 0; j < 3; j++) {
-      const X = x + sin(i * 17 + j * 4) * 3.17,
-        Z = z + cos(i * 17 + j * 4) * 3.62
-      k.at(X, sandY(X, Z) + 0.042, Z, r() * TAU)
-      if (j === 0) {
-        k.ball(0, 0, 0, 0.22, 0.095, 0.22, tangerine)
-        for (let b = 0; b < 5; b++) {
-          const a = (TAU * b) / 5
-          k.add(spot, cos(a) * 0.125, 0, -sin(a) * 0.125, 0.32, 0.067, 0.105, tangerine, 0, a)
-          for (let u = 1; u <= 3; u++)
-            k.add(spot, cos(a) * u * 0.058, 0.038, -sin(a) * u * 0.058, 0.03, 0.021, 0.03, 0xffb969)
-        }
-      } else {
-        k.add(spot, 0.097, 0, 0, 0.19, 0.073, 0.247, cream)
-        for (let b = -3; b <= 3; b++) {
-          const a = 0.28 * b
-          k.add(
-            spot,
-            0.086 * cos(a),
-            0.015,
-            -0.086 * sin(a),
-            0.214,
-            0.066,
-            0.033,
-            b % 2 ? 0xfac9a4 : paper,
-            0,
-            a,
-          )
-        }
-      }
-    }
-  }
-  k.at()
-}
 
 // Worldline shared with the observation camera. Heading follows the actual
 // derivative of each ellipse rather than a linear angular interpolation.
@@ -662,6 +474,7 @@ export function reefLife(k: Kit, t: number) {
         w * 0.88,
         w,
         0xc9f7fa,
+        [22,u],
       )
     }
   }

@@ -22,6 +22,18 @@ import { sea, waterGrid, coastTexture, wakeTrack, mirrorInterval, reflectCamera 
 const vec = (c: number) => new T.Vector3((c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255)
 const uniform = <T>(value: T) => ({ value })
 const depth = (w: number, h: number) => new T.DepthTexture(w, h, T.UnsignedIntType)
+// Three disposes the framebuffer on resize, but leaves the depth sampler
+// pointing at its old extent. A different pass can bind it before the first
+// capture (even while that effect is off) and allocate immutable storage
+// at the previous size. Give the three optional captures fresh, lazy depth
+// textures only when their dimensions change.
+function captureDepth(target: T.WebGLRenderTarget) {
+  const { width, height, depthTexture } = target
+  if (depthTexture && depthTexture.image.width === width && depthTexture.image.height === height)
+    return depthTexture
+  target.depthTexture = depth(width, height)
+  return target.depthTexture
+}
 function noise() {
   const data = new Uint8Array(256 * 256),
     r = rand(299)
@@ -119,7 +131,15 @@ export class Display {
     nearClip: uniform(0.16),
   }
   mat = new T.ShaderMaterial({ vertexShader: shader.vert, fragmentShader: shader.frag, uniforms: this.u })
+  private seaBed = new T.ShaderMaterial({ vertexShader:shader.reefVert, fragmentShader:shader.reefFrag, uniforms:this.u })
   shadowMat = new T.MeshBasicMaterial({ colorWrite: false })
+  private reefSky = new T.ShaderMaterial({
+    uniforms: this.u,
+    vertexShader: shader.skyVert,
+    fragmentShader: shader.reefSkyFrag,
+    side: T.BackSide,
+    depthWrite: false,
+  })
   sky = new T.Mesh(
     new T.SphereGeometry(10, 32, 16),
     new T.ShaderMaterial({
@@ -179,6 +199,8 @@ export class Display {
     }))
     r.info.autoReset = false
     this.sky.frustumCulled = false
+    this.sky.material.allowOverride = false
+    this.reefSky.allowOverride = false
     this.sky.renderOrder = 2
     this.water.position.y = sea
     this.water.renderOrder = 1
@@ -234,6 +256,9 @@ export class Display {
     const tex = [1024, 2048, 4096][level]
     this.shadow.setSize(tex, tex)
     this.localShade.resize(level, this.r.capabilities.maxTextureSize)
+    this.u.contactDepth.value = captureDepth(this.localShade.atlas)
+    this.u.mirrorDepth.value = captureDepth(this.reflection)
+    this.u.bedDepth.value = captureDepth(this.refraction.target)
     this.u.px.value = 1 / tex
     this.dirty = true
     this.lastReflection = -1
@@ -348,16 +373,30 @@ export class Display {
     // of viewpoint to avoid subtracting two large positions in GLSL.
     const eye=c.position,old=this.lastMirrorEye
     u.mirrorStep.value.set(eye.x-old.x,old.y-eye.y,eye.z-old.z,0).applyMatrix4(u.mirrorPV.value)
-    this.localShade.render(this,relight,enclosed)
-    const diving = c.position.y < -1 && this.reef?.root.visible
+    const diving = c.position.y < -1 && !!this.reef?.root.visible
+    if(!diving)this.localShade.render(this,relight,enclosed)
     if (enclosed || diving)
       for (const kit of this.staticKits) kit.root.visible = !!diving && kit === this.reef
-    this.refraction.render(this,!!(enclosed||diving))
+    if(diving)this.localShade.render(this,relight,false,true)
+    this.refraction.render(this,enclosed||diving)
     this.weather.visible = this.water.visible = !enclosed && !diving
     const wall = nearestShop(c, this.staticKits, u.subject.value.w)
     for (const kit of this.staticKits) if (kit.root.visible) kit.clip(c, 1, wall)
     r.setRenderTarget(this.target)
-    drawFields(r,this.scene,c,this.mobile)
+    // Dynamic fish and the static reef share their own light transport.
+    // Never leak the override into a following surface or cutaway view.
+    if(diving){
+      const previous=this.scene.overrideMaterial
+      const daylight=this.sky.material
+      try{
+        this.sky.material=this.reefSky
+        this.scene.overrideMaterial=this.seaBed
+        r.render(this.scene,c)
+      }finally{
+        this.sky.material=daylight
+        this.scene.overrideMaterial=previous
+      }
+    }else drawFields(r,this.scene,c,this.mobile)
     if (enclosed || diving)
       for (const kit of this.staticKits) kit.root.visible = kit !== this.reef || !!diving
     this.weather.visible = this.water.visible = true

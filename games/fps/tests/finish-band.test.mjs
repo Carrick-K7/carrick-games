@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {unpack} from '../dist/collection.js?v=2.22.51'
+import {unpack} from '../dist/collection.js?v=2.22.55'
 import {header} from '../tools/packing.mjs'
 import {cleanSurface} from '../tools/mesh.mjs'
 

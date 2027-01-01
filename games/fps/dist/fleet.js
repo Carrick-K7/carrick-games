@@ -1,8 +1,8 @@
 import * as T from './vendor/three.core.js'
-import {onFullSize} from './preparation.js?v=2.22.51'
-import {helicopter} from './models.js?v=2.22.51'
-import {texture} from './geo.js?v=2.22.51'
-import {collect,windscreen} from './collection.js?v=2.22.51'
+import {onFullSize} from './preparation.js?v=2.22.55'
+import {helicopter} from './models.js?v=2.22.55'
+import {texture} from './geo.js?v=2.22.55'
+import {collect,windscreen} from './collection.js?v=2.22.55'
 
 const cast=o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true}
 
