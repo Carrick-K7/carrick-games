@@ -1,0 +1,1140 @@
+{
+ "format": 2,
+ "sources": [
+  {
+   "id": "sz.3b.travertine",
+   "author": "Carrick Reality",
+   "tool": {
+    "software": "Material Maker",
+    "version": "1.8",
+    "toolLicense": "MIT"
+   },
+   "source": {
+    "path": "qa/facade/travertine.ptex",
+    "sha256": "888417aaadb02409ce63f5c6f5f2ed5e019c637ea95cf7f147ad5ea109bfb608"
+   },
+   "result": {
+    "path": "dist/cloud-travertine.js",
+    "sha256": "04474a76b11b31312bd914cf86cfa7b4cf630c21d7b69cf83f0a261474ac591b",
+    "readers": [
+     "cloud-foyer-art.js"
+    ]
+   },
+   "graph": "SZ_Travertine",
+   "nodes": 6,
+   "edges": 5,
+   "pack": {
+    "path": "qa/facade/pack-travertine.mjs",
+    "sha256": "d3cc310a732121f629f3f6b8dbc57ddf865e8695d87d66b97428a6ca8e5a3769"
+   },
+   "exported": {
+    "width": 512,
+    "height": 512,
+    "sha256": "3016295c288400acf02fd7b0fb296cf2766ac74a62e4946619d342f52833e261"
+   },
+   "encoding": "512² Y8",
+   "length": 262144,
+   "channelHash": "d73849577375dccdc86c4aecd5999eb7ea10daeee5dee2fd8bae36e7171d60eb"
+  },
+  {
+   "id": "sg.road.lane",
+   "author": "Carrick Reality",
+   "tool": {
+    "software": "Material Maker",
+    "version": "1.8",
+    "toolLicense": "MIT"
+   },
+   "source": {
+    "path": "qa/materials/asphalt.ptex",
+    "sha256": "e93fa395de87adf234eab13db20b3d2282b0a0519af49ca07195a68399fdbec4"
+   },
+   "result": {
+    "path": "dist/sg-asphalt.js",
+    "sha256": "ec29d65c23e7d0588e19fbbc64d010ca53c04ddff880c56be6cc60bd78634e7b",
+    "readers": [
+     "sg-aggregate.js"
+    ]
+   },
+   "graph": "SG_asphalt",
+   "nodes": 6,
+   "edges": 5,
+   "pack": {
+    "path": "qa/materials/pack-asphalt.mjs",
+    "sha256": "0370ed15709af5195d3fc4ffb884b38f7a9ae02aacd3020400e02b3a5dc12f4c"
+   },
+   "exported": {
+    "width": 512,
+    "height": 512,
+    "sha256": "a543ec22175e3da32a4bcc13534c07fc3868f4ca9b9e0f05e70dcd7fd7f23de8"
+   },
+   "encoding": "256×512 Y4",
+   "length": 65536,
+   "channelHash": "2fd8096131a009be7d54548229d71a9a01c16b32f722669fd8b0c549d2cb749a"
+  },
+  {
+   "id": "sg.road.chip",
+   "author": "Carrick Reality",
+   "tool": {
+    "software": "Material Maker",
+    "version": "1.8",
+    "toolLicense": "MIT"
+   },
+   "source": {
+    "path": "qa/materials/chip.ptex",
+    "sha256": "7d1474869ea37a68c872c40bd6984140826b5d81ed1da067f9effa542d2ec81b"
+   },
+   "result": {
+    "path": "dist/sg-chip.js",
+    "sha256": "4ba014513aec6c9741ef7e2fb8556906027804784e2a187ec7aaba1450f0b92b",
+    "readers": [
+     "sg-aggregate.js"
+    ]
+   },
+   "graph": "SG_crushed",
+   "nodes": 6,
+   "edges": 5,
+   "pack": {
+    "path": "qa/materials/pack-chip.mjs",
+    "sha256": "31ca440ffdee7e993c009ddacc9d774045e503cdf5c9a962bb81a741f6d9282f"
+   },
+   "exported": {
+    "width": 512,
+    "height": 512,
+    "sha256": "2f22d0fdea60afc4ed761f61610d05c51fac9261b4897852af9aa43b6ea08726"
+   },
+   "encoding": "512² R8 + 256×512 G4 B4",
+   "length": 393216,
+   "channelHash": "8d72d9a9d0db455357bf8d8d11b1b7c5e4c87d1e768d40111d20d8ee5656c62c"
+  },
+  {
+   "id": "sg.ntu.glass",
+   "author": "Carrick Reality",
+   "tool": {
+    "software": "Material Maker",
+    "version": "1.8",
+    "toolLicense": "MIT"
+   },
+   "source": {
+    "path": "qa/facade/glass.ptex",
+    "sha256": "7a5a8c21b97fc727c031b5952fd178caab6d1ae39bcaa93d1a0492bda3a0e127"
+   },
+   "result": {
+    "path": "dist/sg-ntu-glass.js",
+    "sha256": "4dd649adc3dc6625307440a1b83ac196823d062682b1186de4ab77b72ece8d19",
+    "readers": [
+     "sg-ntu-facade.js",
+     "sg-ntu-light.js"
+    ]
+   },
+   "graph": "SG_ntu_glass",
+   "nodes": 5,
+   "edges": 4,
+   "pack": {
+    "path": "qa/facade/pack.mjs",
+    "sha256": "28cc010a3222e063066d774088684fa5bcb1662769912c33635564447ad8d70d"
+   },
+   "exported": {
+    "width": 512,
+    "height": 512,
+    "sha256": "2dc5d8fdb75a7aa1e53adf71ee21c7508e7d8cccff051f2bae56543c66f479b7"
+   },
+   "encoding": "128² Y4",
+   "length": 8192,
+   "channelHash": "5ea58499bae4f4ed72e455fd1c7cf0c4ac920b04bc6650baefc292d3d5228f9f"
+  },
+  {
+   "id": "sg.building.slab",
+   "author": "Carrick Reality",
+   "tool": {
+    "software": "Material Maker",
+    "version": "1.8",
+    "toolLicense": "MIT"
+   },
+   "source": {
+    "path": "qa/facade/slab.ptex",
+    "sha256": "4c3ea9337e3530cca2aaa1173915ac11cd545fc71a5686b431e002e503eb5a1d"
+   },
+   "result": {
+    "path": "dist/sg-slab.js",
+    "sha256": "82fe1d844c1f0db6a97a0f286c6137fafd98e1517d2adaa2095b3991bbde86c8",
+    "readers": [
+     "sg-boon-fixtures.js",
+     "sg-jm16-light.js",
+     "sg-lift-art.js",
+     "sg-mscp.js",
+     "sg-tailor-art.js"
+    ]
+   },
+   "graph": "SG_slab",
+   "nodes": 6,
+   "edges": 5,
+   "pack": {
+    "path": "qa/facade/pack.mjs",
+    "sha256": "28cc010a3222e063066d774088684fa5bcb1662769912c33635564447ad8d70d"
+   },
+   "exported": {
+    "width": 512,
+    "height": 512,
+    "sha256": "bcd0cc42cd72c7db8bffc828e55b9daab3f60d37472758faac7b00e51a8bbc74"
+   },
+   "encoding": "128² Y4",
+   "length": 8192,
+   "channelHash": "40c5d8fd5f5e6897a0f4e66401156b6a2ce50aa18aa511e23984c609eaba7802"
+  },
+  {
+   "id": "sg.hardware.hairline",
+   "author": "Carrick Reality",
+   "tool": {
+    "software": "Material Maker",
+    "version": "1.8",
+    "toolLicense": "MIT"
+   },
+   "source": {
+    "path": "qa/facade/brushed.ptex",
+    "sha256": "a14204e3758271ba1647478721df76b83c7deba23a7b7e5d79eca2ed5b48949f"
+   },
+   "result": {
+    "path": "dist/sg-brushed.js",
+    "sha256": "33fb57dc9312966125b467997d35915144b0f1ff8dd793a82fd657f7f76e0a93",
+    "readers": [
+     "sg-boon-fixtures.js",
+     "sg-lift-art.js",
+     "sg-ntu-light.js",
+     "sg-tailor-art.js"
+    ]
+   },
+   "graph": "SG_brushed",
+   "nodes": 5,
+   "edges": 4,
+   "pack": {
+    "path": "qa/facade/pack.mjs",
+    "sha256": "28cc010a3222e063066d774088684fa5bcb1662769912c33635564447ad8d70d"
+   },
+   "exported": {
+    "width": 512,
+    "height": 512,
+    "sha256": "8933d3254e73c6244bcf59d565da68d329408a865fd6fb22893bfe69a7f7fbcf"
+   },
+   "encoding": "256×128 Y4",
+   "length": 16384,
+   "channelHash": "fb87cfd7bbe0b800ffa09ff299a76d7aaa0641341fb68e5c8377829885e6ada6"
+  },
+  {
+   "id": "sg.a22.sidewall",
+   "author": "Carrick Reality",
+   "tool": {
+    "software": "Material Maker",
+    "version": "1.8",
+    "toolLicense": "MIT"
+   },
+   "source": {
+    "path": "qa/facade/rubber.ptex",
+    "sha256": "d8342750c91f14ef6a6b778d4df644a66cbd1398ef9c11f141e215068100a567"
+   },
+   "result": {
+    "path": "dist/sg-rubber.js",
+    "sha256": "7a3d2244cdf6a06b33be9180275d3f51cc407b2ab0914c6a589ad44cdeec59eb",
+    "readers": [
+     "sg-a22-running.js"
+    ]
+   },
+   "graph": "SG_sidewall",
+   "nodes": 6,
+   "edges": 5,
+   "pack": {
+    "path": "qa/facade/pack.mjs",
+    "sha256": "28cc010a3222e063066d774088684fa5bcb1662769912c33635564447ad8d70d"
+   },
+   "exported": {
+    "width": 512,
+    "height": 512,
+    "sha256": "adf91ccc3f946205810211fbdea175718d8c150d9244e1ab4f92cb3037e47f08"
+   },
+   "encoding": "256×128 Y4",
+   "length": 16384,
+   "channelHash": "e75069dd82b76a0269777cbc61a73282eb74f2aea51240805f18e9390639ebf4"
+  },
+  {
+   "id": "sz.b203.oak",
+   "author": "Carrick Reality",
+   "tool": {
+    "software": "Material Maker",
+    "version": "1.8",
+    "toolLicense": "MIT"
+   },
+   "source": {
+    "path": "qa/facade/oak.ptex",
+    "sha256": "282a4b7e88a246525e4464039cb309d936e8cbd3081111b2b25eb2725c496145"
+   },
+   "result": {
+    "path": "dist/cloud-oak.js",
+    "sha256": "ef92c3a9f4fb5e53d9a74f51c8986e2f000b4e08bff371f615c7753335681807",
+    "readers": [
+     "cloud-foyer-art.js",
+     "cloud-oven-art.js"
+    ]
+   },
+   "graph": "SZ_QuarterOak",
+   "nodes": 6,
+   "edges": 5,
+   "pack": {
+    "path": "qa/facade/pack-oak.mjs",
+    "sha256": "72ff97d6d648eab45299790df0e6b082b7966951a0ef002a1de20a0f71f1802a"
+   },
+   "exported": {
+    "width": 512,
+    "height": 512,
+    "sha256": "61637474b2afd8de6cc7b26bbea87cc80cb6519da2a29a51981a65bdcb8b4b99"
+   },
+   "encoding": "512×256 Y8",
+   "length": 131072,
+   "channelHash": "7b2e8b39602b617d221559326d9e4fcafc50dd25f2dfc1b4ff46af4bd5c09f2f"
+  }
+ ],
+ "models": [
+  {
+   "id": "sz.3b.counter",
+   "author": "Carrick Reality",
+   "tool": {
+    "software": "build123d",
+    "version": "0.15.0",
+    "toolLicense": "Apache-2.0"
+   },
+   "source": {
+    "path": "qa/visual/reception.py",
+    "sha256": "ca34dc144415f9f552acf1aee056a6c39f8e314a8c6d1cdc0b03a60ac4eec51e"
+   },
+   "result": {
+    "path": "dist/cloud-counter.js",
+    "sha256": "be7dde236585984dcc91a63442b019a03f9daa692dedaed678f0ccd4d0b34d90",
+    "readers": [
+     "cloud-foyer.js"
+    ]
+   },
+   "unit": "0.1 mm",
+   "origin": "floor contact, +Z to glass",
+   "metres": "[x,y,z] * unit in metres"
+  },
+  {
+   "id": "sg.a22.centre",
+   "author": "Carrick Reality",
+   "tool": {
+    "software": "build123d",
+    "version": "0.15.0",
+    "toolLicense": "Apache-2.0"
+   },
+   "source": {
+    "path": "qa/wheel-pilot/build.py",
+    "sha256": "24331629dccbd3fd8cde6de129b9e8660cb53dd01a881eab09bfb3def933a742"
+   },
+   "result": {
+    "path": "dist/sg-a22-centre.js",
+    "sha256": "5e9c80a18af4dca038f71601bc7ba685c20a3f8e3c70220d9b3ad1a91b3e45d0",
+    "readers": [
+     "sg-a22-wheel.js"
+    ]
+   },
+   "unit": "1 mm",
+   "origin": "wheel centre, +Z outward",
+   "metres": "[side*z,x,y]/1000"
+  },
+  {
+   "id": "sg.a22.axles",
+   "author": "Carrick Reality",
+   "tool": {
+    "software": "build123d",
+    "version": "0.15.0",
+    "toolLicense": "Apache-2.0"
+   },
+   "source": {
+    "path": "qa/wheel-pilot/press.py",
+    "sha256": "5dc3e3d5ca95410c7e748659f7a0ae811be75d9c6e192e9b7825a230e70ded26"
+   },
+   "result": {
+    "path": "dist/sg-a22-press.js",
+    "sha256": "af485addcf60816af7ce31ea3160ff15c29e6ccf803c205881b80c165a662ec0",
+    "readers": [
+     "sg-a22-running.js"
+    ]
+   },
+   "unit": "1 mm",
+   "origin": "wheel centre, +Z outward",
+   "metres": "[side*z,x,y]/1000"
+  },
+  {
+   "id": "sg.621.panel",
+   "author": "Carrick Reality",
+   "tool": {
+    "software": "build123d",
+    "version": "0.15.0",
+    "toolLicense": "Apache-2.0"
+   },
+   "source": {
+    "path": "qa/visual/lift.py",
+    "sha256": "400087193e3bf8164dbbb227a25c81fe0c58c333276eefd8f8a419d5cdfc766e"
+   },
+   "result": {
+    "path": "dist/sg-lift-panel.js",
+    "sha256": "a53e5099f01f76911be4bc6494b9e687137329d1643fb25bb1a8008e8deaa218",
+    "readers": [
+     "sg-vestibule.js"
+    ]
+   },
+   "unit": "1 mm",
+   "origin": "panel rear centre, +Z out",
+   "metres": "[x,y,z] * unit in metres"
+  },
+  {
+   "id": "sg.78.pull",
+   "author": "Carrick Reality",
+   "tool": {
+    "software": "build123d",
+    "version": "0.15.0",
+    "toolLicense": "Apache-2.0"
+   },
+   "source": {
+    "path": "qa/visual/pull.py",
+    "sha256": "d397c101565ed34c6fa77e17061ddc46262bcf4eca4439700b7121f5585d02ad"
+   },
+   "result": {
+    "path": "dist/sg-pull.js",
+    "sha256": "78dd1399d21dc99672fa4f90fa56ee4213e0949b8a1754d6f250f4e6ca85898a",
+    "readers": [
+     "sg-hardware.js"
+    ]
+   },
+   "unit": "0.1 mm",
+   "origin": "upright grip, +Z out",
+   "metres": "[x,y,z] * unit in metres"
+  },
+  {
+   "id": "sg.78.jacket",
+   "author": "Carrick Reality",
+   "tool": {
+    "software": "Blender",
+    "version": "5.2.1",
+    "toolLicense": "GPL"
+   },
+   "source": {
+    "path": "qa/visual/jacket.py",
+    "sha256": "c064123c8c7897f171fa4ae4db4744f50e03151b72f706b6f93da59d7cb46f03"
+   },
+   "result": {
+    "path": "dist/sg-jacket.js",
+    "sha256": "468d8ccf6318da207c73dac9296829a718c8625f9e717343659e354169ba8807",
+    "readers": [
+     "sg-tailor.js"
+    ]
+   },
+   "unit": "0.5 mm",
+   "origin": "centre seam, +Z to glass",
+   "metres": "[x,y,z] * unit in metres"
+  },
+  {
+   "id": "sz.b203.bread",
+   "author": "Carrick Reality",
+   "tool": {
+    "software": "Blender",
+    "version": "5.2.1",
+    "toolLicense": "GPL"
+   },
+   "source": {
+    "path": "qa/visual/oven.py",
+    "sha256": "145730f11679008b537cb1b05b2d4b1f70423d42b45bdc01ed4e32edaeaad2d5"
+   },
+   "result": {
+    "path": "dist/cloud-pastries.js",
+    "sha256": "25960def9b2bb09a13ec0a2c31e788c79ad0085b19f3f63ab293f281d3917cdf",
+    "readers": [
+     "cloud-bakehouse.js"
+    ]
+   },
+   "unit": "0.1 mm",
+   "origin": "tray contact, +Z to glass",
+   "metres": "[x,y,z] * unit in metres"
+  }
+ ],
+ "prototype": {
+  "path": "qa/sign-pilot/make.py",
+  "sha256": "b9a21f6fa2030a34d7b09c9889b674a1577f9ab5cca928b7e61eccea7e806484"
+ },
+ "calibration": [
+  {
+   "path": "qa/visual/datum.py",
+   "sha256": "2544a0d5800dd7b83069e758ba062046f26517a536ddc5fcf01843ed381b833f"
+  },
+  {
+   "path": "qa/visual/datum-blender.py",
+   "sha256": "5c938f079e17f98bb52ba47c20a0044deb925ea4da6740145c78a4deb5323597"
+  }
+ ],
+ "legacy": {
+  "origin": "c3c68552f248bb8b3f9b7e9d6da0affc2b76e4f6",
+  "status": "existing game only; separate provenance review for new uses",
+  "rows": [
+   {
+    "file": {
+     "path": "dist/bantian.webp",
+     "sha256": "4fe59e5477fc3cb50b1461a9a5583628f069c119a17cdaeeff54e7fc26efb4ed"
+    },
+    "use": "index.html, bantian.html",
+    "images": [
+     {
+      "key": "bantian.webp",
+      "width": 1672,
+      "height": 941,
+      "bytes": 283704,
+      "sha256": "4fe59e5477fc3cb50b1461a9a5583628f069c119a17cdaeeff54e7fc26efb4ed"
+     }
+    ]
+   },
+   {
+    "file": {
+     "path": "dist/drinks.webp",
+     "sha256": "68945cdfacd0b690b0e66897e7be6b7f09bcc543996595e04d720cb52c5bb6bc"
+    },
+    "use": "catalog.js",
+    "images": [
+     {
+      "key": "drinks.webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 242224,
+      "sha256": "68945cdfacd0b690b0e66897e7be6b7f09bcc543996595e04d720cb52c5bb6bc"
+     }
+    ]
+   },
+   {
+    "file": {
+     "path": "dist/fresh.webp",
+     "sha256": "3cb33456627bd37fca58441a47d99a4fde719169ee7ab236b1885b2893f0df14"
+    },
+    "use": "catalog.js",
+    "images": [
+     {
+      "key": "fresh.webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 481394,
+      "sha256": "3cb33456627bd37fca58441a47d99a4fde719169ee7ab236b1885b2893f0df14"
+     }
+    ]
+   },
+   {
+    "file": {
+     "path": "dist/marketside.webp",
+     "sha256": "7b9a7693514e65faf851b1ebadc76a8069550db164746c5b9a91bf102952b56c"
+    },
+    "use": "catalog.js",
+    "images": [
+     {
+      "key": "marketside.webp",
+      "width": 1254,
+      "height": 1254,
+      "bytes": 504646,
+      "sha256": "7b9a7693514e65faf851b1ebadc76a8069550db164746c5b9a91bf102952b56c"
+     }
+    ]
+   },
+   {
+    "file": {
+     "path": "dist/people.webp",
+     "sha256": "80e2e57258919f56c1e20461841c5c77e459af26a620525c2eb83d76616eeaac"
+    },
+    "use": "scene-art.js",
+    "images": [
+     {
+      "key": "people.webp",
+      "width": 1254,
+      "height": 1254,
+      "bytes": 164926,
+      "sha256": "80e2e57258919f56c1e20461841c5c77e459af26a620525c2eb83d76616eeaac"
+     }
+    ]
+   },
+   {
+    "file": {
+     "path": "dist/produce.webp",
+     "sha256": "e1a5fbbfb0ffe4e7bd54b7f929f16c77fc4d92babbf519ef80040a8879ea1697"
+    },
+    "use": "catalog.js",
+    "images": [
+     {
+      "key": "produce.webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 355398,
+      "sha256": "e1a5fbbfb0ffe4e7bd54b7f929f16c77fc4d92babbf519ef80040a8879ea1697"
+     }
+    ]
+   },
+   {
+    "file": {
+     "path": "dist/sg-cover.webp",
+     "sha256": "c71da28cd5628d1992be0047ef4a4bb6852d08fb93c1ff1e93c2405bc5eed46d"
+    },
+    "use": "index.html",
+    "images": [
+     {
+      "key": "sg-cover.webp",
+      "width": 1672,
+      "height": 941,
+      "bytes": 560132,
+      "sha256": "c71da28cd5628d1992be0047ef4a4bb6852d08fb93c1ff1e93c2405bc5eed46d"
+     }
+    ]
+   },
+   {
+    "file": {
+     "path": "dist/snacks.webp",
+     "sha256": "3e0c7d990623f3601327ac4f7f892bdff8efa03bc578b7768086c441a1fa9a23"
+    },
+    "use": "catalog.js",
+    "images": [
+     {
+      "key": "snacks.webp",
+      "width": 1254,
+      "height": 1254,
+      "bytes": 633406,
+      "sha256": "3e0c7d990623f3601327ac4f7f892bdff8efa03bc578b7768086c441a1fa9a23"
+     }
+    ]
+   },
+   {
+    "file": {
+     "path": "dist/windows.webp",
+     "sha256": "89ae001dfed9e995dba469bf3df77909d18c764d185ac7f4833ed03515445451"
+    },
+    "use": "scene-art.js",
+    "images": [
+     {
+      "key": "windows.webp",
+      "width": 640,
+      "height": 608,
+      "bytes": 109546,
+      "sha256": "89ae001dfed9e995dba469bf3df77909d18c764d185ac7f4833ed03515445451"
+     }
+    ]
+   },
+   {
+    "file": {
+     "path": "dist/views.js",
+     "sha256": "fdb546d295e98cdb2efa271b5dcd604ad694245314738bd1efdee45054b4c195"
+    },
+    "use": "scene-art.js",
+    "images": [
+     {
+      "key": "views.js#0",
+      "width": 768,
+      "height": 432,
+      "bytes": 69346,
+      "sha256": "9adf190310efb0305b91e3a5087ed8387cc19c76bf04486aa18b98caa27dfde6"
+     },
+     {
+      "key": "views.js#1",
+      "width": 768,
+      "height": 432,
+      "bytes": 67772,
+      "sha256": "26f656962176b5838529fa3d946c70352bff341feaed1e0644c20d26c409e1bd"
+     }
+    ]
+   },
+   {
+    "file": {
+     "path": "dist/fleet-views.js",
+     "sha256": "81395d5bce7d25d452ddbec2332e1378e109a5dcf9a246a67bbf8b83e84a1ede"
+    },
+    "use": "service-ui.js",
+    "images": [
+     {
+      "key": "fleet-views.js#0",
+      "width": 360,
+      "height": 172,
+      "bytes": 13970,
+      "sha256": "e1340e6f2878e4542d6204557a71efe5817f61e69abfe6939fa04b15c2bb14ec"
+     },
+     {
+      "key": "fleet-views.js#1",
+      "width": 360,
+      "height": 172,
+      "bytes": 11982,
+      "sha256": "79251e6adf4e92132174a67345176f6d0e8b33f9454e61e3c2b487ef010fa3b1"
+     },
+     {
+      "key": "fleet-views.js#2",
+      "width": 360,
+      "height": 172,
+      "bytes": 13622,
+      "sha256": "0810a0af3d287ba784decc2a372a86c284b5a9bc8408777334a586997f8e11f5"
+     },
+     {
+      "key": "fleet-views.js#3",
+      "width": 360,
+      "height": 172,
+      "bytes": 12360,
+      "sha256": "b8b1d4546c72484428882db3a59c25b63965b3861341abd4509040a42d82833b"
+     },
+     {
+      "key": "fleet-views.js#4",
+      "width": 360,
+      "height": 172,
+      "bytes": 12484,
+      "sha256": "93b0b37c80aa3c26a89d2a456cfe27d1b857b32a1bdd820a2af4b3ea3fc92887"
+     },
+     {
+      "key": "fleet-views.js#5",
+      "width": 360,
+      "height": 172,
+      "bytes": 12312,
+      "sha256": "2f27f74a0fa4073fc1a0e5cc5b7edd2907f8f9d14bfc90681b7d7764c519b1ea"
+     },
+     {
+      "key": "fleet-views.js#6",
+      "width": 360,
+      "height": 172,
+      "bytes": 11946,
+      "sha256": "f7f87e0fca6c2141854e6e50e573b42fcb0ce9f3214d2005ef3e3ad5bfb1ba8d"
+     },
+     {
+      "key": "fleet-views.js#7",
+      "width": 360,
+      "height": 172,
+      "bytes": 13378,
+      "sha256": "06e4d527882ad02ff0d8149a1c58fce657edb616b538f94bd6a7fde885c2bd2a"
+     },
+     {
+      "key": "fleet-views.js#8",
+      "width": 360,
+      "height": 172,
+      "bytes": 11978,
+      "sha256": "78092ef6baf924aa10062eac1a249ab0cbf4c49c1da8638bc2d6faf82d42fb33"
+     },
+     {
+      "key": "fleet-views.js#9",
+      "width": 360,
+      "height": 172,
+      "bytes": 13664,
+      "sha256": "6ab1bdbd3881610689e2c853995ded49574b8018a044b361b60c0c599e49b75d"
+     },
+     {
+      "key": "fleet-views.js#10",
+      "width": 360,
+      "height": 172,
+      "bytes": 12474,
+      "sha256": "da56a1f79f9f8a7acbc482a519937a1fea175b62499634b9041451064c47657b"
+     },
+     {
+      "key": "fleet-views.js#11",
+      "width": 360,
+      "height": 172,
+      "bytes": 11856,
+      "sha256": "1d37d347766d62916e8342c6dd009dad93a55d0dcb32f42475a2512044dbe2e1"
+     },
+     {
+      "key": "fleet-views.js#12",
+      "width": 360,
+      "height": 172,
+      "bytes": 13414,
+      "sha256": "de1d164bfbfa3ad2865a149fa0583938f631bb930d451e20be3da63164e532bc"
+     },
+     {
+      "key": "fleet-views.js#13",
+      "width": 360,
+      "height": 172,
+      "bytes": 12912,
+      "sha256": "53f8abfffa64730947f7829f5cc7568a0e9db28fb549aae405f685fb292cf64f"
+     },
+     {
+      "key": "fleet-views.js#14",
+      "width": 360,
+      "height": 172,
+      "bytes": 11900,
+      "sha256": "1b61816e430a8effd215da3abeb13fbcce59e4faace42ddae20120a63f6649bb"
+     },
+     {
+      "key": "fleet-views.js#15",
+      "width": 360,
+      "height": 172,
+      "bytes": 13368,
+      "sha256": "fbd789704e0a223c8ecae4cd221ecff36d0605ff3daed0fcda1d361f420e5708"
+     },
+     {
+      "key": "fleet-views.js#16",
+      "width": 360,
+      "height": 172,
+      "bytes": 11886,
+      "sha256": "b72a657a866a357332e8529a90c027285701e039696efd30be525480da83b115"
+     },
+     {
+      "key": "fleet-views.js#17",
+      "width": 360,
+      "height": 172,
+      "bytes": 12450,
+      "sha256": "cc511264fcedea74e12784378d83d5eb298677626db0353e50dde86ea3e46617"
+     },
+     {
+      "key": "fleet-views.js#18",
+      "width": 360,
+      "height": 172,
+      "bytes": 12430,
+      "sha256": "9f2fbad2d8e46f337c1be1326d0e8fe188f5b3ee4725897a8eeba958ecd4a047"
+     },
+     {
+      "key": "fleet-views.js#19",
+      "width": 360,
+      "height": 172,
+      "bytes": 12402,
+      "sha256": "650c8c0b8341683fa064695f6ba6ad7f733a57eb84841e721c54a83192c7f4ac"
+     },
+     {
+      "key": "fleet-views.js#20",
+      "width": 360,
+      "height": 172,
+      "bytes": 12452,
+      "sha256": "cb725142003b5d2fadc7ba4e81d0a1e27338749d38e025869f73316d81249511"
+     },
+     {
+      "key": "fleet-views.js#21",
+      "width": 360,
+      "height": 172,
+      "bytes": 12420,
+      "sha256": "e45cef343bf4dfaafd89b07bb6f26ddb4d20d5b4012bf24694b198cab535ba5b"
+     },
+     {
+      "key": "fleet-views.js#22",
+      "width": 360,
+      "height": 172,
+      "bytes": 12114,
+      "sha256": "516805e5559723ceae05e3c51e038a1ef56e2f867af45a26d7b338ec5d1efe20"
+     },
+     {
+      "key": "fleet-views.js#23",
+      "width": 360,
+      "height": 172,
+      "bytes": 13384,
+      "sha256": "0d1763630cb38519ee98b19710fb23c1f93fef2744ba59bed76eb381b4d21bdf"
+     },
+     {
+      "key": "fleet-views.js#24",
+      "width": 360,
+      "height": 172,
+      "bytes": 11870,
+      "sha256": "b732cdc3997107b5998e6a25f0d9e097d828c64b98e07d5821a6b264eaffc55a"
+     },
+     {
+      "key": "fleet-views.js#25",
+      "width": 360,
+      "height": 172,
+      "bytes": 13444,
+      "sha256": "a13e77e2238131e4a80860b5f73fcecda07831c1a7b61641967a69f71ebd3e33"
+     },
+     {
+      "key": "fleet-views.js#26",
+      "width": 360,
+      "height": 172,
+      "bytes": 13268,
+      "sha256": "abdbfe719b5c3aadf331f13ed413fbe1f78512926e3550ae608a99169877e2a3"
+     },
+     {
+      "key": "fleet-views.js#27",
+      "width": 360,
+      "height": 172,
+      "bytes": 11996,
+      "sha256": "93ee0fb5ebe6e1387c6708fbdecc35e9871c8a8e099468d6e90dc925b36487a2"
+     },
+     {
+      "key": "fleet-views.js#28",
+      "width": 360,
+      "height": 172,
+      "bytes": 13636,
+      "sha256": "f0ca0f7a12e6a57ab8cc7b4b79d4d3c27d964ae78062a1c286d50004afa723c2"
+     },
+     {
+      "key": "fleet-views.js#29",
+      "width": 360,
+      "height": 172,
+      "bytes": 12870,
+      "sha256": "b95c8c02a8be229228181f9f9bb949cd1cba59e254c5a875ffb06af3f0759ec0"
+     },
+     {
+      "key": "fleet-views.js#30",
+      "width": 360,
+      "height": 172,
+      "bytes": 12422,
+      "sha256": "ef6613f0730ea4e3561060595739878cabc959e151d92a8988a192b809d0a687"
+     },
+     {
+      "key": "fleet-views.js#31",
+      "width": 360,
+      "height": 172,
+      "bytes": 12478,
+      "sha256": "1500227d000ed287d91f5a26fc4a51b969fdc7c9ef57ab74ace4b35b94898dc8"
+     },
+     {
+      "key": "fleet-views.js#32",
+      "width": 360,
+      "height": 172,
+      "bytes": 11838,
+      "sha256": "eb0a306604ac1bc1456f3a6e8bec8e0d56a575aa92a8ca9d7bbd6d4829ec8bea"
+     },
+     {
+      "key": "fleet-views.js#33",
+      "width": 360,
+      "height": 172,
+      "bytes": 13358,
+      "sha256": "412f19fb0eb191d0354d60903a58e4edc0da2cb890d617da5de9f295369eeae0"
+     }
+    ]
+   },
+   {
+    "file": {
+     "path": "dist/shots.js",
+     "sha256": "5ab4b3e1c82ff391a29e4abcb3469e3b988d4d29bc887a57a1a693dd53b95643"
+    },
+    "use": "carsheet.mjs",
+    "images": [
+     {
+      "key": "shots.js#0",
+      "width": 516,
+      "height": 275,
+      "bytes": 24530,
+      "sha256": "8d46b159aa65abc3798f146748647f3eecb425726e567890d3240bb9f8a2a253"
+     },
+     {
+      "key": "shots.js#1",
+      "width": 516,
+      "height": 275,
+      "bytes": 23196,
+      "sha256": "13778c705afdb948efd3fb71d92b63f1c91c5c02ea8126234fb04bec438e5fa6"
+     },
+     {
+      "key": "shots.js#2",
+      "width": 516,
+      "height": 275,
+      "bytes": 20692,
+      "sha256": "d1ce201ff7307dc9aac351fcb64b2a17bf0fdf3703df72e967152824acfd3172"
+     },
+     {
+      "key": "shots.js#3",
+      "width": 516,
+      "height": 275,
+      "bytes": 16394,
+      "sha256": "62d34bc9b100eaa92c76d0ea150783289293309b2bd164bbe4e5627c3e67905d"
+     },
+     {
+      "key": "shots.js#4",
+      "width": 516,
+      "height": 275,
+      "bytes": 14156,
+      "sha256": "59b1a05a7343b324b5f7970aea58424569d5c9b0a9865c54752aebfea59fec4a"
+     },
+     {
+      "key": "shots.js#5",
+      "width": 516,
+      "height": 275,
+      "bytes": 22816,
+      "sha256": "5521875b15b6a208eb7162c4402bf3505f8266b6ac6b7209b0108bf0a20fdbcc"
+     },
+     {
+      "key": "shots.js#6",
+      "width": 516,
+      "height": 275,
+      "bytes": 21380,
+      "sha256": "14d75c5838a47803deb5d6735ac55bd1bdca13f108216a6dde36f33ca61114c8"
+     },
+     {
+      "key": "shots.js#7",
+      "width": 516,
+      "height": 275,
+      "bytes": 19876,
+      "sha256": "d012ac7ad108da335d05a8b9046462a5902358f8085aa474607141cb1ef1295e"
+     },
+     {
+      "key": "shots.js#8",
+      "width": 516,
+      "height": 275,
+      "bytes": 13010,
+      "sha256": "920c9dcfedc7c6a5341786b34b8438d73c8adb52296a9df98f4c617d09c5a20c"
+     },
+     {
+      "key": "shots.js#9",
+      "width": 516,
+      "height": 275,
+      "bytes": 11720,
+      "sha256": "7d716078b6d4304ea32299276933f8e68b0acdfd041cf34a2ae1189d51274b01"
+     },
+     {
+      "key": "shots.js#10",
+      "width": 516,
+      "height": 275,
+      "bytes": 24440,
+      "sha256": "b74d3cf71f0560479fd695884bef2795b00dcb0bfc1a3ed06e27cef392157ef4"
+     },
+     {
+      "key": "shots.js#11",
+      "width": 516,
+      "height": 275,
+      "bytes": 22402,
+      "sha256": "cdd1b69c91279990ece330fbe8c7d6bbc0edff3195a2fdb0345baa147f0e90e0"
+     },
+     {
+      "key": "shots.js#12",
+      "width": 516,
+      "height": 275,
+      "bytes": 20330,
+      "sha256": "1f7246bdb992346d16ced8dd0add9a81a315bbba79e29e2b8b46bcc65e4c63e5"
+     },
+     {
+      "key": "shots.js#13",
+      "width": 516,
+      "height": 275,
+      "bytes": 18920,
+      "sha256": "221318d6949c4f1b7f8ce63e69b68b58762f653dbaa554ee32c5f80bb32c2c01"
+     },
+     {
+      "key": "shots.js#14",
+      "width": 516,
+      "height": 275,
+      "bytes": 13234,
+      "sha256": "78f63a1bef23b0be4daede8ea6e6f9884fa92cdfa440996c9223370df773e2ef"
+     },
+     {
+      "key": "shots.js#15",
+      "width": 516,
+      "height": 275,
+      "bytes": 28438,
+      "sha256": "b5c4783c098292f4fc413b9513bf5359658196d01eab1768eb19866adce51b62"
+     },
+     {
+      "key": "shots.js#16",
+      "width": 516,
+      "height": 275,
+      "bytes": 26508,
+      "sha256": "bd1cb477c360a390126593f33c04c066e217f6673d6aebb9661261dcc9f3e0d9"
+     },
+     {
+      "key": "shots.js#17",
+      "width": 516,
+      "height": 275,
+      "bytes": 24700,
+      "sha256": "c387e390916219b9d911253ed561dbac090c5f20fcf3aa65e63ec8302bf9cb94"
+     },
+     {
+      "key": "shots.js#18",
+      "width": 516,
+      "height": 275,
+      "bytes": 19704,
+      "sha256": "d35dec94c620cb5386b33382e8ec81ec8fb5d865984f1a559a90f9dc28827809"
+     },
+     {
+      "key": "shots.js#19",
+      "width": 516,
+      "height": 275,
+      "bytes": 14878,
+      "sha256": "1f957ed1d4fc302e167388e78680c421d7eec8f126f14f298f4b65f432a74b59"
+     }
+    ]
+   }
+  ]
+ },
+ "world": {
+  "attribution": "DATA.md",
+  "sg": [
+   {
+    "path": "dist/sg/areas.bin",
+    "sha256": "c6ea2e52804b4bf8958f750c13695eef7add5f0f3cfdf3c0867b21e73c050541",
+    "bytes": 245833,
+    "decoded": "517a89cff5496eca5a26aa0468b7fbca67b07b3bcbcc1dc702f49b723b240fb2"
+   },
+   {
+    "path": "dist/sg/blocks.bin",
+    "sha256": "df426b60fb4ab91213044136c8292c2a6ab54032a763f0c2f46c285ee2b0657d",
+    "bytes": 8711568,
+    "decoded": "78b48ba62ed2f6cd4a88bf0707b88a83fcd955bfb3751146f1b9b45dc71bfc52"
+   },
+   {
+    "path": "dist/sg/fronts.bin",
+    "sha256": "2413a7b94e3beb3b586bbaad95f98eee2eaba2e7be2208003b667c834c27ae1f",
+    "bytes": 230253,
+    "decoded": "ad39d294f7f57e69b3a32b1072a04a3536aaba69d4aad327a3c10ae489dc2c84"
+   },
+   {
+    "path": "dist/sg/land.bin",
+    "sha256": "d800b4ff8a5bc0cdf14cdb21fba5be676d86cafdc8bfc9a1b7e98e50a748a15a",
+    "bytes": 1558541,
+    "decoded": "2853bfc20665dd5fb73a1334945977589d910b1c334695bab3afbdd4d67305eb"
+   },
+   {
+    "path": "dist/sg/links.bin",
+    "sha256": "204fc5bbf42ed007e39737e08d06e9ef7cf329b2de7f4225ab13f14465a6ac87",
+    "bytes": 1008835,
+    "decoded": "69a4d918c941ca81ba4858012753cea208f4e0cbb55369d0ff1ddfa545a43065"
+   },
+   {
+    "path": "dist/sg/markings.bin",
+    "sha256": "8eea33f110a8d33723ddc0aeafb4453e98e3391256a6bd5a63ff54279f9604f8",
+    "bytes": 469293,
+    "decoded": "e0875caf904d582b8fb5df777370e77d4be5060da929c7d659413e21b91f3996"
+   },
+   {
+    "path": "dist/sg/places.bin",
+    "sha256": "bde4920f7ab9a8b91216c396e35d1ac82597bbfe40a0473d02eb350d205de58b",
+    "bytes": 453286,
+    "decoded": "1fe224abcd11d48f289acd78f8befec202cffb80bb6e19743248fc21d609fbcf"
+   },
+   {
+    "path": "dist/sg/profiles.bin",
+    "sha256": "0446d073b84c810d43357bc86e7c30e5c996d206d9cf7c8fac80ec775f8e7229",
+    "bytes": 572696,
+    "decoded": "d94a4cccb45898728b5b161097476dc46b3524654af3dc0f39d8626386e68840"
+   },
+   {
+    "path": "dist/sg/roads.bin",
+    "sha256": "525cb81db3e4aacc788d46361b87e963394715b65fa85568e1560f99ce970562",
+    "bytes": 3594151,
+    "decoded": "30bc047d3ab7c417d39c6add7314fefffafdfa6ef06053ea85b4d0f02cd9a0a9"
+   },
+   {
+    "path": "dist/sg/streets.bin",
+    "sha256": "23fff685e0d1e582f3fef9ed2707b94d6b51117fc7ab3133cbd60d39e71c1d14",
+    "bytes": 2019934,
+    "decoded": "3577f7c2055a777605a7d4abe2c8c7a5ac075a23c76cd08eb44a847f14ef4e2f"
+   },
+   {
+    "path": "dist/sg/transit.bin",
+    "sha256": "66ba67fbf8450e9cecad0ee5012c7fa8f3342ba3e3ac7642ce12c3e3902e443e",
+    "bytes": 464509,
+    "decoded": "c8e34f62f64169aef094a08604c278b74d28cd3fba26c7da4d47d730725f4a45"
+   },
+   {
+    "path": "dist/sg/volumes.bin",
+    "sha256": "a0665c401baa7989d63961d6b8e9d643696364ec37f0fe2e4324b34373792628",
+    "bytes": 530057,
+    "decoded": "8f3e0af8044dee4690ae63b18711438e822e2e27b89789faae75dee986e88c62"
+   },
+   {
+    "path": "dist/sg/walk.bin",
+    "sha256": "486c9e29923137ed6993f05f6890212f131863a4d7b822823ebfad80a66755da",
+    "bytes": 1904586,
+    "decoded": "774276fb8487944ee9acd732dbaec63ea02c85db22d1d49e6c2860cff737b778"
+   }
+  ],
+  "sz": [
+   {
+    "path": "dist/geodata.js",
+    "sha256": "4171ee0e9cd0122bcd8c89e2ef771643ac4c6b1f3169b0ee61e0c2dc515dc1bb",
+    "bytes": 3908659
+   },
+   {
+    "path": "dist/traffic-data.js",
+    "sha256": "155e964c2320732b407fc63ef196262a8e75c22cf854d954e84257a9627f4dc9",
+    "bytes": 23200
+   },
+   {
+    "path": "dist/transit-data.js",
+    "sha256": "5fc3bf86fb93ef0cc3d05b84eaf04f7e04d189369d5904e4b74a00c548dbc6c2",
+    "bytes": 673337
+   }
+  ]
+ }
+}

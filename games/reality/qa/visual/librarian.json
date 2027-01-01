@@ -1,0 +1,242 @@
+{
+ "format": 1,
+ "units": "mm",
+ "origin": "sources.json#models",
+ "uvBounds": [
+  [
+   0,
+   0
+  ],
+  [
+   1,
+   1
+  ]
+ ],
+ "surfaces": {
+  "sg.road.lane": {
+   "name": "sg_road_asphalt_lane_aged_01",
+   "material": "mat_road_asphalt_aged_01",
+   "uv": "across/along lane",
+   "channels": "wear and grain Y4",
+   "ref": "../materials/README.md"
+  },
+  "sg.road.chip": {
+   "name": "sg_road_asphalt_aggregate_01",
+   "material": "mat_road_asphalt_exposed_01",
+   "uv": "across/along lane",
+   "channels": "mineral R8, roughness G4, pooling B4",
+   "ref": "tarmac.md"
+  },
+  "sg.ntu.glass": {
+   "name": "sg_campus_ntu_40429_glass_01",
+   "material": "mat_glass_curtain_bluegrey_01",
+   "uv": "across pane/down pane",
+   "channels": "reflection variation Y4",
+   "ref": "medicine.md"
+  },
+  "sg.building.slab": {
+   "name": "sg_building_precast_slab_01",
+   "material": "mat_concrete_precast_01",
+   "uv": "face local",
+   "channels": "pores Y4",
+   "ref": "deck.md"
+  },
+  "sg.hardware.hairline": {
+   "name": "sg_hardware_trim_hairline_01",
+   "material": "mat_metal_brushed_01",
+   "uv": "along grain/cross grain",
+   "channels": "grain Y4",
+   "ref": "window.md"
+  },
+  "sg.a22.sidewall": {
+   "name": "sg_bus_man_a22_tyre_01",
+   "material": "mat_rubber_vulcanised_01",
+   "uv": "tread/sidewall",
+   "channels": "rubber mottling Y4",
+   "ref": "axle.md"
+  },
+  "sz.b203.oak": {
+   "name": "sz_cloudpark_b203_oak_01",
+   "material": "mat_wood_oak_quarter_01",
+   "uv": "along grain/cross grain",
+   "channels": "grain Y8",
+   "ref": "cloud.md"
+  },
+  "sz.3b.travertine": {
+   "name": "sz_cloudpark_03b_travertine_01",
+   "material": "mat_stone_travertine_01",
+   "uv": "face local",
+   "channels": "veins and voids Y8",
+   "ref": "foyer.md"
+  }
+ },
+ "models": {
+  "sg.a22.centre": {
+   "name": "sg_bus_man_a22_wheel_front_01_lod2",
+   "materials": [
+    "mat_metal_rim_01"
+   ],
+   "parts": [
+    "profile",
+    "plate",
+    "vents",
+    "nuts",
+    "hex",
+    "shoulder"
+   ],
+   "extents": [
+    [-338.64, -338.64, 78],
+    [338.64, 338.64, 172]
+   ],
+   "ref": "../wheel-pilot/README.md"
+  },
+  "sg.a22.axles": {
+   "name": "sg_bus_man_a22_wheel_pair_01_lod0",
+   "materials": [
+    "mat_metal_rim_01",
+    "mat_rubber_vulcanised_01"
+   ],
+   "parts": [
+    "front",
+    "drive",
+    "tread",
+    "vents",
+    "nuts"
+   ],
+   "extents": [
+    [-498, -498, -142],
+    [498, 498, 172]
+   ],
+   "ref": "axle.md",
+   "variants": {
+    "front": [
+     [-498, -498, -142],
+     [498, 498, 172]
+    ],
+    "drive": [
+     [-498, -498, -142],
+     [498, 498, 152]
+    ]
+   }
+  },
+  "sg.621.panel": {
+   "name": "sg_hdb_jurongwest_621_lift_panel_01_lod0",
+   "materials": [
+    "mat_metal_brushed_01",
+    "mat_glass_lamp_01"
+   ],
+   "parts": [
+    "plate",
+    "seat",
+    "ring",
+    "lamp",
+    "button"
+   ],
+   "extents": [
+    [-68, -154, 0],
+    [68, 154, 29]
+   ],
+   "ref": "README.md"
+  },
+  "sg.78.pull": {
+   "name": "sg_shophouse_tanjongpagar_078_door_pull_01_lod0",
+   "materials": [
+    "mat_metal_bronze_01",
+    "mat_rubber_gasket_01"
+   ],
+   "parts": [
+    "rubber",
+    "rosette",
+    "neck",
+    "grip",
+    "ferrule"
+   ],
+   "extents": [
+    [-23.8, -278, 0],
+    [24, 278, 81]
+   ],
+   "ref": "window.md"
+  },
+  "sg.78.jacket": {
+   "name": "sg_shophouse_tanjongpagar_078_suit_01_lod0",
+   "materials": [
+    "mat_textile_twill_01",
+    "mat_textile_shirt_01",
+    "mat_horn_button_01"
+   ],
+   "parts": [
+    "suit"
+   ],
+   "extents": [
+    [-318, 0, -111],
+    [318, 762, 132]
+   ],
+   "ref": "window.md",
+   "pattern": {
+    "sheets": 15,
+    "boundary": 198,
+    "shells": 20,
+    "note": "jacket.py strip() • shirt, tie, binding, collars, lapels and welts"
+   }
+  },
+  "sz.b203.bread": {
+   "name": "sz_cloudpark_b203_bread_01_lod0",
+   "materials": [
+    "mat_food_crust_01",
+    "mat_food_crumb_01"
+   ],
+   "parts": [
+    "crescent",
+    "country",
+    "melon",
+    "twist"
+   ],
+   "extents": [
+    [-110.2, 0, -49],
+    [110.2, 65.8, 49]
+   ],
+   "ref": "cloud.md",
+   "variants": {
+    "crescent": [
+     [-77.5, 0, -44.1],
+     [77.5, 60.7, 27.5]
+    ],
+    "country": [
+     [-110.2, 0, -39],
+     [110.2, 65.8, 39]
+    ],
+    "melon": [
+     [-50.6, 0, -49],
+     [50.6, 62.5, 49]
+    ],
+    "twist": [
+     [-76.5, 0, -33.1],
+     [76.5, 56, 33.1]
+    ]
+   }
+  },
+  "sz.3b.counter": {
+   "name": "sz_cloudpark_03b_entrance_desk_01_lod0",
+   "materials": [
+    "mat_stone_travertine_01",
+    "mat_metal_bronze_01",
+    "mat_glass_lamp_01"
+   ],
+   "parts": [
+    "toe",
+    "foot",
+    "sill",
+    "body",
+    "shadow",
+    "light",
+    "lip",
+    "cap"
+   ],
+   "extents": [
+    [-1840, 0, -471],
+    [1840, 1023, 471]
+   ],
+   "ref": "foyer.md"
+  }
+ }
+}
