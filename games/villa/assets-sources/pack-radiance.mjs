@@ -59,3 +59,10 @@ const data='// Offline measured linear radiance. Source entry SHA-256 '+entry+'\
 const dest=mode==='--study'?join(input,'villaRadianceData.ts'):join(root,'src/villaRadianceData.ts');
 if(mode==='--check')assert.equal(await readFile(dest,'utf8'),data);
 else await writeFile(dest,data);
+
+// Import after updating the hash table. The arrival field must always
+// derive from the same four lighting passes as the full-sized renderer.
+if(mode !== '--study'){
+  const { packOpening } = await import('./pack-opening.mjs');
+  await packOpening(mode);
+}

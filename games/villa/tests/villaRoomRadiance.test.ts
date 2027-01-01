@@ -185,3 +185,55 @@ it('gives only the surveyed facade the extra field and suppresses recursion whil
     expect(h.uniforms.villaLocalClimate.value.w).toBe(0);
   } finally{sun.dispose();h.dispose();}
 });
+
+it('indexes all 96 reduced views from one upright sheet, stopping before the limestone',()=>{
+  const set=vi.fn(), context={getImageData:(...rect:number[])=>({data:rect})};
+  for(let phase=0;phase<4;phase++)
+    scatterVillaRadiance(context as unknown as CanvasRenderingContext2D,{set} as unknown as Uint8Array,phase,4);
+  expect(set).toHaveBeenCalledTimes(96);
+  for(let i=0;i<96;i++){
+    expect(set.mock.calls[i]).toEqual([[i%6*170,Math.floor(i/6)*114,170,114],i*170*114*4]);
+  }
+  expect(set.mock.calls[95][0][1]+114).toBe(1824);
+});
+
+it.each([true,false])('keeps the measured view until all full-size passes are valid (damaged %s)',async damaged=>{
+  const {bitmap,image}=mockDecoder(), refresh=vi.fn(), discard=vi.fn();
+  if(damaged)bitmap.mockResolvedValueOnce({...image,width:4000});
+  const h=loadVillaRoomRadiance(resolve,refresh), map=h.uniforms.villaRoomAtlas;
+  const getImageData=vi.fn(()=>({data:[26,46,55,255]}));
+  const source={getImageData} as unknown as CanvasRenderingContext2D;
+  expect(h.needsField()).toBe(true);
+  h.seed(source);
+  const preview=map.value!;
+  preview.addEventListener('dispose',discard);
+  expect(preview.image).toMatchObject({width:170,height:114,depth:96});
+  expect(preview.flipY).toBe(false);
+  expect(preview.colorSpace).toBe(THREE.NoColorSpace);
+  expect(preview.generateMipmaps).toBe(false);
+  expect(h.needsField()).toBe(false);
+  h.update(createVillaHome());
+  expect(h.uniforms.villaLocalClimate.value.w).toBe(1);
+  expect((await h.ready).day).toBe(damaged?'failed':'decoded');
+  expect(refresh).toHaveBeenCalledTimes(damaged?1:2);
+  expect(discard).toHaveBeenCalledTimes(damaged?0:1);
+  if(damaged)expect(map.value).toBe(preview);
+  else expect(map.value!.image).toMatchObject({width:680,height:456,depth:96});
+  h.seed(source);
+  h.dispose();h.dispose();
+  h.seed(source);
+  expect(getImageData).toHaveBeenCalledTimes(96);
+  expect(map.value).toBeNull();
+  expect(discard).toHaveBeenCalledTimes(1);
+  expect(h.needsField()).toBe(false);
+});
+
+it('never inserts the porch field into a survey bake',async()=>{
+  mockDecoder();
+  const h=loadVillaRoomRadiance(resolve,vi.fn()), getImageData=vi.fn();
+  h.suspendForBake();
+  h.seed({getImageData} as unknown as CanvasRenderingContext2D);
+  expect(getImageData).not.toHaveBeenCalled();
+  h.dispose();
+  await h.ready;
+});

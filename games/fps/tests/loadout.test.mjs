@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
-import {groups,marksmen,longarms,sidearms,blades,hotKey,nextKey,cycleChoice,loadout,equipped,choose} from '../dist/loadout.js?v=2.22.54'
-import {Round} from '../dist/sim.js?v=2.22.54'
-import {action,Tape} from '../dist/tape.js?v=2.22.54'
-import {nextSet} from '../dist/matches.js?v=2.22.54'
-import {kits} from '../dist/world.js?v=2.22.54'
-import {sourceName} from '../dist/confirmation.js?v=2.22.54'
-import {detailFor} from '../dist/preparation.js?v=2.22.54'
-import {cues} from '../dist/cues.js?v=2.22.54'
+import {groups,marksmen,longarms,sidearms,blades,hotKey,nextKey,cycleChoice,loadout,equipped,choose} from '../dist/loadout.js?v=2.22.55'
+import {Round} from '../dist/sim.js?v=2.22.55'
+import {action,Tape} from '../dist/tape.js?v=2.22.55'
+import {nextSet} from '../dist/matches.js?v=2.22.55'
+import {kits} from '../dist/world.js?v=2.22.55'
+import {sourceName} from '../dist/confirmation.js?v=2.22.55'
+import {detailFor} from '../dist/preparation.js?v=2.22.55'
+import {cues} from '../dist/cues.js?v=2.22.55'
 const tick=(r,n,k={})=>{for(let i=0;i<n;i++)r.update(1/60,{...k})}
 const solo=(config={},event)=>{
  const r=new Round({seed:62,...config},event)
