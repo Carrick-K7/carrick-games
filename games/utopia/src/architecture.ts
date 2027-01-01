@@ -1,3 +1,4 @@
+import { frame as wheelFrame, rotateWheel, ticketKiosk } from './observationWheel.ts'
 import { cycleShelter } from './bicycles.ts'
 import { sailHall } from './sailShell.ts'
 import { observatory, beacon, skyPot, skyWalk, lobby, crownDeck } from './skylineHardware.ts'
@@ -371,31 +372,15 @@ function wheel(k: Kit, r: R) {
   base(k, 18)
   k.cyl(0, 0.26, 0, 16.68, 0.25, 0xe7cba0)
   k.cyl(0, 0.43, 0, 13.96, 0.22, 0xdadaca)
-  for (let s of [-1, 1]) {
-    for (let j of [-1, 1]) k.rod(j * 4.23, 0.48, s * 3, 0, 10.18, s * 1.17, 0.48, 0xe76038)
-    k.ball(0, 10.18, s * 1.19, 1.92, 1.92, 0.6, 0xfa713d, 3)
-  }
-  k.box(-3.43, 1.41, 4.81, 3.55, 2.22, 2.62, glass, [1, 4, 1, 21])
-  k.box(-3.43, 2.6, 4.81, 3.77, 0.32, 2.94, clay)
+  wheelFrame(k,false)
+  ticketKiosk(k)
   for (let j = -3; j <= 3; j++)
     for (let a of [-1, 1]) tree(k, j * 2.49, 7.34 * a, 2.51 + r(), r, 0.2, j === 1)
 }
-export function spin(k: Kit, l: Lot, t: number) {
+export function spin(k: Kit, l: Lot, t: number, eye?: {x:number,y:number,z:number}) {
   k.at(l.x, 0, l.z, lotAngle(l))
-  const h = 10.18
-  for (let j of [-1, 1]) {
-    k.add('ring', 0, h, j * 0.68, 16.4, 16.4, 7, cream, 3)
-    k.add('ring', 0, h, j * 0.68, 15.31, 15.31, 5, 0xff9550, 9)
-  }
-  for (let i = 0; i < 20; i++) {
-    const a = (i * TAU) / 20 + t * 0.071,
-      x = cos(a) * 8.2,
-      y = h + sin(a) * 8.2
-    for (let j of [-1, 1]) k.rod(0, h, j * 0.68, x, y, j * 0.68, 0.069, paper, 3, 'b')
-    k.box(x, y, 0, 0.13, 0.14, 1.51, iron)
-    k.add('round', x, y - 0.62, 0, 1.13, 1.19, 1.19, awnings[i % 6], 3)
-    k.box(x, y - 0.52, 0, 1.16, 0.55, 1.22, 0x365471, [1, 2, 1, i])
-  }
+  const range=eye?Math.hypot(eye.x-l.x,eye.y-10.18,eye.z-l.z):0
+  rotateWheel(k,t,false,range,eye)
   k.at()
 }
 export function building(k: Kit, l: Lot) {
