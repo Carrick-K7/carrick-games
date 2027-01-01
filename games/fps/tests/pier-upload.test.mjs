@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import {resolveObjectURL} from 'node:buffer'
 import {readFileSync} from 'node:fs'
 import {createCanvas,loadImage} from '@napi-rs/canvas'
-import {pierSurfaces} from '../dist/port.js?v=2.22.59'
-import {prepare,refineField} from '../dist/preparation.js?v=2.22.59'
+import {pierSurfaces} from '../dist/port.js?v=2.22.60'
+import {prepare,refineField} from '../dist/preparation.js?v=2.22.60'
 
 const saved={fetch,Image:globalThis.Image,document:globalThis.document,
  requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame}

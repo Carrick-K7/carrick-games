@@ -1,6 +1,6 @@
 // All photographs use the local frame of the unmodified receiver. Stored
 // extents cover the compatible parts rather than following the trial mesh.
-import {bounds} from './studio-bounds.js?v=2.22.59'
+import {bounds} from './studio-bounds.js?v=2.22.60'
 
 // Long wood stocks are kept in profile. Short receivers benefit from
 // seeing the side and upper surfaces together. Knife edges face the key.

@@ -2,6 +2,12 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+## 2027-01-01　东岬港 2.22.60
+
+- [M28.03、08 手套腕带与袖口接缝](MODELING.md#22260手套腕带与袖口接缝)。在本款目录运行 `node tests/cuff-band.test.mjs`、`node tests/operator.test.mjs`、`node tests/glove-uv.test.mjs`、`node tests/mesh-packing.test.mjs`。变更针距、压扣或翻边后重新烘焙 `arms`，同步复核首局小包、真实装配位置、橡胶纹理的方向和原有顶点上限。
+- 从根目录使用浏览器锁串行运行[实拍工具](tools/surface-study.mjs)。先看 `--hands --lens --views='^(blade-|tube-|install-|remove-|grasp-)' --4k`，以 `--field --surfaces=opening` 复核首局档。再用 `--inspect --lens --views='^inspect-\d+-(iron|vmx)-aim$' --4k` 和 `--cpu` 分开检查瞄具中央与换模。逐批指定独立输出目录，只保留必要对照图与结果。
+- 实拍发现首局腕带旁的袖布明显模糊。下一步优先做 M27.07、10，固定首局几何，分别以 `--surfaces=opening`、`--surfaces=field` 和 `--surfaces=original` 对照同一块迷彩与原图的差异，检查人物包与首帧总传输。再做 M28.04 两队衣装、头盔和挂具近远景对照。M27.15 继续复核弱网脚本并发、重试与阻塞时间。实体触屏和持续高负载仍需单列。
+
 ## 2027-01-01　东岬港 2.22.59
 
 - [M27 贴图接替与 M28 实拍](MODELING.md#22259两把步枪的高清贴图分帧接替)。在本款目录运行 `node tests/rifle-upload.test.mjs`、`node tests/finish-transfer.test.mjs`、`node tests/study-metrics.test.mjs`，并核对原图解码失败时的回退。两张线性贴图必须同帧绑定，过渡前的复合贴图上传可以早一帧。准星、枪械动作和各档的资源选择不变。

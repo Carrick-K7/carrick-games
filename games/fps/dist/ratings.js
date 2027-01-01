@@ -1,6 +1,6 @@
-import {aimRate} from './attachments.js?v=2.22.59'
-import {loadPlan} from './handling.js?v=2.22.59'
-import {clamp} from './world.js?v=2.22.59'
+import {aimRate} from './attachments.js?v=2.22.60'
+import {loadPlan} from './handling.js?v=2.22.60'
+import {clamp} from './world.js?v=2.22.60'
 
 export const ratingNames=['单发威力','射速','弹量','后坐控制','换弹速度','开镜速度','放大能力']
 
