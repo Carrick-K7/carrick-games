@@ -33,7 +33,7 @@ function stats(samples){
   p95:samples[Math.ceil(samples.length*.95)-1],maximum:samples.at(-1)}
 }
 export function atlasReport(id,level,rows){
- const source=buildProp(id,level),step=level===2?8192:4096
+ const source=buildProp(id,level)
  const normal=[],distance=[],drift=[],stretch=[],parts=[]
  let singular=0,reversed=0,mirrored=0,triangles=0,adjusted=0,skipped=0
  const relevant=rows.filter(p=>/^(AK|MN)_/.test(p.material))
@@ -45,6 +45,9 @@ export function atlasReport(id,level,rows){
   let cursor=0
   for(let i=0;i<idx.length;i+=3){
    const keys=[idx[i],idx[i+1],idx[i+2]]
+   const steps=keys.map(k=>level===1&&!part.portraitGrid?.has(k)?4096:8192)
+   const step=steps[0]
+   assert(steps.every(v=>v===step),label+' mixed position grids')
    const points=keys.map(k=>v.slice(11*k,11*k+3).map(x=>Math.round(x*step)))
    if(welded(...points)){skipped++;continue}
    assert(g&&cursor<g.index.count,label+' missing face '+i/3)

@@ -2,6 +2,12 @@
 
 当前建模进度与后续清单见[建模里程碑](MODELING.md)。以本款实际线上版本和源码为准。
 
+## 2027-01-01　东岬港 2.22.56
+
+- [M27 首帧 AK 轮廓和 M28 实拍](MODELING.md#22256首帧-ak-机匣和机瞄轮廓)。按[原稿重建说明](tools/props/README.md)准备经过摘要校验的提取数据。用 `node tests/sight-line.test.mjs` 在本款目录复查两份首帧包与近景包的 15 个对象。用 `node tools/props/atlas-check.mjs` 读回 UV、法线和分档位置，连同 `node tests/compact.test.mjs` 核对四个首帧包和短音效大小。
+- 从仓库根目录通过浏览器锁运行 [战场实拍](tools/surface-study.mjs)。固定 `--inspect --lens --views=^inspect-0- --4k`，分别追加 `--field --surfaces=opening`、`--field --surfaces=streamed` 和不追加参数，保存 16 个动作机位。复验机匣时直接取原厂开镜 3840 × 2160 图左上角为原点的像素区间 `[1740,2100) × [1410,1590)`。低、中画质或软件绘制复拍时移除 `--4k`，用 `--quality=0`、`--quality=1` 或 `--cpu`。
+- 下一步先复测公网新会话从点击到移动时的请求先后、主线程长帧和画面接替，再核对莫辛、加兰德、PPSH 机瞄时的右袖和人物动作。浏览器触控模拟与实体触屏分开记录。
+
 ## 2027-01-01　东岬港 2.22.55
 
 - [M27 两档模型、M28 全枪与配件对照](MODELING.md#22255枪身窄面贴图与武器库转台验收)。按[原稿重建说明](tools/props/README.md)准备核对过的 Blender 数据。在本游戏目录用 `node tools/props/atlas-check.mjs` 读回两把枪的成品，再复查 [UV](tests/atlas-corners.test.mjs) 与[首帧压缩](tests/mesh-packing.test.mjs)。首帧副本与完整模型分开复查，若改动减面规则，按实际保留的三角面重算。

@@ -21,7 +21,6 @@ function faceAfterWeld(points,i,j,k,scale){
 export function atlasCorners(parts,level){
  const registry=new Map(),points=new Map(),faces=[]
  const scale=65536
- const step=level===1?4096:8192
  for(const part of parts){
   if(!/^(AK|MN)_/.test(part.m))continue
   const {v,idx}=part,list=[]
@@ -44,6 +43,8 @@ export function atlasCorners(parts,level){
   points.set(part,list)
   for(let i=0;i<idx.length;i+=3){
    const ia=idx[i],ib=idx[i+1],ic=idx[i+2]
+   // A whole imported object uses one grid, including all UV seam copies.
+   const step=level===1&&!part.portraitGrid?.has(ia)?4096:8192
    if(!faceAfterWeld(v,ia,ib,ic,step))continue
    const a=list[ia],b=list[ib],c=list[ic]
    const expected=sign(a.s,b.s,c.s,a.t,b.t,c.t)

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {createCanvas,Path2D} from '@napi-rs/canvas'
-import {Round} from '../dist/sim.js?v=2.22.55'
-import {Interface} from '../dist/hud.js?v=2.22.55'
+import {Round} from '../dist/sim.js?v=2.22.56'
+import {Interface} from '../dist/hud.js?v=2.22.56'
 
 Object.assign(globalThis,{innerWidth:1330,innerHeight:820,devicePixelRatio:1,Path2D})
 let layers=0

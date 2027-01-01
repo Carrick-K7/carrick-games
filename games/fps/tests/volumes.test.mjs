@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import {createCanvas,loadImage} from '@napi-rs/canvas'
 import {createHash} from 'node:crypto'
 import * as T from '../dist/vendor/three.module.js'
-import {Plumes} from '../dist/plumes.js?v=2.22.55'
-import {Round} from '../dist/sim.js?v=2.22.55'
-import {LightField} from '../dist/relight.js?v=2.22.55'
+import {Plumes} from '../dist/plumes.js?v=2.22.56'
+import {Round} from '../dist/sim.js?v=2.22.56'
+import {LightField} from '../dist/relight.js?v=2.22.56'
 
 globalThis.document={createElement:()=>createCanvas(1,1)}
 const sheet=await loadImage(new URL('../dist/art/plumes.webp',import.meta.url))

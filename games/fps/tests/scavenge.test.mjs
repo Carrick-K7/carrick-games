@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.22.55'
-import {Tape,action} from '../dist/tape.js?v=2.22.55'
-import {nextSet} from '../dist/matches.js?v=2.22.55'
-import {kits} from '../dist/world.js?v=2.22.55'
+import {Round} from '../dist/sim.js?v=2.22.56'
+import {Tape,action} from '../dist/tape.js?v=2.22.56'
+import {nextSet} from '../dist/matches.js?v=2.22.56'
+import {kits} from '../dist/world.js?v=2.22.56'
 
 const step=(r,n=22)=>{for(let i=0;i<n;i++)r.update(1/60)}
 function field(format=0){

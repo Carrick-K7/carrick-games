@@ -2,13 +2,13 @@
 // another bay must never introduce a second dose at a shared edge.
 import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
-import {loadingBays,stampBays} from '../dist/hardstand.js?v=2.22.55'
-import {makePort} from '../dist/world.js?v=2.22.55'
-import {halls} from '../dist/layout.js?v=2.22.55'
-import {coast} from '../dist/harbour.js?v=2.22.55'
+import {loadingBays,stampBays} from '../dist/hardstand.js?v=2.22.56'
+import {makePort} from '../dist/world.js?v=2.22.56'
+import {halls} from '../dist/layout.js?v=2.22.56'
+import {coast} from '../dist/harbour.js?v=2.22.56'
 import {bayViews} from '../tools/review-views.mjs'
-import {floorSample} from '../dist/raster.js?v=2.22.55'
-import {roofs} from '../dist/roofs.js?v=2.22.55'
+import {floorSample} from '../dist/raster.js?v=2.22.56'
+import {roofs} from '../dist/roofs.js?v=2.22.56'
 
 // The room mask is categorical, unlike the surrounding light. Exercise
 // sub-texel alignment, the final row/column and all four coast corners.

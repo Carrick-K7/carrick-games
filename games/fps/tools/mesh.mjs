@@ -337,12 +337,13 @@ export function archive(models,ao=true){
     const light=127*occlusion*(1+(wear?.[i]??0)*(native?.87:.74))
     if(!Number.isFinite(light))throw Error('Invalid baked light on '+model.name+' / '+p.j)
     const green=Math.round(p.v[j+9]*light)
-    // The field grid is 1/4096, with normals on a 1/32 grid. Round hue
-    // relative to green to avoid tinting neutral steel, keep full atlas UVs.
+    // Use the portrait grid on retained contours even in the opening pack.
+    // Baked colours and the rest of the model keep their field precision.
+    const coarse=field&&!p.portraitGrid?.has(i)
     for(let a=0;a<3;a++){
      const position=p.v[j+a]*8192,normal=p.v[j+3+a]*127,value=Math.round(p.v[j+8+a]*light)
-     verts.writeInt16LE(clip(field?2*Math.round(position/2):Math.round(position),-32767,32767),k+a*2)
-     verts.writeInt8(clip(field?4*Math.round(normal/4):Math.round(normal),-127,127),k+6+a)
+     verts.writeInt16LE(clip(coarse?2*Math.round(position/2):Math.round(position),-32767,32767),k+a*2)
+     verts.writeInt8(clip(coarse?4*Math.round(normal/4):Math.round(normal),-127,127),k+6+a)
      verts.writeUInt8(clip(field?2*(Math.round(green/2)+Math.round((value-green)/2)):value,0,255),k+9+a)
     }
     // Reprojected studio surfaces have no authored UV pair in the

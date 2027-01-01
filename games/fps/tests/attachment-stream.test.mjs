@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {decodeModels,restoreGeometry} from '../dist/collection.js?v=2.22.55'
-import {prepare,refineRig} from '../dist/preparation.js?v=2.22.55'
+import {decodeModels,restoreGeometry} from '../dist/collection.js?v=2.22.56'
+import {prepare,refineRig} from '../dist/preparation.js?v=2.22.56'
 
 const read=file=>readFileSync(new URL('../dist/art/'+file,import.meta.url))
 const source=read('addons.bin'),packed=Uint8Array.from(source).buffer
