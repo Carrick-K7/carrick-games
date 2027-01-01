@@ -15,13 +15,14 @@ def run(name):
   f=f.replace('varying','in').replace('texture2D','texture').replace('gl_FragColor','color').replace('highp ','')
   return ctx.program(vertex_shader=vert+v,fragment_shader=frag+f)
  sh=d['shaders']
- mat=prog(sh['vert'],sh['frag'])
+ diving=d.get('diving',False)
+ mat=prog(sh['reefVert'],sh['reefFrag']) if diving else prog(sh['vert'],sh['frag'])
  # As in the WebGL display, a folded leaf uses its own fragment path.
  surfaces=[mat]
  if any(m.get('leaf') for m in d['meshes']):
   surfaces.append(prog(sh['vert'],'#define UTOPIA_CROPS 1\n'+sh['frag']))
  shadow=prog('uniform mat4 lightPV; void main(){gl_Position=lightPV*instanceMatrix*vec4(position,1.);}', 'void main(){color=vec4(1.);}')
- back=prog('out vec3 ray;uniform mat4 inv;void main(){gl_Position=vec4(position,1.);ray=(inv*vec4(position.xy,1.,1.)).xyz;}',sh['skyFrag'])
+ back=prog('out vec3 ray;uniform mat4 inv;void main(){gl_Position=vec4(position,1.);ray=(inv*vec4(position.xy,1.,1.)).xyz;}',sh['reefSkyFrag' if diving else 'skyFrag'])
  water=prog(sh['waterVert'],sh['waterFrag'])
  post=prog(sh['passVert'],sh['postFrag'])
  blur=prog(sh['passVert'],sh['blurFrag'])
@@ -200,38 +201,40 @@ def run(name):
   ctx.disable(gl.DEPTH_TEST)
   ctx.vertex_array(back,[(q,'3f','position')]).render()
   ctx.enable(gl.DEPTH_TEST)
- mb.use();mb.clear()
- horizon(d['reflectionView'])
- for surface in surfaces:
-  surface['viewMatrix'].write(f32(d['reflectionView']))
-  surface['cameraPosition'].write(f32(d['reflectionEye']))
-  surface['capture'].value=1.
- for m,(_,va,cnt,show,_) in zip(d['meshes'],packets):
-  if m['reflect']:va.render(instances=cnt)
- for surface in surfaces:
-  surface['capture'].value=0.
-  surface['viewMatrix'].write(f32(d['m']))
-  surface['cameraPosition'].write(f32(d['eye']))
- if d.get('bedParams',[0.]*4)[3]>0:
-  bb.use();bb.clear()
+ if not diving:
+  mb.use();mb.clear()
+  horizon(d['reflectionView'])
   for surface in surfaces:
-   surface['capture'].value=-1.
-   surface['viewMatrix'].write(f32(d['bedView']))
-   surface['projectionMatrix'].write(f32(d['bedProj']))
-   surface['cameraPosition'].write(f32(d['bedEye']))
-  for m,(_,va,cnt,show,_) in zip(d['meshes'],packets,strict=True):
-   if m['below']:va.render(instances=cnt)
+   surface['viewMatrix'].write(f32(d['reflectionView']))
+   surface['cameraPosition'].write(f32(d['reflectionEye']))
+   surface['capture'].value=1.
+  for m,(_,va,cnt,show,_) in zip(d['meshes'],packets):
+   if m['reflect']:va.render(instances=cnt)
   for surface in surfaces:
    surface['capture'].value=0.
    surface['viewMatrix'].write(f32(d['m']))
-   surface['projectionMatrix'].write(f32(d['proj']))
    surface['cameraPosition'].write(f32(d['eye']))
+  if d.get('bedParams',[0.]*4)[3]>0:
+   bb.use();bb.clear()
+   for surface in surfaces:
+    surface['capture'].value=-1.
+    surface['viewMatrix'].write(f32(d['bedView']))
+    surface['projectionMatrix'].write(f32(d['bedProj']))
+    surface['cameraPosition'].write(f32(d['bedEye']))
+   for m,(_,va,cnt,show,_) in zip(d['meshes'],packets,strict=True):
+    if m['below']:va.render(instances=cnt)
+   for surface in surfaces:
+    surface['capture'].value=0.
+    surface['viewMatrix'].write(f32(d['m']))
+    surface['projectionMatrix'].write(f32(d['proj']))
+    surface['cameraPosition'].write(f32(d['eye']))
  mirror.use(7);mz.use(8);bent.use(9);bd.use(10)
  target.use();target.clear()
  horizon(d['m'])
- water['modelMatrix'].write(f32([1,0,0,0,0,1,0,0,0,0,1,0,0,-.87,0,1]))
- p=ctx.buffer(Path('shots/water.raw').read_bytes())
- ctx.vertex_array(water,[(p,'3f','position')]).render()
+ if not diving:
+  water['modelMatrix'].write(f32([1,0,0,0,0,1,0,0,0,0,1,0,0,-.87,0,1]))
+  p=ctx.buffer(Path('shots/water.raw').read_bytes())
+  ctx.vertex_array(water,[(p,'3f','position')]).render()
  maple.use(8);coat.use(9);local.use(10)
  for _,va,cnt,show,_ in packets:
   if show:va.render(instances=cnt)
