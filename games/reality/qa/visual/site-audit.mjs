@@ -14,11 +14,12 @@ import {readSeries,validateSeries} from './repeat.mjs'
 
 const native=process.argv[2]==='--display'
 const [site,root,out]=process.argv.slice(native?3:2)
-const dual=['interchange','cloud','foyer'].includes(site)
+const dual=['interchange','cloud','foyer','geometry'].includes(site)
 assert(!native||dual)
 const scenes={
  interchange:{previous:'tarmac',version:'2.16.1',groups:['boon','rail','tailor'],control:'tailor',maps:9},
  foyer:{previous:'cloud',version:'2.17.1',groups:['foyer','portico','b203'],maps:10,control:'b203'},
+ geometry:{previous:'foyer',version:'2.18.0',groups:['mail','hinges','tailor'],maps:9,control:'tailor'},
  cloud:{previous:'interchange',version:'2.17.0',groups:['b203','walkway','neighbours'],maps:7,control:'neighbours'},
  tarmac:{previous:'axle',version:'2.16.0',groups:['paving','flow','bore'],maps:2,control:'bore'},
  axle:{previous:'medicine',version:'2.15.0',groups:['axle','rotation','medicine'],maps:1,control:'medicine',same:['partner0','partner2','cockpit0','cockpit2']},
@@ -35,7 +36,14 @@ const {files,device}=load('../materials/'+site)
 const previous=load('../materials/'+spec.previous)
 const origin=site==='axle'?(await import('./berth.mjs')).release:
  site==='tarmac'?(await import('./park-return.mjs')).release:previous.files.trial
-assert.deepEqual(files.base,origin)
+// The offline export release between foyer and geometry changed only
+// the selection page. Verify both stamps and every other input.
+if(site==='geometry'){
+ assert.equal(origin.hash['index.html'],'dcbd03ee73a84ea9c332744c75852a7bd6501916372d26a66226433b779f1f08')
+ assert.equal(sha(JSON.stringify(origin.hash)),origin.digest)
+ const hash={...origin.hash,'index.html':'78eae32f421b9d1c06b70712b547cb7f94ee5dbe4148a2c686ed58f4022f268b'}
+ assert.deepEqual(files.base,{hash,digest:sha(JSON.stringify(hash))})
+}else assert.deepEqual(files.base,origin)
 const {groups,control}=spec
 const take=Object.assign({},...groups.filter(g=>g!==control).map(cameras))
 const poses=Object.entries(take)
@@ -182,6 +190,26 @@ for(const ext of ['png','jpg']){
  for(const [name,before,after]of hashes){
   assert(valid(before)&&valid(after))
   assert.equal(before===after,same(name),name)
+ }
+ if(site==='geometry'){
+  const {zones,recess}=proofs[ext]
+  assert.deepEqual(zones.map(r=>r.id),Object.keys(take))
+  assert.equal(zones.length,69)
+  for(const {id,bounds,changed,outside}of zones){
+   assert(bounds.length===4&&bounds.every(Number.isInteger))
+   assert.equal(outside,0,id)
+   if(id.startsWith('distant'))assert(changed<w*h*.0001,id)
+   else if(id.startsWith('roadside'))assert(changed>w*h*.00015,id)
+   else assert(changed>w*h*.008,id)
+  }
+  assert.deepEqual(recess.map(r=>r.id),['macro0','macro2'])
+  for(const {slot,plug}of recess){
+   assert(plug.after>110&&plug.after<200)
+   assert(plug.after-slot.after>80&&slot.after<slot.before*.55)
+   assert(plug.x>slot.x&&plug.y===slot.y)
+  }
+  console.log(site,ext,w,h,zones.length,'pairs',recess.map(r=>r.slot.after),'keyway luma')
+  continue
  }
  if(site==='foyer'){
   auditFoyer(proofs[ext],scale)

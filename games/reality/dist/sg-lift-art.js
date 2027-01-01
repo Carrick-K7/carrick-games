@@ -107,8 +107,14 @@ function leaf(grain,side){
 function letterbox(grain){
  return function*(g,night,w,h){
   yield* shade(g,w,h,(u,v,i,j)=>{
+   // Contact and soft fall-off on the steel, in local millimetres.
+   const x=(u-.5)*324,y=(.5-v)*162
+   const frame=max(abs(x+81)-51,abs(y+34)-16.5)
+   const collar=Math.hypot(x-111,y+37)-15.5
+   const hood=max(abs(x-1.4)-131,abs(y-53)-6)
+   const contact=48*exp(-max(0,frame)*.34)+59*exp(-max(0,collar)*.26)+46*exp(-max(0,hood)*.19)
    const m=grain(j,i>>1)*1.6+u*18+v*6-23*exp(-v*21)
-   const b=(night?82:122)+m
+   const b=(night?82:122)+m-contact
    return [b-28,b+18,b+19]
   })
   rect(g,'#20343a',27,23,202,25)

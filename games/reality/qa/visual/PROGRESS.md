@@ -44,7 +44,8 @@
 
 | 项目 | 证据 | 范围 |
 | --- | --- | --- |
-| V03.01–02 · 硬表面 | 待验 | 裕廊西 621 五金和五种材料的倒角 |
+| V03.01–02 · 2.18.0 裕廊西 621 门厅五金 | [实体和投影](geometry.md)、[双路径截图](geometry-images.json.gz)、[四倍抗锯齿](geometry-display.json.gz)、[行进](geometry-motion.json.gz)、[倒角试样](../production/edges.md)、[安装核验](../../check-detail-mesh.mjs)、[亮边取样](mail-edges.mjs) | 621 门厅采用钢槽和铝框的实体收边，五类材料各有一件 CAD 试样。这里的验收范围限于样件，仍需按使用距离复核其他门板、设备和家具。 |
+| V03.03 · 车身曲面 | 待验 | E 200、911 Carrera 和 Jazz 的轮拱、灯罩、肩线与顶盖 |
 
 ## 后续验收顺序
 
