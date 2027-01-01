@@ -49,6 +49,9 @@ put('sg.boon.contact','light','文礼脚座遮蔽','dist/sg-occlusion.js','按�
 put('sz.b203.bread','prop','B203 烘焙陈列','qa/visual/oven.py','两层陈列与 60 件烘焙食品')
 put('sz.b203.oak','material','B203 橡木','qa/facade/oak.ptex','柜面、侧墙和木纹')
 put('sz.b203.return','fitting','B203 顶封与橱窗','dist/cloud-bakehouse.js','玻璃、封板、柜台与照明',sz)
+put('sz.3b.counter','fixture','3B 接待台','qa/visual/reception.py','踢脚、台唇与嵌条')
+put('sz.3b.travertine','material','3B 洞石','qa/facade/travertine.ptex','洞石层理与孔洞')
+put('sz.3b.entry','building','3B 首层门厅','dist/cloud-foyer.js','立柱、玻璃、门厅和后墙',sz)
 put('sg.road.lane','material','道路沥青','qa/materials/asphalt.ptex','颗粒、磨损、色调和尺度')
 put('sg.ntu.glass','material','幕墙玻璃','qa/facade/glass.ptex','玻璃反射共用底图')
 put('sg.building.slab','material','板材','qa/facade/slab.ptex','板材细粒')
@@ -112,5 +115,6 @@ export const issues=[
  ['R09','sg.road.chip','重复纹理','2.15.0','paving','dryWest0','P0','2.16.0','qa/visual/tarmac.md','查看同一路段的磨耗、骨料、路肩与雨中连续性'],
  ['R1601','sg.boon.signs','纸片感','2.16.0','boon','b03-sign-0','P0','2.16.1','qa/visual/interchange.md','从队列和车道分别看灯箱厚度、背板、安装拉杆与连接件'],
  ['R1602','sg.boon.hall','重复纹理','2.16.0','boon','b07-line-2','P0','2.16.1','qa/visual/interchange.md','东厅灯带和地面铺贴对齐月台轴线，夜间仍能分辨护栏'],
- ['R10','sz.b203.bread','纸片感','2.16.1','b203','shelves0','P1','2.17.0','qa/visual/cloud.md','在步道上核对前后托盘、夹具、吊灯与后墙的相对位移']
+ ['R10','sz.b203.bread','纸片感','2.16.1','b203','shelves0','P1','2.17.0','qa/visual/cloud.md','在步道上核对前后托盘、夹具、吊灯与后墙的相对位移'],
+ ['R11','sz.3b.entry','纸片感','2.17.0','foyer','straight0','P1','2.17.1','qa/visual/foyer.md','接待台和后墙铜字有真实进深，雨棚下的立柱、门体和石饰面层次分开']
 ]

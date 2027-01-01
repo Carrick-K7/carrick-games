@@ -160,7 +160,10 @@ async function render(city,cameras,seconds,group,distinct){
    if(last-start>=seconds*1000)break
   }
   const ordered=delta.slice().sort((a,b)=>a-b),tail=ordered.slice(-Math.ceil(delta.length*.01))
-  return {w,h,err:gl?.getError(),frames,duration:last-start,delta,visible:document.visibilityState,
+  // RAF stamps are in the document time domain. Record their absolute
+  // origin after the last sample, without reading the frozen game clock.
+  return {w,h,err:gl?.getError(),frames,startedAt:performance.timeOrigin+start,
+   duration:last-start,delta,visible:document.visibilityState,
    median:1000/ordered[Math.ceil(ordered.length/2)-1],low:1000*tail.length/tail.reduce((a,b)=>a+b),
    renderer:gl?.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL)}
  }
