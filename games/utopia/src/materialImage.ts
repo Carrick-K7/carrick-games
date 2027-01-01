@@ -73,12 +73,47 @@ async function read(url:string,start:number,end:number,readFile:Read,parent:Abor
   }
 }
 
+// The nine maps share the same origin. Three workers per image can fill
+// the browser's connection queue long before more transfers can start.
+// Share the budget across maps and hold a slot until the body is read.
+const pending = new Set<() => void>()
+const maxReads = 6
+let active = 0
+function schedule(signal: AbortSignal, request: () => Promise<Segment>): Promise<Segment> {
+  if (signal.aborted) return Promise.reject(new Error('Disposed material'))
+  function start() {
+    active++
+    return request().finally(() => {
+      active--
+      const next = pending.values().next().value
+      if (next) {
+        pending.delete(next)
+        next()
+      }
+    })
+  }
+  if (active < maxReads) return start()
+  return new Promise((resolve, reject) => {
+    function resume() {
+      signal.removeEventListener('abort', cancel)
+      resolve(start())
+    }
+    function cancel() {
+      pending.delete(resume)
+      reject(new Error('Disposed material'))
+    }
+    signal.addEventListener('abort', cancel, { once: true })
+    pending.add(resume)
+  })
+}
+
 // A changed response, even one of equal length, invalidates the entire
 // attempt. Join blobs in offset order only after every part was received.
 export async function recoverMap(url:string,abort:AbortController,readFile:Read=fetch){
   const segment=async(i:number)=>{
     const start=i*block
-    const request=()=>read(url,start,start+block-1,readFile,abort.signal)
+    const request=()=>schedule(abort.signal,
+      ()=>read(url,start,start+block-1,readFile,abort.signal))
     try{return await request()}catch(error){
       if(abort.signal.aborted)throw error
       return await request()
